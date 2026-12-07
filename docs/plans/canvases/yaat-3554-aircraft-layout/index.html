@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3554 Scenario Editor aircraft tab: layout options</title>
+<style>
+:root{--win:#1C1D20;--surf:#252629;--raised:#2D2F33;--border:#3A3C41;--text:#ECEDEF;--subtle:#9DA3AD;--accent:#8EB8FF;--danger:#E08A8A;--warn:#FFC062;--toggle:#24406A;--input:#1C1D20;--sel:#1F3550;--rowsel:#2B4A73;}
+*{box-sizing:border-box}
+html,body{margin:0;background:#141517;color:var(--text);font:12px/1.3 "Segoe UI",Inter,system-ui,sans-serif}
+.page{width:1460px;margin:0 auto;padding:24px 30px 60px}
+h1{font-size:22px;margin:0 0 6px}
+.lede{color:var(--subtle);font-size:14px;max-width:1300px;margin:0 0 6px}
+.quote{border-left:3px solid var(--accent);padding:6px 12px;margin:12px 0 18px;color:#cfd3da;font-size:13px;max-width:1300px;background:#1b1c1f}
+.lane{margin:34px 0 0}
+.lane h2{font-size:18px;margin:0 0 4px}
+.lane h2 .tag{display:inline-block;background:var(--toggle);color:var(--accent);border-radius:4px;padding:1px 8px;margin-right:8px}
+.lane .cap{color:var(--subtle);font-size:13px;margin:0 0 10px;max-width:1380px}
+.lane .cap b{color:var(--text)}
+/* window chrome, 1400x900 like the Scenario Editor */
+.win{width:1400px;height:900px;background:var(--win);border:1px solid #000;box-shadow:0 6px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;position:relative}
+.menubar{height:32px;display:flex;align-items:center;gap:14px;padding:0 8px;font-size:13px}
+.topbar{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--surf);border-bottom:1px solid var(--border)}
+.topbar .artcc{color:var(--subtle);font-size:11px;margin-right:2px}.topbar .artcc b{color:var(--text);font-size:14px}
+.btn{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:3px;background:#3A3C41;color:var(--text);font-size:12px;white-space:nowrap;border:1px solid transparent}
+.btn.dis{color:#7b8089;background:#34363a}
+.btn.small{height:20px;padding:0 6px;font-size:11px}
+.sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.body{flex:1;display:flex;min-height:0}
+.browser{width:300px;background:var(--surf);border-right:1px solid var(--border);padding:8px 6px}
+.browser .tabs{display:flex;gap:12px;margin-bottom:10px}.browser .tabs span{color:var(--subtle)}.browser .tabs .on{color:var(--text);border-bottom:2px solid var(--accent)}
+.browser .item{background:#0E5A9E;padding:4px 6px;margin:12px -6px 0;font-size:12px}
+.browser .item small{display:block;color:#bcd;font:10px Consolas,monospace}
+.editor{flex:1;display:flex;flex-direction:column;min-width:0}
+.edtabs{height:28px;display:flex;align-items:flex-end;gap:14px;padding:0 10px}
+.edtabs span{color:var(--subtle);padding-bottom:4px}.edtabs .on{color:var(--text);border-bottom:2px solid var(--accent)}
+.view{flex:1;display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--border)}
+.actbar{height:32px;flex:none;display:flex;align-items:center;gap:5px;padding:0 8px;background:var(--surf);border-bottom:1px solid var(--border)}
+.actbar .count{color:var(--subtle);margin-left:10px}
+.status{height:24px;flex:none;display:flex;align-items:center;padding:0 10px;background:var(--surf);border-top:1px solid var(--border);color:var(--subtle);font-size:11px}
+.status .chk{margin-left:auto;display:flex;gap:6px;align-items:center}
+.status .compat{border:1px solid #4caf50;color:#8be08f;padding:0 6px;border-radius:3px}
+/* grid */
+.grid{overflow:auto;background:var(--win);position:relative}
+.grid table{border-collapse:collapse;table-layout:fixed}
+.grid th{position:sticky;top:0;background:#000;color:#cfd3da;font-weight:400;text-align:left;height:30px;padding:0 6px;border-right:1px solid #2a2b2e;white-space:nowrap;z-index:1}
+.grid td{height:23px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:clip;border-bottom:1px solid #2a2b2e}
+.grid td:first-child{padding-left:16px}
+.grid tr{cursor:pointer}
+.grid tr:hover td{background:#26282c}
+.grid tr.sel td{background:var(--rowsel)}
+.grid tr.sel td:first-child{outline:1px solid #cfd3da;outline-offset:-1px}
+.dot{color:var(--warn);margin-left:-12px;margin-right:4px}
+/* fields */
+.lbl{color:var(--subtle);font-size:12px;margin:6px 0 2px;display:flex;align-items:center;gap:6px}
+.head{font-weight:700;margin:12px 0 0;font-size:12px}
+.in{height:24px;background:var(--input);border:1px solid #55585e;border-radius:3px;padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;color:var(--text)}
+.in.area{height:auto;min-height:44px;align-items:flex-start;padding-top:3px;white-space:normal}
+.in.wrap{height:auto;min-height:24px;white-space:normal;padding:3px 6px}
+.in.combo::after{content:"\2304";margin-left:auto;color:var(--subtle);font-size:13px;line-height:1;position:relative;top:-3px}
+.in.ph{color:#6c717a}
+.yo{font-size:9px;font-weight:700;color:var(--accent);background:var(--toggle);border-radius:3px;padding:0 4px}
+.cb{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.cb i{width:18px;height:18px;border:1px solid #8a8f97;border-radius:3px;display:inline-block}
+.cb i.on{background:#3b82f6;border-color:#3b82f6;position:relative}.cb i.on::after{content:"\2713";color:#fff;position:absolute;left:3px;top:-1px;font-style:normal;font-size:13px}
+.row{display:flex;gap:6px;align-items:center}
+.row .in{flex:1}
+.preset{border:1px solid var(--border);border-radius:3px;padding:5px;margin-top:6px}
+.err{color:var(--danger);font-size:11px}
+/* lane A */
+.laneA .split{flex:1;display:flex;min-height:0}
+.laneA .grid{flex:1}
+.laneA .detail{width:320px;flex:none;overflow-y:auto;background:var(--surf);border-left:1px solid var(--border);padding:4px 10px 10px}
+/* lane B: YAATEdit arrangement */
+.laneB .grid{height:340px;flex:none}
+.hsplit{height:4px;flex:none;background:#333355;cursor:row-resize}
+.laneB .detail{flex:1;overflow-y:auto;background:var(--surf);padding:8px 12px 16px}
+.laneB .sect{font-size:13px;font-weight:600;color:#dde0e6;margin:4px 0 6px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);column-gap:10px;row-gap:2px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);column-gap:10px;row-gap:2px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);column-gap:10px;row-gap:2px}
+.span2{grid-column:span 2}.span3{grid-column:span 3}.span4{grid-column:span 4}
+.hr{border-top:1px solid var(--border);margin:10px 0 8px}
+.ptable{border:1px solid var(--border);margin-top:4px}
+.ptable .ph{display:grid;grid-template-columns:76px 1fr 220px;background:var(--raised);color:var(--subtle);font-weight:600;font-size:11px}
+.ptable .ph div{padding:4px 8px}
+.ptable .pr{display:grid;grid-template-columns:76px 1fr 220px;gap:0;padding:2px 0;align-items:center}
+.ptable .pr > *{margin:0 4px}
+/* lane C */
+.laneC .grid{height:var(--gridH,232px);flex:none}
+.grip{height:8px;flex:none;background:var(--surf);border-top:1px solid var(--border);border-bottom:1px solid var(--border);cursor:row-resize;display:flex;justify-content:center;align-items:center}
+.grip::before{content:"";width:40px;height:2px;border-top:1px solid #6c717a;border-bottom:1px solid #6c717a}
+.selbar{height:30px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--raised);border-bottom:1px solid var(--border)}
+.selbar .cs{font-weight:700;font-size:14px}.selbar .meta{color:var(--subtle)}
+.selbar .nav{margin-left:auto;display:flex;gap:4px}
+.laneC .detail{flex:1;overflow-y:auto;background:var(--surf);padding:2px 12px 12px}
+.cols{display:grid;grid-template-columns:1fr 1fr 1.25fr;column-gap:18px}
+.cols > div{min-width:0}
+.colhead{font-weight:700;margin:8px 0 0;padding-bottom:3px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.cpre{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+.cpre .preset{display:grid;grid-template-columns:1fr 64px auto;gap:6px;align-items:center;margin-top:5px}
+figure{margin:14px 0 0}figure img{width:700px;border:1px solid var(--border)}figcaption{color:var(--subtle);font-size:12px;margin-top:4px}
+.note{color:var(--subtle);font-size:12px;margin-top:8px}
+.callout{position:absolute;background:rgba(255,192,98,.12);border:1px dashed var(--warn);color:var(--warn);font-size:11px;padding:2px 6px;pointer-events:none;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>YAAT-3554 &middot; Scenario Editor, Aircraft tab: which layout?</h1>
+<p class="lede">Same scenario in every lane: <b>S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts</b> (37 aircraft, from <code>tests/Yaat.Sim.Tests/TestData/issue153-s2-oak-5-2-scenario.json</code>), with <b>SWA2237</b> selected, in the editor's window at 1400&times;900. Every lane keeps YAAT's own toolbar, grid columns and field set; only the arrangement differs. Click any row in a lane to select it; in C, drag the bar under the list.</p>
+<div class="quote">&ldquo;I'd prefer we switch back to the old layout for the aircraft tab as it is way more efficient to work in the aircraft tab ... where the edit fields aren't on the side but across the page and you scroll at the top for the selected aircraft.&rdquo; &mdash; Rowan Y (ZOA I1), Discord</div>
+
+<section class="lane" id="laneA">
+<h2><span class="tag">A</span>Today: list beside a 320 px side panel</h2>
+<p class="cap"><code>ScenarioAircraftView.axaml</code> as it ships: a <code>DockPanel</code> with the 320 px <code>DetailPanel</code> docked right and the grid filling the rest (about 780 px here), so Route is cut and Presets and Auto-track sit off-screen to the right. Every field is stacked one per line, and reaching the flight plan, the presets or auto-track means scrolling the narrow panel.</p>
+<div class="win" data-lane="A"></div>
+<figure><img src="today-capture.png" alt="Real capture of today's Aircraft tab"><figcaption>Lane A as the client really draws it: a capture taken with the yaat-client-driver, at 1400&times;900 with SWA2237 selected.</figcaption></figure>
+</section>
+
+<section class="lane" id="laneB">
+<h2><span class="tag">B</span>YAATEdit's layout: list across the top, fields across the full width below</h2>
+<p class="cap">YAATEdit's Aircraft tab (<code>X:/dev/_ext/YAATEdit/Views/ScenarioEditorWindow.axaml</code>): a 340 px grid, a 4 px row <code>GridSplitter</code>, then one scrolling panel the full width of the tab. <b>General</b> sits in a 4-column grid (labels above fields), Starting conditions follows, <b>Flight plan</b> sits in 3 columns with Route and Remarks full width, and <b>Preset commands</b> is a T+ / Command / Actions table. Filled here with YAAT's fields. The list keeps the selected aircraft scrolled into view.</p>
+<div class="win" data-lane="B"></div>
+</section>
+
+<section class="lane" id="laneC">
+<h2><span class="tag">C</span>B, with the fields grouped in three columns and a resizable list</h2>
+<p class="cap">B's list-on-top arrangement with two changes. <b>The whole aircraft fits on screen</b>: the fields sit in three grouped columns (Aircraft &middot; Starting conditions + Auto-track &middot; Flight plan) with Preset commands across the bottom, so editing a parking departure needs no scrolling. <b>The list height is yours</b>: drag the bar under it (the height is remembered, like window geometry). A strip names the aircraft being edited, with Previous/Next to step through the list without leaving the fields.</p>
+<div class="win" data-lane="C"></div>
+<p class="note">At 1400&times;900, C shows about 8 rows of the list. Dragging the bar trades list rows for field space; B's 340 px list shows about 13 rows but pushes Flight plan and everything after it below the fold.</p>
+</section>
+</div>
+
+<script>
+const ROWS = [{"cs":"VOI5907","type":"A320","xpdr":"C","spawn":"0:00","airport":"KOAK","kind":"Parking","parking":"1","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 1","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"MMGL","calt":35000,"cspd":446,"route":"CNDEL5 KTINA CISKO BLOXX MZB TIJ UT6 XOSMA UT6 PVR UJ14 LIPEP LIPEP1G","rmk":"/V/","ftype":"A320/L"},"presets":[{"cmd":"PUSH S","off":"0:00"},{"cmd":"WAIT 42 TAXI S T U W W1 30","off":"0:00"}]},{"cs":"EJA921","type":"C68A","xpdr":"C","spawn":"0:00","airport":"KOAK","kind":"Parking","parking":"SIG4","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking SIG4","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KUDD","calt":41000,"cspd":432,"route":"CNDEL5 KAYEX LOSHN CLASN SIZLR3","rmk":"/V/","ftype":"C68A/L"},"presets":[{"cmd":"TAXI C B 28R","off":"0:00"}]},{"cs":"PCM8702","type":"C208","xpdr":"C","spawn":"0:00","airport":"KOAK","kind":"Parking","parking":"PCM1","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking PCM1","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KVIS","calt":7000,"cspd":160,"route":"NIMI5 OAK V244 ALTAM LIN FRAME","rmk":"/V/","ftype":"C208/L"},"presets":[{"cmd":"PUSH R1","off":"0:00"},{"cmd":"WAIT 54 TAXI R1 R B1 B 28L","off":"0:00"}]},{"cs":"FDX5813","type":"B77L","xpdr":"C","spawn":"2:03","airport":"KOAK","kind":"Parking","parking":"FDX7","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking FDX7","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"PANC","calt":36000,"cspd":486,"route":"OAK6 OAK GRTFL ENI FOT BOXER FULMR 4600N/13000W 5000N/13500W 5400N/14000W HMPTN MDO WITTI4","rmk":"/V/","ftype":"B77L/L"},"presets":[{"cmd":"PUSH B5","off":"0:00"},{"cmd":"WAIT 51 TAXI B5 B W W1 30","off":"0:00"}]},{"cs":"FDX614","type":"MD11","xpdr":"C","spawn":"4:07","airport":"KOAK","kind":"Parking","parking":"FDX3","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking FDX3","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KMEM","calt":35000,"cspd":475,"route":"OAK6 OAK SYRAH Q128 JSICA MLF DVC LBL RZC BRBBQ3","rmk":"/V/","ftype":"MD11/L"},"presets":[{"cmd":"PUSH B5","off":"0:00"},{"cmd":"WAIT 48 TAXI B5 B W W1 30","off":"0:00"}]},{"cs":"SWA1822","type":"B38M","xpdr":"C","spawn":"6:08","airport":"KOAK","kind":"Parking","parking":"21","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 21","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KSAN","calt":39000,"cspd":434,"route":"COAST9 MCKEY LAX COMIX2","rmk":"/V/","ftype":"B38M/L"},"presets":[{"cmd":"PUSH TE","off":"0:00"},{"cmd":"WAIT 51 TAXI TE U W W1 30","off":"0:00"}]},{"cs":"SWA2237","type":"B737","xpdr":"C","spawn":"8:20","airport":"KOAK","kind":"Parking","parking":"10","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 10","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KLAS","calt":31000,"cspd":433,"route":"CNDEL5 NTELL Q174 FLCHR COKTL4","rmk":"/V/","ftype":"B737/L"},"presets":[{"cmd":"PUSH TC","off":"0:00"},{"cmd":"WAIT 47 TAXI TC U W W1 30","off":"0:00"}]},{"cs":"SWA1662","type":"B737","xpdr":"C","spawn":"10:05","airport":"KOAK","kind":"Parking","parking":"24","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 24","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KBUR","calt":31000,"cspd":420,"route":"CNDEL5 KTINA CISKO RDHOT ROKKR3","rmk":"/V/","ftype":"B737/L"},"presets":[{"cmd":"PUSH TE","off":"0:00"},{"cmd":"WAIT 60 TAXI TE U W W1 30","off":"0:00"}]},{"cs":"JSX177","type":"E135","xpdr":"C","spawn":"11:02","airport":"KOAK","kind":"Parking","parking":"JSX2","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking JSX2","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KBUR","calt":31000,"cspd":438,"route":"CNDEL5 KTINA CISKO RDHOT ROKKR3","rmk":"/V/","ftype":"E135/L"},"presets":[{"cmd":"TAXI C B W W1 30 HS 28R","off":"0:00"},{"cmd":"SAY TAXIING TO RWY 30, WILL HOLD SHORT RWY 28R","off":"0:00"}]},{"cs":"SWA897","type":"B38M","xpdr":"C","spawn":"13:27","airport":"KOAK","kind":"Parking","parking":"22","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 22","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KONT","calt":37000,"cspd":432,"route":"CNDEL5 KAYEX LOSHN EHF ZIGGY7","rmk":"/V/","ftype":"B38M/L"},"presets":[{"cmd":"PUSH TE","off":"0:00"},{"cmd":"WAIT 44 TAXI TE U W W1 30","off":"0:00"}]},{"cs":"SWA1321","type":"B737","xpdr":"C","spawn":"13:58","airport":"KOAK","kind":"Parking","parking":"25","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 25","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KSNA","calt":37000,"cspd":437,"route":"COAST9 MCKEY TILLT RUKKI1","rmk":"/V/","ftype":"B737/L"},"presets":[{"cmd":"PUSH TC","off":"0:00"},{"cmd":"WAIT 37 TAXI TC U W W1 30","off":"0:00"}]},{"cs":"NKS1455","type":"A320","xpdr":"C","spawn":"18:15","airport":"KOAK","kind":"Parking","parking":"9","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 9","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KLAS","calt":31000,"cspd":413,"route":"CNDEL5 NTELL Q174 FLCHR COKTL4","rmk":"/V/","ftype":"A320/L"},"presets":[{"cmd":"PUSH S","off":"0:00"},{"cmd":"WAIT 46 TAXI S T U W W1 30","off":"0:00"}]},{"cs":"N176QS","type":"GL7T","xpdr":"C","spawn":"18:38","airport":"KOAK","kind":"Parking","parking":"KAI3","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking KAI3","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"LSZH","calt":39000,"cspd":503,"route":"OAK6 ORRCA MEEAD ROUTY GTF YYN 5500N/10000W 5930N/09000W BODRA ETBOS ALSAK SUBAX NAPIB DEVNU GOKIK 6300N/02000W ATSIX AKIVO NEXUS EVTAR N96 ROKAN P1 GODOS AMGOD BATAK SPI SUTAL UN852 GTQ UT27 BLM","rmk":"/V/","ftype":"GL7T/L"},"presets":[{"cmd":"TAXI C B 28R","off":"0:00"}]},{"cs":"SWA970","type":"B38M","xpdr":"C","spawn":"20:57","airport":"KOAK","kind":"Parking","parking":"31","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 31","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KSLC","calt":39000,"cspd":452,"route":"OAK6 OAK MOGEE Q124 SLOWN FLECC YUTES1","rmk":"/V/","ftype":"B38M/L"},"presets":[{"cmd":"PUSH TE","off":"0:00"},{"cmd":"WAIT 32 TAXI TE U W W1 30","off":"0:00"}]},{"cs":"SWA1261","type":"B38M","xpdr":"C","spawn":"20:37","airport":"KOAK","kind":"Parking","parking":"26","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 26","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KLAS","calt":31000,"cspd":432,"route":"CNDEL5 NTELL Q174 FLCHR COKTL4","rmk":"/V/","ftype":"B38M/L"},"presets":[{"cmd":"PUSH TE","off":"0:00"},{"cmd":"WAIT 50 TAXI TE U W W1 30","off":"0:00"}]},{"cs":"SWA3657","type":"B737","xpdr":"C","spawn":"26:12","airport":"KOAK","kind":"Parking","parking":"25","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking 25","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KBUR","calt":31000,"cspd":420,"route":"CNDEL5 KTINA CISKO RDHOT ROKKR3","rmk":"/V/","ftype":"B737/L"},"presets":[{"cmd":"PUSH TC","off":"0:00"},{"cmd":"WAIT 43 TAXI TC U W W1 30","off":"0:00"}]},{"cs":"TIV70","type":"C25B","xpdr":"C","spawn":"28:37","airport":"KOAK","kind":"Parking","parking":"SIG7","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking SIG7","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KSGU","calt":45000,"cspd":388,"route":"OAK6 OAK SYRAH Q128 JSICA ILC BERYL EHK","rmk":"/V/","ftype":"C25B/L"},"presets":[{"cmd":"TAXI D C B 28R","off":"0:00"}]},{"cs":"UPS957","type":"MD11","xpdr":"C","spawn":"43:27","airport":"KOAK","kind":"Parking","parking":"B","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking B","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KSDF","calt":35000,"cspd":455,"route":"OAK6 OAK TIPRE Q126 GAROT EKR J116 FQF J80 HLC SLN KK51G DAAVE DAMEN5","rmk":"/V/","ftype":"MD11/L"},"presets":[{"cmd":"PUSH S","off":"0:00"},{"cmd":"WAIT 35 TAXI S B W W1 30","off":"0:00"}]},{"cs":"N222CF","type":"S22T","xpdr":"C","spawn":"49:49","airport":"KOAK","kind":"Parking","parking":"OLD1","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking OLD1","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KHHR","calt":13000,"cspd":210,"route":"SUNOL V301 PXN AVE V137 GMN V23 LAX","rmk":"/V/","ftype":"S22T/L"},"presets":[{"cmd":"TAXI F C 33","off":"0:00"}]},{"cs":"CYO448","type":"LJ60","xpdr":"C","spawn":"52:44","airport":"KOAK","kind":"Parking","parking":"GA5","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking GA5","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KAFW","calt":41000,"cspd":451,"route":"OAK6 OAK SYRAH JSICA Q130 PNH MDANO WESAT2","rmk":"/V/","ftype":"LJ60/L"},"presets":[{"cmd":"TAXI C B 28R","off":"0:00"}]},{"cs":"N734BN","type":"C172","xpdr":"C","spawn":"55:40","airport":"KOAK","kind":"Parking","parking":"GA9","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking GA9","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KSTS","calt":4000,"cspd":109,"route":"NIMI5 OAK ALTAM V334 OAKEY V108 SGD","rmk":"/V/","ftype":"C172/L"},"presets":[{"cmd":"TAXI D C B 28R","off":"0:00"}]},{"cs":"FDX79","type":"B77L","xpdr":"C","spawn":"55:42","airport":"KOAK","kind":"Parking","parking":"FDX9","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking FDX9","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"PANC","calt":38000,"cspd":487,"route":"OAK6 OAK GRTFL ENI BOXER B453 MDO WITTI4","rmk":"/V/","ftype":"B77L/L"},"presets":[{"cmd":"PUSH B3","off":"0:00"},{"cmd":"WAIT 37 TAXI B3 B W W1 30","off":"0:00"}]},{"cs":"N754QS","type":"CL30","xpdr":"C","spawn":"58:09","airport":"KOAK","kind":"Parking","parking":"KAI2","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking KAI2","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"IFR","dep":"KOAK","dest":"KLAS","calt":37000,"cspd":412,"route":"OAK6 OAK LIN J84 BABIT J92 OAL BTY","rmk":"/V/","ftype":"CL30/L"},"presets":[{"cmd":"TAXI C B 28R","off":"0:00"}]},{"cs":"N629PU","type":"C172","xpdr":"C","spawn":"23:28","airport":"OAK","kind":"Parking","parking":"OLD5","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking OLD5","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"KOAK","calt":1000,"cspd":0,"route":"PATTERN","rmk":"","ftype":"C172/A"},"presets":[{"cmd":"TAXI F C 33","off":"0:00"},{"cmd":"SAY APREQ RWY 33 PATTERN","off":"0:00"}]},{"cs":"N302HB","type":"C172","xpdr":"C","spawn":"15:03","airport":"OAK","kind":"Parking","parking":"GA8","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking GA8","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"KCCR","calt":3500,"cspd":0,"route":"","rmk":"","ftype":"C172/A"},"presets":[{"cmd":"TAXI D C B 28R","off":"0:00"}]},{"cs":"N785Q","type":"SR22","xpdr":"C","spawn":"29:26","airport":"OAK","kind":"Parking","parking":"OLD1","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking OLD1","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"KSNS","calt":5500,"cspd":0,"route":"","rmk":"","ftype":"SR22/G"},"presets":[{"cmd":"TAXI F C 33","off":"0:00"},{"cmd":"SAY APREQ RWY 33 DEPARTURE","off":"0:00"}]},{"cs":"N779TE","type":"M20P","xpdr":"C","spawn":"44:46","airport":"OAK","kind":"Parking","parking":"NEW6","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking NEW6","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"O69","calt":4500,"cspd":0,"route":"","rmk":"","ftype":"M20P"},"presets":[{"cmd":"TAXI D C B 28R","off":"0:00"}]},{"cs":"N5330","type":"C182","xpdr":"C","spawn":"59:15","airport":"OAK","kind":"Parking","parking":"NEW4","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking NEW4","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"KHAF","calt":4500,"cspd":0,"route":"","rmk":"","ftype":"C182/G"},"presets":[{"cmd":"SAY REQUEST 28R AT ECHO","off":"0:00"},{"cmd":"TAXI D C E 28R","off":"0:00"}]},{"cs":"N86687","type":"C180","xpdr":"C","spawn":"42:09","airport":"OAK","kind":"Parking","parking":"NEW3","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking NEW3","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"KAUN","calt":5500,"cspd":0,"route":"","rmk":"","ftype":"C180/G"},"presets":[{"cmd":"SAY REQUEST 28R AT ECHO","off":"0:00"},{"cmd":"TAXI D C E 28R","off":"0:00"}]},{"cs":"N578B","type":"C172","xpdr":"C","spawn":"14:56","airport":"OAK","kind":"Parking","parking":"GA12","fix":"","alt":"","spd":"","hdg":"","nav":"","start":"Parking GA12","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KOAK","dest":"KPAO","calt":1000,"cspd":0,"route":"","rmk":"","ftype":"C172/A"},"presets":[{"cmd":"TAXI D C B 28R","off":"0:00"}]},{"cs":"N713UP","type":"BE36","xpdr":"C","spawn":"6:16","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK060012","alt":2500,"spd":"","hdg":"","nav":"OAK","start":"OAK060012","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KSCK","dest":"KOAK","calt":0,"cspd":0,"route":"","rmk":"","ftype":"BE36/A"},"presets":[]},{"cs":"N8215","type":"SR22","xpdr":"C","spawn":"14:02","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK150013","alt":1400,"spd":"","hdg":"","nav":"OAK","start":"OAK150013","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KPAO","dest":"KAPC","calt":0,"cspd":0,"route":"","rmk":"","ftype":"SR22/G"},"presets":[]},{"cs":"N20662","type":"R22","xpdr":"C","spawn":"22:27","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK010015","alt":2000,"spd":"","hdg":"","nav":"OAK","start":"OAK010015","diff":"Easy","onAlt":false,"approach":"","fp":null,"presets":[{"cmd":"SQV","off":"0:00"}]},{"cs":"N34945","type":"M20P","xpdr":"C","spawn":"31:11","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK010015","alt":2000,"spd":"","hdg":"","nav":"OAK","start":"OAK010015","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KCCR","dest":"KOAK","calt":0,"cspd":0,"route":"","rmk":"","ftype":"M20P"},"presets":[]},{"cs":"N178M","type":"C182","xpdr":"C","spawn":"40:19","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK160015","alt":1400,"spd":"","hdg":"","nav":"OAK","start":"OAK160015","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KMRY","dest":"KOAK","calt":0,"cspd":0,"route":"","rmk":"","ftype":"C182/G"},"presets":[]},{"cs":"N438V","type":"C182","xpdr":"C","spawn":"50:11","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK010015","alt":2000,"spd":"","hdg":"","nav":"OAK","start":"OAK010015","diff":"Easy","onAlt":false,"approach":"","fp":null,"presets":[{"cmd":"SQV","off":"0:00"}]},{"cs":"N4250","type":"C310","xpdr":"C","spawn":"60:02","airport":"OAK","kind":"FixOrFrd","parking":"","fix":"OAK080015","alt":2500,"spd":"","hdg":"","nav":"OAK","start":"OAK080015","diff":"Easy","onAlt":false,"approach":"","fp":{"rules":"VFR","dep":"KMOD","dest":"KOAK","calt":6500,"cspd":0,"route":"","rmk":"","ftype":"C310/G"},"presets":[]}];
+const SEL0 = ROWS.findIndex(r => r.cs === 'SWA2237');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inp = (v, cls='') => '<div class="in ' + cls + (v === '' || v == null ? ' ph' : '') + '">' + esc(v) + '</div>';
+const field = (label, v, cls='', badge='') => '<div><div class="lbl">' + esc(label) + (badge ? ' <span class="yo">YAAT-only</span>' : '') + '</div>' + inp(v, cls) + '</div>';
+const cb = (label, on) => '<div class="cb"><i class="' + (on ? 'on' : '') + '"></i>' + esc(label) + '</div>';
+const kindLabel = k => ({Parking:'Parking', FixOrFrd:'Fix or FRD', OnRunway:'On runway', OnFinal:'On final', Coordinates:'Coordinates'}[k] || k);
+
+const COLS = [
+  ['Callsign', r => (r.cs === 'UPS957' || r.cs === 'N713UP' ? '<span class="dot">&#9679;</span>' : '') + esc(r.cs), 100],
+  ['Type', r => esc(r.type), 70], ['Transponder', r => esc(r.xpdr), 112], ['Spawn delay', r => esc(r.spawn), 114],
+  ['Airport', r => esc(r.airport), 82], ['Start', r => esc(r.start), 92], ['Route', r => esc(r.fp ? r.fp.route : ''), 0],
+  ['Presets', r => r.presets.length || '', 70], ['Auto-track', r => '', 90],
+];
+function grid(routeW) {
+  const total = COLS.reduce((s, c) => s + (c[2] || routeW), 0);
+  let h = '<table style="width:' + total + 'px"><colgroup>' + COLS.map(c => '<col style="width:' + (c[2] || routeW) + 'px">').join('') + '</colgroup><thead><tr>' + COLS.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>';
+  ROWS.forEach((r, i) => { h += '<tr data-i="' + i + '">' + COLS.map(c => '<td>' + c[1](r) + '</td>').join('') + '</tr>'; });
+  return h + '</tbody></table>';
+}
+function chrome(inner) {
+  return '<div class="menubar"><span>File</span><span>Tools</span></div>' +
+    '<div class="topbar"><span class="artcc">ARTCC <b>ZOA</b></span><span class="btn">New</span><span class="btn">Duplicate</span><span class="sep"></span><span class="btn dis">Test in Room</span><span class="sep"></span><span class="btn">&#8635; Refresh</span><span class="sep"></span><span class="btn dis">&#8630; Undo</span><span class="btn dis">&#8631; Redo</span><span class="sep"></span><span class="btn dis">Save</span></div>' +
+    '<div class="body"><div class="browser"><div class="tabs"><span class="on">Local 1</span><span>Server 133</span></div><div class="row"><span>Facility:</span><span class="in combo" style="width:100px;flex:none">All</span></div><div class="item">S2-OAK-5 (2) | Practical Exam Preparati&hellip;<small>01M9795K1QC708TDS68SJ112DX</small></div></div>' +
+    '<div class="editor"><div class="edtabs"><span>General</span><span class="on">Aircraft</span></div><div class="view">' +
+    '<div class="actbar"><span class="btn">Add</span><span class="btn">Duplicate</span><span class="btn">Remove</span></div>' + inner + '</div></div></div>' +
+    '<div class="status">Imported S2-OAK-5 (2) | Practical Exam Preparation/Advanced Concepts (copy).<span class="chk"><span class="compat">ATCTrainer-compatible</span><span style="color:var(--danger)">0</span><span style="color:var(--warn)">11</span><span>2</span><b style="color:var(--text)">Checks</b></span></div>';
+}
+function startFields(r, mk, threeUp) {
+  let h = mk('Kind', kindLabel(r.kind), 'combo');
+  if (r.kind === 'Parking') {
+    h += '<div><div class="lbl">Parking</div><div class="row">' + inp(r.parking) + '<span class="btn">Pick on map</span><span class="btn">Assign Gate</span></div></div>';
+  } else {
+    const ash = mk('Altitude (ft)', r.alt) + mk('Speed (kt)', r.spd) + mk('Heading (deg)', r.hdg);
+    h += mk('Fix or FRD', r.fix) + (threeUp ? '<div class="pair" style="grid-template-columns:1fr 1fr 1fr">' + ash + '</div>' : ash) + mk('Navigation path', r.nav);
+  }
+  return h;
+}
+const routeLbl = '<div class="lbl" style="justify-content:space-between"><span>Route</span><span class="row"><span class="btn small">&#128269; Find Route&hellip;</span><span class="btn small">Apply Route&hellip;</span><span class="btn small">Flight Strip Editor&hellip;</span></span></div>';
+const presetRow = p => '<div class="preset"><div class="row">' + inp(p.cmd) + '<div class="in" style="flex:none;width:64px">' + esc(p.off) + '</div></div><div class="row" style="margin-top:3px"><span class="btn small">Up</span><span class="btn small">Down</span><span class="btn small">Duplicate</span><span class="btn small">Remove</span></div></div>';
+
+// Lane A: today's stacked side panel
+function detailA(r) {
+  const f = (l, v, c, b) => '<div class="lbl">' + esc(l) + (b ? ' <span class="yo">YAAT-only</span>' : '') + '</div>' + inp(v, c);
+  let h = '<div class="head">Aircraft</div>' + f('Callsign', r.cs) + f('Type', r.type) + f('Transponder', r.xpdr) + f('Spawn delay', r.spawn) +
+    f('Taxi time (seconds)', '', '', 1) + f('Airport', r.airport, 'combo') + f('Approach', r.approach) + f('Difficulty', r.diff) + cb('On altitude profile', r.onAlt) +
+    f('RPO note', '', 'area', 1) + '<div class="head">Starting conditions</div>' + startFields(r, (l, v, c) => f(l, v, c)) +
+    '<div class="head">Flight plan</div>' + cb('Has flight plan', !!r.fp);
+  if (r.fp) h += f('Rules', r.fp.rules, 'combo') + f('Departure', r.fp.dep) + f('Destination', r.fp.dest) + f('Cruise altitude (ft)', r.fp.calt) + f('Cruise speed (kt)', r.fp.cspd) +
+    routeLbl + inp(r.fp.route, 'wrap') + f('Remarks', r.fp.rmk, 'wrap') + f('Filed type', r.fp.ftype);
+  h += '<div class="head">Preset commands</div>' + r.presets.map(presetRow).join('') + '<div style="margin-top:6px"><span class="btn">Add preset</span></div>' +
+    '<div class="head">Auto-track</div>' + cb('Auto-track', false);
+  return h;
+}
+// Lane B: YAATEdit's arrangement
+function detailB(r) {
+  let h = '<div class="sect">General</div><div class="g4">' +
+    field('Callsign', r.cs) + field('Type', r.type, 'combo') + field('Transponder', r.xpdr) + field('Spawn delay', r.spawn) +
+    field('Airport', r.airport, 'combo') + field('Approach', r.approach) + field('Difficulty', r.diff) + '<div><div class="lbl">&nbsp;</div>' + cb('On altitude profile', r.onAlt) + '</div>' +
+    field('Taxi time (seconds)', '', '', 1) + '<div class="span3"><div class="lbl">RPO note <span class="yo">YAAT-only</span></div>' + inp('', 'area') + '</div></div>' +
+    '<div class="hr"></div><div class="sect">Starting conditions</div><div class="g4">' + startFields(r, (l, v, c) => field(l, v, c)).replace('<div><div class="lbl">Parking', '<div class="span3"><div class="lbl">Parking') + '</div>' +
+    '<div class="hr"></div><div class="sect" style="display:flex;gap:12px;align-items:center">Flight plan ' + cb('Has flight plan', !!r.fp).replace('class="cb"', 'class="cb" style="margin:0;font-weight:400"') + '</div>';
+  if (r.fp) h += '<div class="g3">' + field('Rules', r.fp.rules, 'combo') + field('Departure', r.fp.dep) + field('Destination', r.fp.dest) +
+    field('Cruise altitude (ft)', r.fp.calt) + field('Cruise speed (kt)', r.fp.cspd) + field('Filed type', r.fp.ftype) +
+    '<div class="span3">' + routeLbl + inp(r.fp.route, 'wrap') + '</div><div class="span3">' + field('Remarks', r.fp.rmk) + '</div></div>';
+  h += '<div class="hr"></div><div class="sect" style="display:flex;justify-content:space-between">Preset commands <span class="btn">Add preset</span></div><div class="ptable"><div class="ph"><div>Offset</div><div>Command</div><div>Actions</div></div>' +
+    r.presets.map(p => '<div class="pr"><div class="in">' + esc(p.off) + '</div>' + inp(p.cmd) + '<div class="row"><span class="btn small">Up</span><span class="btn small">Down</span><span class="btn small">Duplicate</span><span class="btn small">Remove</span></div></div>').join('') +
+    '</div><div class="hr"></div><div class="sect">Auto-track</div>' + cb('Auto-track', false);
+  return h;
+}
+// Lane C: grouped columns
+function detailC(r) {
+  const p2 = (a, b) => '<div class="pair">' + a + b + '</div>';
+  let c1 = '<div class="colhead">Aircraft</div>' + p2(field('Callsign', r.cs), field('Type', r.type, 'combo')) + p2(field('Transponder', r.xpdr), field('Spawn delay', r.spawn)) +
+    p2(field('Airport', r.airport, 'combo'), field('Approach', r.approach)) + p2(field('Difficulty', r.diff), field('Taxi time (s)', '', '', 1)) + cb('On altitude profile', r.onAlt) +
+    '<div class="lbl">RPO note <span class="yo">YAAT-only</span></div>' + inp('', 'area');
+  let c2 = '<div class="colhead">Starting conditions</div>' + startFields(r, (l, v, c) => field(l, v, c), true) + '<div class="colhead" style="margin-top:14px">Auto-track</div>' + cb('Auto-track', false);
+  let c3 = '<div class="colhead">Flight plan ' + cb('Has flight plan', !!r.fp).replace('class="cb"', 'class="cb" style="margin:0 0 0 auto;font-weight:400;font-size:12px"') + '</div>';
+  if (r.fp) c3 += '<div class="pair" style="grid-template-columns:1fr 1fr 1fr">' + field('Rules', r.fp.rules, 'combo') + field('Departure', r.fp.dep) + field('Destination', r.fp.dest) + '</div>' +
+    '<div class="pair" style="grid-template-columns:1fr 1fr 1fr">' + field('Cruise alt (ft)', r.fp.calt) + field('Cruise spd (kt)', r.fp.cspd) + field('Filed type', r.fp.ftype) + '</div>' +
+    routeLbl + inp(r.fp.route, 'wrap') + field('Remarks', r.fp.rmk);
+  let pre = '<div class="colhead" style="margin-top:12px">Preset commands <span style="margin-left:auto" class="btn small">Add preset</span></div><div class="cpre">' +
+    r.presets.map(p => '<div class="preset">' + inp(p.cmd) + '<div class="in">' + esc(p.off) + '</div><div class="row"><span class="btn small">&#8593;</span><span class="btn small">&#8595;</span><span class="btn small">Duplicate</span><span class="btn small">Remove</span></div></div>').join('') + '</div>';
+  return '<div class="cols"><div>' + c1 + '</div><div>' + c2 + '</div><div>' + c3 + '</div></div>' + pre;
+}
+function selbar(r, i) {
+  return '<span class="cs">' + esc(r.cs) + '</span><span class="meta">' + esc(r.type) + ' &middot; ' + esc(r.start) + (r.fp ? ' &middot; ' + esc(r.fp.dep) + ' &rarr; ' + esc(r.fp.dest) : '') + ' &middot; spawns ' + esc(r.spawn) + '</span><span class="meta" style="margin-left:8px">' + (i + 1) + ' of ' + ROWS.length + '</span><span class="nav"><span class="btn small">&#9650; Previous</span><span class="btn small">&#9660; Next</span></span>';
+}
+const LANES = {
+  A: { inner: () => '<div class="split"><div class="grid">' + grid(400) + '</div><div class="detail"></div></div>', detail: detailA },
+  B: { inner: () => '<div class="grid">' + grid(366) + '</div><div class="hsplit"></div><div class="detail"></div>', detail: detailB },
+  C: { inner: () => '<div class="grid">' + grid(366) + '</div><div class="grip" title="Drag to resize the list"></div><div class="selbar"></div><div class="detail"></div>', detail: detailC },
+};
+function select(win, lane, i, scroll) {
+  const r = ROWS[i];
+  win.querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel'));
+  const tr = win.querySelector('tr[data-i="' + i + '"]'); tr.classList.add('sel');
+  win.querySelector('.detail').innerHTML = LANES[lane].detail(r);
+  const sb = win.querySelector('.selbar'); if (sb) sb.innerHTML = selbar(r, i);
+  if (scroll) { const g = win.querySelector('.grid'); const top = tr.offsetTop - 30; if (top < g.scrollTop || top + 23 > g.scrollTop + g.clientHeight - 30) g.scrollTop = top - 2 * 23; }
+  win.querySelectorAll('.btn.dis').forEach(() => {});
+}
+document.querySelectorAll('.win').forEach(win => {
+  const lane = win.dataset.lane;
+  win.innerHTML = chrome(LANES[lane].inner());
+  win.classList.add('lane' + lane);
+  win.querySelector('tbody').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) select(win, lane, +tr.dataset.i, false); });
+  select(win, lane, SEL0, true);
+  const grip = win.querySelector('.grip');
+  if (grip) {
+    grip.addEventListener('pointerdown', e => {
+      const g = win.querySelector('.grid'); const y0 = e.clientY; const h0 = g.offsetHeight; grip.setPointerCapture(e.pointerId);
+      const mv = ev => { g.style.setProperty('--gridH', Math.max(100, Math.min(560, h0 + ev.clientY - y0)) + 'px'); win.style.setProperty('--gridH', g.style.getPropertyValue('--gridH')); };
+      const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); };
+      grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+    });
+  }
+});
+</script>
+</body>
+</html>
