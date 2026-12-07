@@ -973,7 +973,7 @@ public class DescendViaExceptSpeedTests
         OakesHarness harness = PastOakes("12");
         CommandResult result = Send(harness, "DVXM 250 SULRR");
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Descend via STAR, except maintain 250 knots until SULRR", result.Message);
+        Assert.Equal("Descend via the OAKES3 arrival, except maintain 250 knots until SULRR", result.Message);
     }
 
     private static ParsedCommand Parse(string text) => Assert.IsAssignableFrom<ParsedCommand>(CommandParser.Parse(text).Value);

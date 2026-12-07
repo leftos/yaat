@@ -430,6 +430,22 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("EXIT while held after LAHSO", HeldAfterLahsoOnSfo, () => One(new ExitLeftCommand(false, "C", false))),
         AgreementRow.Compared("GIVEWAY N123", TaxiingOnTaxiwayB, () => One(new GiveWayCommand("N123"))),
         AgreementRow.Compared("ATXI 28L", HelicopterAtOak, () => One(new AirTaxiCommand("28L"))),
+        // Brief 7 (missing readbacks)
+        AgreementRow.Compared("DVIA", () => OnSerfr4(20000), () => One(new DescendViaCommand(null))),
+        AgreementRow.Compared("DVIA 11000", () => OnSerfr4(20000), () => One(new DescendViaCommand(11000))),
+        AgreementRow.Compared("DVIA FL190", () => OnSerfr4(30000), () => One(new DescendViaCommand(19000))),
+        AgreementRow.Compared("DVIA SPD 250 EPICK", () => OnSerfr4(20000), DescendViaSpeedAtEpick),
+        AgreementRow.Compared("DVXM 280 EPICK", () => OnSerfr4(20000), () => DescendViaExceptSpeed(280, null, "EPICK")),
+        AgreementRow.Compared("DVXM 280", () => OnSerfr4(20000), () => DescendViaExceptSpeed(280, null, null)),
+        AgreementRow.Compared("DVXM M.78", () => OnSerfr4(35000), () => DescendViaExceptSpeed(null, 0.78, null)),
+        AgreementRow.Compared("CVIA FL260", OnPorte3, () => One(new ClimbViaCommand(26000))),
+        AgreementRow.Compared("JRADO SJC 270", () => Airborne(5000), () => JoinSjcRadial(270, outbound: true)),
+        AgreementRow.Compared("JRADI SJC 090", () => Airborne(5000), () => JoinSjcRadial(90, outbound: false)),
+        AgreementRow.Compared("JAWY V334", OnV334, () => One(new JoinAirwayCommand("V334"))),
+        AgreementRow.Compared("JFAC ILS28R", OnKoakFinal, () => One(new JoinFinalApproachCourseCommand("ILS28R"))),
+        AgreementRow.Compared("JFAC RNAV28RZ", OnKoakFinal, () => One(new JoinFinalApproachCourseCommand("RNAV28RZ"))),
+        AgreementRow.Compared("RWY 28R ground", OnGroundAtKoak28R, () => One(new AssignRunwayCommand("28R"))),
+        AgreementRow.Compared("RWY 28R airborne", OnKoakFinal, () => One(new AssignRunwayCommand("28R"))),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
@@ -543,6 +559,19 @@ public partial class ReadbackAgreementTests
     [InlineData("GIVEWAY N123", "Behind the traffic (N123)")]
     [InlineData("ATXI 28L", "Air taxi to runway 28L (holding short)")]
     [InlineData("EXIT while held after LAHSO", "Exit left C, holding short of runway 1L (stored until cleared to cross)")]
+    [InlineData("DVIA", "Descend via the SERFR4 arrival")]
+    [InlineData("DVIA 11000", "Descend via the SERFR4 arrival, except maintain 11000")]
+    [InlineData("DVIA FL190", "Descend via the SERFR4 arrival, except maintain FL190")]
+    [InlineData("DVIA SPD 250 EPICK", "Descend via the SERFR4 arrival, except cross EPICK at 250 knots")]
+    [InlineData("DVXM 280 EPICK", "Descend via the SERFR4 arrival, except maintain 280 knots until EPICK")]
+    [InlineData("DVXM 280", "Descend via the SERFR4 arrival, except maintain 280 knots")]
+    [InlineData("DVXM M.78", "Descend via the SERFR4 arrival, except maintain Mach 0.78")]
+    [InlineData("CVIA FL260", "Climb via SID, except maintain FL260")]
+    [InlineData("JRADO SJC 270", "Fly present heading, intercept the SJC 270 radial outbound")]
+    [InlineData("JRADI SJC 090", "Fly present heading, intercept the SJC 090 radial inbound")]
+    [InlineData("JFAC ILS28R", "Join the localizer runway 28R (I28R)")]
+    [InlineData("RWY 28R ground", "Runway 28R")]
+    [InlineData("RWY 28R airborne", "Runway 28R")]
     public void Rsp_IsExactlyTheReadbackPlusItsParentheticals(string name, string expected)
     {
         AgreementRow row = Rows.Single(r => r.Name == name);

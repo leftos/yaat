@@ -1142,12 +1142,15 @@ public static class CommandDescriber
 
     /// <summary>
     /// DVXM's natural text, with the fix written as <paramref name="fixText"/>: "Descend via STAR, except maintain 250 knots until
-    /// SUNOL", "Descend via STAR, except maintain 250 knots", "Descend via STAR, except maintain Mach 0.78 until SUNOL".
+    /// SUNOL", "Descend via STAR, except maintain 250 knots", "Descend via STAR, except maintain Mach 0.78 until SUNOL". With
+    /// <paramref name="starId"/>, the RSP, it names the STAR as the readback does: "Descend via the SERFR4 arrival, except
+    /// maintain 280 knots until EPICK". The Mach number is in the MACH readback's terminal format ("0.78", "0.8").
     /// </summary>
-    internal static string DescribeDvxmNatural(DescendViaExceptSpeedCommand cmd, string? fixText)
+    internal static string DescribeDvxmNatural(DescendViaExceptSpeedCommand cmd, string? fixText, string? starId = null)
     {
-        string speed = cmd.Mach is { } mach ? $"Mach {mach.ToString("F2", CultureInfo.InvariantCulture)}" : $"{cmd.Speed} knots";
-        return fixText is null ? $"Descend via STAR, except maintain {speed}" : $"Descend via STAR, except maintain {speed} until {fixText}";
+        string speed = cmd.Mach is { } mach ? $"Mach {mach.ToString("0.##", CultureInfo.InvariantCulture)}" : $"{cmd.Speed} knots";
+        string via = starId is null ? "Descend via STAR" : $"Descend via the {starId.ToUpperInvariant()} arrival";
+        return fixText is null ? $"{via}, except maintain {speed}" : $"{via}, except maintain {speed} until {fixText}";
     }
 
     internal static string DescribeNatural(ParsedCommand command)

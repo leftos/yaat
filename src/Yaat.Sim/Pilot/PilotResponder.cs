@@ -848,6 +848,7 @@ public static partial class PilotResponder
                 new TakeoffRunwayWording(IncludeRunway: false, Intersection: null)
             ),
             _ when HasNoReadbackClause(cmd) => null,
+            _ when MissingReadbackClause(cmd, aircraft) is { } missing => missing,
             HoldShortCommand hsc when IsUnmakeableHoldShort(aircraft, hsc) => BuildUnableHoldShortClause(hsc),
             ClearedToLandCommand cland => BuildClearedToLandClause(aircraft, cland) ?? VerbalizeDual(cland, aircraft.Callsign, speechContext, trace),
             LandAndHoldShortCommand lahso => BuildLandAndHoldShortClause(aircraft, lahso),
@@ -4402,6 +4403,135 @@ public static partial class PilotResponder
         }
         return ($" {term}", $" {tts}");
     }
+
+    /// <summary>
+    /// The readbacks of the commands that had none (YAAT-3530, docs/pilot-phraseology.md): descend via, the radial and airway
+    /// joins, the final approach course join and the runway assignment. Null for any other command, and where the clause
+    /// cannot be named (no active STAR, an approach that does not resolve): the verbalizer then speaks it as before.
+    /// </summary>
+    private static PilotSpeechText? MissingReadbackClause(ParsedCommand cmd, AircraftState aircraft) =>
+        cmd switch
+        {
+            DescendViaCommand dvia => BuildDescendViaClause(aircraft, DescendViaExceptClause(dvia)),
+            DescendViaExceptSpeedCommand dvxm => BuildDescendViaClause(aircraft, DescendViaExceptSpeedClause(dvxm)),
+            JoinRadialOutboundCommand jrado => BuildJoinRadialClause(jrado.FixName, jrado.Radial, "outbound"),
+            JoinRadialInboundCommand jradi => BuildJoinRadialClause(jradi.FixName, jradi.Radial, "inbound"),
+            JoinAirwayCommand jawy => new PilotSpeechText(
+                $"fly present heading, join {jawy.AirwayId.ToUpperInvariant()}",
+                $"fly present heading, join {PhraseologyVerbalizer.SpellRouteString(jawy.AirwayId)}"
+            ),
+            JoinFinalApproachCourseCommand jfac => BuildJoinFinalApproachCourseClause(aircraft, jfac),
+            AssignRunwayCommand rwy => new PilotSpeechText(
+                $"runway {PhraseologyVerbalizer.CompactRunway(rwy.RunwayId)}",
+                $"runway {PhraseologyVerbalizer.SpellRunway(rwy.RunwayId)}"
+            ),
+            _ => null,
+        };
+
+    /// <summary>
+    /// "descend via the SERFR4 arrival" and its "except" clause (7110.65 4-5-7.h, h.9, h.11 NOTE 2), naming the active STAR as
+    /// the descend-via check-in does (<see cref="BuildViaClause"/>). Null with no active STAR.
+    /// </summary>
+    private static PilotSpeechText? BuildDescendViaClause(AircraftState aircraft, (string Term, string Tts) except)
+    {
+        if (string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId))
+        {
+            return null;
+        }
+
+        (string procTerm, string procTts) = PhraseologyVerbalizer.ProcedureName(aircraft.Procedure.ActiveStarId);
+        return new PilotSpeechText($"descend via the {procTerm} arrival{except.Term}", $"descend via the {procTts} arrival{except.Tts}");
+    }
+
+    /// <summary>
+    /// The "except" clause of a DVIA: ", except cross EPICK at 250 knots" for a speed at a fix, ", except maintain 11000" for a
+    /// bottom altitude, empty for a bare one. A speed with no fix is not flown (YAAT-3581), so it is not read back.
+    /// </summary>
+    private static (string Term, string Tts) DescendViaExceptClause(DescendViaCommand cmd)
+    {
+        if ((cmd.Speed is { } speed) && (cmd.SpeedFixName is { } fix))
+        {
+            return (
+                $", except cross {PhraseologyVerbalizer.FixDisplayText(fix)} at {speed} knots",
+                $", except cross {PhraseologyVerbalizer.SpellFix(fix)} at {PhraseologyVerbalizer.SpeedWords(speed)} knots"
+            );
+        }
+
+        if (cmd.Altitude is { } altitude)
+        {
+            return (
+                $", except maintain {PhraseologyVerbalizer.CompactAltitude(altitude)}",
+                $", except maintain {PhraseologyVerbalizer.AltitudeWords(altitude)}"
+            );
+        }
+
+        return ("", "");
+    }
+
+    /// <summary>
+    /// The "except" clause of a DVXM (7110.65 5-7-2.e): ", except maintain 280 knots until EPICK", the Mach form in the MACH
+    /// readback's terminal format, ", except maintain Mach 0.78", spoken "mach point seven eight" (7110.65 2-4-17).
+    /// </summary>
+    private static (string Term, string Tts) DescendViaExceptSpeedClause(DescendViaExceptSpeedCommand cmd)
+    {
+        (string term, string tts) = cmd.Mach is { } mach
+            ? ($"Mach {mach.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}", $"mach {PhraseologyVerbalizer.MachWords(mach)}")
+            : ($"{cmd.Speed} knots", $"{PhraseologyVerbalizer.SpeedWords(cmd.Speed ?? 0)} knots");
+        if (cmd.FixName is { } fix)
+        {
+            term += $" until {PhraseologyVerbalizer.FixDisplayText(fix)}";
+            tts += $" until {PhraseologyVerbalizer.SpellFix(fix)}";
+        }
+
+        return ($", except maintain {term}", $", except maintain {tts}");
+    }
+
+    /// <summary>
+    /// "fly present heading, intercept the SJC 270 radial outbound" (7110.65 5-6-2.b, 2-5-2.b.1): the radial's digits, spoken
+    /// one by one.
+    /// </summary>
+    private static PilotSpeechText BuildJoinRadialClause(string fix, int radial, string side) =>
+        new(
+            $"fly present heading, intercept the {PhraseologyVerbalizer.FixDisplayText(fix)} {radial:D3} radial {side}",
+            $"fly present heading, intercept the {PhraseologyVerbalizer.SpellFix(fix)} {PhraseologyVerbalizer.DigitsWords(radial, 3)} radial {side}"
+        );
+
+    /// <summary>
+    /// "join the localizer runway 28R" for a localizer-based approach, "join the final approach course runway 28R" for any
+    /// other: a lateral join, so never the word "approach", which would read as an approach clearance. The approach resolves
+    /// as the JFAC dispatch resolves it; null when it does not.
+    /// </summary>
+    private static PilotSpeechText? BuildJoinFinalApproachCourseClause(AircraftState aircraft, JoinFinalApproachCourseCommand cmd)
+    {
+        string? approachId =
+            cmd.ApproachId ?? aircraft.Approach.Expected ?? aircraft.Procedure.DestinationRunway ?? aircraft.Procedure.DepartureRunway;
+        string airport = CommandDispatcher.ResolveAirport(aircraft);
+        if (string.IsNullOrEmpty(approachId) || string.IsNullOrEmpty(airport))
+        {
+            return null;
+        }
+
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        string? resolvedId = navDb.ResolveApproachId(airport, approachId);
+        if ((resolvedId is null) || (navDb.GetApproach(airport, resolvedId) is not { Runway: { } runwayId } procedure))
+        {
+            return null;
+        }
+
+        string runway = RunwayIdentifier.ToDisplayDesignator(runwayId);
+        string course = FinalCourseWords(procedure);
+        return new PilotSpeechText(
+            $"join the {course} runway {PhraseologyVerbalizer.CompactRunway(runway)}",
+            $"join the {course} runway {PhraseologyVerbalizer.SpellRunway(runway)}"
+        );
+    }
+
+    /// <summary>
+    /// What a JFAC joins: "localizer" for a localizer-based approach (ILS, LOC, LOC BC, LDA, SDF; 7110.65 5-9-4 calls an ILS
+    /// final course the localizer), else "final approach course". The JFAC RSP states the same words.
+    /// </summary>
+    internal static string FinalCourseWords(CifpApproachProcedure procedure) =>
+        char.ToUpperInvariant(procedure.TypeCode) is 'I' or 'L' or 'B' or 'X' or 'U' ? "localizer" : "final approach course";
 
     /// <summary>
     /// The VFR airborne check-in: facility, callsign, type, position from the primary airport, altitude and request (AIM

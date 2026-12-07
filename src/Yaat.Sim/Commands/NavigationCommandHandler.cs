@@ -48,7 +48,7 @@ internal static class NavigationCommandHandler
         // It goes directly behind this block, so the next ';' block of the chain waits until the radial is joined.
         aircraft.Queue.InsertFollowUp(BuildJradoInterceptBlock(cmd, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
-        return CommandDispatcher.Ok($"Fly present heading, intercept {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial outbound");
+        return CommandDispatcher.Ok($"Fly present heading, intercept the {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial outbound");
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ internal static class NavigationCommandHandler
         // the chain waits until the aircraft is established inbound.
         aircraft.Queue.InsertFollowUp(BuildJradiInterceptBlock(cmd, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
-        return CommandDispatcher.Ok($"Fly present heading, intercept {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial inbound");
+        return CommandDispatcher.Ok($"Fly present heading, intercept the {FixDisplay(cmd.FixName)} {cmd.Radial:D3} radial inbound");
     }
 
     /// <summary>
@@ -1903,7 +1903,7 @@ internal static class NavigationCommandHandler
         plan = new AirwayInterceptPlan(interceptFixName, interceptFixLat, interceptFixLon, segmentRadial, navTargets, remainingFixes);
 
         string fixListStr = string.Join(" ", remainingFixes.Select(FixDisplay));
-        return CommandDispatcher.Ok($"Fly present heading, intercept {cmd.AirwayId}: {fixListStr}");
+        return CommandDispatcher.Ok($"Fly present heading, join {cmd.AirwayId} ({cmd.AirwayId}: {fixListStr})");
     }
 
     /// <summary>
@@ -2253,7 +2253,7 @@ internal static class NavigationCommandHandler
         aircraft.Phases.Start(startCtx);
 
         return CommandDispatcher.Ok(
-            $"Join final approach course, {resolvedId}, runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")}"
+            $"Join the {PilotResponder.FinalCourseWords(procedure)} runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")} ({resolvedId})"
         );
     }
 
@@ -2298,7 +2298,7 @@ internal static class NavigationCommandHandler
 
         if (cmd.Altitude is not null)
         {
-            return CommandDispatcher.Ok($"Climb via SID, except maintain {cmd.Altitude:N0}");
+            return CommandDispatcher.Ok($"Climb via SID, except maintain {PhraseologyVerbalizer.CompactAltitude(cmd.Altitude.Value)}");
         }
 
         return CommandDispatcher.Ok("Climb via SID");
@@ -2564,7 +2564,9 @@ internal static class NavigationCommandHandler
         }
 
         PlaceDvxmEnd(cmd, aircraft, ctx.TransmissionId);
-        return CommandDispatcher.Ok(CommandDescriber.DescribeDvxmNatural(cmd, cmd.FixName is { } named ? FixDisplay(named) : null));
+        return CommandDispatcher.Ok(
+            CommandDescriber.DescribeDvxmNatural(cmd, cmd.FixName is { } named ? FixDisplay(named) : null, aircraft.Procedure.ActiveStarId)
+        );
     }
 
     /// <summary>
@@ -2795,16 +2797,23 @@ internal static class NavigationCommandHandler
             speedFix.SpeedRestriction = new CifpSpeedRestriction(speed, CifpSpeedRestrictionType.AtOrBelow);
             speedFix.SpeedTransmissionId = StampedTransmission(transmissionId);
 
-            return CommandDispatcher.Ok($"Descend via STAR, {speed} knots at {FixDisplay(speedFix.Name)}");
+            return CommandDispatcher.Ok($"{DescendViaText(aircraft)}, except cross {FixDisplay(speedFix.Name)} at {speed} knots");
         }
 
-        if (cmd.Altitude is not null)
+        if (cmd.Altitude is { } bottom)
         {
-            return CommandDispatcher.Ok($"Descend via STAR, except maintain {cmd.Altitude:N0}");
+            return CommandDispatcher.Ok($"{DescendViaText(aircraft)}, except maintain {PhraseologyVerbalizer.CompactAltitude(bottom)}");
         }
 
-        return CommandDispatcher.Ok("Descend via STAR");
+        return CommandDispatcher.Ok(DescendViaText(aircraft));
     }
+
+    /// <summary>
+    /// "Descend via the SERFR4 arrival": the RSP of a descend via names the active STAR as the pilot's readback does
+    /// (7110.65 4-5-7.h).
+    /// </summary>
+    private static string DescendViaText(AircraftState aircraft) =>
+        $"Descend via the {(aircraft.Procedure.ActiveStarId ?? "").ToUpperInvariant()} arrival";
 
     /// <summary>
     /// Overlays the active STAR's published crossing restrictions onto the live route, by fix name: a level STAR spawn

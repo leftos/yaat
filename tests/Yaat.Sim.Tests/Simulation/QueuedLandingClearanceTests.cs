@@ -471,7 +471,7 @@ public class QueuedLandingClearanceTests(ITestOutputHelper output)
 
         string[] expected =
         [
-            "Fly present heading, intercept OAK 120 radial outbound",
+            "Fly present heading, intercept the OAK 120 radial outbound",
             "Proceed direct VPCOL",
             "Enter right downwind, Runway 28R",
             "Cleared to land runway 28R, armed for the queued pattern entry",
