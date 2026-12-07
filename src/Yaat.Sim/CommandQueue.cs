@@ -217,8 +217,10 @@ public class CommandBlock
 
     /// <summary>
     /// Whether the queue has advanced past this block: set when the block was ready to advance at the head of the
-    /// queue, and never cleared. <see cref="CommandQueue.CurrentBlockIndex"/> is the first block without it, and the
-    /// queue removes a passed leading block on the next tick (<see cref="CommandQueue.TrimPassedPrefix"/>).
+    /// queue, or, for a Ground block whose commands are all Immediate, when it applies with a phase active
+    /// (<see cref="FlightPhysics.PassesAtApply"/>), and never cleared. <see cref="CommandQueue.CurrentBlockIndex"/> is
+    /// the first block without it, and the queue removes a passed leading block on the next tick
+    /// (<see cref="CommandQueue.TrimPassedPrefix"/>).
     /// </summary>
     public bool IsPassed { get; set; }
 

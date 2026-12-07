@@ -582,4 +582,4 @@ If `Position` is non-finite or out of range (`|lat| > 90`, `|lon| > 180`), the W
 - **`UpdatePosition` uses a flat-earth approximation** (`NmPerDegLat = 60`, longitude scaled by `cos(lat)`); fine per-tick but not a great-circle
   step — don't reuse it for long-range geometry.
 - **While a phase is active, `UpdateCommandQueue` skips block advancement.** Conditional triggers still fire, but the three `Notify*` hooks are
-  the only way a queued block fires during a phase. Forget the hook and a sequential compound sits untouched.
+  the only way a queued block fires during a phase. Forget the hook and a sequential compound sits untouched. A purely Ground, all-Immediate, track-free block is the exception: `ApplyBlock` passes it at apply (`PassesAtApply`), see [command-chaining.md](command-chaining.md).

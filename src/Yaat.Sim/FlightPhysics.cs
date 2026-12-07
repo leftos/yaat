@@ -6677,7 +6677,39 @@ public static class FlightPhysics
             DiscardFollowUpsSupersededByHeading(aircraft, block);
         }
 
+        // A Ground block whose commands are all Immediate has handed its effect to the running phase at apply and is
+        // done, so the passed-prefix trim drops it on the next tick. A no-phase queue passes it through its chain
+        // frontier instead.
+        block.IsPassed |= PassesAtApply(aircraft, block);
+
         return BlockApplyOutcome.Applied;
+    }
+
+    /// <summary>
+    /// Whether an applied block is done the moment it applies: a purely <see cref="CommandDimension.Ground"/> block, every
+    /// command of which is <see cref="TrackedCommandType.Immediate"/>, carrying no track command, with a phase active once
+    /// it has applied. Such a block hands its effect to that phase and has nothing left to complete — under a phase the
+    /// queue never steps its chains, so <see cref="StepChainFrontier"/> would otherwise never pass it. A track-bearing block
+    /// is left for the trigger scan that dispatches its track commands, which only visits blocks still in the queue. A tower
+    /// clearance carrying a departure heading or altitude (Lateral or Vertical axes) completes through its own phase, and a
+    /// block holding a WAIT counts down after apply.
+    /// </summary>
+    internal static bool PassesAtApply(AircraftState aircraft, CommandBlock block)
+    {
+        if ((block.Dimensions != CommandDimension.Ground) || block.HasTrackCommand || (aircraft.Phases?.CurrentPhase is null))
+        {
+            return false;
+        }
+
+        foreach (TrackedCommand cmd in block.Commands)
+        {
+            if (cmd.Type != TrackedCommandType.Immediate)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
