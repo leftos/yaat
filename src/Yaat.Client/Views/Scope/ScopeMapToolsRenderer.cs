@@ -7,8 +7,8 @@ namespace Yaat.Client.Views.Scope;
 /// <summary>
 /// Draws the map tools on the Scope: under the tracks the range ring, gray at the RINGS brightness group, the FIX overlay's
 /// crosses at the MAP B brightness (teal for the selected aircraft's programmed fixes, labelled with the hovered one), and the
-/// pinned markers as CRC draws its .FF markers (<see cref="DrawMarkers"/>); and over every other layer the weather lines, STARS
-/// green mono 14 at the bottom left growing upward, and the Ctrl-hover label on a dark rounded box beside the pointer: the MVA
+/// pinned markers as CRC draws its .FF markers (<see cref="DrawMarkers"/>); and over every other layer the weather lines under the
+/// clock line, STARS green mono 14 at the bottom left growing upward, and the Ctrl-hover label on a dark rounded box beside the pointer: the MVA
 /// readout, a rule and one row per sector slice, the row holding the hovered aircraft's altitude filled white with black text.
 /// </summary>
 internal sealed class ScopeMapToolsRenderer : IDisposable
@@ -431,12 +431,14 @@ internal sealed class ScopeMapToolsRenderer : IDisposable
     /// <summary>One horizontal run of a marker glyph's lit pixels: its left end's offset from the point and its length.</summary>
     private readonly record struct MarkerRun(int Dx, int Dy, int Length);
 
+    // The clock line sits on top of the stack, so the weather lines keep their places above the bottom inset.
     private void DrawWeather(SKCanvas canvas, ScopeWeatherText weather, float height)
     {
-        float[] baselines = WeatherBaselines(weather.Lines.Count, height, weather.BottomInset);
+        IReadOnlyList<string> lines = weather.DrawnLines;
+        float[] baselines = WeatherBaselines(lines.Count, height, weather.BottomInset);
         for (int i = 0; i < baselines.Length; i++)
         {
-            canvas.DrawText(weather.Lines[i], WeatherMargin, baselines[i], SKTextAlign.Left, _weatherFont, _weatherPaint);
+            canvas.DrawText(lines[i], WeatherMargin, baselines[i], SKTextAlign.Left, _weatherFont, _weatherPaint);
         }
     }
 

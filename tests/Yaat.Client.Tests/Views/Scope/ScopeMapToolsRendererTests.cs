@@ -66,6 +66,41 @@ public class ScopeMapToolsRendererTests
     }
 
     [Fact]
+    public void WeatherText_WithAClock_DrawsItAsTheTopLine_TheWeatherLinesStayPut()
+    {
+        var weather = new ScopeWeatherText(["SFO A", "OAK B"], 10, "1523/41");
+
+        Assert.Equal(["1523/41", "SFO A", "OAK B"], weather.DrawnLines);
+        float[] withClock = ScopeMapToolsRenderer.WeatherBaselines(weather.DrawnLines.Count, 600, 10);
+        float[] withoutClock = ScopeMapToolsRenderer.WeatherBaselines(weather.Lines.Count, 600, 10);
+        Assert.Equal(withoutClock, withClock[1..]);
+        Assert.Equal(withClock[1] - 18, withClock[0]);
+    }
+
+    [Fact]
+    public void WeatherText_ClockAlone_SitsWhereTheLowestLineWould()
+    {
+        var weather = new ScopeWeatherText([], 10, "1523/41");
+
+        Assert.Equal(["1523/41"], weather.DrawnLines);
+        Assert.Equal(ScopeMapToolsRenderer.WeatherBaselines(2, 600, 10)[1], ScopeMapToolsRenderer.WeatherBaselines(1, 600, 10)[0]);
+        Assert.Empty(new ScopeWeatherText([], 10, Clock: null).DrawnLines);
+    }
+
+    [Fact]
+    public void DrawOverlay_ClockWithNoWeather_DrawsItGreenAtTheBottomLeft()
+    {
+        using SKBitmap clock = DrawWeatherOverlay(new ScopeWeatherText([], 10, "1523/41"));
+        using SKBitmap none = DrawWeatherOverlay(new ScopeWeatherText([], 10, Clock: null));
+
+        // The line's baseline sits 14 px above the 300 px bottom edge: 10 px inset and 4 px descent.
+        var line = new SKRectI(10, 270, 90, 288);
+        Assert.True(AnyLit(clock, line), "the clock line draws");
+        Assert.All(Pixels(clock, line), c => Assert.True((c.Green >= c.Red) && (c.Green >= c.Blue), $"green text ({c})"));
+        Assert.False(AnyLit(none, line), "nothing draws without the clock or weather");
+    }
+
+    [Fact]
     public void AnAirportMarker_DrawsTheHollow5x5Square_InLimeGreenAtLst()
     {
         using SKBitmap bitmap = DrawMarkerAtTheCentre(ScopeMarkerSymbol.Airport, "KSJC");
@@ -350,6 +385,18 @@ public class ScopeMapToolsRendererTests
             new ScopeOverlays { Markers = [marker] }
         );
         renderer.Render(canvas, vp, snapshot);
+        canvas.Flush();
+        return bitmap;
+    }
+
+    private static SKBitmap DrawWeatherOverlay(ScopeWeatherText weather)
+    {
+        var bitmap = new SKBitmap(400, 300);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Black);
+        using var renderer = new ScopeMapToolsRenderer();
+        var vp = new MapViewport { PixelWidth = 400, PixelHeight = 300 };
+        renderer.DrawOverlay(canvas, new ScopeOverlays { Weather = weather }, vp);
         canvas.Flush();
         return bitmap;
     }

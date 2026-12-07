@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Toolbar;
@@ -83,6 +84,14 @@ public sealed partial class ScopeViewModel
     /// "No METAR for" note when none matches; empty while no weather is loaded.
     /// </summary>
     public IReadOnlyList<string> WeatherLines => Main.ScopeWeatherLines();
+
+    /// <summary>
+    /// The clock line drawn on top of the weather overlay (<see cref="ClockLine"/>): the real-world UTC time
+    /// (<see cref="MainViewModel.WallClock"/>), then the sim clock (<see cref="MainViewModel.ScenarioElapsedSeconds"/>, held while
+    /// paused) while a scenario is loaded. Read once per frame.
+    /// </summary>
+    public string CurrentClockLine() =>
+        ClockLine.Build(MainViewModel.WallClock.GetUtcNow().UtcDateTime, Main.HasScenario ? Main.ScenarioElapsedSeconds : null);
 
     /// <summary>
     /// Whether the scope's centre is more than <see cref="OffCenterThresholdNm"/> from the facility's home centre (the map

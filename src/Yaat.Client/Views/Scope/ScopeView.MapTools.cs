@@ -11,8 +11,8 @@ namespace Yaat.Client.Views.Scope;
 /// <summary>
 /// The view's map-tools wiring: Control for the MVA readout, the hold keys' readouts (let go with the key, the focus, the window,
 /// a detach, a DataContext change or the profile), the view model's LOCK on the canvas's pan and zoom, its range
-/// ring and PLACE RR's click, its FIX overlay and pinned markers, its datablock deconfliction mode, and its weather lines, set
-/// above the ERAM entry boxes while they show.
+/// ring and PLACE RR's click, its FIX overlay and pinned markers, its datablock deconfliction mode, and its weather lines under
+/// the clock line, set above the ERAM entry boxes while they show; WX off hides both.
 /// </summary>
 public partial class ScopeView
 {
@@ -87,6 +87,7 @@ public partial class ScopeView
         SyncRangeRing(vm);
         Canvas.IsPlacingRangeRing = vm.IsPlacingRangeRing;
         SyncWeather(vm);
+        Canvas.ClockSource = vm.CurrentClockLine;
         Canvas.ShownFixes = vm.ShownFixes;
         Canvas.PinnedMarkers = vm.Markers;
     }
@@ -103,6 +104,7 @@ public partial class ScopeView
         Canvas.RangeRing = null;
         Canvas.IsPlacingRangeRing = false;
         Canvas.Weather = null;
+        Canvas.ClockSource = null;
         Canvas.ShownFixes = null;
         Canvas.PinnedMarkers = [];
     }
@@ -161,8 +163,9 @@ public partial class ScopeView
     private void SyncRangeRing(ScopeViewModel vm) =>
         Canvas.RangeRing = (vm.ShowRangeRing && (vm.RangeRingCenterShown is { } center)) ? new ScopeRangeRing(center, vm.RangeRingSizeNm) : null;
 
+    // With WX on the overlay always draws: the clock line alone while no weather is loaded.
     private void SyncWeather(ScopeViewModel vm) =>
-        Canvas.Weather = (vm.ShowWeather && (vm.WeatherLines is { Count: > 0 } lines)) ? new ScopeWeatherText(lines, WeatherBottomInset(vm)) : null;
+        Canvas.Weather = vm.ShowWeather ? new ScopeWeatherText(vm.WeatherLines, WeatherBottomInset(vm), Clock: null) : null;
 
     /// <summary>
     /// How far above the canvas's bottom edge the weather ends: the margin on a STARS profile, else the margin above the

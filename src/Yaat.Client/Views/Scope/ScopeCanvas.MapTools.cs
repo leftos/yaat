@@ -119,6 +119,12 @@ public sealed partial class ScopeCanvas
         }
     }
 
+    /// <summary>
+    /// Builds the clock line drawn on top of <see cref="Weather"/>, read once per frame so it follows the wall clock; null for
+    /// none. The view sets it from its view model.
+    /// </summary>
+    internal Func<string>? ClockSource { get; set; }
+
     /// <summary>Whether PLACE RR is armed, so the next left press on the canvas places the ring's centre instead.</summary>
     internal bool IsPlacingRangeRing { get; set; }
 
@@ -196,7 +202,7 @@ public sealed partial class ScopeCanvas
         {
             MvaHover = MvaHoverAtPointer(frame),
             RangeRing = _rangeRing,
-            Weather = _weather,
+            Weather = (_weather is { } weather) ? weather with { Clock = ClockSource?.Invoke() } : null,
             Fixes = FixLayer(),
             Markers = (_pinnedMarkers.Count > 0) ? _pinnedMarkers : null,
         };

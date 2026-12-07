@@ -732,8 +732,7 @@ public sealed class GroundRenderer : IDisposable
         IReadOnlyDictionary<string, SKPoint>? dataBlockOffsets,
         IReadOnlyDictionary<string, SKPoint>? deconflictOffsets,
         bool showDebugInfo,
-        WeatherDisplayInfo? weatherInfo,
-        string? weatherNote,
+        IReadOnlyList<string> cornerLines,
         bool showRunwayLabels,
         bool showTaxiwayLabels,
         GroundFilterMode showHoldShort,
@@ -840,25 +839,25 @@ public sealed class GroundRenderer : IDisposable
             DrawDebugOverlay(canvas, vp, layout);
         }
 
-        // The missing-METAR note sits exactly where the readout would have been.
-        DrawCornerOverlays(canvas, vp, layout, weatherInfo?.ToDisplayString() ?? weatherNote, ctrlNodeHover);
+        // The top-left lines (CornerLines): the clock line, then the weather readout or the missing-METAR note in its place.
+        DrawCornerOverlays(canvas, vp, layout, cornerLines, ctrlNodeHover);
     }
 
     /// <summary>
-    /// The text drawn over everything else: the weather line (the readout, or the note standing in for it), the runways-only
-    /// note of a layout with no ground map, and the Ctrl+hover node label.
+    /// The text drawn over everything else: the top-left lines (<see cref="CornerLines"/>), the runways-only note of a layout
+    /// with no ground map, and the Ctrl+hover node label.
     /// </summary>
     private void DrawCornerOverlays(
         SKCanvas canvas,
         MapViewport vp,
         GroundLayoutDto layout,
-        string? weatherLine,
+        IReadOnlyList<string> cornerLines,
         (string Label, SKPoint NodePos)? ctrlNodeHover
     )
     {
-        if (weatherLine is not null)
+        if (cornerLines.Count > 0)
         {
-            DrawWeatherLines(canvas, [weatherLine]);
+            DrawWeatherLines(canvas, cornerLines);
         }
 
         if (layout.IsRunwaysOnly)
@@ -980,12 +979,27 @@ public sealed class GroundRenderer : IDisposable
         }
     }
 
-    private static void DrawWeatherOverlay(SKCanvas canvas, WeatherDisplayInfo info) => DrawWeatherLines(canvas, [info.ToDisplayString()]);
+    /// <summary>
+    /// The top-left lines, top to bottom: the clock line, then the weather line (the readout, or the note standing in for it);
+    /// either is left out when null.
+    /// </summary>
+    internal static IReadOnlyList<string> CornerLines(string? clockLine, string? weatherLine)
+    {
+        var lines = new List<string>(2);
+        if (clockLine is not null)
+        {
+            lines.Add(clockLine);
+        }
 
-    /// <summary>Drawn in the overlay's place when the airport has no METAR.</summary>
-    private static void DrawWeatherNote(SKCanvas canvas, string note) => DrawWeatherLines(canvas, [note]);
+        if (weatherLine is not null)
+        {
+            lines.Add(weatherLine);
+        }
 
-    /// <summary>The weather readout (or the note standing in for it): light gray, monospace 14, at (10, 20).</summary>
+        return lines;
+    }
+
+    /// <summary>The top-left lines: light gray, monospace 14, the first at (10, 20), each next one 18 px lower.</summary>
     private static void DrawWeatherLines(SKCanvas canvas, IEnumerable<string> lines)
     {
         using var paint = new SKPaint { Color = new SKColor(0xCC, 0xCC, 0xCC), IsAntialias = true }; // light gray

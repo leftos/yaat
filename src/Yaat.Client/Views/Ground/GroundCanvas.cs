@@ -102,6 +102,12 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
 
     public static readonly StyledProperty<string?> WeatherNoteProperty = AvaloniaProperty.Register<GroundCanvas, string?>(nameof(WeatherNote));
 
+    public static readonly StyledProperty<bool> HasScenarioProperty = AvaloniaProperty.Register<GroundCanvas, bool>(nameof(HasScenario));
+
+    public static readonly StyledProperty<double> SimElapsedSecondsProperty = AvaloniaProperty.Register<GroundCanvas, double>(
+        nameof(SimElapsedSeconds)
+    );
+
     public static readonly StyledProperty<bool> ShowRunwayLabelsProperty = AvaloniaProperty.Register<GroundCanvas, bool>(
         nameof(ShowRunwayLabels),
         defaultValue: true
@@ -441,6 +447,26 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         get => GetValue(WeatherNoteProperty);
         set => SetValue(WeatherNoteProperty, value);
     }
+
+    /// <summary>Whether a scenario is loaded, so the clock line shows the sim clock after the UTC time.</summary>
+    public bool HasScenario
+    {
+        get => GetValue(HasScenarioProperty);
+        set => SetValue(HasScenarioProperty, value);
+    }
+
+    /// <summary>The sim's elapsed seconds since its first unpause, held while paused; the clock line's sim clock.</summary>
+    public double SimElapsedSeconds
+    {
+        get => GetValue(SimElapsedSecondsProperty);
+        set => SetValue(SimElapsedSecondsProperty, value);
+    }
+
+    /// <summary>
+    /// The clock line the next frame draws at the top left: the real-world UTC time (<see cref="MainViewModel.WallClock"/>),
+    /// then the sim clock while <see cref="HasScenario"/>.
+    /// </summary>
+    internal string CurrentClockLine() => ClockLine.Build(MainViewModel.WallClock.GetUtcNow().UtcDateTime, HasScenario ? SimElapsedSeconds : null);
 
     public bool ShowRunwayLabels
     {
@@ -926,8 +952,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         IReadOnlyDictionary<string, SKPoint> DataBlockOffsets,
         IReadOnlyDictionary<string, SKPoint> DeconflictOffsets,
         bool ShowDebugInfo,
-        WeatherDisplayInfo? WeatherInfo,
-        string? WeatherNote,
+        IReadOnlyList<string> CornerLines,
         bool ShowRunwayLabels,
         bool ShowTaxiwayLabels,
         GroundFilterMode ShowHoldShort,
@@ -1008,8 +1033,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             new Dictionary<string, SKPoint>(state.ManualOffsets),
             shippedOffsets,
             ShowDebugInfo,
-            WeatherInfo,
-            WeatherNote,
+            GroundRenderer.CornerLines(CurrentClockLine(), WeatherInfo?.ToDisplayString() ?? WeatherNote),
             ShowRunwayLabels,
             ShowTaxiwayLabels,
             ShowHoldShort,
@@ -1247,8 +1271,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             s.DataBlockOffsets,
             s.DeconflictOffsets,
             s.ShowDebugInfo,
-            s.WeatherInfo,
-            s.WeatherNote,
+            s.CornerLines,
             s.ShowRunwayLabels,
             s.ShowTaxiwayLabels,
             s.ShowHoldShort,

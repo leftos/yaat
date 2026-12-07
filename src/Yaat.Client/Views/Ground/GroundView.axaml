@@ -178,6 +178,8 @@
         Aircraft="{Binding $parent[Window].((vm:MainViewModel)DataContext).Aircraft}"
         WeatherInfo="{Binding WeatherInfo}"
         WeatherNote="{Binding WeatherNote}"
+        HasScenario="{Binding $parent[Window].((vm:MainViewModel)DataContext).HasScenario}"
+        SimElapsedSeconds="{Binding $parent[Window].((vm:MainViewModel)DataContext).ScenarioElapsedSeconds}"
         ShowRunwayLabels="{Binding ShowRunwayLabels}"
         ShowTaxiwayLabels="{Binding ShowTaxiwayLabels}"
         ShowHoldShort="{Binding ShowHoldShort}"

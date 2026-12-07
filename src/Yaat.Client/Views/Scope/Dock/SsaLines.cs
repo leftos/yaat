@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope.Toolbar;
 
 namespace Yaat.Client.Views.Scope.Dock;
@@ -30,7 +31,7 @@ public sealed record SsaLines(string Line1, string Status, bool IsStatusAlert, s
     /// <param name="rangeNm">The scope's range, shown as the toolbar's RANGE readout shows it (<see cref="ScopeToolbarButtons.RangeLabel"/>).</param>
     public static SsaLines Build(DateTime utcNow, double? altimeterInHg, string? airportId, bool isSignedIn, double rangeNm)
     {
-        string time = utcNow.ToString("HHmm'/'ss", CultureInfo.InvariantCulture);
+        string time = ClockLine.Zulu(utcNow);
         string line1 = string.IsNullOrEmpty(airportId)
             ? time
             : $"{time} {(altimeterInHg is { } alt ? alt.ToString("F2", CultureInfo.InvariantCulture) : "--.--")} {airportId}";

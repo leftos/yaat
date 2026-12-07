@@ -75,7 +75,14 @@ public enum ScopeMarkerSymbol
 /// <param name="Hovered">The fix within 20 px of the pointer nearest it, labelled; null for none.</param>
 public sealed record ScopeFixLayer(IReadOnlyList<(string Name, double Lat, double Lon)> Fixes, IReadOnlySet<string> Programmed, string? Hovered);
 
-/// <summary>The weather overlay: one line per METAR, or the note that stands in for them.</summary>
-/// <param name="Lines">The lines, top to bottom; the last sits lowest.</param>
+/// <summary>
+/// The weather overlay: the clock line on top, then one line per METAR, or the note that stands in for them.
+/// </summary>
+/// <param name="Lines">The weather lines, top to bottom; the last sits lowest.</param>
 /// <param name="BottomInset">How far above the canvas's bottom edge the lowest line ends, in pixels.</param>
-public sealed record ScopeWeatherText(IReadOnlyList<string> Lines, float BottomInset);
+/// <param name="Clock">The clock line (<see cref="Yaat.Client.Views.Map.ClockLine"/>) drawn above the weather lines, or null for none.</param>
+public sealed record ScopeWeatherText(IReadOnlyList<string> Lines, float BottomInset, string? Clock)
+{
+    /// <summary>The lines as drawn, top to bottom: the clock line, then the weather lines.</summary>
+    public IReadOnlyList<string> DrawnLines => (Clock is null) ? Lines : [Clock, .. Lines];
+}
