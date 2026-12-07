@@ -128,6 +128,9 @@ To see what a command reads back, run `BuildReadback` on it: several readbacks a
 | `MLT`/`MRT` | untyped "Make left traffic (Runway 28R)" | "make left traffic" (runway only when typed) |
 | `TG`/`SG`/`COPT` | "Cleared touch and go …", "Cleared stop and go …" (no hyphens) | "cleared touch and go runway 28R", as the option rows below |
 | `CLC` | "Cancel landing clearance (Runway 28L)" | "cancel landing clearance" |
+| `CTO IMM` / `CTO WD` / `CTO ND` | "Cleared for immediate takeoff runway 28R" (the departure instruction and ", climb and maintain 3,000" follow, as for a plain `CTO`) | "cleared for immediate takeoff runway two eight right", the same lead |
+| `LUAW WD` / `LUAW IMM` | "Line up and wait runway 28R, without delay" | "line up and wait runway two eight right, without delay" |
+| `CTOC` | The instruction, then the outcome in parentheses: "Cancel takeoff clearance (hold in position, Runway 28R)", "Cancel takeoff clearance (hold short, Runway 28R)"; a helicopter "Cancel takeoff clearance (setting down and holding position)" or "(holding hover)". The unable-to-stop answer keeps its own words ("Takeoff clearance cancelled, unable to hold short of runway 28R, stopping") | "cancel takeoff clearance" |
 | `HPPL`/`HPPR`, `HFIX`, `HPP` | "Hold present position, left turns", "Hold at SUNOL, right turns", "Hold present position (hover)" | "hold present position left turns", "hold at SUNOL right turns" |
 | `CLAND` after `LA` on another runway | "Change to runway 33, cleared to land" | the same |
 

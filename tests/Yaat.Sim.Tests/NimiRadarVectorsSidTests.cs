@@ -147,11 +147,15 @@ public class NimiRadarVectorsSidTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            assignedAltitude: 5000,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -189,11 +193,15 @@ public class NimiRadarVectorsSidTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            assignedAltitude: 5000,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger

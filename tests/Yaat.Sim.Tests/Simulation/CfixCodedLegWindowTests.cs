@@ -837,11 +837,15 @@ public class CfixCodedLegWindowTests
 
         CommandResult cto = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            assignedAltitude: spec.CtoAltitude,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                spec.CtoAltitude,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             NullLogger.Instance

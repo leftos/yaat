@@ -2444,11 +2444,15 @@ public class ClimbViaTopAltitudeTests
 
         CommandResult cto = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            departure,
-            assignedAltitude: ctoAltitude,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                departure,
+                ctoAltitude,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             NullLogger.Instance
@@ -2507,11 +2511,15 @@ public class ClimbViaTopAltitudeTests
 
         CommandResult cto = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            assignedAltitude: ctoAltitude,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                ctoAltitude,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             NullLogger.Instance

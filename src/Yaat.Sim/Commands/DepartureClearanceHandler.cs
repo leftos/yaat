@@ -458,53 +458,40 @@ internal static class DepartureClearanceHandler
             }
         }
 
-        return BuildDepartureMessage(
+        var request = new DepartureRequest(
             ClearanceType.ClearedForTakeoff,
-            takeoffDesignator ?? aircraft.Phases?.AssignedRunway?.Designator ?? "unknown",
             cto.Departure,
-            cto.AssignedAltitude
-        ) with
+            cto.AssignedAltitude,
+            cto.Runway,
+            ctx.CrossingsClearedInTransmission ?? [],
+            Immediate: cto.Immediate,
+            WithoutDelay: false
+        );
+        return BuildDepartureMessage(request, takeoffDesignator ?? aircraft.Phases?.AssignedRunway?.Designator ?? "unknown") with
         {
             Advisory = ProcedureSourceSidAdvisory(ClearanceType.ClearedForTakeoff, routeResult, aircraft),
         };
     }
 
-    /// <param name="groundLayout">
-    /// The room's layout for the aircraft's airport, falling back to <see cref="AircraftGroundOps.Layout"/> when
-    /// null. Positional rather than defaulted so every call site has to answer for it:
-    /// <see cref="LineUpFromPosition"/> starts <see cref="LineUpPhase"/> itself rather than leaving it to the tick
-    /// loop, and <see cref="LineUpPhase.OnStart"/> faults outright when neither source yields a layout.
-    /// </param>
     /// <param name="taxiDispatch">
     /// How the clearance reached the handler, for the implicit taxi a clearance at a taxiway hold short makes
     /// (<see cref="TakeoffFromTaxiwayHold"/>): the world's aircraft and the room's active runways.
     /// </param>
-    /// <param name="requestedRunway">
-    /// The runway a takeoff or line-up-and-wait clearance names (<see cref="ClearedForTakeoffCommand.Runway"/>,
-    /// <see cref="LineUpAndWaitCommand.Runway"/>), or null. Only a clearance at a hold short reads it (<see cref="TakeoffFromTaxiwayHold"/>,
+    /// <param name="request">
+    /// The clearance as issued: its type, departure instruction, altitude, named runway and modifier. Only a clearance at a hold
+    /// short reads <see cref="DepartureRequest.RequestedRunway"/> (<see cref="TakeoffFromTaxiwayHold"/>,
     /// <see cref="LineUpFromHoldShort"/>); elsewhere <see cref="ClearNamingRunway"/> has judged it.
     /// </param>
     internal static CommandResult TryDepartureClearance(
         AircraftState aircraft,
-        Phase currentPhase,
-        ClearanceType clearanceType,
-        DepartureInstruction departure,
-        int? assignedAltitude,
-        string? requestedRunway,
+        DepartureRequest request,
         DispatchContext ctx,
         GroundCommandHandler.TaxiDispatch taxiDispatch,
         ILogger logger
     )
     {
-        CommandResult result = TryDepartureClearanceCore(
-            aircraft,
-            currentPhase,
-            new DepartureRequest(clearanceType, departure, assignedAltitude, requestedRunway, ctx.CrossingsClearedInTransmission ?? []),
-            ctx.GroundLayout,
-            taxiDispatch,
-            logger,
-            ctx.ActiveRunways
-        );
+        Phase? currentPhase = aircraft.Phases?.CurrentPhase;
+        CommandResult result = TryDepartureClearanceCore(aircraft, currentPhase, request, ctx.GroundLayout, taxiDispatch, logger, ctx.ActiveRunways);
 
         // 7110.65 3-9-4: do not authorize LUAW when an aircraft holds a landing-family clearance
         // for the same runway, or is already holding in position on it (advisory only — the
@@ -512,7 +499,7 @@ internal static class DepartureClearanceHandler
         // arrival cleared to land is ordinary anticipated separation — but a CTO over an
         // aircraft holding in position on the runway violates 3-9-6 same-runway separation and
         // draws its own advisory (issue #409).
-        if (result.Success && (clearanceType == ClearanceType.LineUpAndWait) && aircraft.Phases?.AssignedRunway is { } runway)
+        if (result.Success && (request.ClearanceType == ClearanceType.LineUpAndWait) && aircraft.Phases?.AssignedRunway is { } runway)
         {
             RunwaySafetyAdvisor.WarnIfArrivalCleared(aircraft, runway, ctx);
             RunwaySafetyAdvisor.WarnIfAnotherHoldingInPosition(aircraft, runway, ctx);
@@ -534,7 +521,7 @@ internal static class DepartureClearanceHandler
             );
         if (
             result.Success
-            && (clearanceType == ClearanceType.ClearedForTakeoff)
+            && (request.ClearanceType == ClearanceType.ClearedForTakeoff)
             && enteringRunwayNow
             && aircraft.Phases?.AssignedRunway is { } takeoffRunway
         )
@@ -546,21 +533,24 @@ internal static class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// A departure clearance as issued: its type, departure instruction, altitude and named runway, and the runways a CROSS earlier
-    /// in its transmission cleared (<see cref="DispatchContext.CrossingsClearedInTransmission"/>), which its implicit taxi from a
-    /// taxiway hold short crosses.
+    /// A departure clearance as issued: its type, departure instruction, altitude and named runway, the runways a CROSS earlier in
+    /// its transmission cleared (<see cref="DispatchContext.CrossingsClearedInTransmission"/>), which its implicit taxi from a
+    /// taxiway hold short crosses, and the clearance's modifier — "cleared for immediate takeoff" (IMM/WD/ND, 7110.65 3-9-9) or
+    /// "line up and wait …, without delay" (7110.65 3-7-2.j).
     /// </summary>
-    private sealed record DepartureRequest(
+    internal sealed record DepartureRequest(
         ClearanceType ClearanceType,
         DepartureInstruction Departure,
         int? AssignedAltitude,
         string? RequestedRunway,
-        IReadOnlyList<string> CrossingsCleared
+        IReadOnlyList<string> CrossingsCleared,
+        bool Immediate,
+        bool WithoutDelay
     );
 
     private static CommandResult TryDepartureClearanceCore(
         AircraftState aircraft,
-        Phase currentPhase,
+        Phase? currentPhase,
         DepartureRequest request,
         AirportGroundLayout? groundLayout,
         GroundCommandHandler.TaxiDispatch taxiDispatch,
@@ -568,7 +558,7 @@ internal static class DepartureClearanceHandler
         ActiveRunways activeRunways
     )
     {
-        (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _) = request;
+        ClearanceType clearanceType = request.ClearanceType;
         if (currentPhase is HoldingShortPhase holding)
         {
             return LineUpFromHoldShort(aircraft, holding, request, taxiDispatch, logger, activeRunways);
@@ -580,13 +570,13 @@ internal static class DepartureClearanceHandler
         // no departure hold-short downstream still fails with a specific message.
         if (currentPhase is TaxiingPhase or CrossingRunwayPhase)
         {
-            return StoreDepartureClearanceDuringTaxi(aircraft, clearanceType, departure, assignedAltitude);
+            return StoreDepartureClearanceDuringTaxi(aircraft, request);
         }
 
         // Aircraft is lining up — CTO can pre-satisfy the upcoming LUAW phase
         if (currentPhase is LineUpPhase && clearanceType == ClearanceType.ClearedForTakeoff)
         {
-            return SatisfyUpcomingTakeoffClearance(aircraft, departure, assignedAltitude, logger, activeRunways);
+            return SatisfyUpcomingTakeoffClearance(aircraft, request, logger, activeRunways);
         }
 
         // Re-issuing LUAW to an aircraft held mid-line-up (via HOLD) lifts the hold so the
@@ -594,14 +584,14 @@ internal static class DepartureClearanceHandler
         if (currentPhase is LineUpPhase heldLineup && clearanceType == ClearanceType.LineUpAndWait && heldLineup.HoldPosition)
         {
             heldLineup.HoldPosition = false;
-            return BuildDepartureMessage(clearanceType, aircraft.Phases?.AssignedRunway?.Designator ?? "unknown", departure, assignedAltitude);
+            return BuildDepartureMessage(request, aircraft.Phases?.AssignedRunway?.Designator ?? "unknown");
         }
 
         // Aircraft holding in position (e.g. after a WARPG onto the pavement) — allow LUAW/CTO with assigned runway.
         // A WARPG onto a gate or helipad parks the aircraft instead, and AtParkingPhase refuses both.
         if (currentPhase is HoldingInPositionPhase)
         {
-            return LineUpFromPosition(aircraft, clearanceType, departure, assignedAltitude, groundLayout, logger, activeRunways);
+            return LineUpFromPosition(aircraft, request, groundLayout, logger, activeRunways);
         }
 
         if (clearanceType == ClearanceType.ClearedForTakeoff)
@@ -621,7 +611,7 @@ internal static class DepartureClearanceHandler
         ActiveRunways activeRunways
     )
     {
-        (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, string? requestedRunway, _) = request;
+        (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, string? requestedRunway, _, _, _) = request;
         string? runwayId = holding.HoldShort.TargetName;
         if (runwayId is null)
         {
@@ -651,7 +641,7 @@ internal static class DepartureClearanceHandler
             // Clear the hold-short and store the departure clearance so the
             // aircraft resumes taxiing to its destination runway.
             holding.SatisfyClearance(ClearanceType.RunwayCrossing);
-            return StoreDepartureClearanceDuringTaxi(aircraft, clearanceType, departure, assignedAltitude);
+            return StoreDepartureClearanceDuringTaxi(aircraft, request);
         }
 
         // If the controller previously assigned a specific runway end (via RWY command) and it refers
@@ -690,7 +680,7 @@ internal static class DepartureClearanceHandler
         );
         SyncControllerAssignedAltitude(aircraft, clearanceType, assignedAltitude);
 
-        return BuildDepartureMessage(clearanceType, runway.Designator, departure, assignedAltitude) with
+        return BuildDepartureMessage(request, runway.Designator) with
         {
             Advisory = ProcedureSourceSidAdvisory(clearanceType, routeResult, aircraft),
         };
@@ -767,7 +757,7 @@ internal static class DepartureClearanceHandler
     /// </summary>
     private static CommandResult StoreStayingHeld(AircraftState aircraft, string taxiway, DepartureRequest request)
     {
-        CommandResult held = StoreDepartureClearanceDuringTaxi(aircraft, request.ClearanceType, request.Departure, request.AssignedAltitude);
+        CommandResult held = StoreDepartureClearanceDuringTaxi(aircraft, request);
         return held.Success ? held with { TaxiwayHoldTakeoff = new TaxiwayHoldTakeoff(taxiway, TaxiwayHoldTakeoffOutcome.StaysHeld) } : held;
     }
 
@@ -813,7 +803,7 @@ internal static class DepartureClearanceHandler
         if (taxiResult.Success)
         {
             aircraft.Ground.CommandedTaxiSpeedKts = commandedTaxiSpeedKts;
-            return StoreImplicitTaxiTakeoff(aircraft, taxiway, request.ClearanceType, request.Departure, request.AssignedAltitude, logger);
+            return StoreImplicitTaxiTakeoff(aircraft, taxiway, request, logger);
         }
 
         if (logger.IsEnabled(LogLevel.Debug))
@@ -1222,23 +1212,16 @@ internal static class DepartureClearanceHandler
     /// line-up at the intersection is remembered (<see cref="PhaseList.LineUpIntersectionTaxiway"/>) for the takeoff clearance's
     /// readback.
     /// </summary>
-    private static CommandResult StoreImplicitTaxiTakeoff(
-        AircraftState aircraft,
-        string taxiway,
-        ClearanceType clearanceType,
-        DepartureInstruction departure,
-        int? assignedAltitude,
-        ILogger logger
-    )
+    private static CommandResult StoreImplicitTaxiTakeoff(AircraftState aircraft, string taxiway, DepartureRequest request, ILogger logger)
     {
-        CommandResult departing = StoreDepartureClearanceDuringTaxi(aircraft, clearanceType, departure, assignedAltitude);
+        CommandResult departing = StoreDepartureClearanceDuringTaxi(aircraft, request);
         string runwayDisplay = RunwayIdentifier.ToDisplayDesignator(aircraft.Phases?.AssignedRunway?.Designator ?? "");
         if (!departing.Success)
         {
             logger.LogWarning(
                 "{Callsign}: {Clearance} at the hold short of {Taxiway} taxied it toward {Runway} but the clearance was not stored: {Reason}",
                 aircraft.Callsign,
-                clearanceType,
+                request.ClearanceType,
                 taxiway,
                 runwayDisplay,
                 departing.Message
@@ -1250,7 +1233,7 @@ internal static class DepartureClearanceHandler
         }
 
         bool fromTaxiway = DepartsFromTaxiway(aircraft, taxiway);
-        if (fromTaxiway && (clearanceType == ClearanceType.LineUpAndWait) && (aircraft.Phases is { } phases))
+        if (fromTaxiway && (request.ClearanceType == ClearanceType.LineUpAndWait) && (aircraft.Phases is { } phases))
         {
             phases.LineUpIntersectionTaxiway = taxiway;
         }
@@ -1276,14 +1259,13 @@ internal static class DepartureClearanceHandler
 
     internal static CommandResult LineUpFromPosition(
         AircraftState aircraft,
-        ClearanceType clearanceType,
-        DepartureInstruction departure,
-        int? assignedAltitude,
+        DepartureRequest request,
         AirportGroundLayout? groundLayout,
         ILogger logger,
         ActiveRunways activeRunways
     )
     {
+        (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
         if (aircraft.Phases?.AssignedRunway is not { } runway)
         {
             return new CommandResult(false, "No runway assigned — use RWY first");
@@ -1314,19 +1296,15 @@ internal static class DepartureClearanceHandler
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, layout));
         SyncControllerAssignedAltitude(aircraft, clearanceType, assignedAltitude);
 
-        return BuildDepartureMessage(clearanceType, runway.Designator, departure, assignedAltitude) with
+        return BuildDepartureMessage(request, runway.Designator) with
         {
             Advisory = ProcedureSourceSidAdvisory(clearanceType, routeResult, aircraft),
         };
     }
 
-    internal static CommandResult StoreDepartureClearanceDuringTaxi(
-        AircraftState aircraft,
-        ClearanceType clearanceType,
-        DepartureInstruction departure,
-        int? assignedAltitude
-    )
+    internal static CommandResult StoreDepartureClearanceDuringTaxi(AircraftState aircraft, DepartureRequest request)
     {
+        (ClearanceType clearanceType, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
         TaxiRoute? route = aircraft.Ground.AssignedTaxiRoute;
         if (route is null)
         {
@@ -1439,7 +1417,7 @@ internal static class DepartureClearanceHandler
         };
         SyncControllerAssignedAltitude(aircraft, clearanceType, assignedAltitude);
 
-        return BuildDepartureMessage(clearanceType, runway.Designator, departure, assignedAltitude) with
+        return BuildDepartureMessage(request, runway.Designator) with
         {
             Advisory = ProcedureSourceSidAdvisory(clearanceType, routeResult, aircraft),
         };
@@ -1563,12 +1541,12 @@ internal static class DepartureClearanceHandler
 
     internal static CommandResult SatisfyUpcomingTakeoffClearance(
         AircraftState aircraft,
-        DepartureInstruction departure,
-        int? assignedAltitude,
+        DepartureRequest request,
         ILogger logger,
         ActiveRunways activeRunways
     )
     {
+        (_, DepartureInstruction departure, int? assignedAltitude, _, _, _, _) = request;
         PhaseList? phases = aircraft.Phases;
         if (phases is null)
         {
@@ -1670,7 +1648,7 @@ internal static class DepartureClearanceHandler
 
         SyncControllerAssignedAltitude(aircraft, ClearanceType.ClearedForTakeoff, assignedAltitude);
 
-        return BuildDepartureMessage(ClearanceType.ClearedForTakeoff, takeoffDesignator, departure, assignedAltitude) with
+        return BuildDepartureMessage(request, takeoffDesignator) with
         {
             Advisory = ProcedureSourceSidAdvisory(ClearanceType.ClearedForTakeoff, routeResult, aircraft),
         };
@@ -1693,26 +1671,23 @@ internal static class DepartureClearanceHandler
         return CommandDispatcher.ProcedureSourceAdvisory("SID", sidName, source);
     }
 
-    internal static CommandResult BuildDepartureMessage(
-        ClearanceType clearanceType,
-        string runwayId,
-        DepartureInstruction departure,
-        int? assignedAltitude
-    )
+    internal static CommandResult BuildDepartureMessage(DepartureRequest request, string runwayId)
     {
         string displayRunway = RunwayIdentifier.ToDisplayDesignator(runwayId);
-        if (clearanceType == ClearanceType.ClearedForTakeoff)
+        if (request.ClearanceType == ClearanceType.ClearedForTakeoff)
         {
-            string msg = $"Cleared for takeoff runway {displayRunway}";
-            msg += FormatDepartureInstructionSuffix(departure);
-            if (assignedAltitude is not null)
+            string lead = request.Immediate ? "Cleared for immediate takeoff" : "Cleared for takeoff";
+            string msg = $"{lead} runway {displayRunway}";
+            msg += FormatDepartureInstructionSuffix(request.Departure);
+            if (request.AssignedAltitude is not null)
             {
-                msg += $", climb and maintain {assignedAltitude:N0}";
+                msg += $", climb and maintain {request.AssignedAltitude:N0}";
             }
             return CommandDispatcher.Ok(msg);
         }
 
-        return CommandDispatcher.Ok($"Line up and wait runway {displayRunway}");
+        string lineUp = $"Line up and wait runway {displayRunway}";
+        return CommandDispatcher.Ok(request.WithoutDelay ? $"{lineUp}, without delay" : lineUp);
     }
 
     internal static string FormatDepartureInstructionSuffix(DepartureInstruction departure)
@@ -2837,7 +2812,7 @@ internal static class DepartureClearanceHandler
             luawCancel.Departure = null;
             luawCancel.AssignedAltitude = null;
             aircraft.Targets.AssignedAltitude = null;
-            return CommandDispatcher.Ok($"Takeoff clearance cancelled, hold in position{CommandDispatcher.RunwayLabel(aircraft)}");
+            return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
         }
         if (currentPhase is LineUpPhase lineup)
         {
@@ -2866,7 +2841,7 @@ internal static class DepartureClearanceHandler
             aircraft.Phases.LineUpIntersectionTaxiway = null;
             aircraft.Targets.AssignedAltitude = null;
             return UnableToStopForCancelledTakeoff(aircraft, taxiing, route, stored.PreClearedHoldShortNodeIds, ctx.GroundLayout)
-                ?? CommandDispatcher.Ok($"Takeoff clearance cancelled, hold short{CommandDispatcher.RunwayLabel(aircraft)}");
+                ?? CommandDispatcher.Ok($"Cancel takeoff clearance (hold short{CommandDispatcher.RunwayLabel(aircraft)})");
         }
         if (currentPhase is TakeoffPhase rollingTakeoff && aircraft.IsOnGround)
         {
@@ -2945,13 +2920,13 @@ internal static class DepartureClearanceHandler
             aircraft.Phases.ReplaceUpcoming([new HoldingInPositionPhase()]);
             aircraft.Phases.AdvanceToNext(heloCtx);
             FlightPhysics.NotifyPhaseAdvanced(aircraft);
-            return CommandDispatcher.Ok("Takeoff clearance cancelled, setting down and holding position");
+            return CommandDispatcher.Ok("Cancel takeoff clearance (setting down and holding position)");
         }
 
         // Established in the vertical climb: stop here and hover until the next instruction.
         heloTakeoff.CompletionAgl = agl;
         aircraft.Phases.ReplaceUpcoming([new VfrHoldPhase { OrbitDirection = null }]);
-        return CommandDispatcher.Ok("Takeoff clearance cancelled, holding hover");
+        return CommandDispatcher.Ok("Cancel takeoff clearance (holding hover)");
     }
 
     /// <summary>
@@ -3011,7 +2986,7 @@ internal static class DepartureClearanceHandler
                 lineup.RollingMode = false;
                 lineup.ClearRollingSpeedFloor();
                 lineup.HoldPosition = true;
-                return CommandDispatcher.Ok($"Takeoff clearance cancelled, hold in position{CommandDispatcher.RunwayLabel(aircraft)}");
+                return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
             }
             if (p is TakeoffPhase or HelicopterTakeoffPhase)
             {
@@ -3025,7 +3000,7 @@ internal static class DepartureClearanceHandler
                 // Hold position immediately — stop where we are rather than
                 // completing the line-up onto the centerline (7110.65 §3-9-11).
                 lineup.HoldPosition = true;
-                return CommandDispatcher.Ok($"Takeoff clearance cancelled, hold in position{CommandDispatcher.RunwayLabel(aircraft)}");
+                return CommandDispatcher.Ok($"Cancel takeoff clearance (hold in position{CommandDispatcher.RunwayLabel(aircraft)})");
             }
         }
 

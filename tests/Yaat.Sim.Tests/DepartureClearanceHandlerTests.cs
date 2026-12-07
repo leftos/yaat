@@ -95,11 +95,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.LineUpAndWait,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -123,11 +127,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new RunwayHeadingDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -154,11 +162,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new RunwayHeadingDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -189,11 +201,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new RunwayHeadingDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -221,11 +237,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.LineUpAndWait,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -271,11 +291,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new RunwayHeadingDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -322,11 +346,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            taxiPhase,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            5000,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -371,11 +399,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            taxiPhase,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            5000,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -421,11 +453,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            taxiPhase,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            5000,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -502,11 +538,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            taxiPhase,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -540,11 +580,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            lineUp,
-            ClearanceType.ClearedForTakeoff,
-            new RunwayHeadingDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -564,11 +608,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            lineUp,
-            ClearanceType.LineUpAndWait,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -596,11 +644,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holdPhase,
-            ClearanceType.ClearedForTakeoff,
-            new RunwayHeadingDeparture(),
-            5000,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -636,11 +688,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holdPhase,
-            ClearanceType.LineUpAndWait,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -683,11 +739,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holdPhase,
-            ClearanceType.LineUpAndWait,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared, groundLayout: layout),
             TestDispatch.EmptyTaxi,
             Logger
@@ -720,11 +780,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holdPhase,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -752,11 +816,15 @@ public class DepartureClearanceHandlerTests
         var departure = new ClosedTrafficDeparture(PatternDirection.Left, null, null);
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            departure,
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                departure,
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -846,7 +914,18 @@ public class DepartureClearanceHandlerTests
     [Fact]
     public void BuildDepartureMessage_CTO_WithAltitude()
     {
-        CommandResult result = DepartureClearanceHandler.BuildDepartureMessage(ClearanceType.ClearedForTakeoff, "30", new DefaultDeparture(), 5000);
+        CommandResult result = DepartureClearanceHandler.BuildDepartureMessage(
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                5000,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
+            "30"
+        );
 
         Assert.True(result.Success);
         Assert.Contains("Cleared for takeoff runway 30", result.Message!);
@@ -856,7 +935,18 @@ public class DepartureClearanceHandlerTests
     [Fact]
     public void BuildDepartureMessage_LUAW()
     {
-        CommandResult result = DepartureClearanceHandler.BuildDepartureMessage(ClearanceType.LineUpAndWait, "30", new DefaultDeparture(), null);
+        CommandResult result = DepartureClearanceHandler.BuildDepartureMessage(
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
+            "30"
+        );
 
         Assert.True(result.Success);
         Assert.Contains("Line up and wait", result.Message!);
@@ -917,11 +1007,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new ClosedTrafficDeparture(PatternDirection.Right, "28R", null),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new ClosedTrafficDeparture(PatternDirection.Right, "28R", null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -963,11 +1057,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new ClosedTrafficDeparture(PatternDirection.Left, "28L", null),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new ClosedTrafficDeparture(PatternDirection.Left, "28L", null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -991,11 +1089,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new ClosedTrafficDeparture(PatternDirection.Right, null, null),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new ClosedTrafficDeparture(PatternDirection.Right, null, null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -1077,9 +1179,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             ac,
-            ClearanceType.ClearedForTakeoff,
-            new ClosedTrafficDeparture(PatternDirection.Right, "28R", null),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new ClosedTrafficDeparture(PatternDirection.Right, "28R", null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
 
         Assert.True(result.Success);
@@ -1102,11 +1210,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new ClosedTrafficDeparture(PatternDirection.Right, "28R", null),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new ClosedTrafficDeparture(PatternDirection.Right, "28R", null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -1167,11 +1279,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            initialClimb,
-            ClearanceType.LineUpAndWait,
-            new DefaultDeparture(),
-            null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             Logger
@@ -1258,9 +1374,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult storeResult = DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             ac,
-            ClearanceType.ClearedForTakeoff,
-            new FlyHeadingDeparture(new MagneticHeading(80), null),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new FlyHeadingDeparture(new MagneticHeading(80), null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
         Assert.True(storeResult.Success);
         Assert.True(destHs.IsCleared, "precondition: store should have pre-cleared the destination hold-short");
@@ -1269,7 +1391,7 @@ public class DepartureClearanceHandlerTests
         CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(ac, taxiing, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success, $"expected success, got: {result.Message}");
-        Assert.Contains("cancelled", result.Message!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Cancel takeoff clearance (hold short, Runway 33)", result.Message);
         Assert.Null(ac.Phases.DepartureClearance);
         Assert.False(destHs.IsCleared, "destination hold-short should be reinstated after CTOC");
     }
@@ -1299,9 +1421,15 @@ public class DepartureClearanceHandlerTests
 
         DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             ac,
-            ClearanceType.ClearedForTakeoff,
-            new FlyHeadingDeparture(new MagneticHeading(80), null),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new FlyHeadingDeparture(new MagneticHeading(80), null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
 
         CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(ac, taxiing, TestDispatch.Context(Random.Shared));
@@ -1327,7 +1455,18 @@ public class DepartureClearanceHandlerTests
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestNavDbFactory.WithRunways(rwy33, rwy28R));
 
-        DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(ac, ClearanceType.LineUpAndWait, new DefaultDeparture(), null);
+        DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
+            ac,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.LineUpAndWait,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
+        );
 
         CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(ac, taxiing, TestDispatch.Context(Random.Shared));
 
@@ -1370,7 +1509,18 @@ public class DepartureClearanceHandlerTests
 
         using IDisposable _ = NavigationDatabase.ScopedOverride(TestVnasData.NavigationDb);
 
-        DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(ac, ClearanceType.ClearedForTakeoff, new DefaultDeparture(), null);
+        DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
+            ac,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
+        );
         Assert.Equal(315.0, ac.Phases!.DepartureClearance!.SidDepartureHeadingMagnetic);
 
         ac.FlightPlan.Route = "OAK6 OAK SYRAH";
@@ -1405,9 +1555,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult result = DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             ac,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
 
         Assert.True(result.Success, result.Message);
@@ -1447,9 +1603,15 @@ public class DepartureClearanceHandlerTests
         // CTO while taxiing -> stores the clearance (runway 28L resolved from the hold-short).
         CommandResult store = DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             ac,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
         Assert.True(store.Success, store.Message);
         Assert.Equal("28L", ac.Phases!.AssignedRunway?.Designator);
@@ -1498,9 +1660,15 @@ public class DepartureClearanceHandlerTests
 
         DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             ac,
-            ClearanceType.ClearedForTakeoff,
-            new FlyHeadingDeparture(new MagneticHeading(80), null),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new FlyHeadingDeparture(new MagneticHeading(80), null),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
 
         IReadOnlyList<int>? tracked = ac.Phases!.DepartureClearance!.PreClearedHoldShortNodeIds;
@@ -1533,7 +1701,7 @@ public class DepartureClearanceHandlerTests
         CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(ac, lineup, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success, $"expected success, got: {result.Message}");
-        Assert.Contains("cancelled", result.Message!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Cancel takeoff clearance (hold in position)", result.Message);
         Assert.False(luaw.Requirements.First(r => r.Type == ClearanceType.ClearedForTakeoff).IsSatisfied);
         Assert.Null(luaw.Departure);
         Assert.Null(luaw.AssignedAltitude);
@@ -1558,7 +1726,7 @@ public class DepartureClearanceHandlerTests
         CommandResult result = DepartureClearanceHandler.TryCancelTakeoff(ac, lineup, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success, $"expected success, got: {result.Message}");
-        Assert.Contains("cancelled", result.Message!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Cancel takeoff clearance (hold in position)", result.Message);
         Assert.False(lineup.RollingMode, "rolling must be reverted so rollout brakes to stop");
 
         // A fresh LUAW must sit between LineUpPhase and TakeoffPhase
@@ -1592,8 +1760,15 @@ public class DepartureClearanceHandlerTests
 
         CommandResult recleared = DepartureClearanceHandler.SatisfyUpcomingTakeoffClearance(
             ac,
-            new DefaultDeparture(),
-            null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             Logger,
             ActiveRunways.Empty
         );

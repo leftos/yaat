@@ -706,7 +706,7 @@ public class CtoDepartureSiblingTests
         }
 
         CommandResult cancel = Send(engine, ac, "CTOC");
-        Assert.Equal("Takeoff clearance cancelled, holding hover", cancel.Message);
+        Assert.Equal("Cancel takeoff clearance (holding hover)", cancel.Message);
         for (int t = 0; t < 15; t++)
         {
             engine.TickOneSecond();

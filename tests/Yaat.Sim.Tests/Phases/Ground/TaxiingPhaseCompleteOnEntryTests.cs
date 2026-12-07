@@ -65,9 +65,15 @@ public sealed class TaxiingPhaseCompleteOnEntryTests(ITestOutputHelper output)
 
         CommandResult stored = DepartureClearanceHandler.StoreDepartureClearanceDuringTaxi(
             aircraft,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            null
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            )
         );
         Assert.True(stored.Success, $"test setup: CTO not stored: {stored.Message}");
 

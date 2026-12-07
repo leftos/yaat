@@ -4762,11 +4762,15 @@ public static class CommandDispatcher
                     ? DepartureClearanceHandler.TryClearedForTakeoff(cto, aircraft, luaw, ctx)
                     : DepartureClearanceHandler.TryDepartureClearance(
                         aircraft,
-                        currentPhase,
-                        ClearanceType.ClearedForTakeoff,
-                        cto.Departure,
-                        cto.AssignedAltitude,
-                        cto.Runway,
+                        new DepartureClearanceHandler.DepartureRequest(
+                            ClearanceType.ClearedForTakeoff,
+                            cto.Departure,
+                            cto.AssignedAltitude,
+                            cto.Runway,
+                            ctx.CrossingsClearedInTransmission ?? [],
+                            Immediate: cto.Immediate,
+                            WithoutDelay: false
+                        ),
                         ctx,
                         taxiDispatch,
                         Log
@@ -4848,11 +4852,15 @@ public static class CommandDispatcher
                     () =>
                         DepartureClearanceHandler.TryDepartureClearance(
                             aircraft,
-                            currentPhase,
-                            ClearanceType.LineUpAndWait,
-                            new DefaultDeparture(),
-                            null,
-                            luawCmd.Runway,
+                            new DepartureClearanceHandler.DepartureRequest(
+                                ClearanceType.LineUpAndWait,
+                                new DefaultDeparture(),
+                                null,
+                                luawCmd.Runway,
+                                ctx.CrossingsClearedInTransmission ?? [],
+                                Immediate: false,
+                                WithoutDelay: luawCmd.WithoutDelay
+                            ),
                             ctx,
                             taxiDispatch,
                             Log

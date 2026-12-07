@@ -62,6 +62,8 @@ Done (YAAT-3525). The RSP now follows the readback, with the assigned runway, th
 
 ### Brief 3: Commands/DepartureClearanceHandler.cs (RSP) with PilotResponder.BuildTakeoffClearanceClause / runway-instruction clauses
 
+Done (YAAT-3526). The RSP now follows the readback: "Cleared for immediate takeoff" when the CTO said immediate, ", without delay" on a LUAW that said so, and "Cancel takeoff clearance (hold in position, Runway 28R)" with the outcome in parentheses (helicopters keep their own outcome words); the unable-to-stop answer is unchanged, and the readback keeps its wording.
+
 | # | Command | RSP | Readback | Difference | Kind | Doc says |
 |---|---|---|---|---|---|---|
 | 3.1 | ClearedForTakeoff, immediate | "Cleared for takeoff runway 28R, fly runway heading, climb and maintain 3,000" (DepartureClearanceHandler.cs:1706-1711) | "cleared for immediate takeoff" lead when cto.Immediate (PilotResponder.cs:788-794) | RSP never says "immediate" (CommandDescriber.cs:2114-2116 does) | CONTENT | doc ~line 125: "The \"immediate\" lead and the departure instruction carry through unchanged" (readback side) |

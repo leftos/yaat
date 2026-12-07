@@ -389,7 +389,7 @@ public partial class GroundNavigatorRouteEndSpeedTests(ITestOutputHelper output)
                 + "a cancelled takeoff clearance re-arms the stop at the bar"
         );
         CancelWatch cancel = run.Cancel!;
-        Assert.StartsWith("Takeoff clearance cancelled, hold short", cancel.Message);
+        Assert.StartsWith("Cancel takeoff clearance (hold short", cancel.Message);
         Assert.DoesNotContain(cancel.Warnings, w => w.Contains("could not stop short", StringComparison.Ordinal));
     }
 

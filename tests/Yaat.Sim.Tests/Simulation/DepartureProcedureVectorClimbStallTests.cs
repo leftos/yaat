@@ -533,11 +533,15 @@ public class DepartureProcedureVectorClimbStallTests
 
         CommandResult cto = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            assignedAltitude: null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(Random.Shared),
             TestDispatch.EmptyTaxi,
             NullLogger.Instance

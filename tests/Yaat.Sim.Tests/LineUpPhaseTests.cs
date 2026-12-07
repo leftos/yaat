@@ -587,8 +587,15 @@ public class LineUpPhaseTests(ITestOutputHelper output)
 
         CommandResult result = DepartureClearanceHandler.SatisfyUpcomingTakeoffClearance(
             aircraft,
-            new RunwayHeadingDeparture(),
-            null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new RunwayHeadingDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             NullLogger.Instance,
             ActiveRunways.Empty
         );

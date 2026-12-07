@@ -2,7 +2,9 @@ using System.Text.RegularExpressions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
@@ -86,6 +88,69 @@ public partial class ReadbackAgreementTests
 
     private static RunwayInfo Koak28L() =>
         TestVnasData.NavigationDb?.GetRunway("KOAK", "28L") ?? throw new InvalidOperationException("KOAK 28L not found");
+
+    private static RunwayInfo Koak28R() =>
+        TestVnasData.NavigationDb?.GetRunway("KOAK", "28R") ?? throw new InvalidOperationException("KOAK 28R not found");
+
+    /// <summary>An IFR B738 on the ground at the KOAK 28R threshold hold short, 28R assigned.</summary>
+    private static AgreementFixture OnKoak28RHoldShort()
+    {
+        RunwayInfo runway = Koak28R();
+        AircraftState aircraft = OnGroundAt(runway);
+        aircraft.Phases = new PhaseList { AssignedRunway = runway };
+        aircraft.Phases.Add(
+            new HoldingShortPhase(
+                new HoldShortPoint
+                {
+                    NodeId = 1,
+                    Reason = HoldShortReason.DestinationRunway,
+                    TargetName = runway.Designator,
+                },
+                HoldShortArrival.HeldShort
+            )
+        );
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        return Fixture(aircraft);
+    }
+
+    /// <summary>The same aircraft lined up on KOAK 28R, holding in position (LUAW passed, no takeoff clearance).</summary>
+    private static AgreementFixture LinedUpOnKoak28R()
+    {
+        RunwayInfo runway = Koak28R();
+        AircraftState aircraft = OnGroundAt(runway);
+        aircraft.Phases = new PhaseList { AssignedRunway = runway };
+        aircraft.Phases.Add(new LinedUpAndWaitingPhase());
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        return Fixture(aircraft);
+    }
+
+    /// <summary>The same aircraft taxiing with a takeoff clearance for KOAK 28R stored on its phase list.</summary>
+    private static AgreementFixture TaxiingWithStoredTakeoffClearance()
+    {
+        RunwayInfo runway = Koak28R();
+        AircraftState aircraft = OnGroundAt(runway);
+        aircraft.Phases = new PhaseList
+        {
+            AssignedRunway = runway,
+            DepartureClearance = new DepartureClearanceInfo { Type = ClearanceType.ClearedForTakeoff, Departure = new DefaultDeparture() },
+        };
+        aircraft.Phases.Add(new TaxiingPhase());
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        return Fixture(aircraft);
+    }
+
+    /// <summary>A stationary IFR aircraft on the ground at <paramref name="runway"/>'s threshold, filed out of KOAK.</summary>
+    private static AircraftState OnGroundAt(RunwayInfo runway)
+    {
+        AircraftState aircraft = NewAircraft(runway.ElevationFt, "IFR", "");
+        aircraft.IsOnGround = true;
+        aircraft.IndicatedAirspeed = 0;
+        aircraft.Position = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        aircraft.TrueHeading = runway.TrueHeading;
+        aircraft.TrueTrack = runway.TrueHeading;
+        aircraft.FlightPlan.Departure = "KOAK";
+        return aircraft;
+    }
 
     /// <summary>A VFR C172 6 nm out on the KOAK 28L final, 28L assigned, no pattern entry flown yet.</summary>
     private static AgreementFixture OnKoakFinal() => OnKoakFinal(6.0, 1500);
@@ -304,6 +369,20 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("L270", () => Airborne(5000), () => One(new MakeLeft270Command())),
         AgreementRow.Compared("R270", () => Airborne(5000), () => One(new MakeRight270Command())),
         AgreementRow.Compared("NO270", With270Planned, () => One(new Cancel270Command())),
+        // Brief 3 (DepartureClearanceHandler)
+        AgreementRow.Compared(
+            "CTO IMM holding short",
+            OnKoak28RHoldShort,
+            () => One(new ClearedForTakeoffCommand(new DefaultDeparture()) { Immediate = true })
+        ),
+        AgreementRow.Compared(
+            "CTO IMM lined up",
+            LinedUpOnKoak28R,
+            () => One(new ClearedForTakeoffCommand(new DefaultDeparture()) { Immediate = true })
+        ),
+        AgreementRow.Compared("LUAW WD holding short", OnKoak28RHoldShort, () => One(new LineUpAndWaitCommand { WithoutDelay = true })),
+        AgreementRow.Compared("CTOC hold in position", LinedUpOnKoak28R, () => One(new CancelTakeoffClearanceCommand())),
+        AgreementRow.Compared("CTOC hold short", TaxiingWithStoredTakeoffClearance, () => One(new CancelTakeoffClearanceCommand())),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
@@ -399,6 +478,11 @@ public partial class ReadbackAgreementTests
     [InlineData("GA MLT 270 3000", "Go around, make left traffic, fly heading 270, climb and maintain 3,000")]
     [InlineData("HPP hover", "Hold present position (hover)")]
     [InlineData("HFIX SUNOL hover", "Hold at SUNOL (hover)")]
+    [InlineData("CTO IMM holding short", "Cleared for immediate takeoff runway 28R")]
+    [InlineData("CTO IMM lined up", "Cleared for immediate takeoff runway 28R")]
+    [InlineData("LUAW WD holding short", "Line up and wait runway 28R, without delay")]
+    [InlineData("CTOC hold in position", "Cancel takeoff clearance (hold in position, Runway 28R)")]
+    [InlineData("CTOC hold short", "Cancel takeoff clearance (hold short, Runway 28R)")]
     public void Rsp_IsExactlyTheReadbackPlusItsParentheticals(string name, string expected)
     {
         AgreementRow row = Rows.Single(r => r.Name == name);

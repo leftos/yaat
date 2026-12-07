@@ -777,11 +777,15 @@ public sealed class ProceedOnCourseTests
         StartIn(ac, holding, new PhaseList { AssignedRunway = rwy });
         CommandResult cto = DepartureClearanceHandler.TryDepartureClearance(
             ac,
-            holding,
-            ClearanceType.ClearedForTakeoff,
-            new DefaultDeparture(),
-            assignedAltitude: null,
-            requestedRunway: null,
+            new DepartureClearanceHandler.DepartureRequest(
+                ClearanceType.ClearedForTakeoff,
+                new DefaultDeparture(),
+                null,
+                null,
+                [],
+                Immediate: false,
+                WithoutDelay: false
+            ),
             TestDispatch.Context(new Random(1)),
             TestDispatch.EmptyTaxi,
             NullLogger.Instance
