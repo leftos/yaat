@@ -10,7 +10,7 @@
 #      uses an already-downloaded LADD zip instead.
 #   2. yaat-server/tools/refresh-ladd.py <zip> --download-aircraft-db - rebuild ladd/ladd.json.
 #   3. deploy-ladd.ps1 -Target <target>           - stage the list on the droplet (no restart yet).
-#   4. deploy-to-droplet.ps1 -WaitForEmptyRooms   - block until /admin/status reports zero rooms, so no
+#   4. deploy-to-droplet.ps1 -WaitForEmptyRooms   - block until /admin/status reports zero occupied rooms, so no
 #      in-progress training session is disrupted (Ctrl-C here leaves the list staged but not applied).
 #   5. deploy-ladd.ps1 -Target <target> -Restart  - recreate the container; the new list is read at startup.
 #

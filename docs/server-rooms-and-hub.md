@@ -363,7 +363,7 @@ Each room owns its own `ActiveSim` / `ActiveScenario` / `World` (falling back to
 
 **Callsigns are per-room, not global** — `RoomEngine.FindAircraft` searches only that room's `World.GetSnapshot()`. There is no global aircraft lookup; reaching for one is a category error.
 
-`UpdatePausedSince` stamps the continuous-pause clock that the retirement sweep reads; `IsAbandoned` is true when no clients are connected.
+`UpdatePausedSince` stamps the continuous-pause clock that the retirement sweep reads; `IsAbandoned` is true when no clients are connected. `TrainingRoom.IsIdleForCleanup(hasBoundCrcClient)` is the wider test the abandoned-room countdown uses: no CRC client is bound, and either no hub connection is left or the room is not running and every connection left is a vStrips/vTDLS tab.
 
 **Session settings outlive the scenario.** `SessionSettings` (`RoomSessionSettings`) holds the room's copy of everything a controller can toggle mid-session — the auto-* flags, `ValidateDctFixes`, solo mode and pacing, the auto-accept and command-run delays, the auto-delete override, the departure auto-delete distance, the dynamic-METAR intent.
 
@@ -378,10 +378,9 @@ Every tape setting change applied in playback or reconstruction refreshes the ro
 hub, so one controller can hold several members at once — `HasYaatClientMember` is the predicate that asks whether
 any of them can actually work traffic. Between that and `CrcClientManager.GetClientsForRoom`,
 `ScenarioLifecycleService.PauseIfUnattended` pauses a room the moment its last YAAT client and CRC client are gone
-while browser tabs remain: the sim has nobody to serve. It is called from the **non-abandoned** branch of
-`HandleClientLeft` and from `CrcWebSocketHandler`'s disconnect path. It deliberately does not touch `CleanupCts` —
-a tab is a legitimate viewer, so room retirement stays governed by `IsAbandoned` and the paused-retirement sweep —
-and it does not auto-resume.
+while browser tabs remain: the sim has nobody to serve. `HandleClientLeft` (for every member leave) and `CrcWebSocketHandler`'s disconnect path call it, and a CRC unbind to the lobby reaches it too. It does not auto-resume.
+
+**Tabs alone do not keep a room.** A room that is idle (`IsIdleForCleanup`) gets the 5-minute abandoned-room countdown (`ArmCleanupIfIdle`, `CleanupCts`) the moment its last YAAT/RPO or CRC client leaves, tabs or no tabs. A strips/TDLS join or leave never restarts a running countdown; a YAAT client join or a CRC bind cancels it (`HandleClientJoined`, logging `reclaimed, cancelling cleanup`). A CRC disconnect or a CRC client leaving for the lobby re-checks the room the same way. When the countdown expires the room is re-checked: no longer idle disarms it; with anyone still attached (a tab, a Tower Cab viewer) `ForceCloseRoomAsync` retires it and the tabs get `RoomRetired` `Session retired: no YAAT or CRC client was connected for 5 minutes.`; a room nobody is attached to is removed as before. Every teardown (`RemoveRoomState`) cancels the countdown, so the CRC unbinds of a force-close never leave one armed on the closing room. The 1-hour paused sweep (`RetirePausedRoomsAsync`) is separate and retires a room left paused past the threshold whatever its members.
 
 **A room its creator never joined is closed, not left to the timer.** `TrainingHub.CreateRoom` registers the room first and then does the rest (`CompleteRoomCreationAsync`: the engine, the CRC lobby binding, the room-available notices, the terminal line). When anything there throws, it closes the room and rethrows the original exception, logging rather than throwing when the close itself fails.
 

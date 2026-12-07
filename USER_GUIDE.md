@@ -3383,7 +3383,7 @@ Open **Room > Members...** for one window that shows everyone in the current tra
 - One person can appear more than once. Opening vStrips or vTDLS in a browser joins the room as its own connection, so a controller running the desktop client alongside a strips tab shows as two members with the same initials — the badge is what tells them apart, and the room's member count on the room list counts both.
 
   A Tower Cab 3D viewer is listed too, but it never counts as an attendee or opens a position. The terminal shows `<initials> joined the room (Tower Cab 3D)` and `<initials> left the room (Tower Cab 3D)` when one attaches or detaches; a kick is announced once, as `<initials> was kicked from the room`.
-- A room whose only remaining members are vStrips/vTDLS tabs, with no CRC student connected, **pauses automatically** — nobody left can work the traffic. It stays paused until someone resumes it, the same as a room everyone has left.
+- A room whose only remaining members are vStrips/vTDLS tabs, with no CRC student connected, **pauses automatically** — nobody left can work the traffic. It stays paused until someone resumes it, the same as a room everyone has left. If no YAAT or CRC client returns within 5 minutes the room is retired and the tabs are told `Session retired: no YAAT or CRC client was connected for 5 minutes.`; a YAAT client joining or a CRC client connecting in that time keeps it.
 
 ### Controllers
 

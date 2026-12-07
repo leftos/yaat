@@ -82,7 +82,8 @@
 #
 # -WaitForEmptyRooms  Do NOT deploy. Poll the target's /admin/status endpoint every
 #                     -PollSeconds (default 60) and block until the server reports zero
-#                     rooms in memory, printing the active rooms each check. Used by the
+#                     occupied rooms (a paused room held only by vStrips/vTDLS tabs is not
+#                     occupied), printing the active rooms each check. Used by the
 #                     prepare-release flow to hold a release until the server is quiet so
 #                     no in-progress training session is disrupted. Requires ADMIN_PASSWORD
 #                     (read from .env.<target>/.env, same as prepare-restart). Ctrl-C to
@@ -343,6 +344,15 @@ function Write-RoomsMemberDetail {
   }
 }
 
+# The rooms a deploy would disrupt: /admin/status's occupiedRoomCount, which leaves out paused rooms held
+# only by vStrips/vTDLS browser tabs (the server retires those itself). A server predating the field
+# reports roomCount alone, which is read as every room occupied.
+function Get-OccupiedRoomCount {
+  param($Status)
+  if ($null -eq $Status.PSObject.Properties['occupiedRoomCount']) { return [int]$Status.roomCount }
+  return [int]$Status.occupiedRoomCount
+}
+
 # Query /admin/status once and print the active rooms without blocking or deploying.
 # Used by the prepare-release flow to report room occupancy before the deploy prompt.
 # Throws on a query failure so the caller can distinguish "queried, empty" from "unknown".
@@ -358,7 +368,9 @@ function Invoke-StatusCheck {
     Write-Host "✓ No active rooms on $serverUrl." -ForegroundColor Green
   }
   else {
-    Write-Host ("{0} active room(s) on {1}: {2}" -f $count, $serverUrl, (Format-RoomsSummary $status.rooms)) -ForegroundColor Yellow
+    $occupied = Get-OccupiedRoomCount $status
+    $summary = Format-RoomsSummary $status.rooms
+    Write-Host ("{0} active room(s) on {1}, {2} occupied: {3}" -f $count, $serverUrl, $occupied, $summary) -ForegroundColor Yellow
     Write-RoomsMemberDetail $status.rooms
   }
 }
@@ -378,10 +390,10 @@ function Invoke-KillRoom {
     $result.roomId, $result.scenario, $result.membersEvicted, $result.aircraftRemoved) -ForegroundColor Green
 }
 
-# Block until the target server reports zero rooms in memory. Polls /admin/status every
-# $PollSec seconds, printing the active rooms each check. Returns once the server is empty.
-# A transient query failure (server briefly unreachable) is reported and retried, never
-# treated as "empty" — we only stop when the server affirmatively says roomCount == 0.
+# Block until the target server reports zero occupied rooms (Get-OccupiedRoomCount). Polls
+# /admin/status every $PollSec seconds, printing the active rooms each check. Returns once no
+# room is occupied. A transient query failure (server briefly unreachable) is reported and
+# retried, never treated as "empty" — we only stop when the server affirmatively says so.
 function Invoke-WaitForEmptyRoom {
   param([int]$PollSec)
 
@@ -394,13 +406,13 @@ function Invoke-WaitForEmptyRoom {
   while ($true) {
     try {
       $status = Invoke-RestMethod -Uri "$serverUrl/admin/status" -Method Get -Headers $headers -TimeoutSec 15
-      $count = [int]$status.roomCount
+      $count = Get-OccupiedRoomCount $status
       if ($count -eq 0) {
-        Write-Host "✓ No active rooms — server is quiet." -ForegroundColor Green
+        Write-Host "✓ No occupied rooms — server is quiet." -ForegroundColor Green
         return
       }
 
-      Write-Host ("  {0} room(s) active: {1}" -f $count, (Format-RoomsSummary $status.rooms)) -ForegroundColor Yellow
+      Write-Host ("  {0} room(s) occupied: {1}" -f $count, (Format-RoomsSummary $status.rooms)) -ForegroundColor Yellow
     }
     catch {
       Write-HostSafe "⚠ Could not query $serverUrl/admin/status ($_) — retrying in ${PollSec}s..." -ForegroundColor Yellow

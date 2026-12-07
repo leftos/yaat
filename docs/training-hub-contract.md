@@ -413,7 +413,7 @@ fix is to update the signature **and** the sibling repo, never to edit one expec
 **two** members sharing a CID and initials. `ConnectionId` is what distinguishes them; `Kind` is what makes a
 count interpretable. Any surface that renders a member count without the kind will report a forgotten browser
 tab as an occupied room — that was the pre-provenance behavior, and it made `/admin/status` unusable for
-deciding whether a deploy would interrupt anyone.
+deciding whether a deploy would interrupt anyone. Its `occupiedRoomCount` leaves out a paused room held by tabs alone, which the deploy wait ignores.
 
 **`Kind` `towercab` is a viewer on the CRC hub, not a training-hub connection.** Tower Cab 3D (a negotiated joiner attached to the room through a `room:<roomId>` CRC session, or through a joined CRC session) is listed with `Kind = ClientKind.TowerCab`, its user's CID and initials (the CID when the user has no member of their own), the room's ARTCC, and `ConnectionId` = its CRC client id; the DTO signature is unchanged. It is never counted toward attendance or `OpenPositions`, never assignable, never persisted (it reattaches on its own after a planned restart), and does not make its CID a member of the room. Its Kick button sends `KickMember` the row's CID, as every row's does: the kick removes the whole CID from the room (this viewer with it) and bans it.
 
@@ -424,11 +424,13 @@ Two consequences worth knowing before touching this area:
   applied the `RoomStateDto` result and assigned `ActiveRoomId` — where `OnRoomMemberChanged`'s room guard drops
   it. `MainViewModel.ApplyRoomState` therefore seeds `RoomMembers` from `RoomStateDto.Members` directly. Do not
   make the panel depend on the push alone.
-- **Strips/vTDLS-only rooms auto-pause.** `ScenarioLifecycleService.PauseIfUnattended` pauses a room once no
+- **Strips/vTDLS-only rooms auto-pause, then retire.** `ScenarioLifecycleService.PauseIfUnattended` pauses a room once no
   member has `ClientKind.Main` and no CRC client is bound (`CrcClientManager.GetClientsForRoom`). It runs from
-  the non-abandoned branch of `HandleClientLeft` and from the CRC disconnect path in `CrcWebSocketHandler`. It
-  never starts the abandoned-room cleanup timer — a browser tab legitimately holds the room open — and never
-  auto-resumes.
+  `HandleClientLeft` and from the CRC disconnect path in `CrcWebSocketHandler`, and never auto-resumes. Such a room
+  counts as idle (`TrainingRoom.IsIdleForCleanup`), so the abandoned-room countdown starts when the last YAAT or CRC
+  client leaves; a strips/vTDLS join does not cancel it, a YAAT join or a CRC bind does. At 5 minutes the room is
+  retired and its tabs get `RoomRetired` `Session retired: no YAAT or CRC client was connected for 5 minutes.`
+  `GET /admin/status` adds `occupiedRoomCount`: the rooms minus the paused tabs-only ones.
 
 ## Three JSON source-gen contexts and the WASM failure mode
 

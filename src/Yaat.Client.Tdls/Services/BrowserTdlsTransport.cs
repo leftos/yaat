@@ -97,6 +97,8 @@ public sealed class BrowserTdlsTransport : ITdlsTransport, IAsyncDisposable
         // type must resolve through the TDLS context alone, so it binds an empty registered record and drops it.
         _connection.On<BrowserTdlsScenarioChangedDto>("ScenarioLoaded", _ => ScenarioLoaded?.Invoke());
         _connection.On<BrowserTdlsScenarioChangedDto>("ScenarioUnloaded", _ => ScenarioUnloaded?.Invoke());
+        // A retired room takes its scenario with it: the tab clears its page as for an unload, as vStrips does.
+        _connection.On<string>("RoomRetired", _ => ScenarioUnloaded?.Invoke());
 
         _connection.Reconnecting += error =>
         {
