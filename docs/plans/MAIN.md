@@ -9,6 +9,7 @@
 
 ## Do first
 
+- [/] YAAT-3582 A restored engine's first tick differs from a fresh replay (taxi speed target re-initialised) · release vNext — Urgent · Replay, snapshots and recordings
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
 
 ## PUSHP command (feat/pushp-command)
@@ -337,7 +338,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (18/71 done)
+### 1 Defects (18/72 done)
 - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
 - [ ] YAAT-435 Let a re-route's stop lie behind the aircraft by under 3 ft on segment 0
 - [ ] YAAT-1669 Refuse a bare CTO at a runway-crossing hold short instead of departing the crossing runway
@@ -384,12 +385,13 @@
 - [ ] YAAT-1966 Cancel line-up-and-wait on a TAXI, and store a TAXI from it that crosses a runway until CROSS
 - [ ] YAAT-1996 Release a FOLLOWG follower stuck at 0 kt in Crossing Runway after a HOLD that overshoots between SFO 1L and 1R
 - [ ] YAAT-2005 Reset Unable and the moved stop when a CTO or LUAW re-clears a hold-short bar
-- [ ] YAAT-2123 Release a HOLD with RES given while holding short at a runway crossing · release vNext
+- [/] YAAT-2123 Release a HOLD with RES given while holding short at a runway crossing · release vNext
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
 - [ ] YAAT-2202 Judge a taxiway hold short re-armed when a ground FOLLOW resumes its route
 - [ ] YAAT-3336 Runway occupancy places a held aircraft half a length too near the runway; share the route-stop walk with the go-around
 - [ ] YAAT-3453 A rolling TAXI near a runway bar starts its route on the bar and crosses the runway uncleared
 - [ ] YAAT-3575 A chained "; CROSS 28R" behind a TAXI does not clear the route's 28R hold short, unlike the inline TAXI ... CROSS 28R
+- [ ] YAAT-3586 CROSS given after a HOLD at a runway hold short leaves the HOLD standing
 
 ### 2 Refinements and rulings (4/23 done)
 - [ ] YAAT-697 Amend the readback when an unable hold short becomes makeable again
@@ -860,7 +862,7 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (8/34 done)
+### 1 Defects (8/36 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
 - [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
@@ -887,6 +889,7 @@
 - [ ] YAAT-2369 Clear every view's per-track state when a recording loads, as an unload or restart does
 - [ ] YAAT-2769 Keep IGroundEdge.Origin out of serialized ground layouts
 - [ ] YAAT-2923 Clear attendance before ReplayDriver.To reloads into the same engine
+- [ ] YAAT-3587 GroundNavigator.RequestedSpeedKts is not carried by the snapshot
 
 ### 2 Refinements and rulings (1/3 done)
 - [ ] YAAT-787 Cap the LoadRecording upload's total size and the recording archive's other decompressed entries
@@ -1049,7 +1052,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (33/60 done)
+### 1 Defects (33/61 done)
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
 - [ ] YAAT-1483 Sequence a SID's heading-to-intercept leg when the next leg is a fix-less course-to-altitude leg (KSJC SUNOL1 RW12B)
 - [ ] YAAT-1484 Parse TDLS initial altitudes written as 'MAINTAIN 5000FT' (every ZLA SID's hold is off)
@@ -1077,6 +1080,7 @@
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-3519 A CTO direct-to departure from line-up-and-wait is never flown on the lined-up fixture
+- [ ] YAAT-3581 DVIA SPD without a fix silently drops the speed
 
 ### 2 Refinements and rulings (1/26 done)
 - [ ] YAAT-1024 Decide what a separate CFIX does while an earlier descend/climb via is in force
@@ -1333,7 +1337,7 @@
 
 ## Pilot readbacks and phraseology
 
-### 1 Defects (2/27 done)
+### 1 Defects (2/28 done)
 - [ ] YAAT-313 Readback RPO form (callsign of the traffic) never reaches the instructor
 - [ ] YAAT-1331 Read an uncovered RES CROSS naming a taxiway as "cross taxiway", not "cross runway"
 - [ ] YAAT-1592 Radar-vector SIDs check in with 'climbing via' instead of 'climbing to'
@@ -1356,13 +1360,13 @@
 - [ ] YAAT-1151 Remove the odd pauses Piper speaks inside words and callsigns
 - [ ] YAAT-1421 Speak a pilot's unable line when a chained command is refused at fire time (ApplyBlock drops PilotUnable)
 - [ ] YAAT-1793 Read back the pattern altitude of a CTO closed-traffic modifier
+- [ ] YAAT-3584 Read back 'without delay' on an expedited exit
 
-### 2 Refinements and rulings (3/27 done)
+### 2 Refinements and rulings (4/29 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
-  - [ ] YAAT-3527 Readbacks agree 4: GroundCommandHandler RSPs other than TAXI · release vNext
-  - [ ] YAAT-3528 Readbacks agree 5: ApproachCommandHandler RSPs (procedure names, CAPP DCT clause, CVA traffic side) · release vNext
+  - [/] YAAT-3527 Readbacks agree 4: GroundCommandHandler RSPs other than TAXI · release vNext
   - [ ] YAAT-3529 Readbacks agree 6: NavigationCommandHandler and CommandDispatcher inline RSPs · release vNext
-  - [ ] YAAT-3530 Readbacks agree 7: add pilot readbacks for HOLDP, descend-via, JoinRadial, JoinAirway, AssignRunway · release vNext
+  - [/] YAAT-3530 Readbacks agree 7: add pilot readbacks for HOLDP, descend-via, JoinRadial, JoinAirway, AssignRunway · release vNext
   - [ ] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
 - [ ] YAAT-330 Pilot readback for REL: released for departure
 - [ ] YAAT-201 Work the phraseology coverage backlog
@@ -1379,6 +1383,8 @@
 - [ ] YAAT-1892 Decide which runway end a bare CTO departs at a runway-crossing hold (first end of the combined name today)
 - [ ] YAAT-2238 Decide what a taxiway spawn asking for parking does at a layout with no parking
 - [ ] YAAT-3574 Read back a go-around's heading and altitude in the order the controller gave them
+- [ ] YAAT-3583 Speak J and Q routes with the letter, not the phonetic word
+- [ ] YAAT-3585 CROSS of a combined runway id or a taxiway: RSP disagrees with the readback
 
 ### 3 Hygiene and tests (0/2 done)
 - [ ] YAAT-1100 Split PhraseologyVerbalizer.VerbalizeCore under the 100-line limit
