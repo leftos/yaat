@@ -1063,6 +1063,7 @@ public static class CommandParser
                 new SuppressConflictAlertCommand(arg.Trim().ToUpperInvariant())
             ),
             InhibitDuplicateBeacon when arg is null => PR.Ok(new InhibitDuplicateBeaconCommand()),
+            PilotReportedAltitude when IsZeroAltitude(arg) => PR.Ok(new PilotReportedAltitudeCommand(0)),
             PilotReportedAltitude => ParseAltitudeHundreds(arg, h => new PilotReportedAltitudeCommand(h)),
             LeaderDirection when arg is not null && int.TryParse(arg.Trim(), out int ldr) && ldr >= 1 && ldr <= 9 => PR.Ok(
                 new LeaderDirectionCommand(ldr)
@@ -1420,6 +1421,9 @@ public static class CommandParser
 
         return PR.Ok(factory(arg.Trim().ToUpperInvariant()));
     }
+
+    /// <summary>A bare zero in any digit count ("0", "00", "000") is the clear form of a hundreds altitude.</summary>
+    private static bool IsZeroAltitude(string? arg) => (arg is not null) && int.TryParse(arg.Trim(), out int v) && (v == 0);
 
     private static PR ParseAltitudeHundreds(string? arg, Func<int, ParsedCommand> factory)
     {

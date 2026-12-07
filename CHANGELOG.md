@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- PRA 0 clears the pilot-reported altitude instead of being refused, so a STARS 000 entry from CRC clears it too.
 - A refused ELB, ERB, ELD, ERD or EF naming another runway no longer switches the aircraft to that runway.
 - Aircraft holding short of a runway stop with the nose behind the hold line even when off the taxiway centreline, and stop at once if already past it.
 - An IFR arrival leaving a hold or a cancelled approach keeps its arrival quick commands, such as Expect approach, instead of the enroute set.
