@@ -269,19 +269,19 @@ public sealed class BravoClearanceExpiryTests
         AircraftState inside = Airborne(InsideWestShelf, trueHeading: 270);
         CommandResult insideResult = DispatchClbrv(inside);
         Assert.Equal(Sfo, inside.ClearedBravoIdent);
-        Assert.Equal("Cleared into Bravo airspace", insideResult.Message);
+        Assert.Equal("Cleared through Bravo airspace", insideResult.Message);
 
         AircraftState ahead = Airborne(FarWestRing, trueHeading: 90);
         Assert.False(LaterallyInsideSfo(ahead.Position));
         CommandResult aheadResult = DispatchClbrv(ahead);
         Assert.Equal(Sfo, ahead.ClearedBravoIdent);
-        Assert.Equal("Cleared into Bravo airspace", aheadResult.Message);
+        Assert.Equal("Cleared through Bravo airspace", aheadResult.Message);
 
         AircraftState clear = Airborne(DistantWestRing, trueHeading: 270);
         CommandResult clearResult = DispatchClbrv(clear);
         Assert.True(clearResult.Success);
         Assert.Null(clear.ClearedBravoIdent);
-        Assert.Equal("Cleared into Bravo airspace", clearResult.Message);
+        Assert.Equal("Cleared through Bravo airspace", clearResult.Message);
     }
 
     [Fact]

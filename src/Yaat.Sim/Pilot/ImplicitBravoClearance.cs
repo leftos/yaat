@@ -276,7 +276,8 @@ public static class ImplicitBravoClearance
             );
         }
 
-        return $"Remain outside Bravo airspace ({ident})";
+        string expectClause = minutes is { } expectMinutes ? $", expect clearance in {expectMinutes} {PilotResponder.MinuteNoun(expectMinutes)}" : "";
+        return $"Remain outside the Bravo{expectClause} ({ident})";
     }
 
     /// <summary>

@@ -2025,7 +2025,7 @@ YAAT carries the DoD **AP/1B** routes: 648 IR/VR/SR training routes and 247 AR r
 
 | Command | Effect |
 |---------|--------|
-| `CMTR IR149` | Cleared into IR-149, maintain the route's published altitudes (7110.65 §9-2-6.a) |
+| `CMTR IR149` | Cleared into IR149, maintain the route's published altitudes (7110.65 §9-2-6.a) |
 | `CMTR IR149 50` | Cleared in, maintain 5,000 instead of the published block |
 | `CMTR IR149 B50` | Cleared in, maintain at or below 5,000 — caps the block without lifting its floor |
 | `MTRA` | Revert to the published altitude blocks after an assigned altitude |
@@ -2034,7 +2034,7 @@ YAAT carries the DoD **AP/1B** routes: 648 IR/VR/SR training routes and 247 AR r
 | `XMTR KTCM 240 VIA V495 SEA` | ...via a route of flight. The altitude goes **before** `VIA` |
 | `SAYEXIT` | "Verify your exit fix estimate and requested altitude after exit" (§9-2-6.e) |
 | `CAR AR1` | Cleared to conduct refueling along AR1 track at its published block (§9-2-13) |
-| `CAR AR1 240 310` | ...maintain block 24,000 through 31,000 |
+| `CAR AR1 240 310` | ...maintain block 24,000 through 31,000 (without a block the RPO line shows the published one in parentheses and the pilot reads back only the clearance) |
 
 **The altitude block flies itself.** A training route publishes a block per *segment*, so the aircraft works down through the published altitudes as it sequences the route with no further clearance. A refueling entry publishes one block for the whole track or anchor. `MTRA` restores the published profile after you have assigned something else.
 

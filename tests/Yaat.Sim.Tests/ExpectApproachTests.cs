@@ -88,8 +88,7 @@ public class ExpectApproachTests
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Contains("Expecting", result.Message);
-        Assert.Contains("I28R", result.Message);
+        Assert.Equal("Expect ILS runway 28R approach (I28R)", result.Message);
     }
 
     [Fact]

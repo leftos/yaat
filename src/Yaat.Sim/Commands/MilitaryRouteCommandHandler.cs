@@ -105,7 +105,7 @@ public static class MilitaryRouteCommandHandler
                 aircraft.NoteControllerAltitudeCommand();
                 aircraft.Targets.AltitudeCeiling = altitude;
                 aircraft.Targets.TargetAltitude = aircraft.Altitude > altitude ? altitude : null;
-                return CommandDispatcher.Ok($"Cleared into {route.Printed}, at or below {altitude:N0}");
+                return CommandDispatcher.Ok($"Cleared into {route.Designator}, maintain at or below {altitude:N0}");
             }
 
             aircraft.Targets.AssignedAltitude = altitude;
@@ -113,10 +113,10 @@ public static class MilitaryRouteCommandHandler
             aircraft.Targets.TargetAltitude = altitude;
             aircraft.Targets.AltitudeFloor = null;
             aircraft.Targets.AltitudeCeiling = null;
-            return CommandDispatcher.Ok($"Cleared into {route.Printed}, maintain {altitude:N0}");
+            return CommandDispatcher.Ok($"Cleared into {route.Designator}, maintain {altitude:N0}");
         }
 
-        return CommandDispatcher.Ok($"Cleared into {route.Printed}, maintain {route.Designator} altitudes");
+        return CommandDispatcher.Ok($"Cleared into {route.Designator}, maintain {route.Designator} altitudes");
     }
 
     /// <summary>
@@ -193,9 +193,10 @@ public static class MilitaryRouteCommandHandler
             return CommandDispatcher.Ok($"{along}, maintain block {floor:N0} through {ceiling:N0}");
         }
 
+        // The pilot reads back only the block the controller assigned; the published one is an RPO note.
         MilitaryRouteAltitude published = route.RouteAltitude;
         return published is { FloorFt: { } low, CeilingFt: { } high }
-            ? CommandDispatcher.Ok($"{along}, maintain block {low:N0} through {high:N0}")
+            ? CommandDispatcher.Ok($"{along} (published block {low:N0} through {high:N0})")
             : CommandDispatcher.Ok(along);
     }
 
@@ -250,10 +251,14 @@ public static class MilitaryRouteCommandHandler
         aircraft.Targets.AssignedMagneticHeading = null;
 
         string along = $"Cleared to conduct refueling in the {route.Designator} anchor";
-        double? floor = cmd.BlockFloorFt ?? route.RouteAltitude.FloorFt;
-        double? ceiling = cmd.BlockCeilingFt ?? route.RouteAltitude.CeilingFt;
-        return floor is { } low && ceiling is { } high
-            ? CommandDispatcher.Ok($"{along}, maintain block {low:N0} through {high:N0}")
+        if (cmd.BlockFloorFt is { } floor && cmd.BlockCeilingFt is { } ceiling)
+        {
+            return CommandDispatcher.Ok($"{along}, maintain block {floor:N0} through {ceiling:N0}");
+        }
+
+        // As on a track, the published block is an RPO note: the pilot reads back only an assigned one.
+        return route.RouteAltitude is { FloorFt: { } low, CeilingFt: { } high }
+            ? CommandDispatcher.Ok($"{along} (published block {low:N0} through {high:N0})")
             : CommandDispatcher.Ok(along);
     }
 
@@ -339,8 +344,9 @@ public static class MilitaryRouteCommandHandler
 
         string via = cmd.Route is null ? "" : $" via {cmd.Route}";
         string maintain = cmd.AltitudeFt is { } assigned ? $", maintain {assigned:N0}" : "";
-        string from = exitPoint is null ? designator : $"{designator} {exitPoint}";
-        return CommandDispatcher.Ok($"Cleared to {cmd.Destination} from {from}{via}{maintain}");
+        string exit = exitPoint is null ? "" : $" (exit point {exitPoint})";
+        string destination = Pilot.PhraseologyVerbalizer.FixDisplayTextUpper(cmd.Destination);
+        return CommandDispatcher.Ok($"Cleared to {destination} from {designator}{via}{maintain}{exit}");
     }
 
     private static void LoadRouteOfFlight(AircraftState aircraft, string route)

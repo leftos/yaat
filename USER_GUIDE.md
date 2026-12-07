@@ -3123,7 +3123,7 @@ YAAT carries the DoD **AP/1B** routes: 648 IR/VR/SR training routes and 247 AR r
 
 | Command | Effect |
 |---------|--------|
-| `CMTR IR149` | Cleared into IR-149, maintain the route's published altitudes |
+| `CMTR IR149` | Cleared into IR149, maintain the route's published altitudes |
 | `CMTR IR149 50` | Cleared in, maintain 5,000 instead (`B50` = at or below 5,000) |
 | `MTRA` | Back to the published altitudes |
 | `XMTR KTCM 240 VIA V495 SEA` | Cleared out of the route to KTCM, maintain 24,000, via that route |

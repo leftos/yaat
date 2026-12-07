@@ -1112,8 +1112,9 @@ public static partial class PilotResponder
     /// </summary>
     private static PilotSpeechText BuildClearedIntoMilitaryRouteClause(ClearedIntoMilitaryRouteCommand cmd)
     {
-        string terminalRoute = cmd.Designator.ToUpperInvariant();
-        string spokenRoute = PhraseologyVerbalizer.SpellMilitaryRoute(cmd.Designator);
+        string designator = CanonicalMilitaryRoute(cmd.Designator);
+        string terminalRoute = designator.ToUpperInvariant();
+        string spokenRoute = PhraseologyVerbalizer.SpellMilitaryRoute(designator);
 
         if (cmd.AltitudeFt is not { } altitude)
         {
@@ -1131,6 +1132,9 @@ public static partial class PilotResponder
         );
     }
 
+    /// <summary>The route's published designator ("IR149" for a typed "IR-149"), or the typed one when the route is unknown.</summary>
+    private static string CanonicalMilitaryRoute(string typed) => NavigationDatabase.Instance.GetMilitaryRoute(typed)?.Designator ?? typed;
+
     /// <summary>
     /// §9-2-13 "CLEARED TO CONDUCT REFUELING ALONG (number) TRACK" and its "MAINTAIN BLOCK
     /// (altitude) THROUGH (altitude)" clause. A builder for the same punctuation reason as
@@ -1138,8 +1142,9 @@ public static partial class PilotResponder
     /// </summary>
     private static PilotSpeechText BuildClearedToConductRefuelingClause(ClearedToConductRefuelingCommand cmd)
     {
-        string terminal = $"cleared to conduct refueling along {cmd.Designator.ToUpperInvariant()} track";
-        string spoken = $"cleared to conduct refueling along {PhraseologyVerbalizer.SpellRefuelingTrack(cmd.Designator)} track";
+        string designator = CanonicalMilitaryRoute(cmd.Designator);
+        string terminal = $"cleared to conduct refueling along {designator.ToUpperInvariant()} track";
+        string spoken = $"cleared to conduct refueling along {PhraseologyVerbalizer.SpellRefuelingTrack(designator)} track";
 
         if (cmd.BlockFloorFt is not { } floor || cmd.BlockCeilingFt is not { } ceiling)
         {
@@ -3431,7 +3436,7 @@ public static partial class PilotResponder
         };
     }
 
-    private static string MinuteNoun(int minutes) => minutes == 1 ? "minute" : "minutes";
+    internal static string MinuteNoun(int minutes) => minutes == 1 ? "minute" : "minutes";
 
     /// <summary>
     /// The one re-ask of a pilot told to remain outside the Class B it was waiting on

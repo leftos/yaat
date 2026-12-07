@@ -138,6 +138,12 @@ To see what a command reads back, run `BuildReadback` on it: several readbacks a
 | `JFAC` | "Join the localizer runway 28R (I28R)" | "join the localizer runway 28R" (the approach id is RPO-only) |
 | `HPPL`/`HPPR`, `HFIX`, `HPP` | "Hold present position, left turns", "Hold at SUNOL, right turns", "Hold present position (hover)" | "hold present position left turns", "hold at SUNOL right turns" |
 | `CLAND` after `LA` on another runway | "Change to runway 33, cleared to land" | the same |
+| `EAPP I28R`, `EAPP RNAV28RZ`, `EAPP RNAV28R`, `EAPP 28R` | "Expect ILS runway 28R approach (I28R)", "Expect RNAV Z runway 28R approach (H28RZ)", "Expect RNAV runway 28R approach ({resolved id})", "Expect approach runway 28R ({resolved id})": the words come from the typed id, the resolved id is RPO-only; an id with no readback name falls back to "Expect {id} approach" | "expect ILS runway 28R approach", "expect RNAV Z runway 28R approach", "expect RNAV runway 28R approach", "expect approach runway 28R" |
+| `CLBRV` | "Cleared through Bravo airspace" | "cleared through bravo airspace" |
+| `RMOB` / `RMOB 5` / `RMOB 1` | "Remain outside the Bravo (SFO)" / "Remain outside the Bravo, expect clearance in 5 minutes (SFO)" / "…, expect clearance in 1 minute (SFO)" (the Class B ident is RPO-only) | "remain outside the bravo" / "remain outside the bravo, expect clearance in 5 minutes" / "…, expect clearance in 1 minute" |
+| `CMTR IR149` (or `IR-149`), `CMTR IR149 50`, `CMTR IR149 B50` | "Cleared into IR149, maintain IR149 altitudes", "Cleared into IR149, maintain 5,000", "Cleared into IR149, maintain at or below 5,000" (the published designator, never "IR-149") | "cleared into IR149, maintain IR149 altitudes", "cleared into IR149, maintain 5000", "cleared into IR149, maintain at or below 5000" |
+| `XMTR KOAK`, `XMTR KOAK 90` | "Cleared to KOAK from IR149 (exit point I)", "Cleared to KOAK from IR149, maintain 9,000 (exit point I)" (the exit point is RPO-only) | "cleared to KOAK from IR149", "cleared to KOAK from IR149, maintain 9000" |
+| `CAR AR1` on a track, `CAR AR601` on an anchor | "Cleared to conduct refueling along AR1 track (published block 24,000 through 31,000)", "Cleared to conduct refueling in the AR601 anchor (published block …)" (the published block is RPO-only; a controller-assigned block stays in the clause as "maintain block …") | "cleared to conduct refueling along AR1 track" (an anchor still reads "along AR601 track") |
 
 ## AIM-grounded rules
 

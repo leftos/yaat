@@ -3,6 +3,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.MilitaryRoutes;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
@@ -262,6 +263,76 @@ public partial class ReadbackAgreementTests
 
     private static CompoundCommand DirectToSunol() => One(new DirectToCommand([RealFix("SUNOL")], [], 1));
 
+    /// <summary>A VFR B738 at 5000 west of the SFO Class B, heading east toward it.</summary>
+    private static AgreementFixture VfrWestOfSfoBravo() => VfrAt(new LatLon(37.62, -122.916), 5000);
+
+    /// <summary>A VFR B738 at <paramref name="position"/> and <paramref name="altitude"/>, heading east.</summary>
+    private static AgreementFixture VfrAt(LatLon position, double altitude)
+    {
+        AircraftState aircraft = NewAircraft(altitude, "VFR", "");
+        aircraft.Position = position;
+        aircraft.TrueHeading = new TrueHeading(90);
+        aircraft.TrueTrack = new TrueHeading(90);
+        return Fixture(aircraft);
+    }
+
+    /// <summary>An F16 at 8000 short of the IR149 entry point, pointed along the route's first leg.</summary>
+    private static AgreementFixture ShortOfIr149()
+    {
+        MilitaryRoute? route = NavigationDatabase.Instance.GetMilitaryRoute("IR149");
+        Assert.NotNull(route);
+        LatLon entry = route.Points[0].Position;
+        AircraftState aircraft = NewAircraft(8000, "IFR", "");
+        aircraft.AircraftType = "F16";
+        aircraft.Position = new LatLon(entry.Lat - 0.2, entry.Lon);
+        aircraft.TrueHeading = new TrueHeading(GeoMath.BearingTo(entry, route.Points[1].Position));
+        aircraft.TrueTrack = aircraft.TrueHeading;
+        return Fixture(aircraft);
+    }
+
+    /// <summary><see cref="ShortOfIr149"/> after CMTR IR149: cleared into the route.</summary>
+    private static AgreementFixture ClearedIntoIr149()
+    {
+        AgreementFixture fixture = ShortOfIr149();
+        CommandResult cleared = CommandDispatcher.DispatchCompound(Parsed("CMTR IR149"), fixture.Aircraft, fixture.Context);
+        Assert.True(cleared.Success, cleared.Message);
+        return fixture;
+    }
+
+    /// <summary>A K35R at 25000 ten miles short of the first AR1 direction's entry point, pointed along it.</summary>
+    private static AgreementFixture ShortOfAr1()
+    {
+        MilitaryRoute? route = NavigationDatabase.Instance.GetMilitaryRoute("AR1");
+        Assert.NotNull(route);
+        MilitaryRouteVariant variant = route.Variants[0];
+        LatLon entry = variant.Points[0].Position;
+        double bearing = GeoMath.BearingTo(entry, variant.Points[1].Position);
+        AircraftState aircraft = NewAircraft(25000, "IFR", "");
+        aircraft.AircraftType = "K35R";
+        aircraft.Position = GeoMath.ProjectPoint(entry, new TrueHeading((bearing + 180) % 360), 10);
+        aircraft.TrueHeading = new TrueHeading(bearing);
+        aircraft.TrueTrack = aircraft.TrueHeading;
+        return Fixture(aircraft);
+    }
+
+    /// <summary>An IFR B738 at 2400 heading north, a southbound C172 (N123) two miles off its nose on the room's traffic list.</summary>
+    private static AgreementFixture TrafficAhead()
+    {
+        AircraftState aircraft = NewAircraft(2400, "IFR", "");
+        aircraft.TrueHeading = new TrueHeading(0);
+        aircraft.TrueTrack = new TrueHeading(0);
+        AircraftState traffic = NewAircraft(2400, "VFR", "");
+        traffic.Callsign = "N123";
+        traffic.AircraftType = "C172";
+        traffic.Position = GeoMath.ProjectPoint(aircraft.Position, new TrueHeading(0), 2.0);
+        DispatchContext context = TestDispatch.Context(
+            Random.Shared,
+            findAircraft: cs => cs == traffic.Callsign ? traffic : null,
+            listAircraft: () => [aircraft, traffic]
+        );
+        return new AgreementFixture(aircraft, ActiveRunways.Empty, context);
+    }
+
     public static IReadOnlyList<AgreementRow> Rows { get; } =
     [
         // Brief 1 (FlightCommandHandler)
@@ -453,10 +524,48 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("HOLDP SUNOL 270 1.5M L", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 1.5M L")),
         AgreementRow.Compared("HOLDP SJC 090 10 L", () => Airborne(5000), () => Parsed("HOLDP SJC 090 10 L")),
         AgreementRow.Compared("HOLDP SJC 090 10 L T EFC 1530", () => Airborne(5000), () => Parsed("HOLDP SJC 090 10 L T EFC 1530")),
+        // Brief 6 (CommandDispatcher inline, NavigationCommandHandler reports, MilitaryRouteCommandHandler, ImplicitBravoClearance)
+        AgreementRow.Compared("EAPP I28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("I28R", null))),
+        AgreementRow.Compared("EAPP RNAV28RZ", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("RNAV28RZ", null))),
+        AgreementRow.Compared("EAPP RNAV28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("RNAV28R", null))),
+        AgreementRow.Compared("EAPP 28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("28R", null))),
+        AgreementRow.Compared("CLBRV", VfrWestOfSfoBravo, () => One(new ClearedBravoAirspaceCommand())),
+        AgreementRow.Compared("RMOB", VfrWestOfSfoBravo, () => One(new RemainOutsideBravoCommand(null))),
+        AgreementRow.Compared("RMOB 5", VfrWestOfSfoBravo, () => One(new RemainOutsideBravoCommand(5))),
+        AgreementRow.Compared("RMOB 1", VfrWestOfSfoBravo, () => One(new RemainOutsideBravoCommand(1))),
+        AgreementRow.Exempt("RMOB inside the Bravo", "no instruction readback: the pilot answers 'we're inside the bravo, say intentions'"),
+        AgreementRow.Exempt("RMOB no Bravo nearby", "no instruction readback: the pilot answers 'say again, we're not near the bravo'"),
+        AgreementRow.Compared("CMTR IR149", ShortOfIr149, () => Parsed("CMTR IR149")),
+        AgreementRow.Compared("CMTR IR-149", ShortOfIr149, () => Parsed("CMTR IR-149")),
+        AgreementRow.Compared("CMTR IR149 50", ShortOfIr149, () => Parsed("CMTR IR149 50")),
+        AgreementRow.Compared("CMTR IR149 B50", ShortOfIr149, () => Parsed("CMTR IR149 B50")),
+        AgreementRow.Compared("MTRA", ClearedIntoIr149, () => Parsed("MTRA")),
+        AgreementRow.Compared("XMTR KOAK", ClearedIntoIr149, () => Parsed("XMTR KOAK")),
+        AgreementRow.Compared("XMTR KOAK 90", ClearedIntoIr149, () => Parsed("XMTR KOAK 90")),
+        AgreementRow.Compared("CAR AR1", ShortOfAr1, () => Parsed("CAR AR1")),
+        // Compared because "traffic in sight" is contained in the controller's echo; the "Looking for traffic" outcome is not compared.
+        AgreementRow.Compared("RTIS N123", TrafficAhead, () => Parsed("RTIS N123")),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
         AgreementRow.Exempt("ADCT", "ADCT readback wording under review (booked)"),
+        AgreementRow.Exempt("DEPART SUNOL 270", "no instruction readback: the readback builder returns no Terminal for DEPART"),
+        AgreementRow.Exempt("RFIS", "no instruction readback: the pilot reports 'field in sight' or 'negative contact, looking'"),
+        AgreementRow.Exempt("RFIS 12 5", "no instruction readback: the pilot reports 'field in sight' or 'negative contact, looking'"),
+        AgreementRow.Exempt("RFISF", "no instruction readback: the pilot reports 'field in sight'"),
+        AgreementRow.Exempt("RTIS 12 2 S C172 024", "no instruction readback: the pilot reports 'traffic in sight' or 'negative contact, looking'"),
+        AgreementRow.Exempt("RTIS NOSE 2 C172", "no instruction readback: the pilot reports 'traffic in sight' or 'negative contact, looking'"),
+        AgreementRow.Exempt("RTIS VPCOL C172", "no instruction readback: the pilot reports 'traffic in sight' or 'negative contact, looking'"),
+        AgreementRow.Exempt("RTIS BASE R 2 28R C172", "no instruction readback: the pilot reports 'traffic in sight' or 'negative contact, looking'"),
+        AgreementRow.Exempt("RTISF N123", "no instruction readback: the pilot reports 'traffic in sight'"),
+        AgreementRow.Exempt("SAFAL 12 2", "no instruction readback: the readback builder returns no Terminal for a safety alert"),
+        AgreementRow.Exempt("CWT", "pilots do not read back the wake turbulence caution (docs/pilot-phraseology.md)"),
+        AgreementRow.Exempt("CAR anchor", "readback says 'along {X} track' for an anchor (booked)"),
+        AgreementRow.Exempt("CMTR VR route", "the readback says 'cleared into' where the RSP rightly says 'Proceeding on' (booked)"),
+        AgreementRow.Exempt(
+            "FOLLOW (airborne)",
+            "the solo RSP names the traffic by callsign where the readback says 'the traffic' (orchestrator decision, YAAT-192)"
+        ),
     ];
 
     public static TheoryData<string> ComparedRows() => [.. Rows.Where(r => r.ExemptionReason is null).Select(r => r.Name)];

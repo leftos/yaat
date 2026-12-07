@@ -140,6 +140,31 @@ public static class ApproachCommandHandler
     /// <param name="terminal">The readback's terminal text.</param>
     /// <param name="forced">Whether the clearance was forced.</param>
     /// <returns>The RSP text.</returns>
+    /// <summary>
+    /// The RSP of an EAPP: the words its readback says for the typed approach id ("approach runway 28R" for an id naming no
+    /// type, else <see cref="ApproachReadbackName.ForShorthand"/> or <see cref="ApproachReadbackName.ForCirclingId"/>), then the
+    /// resolved procedure's id as an RPO-only parenthetical ("Expect ILS runway 28R approach (I28R)"); "Expect I28R approach"
+    /// when the id has no readback name.
+    /// </summary>
+    /// <param name="typedId">The approach id as the controller typed it.</param>
+    /// <param name="procedure">The approach it resolved to.</param>
+    /// <returns>The RSP text.</returns>
+    internal static string ExpectApproachRsp(string typedId, CifpApproachProcedure procedure)
+    {
+        string id = procedure.ApproachId;
+        if (
+            ApproachReadbackName.NamesRunwayButNoType(typedId)
+            && (NavigationDatabase.ParseShorthand(typedId.Trim().ToUpperInvariant())?.Runway is { } runway)
+        )
+        {
+            return $"Expect approach runway {PhraseologyVerbalizer.CompactRunway(runway)} ({id})";
+        }
+
+        return (ApproachReadbackName.ForShorthand(typedId) ?? ApproachReadbackName.ForCirclingId(typedId)) is { } name
+            ? $"Expect {name.Terminal} approach ({id})"
+            : $"Expect {id} approach";
+    }
+
     private static string RspText(string terminal, bool forced) => AircraftStatusDescriber.CapitalizeFirst(terminal) + (forced ? " (forced)" : "");
 
     /// <summary>

@@ -2207,7 +2207,7 @@ public static class CommandDispatcher
                 return ContactCommandHandler.HandleFrequencyChangeApproved(aircraft, ctx);
             case ClearedBravoAirspaceCommand:
                 ImplicitBravoClearance.GrantExplicit(aircraft, Data.Airspace.AirspaceDatabase.Default);
-                return Ok("Cleared into Bravo airspace");
+                return Ok("Cleared through Bravo airspace");
             case RemainOutsideBravoCommand rmob:
                 return Ok(
                     ImplicitBravoClearance.ApplyRemainOutside(
@@ -2269,7 +2269,7 @@ public static class CommandDispatcher
                 // runway transition for the new runway — otherwise the published vector
                 // segment off the STAR's final fix never enters the route until CAPP.
                 NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, eappRunway.Designator);
-                return Ok($"Expecting {eappProc.ApproachId} approach");
+                return Ok(ApproachCommandHandler.ExpectApproachRsp(eapp.ApproachId, eappProc));
             }
 
             case ListApproachesCommand cmd:
