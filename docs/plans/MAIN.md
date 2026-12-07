@@ -972,7 +972,7 @@
 
 ## Speed control and performance limits
 
-### 1 Defects (25/57 done)
+### 1 Defects (27/57 done)
 - [ ] YAAT-3503 Map the F/A-18 variants F18H and F18S to a fighter profile, then give them the static takeoff
 - [ ] YAAT-853 Refuse a rolling takeoff to a Super or heavy that has no aircraft profile (A388, A225, IL76, KC10)
 - [ ] YAAT-1051 Gate final-approach speed refusals at the FAF or 5 nm, whichever is closer
@@ -995,8 +995,6 @@
 - [ ] YAAT-1846 Leave one speed revert when a Mach revert is pending, and restore speed bounds past a direct-to's crossing
 - [ ] YAAT-1848 Fly a controller crossing speed issued after a delete-speed-restrictions
 - [ ] YAAT-1849 Restore the earlier SPD past a crossing when the SPD target was already reached
-- [/] YAAT-1853 Slow to the holding speed 3 minutes before the hold fix · release vNext
-- [/] YAAT-1912 Stop an unassigned Mach from overriding published SID/STAR speeds in the speed planner · release vNext
 - [ ] YAAT-1913 Do not fly or draw active published speeds on a route rebuilt after a vector off the procedure
 - [ ] YAAT-1916 Give pistons no Mmo and TP2M turboprops sourced per-type Mmo instead of class figures below their own descent speed
 - [ ] YAAT-1917 Correct the C680 performance profile and source per-type Mmo for business jets on the BZJT class figure
@@ -1004,7 +1002,7 @@
 - [ ] YAAT-2365 DEPART drops route fixes without applying their pending speed reverts
 - [ ] YAAT-3153 Approaches slow late and abruptly on the 3° path (about 2 kt/s near 1,000 ft AGL)
 
-### 2 Refinements and rulings (8/28 done)
+### 2 Refinements and rulings (8/29 done)
 - [ ] YAAT-490 Give the A388 a real performance profile so the speed picker offers its cruise Mach
 - [ ] YAAT-1584 Correct rotation speeds that stay on raw profile data when the approach speed comes from the ACD (PC12 Vr 110)
 - [ ] YAAT-1607 Advise unable when a climb puts an assigned speed above Vmo/Mmo
@@ -1023,6 +1021,7 @@
 - [ ] YAAT-1939 Fly GLEX Mmo by altitude above 35,000 ft (Mach bands)
 - [ ] YAAT-2179 Rule whether a slow type flies min(own schedule, limit) at a SID or STAR at-or-below speed
 - [ ] YAAT-3516 Give heavies their 91.117(d) minimum-safe-speed relief
+- [ ] YAAT-3589 Model a STAR's charted Mach-to-knots transition speed
 
 ### 3 Hygiene and tests (0/8 done)
 - [ ] YAAT-117 Split FlightPhysics.UpdateSpeed into layer helpers (complexity ≤8)
@@ -1123,7 +1122,7 @@
 
 ## Approaches and holds
 
-### 1 Defects (26/66 done)
+### 1 Defects (26/67 done)
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-920 Track a hold's inbound course to the fix instead of flying direct
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback
@@ -1162,8 +1161,9 @@
 - [ ] YAAT-3491 A CM before GA in one block inside the FAF cancels the approach, then refuses the GA
 - [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude
 - [ ] YAAT-3500 Build the published missed approach on a go-around after a rewind (Procedure is not snapshotted)
+- [ ] YAAT-3590 Take the holding speed limit from the holding altitude, not the present altitude
 
-### 2 Refinements and rulings (4/32 done)
+### 2 Refinements and rulings (4/33 done)
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
@@ -1189,6 +1189,7 @@
 - [ ] YAAT-3488 Decide whether a missed approach above its published altitude with no assignment descends or holds
 - [ ] YAAT-3499 Make the hold after a pre-MAP DCT to the missed-hold fix a clearance-limit hold (pilot asks for further clearance)
 - [ ] YAAT-3510 Run the too-high go-around check at the published MAP for runway-fix missed approach points
+- [ ] YAAT-3591 Speed assignments above the holding maximum inside the 3-minute reduction: SPD capped silently, MACH flown
 
 ### 3 Hygiene and tests (3/12 done)
 - [ ] YAAT-3548 FOLLOW cross-runway refusal says 'is landing' for a lead that is not landing
@@ -1360,10 +1361,9 @@
 - [ ] YAAT-1793 Read back the pattern altitude of a CTO closed-traffic modifier
 - [ ] YAAT-3584 Read back 'without delay' on an expedited exit
 
-### 2 Refinements and rulings (5/29 done)
+### 2 Refinements and rulings (6/29 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
   - [ ] YAAT-3529 Readbacks agree 6: NavigationCommandHandler and CommandDispatcher inline RSPs · release vNext
-  - [/] YAAT-3530 Readbacks agree 7: add pilot readbacks for HOLDP, descend-via, JoinRadial, JoinAirway, AssignRunway · release vNext
   - [ ] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
 - [ ] YAAT-330 Pilot readback for REL: released for departure
 - [ ] YAAT-201 Work the phraseology coverage backlog
