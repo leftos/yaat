@@ -363,6 +363,19 @@ public class AircraftGroundOps
     /// </summary>
     public double StationarySeconds { get; set; }
 
+    private HoldDirective? _stoppedTrafficReportedFor;
+
+    /// <summary>
+    /// Whether the pilot has said, under the GIVEWAY now in <see cref="Hold"/>, that it holds for traffic that appears stopped
+    /// (<see cref="Pilot.PilotResponder.BuildHoldingForStoppedTraffic"/>): said once per GIVEWAY. It belongs to that directive, so a
+    /// new GIVEWAY, a TAXI or anything else that replaces or clears <see cref="Hold"/> drops it; set it after <see cref="Hold"/>.
+    /// </summary>
+    public bool GiveWayStoppedTrafficReported
+    {
+        get => (Hold is { Kind: HoldKind.GiveWay } hold) && ReferenceEquals(hold, _stoppedTrafficReportedFor);
+        set => _stoppedTrafficReportedFor = value ? Hold : null;
+    }
+
     /// <summary>
     /// True when this IFR departure is held for release — its departure airport is armed for
     /// hold-for-release and it has not yet been released. Set when the aircraft spawns at
@@ -439,6 +452,7 @@ public class AircraftGroundOps
             TaxiEdgeTrail = TaxiEdgeTrail.ToSnapshot(),
             IsHeld = Hold is not null,
             GiveWayTarget = Hold?.YieldTarget,
+            GiveWayStoppedTrafficReported = GiveWayStoppedTrafficReported,
             AutoDeleteExempt = AutoDeleteExempt,
             PendingAutoDelete = PendingAutoDelete,
             NoDeleteRequested = NoDeleteRequested,
@@ -493,6 +507,8 @@ public class AircraftGroundOps
             CurrentTaxiway = dto.CurrentTaxiway,
             TaxiEdgeTrail = TaxiEdgeTrail.FromSnapshot(dto.TaxiEdgeTrail),
             Hold = HoldFromSnapshot(dto.IsHeld, dto.GiveWayTarget),
+            // After Hold: the latch belongs to the directive just restored.
+            GiveWayStoppedTrafficReported = dto.GiveWayStoppedTrafficReported,
             AutoDeleteExempt = dto.AutoDeleteExempt,
             PendingAutoDelete = dto.PendingAutoDelete,
             NoDeleteRequested = dto.NoDeleteRequested,

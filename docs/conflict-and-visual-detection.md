@@ -264,7 +264,13 @@ Traffic whose route runs head-on along the held route, ahead of the held aircraf
 
 Head-on with no crossing needs no side entry for this to hold the aircraft until the traffic's tail has cleared that node. A shared node the traffic has cleared farther along the held route releases nothing while it is short of that first one.
 
-Only when the routes decide nothing (no route, or routes that neither cross nor run head-on) is the release the bearing/heading geometry of `IsGiveWayMet` with the safety timeout and stationary bypass. A normal release is silent; the Debug log names each kept and released reason.
+When either aircraft drives no route, nothing shows the traffic has passed: neither the geometry, the safety timeout nor the stationary bypass releases the hold, and the traffic's speed never does. It lasts until the traffic is gone or airborne, the controller releases it, a TAXI replaces it, or both routes exist and decide it. A mutual give-way still breaks its stalemate by the stationary bypass's lower-callsign tie-break.
+
+Only when both routes exist and neither cross nor run head-on is the release the bearing/heading geometry of `IsGiveWayMet` with the safety timeout and stationary bypass. A normal release is silent; the Debug log names each kept and released reason.
+
+**Stopped traffic** (`FlightPhysics.IsHeldForStoppedTraffic`, said from `TaxiingPhase`): on a hold that routes meeting ahead or a missing route keeps, once the traffic has stood still for `GiveWayConstants.TargetStationaryThresholdSeconds` (its own `StationarySeconds`), the pilot keeps holding and says once per GIVEWAY "holding for {callsign}, it appears stopped, request instructions", routed like other sim-initiated reports (`PilotResponder.RouteByTunedPosition`).
+
+The once-only latch, `AircraftGroundOps.GiveWayStoppedTrafficReported`, belongs to the GIVEWAY directive: a new GIVEWAY, a TAXI or any other clearing of the hold drops it, and a snapshot carries it.
 
 **Deferred form** (`GIVEWAY X TAXI …`, `SimulationEngine.IsGiveWayDeferredMet`): the aircraft waits in place with no route installed. Each judgement previews the route the TAXI would build (`PreviewDeferredTaxiRoute`, resolved under the fire path's switches, nothing installed, logged at Debug) and asks `GiveWayRouteVerdictOf` with it as the held route; the verdict is final over the geometry, whatever the heading difference. A TAXI anywhere in the first block counts (`RWY 28L, TAXI …`). The geometry decides only when the route decides nothing, the payload has no TAXI, or the route does not build.
 

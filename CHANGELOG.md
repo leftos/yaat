@@ -38,6 +38,7 @@
 
 - The speed menu of an aircraft with no flight plan lists its own type's speeds instead of 150-350 knots.
 - STARS MF Y follows the slew: with a track slewed the word is its scratchpad text; with none it names an aircraft, else NO TRK.
+- GIVEWAY to traffic that is just starting to taxi holds until it has passed; a pilot held behind stopped traffic asks for instructions after 30 seconds.
 - A rewound or restored session continues runway crossings exactly as the original run did, instead of briefly letting nearby traffic through.
 - RES to an aircraft held with HOLD at a runway hold short now releases the hold, so it crosses instead of sitting frozen.
 - Aircraft cleared to hold slow to the holding speed 3 minutes before the fix and keep a slower assigned speed.

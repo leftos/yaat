@@ -504,7 +504,8 @@ public sealed partial class SimulationEngine
     /// <summary>
     /// Whether a deferred <c>GIVEWAY {target} ...</c> may fire. A TAXI anywhere in the payload's first block decides by the route it
     /// would build, whatever the geometry says (<see cref="IsDeferredTaxiClearOf"/>). The bearing/heading geometry decides when
-    /// that route decides nothing, and for any other payload, a TAXI with no ground layout or one whose route does not build.
+    /// that route decides nothing, and for any other payload, a TAXI with no ground layout or one whose route does not build. A TAXI
+    /// whose route builds waits while the target drives no route, whatever the geometry.
     /// </summary>
     private bool IsGiveWayDeferredMet(AircraftState aircraft, DeferredDispatch deferral, string targetCallsign)
     {
@@ -578,7 +579,8 @@ public sealed partial class SimulationEngine
         }
 
         GroundConflictDetector.GiveWayRouteVerdict? verdict = GroundConflictDetector.GiveWayRouteVerdictOf(aircraft, target, route);
-        bool? clear = verdict?.Clear;
+        // Traffic driving no route is not left to the geometry: nothing shows it has passed, so the deferral waits.
+        bool? clear = verdict?.Clear ?? (FlightPhysics.DrivesGiveWayTrafficRoute(target) ? null : false);
         if (FlightPhysics.LatchGiveWayJudgement(deferral, clear, verdict?.Junction.NodeId) && _logger.IsEnabled(LogLevel.Debug))
         {
             _logger.LogDebug(

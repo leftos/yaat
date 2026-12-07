@@ -64,9 +64,10 @@ public class GiveWayAutoReleaseTests
     }
 
     [Fact]
-    public void SafetyTimeout_ReleasesHoldOnDistantTargetThatNeverPasses()
+    public void SafetyTimeout_RoutelessTarget_KeepsHold()
     {
-        // Held aircraft heading north; target ahead heading south (head-on) — geometry never met.
+        // Held aircraft heading north; target ahead heading south (head-on), neither driving a route: nothing shows the target
+        // has passed, so the safety timeout, kept for routes that do not meet, does not release it.
         AircraftState held = MakeGround("AAL1", new LatLon(BaseLat, BaseLon), heading: 0);
         held.Ground.Hold = HoldDirective.GiveWay("UAL2");
         held.Ground.HoldElapsedSeconds = GiveWayConstants.SafetyTimeoutSeconds - 1;
@@ -74,8 +75,7 @@ public class GiveWayAutoReleaseTests
 
         FlightPhysics.UpdateGiveWayResume(held, Lookup(held, target), deltaSeconds: 2);
 
-        Assert.Null(held.Ground.Hold);
-        Assert.Equal(0, held.Ground.HoldElapsedSeconds);
+        Assert.NotNull(held.Ground.Hold);
     }
 
     [Fact]
@@ -124,23 +124,23 @@ public class GiveWayAutoReleaseTests
     }
 
     [Fact]
-    public void GeometryMet_NoSharedNode_ReleasesHold()
+    public void GeometryMet_RoutelessTarget_KeepsHold()
     {
         AircraftState held = MakeGround("AAL1", new LatLon(BaseLat, BaseLon), heading: 0);
         held.Ground.Hold = HoldDirective.GiveWay("UAL2");
-        // Same direction, target ahead (north) → IsGiveWayMet true; no routes → no shared node.
+        // Same direction, target ahead (north) → IsGiveWayMet true; but with no routes nothing shows it has passed.
         AircraftState target = MakeGround("UAL2", new LatLon(BaseLat + 0.01, BaseLon), heading: 0);
 
         FlightPhysics.UpdateGiveWayResume(held, Lookup(held, target), deltaSeconds: 1);
 
-        Assert.Null(held.Ground.Hold);
+        Assert.NotNull(held.Ground.Hold);
     }
 
     [Fact]
-    public void TargetStationary_WithLateralClearance_ReleasesHold()
+    public void TargetStationary_RoutelessWithLateralClearance_KeepsHold()
     {
-        // Held heading north; target abeam to the east, head-on heading → geometry not met,
-        // but the target is abeam (≥90° off our heading) so we have room to pass.
+        // Held heading north; target abeam to the east, head-on heading, room to pass it; but with no routes the stationary
+        // bypass, kept for routes that do not meet, does not release it.
         AircraftState held = MakeGround("AAL1", new LatLon(BaseLat, BaseLon), heading: 0);
         held.Ground.Hold = HoldDirective.GiveWay("UAL2");
         AircraftState target = MakeGround("UAL2", new LatLon(BaseLat, BaseLon + 0.01), heading: 180);
@@ -148,7 +148,7 @@ public class GiveWayAutoReleaseTests
 
         FlightPhysics.UpdateGiveWayResume(held, Lookup(held, target), deltaSeconds: 1);
 
-        Assert.Null(held.Ground.Hold);
+        Assert.NotNull(held.Ground.Hold);
     }
 
     [Fact]
@@ -284,6 +284,153 @@ public class GiveWayAutoReleaseTests
         held.Ground.Hold = HoldDirective.GiveWay(yieldTo);
         held.Ground.AssignedTaxiRoute = NorthOnA(x);
         return held;
+    }
+
+    /// <summary>
+    /// A route of two nodes of its own from <paramref name="from"/>, 2,000 ft on <paramref name="bearingDeg"/>: it meets neither A nor F.
+    /// </summary>
+    private static TaxiRoute AwayOnZ(LatLon from, double bearingDeg) =>
+        Route(0, Seg(CrossNode(30, from), CrossNode(31, From(from, bearingDeg, 2000)), "Z"));
+
+    [Fact]
+    public void GiveWay_RoutelessTrafficStartingToTaxiAcross_KeepsHolding()
+    {
+        // The traffic, with no route yet, starts to taxi east across the held aircraft's path, 90 degrees off its heading:
+        // nothing shows it has passed, so the hold is kept tick after tick.
+        Crossing x = MakeCrossing();
+        AircraftState held = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        AircraftState traffic = MakeGround("UAL2", From(SharedPos, 270, 1000), heading: 90, gs: 3);
+
+        for (int tick = 1; tick <= 10; tick++)
+        {
+            FlightPhysics.UpdateGiveWayResume(held, Lookup(held, traffic), deltaSeconds: 1);
+            Assert.True(held.Ground.Hold is { Kind: HoldKind.GiveWay }, $"released for route-less traffic at tick {tick}");
+        }
+    }
+
+    [Fact]
+    public void GiveWay_MovingTrafficTailClearsSharedNode_Releases()
+    {
+        Crossing x = MakeCrossing();
+        AircraftState held = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        AircraftState traffic = MakeGround("UAL2", From(SharedPos, 90, TailClearCentreFt() + 10), heading: 90, gs: 15);
+        traffic.Ground.AssignedTaxiRoute = EastOnF(x, current: 1);
+
+        FlightPhysics.UpdateGiveWayResume(held, Lookup(held, traffic), deltaSeconds: 1);
+
+        Assert.Null(held.Ground.Hold);
+    }
+
+    [Fact]
+    public void GiveWay_RoutesDoNotMeet_StationaryTrafficWithRoom_BypassReleases()
+    {
+        // Both drive routes that neither cross nor run head-on; the traffic, abeam 3,000 ft east, has stood still past the
+        // threshold with room to pass it: the stationary bypass releases.
+        Crossing x = MakeCrossing();
+        AircraftState held = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        LatLon abeam = From(x.ASouth.Position, 90, 3000);
+        AircraftState traffic = MakeGround("UAL2", abeam, heading: 180);
+        traffic.Ground.AssignedTaxiRoute = AwayOnZ(abeam, 180);
+        traffic.Ground.StationarySeconds = GiveWayConstants.TargetStationaryThresholdSeconds + 1;
+        Assert.Null(GroundConflictDetector.GiveWayRouteVerdictOf(held, traffic));
+
+        FlightPhysics.UpdateGiveWayResume(held, Lookup(held, traffic), deltaSeconds: 1);
+
+        Assert.Null(held.Ground.Hold);
+    }
+
+    [Fact]
+    public void GiveWay_RoutesDoNotMeet_TrafficNeverPasses_SafetyTimeoutReleases()
+    {
+        // Both drive routes that neither cross nor run head-on; the traffic, 3,000 ft ahead and facing the held aircraft, never
+        // passes it: the hold is kept until the safety timeout releases it.
+        Crossing x = MakeCrossing();
+        AircraftState held = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        LatLon ahead = From(x.ASouth.Position, 0, 3000);
+        AircraftState traffic = MakeGround("UAL2", ahead, heading: 180, gs: 10);
+        traffic.Ground.AssignedTaxiRoute = AwayOnZ(ahead, 90);
+        Assert.Null(GroundConflictDetector.GiveWayRouteVerdictOf(held, traffic));
+
+        FlightPhysics.UpdateGiveWayResume(held, Lookup(held, traffic), deltaSeconds: 1);
+        Assert.NotNull(held.Ground.Hold);
+
+        held.Ground.HoldElapsedSeconds = GiveWayConstants.SafetyTimeoutSeconds - 1;
+        FlightPhysics.UpdateGiveWayResume(held, Lookup(held, traffic), deltaSeconds: 2);
+
+        Assert.Null(held.Ground.Hold);
+    }
+
+    [Fact]
+    public void GiveWay_TrafficGoneOrAirborne_Releases()
+    {
+        Crossing x = MakeCrossing();
+        AircraftState traffic = MakeGround("UAL2", x.FWest.Position, heading: 90, gs: 15);
+        traffic.Ground.AssignedTaxiRoute = EastOnF(x, current: 0);
+
+        AircraftState deletedFor = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        FlightPhysics.UpdateGiveWayResume(deletedFor, Lookup(deletedFor), deltaSeconds: 1);
+        Assert.Null(deletedFor.Ground.Hold);
+
+        AircraftState airborneFor = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        traffic.IsOnGround = false;
+        FlightPhysics.UpdateGiveWayResume(airborneFor, Lookup(airborneFor, traffic), deltaSeconds: 1);
+        Assert.Null(airborneFor.Ground.Hold);
+    }
+
+    [Fact]
+    public void GiveWay_MutualMeetingRoutes_LowerCallsignNeverMakesTheCall()
+    {
+        // Both stopped, giving way to each other, their routes crossing ahead, each standing still well past the threshold. The
+        // lower callsign is released on this tick by the mutual tie-break, so it is never held for stopped traffic; the higher is.
+        Crossing x = MakeCrossing();
+        AircraftState lower = HeldOnA(x, "AAA1", "ZZZ9", x.ASouth.Position);
+        AircraftState higher = MakeGround("ZZZ9", x.FWest.Position, heading: 90);
+        higher.Ground.Hold = HoldDirective.GiveWay("AAA1");
+        higher.Ground.AssignedTaxiRoute = EastOnF(x, current: 0);
+        foreach (AircraftState ac in new[] { lower, higher })
+        {
+            ac.Ground.StationarySeconds = GiveWayConstants.TargetStationaryThresholdSeconds + 30;
+            ac.Ground.HoldElapsedSeconds = GiveWayConstants.TargetStationaryThresholdSeconds + 30;
+        }
+
+        Assert.False(FlightPhysics.IsHeldForStoppedTraffic(lower, higher));
+        Assert.True(FlightPhysics.IsHeldForStoppedTraffic(higher, lower));
+
+        FlightPhysics.UpdateGiveWayResume(lower, Lookup(lower, higher), deltaSeconds: 1);
+        Assert.Null(lower.Ground.Hold);
+    }
+
+    [Fact]
+    public void GiveWay_TrafficParkedBeforeTheHold_NoCallUntilTheHoldIs30SecondsOld()
+    {
+        // The traffic, with no route, has stood still for ten minutes; the held aircraft has watched it only since the GIVEWAY.
+        Crossing x = MakeCrossing();
+        AircraftState held = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        AircraftState traffic = MakeGround("UAL2", From(SharedPos, 270, 1000), heading: 90);
+        traffic.Ground.StationarySeconds = 600;
+
+        held.Ground.HoldElapsedSeconds = GiveWayConstants.TargetStationaryThresholdSeconds - 5;
+        Assert.False(FlightPhysics.IsHeldForStoppedTraffic(held, traffic));
+
+        held.Ground.HoldElapsedSeconds = GiveWayConstants.TargetStationaryThresholdSeconds;
+        Assert.True(FlightPhysics.IsHeldForStoppedTraffic(held, traffic));
+    }
+
+    [Fact]
+    public void GiveWay_HeldAircraftStillBraking_NoCall()
+    {
+        // Everything else says call; the held aircraft is still rolling toward its stop.
+        Crossing x = MakeCrossing();
+        AircraftState held = HeldOnA(x, "AAL1", "UAL2", x.ASouth.Position);
+        held.IndicatedAirspeed = 8;
+        held.Ground.HoldElapsedSeconds = 60;
+        AircraftState traffic = MakeGround("UAL2", From(SharedPos, 270, 1000), heading: 90);
+        traffic.Ground.StationarySeconds = 60;
+
+        Assert.False(FlightPhysics.IsHeldForStoppedTraffic(held, traffic));
+
+        held.IndicatedAirspeed = 0;
+        Assert.True(FlightPhysics.IsHeldForStoppedTraffic(held, traffic));
     }
 
     private static double B738HalfSpanFt() => (FaaAircraftDatabase.Get("B738")?.WingspanFt ?? AircraftFootprint.ResolveWingspanFt("B738")) / 2;

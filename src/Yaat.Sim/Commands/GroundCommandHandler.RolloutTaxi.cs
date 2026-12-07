@@ -482,6 +482,13 @@ public static partial class GroundCommandHandler
     {
         AircraftState aircraft = inputs.Aircraft;
         TaxiRoute route = stored.Route;
+        // A new TAXI releases and removes a GIVEWAY given before it; one given after it is kept when the route starts
+        // (InstallStoredTaxiRoute).
+        if (aircraft.Ground.Hold is { Kind: HoldKind.GiveWay })
+        {
+            aircraft.Ground.Hold = null;
+        }
+
         string landedRunway = aircraft.Phases?.ClearedRunwayId ?? aircraft.Phases?.AssignedRunway?.Designator ?? "";
         string? crossLabel = ClearLandingRunwayBar(inputs.Layout, route, landedRunway);
         ApplyAutoCrossExceptLandingRunway(
@@ -657,6 +664,13 @@ public static partial class GroundCommandHandler
         TaxiResolveInputs inputs = request.Inputs;
         AircraftState aircraft = inputs.Aircraft;
         TaxiRoute route = request.RouteFromAircraft;
+        // A new TAXI releases and removes a GIVEWAY given before it; one given after it is kept when the route starts
+        // (InstallStoredTaxiRoute).
+        if (aircraft.Ground.Hold is { Kind: HoldKind.GiveWay })
+        {
+            aircraft.Ground.Hold = null;
+        }
+
         if (!request.Taxi.Expedite)
         {
             EndRouteExpedite(aircraft);

@@ -3315,6 +3315,21 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// Pilot transmission when the aircraft, giving way to <paramref name="trafficCallsign"/>, holds while that traffic has stood
+    /// still for <see cref="GiveWayConstants.TargetStationaryThresholdSeconds"/>: "holding for N52417, it appears stopped, request
+    /// instructions". The traffic is named by its callsign, spoken as a callsign in the spoken form. It names the traffic aloud on
+    /// purpose, unlike the follow calls' "the traffic": the controller is asked to act on that one aircraft.
+    /// </summary>
+    public static PilotSpeechText BuildHoldingForStoppedTraffic(AircraftState aircraft, string trafficCallsign)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        return new PilotSpeechText(
+            $"holding for {trafficCallsign}, it appears stopped, request instructions",
+            $"{spoken}, holding for {CallsignParser.IcaoToSpoken(trafficCallsign)}, it appears stopped, request instructions."
+        );
+    }
+
+    /// <summary>
     /// Pilot transmission when the aircraft has fully exited the active runway after landing.
     /// Reports the runway just vacated and the taxiway used. Returns terminal + TTS forms
     /// independently — terminal uses the digit runway designator, TTS uses the spelled form.

@@ -1164,6 +1164,28 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
     }
 
     /// <summary>
+    /// A second TAXI on the rollout releases and removes a <c>GIVEWAY</c> given after the first: a new TAXI ends any give-way
+    /// issued before it.
+    /// </summary>
+    [Fact]
+    public void GiveWay_ThenASecondRolloutTaxi_RemovesTheGiveWay()
+    {
+        if (AcceptOnRollout("OAK", "28R", "B738", "TAXIAUTO 30") is not { } accepted)
+        {
+            return;
+        }
+
+        AircraftState aircraft = accepted.Spawned.Aircraft;
+        CommandResult giveWay = accepted.Spawned.Engine.SendCommand(Arrival, "GIVEWAY UAL123");
+        Assert.True(giveWay.Success, giveWay.Message);
+        Assert.Equal(HoldKind.GiveWay, aircraft.Ground.Hold?.Kind);
+
+        CommandResult second = accepted.Spawned.Engine.SendCommand(Arrival, "TAXIAUTO 30");
+        Assert.True(second.Success, second.Message);
+        Assert.Null(aircraft.Ground.Hold);
+    }
+
+    /// <summary>
     /// A bare <c>EXIT</c> repeating the taxiway a rollout TAXI implied keeps the stored route and still turns the rollout toward
     /// it: OAK 28R B738 parked left of the runway, a TAXI 6 s after touchdown implying an exit on the right, C1 joined to C
     /// (<c>TAXI C B W W1 30</c>) or J (<c>TAXI J C B W W1 30</c>); no route resolves from the aircraft there, so both join from

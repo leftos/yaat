@@ -40,6 +40,11 @@ public sealed class AircraftGroundOpsDto
     public string? CurrentTaxiway { get; init; }
     public required bool IsHeld { get; init; }
     public string? GiveWayTarget { get; init; }
+
+    /// <summary>True when the pilot has said, under the current GIVEWAY, that it holds for traffic that appears stopped.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GiveWayStoppedTrafficReported { get; init; }
+
     public required bool AutoDeleteExempt { get; init; }
     public bool PendingAutoDelete { get; init; }
 

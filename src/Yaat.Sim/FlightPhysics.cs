@@ -5603,8 +5603,10 @@ public static class FlightPhysics
     /// from-node of the edge we are on when the traffic comes down it toward us, else at the first node of ours its route shares
     /// (see <see cref="GroundConflictDetector.GiveWayRouteVerdictOf"/>), the hold lasts until the target's tail has cleared it
     /// (<see cref="UpdateSharedNodeGiveWay"/>).
-    /// With no such node — the target drives no route, or the routes neither cross nor run head-on — the release is the
-    /// bearing/heading geometry in <see cref="IsGiveWayMet"/>, with its safety nets (<see cref="JudgeGiveWay"/>).
+    /// When either drives no route nothing shows the target has passed, and the hold lasts until it is gone or airborne or the
+    /// controller releases it. When both routes exist but neither cross nor run head-on, the release is the bearing/heading
+    /// geometry in <see cref="IsGiveWayMet"/>, with its safety nets (<see cref="JudgeGiveWay"/>). The traffic's speed never
+    /// releases it.
     /// </summary>
     internal static void UpdateGiveWayResume(AircraftState aircraft, Func<string, AircraftState?>? aircraftLookup, double deltaSeconds)
     {
@@ -5647,10 +5649,12 @@ public static class FlightPhysics
     /// from-node of the edge we are on when the traffic comes down it toward us, else at the first node of ours its route shares
     /// (see <see cref="GroundConflictDetector.GiveWayRouteVerdictOf"/>)), are decided there
     /// (<see cref="GroundConflictDetector.GiveWayRouteVerdictOf(AircraftState, AircraftState)"/>, <see cref="UpdateSharedNodeGiveWay"/>),
-    /// and nothing else releases the hold before it. Otherwise, in order:
-    /// a hold past its safety timeout (<see cref="UpdateGiveWaySafetyTimeout"/>); the pass geometry of <see cref="IsGiveWayMet"/>,
-    /// kept while head-on routes still share an upcoming node; and the stalemate bypass of a stationary target
-    /// (<see cref="UpdateStationaryTargetBypass"/>). The safety timeout and the bypass are for direct holds only: a deferred GIVEWAY
+    /// and nothing else releases the hold before it. With a route missing on either side, the hold is kept
+    /// (<see cref="KeepGiveWayForRoutelessTraffic"/>). Otherwise, the routes not meeting, in order
+    /// (<see cref="JudgeGiveWayWhereRoutesDoNotMeet"/>): a hold past its safety timeout (<see cref="UpdateGiveWaySafetyTimeout"/>);
+    /// the pass geometry of <see cref="IsGiveWayMet"/>, kept while head-on routes still share an upcoming node; and the stalemate
+    /// bypass of a stationary target (<see cref="UpdateStationaryTargetBypass"/>).
+    /// The safety timeout and the bypass are for direct holds only: a deferred GIVEWAY
     /// and a queued GiveWay block (<see cref="IsQueuedGiveWayMet"/>) take the same shared-node judgement, wait while the target runs
     /// head-on along the route, and otherwise keep the pure geometry.
     /// </summary>
@@ -5662,6 +5666,124 @@ public static class FlightPhysics
             return;
         }
 
+        if (!HasGiveWayRoutes(aircraft, target))
+        {
+            KeepGiveWayForRoutelessTraffic(aircraft, yieldTarget, target);
+            return;
+        }
+
+        JudgeGiveWayWhereRoutesDoNotMeet(aircraft, yieldTarget, target, aircraftLookup);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/> drives a route and <paramref name="target"/> one with a segment
+    /// (<see cref="Phases.Ground.FollowingPhase.DrivenRouteOf"/>), the routes
+    /// <see cref="GroundConflictDetector.GiveWayRouteVerdictOf(AircraftState, AircraftState)"/> judges.
+    /// With both, a null verdict means the routes do not meet; without them it means nothing.
+    /// </summary>
+    internal static bool HasGiveWayRoutes(AircraftState aircraft, AircraftState target) =>
+        (Phases.Ground.FollowingPhase.DrivenRouteOf(aircraft) is not null) && DrivesGiveWayTrafficRoute(target);
+
+    /// <summary>
+    /// Whether <paramref name="traffic"/> drives a route with a segment (<see cref="Phases.Ground.FollowingPhase.DrivenRouteOf"/>),
+    /// the traffic's half of what <see cref="GroundConflictDetector.GiveWayRouteVerdictOf(AircraftState, AircraftState, TaxiRoute)"/>
+    /// judges. Without one nothing can show the traffic has passed.
+    /// </summary>
+    internal static bool DrivesGiveWayTrafficRoute(AircraftState traffic) =>
+        Phases.Ground.FollowingPhase.DrivenRouteOf(traffic) is { Segments.Count: > 0 };
+
+    /// <summary>
+    /// The GIVEWAY of <paramref name="aircraft"/> to <paramref name="target"/> when one of them drives no route: nothing can show the
+    /// target has passed, so neither the pass geometry of <see cref="IsGiveWayMet"/>, the safety timeout nor the stationary bypass
+    /// releases it, whatever the target's heading, speed or stopped time. It lasts until the target is gone or airborne, the
+    /// controller releases it, or both routes exist and decide it. A mutual give-way still breaks its stalemate by the bypass's
+    /// lower-callsign tie-break (<see cref="UpdateStationaryTargetBypass"/>).
+    /// </summary>
+    private static void KeepGiveWayForRoutelessTraffic(AircraftState aircraft, string yieldTarget, AircraftState target)
+    {
+        if (IsMutualGiveWay(aircraft, target))
+        {
+            UpdateStationaryTargetBypass(aircraft, yieldTarget, target);
+            return;
+        }
+
+        if (LatchGiveWayKept(aircraft, KeptNoRoute, nodeId: null) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(KeptNoRoute, aircraft.Callsign, yieldTarget);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/>'s GIVEWAY to <paramref name="target"/> is held for traffic that has stood still for at
+    /// least <see cref="GiveWayConstants.TargetStationaryThresholdSeconds"/>, a hold only the traffic moving on, leaving, or the
+    /// controller will end: their routes meet at a node the traffic has still to clear, or one of them drives no route (not the
+    /// lower callsign of a mutual give-way with room to pass, which the bypass releases). Where both routes exist and do not meet,
+    /// the stationary bypass and the safety timeout decide instead, so it is false.
+    /// </summary>
+    internal static bool IsHeldForStoppedTraffic(AircraftState aircraft, AircraftState target)
+    {
+        if (!HasWatchedTrafficStandStill(aircraft, target))
+        {
+            return false;
+        }
+
+        if (GroundConflictDetector.GiveWayRouteVerdictOf(aircraft, target) is { } verdict)
+        {
+            return !verdict.Clear && !IsMutualSharedNodeRelease(aircraft, target);
+        }
+
+        if (HasGiveWayRoutes(aircraft, target))
+        {
+            return false;
+        }
+
+        return !IsMutualLowerWithRoomToPass(aircraft, target);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/>, itself stopped (<see cref="GiveWayConstants.StationarySpeedThresholdKts"/>), has watched
+    /// <paramref name="target"/> on the ground stand still for <see cref="GiveWayConstants.TargetStationaryThresholdSeconds"/>: the
+    /// shorter of the traffic's own stopped time and the age of the hold, so traffic parked long before the GIVEWAY counts only
+    /// from the hold's start.
+    /// </summary>
+    private static bool HasWatchedTrafficStandStill(AircraftState aircraft, AircraftState target) =>
+        target.IsOnGround
+        && (aircraft.GroundSpeed <= GiveWayConstants.StationarySpeedThresholdKts)
+        && (Math.Min(target.Ground.StationarySeconds, aircraft.Ground.HoldElapsedSeconds) >= GiveWayConstants.TargetStationaryThresholdSeconds);
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/> is the lower callsign of a mutual give-way with <paramref name="target"/>, the one the
+    /// tie-breaks let go first.
+    /// </summary>
+    private static bool IsLowerCallsignOfMutualGiveWay(AircraftState aircraft, AircraftState target) =>
+        IsMutualGiveWay(aircraft, target) && (string.CompareOrdinal(aircraft.Callsign, target.Callsign) < 0);
+
+    /// <summary>
+    /// The mutual release of <see cref="UpdateSharedNodeGiveWay"/>: <paramref name="aircraft"/> is the lower callsign and
+    /// <paramref name="target"/>'s own routes still hold it for this one.
+    /// </summary>
+    private static bool IsMutualSharedNodeRelease(AircraftState aircraft, AircraftState target) =>
+        IsLowerCallsignOfMutualGiveWay(aircraft, target) && (GroundConflictDetector.GiveWayRouteVerdictOf(target, aircraft) is { Clear: false });
+
+    /// <summary>
+    /// The mutual release of <see cref="UpdateStationaryTargetBypass"/>: <paramref name="aircraft"/> is the lower callsign and has
+    /// lateral room to pass <paramref name="target"/>.
+    /// </summary>
+    private static bool IsMutualLowerWithRoomToPass(AircraftState aircraft, AircraftState target) =>
+        IsLowerCallsignOfMutualGiveWay(aircraft, target) && GroundConflictDetector.HasWingspanLateralClearance(aircraft, target);
+
+    /// <summary>
+    /// The judgement of a GIVEWAY whose two routes both exist and neither cross nor run head-on: the safety timeout
+    /// (<see cref="UpdateGiveWaySafetyTimeout"/>), then the pass geometry of <see cref="IsGiveWayMet"/>, kept while head-on routes
+    /// still share an upcoming node, then the stalemate bypass of a stationary target (<see cref="UpdateStationaryTargetBypass"/>).
+    /// </summary>
+    private static void JudgeGiveWayWhereRoutesDoNotMeet(
+        AircraftState aircraft,
+        string yieldTarget,
+        AircraftState target,
+        Func<string, AircraftState?> aircraftLookup
+    )
+    {
         if (aircraft.Ground.HoldElapsedSeconds >= GiveWayConstants.SafetyTimeoutSeconds)
         {
             UpdateGiveWaySafetyTimeout(aircraft, yieldTarget, target);
@@ -5749,7 +5871,8 @@ public static class FlightPhysics
             return;
         }
 
-        if (IsMutualGiveWay(aircraft, target) && (string.CompareOrdinal(aircraft.Callsign, target.Callsign) >= 0))
+        bool mutual = IsMutualGiveWay(aircraft, target);
+        if (mutual && !IsLowerCallsignOfMutualGiveWay(aircraft, target))
         {
             if (LatchGiveWayKept(aircraft, KeptLowerCallsignFirst, nodeId: null))
             {
@@ -5759,7 +5882,7 @@ public static class FlightPhysics
             return;
         }
 
-        if (GroundConflictDetector.HasWingspanLateralClearance(aircraft, target))
+        if (mutual ? IsMutualLowerWithRoomToPass(aircraft, target) : GroundConflictDetector.HasWingspanLateralClearance(aircraft, target))
         {
             LogStationaryBypassFired(aircraft, yieldTarget, target);
             ClearGiveWayHold(aircraft);
@@ -5796,11 +5919,7 @@ public static class FlightPhysics
             return;
         }
 
-        if (
-            IsMutualGiveWay(aircraft, target)
-            && (string.CompareOrdinal(aircraft.Callsign, target.Callsign) < 0)
-            && (GroundConflictDetector.GiveWayRouteVerdictOf(target, aircraft) is { Clear: false })
-        )
+        if (IsMutualSharedNodeRelease(aircraft, target))
         {
             LogMutualGiveWayReleased(aircraft, target, junction);
             ClearGiveWayHold(aircraft);
@@ -5898,6 +6017,8 @@ public static class FlightPhysics
     private const string KeptPastSafetyTimeout = "GIVEWAY kept for {Callsign} past its safety timeout: {Target} is close and dead ahead";
 
     private const string KeptStillInTheWay = "GIVEWAY kept for {Callsign}: no shared node with {Target}, and it is still in the way";
+
+    private const string KeptNoRoute = "GIVEWAY kept for {Callsign}: a route is missing, so nothing shows {Target} has passed";
 
     private const string KeptLowerCallsignFirst = "GIVEWAY kept for {Callsign}: {Target} gives way to it too, and the lower callsign goes first";
 
@@ -6487,7 +6608,8 @@ public static class FlightPhysics
     /// (<see cref="GroundConflictDetector.GiveWayRouteVerdictOf(AircraftState, AircraftState, TaxiRoute)"/>: a crossing, or
     /// decided at the from-node of the edge we are on when the traffic comes down it toward us, else at the first node of ours its route shares
     /// (see <see cref="GroundConflictDetector.GiveWayRouteVerdictOf"/>)). With no node to decide, the geometry of
-    /// <see cref="IsGiveWayMet"/> stands, as it does with no route to judge.
+    /// <see cref="IsGiveWayMet"/> stands when the target drives a route, and the block waits when it drives none. With no route of
+    /// its own to judge, the geometry stands.
     /// </summary>
     private static bool IsQueuedGiveWayMet(AircraftState aircraft, BlockTrigger trigger, Func<string, AircraftState?>? aircraftLookup)
     {
@@ -6501,7 +6623,8 @@ public static class FlightPhysics
         }
 
         GroundConflictDetector.GiveWayRouteVerdict? verdict = GroundConflictDetector.GiveWayRouteVerdictOf(aircraft, target, route);
-        bool met = verdict?.Clear ?? IsGiveWayMet(aircraft, trigger, aircraftLookup);
+        // Traffic driving no route is not met by the geometry: nothing shows it has passed.
+        bool met = verdict?.Clear ?? (DrivesGiveWayTrafficRoute(target) && IsGiveWayMet(aircraft, trigger, aircraftLookup));
         if (LatchGiveWayJudgement(trigger, met, verdict?.Junction.NodeId))
         {
             if (Log.IsEnabled(LogLevel.Debug))

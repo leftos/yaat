@@ -2646,6 +2646,7 @@ public sealed class TaxiingPhase : Phase
             return 0.0;
         }
 
+        SayHoldingForStoppedTraffic(ctx, yieldTarget);
         string? noStopReason = "the traffic was not found";
         if (
             (ctx.AircraftLookup?.Invoke(yieldTarget) is not { } target)
@@ -2708,6 +2709,40 @@ public sealed class TaxiingPhase : Phase
         }
 
         return Math.Min(ctx.Targets.TargetSpeed ?? 0.0, GroundStopBraking.StopCurveKts(ctx, toStopFt, rate));
+    }
+
+    /// <summary>
+    /// Says once per GIVEWAY that the aircraft holds for traffic that appears stopped and asks for instructions
+    /// (<see cref="PilotResponder.BuildHoldingForStoppedTraffic"/>), routed by where the pilot is tuned, once the traffic has stood
+    /// still for <see cref="GiveWayConstants.TargetStationaryThresholdSeconds"/> on a hold only it or the controller will end
+    /// (<see cref="FlightPhysics.IsHeldForStoppedTraffic"/>). The latch is <see cref="AircraftGroundOps.GiveWayStoppedTrafficReported"/>.
+    /// </summary>
+    private static void SayHoldingForStoppedTraffic(PhaseContext ctx, string yieldTarget)
+    {
+        if (
+            ctx.Aircraft.Ground.GiveWayStoppedTrafficReported
+            || (ctx.AircraftLookup?.Invoke(yieldTarget) is not { } target)
+            || !FlightPhysics.IsHeldForStoppedTraffic(ctx.Aircraft, target)
+        )
+        {
+            return;
+        }
+
+        ctx.Aircraft.Ground.GiveWayStoppedTrafficReported = true;
+        PilotResponder.RouteByTunedPosition(
+            ctx.Aircraft,
+            PilotReportRouting.From(ctx),
+            PilotResponder.BuildHoldingForStoppedTraffic(ctx.Aircraft, target.Callsign)
+        );
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[Taxi] {Callsign}: giving way to {Target}, stopped {Seconds:F0} s: asking for instructions",
+                ctx.Aircraft.Callsign,
+                target.Callsign,
+                target.Ground.StationarySeconds
+            );
+        }
     }
 
     /// <summary>
