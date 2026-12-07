@@ -666,7 +666,7 @@ by `UserPreferences` toggles that `ScopeCanvas` passes into the frame's display 
   the ground/white defaults.
 - **`MarkStudentLimitedDatablocks`** (default on) — appends `(LDB)`/`(PDB)` to the callsign line for the student's
   Limited/Partial levels (`DatablockText.StudentLevelMarker`).
-- **`SyncStudentLeaderDirection`** (default off) — places the block in the student's leader direction via
+- **`SyncStudentLeaderDirection`** (default off) — places the block in the student's per-track leader direction (only per-track assignments reach the server; CRC keeps its STARS default leader direction in its local pref set and never sends it) via
   `ResolveBlockOffset`/`LeaderDirectionOffset`; a manual drag offset always wins, and the data block's right-click
   **Display > Reset datablock position** clears the manual offset (`ScopeViewModel.ResetDataBlockPosition`).
 

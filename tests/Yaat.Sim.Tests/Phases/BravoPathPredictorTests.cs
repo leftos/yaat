@@ -27,7 +27,7 @@ public sealed class BravoPathPredictorTests : IDisposable
     private const string Callsign = "N123AB";
     private const string Sfo = "SFO";
     private const double Horizon = BravoPathPredictor.TriggerLookaheadSeconds;
-    private const string WarningPattern = @"^N123AB: .+ path enters the SFO Class B uncleared in \d+ s \(RPO session: no hold\)$";
+    private const string WarningPattern = @"^N123AB: present course enters the SFO Class B uncleared in \d+ s \(RPO session: no hold\)$";
 
     private static readonly LatLon NearWestRing = new(37.62, -122.885);
     private static readonly LatLon Ksfo = new(37.6213, -122.3790);
@@ -354,7 +354,7 @@ public sealed class BravoPathPredictorTests : IDisposable
         RpoTick(ac);
         RpoTick(ac);
 
-        string expected = $"N123AB: Downwind path enters the SFO Class B uncleared in {seconds:F0} s (RPO session: no hold)";
+        string expected = $"N123AB: present course enters the SFO Class B uncleared in {seconds:F0} s (RPO session: no hold)";
         Assert.Equal(expected, Assert.Single(ac.PendingWarnings));
         Assert.IsType<DownwindPhase>(ac.Phases!.CurrentPhase);
         Assert.Null(ac.Phases.HeldPhase);
@@ -639,7 +639,7 @@ public sealed class BravoPathPredictorTests : IDisposable
         RpoTick(ac);
 
         Assert.Equal("Pattern Entry", phase.Name);
-        string expected = $"N123AB: Pattern Entry path enters the SFO Class B uncleared in {entry.Seconds:F0} s (RPO session: no hold)";
+        string expected = $"N123AB: present course enters the SFO Class B uncleared in {entry.Seconds:F0} s (RPO session: no hold)";
         Assert.Equal(expected, Assert.Single(ac.PendingWarnings));
     }
 

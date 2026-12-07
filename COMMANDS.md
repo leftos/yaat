@@ -1387,12 +1387,12 @@ A pattern entry that is still **queued** behind another instruction (`DCT VPCOL;
 
 All pattern entry commands (ELB, ERB, ELD, ERD, ELC, ERC, EF) accept an optional runway argument. ELB/ERB behave in two modes:
 
-- **Without a distance** — the aircraft turns perpendicular to the extended centerline from its current position (matching 7110.65 §3-1-9 *"TURN BASE LEG NOW"*). The base-leg length equals the aircraft's current cross-track; the final turn fires at the aircraft's projection onto centerline. Rejected with `"Unable, too close for base"` if the along-track from threshold is below the category floor (jets/turboprops 2.0 nm, pistons 1.0 nm, helicopters 0.5 nm) or the aircraft is past the threshold.
+- **Without a distance** — the aircraft turns perpendicular to the extended centerline from its current position (matching 7110.65 §3-1-9 *"TURN BASE LEG NOW"*). The base-leg length equals the aircraft's current cross-track; the final turn fires at the aircraft's projection onto centerline. Rejected if the along-track from threshold is below the category floor (jets/turboprops 2.0 nm, pistons 1.0 nm, helicopters 0.5 nm) or the aircraft is past the threshold; the refusal names the present final distance, the minimum and the command with that distance, e.g. `"Unable, too close for base (0.8 NM final from present position, minimum 1 NM); add a distance, e.g. ERB 28R 1"`.
 
   Altitude is budgeted the way the base leg is flown: the aircraft's own base speed (a standing `SPD` assignment wins), descending over the base leg to the 3° glideslope altitude at the base-to-final rollout, at the category's maximum pattern descent rate (1500 fpm light aircraft / 2000 fpm jets, capped by a 7.5° / 6.5° path angle at the planned speed — slowing the aircraft down does not buy descent room).
 
   Up to 1.5× that rate the entry is still accepted but raises a controller-facing warning (`"… high for base to 28R — may need S-turns or a go-around"`) — the pilot may go around at the missed approach point. Beyond that it is rejected with `"Unable, too high for base"` — issue `DM` (descend maintain) first.
-- **With a distance** — the aircraft flies to a base entry point on the extended centerline at that NM from the threshold (offset by the standard pattern width), then flies the standard base leg.
+- **With a distance** — the aircraft flies to a base entry point on the extended centerline at that NM from the threshold (offset by the standard pattern width), then flies the standard base leg. A distance below the category floor (the same floors as above) is refused and the aircraft keeps what it was doing, e.g. `"Unable, too close for base (0.3 NM final requested, minimum 1 NM); e.g. ERB 28R 1"`.
 
 `EF` (make straight-in; spoken "straight-in approach" and "enter final" are still understood) joins the extended centerline where the aircraft can fly a stabilized straight-in:
 

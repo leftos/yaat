@@ -249,7 +249,7 @@ public sealed class BoundaryHoldTriggerTests : IDisposable
         Assert.Empty(ac.PendingPilotSpeech);
         (string callsign, string text) = Assert.Single(warnings);
         Assert.Equal(Callsign, callsign);
-        Assert.Matches(@"^N123AB: .+ path enters the SFO Class B uncleared in \d+ s \(RPO session: no hold\)$", text);
+        Assert.Matches(@"^N123AB: present course enters the SFO Class B uncleared in \d+ s \(RPO session: no hold\)$", text);
     }
 
     [Fact]

@@ -386,8 +386,113 @@ public class ErbElbNoDistanceTests : IDisposable
 
         Assert.False(result.Success);
         _output.WriteLine($"Rejection message: {result.Message}");
-        Assert.Contains("too close for base", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Unable, too close for base (past the threshold, minimum 1 NM); add a distance, e.g. ERB 28R 1", result.Message);
     }
+
+    [Fact]
+    public void ELB_NoDistance_PistonAt0_8nmAlongOnTheLeftSide_RejectsBelowPistonFloor()
+    {
+        RunwayInfo runway = MakeOak28R();
+
+        // 0.8nm outbound on the left pattern side (SSW of 28R) — below the 1.0nm piston floor (C182).
+        (double lat, double lon) = PositionFromThreshold(runway, alongTrackOutboundNm: 0.8, crossTrackRightNm: -2.0);
+        AircraftState aircraft = MakeAircraft(lat, lon, 1000, heading: 90);
+        aircraft.Phases!.AssignedRunway = runway;
+
+        CommandResult result = PatternCommandHandler.TryEnterPattern(aircraft, BaseRequest(PatternDirection.Left, finalDistanceNm: null));
+
+        Assert.False(result.Success);
+        Assert.Equal("Unable, too close for base (0.8 NM final from present position, minimum 1 NM); add a distance, e.g. ELB 28R 1", result.Message);
+    }
+
+    // ───────────────────────────────────────────────────────────────────────
+    // ERB/ELB with an explicit distance below the category floor: refused,
+    // naming the minimum, and the aircraft keeps what it was doing.
+    // ───────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void ERB_ExplicitDistanceBelowPistonFloor_IsRefused_AndKeepsThePhases()
+    {
+        RunwayInfo runway = MakeOak28R();
+
+        // Right downwind for 28R: abeam the runway on the NNE side, flying the reciprocal heading.
+        (double lat, double lon) = PositionFromThreshold(runway, alongTrackOutboundNm: -0.5, crossTrackRightNm: 1.0);
+        AircraftState aircraft = MakeAircraft(lat, lon, 1000, heading: 112);
+        aircraft.Phases!.AssignedRunway = runway;
+        CommandResult downwind = PatternCommandHandler.TryEnterPattern(
+            aircraft,
+            new EnterPatternRequest
+            {
+                RequestedDirection = PatternDirection.Right,
+                EntryLeg = PatternEntryLeg.Downwind,
+                RunwayId = "28R",
+                FinalDistanceNm = null,
+                ActiveRunways = ActiveRunways.Empty,
+                WarnRunwayCrossing = true,
+                GroundLayout = null,
+            }
+        );
+        Assert.True(downwind.Success, downwind.Message);
+        Phase? currentBefore = aircraft.Phases.CurrentPhase;
+        Type[] phasesBefore = [.. aircraft.Phases.Phases.Select(p => p.GetType())];
+        Assert.NotEmpty(phasesBefore);
+
+        CommandResult result = PatternCommandHandler.TryEnterPattern(aircraft, BaseRequest(PatternDirection.Right, finalDistanceNm: 0.3));
+
+        Assert.False(result.Success);
+        Assert.Equal("Unable, too close for base (0.3 NM final requested, minimum 1 NM); e.g. ERB 28R 1", result.Message);
+        Assert.Same(currentBefore, aircraft.Phases.CurrentPhase);
+        Type[] phasesAfter = [.. aircraft.Phases.Phases.Select(p => p.GetType())];
+        Assert.Equal(phasesBefore, phasesAfter);
+    }
+
+    [Fact]
+    public void ERB_ExplicitDistanceBelowJetFloor_IsRefused()
+    {
+        RunwayInfo runway = MakeOak28R();
+        (double lat, double lon) = PositionFromThreshold(runway, alongTrackOutboundNm: 2.0, crossTrackRightNm: 5.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "DAL123",
+            AircraftType = "B738",
+            Position = new LatLon(lat, lon),
+            Altitude = 3000,
+            TrueHeading = new TrueHeading(270),
+            IndicatedAirspeed = 200,
+            IsOnGround = false,
+            Phases = new PhaseList { AssignedRunway = runway },
+        };
+
+        CommandResult result = PatternCommandHandler.TryEnterPattern(aircraft, BaseRequest(PatternDirection.Right, finalDistanceNm: 1.5));
+
+        Assert.False(result.Success);
+        Assert.Equal("Unable, too close for base (1.5 NM final requested, minimum 2 NM); e.g. ERB 28R 2", result.Message);
+    }
+
+    [Fact]
+    public void ERB_ExplicitDistanceAtThePistonFloor_IsAccepted()
+    {
+        RunwayInfo runway = MakeOak28R();
+        (double lat, double lon) = PositionFromThreshold(runway, alongTrackOutboundNm: 2.0, crossTrackRightNm: 5.0);
+        AircraftState aircraft = MakeAircraft(lat, lon, 3000, heading: 270);
+        aircraft.Phases!.AssignedRunway = runway;
+
+        CommandResult result = PatternCommandHandler.TryEnterPattern(aircraft, BaseRequest(PatternDirection.Right, finalDistanceNm: 1.0));
+
+        Assert.True(result.Success, result.Message);
+    }
+
+    private static EnterPatternRequest BaseRequest(PatternDirection direction, double? finalDistanceNm) =>
+        new()
+        {
+            RequestedDirection = direction,
+            EntryLeg = PatternEntryLeg.Base,
+            RunwayId = "28R",
+            FinalDistanceNm = finalDistanceNm,
+            ActiveRunways = ActiveRunways.Empty,
+            WarnRunwayCrossing = true,
+            GroundLayout = null,
+        };
 
     [Fact]
     public void ERB_NoDistance_PistonAt0_8nmAlong_RejectsBelowPistonFloor()
@@ -414,7 +519,7 @@ public class ErbElbNoDistanceTests : IDisposable
         );
 
         Assert.False(result.Success);
-        Assert.Contains("too close for base", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Unable, too close for base (0.8 NM final from present position, minimum 1 NM); add a distance, e.g. ERB 28R 1", result.Message);
     }
 
     [Fact]
@@ -454,7 +559,7 @@ public class ErbElbNoDistanceTests : IDisposable
 
         Assert.False(result.Success);
         _output.WriteLine($"Jet rejection message: {result.Message}");
-        Assert.Contains("too close for base", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Unable, too close for base (1.5 NM final from present position, minimum 2 NM); add a distance, e.g. ERB 28R 2", result.Message);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public sealed class BravoDispatchAdvisoryTests : IDisposable
     private const double CruiseAltitude = 7500;
     private const string Advisory = ", that'll take us into the bravo";
     private const string AdvisoryWithRequest = ", that'll take us into the bravo, request bravo clearance";
-    private const string RpoWarningPattern = @"^N123AB: .+ cleared path enters the SFO Class B uncleared in \d+ s \(RPO session: no hold\)$";
+    private const string RpoWarningPattern = @"^N123AB: cleared path enters the SFO Class B uncleared in \d+ s \(RPO session: no hold\)$";
 
     private static readonly LatLon NearWestRing = new(37.62, -122.885);
     private static readonly LatLon Ksfo = new(37.6213, -122.3790);

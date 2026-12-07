@@ -1377,11 +1377,11 @@ public static class PilotProactive
 
     /// <summary>
     /// The Class B a controller clearance's cleared path enters uncleared, as the dispatch sees it: the area name, where the
-    /// path crosses in, how many seconds of travel ahead, whether the entry is vertical (from inside the footprint, which the
-    /// in-phase cap owns in solo training), and the phase that path belongs to. Whether the read-back asks for the clearance
+    /// path crosses in, how many seconds of travel ahead, and whether the entry is vertical (from inside the footprint, which
+    /// the in-phase cap owns in solo training). Whether the read-back asks for the clearance
     /// is decided once the dispatch's controller response has run (<see cref="ShouldAskForBravoClearance"/>).
     /// </summary>
-    public sealed record BravoDispatchAdvisory(string Area, LatLon Reference, double Seconds, bool Vertical, string PhaseName);
+    public sealed record BravoDispatchAdvisory(string Area, LatLon Reference, double Seconds, bool Vertical);
 
     /// <summary>How long a below-400 ft boundary encounter outlasts the last second its Class B entry was projected.</summary>
     private const double UnableToHoldEncounterGapSeconds = 30.0;
@@ -1509,7 +1509,7 @@ public static class PilotProactive
         aircraft.InPhaseWarnedArea = area;
         int seconds = (int)Math.Round(crossing.TimeToEntrySeconds);
         aircraft.PendingWarnings.Add(
-            $"{aircraft.Callsign}: {current.Name} path enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)"
+            $"{aircraft.Callsign}: present course enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)"
         );
         LogBoundaryHold(
             aircraft,
@@ -1677,7 +1677,7 @@ public static class PilotProactive
             return null;
         }
 
-        return new BravoDispatchAdvisory(area, crossing.Intersection, crossing.TimeToEntrySeconds, vertical, current.Name);
+        return new BravoDispatchAdvisory(area, crossing.Intersection, crossing.TimeToEntrySeconds, vertical);
     }
 
     /// <summary>
@@ -1741,11 +1741,8 @@ public static class PilotProactive
         }
 
         int seconds = (int)Math.Round(advisory.Seconds);
-        string phase = advisory.PhaseName;
         string area = advisory.Area;
-        aircraft.PendingWarnings.Add(
-            $"{aircraft.Callsign}: {phase} cleared path enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)"
-        );
+        aircraft.PendingWarnings.Add($"{aircraft.Callsign}: cleared path enters the {area} Class B uncleared in {seconds} s (RPO session: no hold)");
         if (advisory.Seconds <= BravoPathPredictor.TriggerLookaheadSeconds)
         {
             aircraft.InPhaseWarnedArea = area;

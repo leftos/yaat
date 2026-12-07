@@ -146,6 +146,13 @@ internal static class PatternCommandHandler
         RunwayInfo runway = aircraft.Phases.AssignedRunway;
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
 
+        // An ERB/ELB whose explicit distance is below the category floor is refused here, before anything on the aircraft
+        // changes, so the aircraft keeps what it was doing.
+        if (RejectShortExplicitBase(request, category, runway) is { } shortBase)
+        {
+            return shortBase;
+        }
+
         // A landing clearance names a runway (7110.65 §3-10-5), so a pattern entry that reassigns
         // the aircraft to a different runway voids it — the controller must clear it again for the
         // new runway ("CHANGE TO RUNWAY (n), RUNWAY (n) CLEARED TO LAND", §3-10-5.c). Re-entering
@@ -768,7 +775,7 @@ internal static class PatternCommandHandler
             );
             if (alongTrackOutbound < MinimumPerpendicularBaseFinalDistanceNm(category))
             {
-                return new CommandResult(false, "Unable, too close for base");
+                return new CommandResult(false, TooCloseForBaseMessage(alongTrackOutbound, category, direction, runway));
             }
 
             // Altitude feasibility: can the aircraft get down to the glideslope by the
@@ -4753,6 +4760,47 @@ internal static class PatternCommandHandler
             AircraftCategory.Helicopter => 0.5,
             _ => 2.0,
         };
+
+    /// <summary>
+    /// The terminal reject for an ERB/ELB with no distance from too close in: the aircraft's present final distance (along
+    /// track, floored at zero), the category minimum, and the same command with that minimum as its distance.
+    /// </summary>
+    private static string TooCloseForBaseMessage(double alongTrackNm, AircraftCategory category, PatternDirection direction, RunwayInfo runway)
+    {
+        string minText = MinimumPerpendicularBaseFinalDistanceNm(category).ToString("0.#", CultureInfo.InvariantCulture);
+        string where =
+            alongTrackNm <= 0.0
+                ? "past the threshold"
+                : $"{alongTrackNm.ToString("0.0", CultureInfo.InvariantCulture)} NM final from present position";
+        return $"Unable, too close for base ({where}, minimum {minText} NM); "
+            + $"add a distance, e.g. {BaseVerb(direction)} {RunwayIdentifier.ToDisplayDesignator(runway.Designator)} {minText}";
+    }
+
+    /// <summary>
+    /// The refusal of an ERB/ELB whose explicit distance is below the category floor
+    /// (<see cref="MinimumPerpendicularBaseFinalDistanceNm"/>): the distance requested, the minimum, and the same command at
+    /// the minimum. Null for every other request, an explicit distance at or above the floor included.
+    /// </summary>
+    private static CommandResult? RejectShortExplicitBase(EnterPatternRequest request, AircraftCategory category, RunwayInfo runway)
+    {
+        double min = MinimumPerpendicularBaseFinalDistanceNm(category);
+        if ((request.EntryLeg != PatternEntryLeg.Base) || (request.FinalDistanceNm is not { } requested) || (requested >= min))
+        {
+            return null;
+        }
+
+        PatternDirection direction = request.RequestedDirection ?? PatternGeometry.InferDefaultPatternDirection(runway) ?? PatternDirection.Left;
+        string requestedText = requested.ToString("0.0#", CultureInfo.InvariantCulture);
+        string minText = min.ToString("0.#", CultureInfo.InvariantCulture);
+        string runwayText = RunwayIdentifier.ToDisplayDesignator(runway.Designator);
+        return new CommandResult(
+            false,
+            $"Unable, too close for base ({requestedText} NM final requested, minimum {minText} NM); "
+                + $"e.g. {BaseVerb(direction)} {runwayText} {minText}"
+        );
+    }
+
+    private static string BaseVerb(PatternDirection direction) => direction == PatternDirection.Right ? "ERB" : "ELB";
 
     /// <summary>
     /// Ensure the aircraft is in pattern mode, inferring the side the same way a go-around does
