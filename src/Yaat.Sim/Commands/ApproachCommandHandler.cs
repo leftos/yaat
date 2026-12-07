@@ -476,12 +476,17 @@ public static class ApproachCommandHandler
 
         (CifpApproachProcedure? procedure, RunwayInfo? approachRunway, string? airport) = resolved;
 
+        FinalApproachCourseResult facResult = FinalApproachCourseExtractor.Extract(procedure, approachRunway, NavigationDatabase.Instance);
+        TrueHeading finalCourse = facResult.Course;
+
+        if (RefuseStraightInFromPresentPosition(cmd, aircraft, procedure, finalCourse) is { } unableStraightIn)
+        {
+            return unableStraightIn;
+        }
+
         // Cancel existing speed restrictions per 7110.65 §5-7-1.d
         CancelSpeedsForApproachClearance(aircraft);
         RestateStandingInTrailReduction(aircraft);
-
-        FinalApproachCourseResult facResult = FinalApproachCourseExtractor.Extract(procedure, approachRunway, NavigationDatabase.Instance);
-        TrueHeading finalCourse = facResult.Course;
 
         // Build approach fix sequence, selecting best transition if available
         CifpTransition? transition = SelectBestTransition(procedure, aircraft);
@@ -693,6 +698,59 @@ public static class ApproachCommandHandler
 
         return new CommandResult(true, FallbackRsp("Cleared", procedure, cmd.Force));
     }
+
+    /// <summary>
+    /// The pilot's refusal of a CAPP direct to the final approach fix that is not also an initial approach fix, when the turn
+    /// there onto the final approach course exceeds 90°: from a FAF the approach is flown straight in, with no course reversal
+    /// (AIM 5-4-9.b.1), and a turn that steep cannot be (judged on the 7110.65 4-8-1.d intercept geometry, FIG 4-8-1), so the
+    /// pilot asks for vectors. The turn is the difference between the true course from the aircraft to the fix and
+    /// <paramref name="finalCourse"/>. Null for a forced clearance (CAPPF, which captures the final regardless of angle), when
+    /// the clearance names no DCT fix, the fix is not that FAF, or the turn is 90° or less.
+    /// </summary>
+    private static CommandResult? RefuseStraightInFromPresentPosition(
+        ClearedApproachCommand cmd,
+        AircraftState aircraft,
+        CifpApproachProcedure procedure,
+        TrueHeading finalCourse
+    )
+    {
+        if (cmd.Force || (cmd.DctFix is not { } fix) || (cmd.DctFixLat is not { } lat) || (cmd.DctFixLon is not { } lon))
+        {
+            return null;
+        }
+
+        if (!IsStraightInOnlyFaf(procedure, fix))
+        {
+            return null;
+        }
+
+        double turnDeg = GeoMath.AbsBearingDifference(GeoMath.BearingTo(aircraft.Position, new LatLon(lat, lon)), finalCourse.Degrees);
+        if (turnDeg <= 90.0)
+        {
+            return null;
+        }
+
+        const string reason = "straight-in from present position, request vectors";
+        return new CommandResult(false, "Unable, " + reason) { PilotUnable = PilotResponder.BuildUnable(aircraft, reason) };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="fix"/> is a final approach fix flown only straight in: some leg codes it 'F' (FAF) in the raw
+    /// ARINC 424 waypoint description (<see cref="CifpLeg.FixRoleCode"/>), no leg codes it 'A', 'C' or 'D' (an IAF, alone or
+    /// with another role), and it anchors neither the procedure turn nor the hold-in-lieu.
+    /// </summary>
+    private static bool IsStraightInOnlyFaf(CifpApproachProcedure procedure, string fix)
+    {
+        if (IsLegAt(procedure.ProcedureTurnLeg, fix) || IsLegAt(procedure.HoldInLieuLeg, fix))
+        {
+            return false;
+        }
+
+        List<CifpLeg> named = [.. procedure.CommonLegs.Concat(procedure.Transitions.Values.SelectMany(t => t.Legs)).Where(l => IsLegAt(l, fix))];
+        return named.Any(l => l.FixRoleCode == 'F') && !named.Any(l => l.FixRoleCode is 'A' or 'C' or 'D');
+    }
+
+    private static bool IsLegAt(CifpLeg? leg, string fix) => (leg is not null) && fix.Equals(leg.FixIdentifier, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// <c>JAPP</c>/<c>JAPPF</c>, <c>CAPPSI</c> or <c>JAPPSI</c>, read back as that command's canonical type

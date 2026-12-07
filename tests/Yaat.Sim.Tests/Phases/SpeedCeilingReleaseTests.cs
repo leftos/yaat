@@ -4,6 +4,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -218,4 +219,132 @@ public sealed class SpeedCeilingReleaseTests
 
         Assert.Null(ctx.Targets.SpeedCeiling);
     }
+
+    /// <summary>The procedure turn started as the current phase, its 200 KIAS cap imposed.</summary>
+    private static ProcedureTurnPhase StartedProcedureTurn(AircraftState aircraft, PhaseContext ctx)
+    {
+        ProcedureTurnPhase pt = MakeProcedureTurn();
+        aircraft.Phases!.Add(pt);
+        aircraft.Phases.Start(ctx);
+        pt.OnTick(ctx);
+        Assert.Same(pt, aircraft.Phases.CurrentPhase);
+        Assert.Equal(200.0, ctx.Targets.SpeedCeiling);
+        return pt;
+    }
+
+    /// <summary>
+    /// A forced speed (SPDN) in the procedure turn is flown: the turn sets its 200 KIAS cap aside while the forced speed
+    /// stands, and imposes it again once a plain speed replaces it.
+    /// </summary>
+    [Fact]
+    public void ProcedureTurn_FliesAForcedSpeed_AndCapsAgainWhenItIsReplaced()
+    {
+        (AircraftState aircraft, PhaseContext ctx) = MakeFixture();
+        ProcedureTurnPhase pt = StartedProcedureTurn(aircraft, ctx);
+
+        Assert.True(Dispatch(aircraft, "SPDN 250").Success);
+        for (int t = 1; t <= 30; t++)
+        {
+            pt.OnTick(ctx);
+            FlightPhysics.Update(aircraft, 1.0);
+            Assert.True(ctx.Targets.SpeedCeiling != 200.0, $"t={t}: the turn re-imposed its cap over SPDN 250");
+        }
+
+        Assert.True(aircraft.IndicatedAirspeed > 245, $"IAS {aircraft.IndicatedAirspeed:F0} after 30 s of SPDN 250");
+
+        Assert.True(Dispatch(aircraft, "SPD 190").Success);
+        pt.OnTick(ctx);
+        Assert.Equal(200.0, ctx.Targets.SpeedCeiling);
+    }
+
+    /// <summary>A forced SPD (SPEEDF) above 200 in the procedure turn is the instructor's override: it is flown, uncapped.</summary>
+    [Fact]
+    public void ProcedureTurn_FliesAForcedSpdAboveTheCap()
+    {
+        (AircraftState aircraft, PhaseContext ctx) = MakeFixture();
+        ProcedureTurnPhase pt = StartedProcedureTurn(aircraft, ctx);
+
+        CommandResult result = Dispatch(aircraft, "SPEEDF 230");
+
+        Assert.True(result.Success, result.Message);
+        for (int t = 1; t <= 30; t++)
+        {
+            pt.OnTick(ctx);
+            FlightPhysics.Update(aircraft, 1.0);
+            Assert.True(ctx.Targets.SpeedCeiling != 200.0, $"t={t}: the turn re-imposed its cap over SPEEDF 230");
+        }
+
+        Assert.True(aircraft.IndicatedAirspeed > 220, $"IAS {aircraft.IndicatedAirspeed:F0} after 30 s of SPEEDF 230");
+    }
+
+    /// <summary>An exact SPD or a floor above 200 in the procedure turn is refused (AIM 5-4-9.a.3); the targets stand.</summary>
+    [Theory]
+    [InlineData("SPD 230")]
+    [InlineData("SPD 230+")]
+    public void ProcedureTurn_RefusesASpeedAboveTheCap(string command)
+    {
+        (AircraftState aircraft, PhaseContext ctx) = MakeFixture();
+        StartedProcedureTurn(aircraft, ctx);
+        (double?, double?, double?, double?, bool) before = Targets(aircraft);
+
+        CommandResult result = Dispatch(aircraft, command);
+
+        Assert.False(result.Success);
+        Assert.Equal("Unable, procedure turn", result.Message);
+        Assert.Equal(PilotResponder.BuildUnable(aircraft, "procedure turn"), result.PilotUnable);
+        Assert.Equal(before, Targets(aircraft));
+        Assert.Equal(200.0, ctx.Targets.SpeedCeiling);
+    }
+
+    /// <summary>A ceiling above 200 (SPD 220-) in the procedure turn is accepted: the turn's own 200 KIAS cap stays in force.</summary>
+    [Fact]
+    public void ProcedureTurn_AcceptsACeilingAboveTheCap_AndKeepsTheCap()
+    {
+        (AircraftState aircraft, PhaseContext ctx) = MakeFixture();
+        ProcedureTurnPhase pt = StartedProcedureTurn(aircraft, ctx);
+
+        CommandResult result = Dispatch(aircraft, "SPD 220-");
+
+        Assert.True(result.Success, result.Message);
+        pt.OnTick(ctx);
+        Assert.Equal(200.0, ctx.Targets.SpeedCeiling);
+    }
+
+    /// <summary>A forced floor that needs no more than 200 (SPEEDF 170+) does not lift the procedure turn's cap.</summary>
+    [Fact]
+    public void ProcedureTurn_ForcedFloorBelowTheCap_KeepsTheCap()
+    {
+        (AircraftState aircraft, PhaseContext ctx) = MakeFixture();
+        ProcedureTurnPhase pt = StartedProcedureTurn(aircraft, ctx);
+
+        CommandResult result = Dispatch(aircraft, "SPEEDF 170+");
+
+        Assert.True(result.Success, result.Message);
+        pt.OnTick(ctx);
+        Assert.Equal(200.0, ctx.Targets.SpeedCeiling);
+    }
+
+    /// <summary>An SPD at or below the 200 KIAS cap in the procedure turn is flown as any speed is.</summary>
+    [Theory]
+    [InlineData(200)]
+    [InlineData(180)]
+    public void ProcedureTurn_AcceptsASpeedAtOrBelowTheCap(int speed)
+    {
+        (AircraftState aircraft, PhaseContext ctx) = MakeFixture();
+        StartedProcedureTurn(aircraft, ctx);
+
+        CommandResult result = Dispatch(aircraft, $"SPD {speed}");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(speed, Assert.IsType<double>(aircraft.Targets.AssignedSpeed), 0.5);
+    }
+
+    private static (double?, double?, double?, double?, bool) Targets(AircraftState aircraft) =>
+        (
+            aircraft.Targets.TargetSpeed,
+            aircraft.Targets.AssignedSpeed,
+            aircraft.Targets.SpeedCeiling,
+            aircraft.Targets.SpeedFloor,
+            aircraft.Targets.HasExplicitSpeedCommand
+        );
 }

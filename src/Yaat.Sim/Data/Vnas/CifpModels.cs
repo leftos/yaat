@@ -194,7 +194,8 @@ public sealed record CifpLeg(
     double? FixLat = null,
     double? FixLon = null,
     string? RecommendedNavaidRegion = null,
-    string? RecommendedNavaidSection = null
+    string? RecommendedNavaidSection = null,
+    char? FixRoleCode = null
 );
 
 public static class CifpLegExtensions

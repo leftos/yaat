@@ -223,6 +223,36 @@ public class ApproachKeepingCommandTests(ITestOutputHelper output)
         AssertApproachKept(ac, phases, current);
     }
 
+    // ─── A bare EXP keeps the approach ───
+
+    /// <summary>
+    /// A bare EXP only asks for a faster vertical rate: it is phase-transparent (it never reaches the phase gate), so every
+    /// approach leg keeps the approach and expedites.
+    /// </summary>
+    [Theory]
+    [InlineData(ApproachLeg.InterceptCourse)]
+    [InlineData(ApproachLeg.ApproachNavigation)]
+    [InlineData(ApproachLeg.ProcedureTurn)]
+    [InlineData(ApproachLeg.HoldInLieu)]
+    [InlineData(ApproachLeg.FinalOutsideGate)]
+    public void BareExpedite_KeepsTheApproach(ApproachLeg leg)
+    {
+        SimulationEngine engine = BuildEngine();
+        (AircraftState ac, PhaseList phases, Phase current) = Establish(engine, leg);
+        ApproachClearance? approach = phases.ActiveApproach;
+        StartADescent(ac);
+
+        CommandResult result = Send(engine, ac, "EXP");
+
+        Assert.True(result.Success, result.Message);
+        AssertApproachKept(ac, phases, current);
+        Assert.Same(approach, ac.Phases!.ActiveApproach);
+        Assert.True(ac.Procedure.IsExpediting);
+    }
+
+    /// <summary>A descent in progress, so a bare EXP has a vertical rate to expedite.</summary>
+    private static void StartADescent(AircraftState ac) => ac.Targets.TargetAltitude = ac.Altitude - 500;
+
     // ─── Landing clearances and exits keep a procedure turn and a hold-in-lieu ───
 
     public static TheoryData<ApproachLeg, string, ClearanceType?> LandingClearancesOnCourseReversals()

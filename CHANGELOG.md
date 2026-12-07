@@ -13,6 +13,8 @@
 
 ### Changed
 
+- In a procedure turn an SPD above 200 knots is refused "unable, procedure turn", while SPDN and SPEEDF are flown.
+- CAPP direct to a final approach fix that is not an IAF is refused when the turn onto final exceeds 90 degrees; CAPPF flies it.
 - Aircraft flying a Mach nobody assigned slow for published SID and STAR fix speeds; an ATC-assigned Mach still overrides them.
 - Takeoff and line-up responses follow the pilot's readback: "Cleared for immediate takeoff", "…, without delay", and "Cancel takeoff clearance (hold in position, Runway 28R)".
 - Approach clearance responses follow the pilot's readback, such as "Cleared ILS runway 28R approach (forced)" and visual clearances that name the traffic side.

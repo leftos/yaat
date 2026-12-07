@@ -31,7 +31,7 @@ public sealed class ProcedureTurnPhase : Phase
     private const double MinOutboundSeparationNm = 1.0;
 
     // AIM 5-4-9 max PT IAS (200 KIAS — protects PT-area airspace).
-    private const double MaxPtIasKts = 200.0;
+    internal const double MaxPtIasKts = 200.0;
 
     // Reserve nm to start the turn back inbound before the published distance cap so the
     // turn radius itself stays inside protected airspace.
@@ -396,16 +396,38 @@ public sealed class ProcedureTurnPhase : Phase
 
     /// <summary>
     /// AIM 5-4-9.a.3 caps PT IAS at 200 KIAS to keep the maneuver inside protected airspace.
-    /// Clamp <see cref="ControlTargets.SpeedCeiling"/> for the duration of the phase.
+    /// Clamp <see cref="ControlTargets.SpeedCeiling"/> for the duration of the phase, except while a forced speed stands that
+    /// needs more than the cap (<see cref="ForcedSpeedOverridesCap"/>): that is flown, and the cap returns on the first tick
+    /// after a later speed instruction replaces it.
     /// </summary>
     private void ClampPtSpeed(PhaseContext ctx)
     {
+        // A forced speed above the cap is flown. Who imposed a ceiling still standing is left as it was, so OnEnd releases
+        // the right one.
+        if (ForcedSpeedOverridesCap(ctx.Targets))
+        {
+            return;
+        }
+
         _ceilingImposed = ctx.Targets.SpeedCeiling is null || ctx.Targets.SpeedCeiling > MaxPtIasKts;
         if (_ceilingImposed)
         {
             ctx.Targets.SpeedCeiling = MaxPtIasKts;
         }
     }
+
+    /// <summary>
+    /// A forced speed the cap would override: SPDN (<see cref="ControlTargets.SpeedLimitsLifted"/>), or SPEEDF
+    /// (<see cref="ControlTargets.SpeedOverridesFinalGate"/>) whose floor, or whose exact assignment, is above
+    /// <see cref="MaxPtIasKts"/>. The assignment is read, not <see cref="ControlTargets.TargetSpeed"/>, which physics retires
+    /// on arrival; an assignment that is a ceiling (the ceiling still equal to it) needs no more than the cap.
+    /// </summary>
+    private static bool ForcedSpeedOverridesCap(ControlTargets targets) =>
+        targets.SpeedLimitsLifted
+        || (
+            targets.SpeedOverridesFinalGate
+            && ((targets.SpeedFloor > MaxPtIasKts) || ((targets.AssignedSpeed > MaxPtIasKts) && (targets.SpeedCeiling != targets.AssignedSpeed)))
+        );
 
     /// <summary>
     /// Releases the procedure-turn speed cap. <see cref="ControlTargets.SpeedCeiling"/> has no UI representation, and

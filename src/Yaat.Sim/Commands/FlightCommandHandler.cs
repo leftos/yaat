@@ -329,14 +329,13 @@ internal static class FlightCommandHandler
             return ApplyTaxiSpeed(cmd, aircraft);
         }
 
-        // Reject speed commands to an aircraft inbound to land inside 5nm ON FINAL per §5-7-1.b.4.
-        // Only arrivals on an approach / cleared to land are gated — a departure (which
-        // also carries an AssignedRunway) and a go-around climbing out are not. SPEEDF
-        // (cmd.Force) is the controller override for the cases the rule allows
-        // (military, compression).
-        if (!cmd.Force && (RefuseInsideFinalGate(aircraft) is { } insideFinal))
+        // The pilot refuses a speed on the approach in two places: inside 5nm ON FINAL per §5-7-1.b.4 (only arrivals on
+        // an approach / cleared to land are gated — a departure, which also carries an AssignedRunway, and a go-around
+        // climbing out are not), and above 200 KIAS in a procedure turn (AIM 5-4-9.a.3). SPEEDF (cmd.Force) is the
+        // controller override of both.
+        if (RefuseSpeedOnTheApproach(cmd, aircraft) is { } onTheApproach)
         {
-            return insideFinal;
+            return onTheApproach;
         }
 
         // ATC can't assign a helicopter below the radar-speed minimum; floor a plain SPD to it.
@@ -409,6 +408,29 @@ internal static class FlightCommandHandler
             _ => CommandDispatcher.Ok($"Maintain {effectiveSpeed} knots"),
         };
     }
+
+    /// <summary>
+    /// The pilot's refusal of a speed on the approach: inside the §5-7-1.b.4 final gate unless forced (SPEEDF), or above the
+    /// procedure turn's 200 KIAS in the turn (<see cref="RefuseAboveProcedureTurnCap"/>); null when neither applies. A forced
+    /// speed (SPEEDF) is the instructor's override and is refused by neither.
+    /// </summary>
+    private static CommandResult? RefuseSpeedOnTheApproach(SpeedCommand cmd, AircraftState aircraft) =>
+        cmd.Force ? null : (RefuseInsideFinalGate(aircraft) ?? RefuseAboveProcedureTurnCap(aircraft, cmd));
+
+    /// <summary>
+    /// "Unable, procedure turn": an exact speed or a floor above <see cref="ProcedureTurnPhase.MaxPtIasKts"/> given in the
+    /// procedure turn, which the pilot keeps at or below 200 KIAS to stay inside the protected area (AIM 5-4-9.a.3). A ceiling
+    /// above it (SPD 220-) is accepted: the turn's own cap still holds the aircraft at 200. A forced speed (SPDN, SPEEDF) does
+    /// not come here and is flown.
+    /// </summary>
+    private static CommandResult? RefuseAboveProcedureTurnCap(AircraftState aircraft, SpeedCommand cmd) =>
+        (
+            (aircraft.Phases?.CurrentPhase is ProcedureTurnPhase)
+            && (cmd.Modifier != SpeedModifier.Ceiling)
+            && (cmd.Speed > ProcedureTurnPhase.MaxPtIasKts)
+        )
+            ? new CommandResult(false, "Unable, procedure turn") { PilotUnable = PilotResponder.BuildUnable(aircraft, "procedure turn") }
+            : null;
 
     /// <summary>The §5-7-1.b.4 final gate: the 5 nm from the landing threshold where ATC speed control ends.</summary>
     internal const double FinalGateNm = 5.0;

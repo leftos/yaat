@@ -776,8 +776,8 @@ anchored at a published fix, built from a CIFP PI leg in `ApproachCommandHandler
   `distFromFix ≥ MaxOutboundDistanceNm − TurnRadiusReserveNm`, where `TurnRadiusReserveNm = 2.0`. Turning back
   early by the reserve keeps the **turn radius itself** inside protected airspace (AIM 5-4-9.a.3). The cap is
   checked on both the radial-outbound and PT-outbound legs.
-- **200 KIAS clamp** (`ClampPtSpeed`, `ProcedureTurnPhase.cs:293`): `MaxPtIasKts = 200` is applied via
-  `ControlTargets.SpeedCeiling` for the whole phase (AIM 5-4-9.a.3).
+- **200 KIAS clamp** (`ClampPtSpeed`): `MaxPtIasKts = 200` is applied via
+  `ControlTargets.SpeedCeiling` for the whole phase (AIM 5-4-9.a.3), except while `SPDN` or `SPEEDF` stands; a plain `SPD` above it is refused "unable, procedure turn" (`FlightCommandHandler.RefuseAboveProcedureTurnCap`).
 - **Inbound intercept** (`TickInterceptInbound`): the aircraft steers onto the inbound course line through the fix with `CourseLineSteering.HeadingToward` (`src/Yaat.Sim/Phases/CourseLineSteering.cs`) — the course corrected 25° per nm of cross-track error, capped at a 45° cut — so it converges on the line from either side instead of homing on the fix.
 - **Established gate** (`TickInterceptInbound`): the phase hands off once the aircraft is heading-aligned *and* either within 5° of the inbound course as seen from the fix (a VOR's half-scale deflection) or within 0.3 nm cross-track of it — the 0.3 nm keeps the gate from shrinking to nothing near the fix.
 - **After the turn** the approach fixes are the procedure's common legs (`BuildApproachFixes`), each with its own restriction and role, not the transition's copy of the anchor: KCCR S19R flies HUKVI (≥1,500) and the FAF CCR (≥1,100) instead of the COLLI transition's CCR at ≥4,000.

@@ -492,6 +492,41 @@ public class ApproachAltitudeHoldTests(ITestOutputHelper output)
         Assert.Equal(5000, ac.Targets.AssignedAltitude);
     }
 
+    /// <summary>YAAT-1072: a CM given level at the published missed altitude (KOAK I28R: 3000) is climbed to, not held at 3000.</summary>
+    [Fact]
+    public void ClimbMaintain_LevelOnTheMissedApproach_IsFlown()
+    {
+        SimulationEngine engine = BuildEngine();
+        AircraftState ac = OnLeg(engine, ApproachLeg.FinalInsideFaf);
+        Assert.True(Dispatch(ac, new GoAroundCommand(null, null, null, false)).Success);
+        for (
+            int t = 1;
+            (t <= 900) && !((ac.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }) && (Math.Abs(ac.VerticalSpeed) < 50));
+            t++
+        )
+        {
+            ac = Tick(engine, ac);
+        }
+
+        ApproachNavigationPhase missed = Assert.IsType<ApproachNavigationPhase>(ac.Phases?.CurrentPhase);
+        Assert.True(missed.IsMissedApproach);
+        Assert.InRange(ac.Altitude, 2950, 3050);
+        Assert.True(Dispatch(ac, new ClimbMaintainCommand(5000)).Success);
+
+        for (int t = 1; (t <= 300) && (ac.Altitude < 4990); t++)
+        {
+            ac = Tick(engine, ac);
+            Assert.True(
+                (t < 30) || (ac.Altitude > 3050),
+                $"t={t} after CM 050: alt={ac.Altitude:F0} target={ac.Targets.TargetAltitude} "
+                    + $"assigned={ac.Targets.AssignedAltitude} on {ac.Phases?.CurrentPhase?.GetType().Name}"
+            );
+        }
+
+        Assert.True(ac.Altitude >= 4990, $"never reached 5000: alt={ac.Altitude:F0} target={ac.Targets.TargetAltitude}");
+        Assert.Equal(5000, ac.Targets.AssignedAltitude);
+    }
+
     // ─── Held until established, then released ───
 
     private static bool IsHeld(AircraftState ac) => ac.Phases?.ActiveApproach is { AltitudeHeldUntilEstablished: true };

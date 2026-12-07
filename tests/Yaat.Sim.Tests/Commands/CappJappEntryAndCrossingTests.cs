@@ -2,12 +2,16 @@ using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Tests.Simulation;
 
 namespace Yaat.Sim.Tests.Commands;
 
@@ -503,6 +507,135 @@ public class CappJappEntryAndCrossingTests
 
         Assert.False(result.Success, "a straight-in from the SNS side, about 156 degrees off the inbound course, was accepted");
         Assert.Contains("Unable straight-in", result.Message);
+    }
+
+    /// <summary>
+    /// YAAT-3138: CAPP DCT to the FAF (STORI, not an IAF on I29RY) enters at STORI with no transition behind it and no
+    /// hold-in-lieu, and joins the final.
+    /// </summary>
+    [Fact]
+    public void CappDirectToTheFaf_EntersAtTheFafAndJoinsTheFinal()
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(alongNm: 8, offsetNm: 2, magneticHeading: 270, altitudeFt: 2500);
+        CommandResult capp = h.Engine.SendCommand(FatFinalHarness.Callsign, "CAPP DCT STORI I29RY");
+        Assert.True(capp.Success, capp.Message);
+        PhaseList phases = h.Aircraft.Phases!;
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(phases.CurrentPhase);
+        Assert.Equal(["STORI"], [.. nav.Fixes.Select(f => f.Name)]);
+        Assert.DoesNotContain(phases.Phases, p => p is HoldingPatternPhase);
+        h.TickUntil(ac => ac.Phases?.CurrentPhase is FinalApproachPhase, 300);
+        Assert.IsType<FinalApproachPhase>(h.Aircraft.Phases?.CurrentPhase);
+        Assert.InRange(h.DistanceToThresholdNm(), 3.9, 4.9);
+    }
+
+    /// <summary>
+    /// YAAT-3138: CAPP DCT to the FAF (STORI, not an IAF on I29RY) from inside the final course's extension heading east: the
+    /// turn at STORI onto the final is over 90°, so the pilot asks for vectors and nothing changes.
+    /// </summary>
+    [Fact]
+    public void CappDirectToTheFaf_TurnOverNinetyDegrees_IsRefused()
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(alongNm: 1.5, offsetNm: 0, magneticHeading: 110, altitudeFt: 2500);
+        PhaseList? phasesBefore = h.Aircraft.Phases;
+        List<Phase> listBefore = [.. phasesBefore?.Phases ?? []];
+        ControlTargets targets = h.Aircraft.Targets;
+        (double?, double?, MagneticHeading?) targetsBefore = (targets.AssignedSpeed, targets.SpeedCeiling, targets.AssignedMagneticHeading);
+        List<string> routeBefore = [.. targets.NavigationRoute.Select(n => n.Name)];
+
+        CommandResult capp = h.Engine.SendCommand(FatFinalHarness.Callsign, "CAPP DCT STORI I29RY");
+
+        Assert.False(capp.Success, "a direct to STORI from west of it, about 180 degrees off the final, was accepted");
+        Assert.Equal("Unable, straight-in from present position, request vectors", capp.Message);
+        Assert.Equal(PilotResponder.BuildUnable(h.Aircraft, "straight-in from present position, request vectors"), capp.PilotUnable);
+        Assert.Same(phasesBefore, h.Aircraft.Phases);
+        Assert.Equal(listBefore, h.Aircraft.Phases?.Phases ?? []);
+        Assert.Null(h.Aircraft.Phases?.ActiveApproach);
+        Assert.Equal(targetsBefore, (targets.AssignedSpeed, targets.SpeedCeiling, targets.AssignedMagneticHeading));
+        Assert.Equal(routeBefore, [.. targets.NavigationRoute.Select(n => n.Name)]);
+    }
+
+    /// <summary>
+    /// The 90° boundary of the straight-in refusal: from abeam STORI, a little outside it (about 80° of turn onto the final
+    /// there) the direct is accepted, a little inside it (about 100°) refused.
+    /// </summary>
+    [Theory]
+    [InlineData(80.0, true)]
+    [InlineData(100.0, false)]
+    public void CappDirectToTheFaf_AtTheNinetyDegreeBoundary(double turnDeg, bool accepted)
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(alongNm: 8, offsetNm: 2, magneticHeading: 270, altitudeFt: 2500);
+        (double Lat, double Lon) storiFix = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("STORI"));
+        var stori = new LatLon(storiFix.Lat, storiFix.Lon);
+        double storiNm = GeoMath.DistanceNm(LandingThreshold.Resolve(h.Runway, h.Layout), stori);
+        const double offsetNm = 3.0;
+        double alongNm = storiNm + (offsetNm / Math.Tan(turnDeg * Math.PI / 180.0));
+        h.Reposition(alongNm, offsetNm, magneticHeading: 200, altitudeFt: 2500);
+        double turn = GeoMath.AbsBearingDifference(GeoMath.BearingTo(h.Aircraft.Position, stori), h.Runway.TrueHeading.Degrees);
+        Assert.InRange(turn, turnDeg - 3.0, turnDeg + 3.0);
+
+        CommandResult capp = h.Engine.SendCommand(FatFinalHarness.Callsign, "CAPP DCT STORI I29RY");
+
+        Assert.Equal(accepted, capp.Success);
+    }
+
+    /// <summary>
+    /// KBFI ILS RWY 32L: LACKR is coded 'D' (IAF and final approach course fix), not 'F' (DUANE is the FAF), so a direct to it is
+    /// never refused as a straight-in from a FAF: accepted with the turn there onto the final far over 90°.
+    /// </summary>
+    [Fact]
+    public void CappDirectToAnIafCodedD_TurnOverNinetyDegrees_IsAccepted()
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(
+            new FinalPlacement
+            {
+                AirportId = "BFI",
+                RunwayId = "32L",
+                AlongNm = 12,
+                OffsetNm = 0,
+                AltitudeFt = 3000,
+            }
+        );
+        (double Lat, double Lon) lackrFix = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("LACKR"));
+        (double Lat, double Lon) duaneFix = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("DUANE"));
+        var lackr = new LatLon(lackrFix.Lat, lackrFix.Lon);
+        // One mile past LACKR along the final approach course toward DUANE: the turn at LACKR onto the final is about 180°.
+        var finalCourse = new TrueHeading(GeoMath.BearingTo(lackr, new LatLon(duaneFix.Lat, duaneFix.Lon)));
+        h.Aircraft.Position = GeoMath.ProjectPoint(lackr, finalCourse, 1.0);
+
+        CommandResult capp = h.Engine.SendCommand(FatFinalHarness.Callsign, "CAPP DCT LACKR I32L");
+
+        Assert.True(capp.Success, capp.Message);
+        Assert.NotNull(h.Aircraft.Phases?.ActiveApproach);
+    }
+
+    /// <summary>A forced clearance (CAPPF) direct to the FAF from where CAPP is refused is flown: it captures regardless of angle.</summary>
+    [Fact]
+    public void CappfDirectToTheFaf_TurnOverNinetyDegrees_IsAccepted()
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(alongNm: 1.5, offsetNm: 0, magneticHeading: 110, altitudeFt: 2500);
+
+        CommandResult capp = h.Engine.SendCommand(FatFinalHarness.Callsign, "CAPPF DCT STORI I29RY");
+
+        Assert.True(capp.Success, capp.Message);
+        Assert.NotNull(h.Aircraft.Phases?.ActiveApproach);
+    }
+
+    /// <summary>The straight-in refusal is for a FAF only: a direct to an IAF (FRA) from the same place is accepted.</summary>
+    [Fact]
+    public void CappDirectToAnIaf_FromWhereTheFafIsRefused_IsAccepted()
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(alongNm: 1.5, offsetNm: 0, magneticHeading: 110, altitudeFt: 2500);
+
+        CommandResult capp = h.Engine.SendCommand(FatFinalHarness.Callsign, "CAPP DCT FRA I29RY");
+
+        Assert.True(capp.Success, capp.Message);
+        Assert.NotNull(h.Aircraft.Phases?.ActiveApproach);
     }
 
     [Fact]

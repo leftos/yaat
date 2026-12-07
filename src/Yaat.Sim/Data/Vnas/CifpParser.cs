@@ -521,8 +521,10 @@ public static class CifpParser
 
         // Fix role from character at position 43 (0-indexed: 42)
         CifpFixRole fixRole = CifpFixRole.None;
+        char? fixRoleCode = null;
         if (line.Length > 42)
         {
+            fixRoleCode = line[42];
             fixRole = line[42] switch
             {
                 'A' or 'I' => CifpFixRole.IAF,
@@ -642,7 +644,8 @@ public static class CifpParser
             legDistanceNm,
             isFlyOver,
             ReadRecommendedNavaidRegion(line, recommendedNavaid),
-            ReadRecommendedNavaidSection(line, recommendedNavaid)
+            ReadRecommendedNavaidSection(line, recommendedNavaid),
+            fixRoleCode
         );
     }
 
@@ -706,7 +709,8 @@ public static class CifpParser
             raw.LegDistanceNm,
             raw.IsFlyOver,
             raw.RecommendedNavaidRegion,
-            raw.RecommendedNavaidSection
+            raw.RecommendedNavaidSection,
+            raw.FixRoleCode
         );
     }
 
@@ -867,7 +871,8 @@ public static class CifpParser
             FixLat: fixLat,
             FixLon: fixLon,
             RecommendedNavaidRegion: raw.RecommendedNavaidRegion,
-            RecommendedNavaidSection: raw.RecommendedNavaidSection
+            RecommendedNavaidSection: raw.RecommendedNavaidSection,
+            FixRoleCode: raw.FixRoleCode
         );
     }
 
@@ -912,7 +917,8 @@ public static class CifpParser
             FixLat: fixLat,
             FixLon: fixLon,
             RecommendedNavaidRegion: raw.RecommendedNavaidRegion,
-            RecommendedNavaidSection: raw.RecommendedNavaidSection
+            RecommendedNavaidSection: raw.RecommendedNavaidSection,
+            FixRoleCode: raw.FixRoleCode
         );
     }
 
@@ -1035,7 +1041,8 @@ public static class CifpParser
         double? LegDistanceNm,
         bool IsFlyOver,
         string? RecommendedNavaidRegion,
-        string? RecommendedNavaidSection
+        string? RecommendedNavaidSection,
+        char? FixRoleCode
     );
 
     private sealed record RawApproachLeg(
@@ -1059,7 +1066,8 @@ public static class CifpParser
         double? LegDistanceNm,
         bool IsFlyOver,
         string? RecommendedNavaidRegion,
-        string? RecommendedNavaidSection
+        string? RecommendedNavaidSection,
+        char? FixRoleCode
     );
 
     private static void ProcessApproachRecord(string line, Dictionary<string, FafCandidate> fafByApproach)
