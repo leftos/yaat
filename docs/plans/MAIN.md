@@ -218,11 +218,9 @@
 ## Bug reports and feature requests
 
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
-- [/] YAAT-3554 Scenario Editor aircraft tab: restore YAATEdit's layout, list across the top and edit fields across the page · release vNext
-- [/] YAAT-3562 Count a paused room with only strips or TDLS clients connected as idle, eligible for cleanup · release vNext
-- [ ] YAAT-3565 A refused pattern entry naming another runway still re-assigns the aircraft's runway · release vNext
-- [ ] YAAT-3566 Aircraft list Info column: show a departure's pattern intentions through every takeoff phase
-- [ ] YAAT-3567 Aircraft list Info column shows raw identifiers such as PatternExit instead of user-facing text
+- [/] YAAT-3566 Aircraft list Info column: show a departure's pattern intentions through every takeoff phase · release vNext
+- [ ] YAAT-3567 Aircraft list Info column shows raw identifiers such as PatternExit instead of user-facing text · release vNext
+- [ ] YAAT-3571 An aircraft spawned on the runway never gets Procedure.DepartureRunway
 
 ## Context-menu quick commands (#471)
 
@@ -1396,7 +1394,7 @@
 - [ ] YAAT-3444 A refused tower-driver sibling command is likely read back as accepted (readback ignores the unable advisory)
 - [ ] YAAT-3523 Voice a short pilot reason in solo unable replies, not the instructor's gate text
 - [ ] YAAT-3545 ADCT reads back 'when able direct' for an appended direct
-- [/] YAAT-3547 Read back 'maintain N' when a CM or DM assigns the present altitude · release vNext
+- [ ] YAAT-3569 CM/DM RSP and readback can pick different verbs for a later or conditional block
 
 ## Solo training: simulated controllers and call-ups
 
@@ -1612,9 +1610,8 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text · release vNext
 
-### 2 Refinements and rulings (23/36 done)
+### 2 Refinements and rulings (24/36 done)
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
-- [/] YAAT-105 Show the sim's Zulu clock on the Radar and Ground views, CRC-style · release vNext
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
 - [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
 - [ ] YAAT-371 Datablock flash phase follows process uptime (Environment.TickCount64): add a shared flash clock GuideCapture can pin
@@ -1686,6 +1683,7 @@
 - [ ] YAAT-3535 Reset the situation latch when the flight plan's destination changes
 - [ ] YAAT-3538 Refuse Apply in the generators editor after the room's scenario changes
 - [ ] YAAT-3539 Retire a scenario load whose result arrives before its first progress event
+- [ ] YAAT-3568 Replace GroundRenderer.Render's long positional parameter list with a request record
 
 ## Client-driver MCP and automation pipe
 
