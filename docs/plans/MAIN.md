@@ -22,44 +22,42 @@
 - [ ] YAAT-3084 N-number finder: include US territory ZIP centroids (PR, VI, GU, MP, AS)
 
 ### M4 Airport editor (24/25 done)
-- [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON (sub-issue of YAAT-1989)
+- [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
 
 ### No milestone
-- [ ] YAAT-1989 Bring YAATEdit (scenario and airport ground editor) into the YAAT codebase · release vNext
-  - [ ] YAAT-2674 YAATEdit M4.1b: Read and write split per-layer airport GeoJSON
-  - [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
-  - [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
-  - [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
-  - [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
-  - [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
-  - [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
-  - [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
-  - [ ] YAAT-2992 Apply Route: test the live number-box message and Load over a rejected box
-  - [ ] YAAT-2993 Merge window: test the background Apply checks through the real prompt, and decide an owner close mid-check
-  - [ ] YAAT-2994 Route composer: a lat/lon token on the equator or prime meridian loses its hemisphere letter on re-read
-  - [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule
-  - [ ] YAAT-3009 Merge window Apply: run the strip checks with the ARTCC config
-  - [ ] YAAT-3018 Scenario Editor generator checks: flag an initial distance of 0 or less, and weigh exit distance below the initial distance
-  - [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
-  - [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
-  - [ ] YAAT-3224 Scenario Editor: a click away from an open airport drop-down leaves focus on the airport box
-  - [ ] YAAT-3242 Airport Editor: show the fillet report's warnings to the author
-  - [ ] YAAT-3243 Pin that forced-only fillet cuts stay out of cross-junction scaling
-  - [ ] YAAT-3244 Taxi probe panel: show a searching state and a search failure
-  - [ ] YAAT-3245 Move HttpFileCache and PrecomputeStore onto StoreFiles' atomic write
-  - [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
-  - [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
-  - [ ] YAAT-3330 Scenario Editor merge window: notice and wording polish from the YAAT-3306 review
-    - [ ] YAAT-3331 Scenario Editor: a merge-only import leaves the earlier Import notices up
-    - [ ] YAAT-3332 Scenario Editor: a multi-file import that includes a merge says nothing about it in the status line
-    - [ ] YAAT-3333 Scenario merge window: the Initialization triggers order line names a trigger by its command only
-    - [ ] YAAT-3334 Scenario merge window: the Compare note says "the working copy keeps its own" when there was no working copy
-  - [ ] YAAT-3347 Scenario merge: decide where a theirs-only list item goes (after mine's, or beside its neighbour in theirs)
-  - [ ] YAAT-3373 Route composer: warn when a VFR waypoint lands in a route
+- [ ] YAAT-3373 Route composer: warn when a VFR waypoint lands in a route
+- [ ] YAAT-3347 Scenario merge: decide where a theirs-only list item goes (after mine's, or beside its neighbour in theirs)
+- [ ] YAAT-3330 Scenario Editor merge window: notice and wording polish from the YAAT-3306 review
+  - [ ] YAAT-3331 Scenario Editor: a merge-only import leaves the earlier Import notices up
+  - [ ] YAAT-3332 Scenario Editor: a multi-file import that includes a merge says nothing about it in the status line
+  - [ ] YAAT-3333 Scenario merge window: the Initialization triggers order line names a trigger by its command only
+  - [ ] YAAT-3334 Scenario merge window: the Compare note says "the working copy keeps its own" when there was no working copy
+- [ ] YAAT-3245 Move HttpFileCache and PrecomputeStore onto StoreFiles' atomic write
+- [ ] YAAT-3244 Taxi probe panel: show a searching state and a search failure
+- [ ] YAAT-3243 Pin that forced-only fillet cuts stay out of cross-junction scaling
+- [ ] YAAT-3242 Airport Editor: show the fillet report's warnings to the author
+- [ ] YAAT-3224 Scenario Editor: a click away from an open airport drop-down leaves focus on the airport box
+- [ ] YAAT-3083 Route composer: decide whether an FRD may anchor on a TACAN-only station
+- [ ] YAAT-3082 Aircraft tab: undoing a multi-aircraft Remove does not reselect the restored aircraft
+- [ ] YAAT-3018 Scenario Editor generator checks: flag an initial distance of 0 or less, and weigh exit distance below the initial distance
+- [ ] YAAT-3009 Merge window Apply: run the strip checks with the ARTCC config
+- [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule
+- [ ] YAAT-2994 Route composer: a lat/lon token on the equator or prime meridian loses its hemisphere letter on re-read
+- [ ] YAAT-2993 Merge window: test the background Apply checks through the real prompt, and decide an owner close mid-check
+- [ ] YAAT-2992 Apply Route: test the live number-box message and Load over a rejected box
+- [ ] YAAT-2989 Scenario browser: the notices heading calls an import's informational notes problems
+- [ ] YAAT-2988 Spawn planner: a control point dragged to the graph's edge shows a long decimal in its time box
+- [ ] YAAT-2984 Scenario merge: let the picker load end when its UI post never runs
+- [ ] YAAT-2966 Route composer: let the author select and delete a saved point that no longer resolves
+- [ ] YAAT-2964 Pass the navdata database into RouteStamp.Apply instead of reading the singleton
+- [ ] YAAT-2949 Airport Editor: the drawing ghost line lags a wheel zoom until the pointer moves
+- [ ] YAAT-2935 Use the Sim's minimum line vertex count in the Airport Editor's delete rule
 - [ ] YAAT-2961 Scenario Editor: a resync overwrites the Export all result after the close question
 - [ ] YAAT-3279 Keep a Test in Room session's carried scenario sidecar across a server restore and a recording load
 - [ ] YAAT-3294 Scenario Editor: take a finished working copy's sidecar into a YAAT source checkout to request a PR
+- [ ] YAAT-3234 Show Saving… while a Scenario Editor save waits out another copy's save
 - [ ] YAAT-3351 Scenario Editor: a zip Keep-id import over a kept session asks two questions for one import
+- [ ] YAAT-3235 Check terminal-only RNAV waypoints in the non-RNAV join filter
 - [ ] YAAT-3352 Scenario search-and-replace, its Revert and ARTCC procedure fixup write working copies without a stamp check
 - [ ] YAAT-3353 Scenario browser Duplicate pairs a copy and sidecar from different saves and ignores unsaved edits
 - [ ] YAAT-3355 Scenario import Compare with no working copy overwrites a copy created meanwhile, unmarked and unannounced
@@ -1219,7 +1217,7 @@
 
 ## Traffic pattern and airborne FOLLOW
 
-### 1 Defects (17/50 done)
+### 1 Defects (18/50 done)
 - [ ] YAAT-254 Visual follower behind a heavier lead lands beyond its touchdown point
 - [ ] YAAT-257 A follower whose lead has landed joins final instead of re-entering the pattern
 - [ ] YAAT-1334 Check N342T's 28L touch-and-go touchdown point near the pavement end (#1357 bundle)
@@ -1227,7 +1225,6 @@
 - [ ] YAAT-1085 Climb a pattern go-around with a heading to pattern altitude on an instrument approach
 - [ ] YAAT-233 FOLLOW: base-turn hold releases then breaks off; 28L pattern altitude 609 ft
 - [ ] YAAT-1047 Check where a 45-degree downwind entry joins the downwind (abeam the midpoint per AIM 4-3-3)
-- [ ] YAAT-518 TG with a runway touches down on the pattern runway instead · release vNext
 - [ ] YAAT-955 Clear the assigned heading at every other off-vector site (pattern, follow, go-around, departures)
 - [ ] YAAT-969 Refuse FOLLOW of traffic other than the one reported in sight
 - [ ] YAAT-1055 Stop a re-created pattern leg re-voicing its turn report after a 360 or a rebuild
@@ -1270,13 +1267,14 @@
 - [ ] YAAT-2781 Keep a VFR follower at or above its leader's path while descending to the pattern
 - [ ] YAAT-3126 Should a base entry after a vector end closed traffic, as EF now does?
 
-### 3 Hygiene and tests (6/12 done)
+### 3 Hygiene and tests (6/13 done)
 - [ ] YAAT-260 Two follow comments cite the wrong AIM paragraph for no cutting in on final
 - [ ] YAAT-1639 Move pattern tests off TestRunwayFactory onto real navdata runways
 - [ ] YAAT-1646 Add the whats-new-pattern-compression GuideCapture scene for the release showcase
 - [ ] YAAT-1806 Split TryChangePatternDirection under the hard limits; reuse TryResolvePatternRunway and DirectionWord
 - [ ] YAAT-2037 Split TryClearedToLand under the hard limits
 - [ ] YAAT-2256 Check TrafficDirection clears after a pattern-exit departure leaves the pattern
+- [ ] YAAT-3606 Fix the 7110.65 citation on RunwayMismatchRefusal (3-10-5 does not forbid a runway change)
 
 ### No milestone
 - [ ] YAAT-1517 Drop a queued teardrop behind an active field crossing once an altitude is assigned
@@ -2085,4 +2083,4 @@
 - [taxi-append.md](taxi-append.md) — Taxi append
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope (feat/yaat-scope)
-- [yaatedit/README.md](yaatedit/README.md) — YAAT-1989, YAAT-3086, YAATEdit in YAAT
+- [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
