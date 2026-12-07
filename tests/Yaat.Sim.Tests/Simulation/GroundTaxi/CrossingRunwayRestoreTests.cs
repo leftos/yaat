@@ -13,8 +13,9 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
 /// <summary>
 /// A runway crossing restored from a snapshot taken part-way along its slice goes on along the same slice segment as the
-/// run that was never interrupted, including when the snapshot is itself taken from a restored crossing that has not yet
-/// ticked. Every snapshot goes through the recording JSON before it is restored.
+/// run that was never interrupted, including when the snapshot is itself taken from a restored crossing. Every engine
+/// snapshot goes through the recording JSON before it is restored. A crossing restored outside the engine (a dry-run clone,
+/// a recorded spawn) reaches its snapshot unbuilt, and that is pinned through a direct phase round trip.
 ///
 /// <para>The geometry is <see cref="OakCrossThenContinueTests"/>': a C560 on KOAK taxiway B, cleared <c>TAXI B W 30</c>,
 /// holds short of 28R and is cleared <c>CROSS</c>.</para>
@@ -51,10 +52,11 @@ public class CrossingRunwayRestoreTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A restored crossing snapshotted again before its first tick — before it has rebuilt its slice or navigator — still
-    /// carries the slice segment it was on and the pose that segment was set up at, so a second restore goes on along the
-    /// same segment as the original rather than starting the slice again from segment 0. The second restore takes the
-    /// anchored set-up path (<c>CrossingRunwayPhase.SetupRestoredSegment</c>) from the <c>SegmentSetup*</c> fields.
+    /// A crossing phase restored with no engine — as a dry-run clone's or a recorded spawn's is — has built no slice, and
+    /// carries the slice segment it was on and the pose that segment was set up at straight through a direct phase round
+    /// trip (<see cref="CrossingRunwayPhase.FromSnapshot"/> → <see cref="Phase.ToSnapshot"/>): a later restore takes the
+    /// anchored set-up path (<c>CrossingRunwayPhase.SetupRestoredSegment</c>) from the <c>SegmentSetup*</c> fields. The
+    /// engine builds a restored crossing's slice at the restore, so this phase is the one its first-tick build is left for.
     /// </summary>
     [Fact]
     public void SnapshotBeforeFirstTick_RestoresAtTheSameSegment()
@@ -66,10 +68,9 @@ public class CrossingRunwayRestoreTests(ITestOutputHelper output)
         }
 
         CrossingRunwayPhaseDto original = CrossingDto(engine);
-        SimulationEngine firstRestore = Assert.IsType<SimulationEngine>(NewEngine(groundData));
-        firstRestore.RestoreFromSnapshot(RoundTrip(engine.CaptureSnapshot()));
-
-        CrossingRunwayPhaseDto untickedResnapshot = CrossingDto(firstRestore);
+        CrossingRunwayPhaseDto untickedResnapshot = Assert.IsType<CrossingRunwayPhaseDto>(
+            CrossingRunwayPhase.FromSnapshot(original, groundData.GetLayout(AirportId)).ToSnapshot()
+        );
         output.WriteLine(
             $"original seg={original.CrossingRouteSegmentIndex} setup=({original.SegmentSetupLat},{original.SegmentSetupLon},"
                 + $"{original.SegmentSetupHeadingDeg}); re-snapshot seg={untickedResnapshot.CrossingRouteSegmentIndex} "
@@ -87,6 +88,8 @@ public class CrossingRunwayRestoreTests(ITestOutputHelper output)
         Assert.Equal(original.TailFullSegmentCount, untickedResnapshot.TailFullSegmentCount);
         Assert.Equal(original.TailCutFt, untickedResnapshot.TailCutFt);
 
+        SimulationEngine firstRestore = Assert.IsType<SimulationEngine>(NewEngine(groundData));
+        firstRestore.RestoreFromSnapshot(RoundTrip(engine.CaptureSnapshot()));
         SimulationEngine secondRestore = Assert.IsType<SimulationEngine>(NewEngine(groundData));
         secondRestore.RestoreFromSnapshot(RoundTrip(firstRestore.CaptureSnapshot()));
 

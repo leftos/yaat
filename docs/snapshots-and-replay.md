@@ -296,6 +296,8 @@ If you see `[JsonIgnore]` on a field, also check that there's a separate carrier
 
 `FollowingPhase` is the exception: its follow route and clearing route round-trip whole as `TaxiRouteDto`s, cursor included, and `FollowingPhase.FromSnapshot` rebuilds them over the layout `PhaseList` passes it.
 
+State the ground-conflict pass reads is rebuilt at the restore, not on the phase's first tick: `GroundConflictDetector` runs at the top of `SimulationWorld.Tick`, before `PreTick` and the phase ticks, so the first pass after a rewind, session restore or replay seek would read a crossing's stale entry segment. `SimulationEngine.RestoreFromSnapshot` therefore calls `CrossingRunwayPhase.BuildRestoredSlice` for every restored Active crossing (`BuildRestoredCrossingSlices`), which builds the slice (`PathAhead`, `TailClearRemainingFt`) as the first tick would.
+
 `RunwayExitPhase` is the sharp case: its segment 0 is a virtual approach leg [aircraft position → branch node] down the runway centerline, so rebuilding from segment 0 for an aircraft that has already turned off hands `GroundNavigator` a leg pointing *backward*, and the ~180° entry-alignment slow-turn taxis the reconstruction back onto the runway it just vacated (issue #309).
 
 `ExitWaypointIndex` round-trips for exactly this reason, `ResumeSegmentIndexAfterRestore` floors it at the first real segment whenever the aircraft is already past the branch (a snapshot can land on the tick before the navigator advances), and past the branch segment 0 is re-anchored on the centerline *behind* it so its arrival bearing is still the runway heading. See [landing-and-runway-exit.md](landing-and-runway-exit.md).

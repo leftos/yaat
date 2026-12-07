@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -970,14 +971,11 @@ public class FollowGroundCrossOnRouteTests(ITestOutputHelper output) : FollowGro
     /// <summary>
     /// A guard: a <see cref="LongFollowerType"/> taxiing along F with 1R pre-cleared, held at 1L's bar, its follow armed there and
     /// cleared across 1L: its crossing of 1L slices the taxi route, whose hold short of 1R is cleared. Snapshotted with the crossing
-    /// under way and restored into a second world, both are given a HOLD in the same second, before the restored crossing has ticked,
-    /// and a RES in the same second after it: the restored crossing plans the stop the live one plans, its nose short of 1R's near
-    /// bar, and goes on as the live run. Not red first: before a HOLD on a restored crossing not yet built built it as its first tick
-    /// would, none of three stagings diverged (this one, and the F1 route and the F route with <c>FOLLOWG; CROSS 1L 1R</c>, which
-    /// leaves the taxi route's 1R hold short uncleared): 0.000 ft apart every second, the restored nose resting 3.03 ft (2.68 ft on F1)
-    /// short of 1R's near bar. Right after both HOLDs the restored crossing has built its slice and plans the live one's tail decision
-    /// and held-short bar: measured red with that build removed from <see cref="CrossingRunwayPhase.EndAtRest"/>, the restored
-    /// crossing had no crossing route and no held-short bar where the live one planned 1R's near bar #889.
+    /// under way and restored into a second world, both are given a HOLD in the same second, before either has ticked again, and a
+    /// RES in the same second after it: the restored crossing plans the stop the live one plans, its nose short of 1R's near bar,
+    /// and goes on as the live run. The engine builds a restored crossing's slice at the restore, so this HOLD re-plans a built
+    /// slice; a HOLD on a crossing restored outside the engine, whose slice <see cref="CrossingRunwayPhase.EndAtRest"/> builds
+    /// itself, is <see cref="HoldRightAfterAPhaseRestore_PlansTheSameStopAsTheLiveRun"/>.
     /// </summary>
     [Fact]
     public void HoldRightAfterARestore_PlansTheSameStopAsTheLiveRun()
@@ -1001,6 +999,66 @@ public class FollowGroundCrossOnRouteTests(ITestOutputHelper output) : FollowGro
         ResBothAndTickToRest((ground, follower), (restoredGround, restored), 1);
         AssertNoseShortOfOneRight(restoredGround, restored, AircraftLength.ResolveFt(LongFollowerType));
     }
+
+    /// <summary>
+    /// The phase-level half of <see cref="HoldRightAfterARestore_PlansTheSameStopAsTheLiveRun"/>: a crossing restored with no
+    /// engine, as a dry-run clone's or a recorded spawn's is, has built no slice, and a HOLD before its first tick builds it in
+    /// <see cref="CrossingRunwayPhase.EndAtRest"/> and re-plans it from the restored navigator. The stop it plans is the live
+    /// crossing's: the same tail decision and held-short bar.
+    /// </summary>
+    [Fact]
+    public void HoldRightAfterAPhaseRestore_PlansTheSameStopAsTheLiveRun()
+    {
+        if (StageBehind($"{LeaderDownF} CROSS 1R", "1L", LeaderAcrossF, Type, LongFollowerType) is not { } staged)
+        {
+            return;
+        }
+
+        (SfoGround ground, AircraftState follower, AircraftState leader) = staged;
+        AssertSent(ground, Follower, $"FOLLOWG {Leader}");
+        AssertSent(ground, Follower, "CROSS 1L");
+        TickUntilTheCrossingIsUnderWay(ground, follower, leader);
+
+        // The snapshot a restore takes: the crossing under way, its slice built, no HOLD yet.
+        PhaseListDto unticked = Assert.IsType<PhaseList>(follower.Phases).ToSnapshot();
+
+        AssertSent(ground, Follower, "HOLD");
+        CrossingRunwayPhaseDto livePlan = Assert.IsType<CrossingRunwayPhaseDto>(
+            Assert.IsType<CrossingRunwayPhase>(follower.Phases?.CurrentPhase).ToSnapshot()
+        );
+
+        var restoredPhases = PhaseList.FromSnapshot(unticked, ground.Layout);
+        CrossingRunwayPhase restoredCrossing = Assert.IsType<CrossingRunwayPhase>(restoredPhases.CurrentPhase);
+        Assert.Null(restoredCrossing.CrossingRoute);
+        restoredCrossing.EndAtRest(GroundContext(ground, follower));
+
+        CrossingRunwayPhaseDto restoredPlan = Assert.IsType<CrossingRunwayPhaseDto>(restoredCrossing.ToSnapshot());
+        Output.WriteLine(
+            $"after HOLD: live tail suppressed={livePlan.TailClearanceSuppressed} segments={livePlan.TailFullSegmentCount} "
+                + $"cut={livePlan.TailCutFt:F2} bar=#{livePlan.HeldShortBarNodeId}; restored tail suppressed="
+                + $"{restoredPlan.TailClearanceSuppressed} segments={restoredPlan.TailFullSegmentCount} "
+                + $"cut={restoredPlan.TailCutFt:F2} bar=#{restoredPlan.HeldShortBarNodeId}"
+        );
+        Assert.NotNull(restoredCrossing.CrossingRoute);
+        Assert.Equal(livePlan.TailClearanceSuppressed, restoredPlan.TailClearanceSuppressed);
+        Assert.Equal(livePlan.TailFullSegmentCount, restoredPlan.TailFullSegmentCount);
+        Assert.Equal(livePlan.TailCutFt, restoredPlan.TailCutFt);
+        Assert.Equal(livePlan.HeldShortBarNodeId, restoredPlan.HeldShortBarNodeId);
+        Assert.Equal(livePlan.EndsAtRest, restoredPlan.EndsAtRest);
+    }
+
+    /// <summary>The context a phase restored outside the engine is driven with, built as the engine's own ground context is.</summary>
+    private static PhaseContext GroundContext(SfoGround ground, AircraftState aircraft) =>
+        new()
+        {
+            Aircraft = aircraft,
+            Targets = aircraft.Targets,
+            Category = AircraftCategorization.Categorize(aircraft.AircraftType),
+            DeltaSeconds = 0.0,
+            GroundLayout = ground.Layout,
+            ActiveRunways = ActiveRunways.Empty,
+            Logger = NullLogger.Instance,
+        };
 
     /// <summary>
     /// The held-short bar a crossing that ends at rest plans with its tail decision is restored as snapshotted, not derived again from

@@ -44,8 +44,9 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     // Null for the ordinary crossing, which slices the aircraft's own route.
     private TaxiRoute? _ownPath;
 
-    // Built lazily in OnStart (or first OnTick after snapshot restore) by
-    // slicing the source route (the own path, else AssignedTaxiRoute) between approach and target.
+    // Built in OnStart, or at the restore for a crossing SimulationEngine.RestoreFromSnapshot hands back, by slicing the source
+    // route (the own path, else AssignedTaxiRoute) between approach and target. A crossing restored outside the engine (a
+    // dry-run clone, a recorded spawn) builds it on its first tick instead.
     private TaxiRoute? _crossingRoute;
     private GroundNavigator? _navigator;
     private bool _initialized;
@@ -188,6 +189,12 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
         }
     }
 
+    /// <summary>
+    /// Builds a restored crossing's slice now, as its first tick would (<see cref="TryBuildCrossingRoute"/>); a built one is
+    /// left alone.
+    /// </summary>
+    internal void BuildRestoredSlice(PhaseContext ctx) => TryBuildCrossingRoute(ctx, replan: false);
+
     public override bool OnTick(PhaseContext ctx)
     {
         if (!_initialized)
@@ -307,12 +314,12 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
     /// An aircraft that has come to rest mid-crossing with part of it still inside the far holding-position marking, not for a
     /// controller's HOLD, says once per crossing, <see cref="NotClearCallDelaySeconds"/> after coming to rest, that it is holding
     /// position not clear of the runway with traffic ahead (<see cref="PilotResponder.BuildHoldingPositionNotClearTrafficAhead"/>,
-    /// the end a pilot names it by, <see cref="RunwayCrossingEnd.Spoken"/>: the active end, else the nearest; AIM 2-3-5.a, 4-3-18.b): a transmission to
-    /// the position the pilot is tuned to in solo training (<see cref="PilotResponder.RouteByTunedPosition"/>), else the RPO's
-    /// pilot speech or warning. With the call, the controller is warned in every room that the aircraft has stopped on the
-    /// runway behind traffic and blocks it ("{callsign} stopped on RWY {runway} behind traffic, blocking the runway"): a crossing
-    /// cleared with the far side blocked goes ahead and stops behind the traffic, on the runway when the room runs out. Moving
-    /// again, or a HOLD, restarts the wait; a GIVEWAY does not, since it does not stop the aircraft on the runway.
+    /// the end a pilot names it by, <see cref="RunwayCrossingEnd.Spoken"/>: the active end, else the nearest; AIM 2-3-5.a, 4-3-18.b):
+    /// a transmission to the position the pilot is tuned to in solo training (<see cref="PilotResponder.RouteByTunedPosition"/>),
+    /// else the RPO's pilot speech or warning. With the call, the controller is warned in every room that the aircraft has stopped
+    /// on the runway behind traffic and blocks it ("{callsign} stopped on RWY {runway} behind traffic, blocking the runway"): a
+    /// crossing cleared with the far side blocked goes ahead and stops behind the traffic, on the runway when the room runs out.
+    /// Moving again, or a HOLD, restarts the wait; a GIVEWAY does not, since it does not stop the aircraft on the runway.
     /// </summary>
     private void TickNotClearCall(PhaseContext ctx)
     {
@@ -687,8 +694,8 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
 
     /// <summary>
     /// The runway end a HOLD on this crossing is read back as holding on — the end a pilot names it by
-    /// (<see cref="RunwayCrossingEnd.Spoken"/>: the active end, else the nearest) — when the HOLD stops some part of the aircraft past the near holding-position
-    /// marking (<see cref="HoldStopsOnRunway"/>). Null otherwise, or when the crossing names no runway.
+    /// (<see cref="RunwayCrossingEnd.Spoken"/>: the active end, else the nearest) — when the HOLD stops some part of the aircraft
+    /// past the near holding-position marking (<see cref="HoldStopsOnRunway"/>). Null otherwise, or when the crossing names no runway.
     /// </summary>
     public string? HeldOnRunwayEnd(AircraftState aircraft, ActiveRunways activeRunways)
     {
@@ -2160,8 +2167,9 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             Initialized = _initialized,
             TimeSinceLastLog = _timeSinceLastLog,
             Navigator = _navigator?.ToSnapshot() ?? _restoredNavigator,
-            // A restored crossing not yet ticked has built no slice: it still holds the segment and set-up pose it was
-            // restored with, which a snapshot taken now must carry on.
+            // A crossing restored outside the engine (a dry-run clone, a recorded spawn) has built no slice: it still holds the
+            // segment and set-up pose it was restored with, which a snapshot taken now must carry on. The engine builds a
+            // restored crossing's slice at the restore, so a capture there has the built slice to take them from.
             CrossingRouteSegmentIndex = _crossingRoute?.CurrentSegmentIndex ?? _restoredSegmentIndex ?? 0,
             SegmentSetupLat = (_segmentSetupPose ?? _restoredSetupPose)?.Position.Lat,
             SegmentSetupLon = (_segmentSetupPose ?? _restoredSetupPose)?.Position.Lon,
@@ -2202,12 +2210,14 @@ public sealed class CrossingRunwayPhase(int approachNodeId, int targetNodeId, st
             ElapsedSeconds = dto.ElapsedSeconds,
         };
         phase.RestoreRequirements(dto.Requirements);
-        // Leave _initialized=false so the first OnTick rebuilds the route slice from the restored source route (own path,
-        // else AssignedTaxiRoute): BuildSlice derives the slice and its route index from that route, the layout and the
-        // aircraft's length, and its tail clearance and held-short bar from the stored tail decision (decided afresh when the snapshot has
-        // none). The slice segment the crossing was on is then set up again on the restored navigator from the pose the
-        // original set it up at: the navigator resumes the primitive its snapshot carries, and a snapshot without one
-        // (written before the navigator carried it) rebuilds the same primitive from that pose.
+        // Leave _initialized=false so the slice is built from the restored source route (own path, else AssignedTaxiRoute):
+        // SimulationEngine.RestoreFromSnapshot builds it at the restore, and only a crossing restored outside the engine (a
+        // dry-run clone, a recorded spawn) builds it later, on its first tick or in EndAtRest. BuildSlice derives the slice
+        // and its route index from that route, the layout and the aircraft's length, and its tail clearance and held-short
+        // bar from the stored tail decision (decided afresh when the snapshot has none). The slice segment the crossing was on
+        // is then set up again on the restored navigator from the pose the original set it up at: the navigator resumes the
+        // primitive its snapshot carries, and a snapshot without one (written before the navigator carried it) rebuilds the
+        // same primitive from that pose.
         _ = dto.Initialized;
         return phase;
     }

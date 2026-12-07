@@ -6,6 +6,7 @@ using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation.Coast;
@@ -468,6 +469,23 @@ public sealed partial class SimulationEngine
         if (Scenario is not null)
         {
             _replay.ReseekAfterRestore((int)Scenario.ElapsedSeconds);
+        }
+
+        BuildRestoredCrossingSlices();
+    }
+
+    /// <summary>
+    /// Builds each restored runway crossing's slice at the restore: GroundConflictDetector reads it at the top of every physics
+    /// sub-tick, before any phase ticks, so a slice left to the first tick resolves the first pass against the stale entry segment.
+    /// </summary>
+    private void BuildRestoredCrossingSlices()
+    {
+        foreach (AircraftState aircraft in World.GetSnapshot())
+        {
+            if (aircraft.Phases?.CurrentPhase is CrossingRunwayPhase { Status: PhaseStatus.Active } crossing)
+            {
+                crossing.BuildRestoredSlice(BuildPhaseContext(aircraft, 0.0));
+            }
         }
     }
 

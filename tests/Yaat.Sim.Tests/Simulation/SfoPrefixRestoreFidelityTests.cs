@@ -1,5 +1,7 @@
+using System.Globalization;
 using Xunit;
-using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Oracle;
 
@@ -13,7 +15,7 @@ namespace Yaat.Sim.Tests.Simulation;
 /// <para>
 /// The comparison is behavioural — each run's callsigns, and each aircraft's position, heading, ground speed, indicated
 /// airspeed, altitude and phase chain — rather than a tree comparison of the two snapshots. Four families of leaf can never
-/// match between any two runs, none of them behaviour: strip ids are Guid-minted per print, a restored phase's
+/// match between any two runs, none of them behaviour: strip ids are Guid-minted per print, a restored taxiing phase's
 /// initialization and a line-up's planned manoeuvre are deliberately deferred to its first tick, and a restored aircraft's
 /// layout id is the resolved layout's own (its case differs from the recorded one). <see cref="SnapshotTreeDiff"/> is still
 /// what a failure prints, filtered of those families, so the diagnostic shows the state that does matter.
@@ -34,13 +36,7 @@ public class SfoPrefixRestoreFidelityTests(ITestOutputHelper output, SfoGiveWayP
             return;
         }
 
-        var groundData = RecordingGroundData.VersionPinned(SfoGiveWayPrefixFixture.BundlePath, SfoGiveWayPrefixFixture.LayoutWhy);
-        var fresh = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        fresh.Replay(sfo.Recording, SfoGiveWayPrefixFixture.BeforeTaxiClearance);
-        for (int t = SfoGiveWayPrefixFixture.BeforeTaxiClearance; t < SfoGiveWayPrefixFixture.FirstBandSecond; t++)
-        {
-            fresh.TickOneSecond();
-        }
+        SimulationEngine fresh = sfo.NewFreshEngine();
 
         SimulationEngine restored = Assert.IsType<SimulationEngine>(sfo.NewEngine());
 
@@ -54,6 +50,69 @@ public class SfoPrefixRestoreFidelityTests(ITestOutputHelper output, SfoGiveWayP
         for (int t = SfoGiveWayPrefixFixture.FirstBandSecond + 1; t <= SfoCompareThroughSecond; t++)
         {
             TickAndCompare(fresh, restored, t);
+        }
+    }
+
+    /// <summary>
+    /// The first second after the restore alone, with no commands in between: every aircraft's speed, its targets and its ground
+    /// speed limits, and its pose, against the fresh replay's at the same second. A crossing's slice the restore had not yet built
+    /// leaves the ground conflict detector's first pass reading the aircraft's stale entry segment, which no later second undoes.
+    /// </summary>
+    [Fact]
+    public void RestoredInTheCrossingBand_FirstTickMatchesAFreshReplay()
+    {
+        TestVnasData.EnsureInitialized();
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        if (!sfo.Available)
+        {
+            return;
+        }
+
+        SimulationEngine fresh = sfo.NewFreshEngine();
+
+        SimulationEngine restored = Assert.IsType<SimulationEngine>(sfo.NewEngine());
+        Assert.Contains(restored.World.GetSnapshot(), a => a.Phases?.CurrentPhase is CrossingRunwayPhase { Status: PhaseStatus.Active });
+
+        fresh.TickOneSecond();
+        restored.TickOneSecond();
+
+        var restoredByCallsign = restored.World.GetSnapshot().ToDictionary(a => a.Callsign, StringComparer.Ordinal);
+        List<string> mismatches = [];
+        foreach (AircraftState aircraft in fresh.World.GetSnapshot().OrderBy(a => a.Callsign, StringComparer.Ordinal))
+        {
+            if (!restoredByCallsign.TryGetValue(aircraft.Callsign, out AircraftState? other))
+            {
+                mismatches.Add($"{aircraft.Callsign}: missing from the restore");
+                continue;
+            }
+
+            Check(mismatches, aircraft.Callsign, "GroundSpeed", aircraft.GroundSpeed, other.GroundSpeed);
+            Check(mismatches, aircraft.Callsign, "Targets.TargetSpeed", aircraft.Targets.TargetSpeed, other.Targets.TargetSpeed);
+            Check(mismatches, aircraft.Callsign, "Ground.SpeedLimit", aircraft.Ground.SpeedLimit, other.Ground.SpeedLimit);
+            Check(
+                mismatches,
+                aircraft.Callsign,
+                "Ground.BrakedByDetectorLastPass",
+                aircraft.Ground.BrakedByDetectorLastPass,
+                other.Ground.BrakedByDetectorLastPass
+            );
+            Check(mismatches, aircraft.Callsign, "Latitude", aircraft.Position.Lat, other.Position.Lat);
+            Check(mismatches, aircraft.Callsign, "Longitude", aircraft.Position.Lon, other.Position.Lon);
+            Check(mismatches, aircraft.Callsign, "TrueHeading", aircraft.TrueHeading.Degrees, other.TrueHeading.Degrees);
+        }
+
+        Assert.True(
+            mismatches.Count == 0,
+            $"t={SfoGiveWayPrefixFixture.FirstBandSecond + 1}: the restore's first tick differs from the fresh replay's:\n"
+                + string.Join("\n", mismatches)
+        );
+    }
+
+    private static void Check<T>(List<string> mismatches, string callsign, string field, T freshValue, T restoredValue)
+    {
+        if (!EqualityComparer<T>.Default.Equals(freshValue, restoredValue))
+        {
+            mismatches.Add(string.Create(CultureInfo.InvariantCulture, $"{callsign}.{field}: fresh={freshValue} restore={restoredValue}"));
         }
     }
 
@@ -137,9 +196,10 @@ public class SfoPrefixRestoreFidelityTests(ITestOutputHelper output, SfoGiveWayP
     /// <summary>
     /// The leaf families that cannot match between any two runs of a recording, none of them behaviour: a strip's id is
     /// minted from <c>Guid.NewGuid()</c> at print time (and the bay racks and printer queues hold those ids), a restored
-    /// phase is left uninitialised so its first tick rebuilds its route slice or re-plans its line-up, and a restored
-    /// aircraft carries the resolved layout's own <c>AirportId</c> rather than the recorded spelling. Only the diagnostic
-    /// is shaped by this: the behavioural comparison above is what decides whether the pin passes.
+    /// taxiing phase is left uninitialised so its first tick rebuilds its route slice, a line-up re-plans its manoeuvre on
+    /// that tick, and a restored aircraft carries the resolved layout's own <c>AirportId</c> rather than the recorded
+    /// spelling. Only the diagnostic is shaped by this: the behavioural comparison above is what decides whether the pin
+    /// passes.
     /// </summary>
     private static bool IsKnownBenign(string path)
     {

@@ -213,7 +213,7 @@ A probe compiles into a test project without touching tracked files via `-p:Cust
 
 The tests' analyzer config does not reach a probe `.cs` under `.tmp/`, so it carries `#pragma warning disable` with a reason for each rule it trips.
 
-The same targets file can swap a source file for a variant with `<Compile Remove>` / `<Compile Include>`, building the variant without touching tracked files.
+The same targets file can swap a source file for a variant with `<Compile Remove>` / `<Compile Include>`, building the variant without touching tracked files. That reproduces another branch's uncommitted change: `Remove` the source file and `Include` a `.tmp/` copy of it, under `Condition="'$(MSBuildProjectName)' == 'Yaat.Sim'"` when the file is a `Yaat.Sim` source, and the run still routes through the gate.
 
 The property applies to every project in the build, so the probe's item group carries `Condition="'$(MSBuildProjectName)' == 'Your.Test.Project'"`; without it a referenced library compiles the probe too.
 

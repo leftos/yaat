@@ -44,13 +44,7 @@ public sealed class SfoGiveWayPrefixFixture
         using (archive)
         {
             Recording = archive.ToBaseSessionRecording();
-            var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
-            engine.Replay(Recording, BeforeTaxiClearance);
-            for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
-            {
-                engine.TickOneSecond();
-            }
-
+            SimulationEngine engine = NewFreshEngine();
             SnapshotJson = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         }
     }
@@ -67,6 +61,24 @@ public sealed class SfoGiveWayPrefixFixture
     /// <summary>Whether the fixture has a band state to restore.</summary>
     [MemberNotNullWhen(true, nameof(Recording), nameof(SnapshotJson))]
     public bool Available => (Recording is not null) && (SnapshotJson is not null);
+
+    /// <summary>
+    /// A fresh engine replayed to the band: the recording loaded at <see cref="BeforeTaxiClearance"/> and ticked on to
+    /// <see cref="FirstBandSecond"/>, the run a restore of <see cref="SnapshotJson"/> is compared against. The fixture's own
+    /// band state comes from it.
+    /// </summary>
+    public SimulationEngine NewFreshEngine()
+    {
+        SessionRecording recording = Recording ?? throw new InvalidOperationException($"{BundlePath} is not a readable recording archive.");
+        var engine = new SimulationEngine(_groundData, PushPlanStore.CreateShipped());
+        engine.Replay(recording, BeforeTaxiClearance);
+        for (int t = BeforeTaxiClearance; t < FirstBandSecond; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        return engine;
+    }
 
     /// <summary>
     /// An engine at <see cref="FirstBandSecond"/>: the scenario loaded by a replay to t=0, then the band snapshot restored
