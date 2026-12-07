@@ -79,7 +79,7 @@ public class ReRouteTaxiTests(ITestOutputHelper output)
         CompoundCommand compound = CommandParser.ParseCompound(command).Value!;
         CommandResult result = ground.Engine.SendCommand(Callsign, command);
         Assert.True(result.Success, $"{command}: {result.Message}");
-        double airtime = SimulationEngine.ControllerAirtimeSeconds(compound, result, aircraft, ActiveRunways.Empty);
+        double airtime = SimulationEngine.ControllerAirtimeSeconds(compound, result, aircraft, ActiveRunways.Empty, sessionNowUtc: null);
         output.WriteLine($"{command}: controller airtime {airtime} s");
         return airtime;
     }

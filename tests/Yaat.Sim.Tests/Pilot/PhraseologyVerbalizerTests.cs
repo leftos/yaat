@@ -15,6 +15,7 @@ public class PhraseologyVerbalizerTests
             ShortenCallsign = false,
             GroupContactFrequency = false,
             CurrentIndicatedAirspeed = null,
+            SessionNowUtc = null,
         };
 
     public PhraseologyVerbalizerTests()

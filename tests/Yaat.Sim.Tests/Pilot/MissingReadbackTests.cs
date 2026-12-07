@@ -1,7 +1,9 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
@@ -46,7 +48,24 @@ public class MissingReadbackTests
         "fly present heading, intercept the SJC 090 radial inbound",
         "fly present heading, intercept the San Jose VOR zero nine zero radial inbound"
     )]
+    [InlineData(
+        "DVXM M.78",
+        "descend via the SERFR4 arrival, except maintain Mach 0.78",
+        "descend via the surfer four arrival, except maintain mach point seven eight"
+    )]
+    [InlineData(
+        "DVIA FL190",
+        "descend via the SERFR4 arrival, except maintain FL190",
+        "descend via the surfer four arrival, except maintain flight level one nine zero"
+    )]
+    [InlineData(
+        "DVIA SPD 250 EPICK",
+        "descend via the SERFR4 arrival, except cross EPICK at 250 knots",
+        "descend via the surfer four arrival, except cross epic at two five zero knots"
+    )]
     [InlineData("JAWY V334", "fly present heading, join V334", "fly present heading, join victor three thirty four")]
+    [InlineData("JFAC RNAV28RZ", "join the final approach course runway 28R", "join the final approach course runway two eight right")]
+    [InlineData("RWY 28R ground", "runway 28R", "runway two eight right")]
     [InlineData("JFAC ILS28R", "join the localizer runway 28R", "join the localizer runway two eight right")]
     [InlineData("RWY 28R airborne", "runway 28R", "runway two eight right")]
     [InlineData(
@@ -93,6 +112,112 @@ public class MissingReadbackTests
         Assert.NotNull(readback);
         Assert.Equal(terminal, readback.Terminal);
         Assert.StartsWith($"{tts}, ", readback.Tts, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A JFAC with no approach installed by its dispatch (not dispatched, as a queued one is at issue) has no localizer or
+    /// final approach course to name, so it reads back as the verbalizer says the command.
+    /// </summary>
+    [Fact]
+    public void Jfac_WithNoInstalledApproach_ReadsBackTheVerbalizedCommand()
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = "N98W",
+            AircraftType = "B738",
+            Position = new LatLon(37.72, -122.22),
+            TrueHeading = new TrueHeading(280),
+            Altitude = 3000,
+            IndicatedAirspeed = 180,
+        };
+        var compound = new CompoundCommand([new ParsedBlock(null, [new JoinFinalApproachCourseCommand("ILS28R")])]);
+
+        PilotSpeechText? readback = PilotResponder.BuildReadback(compound, aircraft, ActiveRunways.Empty);
+
+        Assert.Null(readback);
+    }
+
+    /// <summary>
+    /// A dispatched bare JFAC (no approach id, no expected approach) on a destination runway with more than one approach reads
+    /// back exactly the procedure its dispatch installed: the dispatch attaches the readback it built from that procedure.
+    /// </summary>
+    [Fact]
+    public void DispatchedBareJfac_ReadsBackTheInstalledProcedure()
+    {
+        ReadbackAgreementTests.AgreementFixture fixture = ReadbackAgreementTests.Rows.Single(r => r.Name == "JFAC ILS28R").Setup!();
+        AircraftState aircraft = fixture.Aircraft;
+        aircraft.Approach.Expected = null;
+        aircraft.Procedure.SetDestinationRunway("28R", fromStar: false);
+        var compound = new CompoundCommand([new ParsedBlock(null, [new JoinFinalApproachCourseCommand(null)])]);
+
+        CommandResult result = CommandDispatcher.DispatchCompound(compound, aircraft, fixture.Context);
+        Assert.True(result.Success, result.Message);
+        CifpApproachProcedure installed = Assert.IsType<CifpApproachProcedure>(aircraft.Phases?.ActiveApproach?.Procedure);
+        string expected = $"join the {PilotResponder.FinalCourseWords(installed)} runway {RunwayIdentifier.ToDisplayDesignator(installed.Runway!)}";
+        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(
+            compound,
+            result,
+            aircraft,
+            PilotSpeechContext.Canonical,
+            fixture.ActiveRunways
+        );
+
+        Assert.Equal(expected, result.PilotReadback?.Speech.Terminal);
+        Assert.Equal(expected, readback?.Terminal);
+    }
+
+    /// <summary>
+    /// A JFAC queued behind a condition while an earlier approach is installed reads back the approach the JFAC itself names,
+    /// never the installed one: the RNAV's final approach course, not the ILS's localizer.
+    /// </summary>
+    [Fact]
+    public void QueuedJfac_WithAnotherApproachInstalled_ReadsBackItsOwnApproach()
+    {
+        ReadbackAgreementTests.AgreementRow ils = ReadbackAgreementTests.Rows.Single(r => r.Name == "JFAC ILS28R");
+        ReadbackAgreementTests.AgreementFixture fixture = ils.Setup!();
+        CommandResult joined = CommandDispatcher.DispatchCompound(ils.Command!(), fixture.Aircraft, fixture.Context);
+        Assert.True(joined.Success, joined.Message);
+        Assert.Equal("I28R", fixture.Aircraft.Phases?.ActiveApproach?.ApproachId);
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("AT SUNOL JFAC RNAV28RZ");
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+
+        CommandResult queued = CommandDispatcher.DispatchCompound(parsed.Value!, fixture.Aircraft, fixture.Context);
+        Assert.True(queued.Success, queued.Message);
+        string? terminal = PilotResponder.BuildReadback(parsed.Value!, fixture.Aircraft, fixture.ActiveRunways)?.Terminal;
+
+        Assert.NotNull(terminal);
+        Assert.EndsWith("join the final approach course runway 28R", terminal, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A DVIA queued behind another block reads back before it activates the STAR: with no active STAR it names the STAR the
+    /// flight plan files (the one the descend via activates when it applies).
+    /// </summary>
+    [Fact]
+    public void LaterBlockDvia_WithOnlyAFiledStar_NamesTheFiledStar()
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = "N98W",
+            AircraftType = "B738",
+            Position = new LatLon(37.72, -122.22),
+            TrueHeading = new TrueHeading(180),
+            Altitude = 30000,
+            IndicatedAirspeed = 280,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Destination = "KSFO",
+                Route = "SERFR SERFR4",
+                FlightRules = "IFR",
+            },
+        };
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("DM 240; DVIA");
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        Assert.Null(aircraft.Procedure.ActiveStarId);
+
+        PilotSpeechText? readback = PilotResponder.BuildReadback(parsed.Value!, aircraft, ActiveRunways.Empty);
+
+        Assert.Equal("descend and maintain FL240, then descend via the SERFR4 arrival", readback?.Terminal);
     }
 
     /// <summary>
@@ -211,5 +336,16 @@ public class MissingReadbackTests
         string readbacks = string.Join(" | ", aircraft.PendingPilotTransmissions.Select(t => t.Text));
         _output.WriteLine(readbacks);
         Assert.Contains("hold north of SUNOL on the 184 inbound course, expect further clearance 1515", readbacks, StringComparison.Ordinal);
+
+        // The canonical copy the frequency meter times is built on the same session clock, so it reads the EFC too.
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("AT SUNOL HOLDP SUNOL 184 R EFC +15");
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        PilotSpeechContext clocked = PilotSpeechContext.Canonical with { SessionNowUtc = Issue1500 };
+        string canonicalTts = PilotResponder.BuildReadback(parsed.Value!, aircraft, clocked, ActiveRunways.Empty)?.Tts ?? "";
+        string unclockedTts = PilotResponder.BuildReadback(parsed.Value!, aircraft, ActiveRunways.Empty)?.Tts ?? "";
+        Assert.Contains("expect further clearance one five one five", canonicalTts, StringComparison.Ordinal);
+        Assert.NotEqual(FrequencyState.EstimateAirtimeSeconds(unclockedTts), FrequencyState.EstimateAirtimeSeconds(canonicalTts));
+        PilotTransmission hold = Assert.Single(aircraft.PendingPilotTransmissions, t => t.Text.Contains("hold north", StringComparison.Ordinal));
+        Assert.Equal(FrequencyState.EstimateAirtimeSeconds(canonicalTts), hold.CanonicalAirtimeSeconds);
     }
 }

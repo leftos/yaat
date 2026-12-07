@@ -438,7 +438,7 @@ public sealed partial class SimulationEngine
         // transmission.
         World.RecordControllerTransmission(
             elapsedSeconds,
-            ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty)
+            ControllerAirtimeSeconds(compound, result, aircraft, Scenario?.ActiveRunways ?? ActiveRunways.Empty, Scenario?.SimTimeUtc)
         );
         QueueAppliedReadback(aircraft, compound, result, acknowledgedBefore, bravo);
     }
@@ -526,16 +526,20 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        // The same read-back without load variation, whose length the frequency meter records.
+        // The same read-back without load variation, whose length the frequency meter records, on the same session clock.
+        PilotSpeechContext canonicalContext = PilotSpeechContext.Canonical with
+        {
+            SessionNowUtc = speechContext.SessionNowUtc,
+        };
         PilotSpeechText canonical =
-            PilotResponder.BuildReadbackAsApplied(applied, aircraft, PilotSpeechContext.Canonical)
+            PilotResponder.BuildReadbackAsApplied(applied, aircraft, canonicalContext)
             ?? throw new InvalidOperationException(
                 $"{aircraft.Callsign}: the read-back of '{compound.SourceText}' verbalized with a varied context but not canonically"
             );
         if (bravo.Grant is { } wording)
         {
             readback = PilotResponder.WithBravoClearance(aircraft, readback, wording, speechContext);
-            canonical = PilotResponder.WithBravoClearance(aircraft, canonical, wording, PilotSpeechContext.Canonical);
+            canonical = PilotResponder.WithBravoClearance(aircraft, canonical, wording, canonicalContext);
         }
         else if (bravo.Advisory is { } advisory)
         {
@@ -543,7 +547,7 @@ public sealed partial class SimulationEngine
             // agree: a compound that answers the open request without granting it asks again here.
             bool requestClearance = PilotProactive.ShouldAskForBravoClearance(aircraft, advisory.Area);
             readback = PilotResponder.WithBravoAdvisory(aircraft, readback, requestClearance, speechContext);
-            canonical = PilotResponder.WithBravoAdvisory(aircraft, canonical, requestClearance, PilotSpeechContext.Canonical);
+            canonical = PilotResponder.WithBravoAdvisory(aircraft, canonical, requestClearance, canonicalContext);
         }
 
         PilotResponder.QueueSoloPilotTransmission(aircraft, readback, canonical, PilotTransmissionKind.Readback, initialContact: false);
@@ -612,18 +616,23 @@ public sealed partial class SimulationEngine
     /// <param name="result">The dispatch's result.</param>
     /// <param name="aircraft">The aircraft addressed.</param>
     /// <param name="activeRunways">The room's active runways.</param>
+    /// <param name="sessionNowUtc">The session clock, on which a relative HOLDP EFC is read as its Zulu time; null for none.</param>
     internal static double ControllerAirtimeSeconds(
         CompoundCommand compound,
         CommandResult result,
         AircraftState aircraft,
-        ActiveRunways activeRunways
+        ActiveRunways activeRunways,
+        DateTime? sessionNowUtc
     )
     {
         // An RTAXI is spoken as the TAXI it ran (the result's ReRouteAppliedAs), else as its own typed route.
         TaxiCommand? reRouteAsTaxi =
             result.ReRouteAppliedAs ?? compound.Blocks.SelectMany(b => b.Commands).OfType<ReRouteTaxiCommand>().FirstOrDefault()?.Route;
         CompoundCommand spoken = PilotResponder.WithReRouteAsTaxi(compound, reRouteAsTaxi);
-        return FrequencyState.EstimateAirtimeSeconds(PilotResponder.BuildReadback(spoken, aircraft, activeRunways)?.Tts ?? string.Empty);
+        return FrequencyState.EstimateAirtimeSeconds(
+            PilotResponder.BuildReadback(spoken, aircraft, PilotSpeechContext.Canonical with { SessionNowUtc = sessionNowUtc }, activeRunways)?.Tts
+                ?? string.Empty
+        );
     }
 
     private static void QueueSoloUnableIfNeeded(AircraftState aircraft, CommandResult result)

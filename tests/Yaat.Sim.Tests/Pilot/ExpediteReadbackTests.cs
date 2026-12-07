@@ -126,6 +126,7 @@ public sealed class ExpediteReadbackTests
                             ShortenCallsign = false,
                             GroupContactFrequency = false,
                             CurrentIndicatedAirspeed = null,
+                            SessionNowUtc = null,
                         },
                         ActiveRunways.Empty
                     )!

@@ -577,6 +577,8 @@ public partial class ReadbackAgreementTests
     [InlineData("JRADO SJC 270", "Fly present heading, intercept the SJC 270 radial outbound")]
     [InlineData("JRADI SJC 090", "Fly present heading, intercept the SJC 090 radial inbound")]
     [InlineData("JFAC ILS28R", "Join the localizer runway 28R (I28R)")]
+    [InlineData("JAWY V334", "Fly present heading, join V334 (V334: SUNOL ALTAM OAKEY VISTO SAC)")]
+    [InlineData("JFAC RNAV28RZ", "Join the final approach course runway 28R (H28RZ)")]
     [InlineData("RWY 28R ground", "Runway 28R")]
     [InlineData("RWY 28R airborne", "Runway 28R")]
     [InlineData("HOLDP SUNOL 270 L", "Hold east of SUNOL on the 270 inbound course, left turns (1 min leg)")]

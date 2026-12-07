@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -2403,7 +2404,7 @@ public static partial class PilotResponder
         // Caller decides casing — pass Position.RadioName ("NorCal Approach") or the
         // capitalized FacilityShortname fallback ("Approach"), which reads sentence-initial.
         return new PilotSpeechText(
-            $"{facilityName} on {frequencyMhz.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}, so long.",
+            $"{facilityName} on {frequencyMhz.ToString("0.###", CultureInfo.InvariantCulture)}, so long.",
             $"{facilityName} on {PhraseologyVerbalizer.FrequencyToWords(frequencyMhz, speechContext.GroupContactFrequency)}, {spoken}, so long."
         );
     }
@@ -3161,7 +3162,7 @@ public static partial class PilotResponder
         string bound = kind == SpeedLimitKind.SlowestKnots ? "slowest" : "fastest";
         if (kind == SpeedLimitKind.FastestMach)
         {
-            string machText = figure.ToString(".00", System.Globalization.CultureInfo.InvariantCulture);
+            string machText = figure.ToString(".00", CultureInfo.InvariantCulture);
             string machWords = PhraseologyVerbalizer.MachWords(figure);
             return new PilotSpeechText(
                 $"unable, Mach {machText} is the {bound} we can do.",
@@ -4307,7 +4308,7 @@ public static partial class PilotResponder
 
         if (targets.TargetMach is { } mach)
         {
-            string machText = mach.ToString(".00", System.Globalization.CultureInfo.InvariantCulture);
+            string machText = mach.ToString(".00", CultureInfo.InvariantCulture);
             return ($"assigned Mach {machText}", $"assigned Mach {PhraseologyVerbalizer.MachWords(mach)}");
         }
 
@@ -4444,8 +4445,8 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// A HOLDP's EFC as the Zulu HHMM read back at issue: a Zulu EFC as given, a relative one converted on
-    /// <paramref name="sessionNowUtc"/> (YAAT-193); null for no EFC, or a relative one with no session clock to convert it on.
+    /// A HOLDP's EFC as the Zulu HHMM read back at the readback: a Zulu EFC as given, a relative one converted on
+    /// <paramref name="sessionNowUtc"/>; null for no EFC, or a relative one with no session clock to convert it on.
     /// </summary>
     private static int? IssueTimeEfc(HoldEfc? efc, DateTime? sessionNowUtc) =>
         efc switch
@@ -4470,7 +4471,7 @@ public static partial class PilotResponder
         string turns = cmd.Direction == TurnDirection.Left ? ", left turns" : "";
         (string efcTerm, string efcTts) = efcZulu is { } hhmm
             ? (
-                $", expect further clearance {hhmm.ToString("D4", System.Globalization.CultureInfo.InvariantCulture)}",
+                $", expect further clearance {hhmm.ToString("D4", CultureInfo.InvariantCulture)}",
                 $", expect further clearance {PhraseologyVerbalizer.DigitsWords(hhmm, 4)}"
             )
             : ("", "");
@@ -4511,43 +4512,48 @@ public static partial class PilotResponder
         }
 
         string unit = cmd.IsMinuteBased ? "minute" : "mile";
-        return ($", {leg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {unit} leg", $", {LegLengthWords(leg)} {unit} leg");
+        return ($", {leg.ToString("0.##", CultureInfo.InvariantCulture)} {unit} leg", $", {LegLengthWords(leg)} {unit} leg");
     }
 
     /// <summary>
-    /// A hold's leg length spoken: a whole number in cardinal form ("ten"), a half as "and one half" ("one and one half", a
-    /// bare half "one half"), any other fraction digit by digit with "point".
+    /// A hold's leg length spoken, read from its "0.##" form: the whole part in cardinal form ("ten"), a half as "and one half"
+    /// ("one and one half", a bare half "one half"), any other fraction as "point" and its digits ("twelve point two five").
     /// </summary>
     private static string LegLengthWords(double leg)
     {
-        int whole = (int)Math.Floor(leg);
-        double fraction = leg - whole;
-        if (fraction < 1e-9)
+        string text = leg.ToString("0.##", CultureInfo.InvariantCulture);
+        int dot = text.IndexOf('.', StringComparison.Ordinal);
+        string whole = AtcNumberParser.CardinalWord(int.Parse(dot < 0 ? text : text[..dot], CultureInfo.InvariantCulture));
+        if (dot < 0)
         {
-            return AtcNumberParser.CardinalWord(whole);
+            return whole;
         }
 
-        if (Math.Abs(fraction - 0.5) < 1e-9)
+        string fraction = text[(dot + 1)..];
+        if (fraction == "5")
         {
-            return whole == 0 ? "one half" : $"{AtcNumberParser.CardinalWord(whole)} and one half";
+            return text.StartsWith("0.", StringComparison.Ordinal) ? "one half" : $"{whole} and one half";
         }
 
-        string digits = leg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        return string.Join(' ', digits.Select(c => c == '.' ? "point" : AtcNumberParser.CardinalWord(c - '0')));
+        return $"{whole} point {string.Join(' ', fraction.Select(c => AtcNumberParser.CardinalWord(c - '0')))}";
     }
 
     /// <summary>
     /// "descend via the SERFR4 arrival" and its "except" clause (7110.65 4-5-7.h, h.9, h.11 NOTE 2), naming the active STAR as
-    /// the descend-via check-in does (<see cref="BuildViaClause"/>). Null with no active STAR.
+    /// the descend-via check-in does (<see cref="BuildViaClause"/>), else the STAR the flight plan files, which the descend via
+    /// activates when it applies (a DVIA queued behind another block reads back before it does). Null with neither.
     /// </summary>
     private static PilotSpeechText? BuildDescendViaClause(AircraftState aircraft, (string Term, string Tts) except)
     {
-        if (string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId))
+        string? starId = string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId)
+            ? FiledProcedureLookup.FindStar(NavigationDatabase.Instance, aircraft.FlightPlan.Destination, aircraft.FlightPlan.Route)?.Id
+            : aircraft.Procedure.ActiveStarId;
+        if (starId is null)
         {
             return null;
         }
 
-        (string procTerm, string procTts) = PhraseologyVerbalizer.ProcedureName(aircraft.Procedure.ActiveStarId);
+        (string procTerm, string procTts) = PhraseologyVerbalizer.ProcedureName(starId);
         return new PilotSpeechText($"descend via the {procTerm} arrival{except.Term}", $"descend via the {procTts} arrival{except.Tts}");
     }
 
@@ -4582,9 +4588,12 @@ public static partial class PilotResponder
     /// </summary>
     private static (string Term, string Tts) DescendViaExceptSpeedClause(DescendViaExceptSpeedCommand cmd)
     {
-        (string term, string tts) = cmd.Mach is { } mach
-            ? ($"Mach {mach.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}", $"mach {PhraseologyVerbalizer.MachWords(mach)}")
-            : ($"{cmd.Speed} knots", $"{PhraseologyVerbalizer.SpeedWords(cmd.Speed ?? 0)} knots");
+        (string term, string tts) = cmd switch
+        {
+            { Mach: { } mach } => ($"Mach {mach.ToString("0.##", CultureInfo.InvariantCulture)}", $"mach {PhraseologyVerbalizer.MachWords(mach)}"),
+            { Speed: { } knots } => ($"{knots} knots", $"{PhraseologyVerbalizer.SpeedWords(knots)} knots"),
+            _ => throw new InvalidOperationException("DVXM has neither a speed nor a Mach number"),
+        };
         if (cmd.FixName is { } fix)
         {
             term += $" until {PhraseologyVerbalizer.FixDisplayText(fix)}";
@@ -4606,26 +4615,23 @@ public static partial class PilotResponder
 
     /// <summary>
     /// "join the localizer runway 28R" for a localizer-based approach, "join the final approach course runway 28R" for any
-    /// other: a lateral join, so never the word "approach", which would read as an approach clearance. The approach resolves
-    /// as the JFAC dispatch resolves it; null when it does not.
+    /// other: a lateral join, so never the word "approach", which would read as an approach clearance. The approach is the one
+    /// the JFAC itself resolves to, as its dispatch resolves it (<see cref="NavigationCommandHandler.ResolveJfacApproach"/>), never
+    /// one installed earlier; null when it resolves to none.
     /// </summary>
     private static PilotSpeechText? BuildJoinFinalApproachCourseClause(AircraftState aircraft, JoinFinalApproachCourseCommand cmd)
     {
-        string? approachId =
-            cmd.ApproachId ?? aircraft.Approach.Expected ?? aircraft.Procedure.DestinationRunway ?? aircraft.Procedure.DepartureRunway;
-        string airport = CommandDispatcher.ResolveAirport(aircraft);
-        if (string.IsNullOrEmpty(approachId) || string.IsNullOrEmpty(airport))
-        {
-            return null;
-        }
+        return NavigationCommandHandler.ResolveJfacApproach(cmd, aircraft) is { Runway: { } runwayId } procedure
+            ? BuildJoinFinalApproachCourseClause(procedure, runwayId)
+            : null;
+    }
 
-        NavigationDatabase navDb = NavigationDatabase.Instance;
-        string? resolvedId = navDb.ResolveApproachId(airport, approachId);
-        if ((resolvedId is null) || (navDb.GetApproach(airport, resolvedId) is not { Runway: { } runwayId } procedure))
-        {
-            return null;
-        }
-
+    /// <summary>
+    /// The JFAC readback for <paramref name="procedure"/> joined to <paramref name="runwayId"/>: "join the localizer runway 28R".
+    /// The JFAC dispatch builds it from the procedure it installed, a queued JFAC from the one it resolves to.
+    /// </summary>
+    internal static PilotSpeechText BuildJoinFinalApproachCourseClause(CifpApproachProcedure procedure, string runwayId)
+    {
         string runway = RunwayIdentifier.ToDisplayDesignator(runwayId);
         string course = FinalCourseWords(procedure);
         return new PilotSpeechText(
@@ -4635,11 +4641,11 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// What a JFAC joins: "localizer" for a localizer-based approach (ILS, LOC, LOC BC, LDA, SDF; 7110.65 5-9-4 calls an ILS
+    /// What a JFAC joins: "localizer" for a localizer-based approach (ILS, LOC, LOC BC, LDA, SDF, IGS; 7110.65 5-9-4 calls an ILS
     /// final course the localizer), else "final approach course". The JFAC RSP states the same words.
     /// </summary>
     internal static string FinalCourseWords(CifpApproachProcedure procedure) =>
-        char.ToUpperInvariant(procedure.TypeCode) is 'I' or 'L' or 'B' or 'X' or 'U' ? "localizer" : "final approach course";
+        char.ToUpperInvariant(procedure.TypeCode) is 'I' or 'L' or 'B' or 'X' or 'U' or 'G' ? "localizer" : "final approach course";
 
     /// <summary>
     /// The VFR airborne check-in: facility, callsign, type, position from the primary airport, altitude and request (AIM
@@ -4661,7 +4667,7 @@ public static partial class PilotResponder
         string direction = BearingToCardinal8(GeoMath.BearingTo(primaryAirportPosition, aircraft.Position));
         string miles = MilesWord(distMiles);
         string distWords = SpellDistanceDigits(distMiles);
-        string distTerm = distMiles.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string distTerm = distMiles.ToString(CultureInfo.InvariantCulture);
         (string typeTerm, string typeTts) = CheckInTypeClause(aircraft.AircraftType);
         (string atAltTerm, string atAltTts) = CheckInAtAltitudeClause(voice.AltitudeFt);
         (string assignedTermPart, string assignedTtsPart) = AssignedVectorClause(aircraft);
@@ -4928,7 +4934,7 @@ public static partial class PilotResponder
         {
             return SingleDigitWord(miles);
         }
-        return string.Join(' ', miles.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => SingleDigitWord(c - '0')));
+        return string.Join(' ', miles.ToString(CultureInfo.InvariantCulture).Select(c => SingleDigitWord(c - '0')));
     }
 
     private static string SingleDigitWord(int digit) =>
@@ -4944,7 +4950,7 @@ public static partial class PilotResponder
             7 => "seven",
             8 => "eight",
             9 => "nine",
-            _ => digit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ => digit.ToString(CultureInfo.InvariantCulture),
         };
 
     private static string StripBracketedPrefix(AircraftState aircraft, string text)

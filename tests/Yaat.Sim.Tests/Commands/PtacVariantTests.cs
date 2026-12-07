@@ -47,6 +47,7 @@ public class PtacVariantTests
             ShortenCallsign = false,
             GroupContactFrequency = false,
             CurrentIndicatedAirspeed = null,
+            SessionNowUtc = null,
         };
 
     private static CompoundCommand ParseCompound(string text) => CommandParser.ParseCompound(text).Value!;

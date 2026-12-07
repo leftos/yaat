@@ -42,6 +42,7 @@ public class BareRunwayTaxiReadbackTests(ITestOutputHelper output)
                     ShortenCallsign = false,
                     GroupContactFrequency = false,
                     CurrentIndicatedAirspeed = null,
+                    SessionNowUtc = null,
                 },
                 wholeReadback: true
             )

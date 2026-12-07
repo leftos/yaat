@@ -86,6 +86,8 @@ Done (YAAT-3527). The RSP now follows the readback: "Cross runway 28R", "Continu
 | 4.8 | Pushback family | one sentence (GroundCommandHandler.cs:6580) | the same words (PushReadbackPhrases) | agree by design | agree | doc ~255 |
 | 4.9 | FollowGround, GiveWay, AirTaxi, HoldShort-unable | RSP at GroundCommandHandler.cs:9917, 10097, 10139, 9842 | BuildFollowGroundClause, BuildGiveWayClause, Rules:870-884, BuildUnableHoldShortClause | UNMEASURED | | |
 
+Done (YAAT-3530) for row 4.7: `RWY` reads back "runway 28R", built by `PilotResponder.MissingReadbackClause`; the RSP is unchanged.
+
 ### Brief 5: Commands/ApproachCommandHandler.cs (RSP) with ApproachReadbackName / PilotResponder.BuildApproachClause
 
 Done (YAAT-3528). The RSP now follows the readback: the spoken approach name with DCT and crossing clauses first, force as a trailing " (forced)", the visual-approach side and follow words, "Expect visual approach runway 28R", and PTAC in the readback's words; the readback keeps its wording.
@@ -110,6 +112,8 @@ Done (YAAT-3528). The RSP now follows the readback: the spoken approach name wit
 | 6.5 | Follow (airborne) | "Follow N123" (CommandDispatcher.cs:6934 and 10 more) | "follow the traffic" (FollowTrafficAirborne set; RPO text names the lead) | solo RSP names the callsign | WORDING | doc "Output forms": solo Terminal says "the traffic"; callsign survives "only in RpoTerminal" |
 | 6.6 | WakeAdvisory | "Caution wake turbulence" (CommandDispatcher.cs:2329) | Rules:522 exists but doc says pilots do not read it back | | | doc ~line 124: "Pilots do **not** read back \"caution wake turbulence\"". Doc side: no readback |
 | 6.7 | DepartFix, Report, military route, refueling, RMOB | RSP at NavigationCommandHandler.cs:203, 4091-4265; MilitaryRouteCommandHandler.cs:98-343 | Rules:404; BuildReportAnswerClause, BuildClearedIntoMilitaryRouteClause, BuildRemainOutsideBravoClause | DepartFix agrees; the rest UNMEASURED | | |
+
+Done (YAAT-3530) for rows 6.1-6.3 (the missing readbacks). `HOLDP`, `DVIA`/`DVXM`, `JRADO`/`JRADI`, `JAWY` and `JFAC` now read back (`PilotResponder.MissingReadbackClause`, wording in docs/pilot-phraseology.md), and each RSP follows the readback with its RPO extras as trailing parentheticals: "Hold east of SUNOL on the 270 inbound course, left turns (1 min leg)", "Descend via the SERFR4 arrival, except maintain 11000", "Climb via SID, except maintain FL260" (was "26,000"), "Fly present heading, intercept the SJC 270 radial outbound", "Fly present heading, join V334 (V334: …)", "Join the localizer runway 28R (I28R)". Rows `ReadbackAgreementTests` covers each.
 
 ### Unmeasured (state in the brief, not silently skipped)
 

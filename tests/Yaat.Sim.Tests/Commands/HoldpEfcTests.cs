@@ -162,13 +162,13 @@ public class HoldpEfcTests
     }
 
     [Fact]
-    public void Dispatch_NoEfc_RspIsTheReadback_AndNoHandlerReadback()
+    public void Dispatch_NoEfc_RspIsTheReadback_AndTheHandlerReadbackIsTheClause()
     {
         (CommandResult result, PilotSpeechText? readback) = Dispatch("HOLDP SUNOL 184 1M R", Issue1500);
 
         Assert.Equal("Hold north of SUNOL on the 184 inbound course, 1 minute leg (right turns)", result.Message);
         Assert.Equal("hold north of SUNOL on the 184 inbound course, 1 minute leg", readback?.Terminal);
-        Assert.Null(result.PilotReadback);
+        Assert.Equal("hold north of SUNOL on the 184 inbound course, 1 minute leg", result.PilotReadback?.Speech.Terminal);
         Assert.DoesNotContain("expect further clearance", readback?.Terminal ?? "");
     }
 

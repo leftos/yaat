@@ -1146,7 +1146,7 @@ public static class CommandDescriber
     /// <paramref name="starId"/>, the RSP, it names the STAR as the readback does: "Descend via the SERFR4 arrival, except
     /// maintain 280 knots until EPICK". The Mach number is in the MACH readback's terminal format ("0.78", "0.8").
     /// </summary>
-    internal static string DescribeDvxmNatural(DescendViaExceptSpeedCommand cmd, string? fixText, string? starId = null)
+    internal static string DescribeDvxmNatural(DescendViaExceptSpeedCommand cmd, string? fixText, string? starId)
     {
         string speed = cmd.Mach is { } mach ? $"Mach {mach.ToString("0.##", CultureInfo.InvariantCulture)}" : $"{cmd.Speed} knots";
         string via = starId is null ? "Descend via STAR" : $"Descend via the {starId.ToUpperInvariant()} arrival";
@@ -1330,7 +1330,7 @@ public static class CommandDescriber
             DescendViaCommand cmd => cmd.Speed is not null ? $"Descend via STAR, {cmd.Speed} knots at {cmd.SpeedFixName}"
             : cmd.Altitude is not null ? $"Descend via STAR, except maintain {cmd.Altitude:N0}"
             : "Descend via STAR",
-            DescendViaExceptSpeedCommand cmd => DescribeDvxmNatural(cmd, cmd.FixName),
+            DescendViaExceptSpeedCommand cmd => DescribeDvxmNatural(cmd, cmd.FixName, starId: null),
             CrossFixCommand cmd => FormatCfixNatural(cmd),
             DepartFixCommand cmd => $"Depart {cmd.FixName}, fly heading {cmd.MagneticHeading.Degrees:000}",
             ListApproachesCommand cmd => cmd.AirportCode is not null ? $"List approaches for {cmd.AirportCode}" : "List approaches",

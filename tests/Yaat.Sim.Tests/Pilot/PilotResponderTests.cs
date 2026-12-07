@@ -99,6 +99,7 @@ public class PilotResponderTests
                     ShortenCallsign = false,
                     GroupContactFrequency = false,
                     CurrentIndicatedAirspeed = null,
+                    SessionNowUtc = null,
                 },
                 ActiveRunways.Empty
             )
@@ -123,6 +124,7 @@ public class PilotResponderTests
                     ShortenCallsign = false,
                     GroupContactFrequency = false,
                     CurrentIndicatedAirspeed = null,
+                    SessionNowUtc = null,
                 },
                 ActiveRunways.Empty
             )
@@ -146,6 +148,7 @@ public class PilotResponderTests
                 ShortenCallsign = false,
                 GroupContactFrequency = false,
                 CurrentIndicatedAirspeed = null,
+                SessionNowUtc = null,
             },
             ActiveRunways.Empty
         );
@@ -228,6 +231,7 @@ public class PilotResponderTests
                         ShortenCallsign = false,
                         GroupContactFrequency = false,
                         CurrentIndicatedAirspeed = null,
+                        SessionNowUtc = null,
                     },
                     ActiveRunways.Empty
                 )
@@ -241,6 +245,7 @@ public class PilotResponderTests
                         ShortenCallsign = false,
                         GroupContactFrequency = false,
                         CurrentIndicatedAirspeed = null,
+                        SessionNowUtc = null,
                     },
                     ActiveRunways.Empty
                 )
@@ -277,6 +282,7 @@ public class PilotResponderTests
                         ShortenCallsign = false,
                         GroupContactFrequency = false,
                         CurrentIndicatedAirspeed = null,
+                        SessionNowUtc = null,
                     },
                     ActiveRunways.Empty
                 )
@@ -361,6 +367,7 @@ public class PilotResponderTests
                 ShortenCallsign = false,
                 GroupContactFrequency = false,
                 CurrentIndicatedAirspeed = null,
+                SessionNowUtc = null,
             };
             string spoken = PilotResponder.ApplyQuietFlavor(callsign, body, canonicalBody, compound, context);
             int pick = VariantPick.Index(callsign, canonicalBody, second, 1, 100);
@@ -396,6 +403,7 @@ public class PilotResponderTests
                         ShortenCallsign = false,
                         GroupContactFrequency = false,
                         CurrentIndicatedAirspeed = null,
+                        SessionNowUtc = null,
                     },
                     ActiveRunways.Empty
                 )
@@ -428,6 +436,7 @@ public class PilotResponderTests
                     ShortenCallsign = false,
                     GroupContactFrequency = false,
                     CurrentIndicatedAirspeed = null,
+                    SessionNowUtc = null,
                 },
                 ActiveRunways.Empty
             )
@@ -446,6 +455,7 @@ public class PilotResponderTests
             ShortenCallsign = false,
             GroupContactFrequency = false,
             CurrentIndicatedAirspeed = indicatedAirspeed,
+            SessionNowUtc = null,
         };
 
     /// <summary>The spoken readbacks of <paramref name="compound"/> over seeds 0..<paramref name="seeds"/>-1 and seconds 0..199.</summary>
@@ -2435,6 +2445,7 @@ public class PilotResponderTests
             ShortenCallsign = false,
             GroupContactFrequency = true,
             CurrentIndicatedAirspeed = null,
+            SessionNowUtc = null,
         };
 
         PilotSpeechText result = PilotResponder.BuildContactReadback(ac, "Approach", 125.35, busy);
@@ -2452,6 +2463,7 @@ public class PilotResponderTests
             ShortenCallsign = false,
             GroupContactFrequency = false,
             CurrentIndicatedAirspeed = null,
+            SessionNowUtc = null,
         };
 
         PilotSpeechText result = PilotResponder.BuildContactReadback(ac, "Approach", 125.35, busy);

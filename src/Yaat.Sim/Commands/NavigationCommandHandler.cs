@@ -2083,13 +2083,11 @@ internal static class NavigationCommandHandler
         int? efcZulu = cmd.Efc?.ZuluAt(ctx.SessionNowUtc);
         PilotSpeechText readback = PilotResponder.BuildHoldingPatternClause(cmd, efcZulu);
         string message = HoldRsp(cmd, readback.Terminal, legLength);
-        return efcZulu is null
-            ? CommandDispatcher.Ok(message)
-            : new CommandResult(true, message) { PilotReadback = new HandlerReadback(CanonicalCommandType.HoldingPattern, readback) };
+        return new CommandResult(true, message) { PilotReadback = new HandlerReadback(CanonicalCommandType.HoldingPattern, readback) };
     }
 
     /// <summary>
-    /// The HOLDP RSP (YAAT-192): the readback sentence-cased, then the RPO-only extras the readback leaves out, in one trailing
+    /// The HOLDP RSP: the readback sentence-cased, then the RPO-only extras the readback leaves out, in one trailing
     /// parenthetical in this order: right turns, the standard leg resolved for an omitted one, a typed entry:
     /// "Hold east of SUNOL on the 270 inbound course (right turns, 1 min leg, teardrop entry)".
     /// </summary>
@@ -2136,44 +2134,83 @@ internal static class NavigationCommandHandler
         aircraft.Phases.Start(startCtx);
     }
 
-    internal static CommandResult DispatchJfac(JoinFinalApproachCourseCommand cmd, AircraftState aircraft)
+    /// <summary>
+    /// The approach a JFAC joins: the command's approach id, else the expected approach, else the destination runway, else the
+    /// departure runway, resolved at the aircraft's airport, with a runway. Null when it does not resolve, an expected visual
+    /// approach included (it has no published final approach course). The JFAC dispatch and its readback both read it.
+    /// </summary>
+    internal static CifpApproachProcedure? ResolveJfacApproach(JoinFinalApproachCourseCommand cmd, AircraftState aircraft) =>
+        ResolveJfacApproach(cmd, aircraft, out _);
+
+    /// <summary>
+    /// <see cref="ResolveJfacApproach(JoinFinalApproachCourseCommand, AircraftState)"/>, with <paramref name="refusal"/> saying
+    /// why it does not resolve (empty when it does).
+    /// </summary>
+    private static CifpApproachProcedure? ResolveJfacApproach(JoinFinalApproachCourseCommand cmd, AircraftState aircraft, out string refusal)
     {
-        NavigationDatabase navDb = NavigationDatabase.Instance;
         string airport = CommandDispatcher.ResolveAirport(aircraft);
         if (string.IsNullOrEmpty(airport))
         {
-            return new CommandResult(false, "Cannot determine airport for approach");
+            refusal = "Cannot determine airport for approach";
+            return null;
         }
 
-        // Auto-resolve: when no approach ID given, try ExpectedApproach first, then assigned runway
-        string? approachId = cmd.ApproachId;
-        if (approachId is null)
+        if (JfacApproachId(cmd, aircraft, out refusal) is not { } approachId)
         {
-            // A visual approach has no published final approach course to join.
-            if (ApproachIds.TryParseVisual(aircraft.Approach.Expected, out _))
-            {
-                return new CommandResult(false, "Unable, expecting a visual approach; clear it with CVA");
-            }
-
-            approachId = aircraft.Approach.Expected ?? aircraft.Procedure.DestinationRunway ?? aircraft.Procedure.DepartureRunway;
-            if (approachId is null)
-            {
-                return new CommandResult(false, "No approach ID and no runway assigned — cannot auto-resolve");
-            }
+            return null;
         }
 
+        NavigationDatabase navDb = NavigationDatabase.Instance;
         string? resolvedId = navDb.ResolveApproachId(airport, approachId);
         if (resolvedId is null)
         {
-            return new CommandResult(false, $"Unknown approach: {approachId} at {airport}");
+            refusal = $"Unknown approach: {approachId} at {airport}";
+            return null;
         }
 
         CifpApproachProcedure? procedure = navDb.GetApproach(airport, resolvedId);
-        if (procedure?.Runway is null)
+        refusal = procedure?.Runway is null ? $"No runway for approach {resolvedId}" : "";
+        return procedure?.Runway is null ? null : procedure;
+    }
+
+    /// <summary>
+    /// The approach id a JFAC names: its own, else the expected approach, else the destination runway, else the departure
+    /// runway. Null, with <paramref name="refusal"/> saying why, for an expected visual approach or when there is none.
+    /// </summary>
+    private static string? JfacApproachId(JoinFinalApproachCourseCommand cmd, AircraftState aircraft, out string refusal)
+    {
+        refusal = "";
+        if (cmd.ApproachId is { } typed)
         {
-            return new CommandResult(false, $"No runway for approach {resolvedId}");
+            return typed;
         }
 
+        // A visual approach has no published final approach course to join.
+        if (ApproachIds.TryParseVisual(aircraft.Approach.Expected, out _))
+        {
+            refusal = "Unable, expecting a visual approach; clear it with CVA";
+            return null;
+        }
+
+        string? approachId = aircraft.Approach.Expected ?? aircraft.Procedure.DestinationRunway ?? aircraft.Procedure.DepartureRunway;
+        if (approachId is null)
+        {
+            refusal = "No approach ID and no runway assigned — cannot auto-resolve";
+        }
+
+        return approachId;
+    }
+
+    internal static CommandResult DispatchJfac(JoinFinalApproachCourseCommand cmd, AircraftState aircraft)
+    {
+        if (ResolveJfacApproach(cmd, aircraft, out string refusal) is not { Runway: not null } procedure)
+        {
+            return new CommandResult(false, refusal);
+        }
+
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        string airport = CommandDispatcher.ResolveAirport(aircraft);
+        string resolvedId = procedure.ApproachId;
         RunwayInfo? runway = navDb.GetRunway(airport, procedure.Runway);
         if (runway is null)
         {
@@ -2265,9 +2302,14 @@ internal static class NavigationCommandHandler
         PhaseContext startCtx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
         aircraft.Phases.Start(startCtx);
 
-        return CommandDispatcher.Ok(
-            $"Join the {PilotResponder.FinalCourseWords(procedure)} runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")} ({resolvedId})"
-        );
+        // The pilot reads back the procedure installed here, not one resolved again after the dispatch has moved the runway.
+        PilotSpeechText readback = PilotResponder.BuildJoinFinalApproachCourseClause(procedure, procedure.Runway);
+        string course = PilotResponder.FinalCourseWords(procedure);
+        string designator = RunwayIdentifier.ToDisplayDesignator(procedure.Runway);
+        return new CommandResult(true, $"Join the {course} runway {designator} ({resolvedId})")
+        {
+            PilotReadback = new HandlerReadback(CanonicalCommandType.JoinFinalApproachCourse, readback),
+        };
     }
 
     /// <summary>
@@ -2826,7 +2868,9 @@ internal static class NavigationCommandHandler
     /// (7110.65 4-5-7.h).
     /// </summary>
     private static string DescendViaText(AircraftState aircraft) =>
-        $"Descend via the {(aircraft.Procedure.ActiveStarId ?? "").ToUpperInvariant()} arrival";
+        aircraft.Procedure.ActiveStarId is { } starId
+            ? $"Descend via the {starId.ToUpperInvariant()} arrival"
+            : throw new InvalidOperationException($"{aircraft.Callsign}: a dispatched descend via has no active STAR to name");
 
     /// <summary>
     /// Overlays the active STAR's published crossing restrictions onto the live route, by fix name: a level STAR spawn

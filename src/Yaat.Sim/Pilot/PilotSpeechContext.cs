@@ -24,10 +24,10 @@ public readonly record struct PilotSpeechContext(PilotPersonality Personality, F
 
     /// <summary>
     /// The session clock (UTC) as the readback is built, on which a HOLDP's relative EFC ("EFC +15") becomes the Zulu time the
-    /// pilot reads back (YAAT-193); null where the caller has no session clock (<see cref="Canonical"/>), and then a relative
+    /// pilot reads back; null where the caller has no session clock (<see cref="Canonical"/>), and then a relative
     /// EFC is left out of the readback.
     /// </summary>
-    public DateTime? SessionNowUtc { get; init; }
+    public required DateTime? SessionNowUtc { get; init; }
 
     /// <summary>
     /// The verbatim context at normal load, seed 0, second 0, full callsign, digit frequency and no current speed: the
@@ -39,5 +39,6 @@ public readonly record struct PilotSpeechContext(PilotPersonality Personality, F
             ShortenCallsign = false,
             GroupContactFrequency = false,
             CurrentIndicatedAirspeed = null,
+            SessionNowUtc = null,
         };
 }

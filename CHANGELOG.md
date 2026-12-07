@@ -4,6 +4,7 @@
 
 ### Added
 
+- The pilot reads back HOLDP, descend via, radial and airway joins, JFAC and RWY, and their responses use the same words.
 - The Radar and Ground views show the real-world Zulu time and the scenario's elapsed time on one line above the weather, e.g. "1523/41  +00:42:17".
 - The EuroScope tag shows the ATPA in-trail distance at the end of its altitude line while ATPA DIST is on.
 - Aircraft keep to 200 knots at or below 2,500 ft within 4 NM of Class C and towered Class D airports unless ATC assigns more.

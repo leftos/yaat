@@ -532,6 +532,7 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
                         ShortenCallsign = false,
                         GroupContactFrequency = false,
                         CurrentIndicatedAirspeed = null,
+                        SessionNowUtc = null,
                     };
                     PilotSpeechText? fromLone = PilotResponder.BuildReadbackAsApplied(loneCompound, lone, aircraft, context, ActiveRunways.Empty);
                     PilotSpeechText? fromCovered = PilotResponder.BuildReadbackAsApplied(

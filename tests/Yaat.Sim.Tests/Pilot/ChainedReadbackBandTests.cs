@@ -37,6 +37,7 @@ public class ChainedReadbackBandTests
             ShortenCallsign = false,
             GroupContactFrequency = false,
             CurrentIndicatedAirspeed = null,
+            SessionNowUtc = null,
         };
 
     private static CompoundCommand ParseCompound(string text)
