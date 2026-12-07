@@ -11,6 +11,7 @@
 
 ### Changed
 
+- The main window's menu headers sit closer together.
 - Command responses use the pilot's readback wording, such as "Maintain 250 knots", "Squawk ident" and "Climb and maintain FL240".
 - A transmission whose later command the aircraft's new phase rejects is refused whole, and a queued block that can no longer fire is dropped with a warning.
 - F-15, F-16, F/A-18 and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.

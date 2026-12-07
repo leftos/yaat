@@ -2,7 +2,8 @@
   <!-- Themed menus: every ContextMenu, MenuFlyout presenter and the main menu bar, except a radar menu (class radar-menu,
          see ThemePin.RadarMenu), which keeps its own look. A MenuItem is selected by its logical ancestor, so the items of a
          nested submenu (a separate popup) are covered and a radar menu's submenu items stay excluded. Item text sits 12 px from
-         the menu edge: 4 px of margin around the hover pill plus 8 px of padding inside it. -->
+         the menu edge: 4 px of margin around the hover pill plus 8 px of padding inside it. The top-level headers of a menu bar are
+         tighter: 1 px of margin and 6 px of padding, 14 px between header texts. -->
   <Style Selector="ContextMenu:not(.radar-menu), MenuFlyoutPresenter:not(.radar-menu)">
     <Setter Property="Background" Value="{DynamicResource YaatSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource YaatBorderBrush}" />
@@ -18,6 +19,10 @@
     <Setter Property="Margin" Value="4,0" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Foreground" Value="{DynamicResource YaatTextBrush}" />
+  </Style>
+  <Style Selector="Menu > MenuItem">
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="Margin" Value="1,0" />
   </Style>
   <Style
     Selector="ContextMenu:not(.radar-menu) MenuItem:pointerover /template/ Border#PART_LayoutRoot,
