@@ -5162,6 +5162,9 @@ public static class CommandDispatcher
                     return applied;
                 }
                 holdShort.SatisfyClearance(ClearanceType.RunwayCrossing);
+                // A HOLD given while holding short outlives the release unless it is cleared here: the crossing would otherwise
+                // start at rest and never move. A GIVEWAY carries across the release, as it does across CROSS.
+                GroundCommandHandler.ReleaseHoldPosition(aircraft);
                 // A RES never carries EXP, so the release ends a route expedite.
                 GroundCommandHandler.EndRouteExpedite(aircraft);
                 return Ok(CommandDescriber.DescribeNatural(hsResume)) with

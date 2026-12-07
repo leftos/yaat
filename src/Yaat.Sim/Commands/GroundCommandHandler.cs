@@ -8158,6 +8158,19 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
+    /// A RES that releases a runway hold short clears a HOLD held at it, as <see cref="TryResumeTaxi"/> clears one for an immobile
+    /// aircraft: without it the released crossing starts at rest and never moves. Only a <see cref="HoldKind.HoldPosition"/> goes;
+    /// a GIVEWAY carries across the release exactly as it carries across CROSS, and no directive is left alone.
+    /// </summary>
+    internal static void ReleaseHoldPosition(AircraftState aircraft)
+    {
+        if (aircraft.Ground.Hold is { Kind: HoldKind.HoldPosition })
+        {
+            aircraft.Ground.Hold = null;
+        }
+    }
+
+    /// <summary>
     /// True when the ground conflict detector has the aircraft stopped or crawling — its cap at or below
     /// <see cref="GroundConflictDetector.SlowTaxiSpeedKts"/> — the stall a bare RES breaks (<see cref="TryResumeTaxi"/>).
     /// </summary>
@@ -10050,6 +10063,7 @@ public static partial class GroundCommandHandler
             }
 
             ReleaseAlongFollowerRoute(aircraft, held, followerRoute.Follow, resume.CrossRunways);
+            ReleaseHoldPosition(aircraft);
             EndRouteExpedite(aircraft);
             return CommandDispatcher.Ok(CommandDescriber.DescribeNatural(resume));
         }
@@ -10075,6 +10089,7 @@ public static partial class GroundCommandHandler
         }
 
         hold.SatisfyClearance(ClearanceType.RunwayCrossing);
+        ReleaseHoldPosition(aircraft);
         // A RES never carries EXP, so the release ends a route expedite.
         EndRouteExpedite(aircraft);
         return CommandDispatcher.Ok(CommandDescriber.DescribeNatural(resume));

@@ -35,6 +35,7 @@
 ### Fixed
 
 - A rewound or restored session continues runway crossings exactly as the original run did, instead of briefly letting nearby traffic through.
+- RES to an aircraft held with HOLD at a runway hold short now releases the hold, so it crosses instead of sitting frozen.
 - After a LAHSO hold on a CLANDF rollout, CROSS lets the aircraft exit where it can join the TAXI given on the rollout instead of dropping it.
 - A taxiing aircraft that nearly stops at a corner no longer swings wide past its taxiway centreline as it speeds back up.
 - PRA 0 clears the pilot-reported altitude instead of being refused, so a STARS 000 entry from CRC clears it too.

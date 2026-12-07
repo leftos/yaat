@@ -32,8 +32,10 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
     private const int ArcSamples = 32;
 
     /// <summary>
-    /// The recording's own clearances replayed to t=2098. The test then removes UAL512 and clears UAL2237 across 1R: UAL2237 is
-    /// stopped on 1L behind the 1R queue, since a cleared crossing goes ahead, and UAL512 is frozen there under a HOLD (YAAT-2123).
+    /// The recording's own clearances replayed to t=2098, then UAL512 is removed from the scene. With the t=1915 RES releasing it,
+    /// UAL512 has left the 1R queue, so at t=2098 UAL2237 is already past 1R and taxiing on 1L under the GIVEWAY to UAL926: measured
+    /// <c>TaxiingPhase</c> at 17.0 kt, heading 117.891, 37.6125538, -122.3773267. No <c>CROSS 1R</c> is issued — it is refused there
+    /// ("CROSS 1R: not holding short of runway 1R"), and UAL2237 never holds short of 1R again through t=2200.
     /// </summary>
     [Fact]
     public void UAL2237_GiveWayToUAL926OnF_WaitsUntilUAL926HasPassed()
@@ -52,8 +54,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
         {
             var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
             engine.Replay(archive.ToBaseSessionRecording(), 2098);
-            RemoveTheFrozenOneRightHolder(engine);
-            CrossOneRight(engine);
+            RemoveUal512(engine);
 
             AircraftState held = Assert.IsType<AircraftState>(engine.FindAircraft(HeldCallsign));
             AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
@@ -136,7 +137,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 );
                 Assert.True(InCrossingBand(held, traffic), "test setup: the pair must be in the 60-120 degree band");
 
-                RemoveTheFrozenOneRightHolder(engine);
+                RemoveUal512(engine);
                 Assert.NotNull(engine.FindAircraft("UAL2344"));
                 engine.DeleteAircraft("UAL2344", "test setup");
                 int deferredAt = FirstBandSecond;
@@ -275,8 +276,8 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
     /// A GiveWay block queued behind a TAXI has no TAXI of its own to preview, so the route UAL2237 is driving decides: in the band the
     /// routes still meet at a node UAL926 has to clear, so the block waits. The TAXI holds short of F, so UAL2237 is still short of the
     /// node when UAL926 clears it and the block passes: a queued block stops nothing, and run on it would enter F first. UAL512 is
-    /// removed and 1R cleared after the TAXI: UAL2237 is stopped on 1L behind the 1R queue, since a cleared crossing goes ahead, and
-    /// UAL512 is frozen there under a HOLD (YAAT-2123).
+    /// removed and 1R cleared after the TAXI: at the band second UAL2237 holds short of 1R at rest on 1L (measured HoldingShortPhase
+    /// at 0.0 kt, 37.612871391, -122.378084083), and a cleared crossing goes ahead.
     /// </summary>
     [Fact]
     public void QueuedGiveWayBlock_DrivingARoute_WaitsForTheTail()
@@ -288,7 +289,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
                 CommandResult result = engine.SendCommand(HeldCallsign, "TAXI GL L LF F 28L HS F@LF; GIVEWAY UAL926 RWY 28L");
                 Assert.True(result.Success, result.Message);
-                RemoveTheFrozenOneRightHolder(engine);
+                RemoveUal512(engine);
                 CrossOneRight(engine);
                 CommandBlock block = Assert.Single(held.Queue.Blocks, b => b.Trigger?.Type == BlockTriggerType.GiveWay);
 
@@ -429,8 +430,8 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
 
     /// <summary>
     /// The queued form of the head-on rule: the block waits on the route being driven while UAL926 comes the other way along it.
-    /// UAL512 is removed and 1R cleared after the TAXI: UAL2237 is stopped on 1L behind the 1R queue, since a cleared crossing goes
-    /// ahead, and UAL512 is frozen there under a HOLD (YAAT-2123).
+    /// UAL512 is removed and 1R cleared after the TAXI: at the band second UAL2237 holds short of 1R at rest on 1L (measured
+    /// HoldingShortPhase at 0.0 kt, 37.612871391, -122.378084083), and a cleared crossing goes ahead.
     /// </summary>
     [Fact]
     public void QueuedGiveWayBlock_HeadOnAlongItsRoute_Holds()
@@ -442,7 +443,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
                 CommandResult result = engine.SendCommand(HeldCallsign, $"{HeadOnTaxi}; GIVEWAY UAL926 RWY 28L");
                 Assert.True(result.Success, result.Message);
-                RemoveTheFrozenOneRightHolder(engine);
+                RemoveUal512(engine);
                 CrossOneRight(engine);
                 CommandBlock block = Assert.Single(held.Queue.Blocks, b => b.Trigger?.Type == BlockTriggerType.GiveWay);
                 TaxiRoute route = RouteOf(held);
@@ -510,8 +511,8 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
     /// <summary>
     /// The queued form of the same geometry: a GiveWay block behind a TAXI that holds UAL2237 short of F at L on a route that runs on
     /// west along F into UAL926. The block passes only once UAL926's tail has cleared node 278. UAL512 is removed and 1R cleared
-    /// after the TAXI: UAL2237 is stopped on 1L behind the 1R queue, since a cleared crossing goes ahead, and UAL512 is frozen there
-    /// under a HOLD (YAAT-2123).
+    /// after the TAXI: at the band second UAL2237 holds short of 1R at rest on 1L (measured HoldingShortPhase at 0.0 kt,
+    /// 37.612871391, -122.378084083), and a cleared crossing goes ahead.
     /// </summary>
     [Fact]
     public void QueuedGiveWayBlock_HeldAtTheJunction_HeadOn_Holds()
@@ -523,7 +524,7 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 AircraftState traffic = Assert.IsType<AircraftState>(engine.FindAircraft(TrafficCallsign));
                 CommandResult result = engine.SendCommand(HeldCallsign, $"{MoveUpToTheJunction}; GIVEWAY UAL926 RWY 28L");
                 Assert.True(result.Success, result.Message);
-                RemoveTheFrozenOneRightHolder(engine);
+                RemoveUal512(engine);
                 CrossOneRight(engine);
                 CommandBlock block = Assert.Single(held.Queue.Blocks, b => b.Trigger?.Type == BlockTriggerType.GiveWay);
                 double requiredTailPastFt = HalfSpanFt(held.AircraftType) + GroundOutlineSweep.WingtipBufferFt;
@@ -1130,13 +1131,13 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
     /// <see cref="StartNodeId"/>; returns the second it stopped.
     ///
     /// <para>
-    /// From <see cref="FirstBandSecond"/> UAL2237 is stopped on 1L behind the 1R queue (a cleared crossing goes ahead with the far
-    /// side blocked), so the setup removes UAL512, frozen under a HOLD at the 1R bar, and clears 1R.
+    /// From <see cref="FirstBandSecond"/> UAL2237 holds short of 1R at rest on 1L (measured at the band second: HoldingShortPhase,
+    /// 0.0 kt at 37.612871391, -122.378084083), so the setup removes UAL512 and clears 1R.
     /// </para>
     /// </summary>
     private int HoldShortOfFAtL(SimulationEngine engine, AircraftState held)
     {
-        RemoveTheFrozenOneRightHolder(engine);
+        RemoveUal512(engine);
         CommandResult result = engine.SendCommand(HeldCallsign, MoveUpToTheJunction);
         Assert.True(result.Success, result.Message);
         CrossOneRight(engine);
@@ -1162,13 +1163,12 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
     }
 
     /// <summary>
-    /// Removes UAL512, frozen under a HOLD at the 1R bar that a later RES never released (YAAT-2123), from the 1R queue UAL2237
-    /// stands behind on 1L.
+    /// Removes UAL512 from the scene: released by the RES of t=1915 it is no longer the 1R queue's lead, but taxiing away on 1L
+    /// toward 28L (measured at the band second: TaxiingPhase, 29.5 kt on heading 27.63 at 37.613568376, -122.374301981).
     /// </summary>
-    private static void RemoveTheFrozenOneRightHolder(SimulationEngine engine)
+    private static void RemoveUal512(SimulationEngine engine)
     {
-        AircraftState frozen = Assert.IsType<AircraftState>(engine.FindAircraft("UAL512"));
-        Assert.True(frozen.Ground.Hold is { Kind: HoldKind.HoldPosition }, $"test setup: UAL512 should be under a HOLD, hold {frozen.Ground.Hold}");
+        Assert.IsType<AircraftState>(engine.FindAircraft("UAL512"));
         engine.DeleteAircraft("UAL512", "test setup");
     }
 
