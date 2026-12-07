@@ -33,7 +33,7 @@ All Commands
     Speed… alias:SPD …
       speed flyout
     Resume normal speed alias:RNS
-    Reduce to final approach speed alias:RFAS
+    Reduce to final approach speed - 144 kt alias:RFAS
     ROUTE [disabled]
     Direct to… alias:DCT
       direct to flyout

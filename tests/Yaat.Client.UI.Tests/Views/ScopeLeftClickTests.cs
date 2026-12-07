@@ -404,7 +404,161 @@ public class ScopeLeftClickTests
             await scope.LastEntryRun;
 
             Assert.Equal("AAL1", targeted);
-            Assert.Equal("SP1 AAL1", scope.LastSentEntryText);
+            Assert.Equal("AAL1 SP1", scope.LastSentEntryText);
+        }
+    }
+
+    /// <summary>
+    /// With nothing slewed the token after <c>MF Y</c> is a callsign, not text: <c>MF Y AAL1</c> clears AAL1's scratchpad 1,
+    /// though AAL1 is short enough to be text for a slewed track.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task NoSlew_ShortCallsignToken_ClearsThatTracksScratchpad()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            AddAircraft(main, "AAL1", 5000);
+            Assert.True(scope.TypeEntryText("MF Y AAL1"));
+
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Equal("AAL1 SP1", scope.LastSentEntryText);
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>With nothing slewed and no aircraft of that callsign, the entry answers NO TRK and sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task NoSlew_CallsignTokenOfNoAircraft_AnswersNoTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            AddAircraft(main, "DAL2", 5000);
+            Assert.True(scope.TypeEntryText("MF Y UAL238"));
+
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.LastSentEntryText);
+            Assert.Equal(StarsErrorText.NoTrack, scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>With a track slewed, the token is that track's scratchpad 1 text, whatever its length or shape.</summary>
+    [AvaloniaFact]
+    public async Task Slew_ShortToken_SetsTheSlewedTracksScratchpadText()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            main.SelectedAircraft = AddAircraft(main, "DAL2", 6000);
+            Assert.True(scope.TypeEntryText("MF Y ABCD"));
+
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Equal("DAL2 SP1 ABCD", scope.LastSentEntryText);
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>A token of 5+ characters is sent as-is for the slewed track, as the sim's scratchpad check judges it.</summary>
+    [AvaloniaFact]
+    public async Task Slew_LongToken_SetsTheSlewedTracksScratchpadText()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            main.SelectedAircraft = AddAircraft(main, "DAL2", 6000);
+            Assert.True(scope.TypeEntryText("MF Y UAL238"));
+
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Equal("DAL2 SP1 UAL238", scope.LastSentEntryText);
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>
+    /// A clicked track is the slew whatever is selected: the body after <c>MF Y</c> is text for the clicked track, not for the
+    /// one selected before the click.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Slew_AClickedTrack_TakesTheTextNotTheSelection()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            AddAircraft(main, "DAL2", 5000);
+            main.SelectedAircraft = AddAircraft(main, "UAL5", 6000);
+            Assert.True(scope.TypeEntryText("MF Y AB"));
+
+            scope.FillTrackAndRun("DAL2");
+            await scope.LastEntryRun;
+
+            Assert.Equal("DAL2 SP1 AB", scope.LastSentEntryText);
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>Bare <c>MF Y</c> names no track with nothing slewed: it answers NO TRK and sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task NoSlew_BareScratchpad1_AnswersNoTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            AddAircraft(main, "DAL2", 5000);
+            Assert.True(scope.TypeEntryText("MF Y"));
+
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.LastSentEntryText);
+            Assert.Equal(StarsErrorText.NoTrack, scope.EntryResponse?.Message);
+        }
+    }
+
+    /// <summary>
+    /// A click whose fill leaves the entry as it was appended no callsign: <c>MF Y AAL1</c> clicked on AAL1 keeps its token as
+    /// that track's scratchpad text rather than clearing its scratchpad.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Slew_ClickOnATrackTheEntryAlreadyNames_KeepsTheTokenAsText()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            AddAircraft(main, "AAL1", 5000);
+            Assert.True(scope.TypeEntryText("MF Y AAL1"));
+
+            scope.FillTrackAndRun("AAL1");
+            await scope.LastEntryRun;
+
+            Assert.Equal("AAL1 SP1 AAL1", scope.LastSentEntryText);
+            Assert.Null(scope.EntryResponse);
+        }
+    }
+
+    /// <summary>With nothing slewed, a token that is no aircraft's callsign answers NO TRK and sends nothing.</summary>
+    [AvaloniaFact]
+    public async Task NoSlew_NonCallsignToken_AnswersNoTrack()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
+        using (scope)
+        {
+            AddAircraft(main, "DAL2", 5000);
+            Assert.True(scope.TypeEntryText("MF Y 12"));
+
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            Assert.Null(scope.LastSentEntryText);
+            Assert.Equal(StarsErrorText.NoTrack, scope.EntryResponse?.Message);
         }
     }
 

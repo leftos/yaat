@@ -16,8 +16,8 @@ namespace Yaat.Client.UI.Tests.Views;
 /// with a filed type then gets every tenth knot from its approach speed rounded up through its knots ceiling — the highest
 /// of its cruise, climb and descent speeds at the aircraft's altitude and the profile's FL150/FL240 climb and FL100 descent
 /// knots, plus 20 kt (10 for a piston), floored to ten and capped at 250 below 10,000 ft unless the type waives the limit —
-/// then, at or above FL240, the Mach rows its profile spans, each listed <c>M.78</c> and sent as <c>MACH .78</c>. Without a
-/// filed type the knots stay 150-350.
+/// then, at or above FL240, the Mach rows its profile spans, each listed <c>M.78</c> and sent as <c>MACH .78</c>. An aircraft
+/// with no flight plan filters by the type it flies; without any known type the knots stay 150-350.
 /// </summary>
 public class MenuCatalogSpeedTests
 {
@@ -120,6 +120,39 @@ public class MenuCatalogSpeedTests
     [AvaloniaFact]
     public void C172_At3000Ft_FloorAndPistonMargin() =>
         Assert.Equal([.. Leading("Final approach speed (62)"), .. Tens(70, 120)], SpeedItems("C172", 3_000));
+
+    /// <summary>A pop-up C172 with no flight plan filters by the type it flies, as an aircraft with a filed C172 does, and
+    /// never from the 150-350 list.</summary>
+    [AvaloniaFact]
+    public void NoFlightPlanC172_ListsItsOwnRange_NotThe150To350()
+    {
+        var popup = new AircraftModel
+        {
+            Callsign = Callsign,
+            AircraftType = "C172",
+            FiledAircraftType = "",
+            Altitude = 3_000,
+        };
+
+        Assert.Equal(SpeedItems(Aircraft("C172", 3_000)), SpeedItems(popup));
+        Assert.True(MenuCatalog.SpeedValues(popup).Knots.Max() < 350, "a C172 pop-up is offered knots past 349");
+    }
+
+    /// <summary>The type a no-plan aircraft flies is judged by its bare designator: <c>H/B763/L</c> is a B763, not an unknown
+    /// type, so its rows are the filed B763's own.</summary>
+    [AvaloniaFact]
+    public void NoFlightPlanPrefixedType_IsJudgedByItsBareDesignator()
+    {
+        var popup = new AircraftModel
+        {
+            Callsign = Callsign,
+            AircraftType = "H/B763/L",
+            FiledAircraftType = "",
+            Altitude = 3_000,
+        };
+
+        Assert.Equal(SpeedItems(Aircraft("B763", 3_000)), SpeedItems(popup));
+    }
 
     /// <summary>DH8D flies its DH8C sibling's profile with its own descent speeds merged on, which carries no Mach value, so
     /// FL250 gives knots only: ACD Vref 125 floors them at 130, and the highest value in play is the DH8D override's FL100

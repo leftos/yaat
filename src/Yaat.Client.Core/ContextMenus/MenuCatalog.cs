@@ -1413,23 +1413,22 @@ public static class MenuCatalog
     internal sealed record SpeedChoices(IReadOnlyList<int> Knots, IReadOnlyList<int> MachHundredths);
 
     /// <summary>
-    /// The speeds the Assign speed flyout offers. A filed type gets every tenth knot from its approach speed rounded up through
-    /// its knots ceiling — the highest of its cruise, climb and descent speeds at the aircraft's altitude and the profile's
-    /// FL150/FL240 climb and FL100 descent knots, plus 20 kt (10 for a piston), floored to ten, capped at 250 below 10,000 ft
-    /// unless the type waives the limit — then, at or above FL240, the Mach values its profile spans. Only a speed the pilot
-    /// accepts is offered: one the type can fly at its present altitude or at its assigned altitude, as the sim judges it
-    /// (<see cref="AircraftPerformance.MaxOperatingIasKts"/>, <see cref="AircraftPerformance.MaxOperatingMach"/> and
-    /// <see cref="AircraftPerformance.MinOperatingIasKts"/>), so no knots past the higher of the two maxima and no Mach past
-    /// Mmo. Without a filed type the knots stay 150-350.
+    /// The speeds the Assign speed flyout offers. An aircraft of a known type — its filed type, else the type it flies — gets
+    /// every tenth knot from its approach speed rounded up through its knots ceiling — the highest of its cruise, climb and
+    /// descent speeds at the aircraft's altitude and the profile's FL150/FL240 climb and FL100 descent knots, plus 20 kt (10
+    /// for a piston), floored to ten, capped at 250 below 10,000 ft unless the type waives the limit — then, at or above FL240,
+    /// the Mach values its profile spans. Only a speed the pilot accepts is offered: one the type can fly at its present
+    /// altitude or at its assigned altitude, as the sim judges it (<see cref="AircraftPerformance.MaxOperatingIasKts"/>,
+    /// <see cref="AircraftPerformance.MaxOperatingMach"/> and <see cref="AircraftPerformance.MinOperatingIasKts"/>), so no
+    /// knots past the higher of the two maxima and no Mach past Mmo. Without any known type the knots stay 150-350.
     /// </summary>
     internal static SpeedChoices SpeedValues(IMenuAircraft? aircraft)
     {
-        if (aircraft is null || string.IsNullOrEmpty(aircraft.FiledAircraftType))
+        if ((aircraft is null) || (PickerType(aircraft) is not { } type))
         {
             return new SpeedChoices(SpeedRange(150, 350), []);
         }
 
-        string type = aircraft.FiledAircraftType;
         AircraftCategory category = AircraftCategorization.Categorize(type);
         double altitude = Math.Max(aircraft.AltitudeFeet, 0);
 
@@ -1491,17 +1490,34 @@ public static class MenuCatalog
             || ((assignedAltitude is { } assigned) && AircraftPerformance.IsMachFlyableAt(flown, mach, assigned));
     }
 
-    /// <summary>The filed type's final approach speed rounded to the knot; null without a filed type or a positive speed.</summary>
+    /// <summary>The known type's final approach speed rounded to the knot; null without one or a positive speed.</summary>
     internal static int? FinalApproachKnots(IMenuAircraft? aircraft)
     {
-        if (aircraft is null || string.IsNullOrEmpty(aircraft.FiledAircraftType))
+        if (PickerType(aircraft) is not { } type)
         {
             return null;
         }
 
-        AircraftCategory category = AircraftCategorization.Categorize(aircraft.FiledAircraftType);
-        int knots = (int)Math.Round(AircraftPerformance.ApproachSpeed(aircraft.FiledAircraftType, category), MidpointRounding.AwayFromZero);
+        AircraftCategory category = AircraftCategorization.Categorize(type);
+        int knots = (int)Math.Round(AircraftPerformance.ApproachSpeed(type, category), MidpointRounding.AwayFromZero);
         return (knots > 0) ? knots : null;
+    }
+
+    // The type the speed picker judges by: the filed type, else the bare designator of the type the aircraft flies; null when
+    // the aircraft is unknown or has neither, which is the only case left to the 150-350 list.
+    private static string? PickerType(IMenuAircraft? aircraft)
+    {
+        if (aircraft is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrEmpty(aircraft.FiledAircraftType))
+        {
+            return aircraft.FiledAircraftType;
+        }
+
+        return string.IsNullOrEmpty(aircraft.BaseAircraftType) ? null : aircraft.BaseAircraftType;
     }
 
     /// <summary>

@@ -142,6 +142,10 @@ public sealed partial class ScopeViewModel
     // True while a click fill writes the entry, so its own write keeps the record.
     private bool _fillingFromClick;
 
+    // Whether the last click fill changed the entry: false when the entry already ended with the clicked track's callsign, which
+    // the fill therefore did not append, so ClickedSlew keeps that word as the entry's own text instead of stripping it.
+    private bool _lastFillChanged;
+
     // Whether the entry is an RP (StarsEntryParser.TrackRepositionType), and the owner kind of the track selected when its RP
     // word went in (F2's seed or the typed word), which its dialect reads from until it has a first clicked track
     // (RepositionOwnerTemplateId).
@@ -186,9 +190,10 @@ public sealed partial class ScopeViewModel
     private string? RepositionOwnerTemplateId =>
         (RepositionSlewsOf(EntryText, _clickSlews) is [var first, ..]) ? OwnerTemplateIdOf(first) : _repositionSeedOwnerTemplateId;
 
-    // Records a click on callsign whose fill (fill) wrote the entry.
+    // Records a click on callsign whose fill (fill) wrote the entry, and whether that fill changed it.
     private void FillFromClick(string callsign, Action fill)
     {
+        _lastFillChanged = ScopeEntryFill.ChangesTrack(EntryText, callsign, FillContext(callsign), IsKnownCallsign);
         _fillingFromClick = true;
         try
         {
@@ -988,7 +993,9 @@ public sealed partial class ScopeViewModel
             return null;
         }
 
-        string rest = entry[..space].TrimEnd();
+        // The last word is the click's own only when its fill appended it: a click on a track the entry already names leaves the
+        // entry as it was, and that word stays part of the entry's text.
+        string rest = _lastFillChanged ? entry[..space].TrimEnd() : entry;
         string callsign = clicks[^1];
         bool stars =
             ScopeEntryClassifier.Classify(rest, ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme).Kind
@@ -1277,7 +1284,9 @@ public sealed partial class ScopeViewModel
     /// The text a supported STARS entry sends, once the rows that need the Scope's state have it. <paramref name="slew"/> is
     /// CRC's slew (a clicked track, else the selected aircraft): an entry that acts on one (it has a
     /// <see cref="StarsEntryRead.WithoutSlew"/>) answers that when there is none, else runs on it (<see cref="ResolveOnSlew"/>);
-    /// any other runs by what it needs (<see cref="ResolveStarsNeed"/>).
+    /// any other runs by what it needs (<see cref="ResolveStarsNeed"/>). An MF Y entry's one token: with a track slewed it is that
+    /// track's scratchpad 1 text; with none it is the FLID, whose scratchpad 1 is cleared, or its answer for no slew when no
+    /// aircraft has that callsign (<see cref="StarsEntryRead.TranslationWithoutSlew"/>).
     /// </summary>
     /// <returns>The text to send, or null and the refusal to answer with.</returns>
     private (string? Text, string? Refusal) ResolveStarsEntry(string entry, string translation, ScopeSlew slew)
@@ -1292,8 +1301,18 @@ public sealed partial class ScopeViewModel
             return ResolveStarsNeed(read, translation, slew);
         }
 
-        return (slew.Aircraft is { } slewed) ? ResolveOnSlew(read, translation, slewed) : (null, withoutSlew);
+        if (slew.Aircraft is { } slewed)
+        {
+            return ResolveOnSlew(read, translation, slewed);
+        }
+
+        return (read.TranslationWithoutSlew is { } onCallsign) ? ResolveTokenAsCallsign(read, onCallsign, withoutSlew) : (null, withoutSlew);
     }
+
+    // With nothing slewed the entry's token is a FLID: sends the entry's command for no slew when the Scope has that callsign,
+    // else its answer for no slew.
+    private (string? Text, string? Refusal) ResolveTokenAsCallsign(StarsEntryRead read, string onCallsign, string withoutSlew) =>
+        ((read.Callsign is { } callsign) && IsKnownCallsign(callsign)) ? (onCallsign, null) : (null, withoutSlew);
 
     /// <summary>
     /// An entry that acts on the slewed track <paramref name="slewed"/>: <c>*J</c>/<c>*P</c> with a size and bare <c>MF R</c>

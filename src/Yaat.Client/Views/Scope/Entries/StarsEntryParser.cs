@@ -130,7 +130,10 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
     /// <summary>What the translation needs from the Scope's state before it is sent.</summary>
     public StarsEntryNeed Need { get; init; }
 
-    /// <summary>The callsign typed after the entry, or null when the entry acts on the selected aircraft.</summary>
+    /// <summary>
+    /// The callsign typed after the entry, or null when the entry acts on the selected aircraft; for a one-token <c>MF Y</c> it
+    /// is the FLID, read only when nothing is slewed (<see cref="TranslationWithoutSlew"/>).
+    /// </summary>
     public string? Callsign { get; init; }
 
     /// <summary>
@@ -163,6 +166,12 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
     /// entry needs no slew.
     /// </summary>
     public string? WithoutSlew { get; init; }
+
+    /// <summary>
+    /// The YAAT command an entry that acts on CRC's slew sends when nothing is slewed, in place of answering
+    /// <see cref="WithoutSlew"/>; null when there is none.
+    /// </summary>
+    public string? TranslationWithoutSlew { get; init; }
 
     /// <summary>Whether the entry maps to a YAAT command.</summary>
     public bool Supported => Translation is not null;
@@ -611,20 +620,30 @@ internal static partial class StarsEntryParser
             WithoutSlew = withoutSlew,
         };
 
-    // MF Y in CRC's order: [callsign] then the text, the altitude or a +text for scratchpad 2. One callsign-shaped token of five
-    // or more characters is a callsign whose scratchpad 1 is cleared; a shorter token is the text.
+    // MF Y in CRC's order: [callsign] then the text, the altitude or a +text for scratchpad 2. With a track slewed the token is
+    // that track's scratchpad 1 text; with none it is the FLID, whose scratchpad 1 is cleared, or NO TRK when no aircraft has it.
     private static StarsEntryRead ReadScratchpad1(string first, string[] rest) =>
         rest switch
         {
-            [] => Supported(first, "SP1", CanonicalCommandType.Scratchpad1),
-            [string callsign] when (callsign.Length >= 5) && IsCallsign(callsign) => Supported(
-                first,
-                $"{callsign} SP1",
-                CanonicalCommandType.Scratchpad1
-            ),
+            [] => Supported(first, "SP1", CanonicalCommandType.Scratchpad1) with { WithoutSlew = StarsErrorText.NoTrack },
+            [string token] when !IsFieldToken(token) => Scratchpad1OrText(first, token),
             [string token] => ReadScratchpad1Field(first, token, null),
             [string callsign, string token] when IsCallsign(callsign) => ReadScratchpad1Field(first, token, callsign),
             _ => Unsupported(first),
+        };
+
+    // Whether a one-token body is a scratchpad field of its own (+text for scratchpad 2, ### for the pilot-reported altitude)
+    // rather than the text-or-FLID form the slew decides.
+    private static bool IsFieldToken(string token) => token.StartsWith('+') || Altitude().IsMatch(token);
+
+    // One token, whose reading the slew decides: the slewed track gets it as its scratchpad 1 text; with none it is the FLID,
+    // whose scratchpad 1 is cleared, or NO TRK when no aircraft has that callsign.
+    private static StarsEntryRead Scratchpad1OrText(string first, string token) =>
+        Supported(first, $"SP1 {token}", CanonicalCommandType.Scratchpad1) with
+        {
+            WithoutSlew = StarsErrorText.NoTrack,
+            TranslationWithoutSlew = $"{token} SP1",
+            Callsign = token,
         };
 
     // The field after MF Y [callsign]: +text for scratchpad 2, ### for the pilot-reported altitude, else 1-4 characters of text.
