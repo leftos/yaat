@@ -71,6 +71,7 @@ public sealed class HoldingPatternPhase : Phase
     public double? HoldAltitudeFt { get; init; }
 
     private HoldState _state = HoldState.NavigatingToFix;
+    private bool _holdingSpeedReductionStarted;
     private HoldingEntry _entry;
     private TrueHeading _outboundHeading;
     private TrueHeading _correctedOutboundHeading;
@@ -165,6 +166,7 @@ public sealed class HoldingPatternPhase : Phase
                 IsMissedApproachHold = IsMissedApproachHold,
                 IsClearanceLimitHold = IsClearanceLimitHold,
                 ClearanceLimitReported = ClearanceLimitReported,
+                _holdingSpeedReductionStarted = _holdingSpeedReductionStarted,
             }
         );
 
@@ -279,6 +281,11 @@ public sealed class HoldingPatternPhase : Phase
 
     private void TickNavigatingToFix(PhaseContext ctx)
     {
+        if (StartHoldingSpeedReductionWhenNear(ctx))
+        {
+            DecelerateToHoldingSpeed(ctx);
+        }
+
         if (!AtFix(ctx))
         {
             return;
@@ -553,13 +560,68 @@ public sealed class HoldingPatternPhase : Phase
 
     private bool AtFix(PhaseContext ctx) => GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(FixLat, FixLon)) < ArrivalNm;
 
+    /// <summary>
+    /// Starts the reduction to the holding speed within <see cref="FlightPhysics.ClearanceLimitSlowdownMinutes"/> of the
+    /// fix (AIM 5-3-8.d). A Mach hold and SMAX end here rather than at the fix, so nothing rewrites the target speed from
+    /// them while the aircraft slows. True once it has started, so the caller lowers the target every tick after, as a
+    /// descent brings the holding maximum for the aircraft's altitude down.
+    /// </summary>
+    private bool StartHoldingSpeedReductionWhenNear(PhaseContext ctx)
+    {
+        if (_holdingSpeedReductionStarted)
+        {
+            return true;
+        }
+
+        // AIM 5-3-8.d is the rule used here: the reduction starts 3 minutes from the clearance limit, so the aircraft
+        // crosses it at or below the maximum holding airspeed. AIM 5-3-8.j.8(a) and (e) read as "at holding speed by 3
+        // minutes"; 3 minutes out is the lower bound of those readings, so starting here satisfies them too.
+        double minutesToFix = FlightPhysics.MinutesTo(ctx.Aircraft, new LatLon(FixLat, FixLon));
+        if (minutesToFix > FlightPhysics.ClearanceLimitSlowdownMinutes)
+        {
+            return false;
+        }
+
+        _holdingSpeedReductionStarted = true;
+        Commands.FlightCommandHandler.EndMachHoldAndSpeedMax(ctx.Aircraft);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[HoldingPattern] {Callsign}: {Minutes:F1} min to {Fix}, reducing to the holding speed",
+                ctx.Aircraft.Callsign,
+                minutesToFix,
+                FixName
+            );
+        }
+
+        return true;
+    }
+
     private static void DecelerateToHoldingSpeed(PhaseContext ctx)
     {
-        double maxHold = AircraftPerformance.HoldingSpeed(ctx.AircraftType, ctx.Aircraft.Altitude);
+        double maxHold = HoldingTargetSpeed(ctx);
         if (ctx.Targets.TargetSpeed is null || ctx.Targets.TargetSpeed > maxHold)
         {
             ctx.Targets.TargetSpeed = maxHold;
         }
+    }
+
+    /// <summary>
+    /// The speed a hold is flown at: its altitude's holding maximum (AIM 5-3-8.j), capped by what the aircraft is told or
+    /// is already flying. A controller's assignment stands, including one below the maximum; with none, the present IAS
+    /// does, since a Mach at high altitude can hold below it. The maximum is a ceiling, never a speed to fly up to, so
+    /// the reduction never raises the aircraft's speed.
+    /// </summary>
+    private static double HoldingTargetSpeed(PhaseContext ctx)
+    {
+        double maxHold = AircraftPerformance.HoldingSpeed(ctx.AircraftType, ctx.Aircraft.Altitude);
+        ControlTargets targets = ctx.Aircraft.Targets;
+        if ((targets.HasExplicitSpeedCommand) && (targets.AssignedSpeed is { } assigned))
+        {
+            return Math.Min(assigned, maxHold);
+        }
+
+        return Math.Min(maxHold, ctx.Aircraft.IndicatedAirspeed);
     }
 
     private static bool IsHeadingClose(double current, double target)
@@ -610,6 +672,7 @@ public sealed class HoldingPatternPhase : Phase
             IsMissedApproachHold = IsMissedApproachHold,
             IsClearanceLimitHold = IsClearanceLimitHold,
             ClearanceLimitReported = ClearanceLimitReported,
+            SpeedReductionStarted = _holdingSpeedReductionStarted,
             State = (int)_state,
             ResolvedEntry = (int)_entry,
             OutboundHeadingDeg = _outboundHeading.Degrees,
@@ -636,6 +699,7 @@ public sealed class HoldingPatternPhase : Phase
             IsMissedApproachHold = dto.IsMissedApproachHold,
             IsClearanceLimitHold = dto.IsClearanceLimitHold,
             ClearanceLimitReported = dto.ClearanceLimitReported,
+            _holdingSpeedReductionStarted = dto.SpeedReductionStarted,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
             _state = (HoldState)dto.State,

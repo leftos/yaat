@@ -2355,6 +2355,12 @@ public sealed class HoldingPatternPhaseDto : PhaseDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ClearanceLimitReported { get; init; }
 
+    /// <summary>The reduction to the holding speed has started (AIM 5-3-8.d): the one-time end of the Mach hold and SMAX
+    /// has run, so a restore must not run it again over a Mach the controller has since issued. Optional (defaults
+    /// false) and written only when true, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SpeedReductionStarted { get; init; }
+
     public required int State { get; init; }
     public required int ResolvedEntry { get; init; }
     public required double OutboundHeadingDeg { get; init; }

@@ -2143,6 +2143,8 @@ The pilot reads the hold back: "hold east of SUNOL on the 270 inbound course, 10
 
 The hold takes the aircraft off its vector: the assigned heading is cleared when the hold starts (a queued hold keeps the vector until then), so a later `CAPP` builds the published procedure rather than an implied PTAC. Any RPO command (heading, altitude, approach, etc.) exits the hold.
 
+An aircraft cleared to hold starts slowing to the maximum holding speed for its altitude when it is 3 minutes (at its present ground speed) from the fix (AIM 5-3-8.d), so it crosses the fix at or below it; a Mach hold or `SMAX` ends at that point. The maximum is a ceiling: an explicit `SPD` below it is kept through the entry and in the hold.
+
 The explicit verb is `HOLDP`. However, `HOLD` followed by holding pattern arguments (fix name + inbound course + direction/leg) is automatically recognized as a holding pattern rather than a ground hold-position command.
 
 ### Hold Commands
@@ -2154,7 +2156,7 @@ The explicit verb is `HOLDP`. However, `HOLD` followed by holding pattern argume
 | `HFIXL {fix}` / `HFIXR {fix}` | Fly to fix, then left/right 360s |
 | `HFIX {fix}` | Fly to fix, then hover — **helicopters only**; fixed-wing aircraft are rejected and should use `HFIXL`/`HFIXR` |
 
-Starting any of these holds clears the assigned heading. Winged-aircraft holds (`HPPL`/`HPPR`, `HFIXL`/`HFIXR`) decelerate to holding speed while orbiting and resume normal speed when the hold is cancelled. Under a Mach hold (or `SMAX`) an aircraft keeps the Mach to the holding fix, where it ends and the aircraft slows to holding speed; a `MACH` given after the `HOLD` ends at the fix likewise. A speed assigned during a hold, 360, 270 or S-turn stays: the maneuver neither slows the aircraft further (a hold reaching its fix) nor changes the speed when it ends. An altitude or speed command is flown without leaving the hold; any other command, such as a heading, clears it.
+Starting any of these holds clears the assigned heading. Winged-aircraft holds (`HPPL`/`HPPR`, `HFIXL`/`HFIXR`) decelerate to holding speed while orbiting and resume normal speed when the hold is cancelled. Under a Mach hold (or `SMAX`) an aircraft keeps the Mach until it is 3 minutes (at its present ground speed) from the holding fix, where it ends and the aircraft slows to holding speed; a `MACH` given after the `HOLD` ends there likewise. A speed assigned during a hold, 360, 270 or S-turn stays: the maneuver neither slows the aircraft further (a hold reaching its fix) nor changes the speed when it ends. An altitude or speed command is flown without leaving the hold; any other command, such as a heading, clears it.
 
 ### Track Operations
 

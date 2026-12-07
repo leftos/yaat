@@ -3,6 +3,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
@@ -859,34 +860,53 @@ public sealed class SpeedEnvelopeCapTests
     }
 
     /// <summary>
-    /// YAAT-1839: a hold issued far from its fix under a Mach hold keeps the Mach all the way to the fix, and there the
-    /// aircraft slows to the holding speed for the pattern. DM 250 keeps the descent above FL240, so the descent
-    /// handover does not end the Mach first.
+    /// YAAT-1853: a hold issued far from its fix under a Mach hold keeps the Mach until 3 minutes from the fix
+    /// (AIM 5-3-8.d, <see cref="FlightPhysics.ClearanceLimitSlowdownMinutes"/>), where the reduction to the holding speed
+    /// starts so the aircraft crosses the fix at or below the maximum holding airspeed. DM 250 keeps the descent above
+    /// FL240, so the descent handover does not end the Mach first.
     /// </summary>
     [Fact]
-    public void Mach_ThenHoldFarAhead_HoldsTheMachUntilTheFix()
+    public void Mach_ThenHoldFarAhead_HoldsTheMachUntilThreeMinutesOut()
     {
         AircraftState ac = HoldingAircraftEastOfSunol(120);
         Assert.True(Send(ac, "MACH .78").Success);
         Assert.True(Send(ac, "DM 250").Success);
         Assert.True(Send(ac, "HOLD SUNOL 090 R").Success);
+        HoldingPatternPhase phase = Assert.IsType<HoldingPatternPhase>(ac.Phases?.CurrentPhase);
+        LatLon fix = new(phase.FixLat, phase.FixLon);
 
+        bool machEnded = false;
+        double minutesAtLastMach = double.NaN;
         bool atFix = FlyWithPhases(
             ac,
             3_600,
             () =>
             {
-                if (!ac.Targets.NavigationRoute.Exists(fix => fix.Name == "SUNOL"))
+                if (!ac.Targets.NavigationRoute.Exists(target => target.Name == "SUNOL"))
                 {
                     return true;
                 }
 
-                Assert.Equal(0.78, ac.Targets.TargetMach);
+                if (ac.Targets.TargetMach is null)
+                {
+                    machEnded = true;
+                }
+                else
+                {
+                    Assert.Equal(0.78, ac.Targets.TargetMach);
+                    minutesAtLastMach = FlightPhysics.MinutesTo(ac, fix);
+                }
+
                 return false;
             }
         );
         _output.WriteLine($"at SUNOL: {ac.IndicatedAirspeed:F0} KIAS, {ac.Altitude:F0} ft, Mach {ac.Targets.TargetMach}");
+        _output.WriteLine($"the Mach ended after the last tick at {minutesAtLastMach:F2} min to the fix");
         Assert.True(atFix, "the hold never reached SUNOL");
+        Assert.True(machEnded, "the Mach never ended before the fix");
+        // The phase judges the lead at the start of a tick and the callback reads the end of the one before, so the last
+        // tick that still flew the Mach sits just above the lead rather than exactly on it.
+        Assert.InRange(minutesAtLastMach, FlightPhysics.ClearanceLimitSlowdownMinutes - 0.05, FlightPhysics.ClearanceLimitSlowdownMinutes + 0.05);
 
         AssertFliesTheHoldingSpeedInThePattern(ac);
     }

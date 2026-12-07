@@ -754,7 +754,7 @@ The hold-in-lieu (`BuildHoldInLieuPhase`) and the missed-approach hold (`Extract
   `[MinOutboundSeconds 20, MaxOutboundSeconds 300]`. Distance-based holds are unchanged.
 - **Entry geometry**: teardrop offset is `TeardropOffsetDeg = 30°` from the outbound heading
   (sign flips with hold direction, `HoldingPatternPhase.cs:204`); parallel flies the outbound heading and turns
-  back toward the fix on `EntryReturn`. Decelerates to `AircraftPerformance.HoldingSpeed` on arrival.
+  back toward the fix on `EntryReturn`. Decelerates to `AircraftPerformance.HoldingSpeed` from 3 minutes out (`FlightPhysics.ClearanceLimitSlowdownMinutes`, at the present ground speed; AIM 5-3-8.d) while navigating to the fix, never above an explicit slower assigned speed or the speed being flown; the one-time start is `_holdingSpeedReductionStarted`.
 
 ## Procedure turns — `ProcedureTurnPhase`
 
