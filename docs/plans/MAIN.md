@@ -9,7 +9,6 @@
 
 ## Do first
 
-- [/] YAAT-3582 A restored engine's first tick differs from a fresh replay (taxi speed target re-initialised) · release vNext — Urgent · Replay, snapshots and recordings
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
 
 ## PUSHP command (feat/pushp-command)
@@ -338,7 +337,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (18/72 done)
+### 1 Defects (19/72 done)
 - [ ] YAAT-410 Start-node hold aims the centre, not the nose; ILS/approach holds; firm taxi stop rate
 - [ ] YAAT-435 Let a re-route's stop lie behind the aircraft by under 3 ft on segment 0
 - [ ] YAAT-1669 Refuse a bare CTO at a runway-crossing hold short instead of departing the crossing runway
@@ -385,7 +384,6 @@
 - [ ] YAAT-1966 Cancel line-up-and-wait on a TAXI, and store a TAXI from it that crosses a runway until CROSS
 - [ ] YAAT-1996 Release a FOLLOWG follower stuck at 0 kt in Crossing Runway after a HOLD that overshoots between SFO 1L and 1R
 - [ ] YAAT-2005 Reset Unable and the moved stop when a CTO or LUAW re-clears a hold-short bar
-- [/] YAAT-2123 Release a HOLD with RES given while holding short at a runway crossing · release vNext
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
 - [ ] YAAT-2202 Judge a taxiway hold short re-armed when a ground FOLLOW resumes its route
 - [ ] YAAT-3336 Runway occupancy places a held aircraft half a length too near the runway; share the route-stop walk with the go-around
@@ -862,7 +860,7 @@
 
 ## Replay, snapshots and recordings
 
-### 1 Defects (8/36 done)
+### 1 Defects (9/36 done)
 - [ ] YAAT-2290 Replaying a solo server recording from t=0 loses the load-time auto-track state
 - [ ] YAAT-430 A restored or deferred AI-controller dispatch uses the student's facility hint, not the controller's
 - [ ] YAAT-726 Bug bundle's rebuilt replay sends landed arrivals around (N462NX, FDX109)
@@ -998,7 +996,7 @@
 - [ ] YAAT-1848 Fly a controller crossing speed issued after a delete-speed-restrictions
 - [ ] YAAT-1849 Restore the earlier SPD past a crossing when the SPD target was already reached
 - [/] YAAT-1853 Slow to the holding speed 3 minutes before the hold fix · release vNext
-- [ ] YAAT-1912 Stop an unassigned Mach from overriding published SID/STAR speeds in the speed planner · release vNext
+- [/] YAAT-1912 Stop an unassigned Mach from overriding published SID/STAR speeds in the speed planner · release vNext
 - [ ] YAAT-1913 Do not fly or draw active published speeds on a route rebuilt after a vector off the procedure
 - [ ] YAAT-1916 Give pistons no Mmo and TP2M turboprops sourced per-type Mmo instead of class figures below their own descent speed
 - [ ] YAAT-1917 Correct the C680 performance profile and source per-type Mmo for business jets on the BZJT class figure
