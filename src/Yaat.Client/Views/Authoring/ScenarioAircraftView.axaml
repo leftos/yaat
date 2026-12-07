@@ -75,458 +75,582 @@
         <Button x:Name="RemoveAircraftButton" Content="Remove" Padding="9,3" Command="{Binding RemoveAircraftCommand}" />
       </StackPanel>
     </Border>
-    <ScrollViewer
-      x:Name="DetailPanel"
-      DockPanel.Dock="Right"
-      Width="320"
-      Background="{DynamicResource YaatSurfaceBrush}"
-      BorderBrush="{DynamicResource YaatBorderBrush}"
-      BorderThickness="1,0,0,0"
-      IsVisible="{Binding IsDetailVisible}"
-    >
-      <StackPanel Margin="10,4,10,10">
-        <TextBlock Classes="head" Text="Aircraft" />
-        <TextBlock Classes="lbl" Text="Callsign" />
-        <TextBox x:Name="CallsignBox" Text="{Binding Callsign}" Tag="{Binding CommitCallsignCommand}" />
-        <TextBlock
-          x:Name="CallsignIssueText"
-          Classes="err"
-          Classes.hint="{Binding CallsignIssue.IsAdvisory, FallbackValue=False}"
-          Text="{Binding CallsignIssue.Text}"
-          IsVisible="{Binding CallsignIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <TextBlock Classes="lbl" Text="Type" />
-        <AutoCompleteBox
-          x:Name="TypeBox"
-          Text="{Binding AircraftType, Mode=TwoWay}"
-          ItemsSource="{Binding TypeSuggestions}"
-          FilterMode="None"
-          MinimumPrefixLength="1"
-          Tag="{Binding CommitAircraftTypeCommand}"
-          SelectionChanged="OnListPicked"
-          DropDownClosed="OnListClosed"
-        />
-        <TextBlock
-          x:Name="AircraftTypeIssueText"
-          Classes="err"
-          Classes.hint="{Binding AircraftTypeIssue.IsAdvisory, FallbackValue=False}"
-          Text="{Binding AircraftTypeIssue.Text}"
-          IsVisible="{Binding AircraftTypeIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <TextBlock Classes="lbl" Text="Transponder" />
-        <TextBox x:Name="TransponderBox" Text="{Binding Transponder}" Tag="{Binding CommitTransponderCommand}" />
-        <TextBlock Classes="lbl" Text="Spawn delay" />
-        <TextBox x:Name="SpawnDelayBox" Text="{Binding SpawnDelay}" Tag="{Binding CommitSpawnDelayCommand}" />
-        <TextBlock
-          Classes="err"
-          Text="{Binding SpawnDelayError}"
-          IsVisible="{Binding SpawnDelayError, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <StackPanel Orientation="Horizontal" Spacing="5">
-          <TextBlock x:Name="TaxiTimeLabel" Classes="lbl" Text="Taxi time (seconds)" />
-          <ContentControl Classes="yaat-only" Margin="0,6,0,2" />
-        </StackPanel>
-        <TextBox x:Name="TaxiTimeBox" Text="{Binding TaxiTime}" Tag="{Binding CommitTaxiTimeCommand}" />
-        <TextBlock
-          Classes="err"
-          Text="{Binding TaxiTimeError}"
-          IsVisible="{Binding TaxiTimeError, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <TextBlock Classes="lbl" Text="Airport" />
-        <ComboBox
-          x:Name="AirportBox"
-          IsEditable="True"
-          HorizontalAlignment="Stretch"
-          Text="{Binding Airport, Mode=TwoWay}"
-          ItemsSource="{Binding AirportOptions}"
-          Tag="{Binding CommitAirportCommand}"
-          SelectionChanged="OnListPicked"
-          DropDownClosed="OnListClosed"
-        />
-        <TextBlock
-          x:Name="AirportIssueText"
-          Classes="err"
-          Classes.hint="{Binding AirportIssue.IsAdvisory, FallbackValue=False}"
-          Text="{Binding AirportIssue.Text}"
-          IsVisible="{Binding AirportIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <TextBlock Classes="lbl" Text="Approach" />
-        <TextBox x:Name="ApproachBox" Text="{Binding Approach}" Tag="{Binding CommitApproachCommand}" />
-        <TextBlock Classes="lbl" Text="Difficulty" />
-        <TextBox x:Name="DifficultyBox" Text="{Binding Difficulty}" Tag="{Binding CommitDifficultyCommand}" />
-        <CheckBox x:Name="AltitudeProfileBox" Margin="0,8,0,0" Content="On altitude profile" IsChecked="{Binding OnAltitudeProfile}" />
-        <StackPanel Orientation="Horizontal" Spacing="5">
-          <TextBlock x:Name="RpoNoteLabel" Classes="lbl" Text="RPO note" />
-          <ContentControl Classes="yaat-only" Margin="0,6,0,2" />
-        </StackPanel>
-        <TextBox
-          x:Name="RpoNoteBox"
-          AcceptsReturn="True"
-          TextWrapping="Wrap"
-          MinHeight="60"
-          Text="{Binding RpoNote}"
-          Tag="{Binding CommitRpoNoteCommand}"
-        />
-
-        <TextBlock Classes="head" Text="Starting conditions" />
-        <TextBlock Classes="lbl" Text="Kind" />
-        <ComboBox
-          x:Name="StartKindPicker"
-          HorizontalAlignment="Stretch"
-          ItemsSource="{Binding StartKindOptions}"
-          DisplayMemberBinding="{Binding Label}"
-          SelectedItem="{Binding StartKindSelection}"
-        />
-        <TextBlock
-          x:Name="StartKindIssueText"
-          Classes="err"
-          Classes.hint="{Binding StartKindIssue.IsAdvisory, FallbackValue=False}"
-          Text="{Binding StartKindIssue.Text}"
-          IsVisible="{Binding StartKindIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-        />
-        <StackPanel IsVisible="{Binding ShowsParking}">
-          <TextBlock Classes="lbl" Text="Parking" />
-          <Grid ColumnDefinitions="*,6,Auto,6,Auto">
-            <TextBox x:Name="ParkingBox" Grid.Column="0" Text="{Binding Parking}" Tag="{Binding CommitParkingCommand}" />
-            <Button
-              x:Name="PickParkingButton"
-              Grid.Column="2"
-              Content="Pick on map"
-              Padding="9,3"
-              IsEnabled="{Binding CanPickParking}"
-              Click="OnPickParkingClick"
-            />
-            <Button
-              x:Name="AssignGateButton"
-              Grid.Column="4"
-              Content="Assign Gate"
-              Padding="9,3"
-              IsEnabled="{Binding CanPickParking}"
-              Click="OnAssignGateClick"
-            />
-          </Grid>
-          <TextBlock
-            x:Name="ParkingIssueText"
-            Classes="err"
-            Classes.hint="{Binding ParkingIssue.IsAdvisory, FallbackValue=False}"
-            Text="{Binding ParkingIssue.Text}"
-            IsVisible="{Binding ParkingIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsRunway}">
-          <TextBlock Classes="lbl" Text="Runway" />
-          <TextBox x:Name="RunwayBox" Text="{Binding Runway}" Tag="{Binding CommitRunwayCommand}" />
-          <TextBlock
-            x:Name="RunwayIssueText"
-            Classes="err"
-            Classes.hint="{Binding RunwayIssue.IsAdvisory, FallbackValue=False}"
-            Text="{Binding RunwayIssue.Text}"
-            IsVisible="{Binding RunwayIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsFix}">
-          <TextBlock Classes="lbl" Text="Fix or FRD" />
-          <TextBox x:Name="FixBox" Text="{Binding Fix}" Tag="{Binding CommitFixCommand}" />
-          <TextBlock
-            x:Name="FixIssueText"
-            Classes="err"
-            Classes.hint="{Binding FixIssue.IsAdvisory, FallbackValue=False}"
-            Text="{Binding FixIssue.Text}"
-            IsVisible="{Binding FixIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsCoordinates}">
-          <TextBlock Classes="lbl" Text="Latitude" />
-          <TextBox x:Name="LatitudeBox" Text="{Binding Latitude}" Tag="{Binding CommitLatitudeCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding LatitudeError}"
-            IsVisible="{Binding LatitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-          <TextBlock Classes="lbl" Text="Longitude" />
-          <TextBox x:Name="LongitudeBox" Text="{Binding Longitude}" Tag="{Binding CommitLongitudeCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding LongitudeError}"
-            IsVisible="{Binding LongitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-          <TextBlock
-            x:Name="CoordinatesIssueText"
-            Classes="err"
-            Classes.hint="{Binding CoordinatesIssue.IsAdvisory, FallbackValue=False}"
-            Text="{Binding CoordinatesIssue.Text}"
-            IsVisible="{Binding CoordinatesIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsAltitude}">
-          <TextBlock Classes="lbl" Text="Altitude (ft)" />
-          <TextBox x:Name="AltitudeBox" Text="{Binding Altitude}" Tag="{Binding CommitAltitudeCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding AltitudeError}"
-            IsVisible="{Binding AltitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsSpeed}">
-          <TextBlock Classes="lbl" Text="Speed (kt)" />
-          <TextBox x:Name="SpeedBox" Text="{Binding Speed}" Tag="{Binding CommitSpeedCommand}" />
-          <TextBlock Classes="err" Text="{Binding SpeedError}" IsVisible="{Binding SpeedError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsHeading}">
-          <TextBlock Classes="lbl" Text="Heading (deg)" />
-          <TextBox x:Name="HeadingBox" Text="{Binding Heading}" Tag="{Binding CommitHeadingCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding HeadingError}"
-            IsVisible="{Binding HeadingError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsNavigationPath}">
-          <TextBlock Classes="lbl" Text="Navigation path" />
-          <TextBox x:Name="NavigationPathBox" Text="{Binding NavigationPath}" Tag="{Binding CommitNavigationPathCommand}" />
-          <TextBlock
-            x:Name="NavigationPathIssueText"
-            Classes="err"
-            Classes.hint="{Binding NavigationPathIssue.IsAdvisory, FallbackValue=False}"
-            Text="{Binding NavigationPathIssue.Text}"
-            IsVisible="{Binding NavigationPathIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-        <StackPanel IsVisible="{Binding ShowsDistanceFromRunway}">
-          <TextBlock Classes="lbl" Text="Distance from runway (nm)" />
-          <TextBox x:Name="DistanceBox" Text="{Binding DistanceFromRunway}" Tag="{Binding CommitDistanceFromRunwayCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding DistanceFromRunwayError}"
-            IsVisible="{Binding DistanceFromRunwayError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-        </StackPanel>
-
-        <TextBlock Classes="head" Text="Flight plan" />
-        <CheckBox x:Name="HasFlightPlanBox" Margin="0,6,0,0" Content="Has flight plan" IsChecked="{Binding HasFlightPlan}" />
-        <StackPanel IsVisible="{Binding HasFlightPlan}">
-          <TextBlock Classes="lbl" Text="Rules" />
-          <ComboBox
-            x:Name="FlightRulesPicker"
-            HorizontalAlignment="Stretch"
-            ItemsSource="{Binding FlightRulesOptions}"
-            SelectedItem="{Binding FlightRulesPick}"
-          />
-          <TextBlock Classes="lbl" Text="Departure" />
-          <TextBox x:Name="DepartureBox" Text="{Binding Departure}" Tag="{Binding CommitDepartureCommand}" />
-          <TextBlock Classes="lbl" Text="Destination" />
-          <TextBox x:Name="DestinationBox" Text="{Binding Destination}" Tag="{Binding CommitDestinationCommand}" />
-          <TextBlock Classes="lbl" Text="Cruise altitude (ft)" />
-          <TextBox x:Name="CruiseAltitudeBox" Text="{Binding CruiseAltitude}" Tag="{Binding CommitCruiseAltitudeCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding CruiseAltitudeError}"
-            IsVisible="{Binding CruiseAltitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-          <TextBlock Classes="lbl" Text="Cruise speed (kt)" />
-          <TextBox x:Name="CruiseSpeedBox" Text="{Binding CruiseSpeed}" Tag="{Binding CommitCruiseSpeedCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding CruiseSpeedError}"
-            IsVisible="{Binding CruiseSpeedError, Converter={x:Static ObjectConverters.IsNotNull}}"
-          />
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-            <TextBlock Classes="lbl" VerticalAlignment="Bottom" Text="Route" />
-            <Button x:Name="FindRouteButton" Grid.Column="1" Margin="0,6,0,2" Padding="8,2">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <Path
-                  Width="16"
-                  Height="16"
-                  VerticalAlignment="Center"
-                  Stroke="{DynamicResource YaatTextBrush}"
-                  StrokeThickness="1.5"
-                  StrokeLineCap="Round"
-                  Data="M 11.2,7 A 4.2,4.2 0 1 1 2.8,7 A 4.2,4.2 0 1 1 11.2,7 M 10.2,10.2 L 13.8,13.8"
-                />
-                <TextBlock x:Name="FindRouteText" VerticalAlignment="Center" Text="Find Route…" />
-              </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="LeftEdgeAlignedTop" FlyoutPresenterClasses="routeFinder">
-                  <local:RouteFinderView DataContext="{Binding RouteFinder}" />
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-            <Button
-              x:Name="ApplyRouteButton"
-              Grid.Column="2"
-              Margin="4,6,0,2"
-              Padding="8,2"
-              Content="Apply Route…"
-              ToolTip.Tip="Stamp a library or found route and a profile onto this aircraft"
-              Click="OnApplyRouteClick"
-            />
-            <Button
-              x:Name="FlightStripEditorButton"
-              Grid.Column="3"
-              Margin="4,6,0,2"
-              Padding="8,2"
-              Content="Flight Strip Editor…"
-              ToolTip.Tip="Edit this aircraft's flight strip: spawn bay, annotation boxes and strip moves over time"
-              IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}"
-              Click="OnFlightStripEditorClick"
-            />
-          </Grid>
-          <TextBox x:Name="RouteBox" TextWrapping="Wrap" Text="{Binding FlightPlanRoute}" Tag="{Binding CommitFlightPlanRouteCommand}" />
-          <TextBlock Classes="lbl" Text="Remarks" />
-          <TextBox x:Name="RemarksBox" TextWrapping="Wrap" Text="{Binding Remarks}" Tag="{Binding CommitRemarksCommand}" />
-          <TextBlock Classes="lbl" Text="Filed type" />
-          <TextBox x:Name="FiledTypeBox" Text="{Binding FiledType}" Tag="{Binding CommitFiledTypeCommand}" />
-        </StackPanel>
-
-        <TextBlock Classes="head" Text="Preset commands" />
-        <ItemsControl x:Name="PresetList" ItemsSource="{Binding Presets}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ScenarioPresetRowViewModel">
-              <Border
-                Classes="preset"
-                Classes.selected="{Binding IsSelected}"
-                Margin="0,6,0,0"
-                Padding="6"
-                Background="{DynamicResource YaatSurfaceRaisedBrush}"
-                BorderThickness="1"
-                CornerRadius="3"
-              >
-                <StackPanel Spacing="3">
-                  <Grid ColumnDefinitions="*,6,64">
-                    <local:CommandSuggestBox
-                      x:Name="PresetCommandBox"
-                      Grid.Column="0"
-                      PlaceholderText="Command"
-                      Text="{Binding Command}"
-                      CommitCommand="{Binding CommitCommandCommand}"
-                      SuggestionAircraft="{Binding SuggestionAircraft}"
-                      PrimaryAirportId="{Binding SuggestionAirportId}"
-                    />
-                    <TextBox
-                      x:Name="PresetOffsetBox"
-                      Grid.Column="2"
-                      PlaceholderText="0:00"
-                      Text="{Binding Offset}"
-                      Tag="{Binding CommitOffsetCommand}"
-                    />
-                  </Grid>
+    <!-- YAATEdit's layout: the list across the top, a row splitter, and the selected aircraft's fields the full width below. -->
+    <Grid x:Name="AircraftLayout">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="340" MinHeight="100" />
+        <RowDefinition Height="4" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <DataGrid
+        x:Name="AircraftGrid"
+        Grid.Row="0"
+        ItemsSource="{Binding Rows}"
+        SelectedItem="{Binding Selected, Mode=TwoWay}"
+        SelectionMode="Extended"
+        IsReadOnly="True"
+        CanUserSortColumns="True"
+        CanUserReorderColumns="True"
+        CanUserResizeColumns="True"
+        GridLinesVisibility="Horizontal"
+      >
+        <DataGrid.Columns>
+          <DataGridTemplateColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Callsign" SortMemberPath="Callsign">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:ScenarioAircraftRowViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4" Margin="12,0" VerticalAlignment="Center">
                   <TextBlock
-                    Classes="err"
-                    Text="{Binding CommandError}"
-                    IsVisible="{Binding CommandError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    x:Name="RowIssueMarker"
+                    Classes="marker"
+                    Classes.hint="{Binding Issue.IsAdvisory, FallbackValue=False}"
+                    Text="●"
+                    ToolTip.Tip="{Binding Issue.Text}"
+                    IsVisible="{Binding Issue, Converter={x:Static ObjectConverters.IsNotNull}}"
                   />
-                  <TextBlock
-                    x:Name="PresetCommandIssueText"
-                    Classes="err"
-                    Classes.hint="{Binding CommandIssue.IsAdvisory, FallbackValue=False}"
-                    Text="{Binding CommandIssue.Text}"
-                    IsVisible="{Binding CommandIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  />
-                  <TextBlock
-                    Classes="err"
-                    Text="{Binding OffsetError}"
-                    IsVisible="{Binding OffsetError, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  />
-                  <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="PresetMoveUpButton" Content="Up" Padding="6,2" Command="{Binding MoveUpCommand}" />
-                    <Button x:Name="PresetMoveDownButton" Content="Down" Padding="6,2" Command="{Binding MoveDownCommand}" />
-                    <Button x:Name="PresetDuplicateButton" Content="Duplicate" Padding="6,2" Command="{Binding DuplicateCommand}" />
-                    <Button x:Name="PresetRemoveButton" Content="Remove" Padding="6,2" Command="{Binding RemoveCommand}" />
-                  </StackPanel>
+                  <TextBlock Text="{Binding Callsign}" />
                 </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Button x:Name="AddPresetButton" Margin="0,6,0,0" Content="Add preset" Padding="9,3" Command="{Binding AddPresetCommand}" />
-
-        <TextBlock Classes="head" Text="Auto-track" />
-        <CheckBox x:Name="HasAutoTrackBox" Margin="0,6,0,0" Content="Auto-track" IsChecked="{Binding HasAutoTrack}" />
-        <StackPanel IsVisible="{Binding HasAutoTrack}">
-          <TextBlock Classes="lbl" Text="Position" />
-          <ComboBox
-            x:Name="AutoTrackPositionPicker"
-            HorizontalAlignment="Stretch"
-            ItemsSource="{Binding AutoTrackPositionOptions}"
-            DisplayMemberBinding="{Binding Label}"
-            SelectedItem="{Binding AutoTrackPositionSelection}"
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Type" Binding="{Binding Type}" SortMemberPath="Type" />
+          <DataGridTextColumn
+            x:DataType="vm:ScenarioAircraftRowViewModel"
+            Header="Transponder"
+            Binding="{Binding Transponder}"
+            SortMemberPath="Transponder"
           />
-          <TextBlock
-            x:Name="AutoTrackPositionIssueText"
-            Classes="err"
-            Classes.hint="{Binding AutoTrackPositionIssue.IsAdvisory, FallbackValue=False}"
-            Text="{Binding AutoTrackPositionIssue.Text}"
-            IsVisible="{Binding AutoTrackPositionIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+          <DataGridTextColumn
+            x:DataType="vm:ScenarioAircraftRowViewModel"
+            Header="Spawn delay"
+            Binding="{Binding SpawnDelay}"
+            SortMemberPath="SpawnDelaySeconds"
           />
-          <TextBlock Classes="lbl" Text="Handoff delay (seconds)" />
-          <TextBox x:Name="HandoffDelayBox" Text="{Binding HandoffDelay}" Tag="{Binding CommitHandoffDelayCommand}" />
-          <TextBlock
-            Classes="err"
-            Text="{Binding HandoffDelayError}"
-            IsVisible="{Binding HandoffDelayError, Converter={x:Static ObjectConverters.IsNotNull}}"
+          <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Airport" Binding="{Binding Airport}" SortMemberPath="Airport" />
+          <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Start" Binding="{Binding Start}" SortMemberPath="Start" />
+          <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Route" Binding="{Binding Route}" SortMemberPath="Route" />
+          <DataGridTextColumn
+            x:DataType="vm:ScenarioAircraftRowViewModel"
+            Header="Presets"
+            Binding="{Binding Presets}"
+            SortMemberPath="PresetCount"
           />
-          <TextBlock Classes="lbl" Text="Scratchpad" />
-          <TextBox x:Name="ScratchPadBox" Text="{Binding ScratchPad}" Tag="{Binding CommitScratchPadCommand}" />
-          <TextBlock Classes="lbl" Text="Interim altitude" />
-          <TextBox x:Name="InterimAltitudeBox" Text="{Binding InterimAltitude}" Tag="{Binding CommitInterimAltitudeCommand}" />
-          <TextBlock Classes="lbl" Text="Cleared altitude" />
-          <TextBox x:Name="ClearedAltitudeBox" Text="{Binding ClearedAltitude}" Tag="{Binding CommitClearedAltitudeCommand}" />
-        </StackPanel>
-      </StackPanel>
-    </ScrollViewer>
-    <DataGrid
-      x:Name="AircraftGrid"
-      ItemsSource="{Binding Rows}"
-      SelectedItem="{Binding Selected, Mode=TwoWay}"
-      SelectionMode="Extended"
-      IsReadOnly="True"
-      CanUserSortColumns="True"
-      CanUserReorderColumns="True"
-      CanUserResizeColumns="True"
-      GridLinesVisibility="Horizontal"
-    >
-      <DataGrid.Columns>
-        <DataGridTemplateColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Callsign" SortMemberPath="Callsign">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate x:DataType="vm:ScenarioAircraftRowViewModel">
-              <StackPanel Orientation="Horizontal" Spacing="4" Margin="12,0" VerticalAlignment="Center">
-                <TextBlock
-                  x:Name="RowIssueMarker"
-                  Classes="marker"
-                  Classes.hint="{Binding Issue.IsAdvisory, FallbackValue=False}"
-                  Text="●"
-                  ToolTip.Tip="{Binding Issue.Text}"
-                  IsVisible="{Binding Issue, Converter={x:Static ObjectConverters.IsNotNull}}"
-                />
-                <TextBlock Text="{Binding Callsign}" />
+          <DataGridTextColumn
+            x:DataType="vm:ScenarioAircraftRowViewModel"
+            Header="Auto-track"
+            Binding="{Binding AutoTrack}"
+            SortMemberPath="AutoTrack"
+          />
+        </DataGrid.Columns>
+      </DataGrid>
+      <GridSplitter x:Name="AircraftSplitter" Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource YaatBorderBrush}" />
+      <ScrollViewer
+        x:Name="DetailPanel"
+        Grid.Row="2"
+        Background="{DynamicResource YaatSurfaceBrush}"
+        VerticalScrollBarVisibility="Auto"
+        IsVisible="{Binding IsDetailVisible}"
+      >
+        <StackPanel Margin="12,4,12,12">
+          <TextBlock Classes="head" Text="General" />
+          <Grid x:Name="GeneralGrid" ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10">
+            <StackPanel Grid.Row="0" Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Callsign" />
+              <TextBox x:Name="CallsignBox" Text="{Binding Callsign}" Tag="{Binding CommitCallsignCommand}" />
+              <TextBlock
+                x:Name="CallsignIssueText"
+                Classes="err"
+                Classes.hint="{Binding CallsignIssue.IsAdvisory, FallbackValue=False}"
+                Text="{Binding CallsignIssue.Text}"
+                IsVisible="{Binding CallsignIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="1">
+              <TextBlock Classes="lbl" Text="Type" />
+              <AutoCompleteBox
+                x:Name="TypeBox"
+                Text="{Binding AircraftType, Mode=TwoWay}"
+                ItemsSource="{Binding TypeSuggestions}"
+                FilterMode="None"
+                MinimumPrefixLength="1"
+                Tag="{Binding CommitAircraftTypeCommand}"
+                SelectionChanged="OnListPicked"
+                DropDownClosed="OnListClosed"
+              />
+              <TextBlock
+                x:Name="AircraftTypeIssueText"
+                Classes="err"
+                Classes.hint="{Binding AircraftTypeIssue.IsAdvisory, FallbackValue=False}"
+                Text="{Binding AircraftTypeIssue.Text}"
+                IsVisible="{Binding AircraftTypeIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="2">
+              <TextBlock Classes="lbl" Text="Transponder" />
+              <TextBox x:Name="TransponderBox" Text="{Binding Transponder}" Tag="{Binding CommitTransponderCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="3">
+              <TextBlock Classes="lbl" Text="Spawn delay" />
+              <TextBox x:Name="SpawnDelayBox" Text="{Binding SpawnDelay}" Tag="{Binding CommitSpawnDelayCommand}" />
+              <TextBlock
+                Classes="err"
+                Text="{Binding SpawnDelayError}"
+                IsVisible="{Binding SpawnDelayError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Airport" />
+              <ComboBox
+                x:Name="AirportBox"
+                IsEditable="True"
+                HorizontalAlignment="Stretch"
+                Text="{Binding Airport, Mode=TwoWay}"
+                ItemsSource="{Binding AirportOptions}"
+                Tag="{Binding CommitAirportCommand}"
+                SelectionChanged="OnListPicked"
+                DropDownClosed="OnListClosed"
+              />
+              <TextBlock
+                x:Name="AirportIssueText"
+                Classes="err"
+                Classes.hint="{Binding AirportIssue.IsAdvisory, FallbackValue=False}"
+                Text="{Binding AirportIssue.Text}"
+                IsVisible="{Binding AirportIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="1">
+              <TextBlock Classes="lbl" Text="Approach" />
+              <TextBox x:Name="ApproachBox" Text="{Binding Approach}" Tag="{Binding CommitApproachCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="2">
+              <TextBlock Classes="lbl" Text="Difficulty" />
+              <TextBox x:Name="DifficultyBox" Text="{Binding Difficulty}" Tag="{Binding CommitDifficultyCommand}" />
+            </StackPanel>
+            <CheckBox
+              x:Name="AltitudeProfileBox"
+              Grid.Row="1"
+              Grid.Column="3"
+              VerticalAlignment="Bottom"
+              Content="On altitude profile"
+              IsChecked="{Binding OnAltitudeProfile}"
+            />
+            <StackPanel Grid.Row="2" Grid.Column="0">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock x:Name="TaxiTimeLabel" Classes="lbl" Text="Taxi time (seconds)" />
+                <ContentControl Classes="yaat-only" Margin="0,6,0,2" />
               </StackPanel>
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Type" Binding="{Binding Type}" SortMemberPath="Type" />
-        <DataGridTextColumn
-          x:DataType="vm:ScenarioAircraftRowViewModel"
-          Header="Transponder"
-          Binding="{Binding Transponder}"
-          SortMemberPath="Transponder"
-        />
-        <DataGridTextColumn
-          x:DataType="vm:ScenarioAircraftRowViewModel"
-          Header="Spawn delay"
-          Binding="{Binding SpawnDelay}"
-          SortMemberPath="SpawnDelaySeconds"
-        />
-        <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Airport" Binding="{Binding Airport}" SortMemberPath="Airport" />
-        <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Start" Binding="{Binding Start}" SortMemberPath="Start" />
-        <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Route" Binding="{Binding Route}" SortMemberPath="Route" />
-        <DataGridTextColumn x:DataType="vm:ScenarioAircraftRowViewModel" Header="Presets" Binding="{Binding Presets}" SortMemberPath="PresetCount" />
-        <DataGridTextColumn
-          x:DataType="vm:ScenarioAircraftRowViewModel"
-          Header="Auto-track"
-          Binding="{Binding AutoTrack}"
-          SortMemberPath="AutoTrack"
-        />
-      </DataGrid.Columns>
-    </DataGrid>
+              <TextBox x:Name="TaxiTimeBox" Text="{Binding TaxiTime}" Tag="{Binding CommitTaxiTimeCommand}" />
+              <TextBlock
+                Classes="err"
+                Text="{Binding TaxiTimeError}"
+                IsVisible="{Binding TaxiTimeError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock x:Name="RpoNoteLabel" Classes="lbl" Text="RPO note" />
+                <ContentControl Classes="yaat-only" Margin="0,6,0,2" />
+              </StackPanel>
+              <TextBox
+                x:Name="RpoNoteBox"
+                AcceptsReturn="True"
+                TextWrapping="Wrap"
+                MinHeight="60"
+                Text="{Binding RpoNote}"
+                Tag="{Binding CommitRpoNoteCommand}"
+              />
+            </StackPanel>
+          </Grid>
+
+          <TextBlock Classes="head" Text="Starting conditions" />
+          <!-- The kind's fields flow in three columns right of Kind, aligned with the General grid's columns. -->
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Kind" />
+              <ComboBox
+                x:Name="StartKindPicker"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{Binding StartKindOptions}"
+                DisplayMemberBinding="{Binding Label}"
+                SelectedItem="{Binding StartKindSelection}"
+              />
+              <TextBlock
+                x:Name="StartKindIssueText"
+                Classes="err"
+                Classes.hint="{Binding StartKindIssue.IsAdvisory, FallbackValue=False}"
+                Text="{Binding StartKindIssue.Text}"
+                IsVisible="{Binding StartKindIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Grid.ColumnSpan="3" IsVisible="{Binding ShowsParking}">
+              <TextBlock Classes="lbl" Text="Parking" />
+              <Grid ColumnDefinitions="*,6,Auto,6,Auto">
+                <TextBox x:Name="ParkingBox" Grid.Column="0" Text="{Binding Parking}" Tag="{Binding CommitParkingCommand}" />
+                <Button
+                  x:Name="PickParkingButton"
+                  Grid.Column="2"
+                  Content="Pick on map"
+                  Padding="9,3"
+                  IsEnabled="{Binding CanPickParking}"
+                  Click="OnPickParkingClick"
+                />
+                <Button
+                  x:Name="AssignGateButton"
+                  Grid.Column="4"
+                  Content="Assign Gate"
+                  Padding="9,3"
+                  IsEnabled="{Binding CanPickParking}"
+                  Click="OnAssignGateClick"
+                />
+              </Grid>
+              <TextBlock
+                x:Name="ParkingIssueText"
+                Classes="err"
+                Classes.hint="{Binding ParkingIssue.IsAdvisory, FallbackValue=False}"
+                Text="{Binding ParkingIssue.Text}"
+                IsVisible="{Binding ParkingIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <UniformGrid Grid.Column="1" Grid.ColumnSpan="3" Columns="3" Margin="0,0,-10,0">
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsRunway}">
+                <TextBlock Classes="lbl" Text="Runway" />
+                <TextBox x:Name="RunwayBox" Text="{Binding Runway}" Tag="{Binding CommitRunwayCommand}" />
+                <TextBlock
+                  x:Name="RunwayIssueText"
+                  Classes="err"
+                  Classes.hint="{Binding RunwayIssue.IsAdvisory, FallbackValue=False}"
+                  Text="{Binding RunwayIssue.Text}"
+                  IsVisible="{Binding RunwayIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsFix}">
+                <TextBlock Classes="lbl" Text="Fix or FRD" />
+                <TextBox x:Name="FixBox" Text="{Binding Fix}" Tag="{Binding CommitFixCommand}" />
+                <TextBlock
+                  x:Name="FixIssueText"
+                  Classes="err"
+                  Classes.hint="{Binding FixIssue.IsAdvisory, FallbackValue=False}"
+                  Text="{Binding FixIssue.Text}"
+                  IsVisible="{Binding FixIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsCoordinates}">
+                <TextBlock Classes="lbl" Text="Latitude" />
+                <TextBox x:Name="LatitudeBox" Text="{Binding Latitude}" Tag="{Binding CommitLatitudeCommand}" />
+                <TextBlock
+                  Classes="err"
+                  Text="{Binding LatitudeError}"
+                  IsVisible="{Binding LatitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsCoordinates}">
+                <TextBlock Classes="lbl" Text="Longitude" />
+                <TextBox x:Name="LongitudeBox" Text="{Binding Longitude}" Tag="{Binding CommitLongitudeCommand}" />
+                <TextBlock
+                  Classes="err"
+                  Text="{Binding LongitudeError}"
+                  IsVisible="{Binding LongitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+                <TextBlock
+                  x:Name="CoordinatesIssueText"
+                  Classes="err"
+                  Classes.hint="{Binding CoordinatesIssue.IsAdvisory, FallbackValue=False}"
+                  Text="{Binding CoordinatesIssue.Text}"
+                  IsVisible="{Binding CoordinatesIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsAltitude}">
+                <TextBlock Classes="lbl" Text="Altitude (ft)" />
+                <TextBox x:Name="AltitudeBox" Text="{Binding Altitude}" Tag="{Binding CommitAltitudeCommand}" />
+                <TextBlock
+                  Classes="err"
+                  Text="{Binding AltitudeError}"
+                  IsVisible="{Binding AltitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsSpeed}">
+                <TextBlock Classes="lbl" Text="Speed (kt)" />
+                <TextBox x:Name="SpeedBox" Text="{Binding Speed}" Tag="{Binding CommitSpeedCommand}" />
+                <TextBlock
+                  Classes="err"
+                  Text="{Binding SpeedError}"
+                  IsVisible="{Binding SpeedError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsHeading}">
+                <TextBlock Classes="lbl" Text="Heading (deg)" />
+                <TextBox x:Name="HeadingBox" Text="{Binding Heading}" Tag="{Binding CommitHeadingCommand}" />
+                <TextBlock
+                  Classes="err"
+                  Text="{Binding HeadingError}"
+                  IsVisible="{Binding HeadingError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsNavigationPath}">
+                <TextBlock Classes="lbl" Text="Navigation path" />
+                <TextBox x:Name="NavigationPathBox" Text="{Binding NavigationPath}" Tag="{Binding CommitNavigationPathCommand}" />
+                <TextBlock
+                  x:Name="NavigationPathIssueText"
+                  Classes="err"
+                  Classes.hint="{Binding NavigationPathIssue.IsAdvisory, FallbackValue=False}"
+                  Text="{Binding NavigationPathIssue.Text}"
+                  IsVisible="{Binding NavigationPathIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,0" IsVisible="{Binding ShowsDistanceFromRunway}">
+                <TextBlock Classes="lbl" Text="Distance from runway (nm)" />
+                <TextBox x:Name="DistanceBox" Text="{Binding DistanceFromRunway}" Tag="{Binding CommitDistanceFromRunwayCommand}" />
+                <TextBlock
+                  Classes="err"
+                  Text="{Binding DistanceFromRunwayError}"
+                  IsVisible="{Binding DistanceFromRunwayError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                />
+              </StackPanel>
+            </UniformGrid>
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Classes="head" VerticalAlignment="Center" Text="Flight plan" />
+            <CheckBox
+              x:Name="HasFlightPlanBox"
+              Margin="0,12,0,0"
+              VerticalAlignment="Center"
+              Content="Has flight plan"
+              IsChecked="{Binding HasFlightPlan}"
+            />
+          </StackPanel>
+          <Grid
+            x:Name="FlightPlanGrid"
+            ColumnDefinitions="*,*,*"
+            RowDefinitions="Auto,Auto,Auto,Auto"
+            ColumnSpacing="10"
+            IsVisible="{Binding HasFlightPlan}"
+          >
+            <StackPanel Grid.Row="0" Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Rules" />
+              <ComboBox
+                x:Name="FlightRulesPicker"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{Binding FlightRulesOptions}"
+                SelectedItem="{Binding FlightRulesPick}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="1">
+              <TextBlock Classes="lbl" Text="Departure" />
+              <TextBox x:Name="DepartureBox" Text="{Binding Departure}" Tag="{Binding CommitDepartureCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="2">
+              <TextBlock Classes="lbl" Text="Destination" />
+              <TextBox x:Name="DestinationBox" Text="{Binding Destination}" Tag="{Binding CommitDestinationCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Cruise altitude (ft)" />
+              <TextBox x:Name="CruiseAltitudeBox" Text="{Binding CruiseAltitude}" Tag="{Binding CommitCruiseAltitudeCommand}" />
+              <TextBlock
+                Classes="err"
+                Text="{Binding CruiseAltitudeError}"
+                IsVisible="{Binding CruiseAltitudeError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="1">
+              <TextBlock Classes="lbl" Text="Cruise speed (kt)" />
+              <TextBox x:Name="CruiseSpeedBox" Text="{Binding CruiseSpeed}" Tag="{Binding CommitCruiseSpeedCommand}" />
+              <TextBlock
+                Classes="err"
+                Text="{Binding CruiseSpeedError}"
+                IsVisible="{Binding CruiseSpeedError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="2">
+              <TextBlock Classes="lbl" Text="Filed type" />
+              <TextBox x:Name="FiledTypeBox" Text="{Binding FiledType}" Tag="{Binding CommitFiledTypeCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <TextBlock Classes="lbl" VerticalAlignment="Bottom" Text="Route" />
+                <Button x:Name="FindRouteButton" Grid.Column="1" Margin="0,6,0,2" Padding="8,2">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Path
+                      Width="16"
+                      Height="16"
+                      VerticalAlignment="Center"
+                      Stroke="{DynamicResource YaatTextBrush}"
+                      StrokeThickness="1.5"
+                      StrokeLineCap="Round"
+                      Data="M 11.2,7 A 4.2,4.2 0 1 1 2.8,7 A 4.2,4.2 0 1 1 11.2,7 M 10.2,10.2 L 13.8,13.8"
+                    />
+                    <TextBlock x:Name="FindRouteText" VerticalAlignment="Center" Text="Find Route…" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <Flyout Placement="LeftEdgeAlignedTop" FlyoutPresenterClasses="routeFinder">
+                      <local:RouteFinderView DataContext="{Binding RouteFinder}" />
+                    </Flyout>
+                  </Button.Flyout>
+                </Button>
+                <Button
+                  x:Name="ApplyRouteButton"
+                  Grid.Column="2"
+                  Margin="4,6,0,2"
+                  Padding="8,2"
+                  Content="Apply Route…"
+                  ToolTip.Tip="Stamp a library or found route and a profile onto this aircraft"
+                  Click="OnApplyRouteClick"
+                />
+                <Button
+                  x:Name="FlightStripEditorButton"
+                  Grid.Column="3"
+                  Margin="4,6,0,2"
+                  Padding="8,2"
+                  Content="Flight Strip Editor…"
+                  ToolTip.Tip="Edit this aircraft's flight strip: spawn bay, annotation boxes and strip moves over time"
+                  IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  Click="OnFlightStripEditorClick"
+                />
+              </Grid>
+              <TextBox x:Name="RouteBox" TextWrapping="Wrap" Text="{Binding FlightPlanRoute}" Tag="{Binding CommitFlightPlanRouteCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3">
+              <TextBlock Classes="lbl" Text="Remarks" />
+              <TextBox x:Name="RemarksBox" TextWrapping="Wrap" Text="{Binding Remarks}" Tag="{Binding CommitRemarksCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="head" Text="Preset commands" />
+            <Button
+              x:Name="AddPresetButton"
+              Grid.Column="1"
+              VerticalAlignment="Bottom"
+              Content="Add preset"
+              Padding="9,3"
+              Command="{Binding AddPresetCommand}"
+            />
+          </Grid>
+          <!-- A T+ / Command / Actions table: the header's columns share their widths with every row's. -->
+          <StackPanel Grid.IsSharedSizeScope="True">
+            <Grid x:Name="PresetHeader" Margin="7,4,7,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="PresetActions" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Classes="lbl" Text="T+" />
+              <TextBlock Grid.Column="2" Classes="lbl" Text="Command" />
+              <TextBlock Grid.Column="4" Classes="lbl" Text="Actions" />
+            </Grid>
+            <ItemsControl x:Name="PresetList" ItemsSource="{Binding Presets}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScenarioPresetRowViewModel">
+                  <Border
+                    Classes="preset"
+                    Classes.selected="{Binding IsSelected}"
+                    Margin="0,4,0,0"
+                    Padding="6"
+                    Background="{DynamicResource YaatSurfaceRaisedBrush}"
+                    BorderThickness="1"
+                    CornerRadius="3"
+                  >
+                    <StackPanel Spacing="3">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="80" />
+                          <ColumnDefinition Width="8" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="8" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="PresetActions" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                          x:Name="PresetOffsetBox"
+                          Grid.Column="0"
+                          PlaceholderText="0:00"
+                          Text="{Binding Offset}"
+                          Tag="{Binding CommitOffsetCommand}"
+                        />
+                        <local:CommandSuggestBox
+                          x:Name="PresetCommandBox"
+                          Grid.Column="2"
+                          PlaceholderText="Command"
+                          Text="{Binding Command}"
+                          CommitCommand="{Binding CommitCommandCommand}"
+                          SuggestionAircraft="{Binding SuggestionAircraft}"
+                          PrimaryAirportId="{Binding SuggestionAirportId}"
+                        />
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <Button x:Name="PresetMoveUpButton" Content="Up" Padding="6,2" Command="{Binding MoveUpCommand}" />
+                          <Button x:Name="PresetMoveDownButton" Content="Down" Padding="6,2" Command="{Binding MoveDownCommand}" />
+                          <Button x:Name="PresetDuplicateButton" Content="Duplicate" Padding="6,2" Command="{Binding DuplicateCommand}" />
+                          <Button x:Name="PresetRemoveButton" Content="Remove" Padding="6,2" Command="{Binding RemoveCommand}" />
+                        </StackPanel>
+                      </Grid>
+                      <TextBlock
+                        Classes="err"
+                        Text="{Binding CommandError}"
+                        IsVisible="{Binding CommandError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      />
+                      <TextBlock
+                        x:Name="PresetCommandIssueText"
+                        Classes="err"
+                        Classes.hint="{Binding CommandIssue.IsAdvisory, FallbackValue=False}"
+                        Text="{Binding CommandIssue.Text}"
+                        IsVisible="{Binding CommandIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      />
+                      <TextBlock
+                        Classes="err"
+                        Text="{Binding OffsetError}"
+                        IsVisible="{Binding OffsetError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <TextBlock Classes="head" Text="Auto-track" />
+          <CheckBox x:Name="HasAutoTrackBox" Margin="0,6,0,0" Content="Auto-track" IsChecked="{Binding HasAutoTrack}" />
+          <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" IsVisible="{Binding HasAutoTrack}">
+            <StackPanel Grid.Row="0" Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Position" />
+              <ComboBox
+                x:Name="AutoTrackPositionPicker"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{Binding AutoTrackPositionOptions}"
+                DisplayMemberBinding="{Binding Label}"
+                SelectedItem="{Binding AutoTrackPositionSelection}"
+              />
+              <TextBlock
+                x:Name="AutoTrackPositionIssueText"
+                Classes="err"
+                Classes.hint="{Binding AutoTrackPositionIssue.IsAdvisory, FallbackValue=False}"
+                Text="{Binding AutoTrackPositionIssue.Text}"
+                IsVisible="{Binding AutoTrackPositionIssue, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="1">
+              <TextBlock Classes="lbl" Text="Handoff delay (seconds)" />
+              <TextBox x:Name="HandoffDelayBox" Text="{Binding HandoffDelay}" Tag="{Binding CommitHandoffDelayCommand}" />
+              <TextBlock
+                Classes="err"
+                Text="{Binding HandoffDelayError}"
+                IsVisible="{Binding HandoffDelayError, Converter={x:Static ObjectConverters.IsNotNull}}"
+              />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="2">
+              <TextBlock Classes="lbl" Text="Scratchpad" />
+              <TextBox x:Name="ScratchPadBox" Text="{Binding ScratchPad}" Tag="{Binding CommitScratchPadCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="3">
+              <TextBlock Classes="lbl" Text="Interim altitude" />
+              <TextBox x:Name="InterimAltitudeBox" Text="{Binding InterimAltitude}" Tag="{Binding CommitInterimAltitudeCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="0">
+              <TextBlock Classes="lbl" Text="Cleared altitude" />
+              <TextBox x:Name="ClearedAltitudeBox" Text="{Binding ClearedAltitude}" Tag="{Binding CommitClearedAltitudeCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
   </DockPanel>
 </UserControl>

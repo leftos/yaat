@@ -4,6 +4,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -16,20 +17,31 @@ namespace Yaat.Client.Views.Authoring;
 
 /// <summary>
 /// The Scenario Editor's Aircraft tab over a <see cref="ScenarioAircraftViewModel"/>: Add, Duplicate and Remove above a
-/// read-only grid of the scenario's aircraft, and right of it, while an aircraft is selected, its detail panel, whose text
-/// fields commit on focus loss or Enter through the commit command each names in its Tag, and whose type and airport
-/// boxes also commit a pick from their drop-down. The grid sorts its own view, never the document. Its column order,
-/// widths and sort (as the grid's view holds it) are saved to the aircraft-grid preference when they change, and the
-/// saved ones are applied once a copy's rows arrive and the grid is shown, so a tab not yet shown never drops them. In
-/// detail-only mode (<see cref="IsDetailOnly"/>) only the detail panel shows.
+/// read-only grid of the scenario's aircraft across the top (340 px by default, resized by the row splitter below it), and
+/// under it, the full width of the tab while an aircraft is selected, its detail panel, whose text fields commit on focus
+/// loss or Enter through the commit command each names in its Tag, and whose type and airport boxes also commit a pick
+/// from their drop-down. The grid sorts its own view, never the document. A selection made in code scrolls the selected
+/// row fully into the rows area; a pointer's selection scrolls only a row none of which is in view. Its column order,
+/// widths and sort (as the grid's view holds it) are saved to the aircraft-grid preference when they change, and the saved
+/// ones are applied once a copy's rows arrive and the grid is shown, so a tab not yet shown never drops them. In
+/// detail-only mode (<see cref="IsDetailOnly"/>) only the detail panel shows, as a column <see cref="DetailOnlyWidth"/> wide.
 /// </summary>
 public partial class ScenarioAircraftView : UserControl
 {
     /// <summary>Defines the <see cref="IsDetailOnly"/> property.</summary>
     public static readonly StyledProperty<bool> IsDetailOnlyProperty = AvaloniaProperty.Register<ScenarioAircraftView, bool>(nameof(IsDetailOnly));
 
-    // The detail panel's border as the XAML draws it, restored when detail-only mode is turned off.
-    private readonly Thickness _detailBorder;
+    /// <summary>The detail panel's width in detail-only mode, where its host gives it a column, not the tab's width.</summary>
+    public const double DetailOnlyWidth = 320;
+
+    // The list's row height and minimum and the splitter's row height as the user left them, restored when detail-only mode
+    // is turned off.
+    private GridLength _listHeight;
+    private double _listMinHeight;
+    private GridLength _splitterHeight;
+
+    // Set while a pointer press on the grid is being handled, so the selection it makes is told from one made in code.
+    private bool _pointerSelecting;
 
     private bool _restoring;
     private bool _layoutPending;
@@ -53,12 +65,14 @@ public partial class ScenarioAircraftView : UserControl
     public ScenarioAircraftView()
     {
         InitializeComponent();
-        _detailBorder = DetailPanel.BorderThickness;
         AircraftGrid.ColumnReordered += (_, _) => SaveLayout();
         AircraftGrid.PointerCaptureLost += (_, _) => SaveLayout();
         AircraftGrid.PropertyChanged += OnGridPropertyChanged;
         AircraftGrid.Loaded += OnGridLoaded;
         AircraftGrid.SelectionChanged += OnGridSelectionChanged;
+        AircraftGrid.AddHandler(PointerPressedEvent, (_, _) => _pointerSelecting = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AircraftGrid.AddHandler(PointerReleasedEvent, (_, _) => EndPointerSelection(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AircraftGrid.PointerCaptureLost += (_, _) => EndPointerSelection();
         DetailPanel.AddHandler(LostFocusEvent, OnFieldLostFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         DetailPanel.AddHandler(KeyDownEvent, OnFieldKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         if (FindRouteButton.Flyout is Flyout findRoute)
@@ -147,11 +161,21 @@ public partial class ScenarioAircraftView : UserControl
             bool full = !change.GetNewValue<bool>();
             AircraftToolbar.IsVisible = full;
             AircraftGrid.IsVisible = full;
+            AircraftSplitter.IsVisible = full;
             ApplyRouteButton.IsVisible = full;
+            DetailPanel.Width = full ? double.NaN : DetailOnlyWidth;
             FlightStripEditorButton.IsVisible = full;
-            DetailPanel.BorderThickness = full ? _detailBorder : default;
-            if (full)
+            RowDefinition list = AircraftLayout.RowDefinitions[0];
+            RowDefinition splitter = AircraftLayout.RowDefinitions[1];
+            if (!full)
             {
+                // The hidden list and splitter take no height, so the detail panel fills the view.
+                (_listHeight, _listMinHeight, _splitterHeight) = (list.Height, list.MinHeight, splitter.Height);
+                (list.Height, list.MinHeight, splitter.Height) = (new GridLength(0), 0, new GridLength(0));
+            }
+            else
+            {
+                (list.Height, list.MinHeight, splitter.Height) = (_listHeight, _listMinHeight, _splitterHeight);
                 // The saved layout waited while the grid was hidden; it applies now that the grid shows.
                 RestorePending();
             }
@@ -176,13 +200,57 @@ public partial class ScenarioAircraftView : UserControl
         }
     }
 
-    // The grid's rows selected with Ctrl-click and Shift-click reach the view model; Selected stays the primary row.
+    // The grid's rows selected with Ctrl-click and Shift-click reach the view model; Selected stays the primary row. Once
+    // laid out, a selection made in code (Add, a Checks row, the editor's own selection) scrolls its row fully into the rows
+    // area; a pointer's selection scrolls only a row none of which is in view, so it never moves the rows under the pointer.
     private void OnGridSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is ScenarioAircraftViewModel vm)
         {
             vm.SetSelectedIds(AircraftGrid.SelectedItems.OfType<ScenarioAircraftRowViewModel>().Select(r => r.Id));
         }
+
+        if (AircraftGrid.SelectedItem is { } selected)
+        {
+            bool byPointer = _pointerSelecting;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (
+                        ReferenceEquals(AircraftGrid.SelectedItem, selected)
+                        && AircraftGrid.IsEffectivelyVisible
+                        && !IsRowInView(selected, fully: !byPointer)
+                    )
+                    {
+                        AircraftGrid.ScrollIntoView(selected, null);
+                    }
+                },
+                DispatcherPriority.Loaded
+            );
+        }
+    }
+
+    // A pointer press's selection is handled by the time the dispatcher reaches background work.
+    private void EndPointerSelection() => Dispatcher.UIThread.Post(() => _pointerSelecting = false, DispatcherPriority.Background);
+
+    // Whether a row of the grid shows the item inside its rows area (under the column headers): fully, or at least in part.
+    private bool IsRowInView(object item, bool fully)
+    {
+        if (AircraftGrid.GetVisualDescendants().OfType<DataGridRowsPresenter>().FirstOrDefault() is not { } area)
+        {
+            return false;
+        }
+
+        double height = area.Bounds.Height;
+        return AircraftGrid
+            .GetVisualDescendants()
+            .OfType<DataGridRow>()
+            .Any(r =>
+                r.IsVisible
+                && ReferenceEquals(r.DataContext, item)
+                && (r.TranslatePoint(default, area) is { } top)
+                && (fully ? ((top.Y >= 0) && ((top.Y + r.Bounds.Height) <= height)) : ((top.Y < height) && ((top.Y + r.Bounds.Height) > 0)))
+            );
     }
 
     // Find Route opens a search for the selected aircraft; Apply, Escape and a click outside close it.

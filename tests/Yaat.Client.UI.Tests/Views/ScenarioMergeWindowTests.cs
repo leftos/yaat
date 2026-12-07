@@ -743,6 +743,42 @@ public sealed class ScenarioMergeWindowTests
         }
     }
 
+    // The merged aircraft's fields are a 320 px column whose grids split their width evenly; the Aircraft tab's own
+    // panel takes the full width again once detail-only mode is off.
+    [AvaloniaFact]
+    public void DetailOnlyMode_LaysTheFieldsOutInA320PxColumn_WithEqualColumns()
+    {
+        (Window owner, ScenarioMergeWindow window, _) = Open(NksRequest());
+        try
+        {
+            ScenarioMergeAircraftLineViewModel line = ShowAircraft(window, NksId);
+            Click(window, AircraftEdit(window, line));
+            window.UpdateLayout();
+
+            ScenarioAircraftView view = window.FindControl<ScenarioAircraftView>("MergedAircraftView")!;
+            ScrollViewer panel = view.FindControl<ScrollViewer>("DetailPanel")!;
+            Assert.True(panel.IsEffectivelyVisible);
+            Assert.Equal(ScenarioAircraftView.DetailOnlyWidth, panel.Bounds.Width, 0.5);
+            Grid general = view.FindControl<Grid>("GeneralGrid")!;
+            Assert.True(general.IsEffectivelyVisible);
+            foreach (Grid fields in new[] { general, view.FindControl<Grid>("FlightPlanGrid")! }.Where(g => g.IsEffectivelyVisible))
+            {
+                double[] widths = [.. fields.ColumnDefinitions.Select(c => c.ActualWidth)];
+                // Layout rounding leaves whole pixels, so equal shares differ by at most one pixel.
+                Assert.True(widths[0] > 0);
+                Assert.All(widths, w => Assert.Equal(widths[0], w, 1.0));
+            }
+
+            view.IsDetailOnly = false;
+            window.UpdateLayout();
+            Assert.True(double.IsNaN(panel.Width));
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void EditEveryClash_ThenKeepThisInTheAircraftStrip_EnablesApply()
     {

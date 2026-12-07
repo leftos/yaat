@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -1258,6 +1259,70 @@ public class ScenarioEditorWindowTests
         }
     }
 
+    // YAATEdit's layout: the list across the top keeps the selected aircraft's row in view, and the fields panel below it
+    // spans the tab's width.
+    [AvaloniaFact]
+    public async Task SelectingTheLastOfManyAircraft_ScrollsTheListToItsRow_AndTheFieldsPanelSpansTheTab()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            ScenarioAircraftView view = ShowAircraftView(window);
+            ScenarioAircraftViewModel aircraft = window.Editor.Aircraft!;
+            Assert.True(aircraft.Rows.Count > 13, "The scenario has too few aircraft to scroll the list.");
+            aircraft.Selected = aircraft.Rows[0];
+            MainWindowHost.Pump();
+
+            ScenarioAircraftRowViewModel last = aircraft.Rows[^1];
+            aircraft.Selected = last;
+            MainWindowHost.Pump();
+
+            DataGrid grid = view.FindControl<DataGrid>("AircraftGrid")!;
+            DataGridRow row = GridRow(view, last);
+            Assert.True(row.IsEffectivelyVisible);
+            DataGridRowsPresenter rowsArea = RowsArea(view);
+            Assert.InRange(row.TranslatePoint(default, rowsArea)!.Value.Y, 0, rowsArea.Bounds.Height - row.Bounds.Height);
+            ScrollViewer panel = view.FindControl<ScrollViewer>("DetailPanel")!;
+            Assert.True(panel.IsEffectivelyVisible);
+            Assert.Equal(view.Bounds.Width, panel.Bounds.Width, 1.0);
+            Point gridBottom = grid.TranslatePoint(new Point(0, grid.Bounds.Height), view)!.Value;
+            Assert.True(panel.TranslatePoint(default, view)!.Value.Y >= gridBottom.Y, "The fields panel is not below the list.");
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
+    // A selection made in code (not a pointer's) of a row clipped at the list's bottom edge scrolls it fully into view.
+    [AvaloniaFact]
+    public async Task SelectingAClippedRowInCode_ScrollsItFullyIntoTheRowsArea()
+    {
+        ScenarioEditorWindow window = NewEditorWindow(OakStore(), new CountingPrompts());
+        try
+        {
+            await ShowAsync(window);
+            await OpenOakAsync(window);
+            ScenarioAircraftView view = ShowAircraftView(window);
+            ScenarioAircraftViewModel aircraft = window.Editor.Aircraft!;
+            double areaHeight = RowsArea(view).Bounds.Height;
+            ScenarioAircraftRowViewModel clipped = Assert.Single(ShownRows(view), r => (r.Top < areaHeight) && ((r.Top + r.Height) > areaHeight)).Row;
+
+            aircraft.Selected = clipped;
+            MainWindowHost.Pump();
+
+            DataGridRow row = GridRow(view, clipped);
+            DataGridRowsPresenter rowsArea = RowsArea(view);
+            Assert.InRange(row.TranslatePoint(default, rowsArea)!.Value.Y, 0, rowsArea.Bounds.Height - row.Bounds.Height);
+        }
+        finally
+        {
+            CloseNow(window);
+        }
+    }
+
     [AvaloniaFact]
     public async Task ClickingAnotherAircraftRow_WhileAPanelFieldHasFocus_SelectsThatRowAndShowsItsValues()
     {
@@ -1300,15 +1365,13 @@ public class ScenarioEditorWindowTests
             DataGrid grid = view.FindControl<DataGrid>("AircraftGrid")!;
             grid.Columns.First(c => Equals(c.Header, "Callsign")).Sort(ListSortDirection.Ascending);
             MainWindowHost.Pump();
-            // Sorted by callsign, the last row is edited to a callsign that sorts first, and the first row is clicked: a
-            // rebuild would re-sort the rows under the click.
+            // Sorted by callsign, the last row in view is edited to a callsign that sorts first, and the first row in view is
+            // clicked: a rebuild would re-sort the rows under the click. The list is shorter than its rows, so a row only partly
+            // inside the rows' area (under the headers or past the bottom edge) is not in view.
+            double areaHeight = RowsArea(view).Bounds.Height;
             ScenarioAircraftRowViewModel[] shown =
             [
-                .. grid.GetVisualDescendants()
-                    .OfType<DataGridRow>()
-                    .Where(r => r.IsVisible)
-                    .OrderBy(r => r.TranslatePoint(default, grid)!.Value.Y)
-                    .Select(r => (ScenarioAircraftRowViewModel)r.DataContext!),
+                .. ShownRows(view).Where(r => (r.Top >= 0) && ((r.Top + r.Height) <= areaHeight)).Select(r => r.Row),
             ];
             ScenarioAircraftRowViewModel edited = shown[^1];
             ScenarioAircraftRowViewModel target = shown[0];
@@ -2707,6 +2770,25 @@ public class ScenarioEditorWindowTests
     // The aircraft grid's row showing the row view model.
     private static DataGridRow GridRow(ScenarioAircraftView view, ScenarioAircraftRowViewModel target) =>
         view.FindControl<DataGrid>("AircraftGrid")!.GetVisualDescendants().OfType<DataGridRow>().Single(r => ReferenceEquals(r.DataContext, target));
+
+    // The aircraft grid's rows area, under its column headers.
+    private static DataGridRowsPresenter RowsArea(ScenarioAircraftView view) =>
+        view.FindControl<DataGrid>("AircraftGrid")!.GetVisualDescendants().OfType<DataGridRowsPresenter>().Single();
+
+    // Each shown row of the aircraft grid with its top in the rows area, measured once per row, top first.
+    private static (ScenarioAircraftRowViewModel Row, double Top, double Height)[] ShownRows(ScenarioAircraftView view)
+    {
+        DataGridRowsPresenter area = RowsArea(view);
+        return
+        [
+            .. view.FindControl<DataGrid>("AircraftGrid")!
+                .GetVisualDescendants()
+                .OfType<DataGridRow>()
+                .Where(r => r.IsVisible && (r.DataContext is ScenarioAircraftRowViewModel))
+                .Select(r => ((ScenarioAircraftRowViewModel)r.DataContext!, r.TranslatePoint(default, area)!.Value.Y, r.Bounds.Height))
+                .OrderBy(r => r.Y),
+        ];
+    }
 
     // Clicks a row of the aircraft grid near its left edge, as a mouse does.
     private static void ClickRow(ScenarioEditorWindow window, ScenarioAircraftView view, ScenarioAircraftRowViewModel target)

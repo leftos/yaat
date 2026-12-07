@@ -58,7 +58,7 @@ public class RouteFinderFlyoutTests
     }
 
     [AvaloniaFact]
-    public async Task FindRoute_OpensA560PxFlyoutOverTheGrid_AndEscapeClosesIt()
+    public async Task FindRoute_OpensA560PxFlyoutLeftOfItsButton_AndEscapeClosesIt()
     {
         ScenarioEditorWindow window = NewWindow();
         try
@@ -70,8 +70,7 @@ public class RouteFinderFlyoutTests
             Assert.Equal(560, panel.Bounds.Width);
             Button button = view.FindControl<Button>("FindRouteButton")!;
             Assert.Contains("open", button.Classes);
-            ScrollViewer detail = view.FindControl<ScrollViewer>("DetailPanel")!;
-            Assert.True(panel.PointToScreen(new Point(0, 0)).X < detail.PointToScreen(new Point(0, 0)).X);
+            Assert.True(panel.PointToScreen(new Point(panel.Bounds.Width, 0)).X <= button.PointToScreen(new Point(0, 0)).X);
             Assert.Equal([OakSacFmg], window.Editor.Aircraft!.RouteFinder!.Routes.Select(r => r.RouteText));
 
             TopLevel.GetTopLevel(panel)!.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
