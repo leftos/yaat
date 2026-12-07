@@ -3350,13 +3350,14 @@ public static class FlightPhysics
     /// <see cref="CategoryPerformance.SlowTurnSpeedKts"/> the nose swings through the ramp (<see cref="GroundSteerLimits"/>):
     /// the yaw rate builds, holds and eases out, and passes through zero before it reverses. Below it (a creep) the turn
     /// stays the instant one, at the same ceiling the ramp steers at, and the rate it turned at, signed heading change over
-    /// the tick, is written as the applied rate, so the ramp takes over from the rate the nose already has once the aircraft
-    /// speeds up. A heading already on the target (within <see cref="GroundSteerOnTargetDeg"/>, a pose written onto it) while
-    /// more than one tick's rate step is still on is finished as it stands: the heading is not moved, so a pose a ground
-    /// navigator wrote this tick is never pushed past its target, and the rate bleeds toward zero by one rate step a tick
-    /// (never past it), so a stale rate never seeds the next turn. The tolerance is far inside
-    /// <see cref="RampFinishDeg"/> on purpose: the ramp's own roll-out comes within that with more than a step still on, and
-    /// must keep easing out rather than freeze there.
+    /// the tick, is written as the applied rate, capped at the rate the ramp can still brake to a stop from in the turn left
+    /// after the step (<see cref="BrakableRateDegPerSec"/>), so the ramp takes over from a rate it can stop within the
+    /// remaining turn once the aircraft speeds up rather than carrying the nose past the target. A heading already on the
+    /// target (within <see cref="GroundSteerOnTargetDeg"/>, a pose written onto it) while more than one tick's rate step is
+    /// still on is finished as it stands: the heading is not moved, so a pose a ground navigator wrote this tick is never
+    /// pushed past its target, and the rate bleeds toward zero by one rate step a tick (never past it), so a stale rate
+    /// never seeds the next turn. The tolerance is far inside <see cref="RampFinishDeg"/> on purpose: the ramp's own
+    /// roll-out comes within that with more than a step still on, and must keep easing out rather than freeze there.
     /// </summary>
     private static void UpdateGroundSteering(AircraftState aircraft, AircraftCategory cat, double deltaSeconds, double goal)
     {
@@ -3365,7 +3366,8 @@ public static class FlightPhysics
         {
             double before = aircraft.TrueHeading.Degrees;
             TurnToward(aircraft, deltaSeconds, goal, ramp: false, limits);
-            aircraft.AppliedTurnRateDegPerSec = NormalizeAngle(aircraft.TrueHeading.Degrees - before) / deltaSeconds;
+            double step = NormalizeAngle(aircraft.TrueHeading.Degrees - before);
+            aircraft.AppliedTurnRateDegPerSec = CreepAppliedRateDegPerSec(step, goal - aircraft.TrueHeading.Degrees, deltaSeconds, limits);
             return;
         }
 
@@ -3379,6 +3381,26 @@ public static class FlightPhysics
         }
 
         TurnToward(aircraft, deltaSeconds, goal, ramp: true, limits);
+    }
+
+    /// <summary>
+    /// The rate a creep turn records: the signed heading change over the tick (<paramref name="stepDeg"/>), capped at the
+    /// ramp's discrete braking rate for the turn still left after the step, so the ramp that takes over above
+    /// <see cref="CategoryPerformance.SlowTurnSpeedKts"/> can brake to a stop within the turn instead of swinging past it.
+    /// The turn still left is measured along the step's direction, so a turn ordered the long way round (a preferred turn
+    /// direction) is not capped by the short way's smaller remainder.
+    /// </summary>
+    /// <param name="stepDeg">The signed heading change the creep turn made this tick.</param>
+    /// <param name="remainingDeg">The signed remaining heading change after the step.</param>
+    /// <param name="deltaSeconds">The tick length.</param>
+    /// <param name="limits">The ground steer's rate limits.</param>
+    /// <returns>The signed rate written as the applied rate, deg/s.</returns>
+    private static double CreepAppliedRateDegPerSec(double stepDeg, double remainingDeg, double deltaSeconds, TurnLimits limits)
+    {
+        double signedRemaining = NormalizeAngle(remainingDeg);
+        double remaining = ((stepDeg * signedRemaining) < 0) ? (360.0 - Math.Abs(signedRemaining)) : Math.Abs(signedRemaining);
+        double brakable = Math.Max(0, BrakableRateDegPerSec(remaining, limits.RollAccelDegPerSec2, deltaSeconds));
+        return Math.Sign(stepDeg) * Math.Min(Math.Abs(stepDeg) / deltaSeconds, brakable);
     }
 
     /// <summary>
@@ -3568,11 +3590,25 @@ public static class FlightPhysics
         double remaining = Math.Abs(errDeg);
         double sign = Math.Sign(errDeg);
         double maxStep = accelDegPerSec2 * deltaSeconds;
-        double brakingRate = Math.Sqrt((2.0 * accelDegPerSec2 * remaining) + (maxStep * maxStep / 4.0)) - (maxStep / 2.0);
+        double brakingRate = BrakableRateDegPerSec(remaining, accelDegPerSec2, deltaSeconds);
         double commanded = sign * Math.Min(maxRateDegPerSec, brakingRate);
 
         double step = commanded - appliedDegPerSec;
         return Math.Abs(step) <= maxStep ? commanded : appliedDegPerSec + (Math.Sign(step) * maxStep);
+    }
+
+    /// <summary>
+    /// The fastest rate the ramp can still brake to a stop from within <paramref name="remainingDeg"/>, on the discrete law
+    /// it commands by: sqrt(2 * alpha * remaining + (alpha * dt / 2)^2) - alpha * dt / 2.
+    /// </summary>
+    /// <param name="remainingDeg">The remaining heading change, deg.</param>
+    /// <param name="accelDegPerSec2">The rate acceleration alpha, deg/s^2.</param>
+    /// <param name="deltaSeconds">The tick length.</param>
+    /// <returns>The brakable rate, deg/s, zero at a remaining turn of zero.</returns>
+    private static double BrakableRateDegPerSec(double remainingDeg, double accelDegPerSec2, double deltaSeconds)
+    {
+        double maxStep = accelDegPerSec2 * deltaSeconds;
+        return Math.Sqrt((2.0 * accelDegPerSec2 * remainingDeg) + (maxStep * maxStep / 4.0)) - (maxStep / 2.0);
     }
 
     private static void UpdateAltitude(AircraftState aircraft, AircraftCategory cat, double deltaSeconds)

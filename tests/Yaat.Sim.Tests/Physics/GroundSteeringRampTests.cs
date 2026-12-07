@@ -156,10 +156,9 @@ public class GroundSteeringRampTests
         Assert.Equal(5.0 - alphaStep, Assert.NotNull(ac.AppliedTurnRateDegPerSec), 1e-12);
     }
 
-    // A creep turn that lands exactly on a steady target carries its rate; rolling on above 3 kt, the rate bleeds to zero
-    // by alpha * dt a tick and the heading never moves.
+    // A creep turn that lands exactly on a steady target records no rate: the ramp can stop from there in no turn at all.
     [Fact]
-    public void CreepLandingOnTarget_ThenRollingOn_BleedsTheRateWithoutMovingTheNose()
+    public void CreepLandingOnTarget_RecordsAZeroRate()
     {
         AircraftState ac = MakeGround("B738", AircraftCategory.Jet, groundSpeedKts: 2.5);
         double target = new TrueHeading(_runway.TrueHeading.Degrees + 11).Degrees;
@@ -171,14 +170,27 @@ public class GroundSteeringRampTests
 
         double landed = ac.TrueHeading.Degrees;
         Assert.True(Math.Abs(SignedDelta(landed, target)) < 1e-9, $"Creep never landed on the target: {landed:F6} vs {target:F6}");
-        double previous = Assert.NotNull(ac.AppliedTurnRateDegPerSec);
+        Assert.Equal(0.0, Assert.NotNull(ac.AppliedTurnRateDegPerSec), 6);
+    }
+
+    // A rate carried onto a heading already on its target, rolling above 3 kt, bleeds to zero by alpha * dt a tick and the
+    // heading never moves.
+    [Fact]
+    public void OnTargetWithACarriedRate_RollingOn_BleedsTheRateWithoutMovingTheNose()
+    {
+        AircraftState ac = MakeGround("B738", AircraftCategory.Jet, groundSpeedKts: 4);
+        double heading = ac.TrueHeading.Degrees;
+        ac.Targets.TargetTrueHeading = new TrueHeading(heading);
         double alphaStep = Alpha(AircraftCategory.Jet) * Dt;
-        Assert.True(previous > alphaStep, $"Expected the creep to land with more than one rate step on, got {previous:F4}");
+        double carried = 5.0;
+        Assert.True(carried > alphaStep);
+        ac.AppliedTurnRateDegPerSec = carried;
+        double previous = carried;
 
         for (int i = 0; i < 12; i++)
         {
             Tick(ac, RampOptions, 4);
-            Assert.True(Math.Abs(SignedDelta(landed, ac.TrueHeading.Degrees)) < 1e-9, $"The nose moved to {ac.TrueHeading.Degrees:F6}");
+            Assert.True(Math.Abs(SignedDelta(heading, ac.TrueHeading.Degrees)) < 1e-9, $"The nose moved to {ac.TrueHeading.Degrees:F6}");
             double applied = Assert.NotNull(ac.AppliedTurnRateDegPerSec);
             Assert.Equal(Math.Max(0, previous - alphaStep), applied, 1e-12);
             previous = applied;
@@ -224,7 +236,45 @@ public class GroundSteeringRampTests
         }
     }
 
-    // Below 3 kt the turn is the instant one, and the applied rate is the heading change over the tick.
+    // A creep turn that speeds up through 3 kt lands on a steady target without swinging past it: the rate it records is
+    // the one the ramp can still brake to a stop from in the turn that is left.
+    [Fact]
+    public void CreepTurn_SpeedingUpThroughCreepSpeed_DoesNotOvershootASteadyTarget()
+    {
+        AircraftState ac = MakeGround("LJ45", AircraftCategory.Jet, groundSpeedKts: 1.8);
+        double target = new TrueHeading(ac.TrueHeading.Degrees - 15).Degrees;
+        ac.Targets.TargetTrueHeading = new TrueHeading(target);
+        double furthestPastDeg = 0;
+        for (int i = 0; i < 24; i++)
+        {
+            Tick(ac, RampOptions, 1.8 + (0.25 * i));
+            furthestPastDeg = Math.Max(furthestPastDeg, -SignedDelta(target, ac.TrueHeading.Degrees));
+        }
+
+        Assert.True(furthestPastDeg <= 0.5, $"The nose swung {furthestPastDeg:F2} deg past a steady target 15 deg left");
+    }
+
+    // A creep turn steered the long way round records its whole step: with the long way still to go the braking cap cannot
+    // bind, so measuring the turn the short way must not cap it.
+    [Fact]
+    public void CreepTurn_LongWayByPreferredDirection_RecordsTheUncappedRate()
+    {
+        AircraftState ac = MakeGround("LJ45", AircraftCategory.Jet, groundSpeedKts: 2.9);
+        double target = new TrueHeading(ac.TrueHeading.Degrees - 10).Degrees;
+        ac.Targets.TargetTrueHeading = new TrueHeading(target);
+        ac.Targets.PreferredTurnDirection = TurnDirection.Right;
+        double before = ac.TrueHeading.Degrees;
+
+        Tick(ac, RampOptions, 2.9);
+
+        double step = SignedDelta(before, ac.TrueHeading.Degrees);
+        double applied = Assert.NotNull(ac.AppliedTurnRateDegPerSec);
+        Assert.True((step > 0) && (applied > 0), $"Expected a right turn, got step {step:F4} at {applied:F4} deg/s");
+        Assert.Equal(step / Dt, applied, 1e-6);
+    }
+
+    // Below 3 kt the turn is the instant one; the applied rate is the heading change over the tick, capped at the rate the
+    // ramp could brake to a stop from in the turn left after the step.
     [Fact]
     public void BelowCreepSpeed_TurnsInstantly_AndRecordsTheRate()
     {
@@ -232,13 +282,17 @@ public class GroundSteeringRampTests
         AircraftState ramp = MakeGround("B738", AircraftCategory.Jet, gs);
         AircraftState instant = MakeGround("B738", AircraftCategory.Jet, gs);
         double yaw = CategoryPerformance.GroundYawRateAtSpeed(AircraftCategory.Jet, "B738", gs);
+        double target = new TrueHeading(_runway.TrueHeading.Degrees + 10).Degrees;
         AircraftState[] pair = [ramp, instant];
         foreach (AircraftState ac in pair)
         {
-            ac.Targets.TargetTrueHeading = new TrueHeading(_runway.TrueHeading.Degrees + 10);
+            ac.Targets.TargetTrueHeading = new TrueHeading(target);
             ac.Targets.TurnRateOverride = yaw;
         }
 
+        double alpha = Alpha(AircraftCategory.Jet);
+        double maxStep = alpha * Dt;
+        bool capBound = false;
         for (int i = 0; i < 12; i++)
         {
             double before = ramp.TrueHeading.Degrees;
@@ -247,15 +301,20 @@ public class GroundSteeringRampTests
             Assert.Equal(instant.TrueHeading.Degrees, ramp.TrueHeading.Degrees);
             Assert.Equal(instant.BankAngle, ramp.BankAngle);
             Assert.Null(instant.AppliedTurnRateDegPerSec);
+
+            double step = SignedDelta(before, ramp.TrueHeading.Degrees);
+            double remaining = Math.Abs(SignedDelta(ramp.TrueHeading.Degrees, target));
+            double brakable = Math.Sqrt((2.0 * alpha * remaining) + (maxStep * maxStep / 4.0)) - (maxStep / 2.0);
+            double turned = Math.Abs(step) / Dt;
+            double expected = Math.Sign(step) * Math.Min(turned, brakable);
+            capBound |= (turned > (brakable + 1e-12));
+
             double applied = Assert.NotNull(ramp.AppliedTurnRateDegPerSec);
-            Assert.Equal(SignedDelta(before, ramp.TrueHeading.Degrees) / Dt, applied, 1e-12);
-            if (i == 0)
-            {
-                Assert.Equal(yaw, applied, 1e-9);
-            }
+            Assert.Equal(expected, applied, 1e-6);
         }
 
-        Assert.Equal(new TrueHeading(_runway.TrueHeading.Degrees + 10).Degrees, ramp.TrueHeading.Degrees, 1e-9);
+        Assert.True(capBound, "The creep never came close enough to its target for the braking cap to bind");
+        Assert.Equal(target, ramp.TrueHeading.Degrees, 1e-9);
     }
 
     // A helicopter on its wheels keeps the instant pedal turn under the ramp.
