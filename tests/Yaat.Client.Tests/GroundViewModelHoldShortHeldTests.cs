@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Tests.TestHelpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
@@ -289,7 +290,7 @@ public class GroundViewModelHoldShortHeldTests
     private static Staged Taxied(string aircraftType)
     {
         AirportGroundLayout layout = LoadOak();
-        var engine = new SimulationEngine(new OneLayout(layout), PushPlanStore.CreateShipped());
+        var engine = new SimulationEngine(new SingleLayoutGroundData(layout), PushPlanStore.CreateShipped());
         string scenario = ParkedAtOakSig1.Replace("\"C172\"", $"\"{aircraftType}\"", StringComparison.Ordinal);
         List<string> warnings = engine.LoadScenario(scenario, 42, MagneticDeclination.EvaluationDateUtc);
         Assert.DoesNotContain(warnings, w => w.Contains("error", StringComparison.OrdinalIgnoreCase));
@@ -357,15 +358,5 @@ public class GroundViewModelHoldShortHeldTests
         };
         vm.SetDomainLayoutForTesting(layout);
         return vm;
-    }
-
-    private sealed class OneLayout(AirportGroundLayout layout) : IAirportGroundData
-    {
-        public AirportGroundLayout? GetLayout(string airportId) =>
-            string.Equals(airportId.TrimStart('K'), layout.AirportId, StringComparison.OrdinalIgnoreCase) ? layout : null;
-
-#pragma warning disable IDE0060 // IAirportGroundData member: this one-layout stub has no source GeoJSON for any airport.
-        public string? GetSourceGeoJson(string airportId) => null;
-#pragma warning restore IDE0060
     }
 }

@@ -143,7 +143,8 @@ Situation/SituationFlagCalculator.cs # Compute(ac, situation, previous, …) →
 AircraftStatusDescriber.cs     # Pure AircraftState→text projection for the Aircraft List "Info" column.
                                # Describe(AircraftState) / Describe(AircraftStatusView); server computes once
                                # per broadcast → AircraftDto.SmartStatus (client just displays it), TickRecorder
-                               # calls it too. One implementation so all surfaces agree.
+                               # calls it too. One implementation so all surfaces agree. AircraftStatusView carries DepartureIntent and CircuitEnd (enum)
+                               # so line-up/takeoff and circuit legs name what the aircraft does next.
 RunwayDepartureQueue.cs        # Static per-hold-short departure-queue ranker (one runway-end label per line via DepartureDesignator: phase departure runway → own destination bar → bar display name, never a combined pavement id). UpdatePositions(world) runs
                                # each sim-second in SimulationEngine.TickPrePhysics (the per-second hook the
                                # live server shares — it never calls SimulationEngine.TickPostPhysics),

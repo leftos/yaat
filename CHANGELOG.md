@@ -12,6 +12,8 @@
 
 ### Changed
 
+- The aircraft list's Info column shows a departure's intentions through takeoff and every circuit leg, such as "Takeoff 28R, right crosswind dep" or "Final 28R, closed traffic".
+- The aircraft list's Info column uses plain wording instead of raw names such as PatternExit or TeardropReentry.
 - The main window's menu headers sit closer together.
 - CM or DM to the altitude the aircraft is already at reads back and responds "Maintain 5000" instead of "Climb and maintain 5000".
 - The RPO Class B warning reads "present course enters the SFO Class B" or "cleared path enters" instead of naming a pattern leg such as Upwind.

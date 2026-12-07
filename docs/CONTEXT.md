@@ -1247,6 +1247,9 @@ Report field in sight… in RPO and in solo training: the user types the clock a
 **Import clash**:
 An incoming named entry (a macro, a favorite set, a layout) that matches an existing one under Merge, resolved per entry by Skip, Overwrite or Rename.
 
+**Info column**:
+The Aircraft List column that shows an aircraft's contextual summary (`SmartStatus`): the server describes the phase, clearance and next intention once per broadcast and the client displays the text verbatim; a pending alert is prepended.
+
 **Room-only setting**:
 A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the session flyout or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
 _Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)

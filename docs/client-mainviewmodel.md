@@ -469,6 +469,8 @@ without clearance, handoff pending, no altitude assigned) runs after `ComputeNor
 `AircraftStatusView` without an engine. The flashing `NoLndgClnc` datablock label is a separate path driven by
 `AircraftState.NoLandingClearanceWarningActive` (set by `FinalApproachPhase`), not by this text.
 
+Every phase name the describer maps reads as user-facing text, never a raw identifier (`PatternExit` → "Exit right crosswind 28R ↑ 2,500", `LevelBelowBravo` → "Level below Class B", a turn phase → "Right 360"). Before and during a departure, `LiningUp`, `LUAW` and `Takeoff` carry the departure intention once cleared (`AircraftStatusView.DepartureIntent`): "Takeoff 28R, right crosswind dep", "LUAW 30, hdg 270", "Takeoff 28R, → VPCOL", "Takeoff 30, CNDEL6", "Takeoff 30, on course", "Lining up 28R, right traffic". Every closed-traffic leg ends ", closed traffic", and `AircraftStatusView.CircuitEnd` (`Yaat.Sim.CircuitEnd`) names how a circuit ends: a pattern-exit departure's upwind and crosswind end with the exit ("Right upwind 28R, right crosswind dep"), and a touch-and-go, stop-and-go or low approach that goes round adds ", right traffic". Other texts: "CNDEL6 departure, ↑ 5,000", "Procedure turn" (plus the approach), "Teardrop to right downwind 28R", "Holding outside Class B", "Clearing runway 28R"; `InitialClimb` falls back to the line-up runway.
+
 ## Window geometry & group raise
 
 Every window restores through `WindowGeometryHelper(window, preferences, "Name", defaultW, defaultH).Restore()` (Yaat.Client.Core), which is also

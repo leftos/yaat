@@ -16,6 +16,17 @@ public enum AircraftStatusSeverity
 }
 
 /// <summary>
+/// Where the pattern circuit an aircraft is flying ends, read from the phases ahead of it: back on the runway to go round
+/// again (closed traffic), or out of the pattern on the crosswind or downwind leg (a pattern-exit departure).
+/// </summary>
+public enum CircuitEnd
+{
+    Closed,
+    CrosswindExit,
+    DownwindExit,
+}
+
+/// <summary>
 /// The few status inputs that are not derivable from <see cref="AircraftState"/> alone and must be
 /// supplied by the caller: whether a queued delay is active (server broadcast status string), whether
 /// the scenario auto-clears landings, and the handoff peer's display label (sector code, which needs
@@ -136,6 +147,13 @@ public static class AircraftStatusDescriber
         public string TaxiRoute { get; init; } = "";
         public string ParkingSpot { get; init; } = "";
         public string PatternDirection { get; init; } = "";
+
+        /// <summary>
+        /// The circuit's side with PhaseRunner's precedence: the persistent pattern direction (MLT/MRT) wins over the transient
+        /// side a single pattern entry stamped, so a touch-and-go under left closed traffic names the left circuit after an ERB.
+        /// Empty when neither is set.
+        /// </summary>
+        public string CircuitTrafficDirection { get; init; } = "";
         public string? PatternEntryKind { get; init; }
         public string LandingClearance { get; init; } = "";
 
@@ -172,6 +190,15 @@ public static class AircraftStatusDescriber
 
         /// <summary>Departure clearance retained by the InitialClimb phase; drives the departure lateral descriptor.</summary>
         public DepartureInstruction? Departure { get; init; }
+
+        /// <summary>
+        /// Departure clearance the line-up, lined-up-and-waiting or takeoff phase holds before the initial climb: what the
+        /// aircraft will do once airborne. Null until a takeoff clearance names it.
+        /// </summary>
+        public DepartureInstruction? DepartureIntent { get; init; }
+
+        /// <summary>Where the circuit the aircraft is flying ends, or null when it is not in a circuit that cycles or exits.</summary>
+        public CircuitEnd? CircuitEnd { get; init; }
         public int NavigationRouteCount { get; init; }
 
         /// <summary>
@@ -223,6 +250,7 @@ public static class AircraftStatusDescriber
                 TaxiRoute = ac.ActiveOrStoredTaxiRoute?.FormatTaxiwaySequence() ?? "",
                 ParkingSpot = ac.Ground.ParkingSpot ?? "",
                 PatternDirection = ac.Phases?.TrafficDirection?.ToString() ?? "",
+                CircuitTrafficDirection = (ac.Pattern.TrafficDirection ?? ac.Phases?.TrafficDirection)?.ToString() ?? "",
                 PatternEntryKind = ExtractPatternEntryKind(ac.Phases),
                 LandingClearance = ac.Phases?.LandingClearance?.ToString() ?? "",
                 PendingLandingClearance = PendingClearanceVerb(ac.Pattern.PendingLandingClearance?.Clearance),
@@ -230,7 +258,7 @@ public static class AircraftStatusDescriber
                 IsAutoClearedToLand = ctx.IsAutoClearedToLand,
                 HandoffPeer = ac.Track.HandoffPeer?.Callsign,
                 HandoffPeerSectorCode = ctx.HandoffPeerLabel,
-                ActiveSidId = ac.Procedure.ActiveSidId,
+                ActiveSidId = ac.Procedure.ActiveSidId ?? PendingDepartureSidId(ac.Phases),
                 ActiveStarId = ac.Procedure.ActiveStarId,
                 SidViaMode = ac.Procedure.SidViaMode,
                 StarViaMode = ac.Procedure.StarViaMode,
@@ -241,6 +269,8 @@ public static class AircraftStatusDescriber
                 AssignedHeading = ac.Targets.AssignedMagneticHeading,
                 TargetAltitude = ac.Targets.TargetAltitude,
                 Departure = (ac.Phases?.CurrentPhase as InitialClimbPhase)?.Departure,
+                DepartureIntent = ExtractDepartureIntent(ac.Phases),
+                CircuitEnd = ExtractCircuitEnd(ac.Phases, ac.Pattern.TrafficDirection),
                 NavigationRouteCount = navNames.Count,
                 OnlyClearanceLimitDirect = (ac.Targets.NavigationRoute.Count > 0) && !ac.Targets.HasRouteToFly,
                 NavigationRouteDisplay = string.Join(" ", navNames),
@@ -303,9 +333,9 @@ public static class AircraftStatusDescriber
             "Taxiing" => FormatTaxiStatus(i),
             "AirTaxi" => string.IsNullOrEmpty(i.AssignedRunway) ? "air taxi" : $"air taxi to {i.AssignedRunway}",
             "Crossing Runway" => FormatCrossingRunwayStatus(i),
-            "LiningUp" => $"lining up {lineupRwy}",
-            "LinedUpAndWaiting" => $"LUAW {lineupRwy}",
-            "Takeoff" or "Takeoff-H" => $"takeoff {lineupRwy}",
+            "LiningUp" => AppendDepartureIntent(i, $"lining up {lineupRwy}"),
+            "LinedUpAndWaiting" => AppendDepartureIntent(i, $"LUAW {lineupRwy}"),
+            "Takeoff" or "Takeoff-H" => AppendDepartureIntent(i, $"takeoff {lineupRwy}"),
             "Rejected Takeoff" => $"rejecting takeoff {lineupRwy}",
             "InitialClimb" => FormatInitialClimbStatus(i),
             "InterceptCourse" => string.IsNullOrEmpty(i.ActiveApproachId) ? "intercepting course" : $"intercepting {i.ActiveApproachId}",
@@ -314,17 +344,30 @@ public static class AircraftStatusDescriber
             "ProceedToFix" => string.IsNullOrEmpty(i.NavigatingTo) ? "proceeding to fix" : $"proceeding to {i.NavigatingTo}",
             "FinalApproach" => FormatFinalApproachStatus(i),
             "Pattern Entry" => FormatPatternEntryStatus(i),
-            "Upwind" or "Crosswind" or "Downwind" or "Base" => JoinNonEmpty(dir, i.CurrentPhase.ToLowerInvariant(), i.AssignedRunway),
+            "Upwind" or "Crosswind" or "Downwind" or "Base" => AppendCircuitEnd(
+                i,
+                dir,
+                JoinNonEmpty(dir, i.CurrentPhase.ToLowerInvariant(), i.AssignedRunway)
+            ),
+            "PatternExit" => FormatPatternExitStatus(i, dir),
             "MidfieldCrossing" => $"midfield crossing {i.AssignedRunway}",
             "Landing" or "Landing-H" => $"landing {(string.IsNullOrEmpty(i.ClearedRunway) ? i.AssignedRunway : i.ClearedRunway)}",
             "Approach-H" => string.IsNullOrEmpty(i.ParkingSpot) ? "inbound to spot" : $"inbound to {i.ParkingSpot}",
             "Runway Exit" => FormatRunwayExitStatus(i),
-            "TouchAndGo" => $"touch-and-go {i.ClearedRunway}",
-            "StopAndGo" => $"stop-and-go {i.ClearedRunway}",
-            "LowApproach" => $"low approach {i.ClearedRunway}",
+            "TouchAndGo" => AppendCircuitTraffic(i, $"touch-and-go {i.ClearedRunway}"),
+            "StopAndGo" => AppendCircuitTraffic(i, $"stop-and-go {i.ClearedRunway}"),
+            "LowApproach" => AppendCircuitTraffic(i, $"low approach {i.ClearedRunway}"),
             "GoAround" => $"go-around {(string.IsNullOrEmpty(i.ClearedRunway) ? i.AssignedRunway : i.ClearedRunway)}",
             "HPP-L" or "HPP-R" or "HPP" => "hold present position",
             "S-Turns" => "s-turns",
+            "DepartureProcedure" => FormatDepartureProcedureStatus(i),
+            "ProcedureTurn" => JoinNonEmpty("procedure turn", i.ActiveApproachId),
+            "TeardropReentry" => JoinNonEmpty("teardrop to", dir, "downwind", i.AssignedRunway),
+            "LevelBelowBravo" => "level below Class B",
+            "LevelBelowCharlie" => "level below Class C",
+            "HoldOutsideBravo" => "holding outside Class B",
+            "HoldOutsideCharlie" => "holding outside Class C",
+            "Clearing Runway" => JoinNonEmpty("clearing runway", i.AssignedRunway),
             "VFR Follow" => string.IsNullOrEmpty(i.FollowingCallsign) ? "VFR follow" : $"following {i.FollowingCallsign}",
             _ => FormatFallbackPhase(i),
         };
@@ -432,7 +475,9 @@ public static class AircraftStatusDescriber
 
     private static string FormatInitialClimbStatus(AircraftStatusView i)
     {
-        string text = $"departing {i.DepartureRunway}";
+        // An on-runway spawn never sets the procedure's departure runway; the runway it lined up on is the one it left.
+        string runway = string.IsNullOrEmpty(i.DepartureRunway) ? i.LineupRunway : i.DepartureRunway;
+        string text = JoinNonEmpty("departing", runway);
         string lateral = FormatDepartureLateral(i);
         if (!string.IsNullOrEmpty(lateral))
         {
@@ -463,10 +508,15 @@ public static class AircraftStatusDescriber
             return $"{i.PatternDirection.ToLowerInvariant()} traffic";
         }
 
-        return i.Departure switch
+        return FormatInstructionLateral(i, i.Departure);
+    }
+
+    /// <summary>Where a retained departure instruction takes the aircraft after takeoff, with no SID or pattern in force.</summary>
+    private static string FormatInstructionLateral(AircraftStatusView i, DepartureInstruction? departure) =>
+        departure switch
         {
             ClosedTrafficDeparture ct => $"{ct.Direction.ToString().ToLowerInvariant()} traffic",
-            PatternExitDeparture pe => $"{pe.Direction.ToString().ToLowerInvariant()} {pe.ExitLeg.ToString().ToLowerInvariant()} departure",
+            PatternExitDeparture pe => $"{pe.Direction.ToString().ToLowerInvariant()} {pe.ExitLeg.ToString().ToLowerInvariant()} dep",
             OnCourseDeparture => "on course",
             DirectFixDeparture d => $"→ {d.FixName}",
             FlyHeadingDeparture fh => FormatHeadingLateral(fh.Direction, fh.MagneticHeading),
@@ -477,6 +527,80 @@ public static class AircraftStatusDescriber
             : i.AssignedHeading.HasValue ? $"hdg {i.AssignedHeading.Value.ToDisplayString()}"
             : "",
             _ => "",
+        };
+
+    /// <summary>
+    /// The departure a lining-up, lined-up or rolling aircraft is cleared for, after its runway: "takeoff 28R, right
+    /// crosswind dep". Nothing until a takeoff clearance names the departure. A circuit departure reads from the instruction
+    /// (the pattern direction alone cannot tell closed traffic from an exit); otherwise the SID leads, as in the climb.
+    /// </summary>
+    private static string AppendDepartureIntent(AircraftStatusView i, string text)
+    {
+        string intent = i.DepartureIntent switch
+        {
+            null => "",
+            _ when !string.IsNullOrEmpty(i.ActiveSidId) => i.ActiveSidId,
+            _ => FormatInstructionLateral(i, i.DepartureIntent),
+        };
+        return string.IsNullOrEmpty(intent) ? text : $"{text}, {intent}";
+    }
+
+    /// <summary>
+    /// A pattern leg's circuit end after the leg: "right upwind 28R, closed traffic" for a circuit that comes back to the
+    /// runway, "left upwind 28L, left downwind dep" for one that leaves the pattern.
+    /// </summary>
+    private static string AppendCircuitEnd(AircraftStatusView i, string dir, string text) =>
+        i.CircuitEnd switch
+        {
+            CircuitEnd.CrosswindExit => $"{text}, {JoinNonEmpty(dir, "crosswind dep")}",
+            CircuitEnd.DownwindExit => $"{text}, {JoinNonEmpty(dir, "downwind dep")}",
+            _ => AppendClosedTraffic(i, text),
+        };
+
+    /// <summary>
+    /// A touch-and-go, stop-and-go or low approach that goes round again names the traffic it re-enters: ", right traffic".
+    /// The side is the circuit's own (<see cref="AircraftStatusView.CircuitTrafficDirection"/>), not the transient one an entry
+    /// stamp left on this circuit, so an ERB under left closed traffic still re-enters left.
+    /// </summary>
+    private static string AppendCircuitTraffic(AircraftStatusView i, string text)
+    {
+        string dir = string.IsNullOrEmpty(i.CircuitTrafficDirection) ? "" : i.CircuitTrafficDirection.ToLowerInvariant();
+        return ((i.CircuitEnd == CircuitEnd.Closed) && (!string.IsNullOrEmpty(dir))) ? $"{text}, {dir} traffic" : text;
+    }
+
+    /// <summary>"exit left downwind 28L ↑ 2,500": the leg the aircraft leaves the pattern on, and the climb it keeps.</summary>
+    private static string FormatPatternExitStatus(AircraftStatusView i, string dir)
+    {
+        string leg = i.CircuitEnd switch
+        {
+            CircuitEnd.CrosswindExit => "crosswind",
+            CircuitEnd.DownwindExit => "downwind",
+            _ => "pattern",
+        };
+        string text = JoinNonEmpty("exit", dir, leg, i.AssignedRunway);
+        return i.TargetAltitude.HasValue ? $"{text} ↑ {FormatAltitudeCompact(i.TargetAltitude.Value)}" : text;
+    }
+
+    /// <summary>"CNDEL6 departure, ↑ 5,000": the typed-leg SID the aircraft flies, and its climb.</summary>
+    private static string FormatDepartureProcedureStatus(AircraftStatusView i)
+    {
+        string text = string.IsNullOrEmpty(i.ActiveSidId) ? "departure procedure" : $"{i.ActiveSidId} departure";
+        return i.TargetAltitude.HasValue ? $"{text}, ↑ {FormatAltitudeCompact(i.TargetAltitude.Value)}" : text;
+    }
+
+    /// <summary>"right 360" for a TurnR360 phase, "left 270" for TurnL270; any other turn phase reads "turning".</summary>
+    private static string FormatTurnPhase(string phase)
+    {
+        if ((phase.Length < 6) || !phase[5..].All(char.IsAsciiDigit))
+        {
+            return "turning";
+        }
+
+        return phase[4] switch
+        {
+            'L' => $"left {phase[5..]}",
+            'R' => $"right {phase[5..]}",
+            _ => "turning",
         };
     }
 
@@ -497,11 +621,15 @@ public static class AircraftStatusDescriber
     {
         if (!string.IsNullOrEmpty(i.ActiveApproachId))
         {
-            return $"{i.ActiveApproachId} final";
+            return AppendClosedTraffic(i, $"{i.ActiveApproachId} final");
         }
         string rwy = string.IsNullOrEmpty(i.ClearedRunway) ? i.AssignedRunway : i.ClearedRunway;
-        return $"final {rwy}";
+        return AppendClosedTraffic(i, $"final {rwy}");
     }
+
+    /// <summary>The final leg of a closed-traffic circuit names the circuit like every other leg: "Final 28R, closed traffic".</summary>
+    private static string AppendClosedTraffic(AircraftStatusView i, string text) =>
+        i.CircuitEnd == CircuitEnd.Closed ? $"{text}, closed traffic" : text;
 
     private static string FormatFallbackPhase(AircraftStatusView i)
     {
@@ -540,7 +668,7 @@ public static class AircraftStatusDescriber
 
         if (i.CurrentPhase.StartsWith("Turn", StringComparison.Ordinal))
         {
-            return "turning";
+            return FormatTurnPhase(i.CurrentPhase);
         }
 
         return i.CurrentPhase;
@@ -730,4 +858,118 @@ public static class AircraftStatusDescriber
             HoldingInPositionPhase holding => holding.HeldShortOfRunway,
             _ => null,
         };
+
+    /// <summary>
+    /// The departure instruction a takeoff clearance left on the line-up, lined-up-and-waiting or takeoff phase, read from the
+    /// current phase on through the takeoff chain; null outside it or before a clearance names one.
+    /// </summary>
+    private static DepartureInstruction? ExtractDepartureIntent(PhaseList? phases)
+    {
+        if (phases?.CurrentPhase is null)
+        {
+            return null;
+        }
+
+        for (int k = phases.CurrentIndex; k < phases.Phases.Count; k++)
+        {
+            Phase phase = phases.Phases[k];
+            switch (phase)
+            {
+                case LinedUpAndWaitingPhase { Departure: { } luaw }:
+                    return luaw;
+                case TakeoffPhase { Departure: { } takeoff }:
+                    return takeoff;
+                case HelicopterTakeoffPhase { Departure: { } helicopter }:
+                    return helicopter;
+            }
+
+            if (!IsTakeoffFamily(phase))
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The phase family a takeoff clearance puts the aircraft in: line-up, lined-up-and-waiting, or rolling.</summary>
+    private static bool IsTakeoffFamily(Phase? phase) => phase is LineUpPhase or LinedUpAndWaitingPhase or TakeoffPhase or HelicopterTakeoffPhase;
+
+    /// <summary>
+    /// The SID a takeoff clearance put on the initial climb ahead of a lining-up, lined-up or rolling aircraft. The climb makes
+    /// it the active SID only when it starts, so until then the takeoff status reads it from the pending climb.
+    /// </summary>
+    private static string? PendingDepartureSidId(PhaseList? phases)
+    {
+        if ((phases is null) || !IsTakeoffFamily(phases.CurrentPhase))
+        {
+            return null;
+        }
+
+        return phases.Phases.Skip(phases.CurrentIndex).OfType<InitialClimbPhase>().FirstOrDefault()?.DepartureSidId;
+    }
+
+    /// <summary>
+    /// Where the circuit the aircraft flies ends. On a pattern leg or on final, the first circuit end ahead decides: a pattern
+    /// exit (its leg from the leg before it), a touch-and-go, stop-and-go or low approach (closed traffic), or a full-stop
+    /// landing (none). A cycle terminator that ends the list with a traffic direction set goes round again, so it too is closed.
+    /// </summary>
+    private static CircuitEnd? ExtractCircuitEnd(PhaseList? phases, PatternDirection? persistentDirection)
+    {
+        if (phases?.CurrentPhase is not { } current)
+        {
+            return null;
+        }
+
+        int index = phases.CurrentIndex;
+        return current switch
+        {
+            PatternExitPhase => ExitLegBefore(phases.Phases, index),
+            TouchAndGoPhase or StopAndGoPhase or LowApproachPhase => CircuitEndAtTerminator(phases, index, persistentDirection),
+            UpwindPhase or CrosswindPhase or DownwindPhase or BasePhase or FinalApproachPhase => CircuitEndAhead(phases.Phases, index + 1),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// A touch-and-go, stop-and-go or low approach that ends the list with a traffic direction set goes round again. The
+    /// persistent pattern direction wins over the transient one, as it does in PhaseRunner.
+    /// </summary>
+    private static CircuitEnd? CircuitEndAtTerminator(PhaseList phases, int index, PatternDirection? persistentDirection) =>
+        ((index == phases.Phases.Count - 1) && ((persistentDirection ?? phases.TrafficDirection) is not null)) ? CircuitEnd.Closed : null;
+
+    private static CircuitEnd? CircuitEndAhead(List<Phase> phases, int start)
+    {
+        for (int k = start; k < phases.Count; k++)
+        {
+            switch (phases[k])
+            {
+                case PatternExitPhase:
+                    return ExitLegBefore(phases, k);
+                case TouchAndGoPhase or StopAndGoPhase or LowApproachPhase:
+                    return CircuitEnd.Closed;
+                case LandingPhase or HelicopterLandingPhase:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A pattern exit after a crosswind leg leaves on the downwind; one straight off the upwind leaves on the crosswind.</summary>
+    private static CircuitEnd? ExitLegBefore(List<Phase> phases, int exitIndex)
+    {
+        for (int k = exitIndex - 1; k >= 0; k--)
+        {
+            switch (phases[k])
+            {
+                case CrosswindPhase:
+                    return CircuitEnd.DownwindExit;
+                case UpwindPhase:
+                    return CircuitEnd.CrosswindExit;
+            }
+        }
+
+        return null;
+    }
 }

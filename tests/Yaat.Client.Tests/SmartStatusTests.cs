@@ -1,7 +1,15 @@
 using Xunit;
+using Yaat.Client.Tests.TestHelpers;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Testing;
 using static Yaat.Sim.AircraftStatusDescriber;
 
 namespace Yaat.Client.Tests;
@@ -55,6 +63,20 @@ public class SmartStatusTests
         };
         Assert.Equal("ILS28R final", Text(v));
         Assert.Equal(AircraftStatusSeverity.Normal, Severity(v));
+    }
+
+    [Fact]
+    public void FinalApproach_ClosedTrafficNoLandingClearance_KeepsCriticalAndSaysClosedTraffic()
+    {
+        var v = new AircraftStatusView
+        {
+            CurrentPhase = "FinalApproach",
+            LandingClearance = "",
+            AssignedRunway = "28R",
+            CircuitEnd = CircuitEnd.Closed,
+        };
+        Assert.Equal("No landing clnc · Final 28R, closed traffic", Text(v));
+        Assert.Equal(AircraftStatusSeverity.Critical, Severity(v));
     }
 
     [Fact]
@@ -847,7 +869,7 @@ public class SmartStatusTests
     public void Following() => Assert.Equal("Following UAL456", Text(new AircraftStatusView { CurrentPhase = "Following UAL456" }));
 
     [Fact]
-    public void TurnPhase() => Assert.Equal("Turning", Text(new AircraftStatusView { CurrentPhase = "TurnL90" }));
+    public void TurnPhase() => Assert.Equal("Left 90", Text(new AircraftStatusView { CurrentPhase = "TurnL90" }));
 
     [Fact]
     public void RunwayExit() => Assert.Equal("Exiting runway", Text(new AircraftStatusView { CurrentPhase = "Runway Exit" }));
@@ -1116,5 +1138,347 @@ public class SmartStatusTests
             StarViaMode = true,
         };
         Assert.Equal("↓ 11,000", Text(v));
+    }
+
+    // --- Departure intent and circuit end (YAAT-3566), driven through real commands on OAK --------------------------
+
+    [Fact]
+    public void ClosedTraffic_Right28R_EveryLegSaysClosedTraffic()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N738CP", "C172", """{ "type": "Parking", "parking": "SIG1" }""", "VFR", 2500, ""));
+        dep.Send("TAXIAUTO 28R");
+        dep.TickUntil(
+            ac => ac.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway },
+            "held short of 28R"
+        );
+        dep.Send("CTO MRT");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is FinalApproachPhase, "on final");
+
+        dep.AssertTexts("LiningUp", "Lining up 28R, right traffic");
+        dep.AssertTexts("Takeoff", "Takeoff 28R, right traffic");
+        dep.AssertTexts("Upwind", "Right upwind 28R, closed traffic");
+        dep.AssertTexts("Crosswind", "Right crosswind 28R, closed traffic");
+        dep.AssertTexts("Downwind", "Right downwind 28R, closed traffic");
+        dep.AssertTexts("Base", "Right base 28R, closed traffic");
+        dep.AssertTexts("FinalApproach", "No landing clnc · Final 28R, closed traffic");
+    }
+
+    [Fact]
+    public void RightCrosswindDeparture_28R_NamesTheExitThroughTheExit()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N52341", "C172", OnRunway("28R"), "VFR", 2500, ""));
+        dep.Send("CTO MRC");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is null, "out of the pattern");
+
+        dep.AssertTexts("LinedUpAndWaiting", "LUAW 28R", "LUAW 28R, right crosswind dep");
+        dep.AssertTexts("Takeoff", "Takeoff 28R, right crosswind dep");
+        dep.AssertTexts("Upwind", "Right upwind 28R, right crosswind dep");
+        dep.AssertTexts("PatternExit", "Exit right crosswind 28R ↑ 2,500");
+    }
+
+    [Fact]
+    public void LeftDownwindDeparture_28L_NamesTheExitThroughTheExit()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N8215G", "C172", OnRunway("28L"), "VFR", 2500, ""));
+        dep.Send("CTO MLD");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is null, "out of the pattern");
+
+        dep.AssertTexts("Takeoff", "Takeoff 28L, left downwind dep");
+        dep.AssertTexts("Upwind", "Left upwind 28L, left downwind dep");
+        dep.AssertTexts("Crosswind", "Left crosswind 28L, left downwind dep");
+        dep.AssertTexts("PatternExit", "Exit left downwind 28L ↑ 2,500");
+    }
+
+    [Fact]
+    public void DirectFixDeparture_28R_NamesTheFixFromTheRoll()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N4317T", "PA28", OnRunway("28R"), "VFR", 2500, ""));
+        dep.Send("CTO DCT VPCOL");
+        dep.TickThrough("InitialClimb");
+
+        dep.AssertTexts("Takeoff", "Takeoff 28R, → VPCOL");
+        dep.AssertFirstText("InitialClimb", "Departing 28R, → VPCOL, ↑ 2,500");
+    }
+
+    [Fact]
+    public void FlyHeadingDeparture_30_NamesTheHeadingOnceCleared()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("SWA1942", "B738", """{ "type": "Parking", "parking": "29" }""", "IFR", 3000, ""));
+        dep.Send("TAXIAUTO 30");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is HoldingShortPhase { HoldShort.Reason: HoldShortReason.DestinationRunway }, "held short of 30");
+        dep.Send("LUAW");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is LinedUpAndWaitingPhase { Status: PhaseStatus.Active }, "lined up");
+        dep.Tick(5);
+        dep.Send("CTO H270");
+        dep.TickThrough("InitialClimb");
+
+        dep.AssertTexts("LiningUp", "Lining up 30");
+        dep.AssertTexts("LinedUpAndWaiting", "LUAW 30", "LUAW 30, hdg 270");
+        dep.AssertTexts("Takeoff", "Takeoff 30, hdg 270");
+        dep.AssertFirstText("InitialClimb", "Departing 30, hdg 270, ↑ 3,000");
+    }
+
+    [Fact]
+    public void SidDeparture_30_NamesTheSidFromTheRoll()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("UAL1517", "B738", OnRunway("30"), "IFR", 35000, "CNDEL6 PORTE"));
+        dep.Send("CTO, CM 050");
+        dep.TickThrough("DepartureProcedure");
+
+        // CNDEL6 off 30 opens with a heading-to-altitude leg, so the takeoff hands straight to the departure procedure.
+        dep.AssertTexts("Takeoff", "Takeoff 30, CNDEL6");
+        dep.AssertFirstText("DepartureProcedure", "CNDEL6 departure, ↑ 5,000");
+    }
+
+    [Fact]
+    public void OnCourseDeparture_30_SaysOnCourseFromTheRoll()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("EJA402", "C68A", OnRunway("30"), "IFR", 35000, "CNDEL6 PORTE"));
+        dep.Send("CTO OC 050");
+        dep.TickThrough("InitialClimb");
+
+        dep.AssertTexts("Takeoff", "Takeoff 30, on course");
+        dep.AssertFirstText("InitialClimb", "Departing 30, on course, ↑ 5,000");
+    }
+
+    [Fact]
+    public void TouchAndGo_ReentersRightTraffic_AndTheNextCircuitSaysClosedTraffic()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N61PW", "C172", OnRunway("28R"), "VFR", 2500, ""));
+        dep.Send("CTO MRT");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is DownwindPhase, "on the downwind");
+        dep.Send("TG");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is TouchAndGoPhase, "touching and going");
+        dep.ClearSeen();
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is BasePhase, "on the next base");
+
+        dep.AssertTexts("TouchAndGo", "Touch-and-go 28R, right traffic");
+        dep.AssertTexts("Upwind", "Right upwind 28R, closed traffic");
+        dep.AssertTexts("Crosswind", "Right crosswind 28R, closed traffic");
+        dep.AssertTexts("Downwind", "Right downwind 28R, closed traffic");
+    }
+
+    [Fact]
+    public void TouchAndGo_ErbUnderLeftClosedTraffic_NamesTheLeftCircuit()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N384LT", "C172", OnRunway("28R"), "VFR", 2500, ""));
+        dep.Send("CTO MLT");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is DownwindPhase, "on the downwind");
+        dep.Send("ERB 28R");
+        dep.Send("TG");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is TouchAndGoPhase, "touching and going");
+
+        dep.AssertTexts("TouchAndGo", "Touch-and-go 28R, left traffic");
+    }
+
+    [Fact]
+    public void FinalApproach_ClearedTouchAndGo_ReadsFinal()
+    {
+        var dep = Departure.Spawn(new SpawnSpec("N61PW", "C172", OnRunway("28R"), "VFR", 2500, ""));
+        dep.Send("CTO MRT");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is DownwindPhase, "on the downwind");
+        dep.Send("TG");
+        dep.TickUntil(ac => ac.Phases?.CurrentPhase is TouchAndGoPhase, "touching and going");
+
+        dep.AssertTexts("FinalApproach", "Final 28R, closed traffic");
+    }
+
+    // --- Raw phase identifiers (YAAT-3567) ---------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("ProcedureTurn", "Procedure turn")]
+    [InlineData("TeardropReentry", "Teardrop to right downwind 28R")]
+    [InlineData("LevelBelowBravo", "Level below Class B")]
+    [InlineData("LevelBelowCharlie", "Level below Class C")]
+    [InlineData("HoldOutsideBravo", "Holding outside Class B")]
+    [InlineData("HoldOutsideCharlie", "Holding outside Class C")]
+    [InlineData("TurnR360", "Right 360")]
+    [InlineData("TurnL270", "Left 270")]
+    [InlineData("Clearing Runway", "Clearing runway 28R")]
+    public void RawPhaseName_ReadsAsWords(string phase, string expected) =>
+        Assert.Equal(
+            expected,
+            Text(
+                new AircraftStatusView
+                {
+                    CurrentPhase = phase,
+                    PatternDirection = "Right",
+                    AssignedRunway = "28R",
+                }
+            )
+        );
+
+    [Fact]
+    public void PatternExit_ReadsTheExitLegAndClimb() =>
+        Assert.Equal(
+            "Exit right crosswind 28R ↑ 2,500",
+            Text(
+                new AircraftStatusView
+                {
+                    CurrentPhase = "PatternExit",
+                    PatternDirection = "Right",
+                    AssignedRunway = "28R",
+                    TargetAltitude = 2500,
+                    CircuitEnd = CircuitEnd.CrosswindExit,
+                }
+            )
+        );
+
+    [Fact]
+    public void DepartureProcedure_ReadsTheSidAndClimb() =>
+        Assert.Equal(
+            "CNDEL6 departure, ↑ 5,000",
+            Text(
+                new AircraftStatusView
+                {
+                    CurrentPhase = "DepartureProcedure",
+                    ActiveSidId = "CNDEL6",
+                    TargetAltitude = 5000,
+                }
+            )
+        );
+
+    private static string OnRunway(string runway) => $$"""{ "type": "OnRunway", "runway": "{{runway}}" }""";
+
+    private static readonly Lazy<AirportGroundLayout> OakLayout = new(() =>
+        GeoJsonParser.Parse(
+            "OAK",
+            File.ReadAllText(Path.Combine("TestData", "oak.geojson")),
+            "OAK",
+            new LayoutInputs([], VideoMap: null, SpotEdges: [], CornerFillets: CornerFilletOverrides.None),
+            FilletMode.Standard
+        )
+    );
+
+    /// <summary>The scenario fields one smart-status departure is spawned from.</summary>
+    private sealed record SpawnSpec(string Callsign, string Type, string Start, string Rules, int Cruise, string Route);
+
+    /// <summary>
+    /// One OAK departure spawned from a scenario and driven by commands, with each distinct (phase, Info text) pair it
+    /// shows recorded in order after every command and every tick.
+    /// </summary>
+    private sealed class Departure
+    {
+        private const int TickBudgetSeconds = 1200;
+
+        private readonly List<(string Phase, string Text)> _seen = [];
+
+        private Departure(SimulationEngine engine, AircraftState aircraft)
+        {
+            Engine = engine;
+            Aircraft = aircraft;
+            Record();
+        }
+
+        private SimulationEngine Engine { get; }
+
+        private AircraftState Aircraft { get; }
+
+        public static Departure Spawn(SpawnSpec spec)
+        {
+            TestVnasData.EnsureInitialized();
+            var engine = new SimulationEngine(new SingleLayoutGroundData(OakLayout.Value), PushPlanStore.CreateShipped());
+            string scenario = $$"""
+                {
+                  "id": "smart-status-departures",
+                  "name": "Smart status departures",
+                  "artccId": "ZOA",
+                  "primaryAirportId": "OAK",
+                  "aircraft": [
+                    {
+                      "id": "a1",
+                      "aircraftId": "{{spec.Callsign}}",
+                      "aircraftType": "{{spec.Type}}",
+                      "transponderMode": "C",
+                      "airportId": "OAK",
+                      "startingConditions": {{spec.Start}},
+                      "flightplan": {
+                        "rules": "{{spec.Rules}}", "departure": "KOAK", "destination": "KSAC", "cruiseAltitude": {{spec.Cruise}},
+                        "cruiseSpeed": 120, "route": "{{spec.Route}}", "remarks": "", "aircraftType": "{{spec.Type}}"
+                      },
+                      "presetCommands": [],
+                      "spawnDelay": 0,
+                      "difficulty": "Easy"
+                    }
+                  ]
+                }
+                """;
+            List<string> warnings = engine.LoadScenario(scenario, 42, MagneticDeclination.EvaluationDateUtc);
+            Assert.DoesNotContain(warnings, w => w.Contains("error", StringComparison.OrdinalIgnoreCase));
+            engine.Scenario!.AutoCrossRunwayMode = AutoCrossRunwayMode.All;
+            AircraftState aircraft = engine.FindAircraft(spec.Callsign) ?? throw new InvalidOperationException($"{spec.Callsign} did not spawn");
+            return new Departure(engine, aircraft);
+        }
+
+        public void Send(string command)
+        {
+            CommandResult result = Engine.SendCommand(Aircraft.Callsign, command);
+            Assert.True(result.Success, $"{command}: {result.Message}");
+            Record();
+        }
+
+        public void Tick(int seconds)
+        {
+            for (int second = 0; second < seconds; second++)
+            {
+                Engine.TickOneSecond();
+                Record();
+            }
+        }
+
+        public void TickUntil(Func<AircraftState, bool> done, string what)
+        {
+            for (int second = 0; second < TickBudgetSeconds; second++)
+            {
+                Engine.TickOneSecond();
+                Record();
+                if (done(Aircraft))
+                {
+                    return;
+                }
+            }
+
+            Assert.Fail($"never {what}: {Aircraft.Phases?.CurrentPhase?.Name}\n{Dump()}");
+        }
+
+        /// <summary>Ticks until the aircraft has entered the named phase and left it again.</summary>
+        public void TickThrough(string phase)
+        {
+            TickUntil(ac => ac.Phases?.CurrentPhase?.Name == phase, $"in {phase}");
+            TickUntil(ac => ac.Phases?.CurrentPhase?.Name != phase, $"out of {phase}");
+        }
+
+        public void ClearSeen() => _seen.Clear();
+
+        /// <summary>The first text a phase shows; for a phase whose later text (a level-off dropping the climb) is not under test.</summary>
+        public void AssertFirstText(string phase, string expected)
+        {
+            string? first = _seen.Where(s => s.Phase == phase).Select(s => s.Text).FirstOrDefault();
+            if (first != expected)
+            {
+                Assert.Fail($"{phase}: expected first [{expected}], saw [{first}]\n{Dump()}");
+            }
+        }
+
+        public void AssertTexts(string phase, params string[] expected)
+        {
+            string[] actual = [.. _seen.Where(s => s.Phase == phase).Select(s => s.Text).Distinct()];
+            if (!actual.SequenceEqual(expected))
+            {
+                Assert.Fail($"{phase}: expected [{string.Join(" | ", expected)}], saw [{string.Join(" | ", actual)}]\n{Dump()}");
+            }
+        }
+
+        private void Record()
+        {
+            string phase = Aircraft.Phases?.CurrentPhase?.Name ?? "";
+            string text = Describe(Aircraft, AircraftStatusContext.None).Text;
+            if ((_seen.Count == 0) || (_seen[^1] != (phase, text)))
+            {
+                _seen.Add((phase, text));
+            }
+        }
+
+        private string Dump() => string.Join("\n", _seen.Select(s => $"  {s.Phase}: {s.Text}"));
     }
 }
