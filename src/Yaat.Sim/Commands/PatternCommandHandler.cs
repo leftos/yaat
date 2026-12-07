@@ -112,38 +112,22 @@ internal static class PatternCommandHandler
             return new CommandResult(false, "Pattern entry requires the aircraft to be airborne");
         }
 
-        // Capture state before the runway-resolution block mutates it, so the
+        // Capture the state this entry is compared against before CommitEntryRunway replaces it, so the
         // parallel-runway sidestep detection below can compare current vs target.
         RunwayInfo? previousAssignedRunway = aircraft.Phases?.AssignedRunway;
         Phase? previousActivePhase = aircraft.Phases?.CurrentPhase;
         string? previousClearedRunwayId = aircraft.Phases?.ClearedRunwayId;
 
-        // Resolve runway from argument if provided
-        if (request.RunwayId is not null)
+        // Resolve the runway into a local only. The assignment, with the destination runway and STAR transition that follow
+        // it, is written by CommitEntryRunway once every reject below has passed, so a refused entry leaves the aircraft
+        // exactly as it was.
+        if (!TryResolveEntryRunway(aircraft, request.RunwayId, out RunwayInfo? runway, out CommandResult? unresolved))
         {
-            string airportId = ResolveAirportContext(aircraft);
-            if (string.IsNullOrEmpty(airportId))
-            {
-                return new CommandResult(false, "No airport context to resolve runway");
-            }
-
-            RunwayInfo? resolved = NavigationDatabase.Instance.GetRunway(airportId, request.RunwayId);
-            if (resolved is null)
-            {
-                return new CommandResult(false, $"Runway {RunwayIdentifier.ToDisplayDesignator(request.RunwayId)} not found at {airportId}");
-            }
-
-            aircraft.Phases ??= new PhaseList();
-            aircraft.Phases.AssignedRunway = resolved;
-            NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, resolved.Designator);
+            return unresolved;
         }
 
-        if (aircraft.Phases?.AssignedRunway is null)
-        {
-            return new CommandResult(false, "No assigned runway for pattern entry");
-        }
-
-        RunwayInfo runway = aircraft.Phases.AssignedRunway;
+        PhaseList entryPhases = aircraft.Phases ?? new PhaseList();
+        bool runwayNamed = request.RunwayId is not null;
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
 
         // An ERB/ELB whose explicit distance is below the category floor is refused here, before anything on the aircraft
@@ -161,12 +145,12 @@ internal static class PatternCommandHandler
         // exempt and returns before the rebuild: there the approach clearance itself authorizes
         // the landing on the parallel (§4-8-7, AIM §5-4-19).
         bool voidsLandingClearance =
-            request.RunwayId is not null
+            runwayNamed
             && previousClearedRunwayId is not null
             && !string.Equals(previousClearedRunwayId, runway.Designator, StringComparison.OrdinalIgnoreCase);
 
-        ClearanceType? standingClearance = voidsLandingClearance ? null : aircraft.Phases.LandingClearance;
-        string? standingClearedRunwayId = voidsLandingClearance ? null : aircraft.Phases.ClearedRunwayId;
+        ClearanceType? standingClearance = voidsLandingClearance ? null : entryPhases.LandingClearance;
+        string? standingClearedRunwayId = voidsLandingClearance ? null : entryPhases.ClearedRunwayId;
 
         // A clearance pre-issued while this entry was still queued (CLAND/TG/SG/LA/COPT behind
         // "DCT VPCOL; ERD 28R") is the standing clearance for the circuit this entry builds. Resolved
@@ -184,7 +168,7 @@ internal static class PatternCommandHandler
         // An option clearance's transition armed for this very runway (COPT MLT 28L 20, then ERD 28L): entering that
         // pattern directly satisfies the arming, so the altitude it deferred belongs to this circuit. Read off the list
         // this entry replaces, before the rebuild drops it.
-        DeferredPatternAltitude? satisfiedTransitionAltitude = SatisfiedTransitionPatternAltitude(aircraft.Phases, runway);
+        DeferredPatternAltitude? satisfiedTransitionAltitude = SatisfiedTransitionPatternAltitude(entryPhases, runway);
 
         // The pattern altitude this circuit is built at, read before the consume that installs it so every resolve
         // below (the wrong-side crossing's waypoints, the entry's, the circuit's) agrees with what the phases fly.
@@ -193,13 +177,9 @@ internal static class PatternCommandHandler
         // Standing clearance first, then closed-traffic intent (see PatternTerminalIsTouchAndGo).
         bool touchAndGo = PatternTerminalIsTouchAndGo(standingClearance, aircraft);
 
-        // A full-stop final entry with no standing clearance ends closed traffic: the aircraft has
-        // left the pattern (or never entered it), so its persistent direction must not make the next
-        // entry a touch-and-go. Go-around geometry still reads the transient Phases.TrafficDirection.
-        if ((request.EntryLeg == PatternEntryLeg.Final) && !touchAndGo && (standingClearance is null))
-        {
-            aircraft.Pattern.TrafficDirection = null;
-        }
+        // A full-stop final entry with no standing clearance ends closed traffic (see CommitEntryRunway, which applies it
+        // once the entry can no longer be refused).
+        bool endsClosedTraffic = (request.EntryLeg == PatternEntryLeg.Final) && !touchAndGo && (standingClearance is null);
 
         // EF (Enter Final) doesn't carry an L/R in its verb, so the dispatcher passes
         // null. Defer to the runway's natural pattern direction: 28R with 28L present
@@ -233,6 +213,7 @@ internal static class PatternCommandHandler
             {
                 return new CommandResult(false, "Unable, too low for sidestep");
             }
+            CommitEntryRunway(aircraft, entryPhases, runway, runwayNamed, endsClosedTraffic);
             return ApplySidestep(aircraft, finalApproach, runway, request.GroundLayout ?? aircraft.Ground.Layout, category);
         }
 
@@ -264,6 +245,7 @@ internal static class PatternCommandHandler
                 && alongTrackOutbound < standardEntryDistNm
             )
             {
+                CommitEntryRunway(aircraft, entryPhases, runway, runwayNamed, endsClosedTraffic);
                 return CommandDispatcher.Ok($"Continuing final{CommandDispatcher.RunwayLabel(aircraft)}");
             }
         }
@@ -369,7 +351,7 @@ internal static class PatternCommandHandler
             // (either by rejecting "short final" or by routing the aircraft via
             // a far entry point that the FinalApproachPhase auto-go-around can
             // recover). Rejecting here would leave the aircraft with no phases,
-            // since the phase-clear at line 228 happens after our early returns.
+            // since the phase-clear (the teardown past every reject) happens after our early returns.
             if (
                 alongTrackOutboundCi > 0
                 && alongTrackOutboundCi < standardEntryDistNm
@@ -691,14 +673,6 @@ internal static class PatternCommandHandler
                         trackingOutbound
                     );
                 }
-                // A runway argument already retargeted AssignedRunway/DestinationRunway
-                // above; restore the prior runway so a rejected EF leaves the aircraft
-                // fully on its current approach.
-                if (request.RunwayId is not null && previousAssignedRunway is not null)
-                {
-                    aircraft.Phases.AssignedRunway = previousAssignedRunway;
-                    NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, previousAssignedRunway.Designator);
-                }
                 return new CommandResult(false, ShortFinalRefusal);
             }
         }
@@ -806,8 +780,9 @@ internal static class PatternCommandHandler
         // it fails. The same reasoning is why the close-in and retarget gates above fall through
         // rather than rejecting from inside their own blocks.
         // No route to the room's active runways: this handler is not given the dispatch context.
+        CommitEntryRunway(aircraft, entryPhases, runway, runwayNamed, endsClosedTraffic);
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
-        aircraft.Phases.Clear(ctx);
+        entryPhases.Clear(ctx);
 
         (double? circuitSizeOv, double? circuitAltOv) = PatternGeometry.ResolveAuthoredOverrides(
             runway,
@@ -1256,6 +1231,59 @@ internal static class PatternCommandHandler
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The runway a pattern entry flies: the one <paramref name="runwayId"/> names, else the aircraft's assigned runway.
+    /// Resolves only; nothing on the aircraft changes (see <see cref="CommitEntryRunway"/>).
+    /// </summary>
+    private static bool TryResolveEntryRunway(
+        AircraftState aircraft,
+        string? runwayId,
+        [NotNullWhen(true)] out RunwayInfo? runway,
+        [NotNullWhen(false)] out CommandResult? refusal
+    )
+    {
+        if (runwayId is not null)
+        {
+            return TryResolvePatternRunway(aircraft, runwayId, out runway, out refusal);
+        }
+
+        runway = aircraft.Phases?.AssignedRunway;
+        if (runway is null)
+        {
+            refusal = new CommandResult(false, "No assigned runway for pattern entry");
+            return false;
+        }
+
+        refusal = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Writes a pattern entry onto the aircraft once it can no longer be refused: installs <paramref name="phases"/>, ends
+    /// closed traffic when <paramref name="endsClosedTraffic"/>, and, when the entry named its runway, assigns it and syncs
+    /// the destination runway and the active STAR's runway transition with it.
+    /// </summary>
+    private static void CommitEntryRunway(AircraftState aircraft, PhaseList phases, RunwayInfo runway, bool runwayNamed, bool endsClosedTraffic)
+    {
+        aircraft.Phases = phases;
+
+        // A full-stop final entry with no standing clearance ends closed traffic: the aircraft has left the pattern (or
+        // never entered it), so its persistent direction must not make the next entry a touch-and-go. Go-around geometry
+        // still reads the transient Phases.TrafficDirection.
+        if (endsClosedTraffic)
+        {
+            aircraft.Pattern.TrafficDirection = null;
+        }
+
+        if (!runwayNamed)
+        {
+            return;
+        }
+
+        phases.AssignedRunway = runway;
+        NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runway.Designator);
     }
 
     internal static CommandResult TryChangePatternDirection(
