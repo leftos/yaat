@@ -375,6 +375,12 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
     // Pixel radius for deciding a right-click is pointing at an already-drawn measurement.
     private const float MeasurePickRadiusPx = 8f;
 
+    // The stands of Layout, rebuilt when it changes; draw (through the render snapshot) and hit-test both size the gate line from it.
+    private GateStands? _gateStands;
+
+    /// <summary>The displayed layout's stands, the set every datablock layout of this canvas is computed with.</summary>
+    internal GateStands? GateStands => _gateStands;
+
     public GroundLayoutDto? Layout
     {
         get => GetValue(LayoutProperty);
@@ -824,6 +830,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             // Per-callsign datablock state deliberately survives this: the Layout binding re-fires
             // on tab detach/reattach, and the view-model owns the real lifecycle clears.
             _initialFitDone = false;
+            _gateStands = GateStands.From(Layout);
             TryInitialView();
             InvalidateVisual();
         }
@@ -974,7 +981,8 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         ResolvedRbl? PendingRangeBearingLine,
         IReadOnlyDictionary<int, SKRect> RblReadoutRects,
         (string Label, SKPoint NodePos)? CtrlNodeHover,
-        PendingPushPoint? PendingPushPoint
+        PendingPushPoint? PendingPushPoint,
+        GateStands? GateStands
     );
 
     protected override object? CreateRenderSnapshot()
@@ -1055,7 +1063,8 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             pendingMeasurement,
             readoutRects,
             ctrlNodeHover,
-            DrawnPendingPushPoint
+            DrawnPendingPushPoint,
+            _gateStands
         );
     }
 
@@ -1252,6 +1261,8 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
             return;
         }
 
+        // The render thread takes the stands from the snapshot, never from the UI thread's field.
+        _renderer.GateStands = s.GateStands;
         _renderer.Render(
             canvas,
             viewport,
@@ -2498,7 +2509,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         // Match the draw path's airborne flag (GroundRenderer.DrawOneDataBlock) so an airborne
         // aircraft's altitude line is included in the hit rect — otherwise its block is one line
         // shorter than drawn and clicks near the bottom miss.
-        return DataBlockLayout.Compute(ac, sx, sy, offset, HitTestStyle, isAirborne: !ac.IsOnGround).Rect;
+        return DataBlockLayout.Compute(ac, sx, sy, offset, HitTestStyle, isAirborne: !ac.IsOnGround, _gateStands).Rect;
     }
 
     /// <summary>
@@ -2579,7 +2590,7 @@ public sealed class GroundCanvas : MapCanvasBase, IDisposable
         {
             (float sx, float sy) = Viewport.LatLonToScreen(ac.Position.Lat, ac.Position.Lon);
             bool hasManual = State.ManualOffsets.TryGetValue(ac.Callsign, out SKPoint manualOffset);
-            SKRect rectAtOrigin = DataBlockLayout.Compute(ac, 0, 0, SKPoint.Empty, HitTestStyle, isAirborne: !ac.IsOnGround).Rect;
+            SKRect rectAtOrigin = DataBlockLayout.Compute(ac, 0, 0, SKPoint.Empty, HitTestStyle, isAirborne: !ac.IsOnGround, _gateStands).Rect;
             items.Add(
                 new DatablockDeconfliction.Item
                 {

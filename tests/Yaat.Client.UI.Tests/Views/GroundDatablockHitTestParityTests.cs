@@ -55,7 +55,7 @@ public class GroundDatablockHitTestParityTests
         SKPoint shipped = Assert.Contains(ac.Callsign, offsets);
         Assert.NotEqual(unnudgedOffset, shipped);
         Assert.Equal(shipped, canvas.ResolvedDataBlockOffset(ac.Callsign));
-        SKRect drawn = DataBlockLayout.Compute(ac, sx, sy, shipped, canvas.HitTestStyle, isAirborne: false).Rect;
+        SKRect drawn = DataBlockLayout.Compute(ac, sx, sy, shipped, canvas.HitTestStyle, isAirborne: false, canvas.GateStands).Rect;
         SKRect hitRect = canvas.DataBlockRect(ac);
         Assert.Equal(drawn, hitRect);
         Assert.False(

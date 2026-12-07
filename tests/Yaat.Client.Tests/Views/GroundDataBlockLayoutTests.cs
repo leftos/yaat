@@ -1,6 +1,7 @@
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.Views.Ground;
 using Yaat.Client.Views.Map;
 
@@ -8,7 +9,7 @@ namespace Yaat.Client.Tests.Views;
 
 /// <summary>
 /// Verifies the ground datablock layout: NoMC indicator, line count, and rect sizing.
-/// Pure-function tests on DataBlockLayout.Compute().
+/// Pure-function tests on ComputeWithoutStands().
 /// </summary>
 public class GroundDataBlockLayoutTests
 {
@@ -29,6 +30,16 @@ public class GroundDataBlockLayoutTests
 
     private static TextStyle CreateStyle() => new(new SKFont { Size = 12 }, new SKPaint());
 
+    /// <summary>The block on no displayed layout: a bare stand remark shows no gate line.</summary>
+    private static DataBlockLayout ComputeWithoutStands(
+        AircraftModel ac,
+        float screenX,
+        float screenY,
+        SKPoint offset,
+        TextStyle style,
+        bool isAirborne
+    ) => DataBlockLayout.Compute(ac, screenX, screenY, offset, style, isAirborne, gateStands: null);
+
     [Fact]
     public void Line2_IncludesCwt_WhenCwtCodePresent()
     {
@@ -36,7 +47,7 @@ public class GroundDataBlockLayoutTests
         ac.CwtCode = "E";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("E/B738 SFO", layout.Line2);
     }
@@ -47,7 +58,7 @@ public class GroundDataBlockLayoutTests
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("B738 SFO", layout.Line2);
     }
@@ -60,7 +71,7 @@ public class GroundDataBlockLayoutTests
         ac.AsdexFix = "";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("E/B738", layout.Line2);
     }
@@ -70,10 +81,10 @@ public class GroundDataBlockLayoutTests
     {
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
-        var baseline = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.Remarks = "/V/ GATE F14, 28R";
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("GATE F14", layout.GateLine);
         Assert.Equal("", layout.Line3);
@@ -86,10 +97,10 @@ public class GroundDataBlockLayoutTests
     {
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
-        var baseline = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.Remarks = "/V/ PARKING SIGNATURE, 28R";
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.GateLine);
         Assert.Equal(baseline.LineCount, layout.LineCount);
@@ -100,10 +111,10 @@ public class GroundDataBlockLayoutTests
     {
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
-        var baseline = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.Remarks = "/v/";
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.GateLine);
         Assert.Equal(baseline.LineCount, layout.LineCount);
@@ -114,11 +125,11 @@ public class GroundDataBlockLayoutTests
     {
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
-        var baseline = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.Remarks = "/V/ GATE F14, 28R";
         ac.ParkingSpot = "f14";
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.GateLine);
         Assert.Equal(baseline.LineCount, layout.LineCount);
@@ -131,10 +142,10 @@ public class GroundDataBlockLayoutTests
         TextStyle style = CreateStyle();
         ac.AsdexFix = "";
         ac.Remarks = "/v/";
-        var baseline = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.Remarks = "/v/ Parking Plot 9 (9-5A), 28R";
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("GATE 9-5A", layout.GateLine);
         Assert.True(layout.Rect.Width > baseline.Rect.Width);
@@ -148,9 +159,109 @@ public class GroundDataBlockLayoutTests
         ac.Remarks = "/V/ GATE F14, 28R";
         ac.ParkingSpot = "F12";
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("GATE F14", layout.GateLine);
+    }
+
+    private static HashSet<string> StandsNamed(params string[] names) => new(names, StringComparer.OrdinalIgnoreCase);
+
+    [Fact]
+    public void GateLine_BareStand_ShownWhenTheDisplayedLayoutHasIt()
+    {
+        AircraftModel ac = CreateModel();
+        TextStyle style = CreateStyle();
+        ac.Remarks = "/V/ C3";
+        var stands = new GateStands(StandsNamed("C3"), "KSFO");
+
+        var layout = DataBlockLayout.Compute(ac, 100, 100, new SKPoint(30, -25), style, isAirborne: false, gateStands: stands);
+
+        Assert.Equal("GATE C3", ac.GateLineFor(stands.Names, stands.AirportId));
+        Assert.Equal("GATE C3", layout.GateLine);
+        Assert.Equal("", ac.GateLine);
+    }
+
+    [Theory]
+    [InlineData("stand missing")]
+    [InlineData("no layout")]
+    [InlineData("other destination")]
+    [InlineData("parked there")]
+    public void GateLine_BareStand_AbsentUnlessTheArrivalsLayoutHasIt(string situation)
+    {
+        AircraftModel ac = CreateModel();
+        ac.Remarks = "/V/ C3";
+        IReadOnlySet<string>? stands = situation switch
+        {
+            "stand missing" => StandsNamed("C4"),
+            "no layout" => null,
+            _ => StandsNamed("C3"),
+        };
+        ac.Destination = (situation == "other destination") ? "KOAK" : ac.Destination;
+        ac.ParkingSpot = (situation == "parked there") ? "c3" : ac.ParkingSpot;
+
+        Assert.Equal("", ac.GateLineFor(stands, "KSFO"));
+    }
+
+    [Fact]
+    public void GateLine_BareStand_ShownWhenTheLayoutNamesTheAirportByItsFaaId()
+    {
+        AircraftModel ac = CreateModel();
+        ac.Remarks = "/V/ C3";
+
+        Assert.Equal("KSFO", ac.Destination);
+        Assert.Equal("GATE C3", ac.GateLineFor(StandsNamed("C3"), "SFO"));
+    }
+
+    [Fact]
+    public void GateStands_From_NamesTheLayoutsParkingAndHelipads_NotItsSpots()
+    {
+        var layout = new GroundLayoutDto(
+            "SFO",
+            [
+                new GroundNodeDto(1, 37.61, -122.38, "Parking", "C3", null, null),
+                new GroundNodeDto(2, 37.62, -122.38, "Helipad", "H1", null, null),
+                new GroundNodeDto(3, 37.63, -122.38, "Spot", "S5", null, null),
+            ],
+            [],
+            null,
+            null,
+            null,
+            IsRunwaysOnly: false
+        );
+
+        GateStands stands = Assert.IsType<GateStands>(GateStands.From(layout));
+
+        Assert.Equal(["C3", "H1"], stands.Names.Order(StringComparer.Ordinal));
+        Assert.True(stands.Names.Contains("c3"));
+        Assert.Equal("SFO", stands.AirportId);
+    }
+
+    [Fact]
+    public void GateStands_From_IsEmptyForARunwaysOnlyLayout()
+    {
+        var layout = new GroundLayoutDto(
+            "OAK",
+            [new GroundNodeDto(1, 37.72, -122.22, "RunwayHoldShort", null, null, "28R")],
+            [],
+            null,
+            null,
+            null,
+            IsRunwaysOnly: true
+        );
+
+        GateStands stands = Assert.IsType<GateStands>(GateStands.From(layout));
+
+        Assert.Empty(stands.Names);
+    }
+
+    [Fact]
+    public void GateLine_KeywordRemark_ShownWhateverTheStandSet()
+    {
+        AircraftModel ac = CreateModel();
+        ac.Remarks = "/V/ GATE F14, 28R";
+
+        Assert.Equal("GATE F14", ac.GateLineFor(StandsNamed(), "KSFO"));
+        Assert.Equal("GATE F14", ac.GateLineFor(null, null));
     }
 
     [Fact]
@@ -161,7 +272,7 @@ public class GroundDataBlockLayoutTests
         ac.RunwayQueueRunway = "28R";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("UAL238 28R #2", layout.Line1);
     }
@@ -175,7 +286,7 @@ public class GroundDataBlockLayoutTests
         ac.RunwayQueueIntersection = "E";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("UAL238 28R@E #1", layout.Line1);
     }
@@ -188,7 +299,7 @@ public class GroundDataBlockLayoutTests
         ac.RunwayQueueRunway = "";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("UAL238 #1", layout.Line1);
     }
@@ -200,7 +311,7 @@ public class GroundDataBlockLayoutTests
         ac.RunwayQueuePosition = 0;
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("UAL238", layout.Line1);
     }
@@ -214,7 +325,7 @@ public class GroundDataBlockLayoutTests
         ac.RunwayQueueRunway = "30";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("UAL238* 30 #3", layout.Line1);
     }
@@ -226,7 +337,7 @@ public class GroundDataBlockLayoutTests
         ac.TransponderMode = "C";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.Line4);
     }
@@ -238,7 +349,7 @@ public class GroundDataBlockLayoutTests
         ac.TransponderMode = "Standby";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("SqStby", layout.Line4);
     }
@@ -251,7 +362,7 @@ public class GroundDataBlockLayoutTests
         ac.TransponderMode = "Standby";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: true);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: true);
 
         Assert.NotEqual("", layout.Line3); // altitude line is present when airborne
         Assert.Equal("SqStby", layout.Line4);
@@ -264,10 +375,10 @@ public class GroundDataBlockLayoutTests
         TextStyle style = CreateStyle();
 
         ac.TransponderMode = "C";
-        var charlie = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout charlie = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.TransponderMode = "Standby";
-        var standby = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout standby = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         float delta = standby.Rect.Bottom - charlie.Rect.Bottom;
         Assert.Equal(charlie.LineHeight, delta, precision: 3);
@@ -279,7 +390,7 @@ public class GroundDataBlockLayoutTests
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.Line5);
     }
@@ -290,10 +401,10 @@ public class GroundDataBlockLayoutTests
         AircraftModel ac = CreateModel();
         TextStyle style = CreateStyle();
 
-        var baseline = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.Note = "Trainee struggling";
-        var withNote = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout withNote = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("Trainee struggling", withNote.Line5);
         Assert.Equal(baseline.LineCount + 1, withNote.LineCount);
@@ -317,8 +428,15 @@ public class GroundDataBlockLayoutTests
         AircraftModel ac = CreateMismatchModel();
         TextStyle style = CreateStyle();
 
-        var baseline = DataBlockLayout.Compute(baselineAc, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(
+            baselineAc,
+            screenX: 100,
+            screenY: 100,
+            offset: new SKPoint(30, -25),
+            style,
+            isAirborne: false
+        );
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("1200 0301", layout.SquawkLine);
         Assert.Equal("", layout.Line4);
@@ -332,7 +450,7 @@ public class GroundDataBlockLayoutTests
         ac.BeaconCode = 301;
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.SquawkLine);
         Assert.Equal(2, layout.LineCount);
@@ -345,7 +463,7 @@ public class GroundDataBlockLayoutTests
         ac.AssignedBeaconCode = 0;
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.SquawkLine);
     }
@@ -357,7 +475,7 @@ public class GroundDataBlockLayoutTests
         ac.TransponderMode = "Standby";
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.SquawkLine);
         Assert.Equal("SqStby", layout.Line4);
@@ -371,7 +489,7 @@ public class GroundDataBlockLayoutTests
         ac.BeaconCode = 7700;
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.SquawkLine);
     }
@@ -383,7 +501,7 @@ public class GroundDataBlockLayoutTests
         ac.CommandedSquawkVfr = true;
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("", layout.SquawkLine);
     }
@@ -396,8 +514,15 @@ public class GroundDataBlockLayoutTests
         ac.HoldKind = "HoldPosition";
         TextStyle style = CreateStyle();
 
-        var baseline = DataBlockLayout.Compute(baselineAc, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout baseline = ComputeWithoutStands(
+            baselineAc,
+            screenX: 100,
+            screenY: 100,
+            offset: new SKPoint(30, -25),
+            style,
+            isAirborne: false
+        );
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         Assert.Equal("1200 0301", layout.SquawkLine);
         Assert.Equal("HOLD", layout.Line4);
@@ -411,7 +536,7 @@ public class GroundDataBlockLayoutTests
         ac.Altitude = 1500;
         TextStyle style = CreateStyle();
 
-        var layout = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: true);
+        DataBlockLayout layout = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: true);
 
         Assert.Equal("015", layout.Line3);
         Assert.Equal("1200 0301", layout.SquawkLine);
@@ -425,10 +550,10 @@ public class GroundDataBlockLayoutTests
         TextStyle style = CreateStyle();
 
         ac.BeaconCode = 301;
-        var matched = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout matched = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         ac.BeaconCode = 1200;
-        var mismatched = DataBlockLayout.Compute(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
+        DataBlockLayout mismatched = ComputeWithoutStands(ac, screenX: 100, screenY: 100, offset: new SKPoint(30, -25), style, isAirborne: false);
 
         float delta = mismatched.Rect.Bottom - matched.Rect.Bottom;
         Assert.Equal(matched.LineHeight, delta, precision: 3);
@@ -449,8 +574,8 @@ public class GroundDataBlockLayoutTests
         TextStyle style = CreateStyle();
 
         var offset = new SKPoint(30, -25);
-        SKRect atOrigin = DataBlockLayout.Compute(ac, 0, 0, SKPoint.Empty, style, isAirborne: false).Rect;
-        SKRect positioned = DataBlockLayout.Compute(ac, 100, 200, offset, style, isAirborne: false).Rect;
+        SKRect atOrigin = ComputeWithoutStands(ac, 0, 0, SKPoint.Empty, style, isAirborne: false).Rect;
+        SKRect positioned = ComputeWithoutStands(ac, 100, 200, offset, style, isAirborne: false).Rect;
 
         Assert.Equal(atOrigin.Left + 100 + offset.X, positioned.Left, precision: 3);
         Assert.Equal(atOrigin.Top + 200 + offset.Y, positioned.Top, precision: 3);

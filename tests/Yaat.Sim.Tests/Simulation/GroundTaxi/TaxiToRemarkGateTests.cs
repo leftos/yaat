@@ -588,6 +588,40 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
         Assert.Null(aircraft.Ground.AssignedTaxiRoute);
     }
 
+    /// <summary>A bare <c>/V/ E8</c> remark, as S1-SFO-3 (A) writes it, names SFO's stand E8: TTP taxis there.</summary>
+    [Fact]
+    public void Ttp_BareStandRemark_TaxisToThatStand()
+    {
+        if (BuildSfo() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState aircraft = SpawnOnT(ground, "/V/ E8", AircraftType);
+        CommandResult result = ground.Engine.SendCommand(Callsign, "TTP A");
+
+        Assert.True(result.Success, result.Message);
+        TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
+        Assert.Equal(Stand, route.DestinationParking);
+    }
+
+    /// <summary>A bare id SFO has no stand by is no gate: TTP is refused as for remarks that name none.</summary>
+    [Fact]
+    public void Ttp_BareRemarkNamingNoStand_IsRefusedAndLeavesTheAircraftAlone()
+    {
+        if (BuildSfo() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState aircraft = SpawnOnT(ground, "/V/ XP72", AircraftType);
+        Type? phaseBefore = aircraft.Phases?.CurrentPhase?.GetType();
+        CommandResult result = ground.Engine.SendCommand(Callsign, "TTP A");
+
+        AssertRefused(result, aircraft, "No gate in UAL733's flight plan remarks; name the stand with @");
+        Assert.Equal(phaseBefore, aircraft.Phases?.CurrentPhase?.GetType());
+    }
+
     /// <summary>The area remark through TTP: the expansion's <c>@GATE</c> picks a free stand in the area, as <c>TAXIAUTO @GATE</c> does.</summary>
     [Fact]
     public void Ttp_AreaRemark_PicksAFreeStandInTheArea()

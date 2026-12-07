@@ -303,7 +303,7 @@ public static partial class GroundCommandHandler
             return (taxi, null);
         }
 
-        if (FlightPlanParking.Parse(aircraft.FlightPlan.Remarks) is not { } remark)
+        if (FlightPlanParking.Parse(aircraft.FlightPlan.Remarks, groundLayout.HasStand) is not { } remark)
         {
             string noGate = $"No gate in {aircraft.Callsign}'s flight plan remarks; name the stand with @";
             if (Log.IsEnabled(LogLevel.Information))

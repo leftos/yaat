@@ -1196,14 +1196,40 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     public string GateLine =>
         ((_gateRemark.Length > 0) && !string.Equals(ParkingSpot, _gateStand, StringComparison.OrdinalIgnoreCase)) ? _gateRemark : "";
 
-    // Parsed once when Remarks changes, never per frame: the stand a remark names and the line it renders as.
+    /// <summary>
+    /// The ground datablock's gate line on a layout whose stands are <paramref name="stands"/>: <see cref="GateLine"/> when
+    /// the remarks name a gate with a keyword; else <c>GATE C3</c> for a bare <c>/V/ C3</c> remark when the aircraft lands at
+    /// <paramref name="layoutAirport"/> (<see cref="NavigationDatabase.AirportIdsMatch"/>), the stands include C3, and it is
+    /// not parked at C3; else empty. With no stands (no layout) a bare remark shows no gate.
+    /// </summary>
+    public string GateLineFor(IReadOnlySet<string>? stands, string? layoutAirport)
+    {
+        if (GateLine is { Length: > 0 } keyword)
+        {
+            return keyword;
+        }
+
+        bool shown =
+            (_bareStand.Length > 0)
+            && (stands is not null)
+            && stands.Contains(_bareStand)
+            && NavigationDatabase.AirportIdsMatch(Destination, layoutAirport)
+            && !string.Equals(ParkingSpot, _bareStand, StringComparison.OrdinalIgnoreCase);
+        return shown ? $"GATE {_bareStand}" : "";
+    }
+
+    // Parsed once when Remarks changes, never per frame: the stand a keyword remark names and the line it renders as, and the
+    // stand a bare "/V/ C3" remark would name (only when no keyword remark names any parking), checked against a layout later.
     private string _gateStand = "";
     private string _gateRemark = "";
+    private string _bareStand = "";
 
     partial void OnRemarksChanged(string value)
     {
-        _gateStand = FlightPlanParking.Parse(value)?.Stand ?? "";
+        ParkingRemark? keyword = FlightPlanParking.Parse(value);
+        _gateStand = keyword?.Stand ?? "";
         _gateRemark = (_gateStand.Length > 0) ? $"GATE {_gateStand}" : "";
+        _bareStand = (keyword is null) ? (FlightPlanParking.ParseBareStand(value) ?? "") : "";
         OnPropertyChanged(nameof(GateLine));
     }
 

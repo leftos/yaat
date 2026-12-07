@@ -1169,6 +1169,9 @@ public sealed class AirportGroundLayout
         return null;
     }
 
+    /// <summary>Whether the layout has a parking stand or a helipad named <paramref name="name"/> (case-insensitive).</summary>
+    public bool HasStand(string name) => (FindHelipadByName(name) ?? FindParkingByName(name)) is not null;
+
     /// <summary>
     /// Find a named spot, searching helipads first, then parking, then spot nodes.
     /// Used by LAND command to resolve destination by name.

@@ -156,7 +156,7 @@ public static class ArrivalExitSide
     /// </summary>
     private static ExitSide? ParkingSide(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout layout, AirportSidecarCatalog sidecars)
     {
-        if (FlightPlanParking.Parse(aircraft.FlightPlan.Remarks) is not { } remark)
+        if (FlightPlanParking.Parse(aircraft.FlightPlan.Remarks, layout.HasStand) is not { } remark)
         {
             return null;
         }

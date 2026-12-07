@@ -317,6 +317,26 @@ public class Sfo28rArrivalExitSideTests(ITestOutputHelper output)
         Assert.Equal(expected, ArrivalExitSide.Resolve(Arrival(callsign, remarks), sfo.Runway, sfo.Layout, sfo.Runway.TrueHeading));
     }
 
+    /// <summary>
+    /// A bare <c>/V/ E8</c> remark (no GATE keyword) names SFO's stand E8, so the cargo arrival exits toward it exactly as under
+    /// <c>/V/ GATE E8</c>, not on the side its class gives with no remark.
+    /// </summary>
+    [Fact]
+    public void BareStandRemark_ResolvesTheSideTheGateKeywordDoes()
+    {
+        if (Sfo("28R") is not { } sfo)
+        {
+            return;
+        }
+
+        ExitSide? keyword = ArrivalExitSide.Resolve(Arrival("ATN3303", "/V/ GATE E8"), sfo.Runway, sfo.Layout, sfo.Runway.TrueHeading);
+        ExitSide? bare = ArrivalExitSide.Resolve(Arrival("ATN3303", "/V/ E8"), sfo.Runway, sfo.Layout, sfo.Runway.TrueHeading);
+        ExitSide? none = ArrivalExitSide.Resolve(Arrival("ATN3303", ""), sfo.Runway, sfo.Layout, sfo.Runway.TrueHeading);
+
+        Assert.NotEqual(none, keyword);
+        Assert.Equal(keyword, bare);
+    }
+
     /// <summary>A class-keyed <c>exitDirections</c> entry beats a class-less one for the same runway end.</summary>
     [Fact]
     public void ClassEntry_BeatsTheClassLessEntryForTheSameEnd()

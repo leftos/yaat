@@ -47,4 +47,45 @@ public class FlightPlanParkingTests
     [InlineData("")]
     [InlineData(null)]
     public void Parse_NamesNothing_ForRemarksThatNameNoParking(string? remarks) => Assert.Null(FlightPlanParking.Parse(remarks));
+
+    [Fact]
+    public void Parse_BareStand_IsReadWhenTheCheckNamesItAStand()
+    {
+        ParkingRemark parsed = Assert.IsType<ParkingRemark>(FlightPlanParking.Parse("/V/ C3", id => id == "C3"));
+
+        Assert.Equal((null, "C3"), (parsed.Area, parsed.Stand));
+    }
+
+    [Theory]
+    [InlineData("/V/ A13V", "A13V")]
+    [InlineData("/V/ C3, 28R", "C3")]
+    [InlineData("/V/ @E8", "E8")]
+    public void Parse_BareStand_ReadsTheIdDirectlyAfterTheMarker(string remarks, string stand)
+    {
+        ParkingRemark parsed = Assert.IsType<ParkingRemark>(FlightPlanParking.Parse(remarks, _ => true));
+
+        Assert.Equal((null, stand), (parsed.Area, parsed.Stand));
+    }
+
+    [Fact]
+    public void Parse_BareStand_NamesNothing_WhenTheCheckSaysNoStand() => Assert.Null(FlightPlanParking.Parse("/V/ C3", _ => false));
+
+    [Theory]
+    [InlineData("/V/ C3 EXTRA")]
+    [InlineData("/V/ GOLDEN GATE")]
+    [InlineData("/V/ AUTO GENERATED")]
+    [InlineData("/V/ FOO C3")]
+    public void Parse_BareStand_NamesNothing_ForTextThatIsNotALoneId(string remarks) => Assert.Null(FlightPlanParking.Parse(remarks, _ => true));
+
+    [Theory]
+    [InlineData("/V/ GATE F14, 28R", null, "F14")]
+    [InlineData("/v/ Parking Plot 9 (9-5A), 28R", "PLOT 9", "9-5A")]
+    [InlineData("/V/ PARKING SIGNATURE, 28R", "SIGNATURE", null)]
+    [InlineData("/V/ C3, GATE F14", null, "F14")]
+    public void Parse_KeywordRemark_WinsOverABareId_WithAStandCheck(string remarks, string? area, string? stand)
+    {
+        ParkingRemark parsed = Assert.IsType<ParkingRemark>(FlightPlanParking.Parse(remarks, _ => true));
+
+        Assert.Equal((area, stand), (parsed.Area, parsed.Stand));
+    }
 }

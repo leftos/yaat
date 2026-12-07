@@ -13,7 +13,9 @@ public sealed record ParkingRemark(string? Area, string? Stand);
 /// Reads where an arrival parks from its flight-plan remarks. Training scenarios write it as
 /// <c>/V/ GATE F14, 28R</c>, <c>/V/ PARKING SIGNATURE, 28R</c> or <c>/v/ Parking Plot 9 (9-5A), 28R</c>: the keyword
 /// <c>GATE</c>, <c>PARKING</c> or <c>PARK</c>, then an area name or a stand id. The trailing runway names the arrival runway,
-/// not the spot, and is not read. A VATSIM scenario convention, not an FAA flight-plan field.
+/// not the spot, and is not read. Some scenarios write only the stand, as <c>/V/ C3</c>: that bare form is read only by the
+/// overload given a stand check, and only when the check says the airport has a stand by that name, since the same slot also
+/// carries free text. A VATSIM scenario convention, not an FAA flight-plan field.
 /// </summary>
 public static partial class FlightPlanParking
 {
@@ -23,7 +25,7 @@ public static partial class FlightPlanParking
 
     // GATE takes only a stand id. PARKING (or PARK, optionally "AT") takes a stand id, or else area words up to a comma, an
     // opening parenthesis or the end, optionally followed by the stand in parentheses; the airport's parkingAreas decide what
-    // an area covers. A bare id with no keyword ("/V/ C3") is never read.
+    // an area covers. A bare id with no keyword ("/V/ C3") is read only by BareStandRegex, never here.
     [GeneratedRegex(
         @"(?<![A-Z0-9])(?:"
             + $@"GATE\s+@?(?<stand>{StandId})(?![A-Z0-9-])"
@@ -34,6 +36,11 @@ public static partial class FlightPlanParking
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex ParkingRegex();
+
+    // A bare stand id: the whole /V/ text is one stand id (optionally after @), up to a comma or the end ("/V/ C3", "/V/ C3, 28R").
+    // Text after the id ("/V/ C3 EXTRA") or before it ("/V/ FOO C3") names nothing; the caller still checks the id is a stand.
+    [GeneratedRegex($@"/V/\s*@?(?<stand>{StandId})(?![A-Z0-9-])\s*(?=,|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BareStandRegex();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRegex();
@@ -60,5 +67,34 @@ public static partial class FlightPlanParking
             area.Success ? WhitespaceRegex().Replace(area.Value, " ").Trim().ToUpperInvariant() : null,
             stand.Success ? stand.Value.ToUpperInvariant() : null
         );
+    }
+
+    /// <summary>
+    /// The parking the remarks name, reading a bare <c>/V/ {stand}</c> remark too when <paramref name="isStand"/> says the
+    /// airport has a stand by that id. A <c>GATE</c>/<c>PARKING</c> remark wins over a bare id.
+    /// </summary>
+    public static ParkingRemark? Parse(string? remarks, Func<string, bool> isStand)
+    {
+        if (Parse(remarks) is { } keyword)
+        {
+            return keyword;
+        }
+
+        return ((ParseBareStand(remarks) is { } stand) && isStand(stand)) ? new ParkingRemark(null, stand) : null;
+    }
+
+    /// <summary>
+    /// The stand id a bare <c>/V/ {stand}</c> remark names, upper-cased, unchecked against any layout; null when the remarks
+    /// carry no such form. A candidate only: the caller decides whether the airport has that stand.
+    /// </summary>
+    public static string? ParseBareStand(string? remarks)
+    {
+        if (string.IsNullOrWhiteSpace(remarks))
+        {
+            return null;
+        }
+
+        Match match = BareStandRegex().Match(remarks);
+        return match.Success ? match.Groups["stand"].Value.ToUpperInvariant() : null;
     }
 }

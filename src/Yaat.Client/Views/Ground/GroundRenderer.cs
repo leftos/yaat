@@ -13,6 +13,33 @@ using Yaat.Sim.Data.Faa;
 namespace Yaat.Client.Views.Ground;
 
 /// <summary>
+/// The stands of the layout the Ground View shows: its parking and helipad node names (case-insensitive) and its airport. A bare
+/// <c>/V/ C3</c> remark shows a gate line only for an arrival to <see cref="AirportId"/> when <see cref="Names"/> has C3.
+/// </summary>
+internal sealed record GateStands(IReadOnlySet<string> Names, string AirportId)
+{
+    /// <summary>The stands of <paramref name="layout"/>, or null with no layout.</summary>
+    public static GateStands? From(GroundLayoutDto? layout)
+    {
+        if (layout is null)
+        {
+            return null;
+        }
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (GroundNodeDto node in layout.Nodes)
+        {
+            if ((node.Type is "Parking" or "Helipad") && (node.Name is { Length: > 0 } name))
+            {
+                names.Add(name);
+            }
+        }
+
+        return new GateStands(names, layout.AirportId);
+    }
+}
+
+/// <summary>
 /// Computed datablock geometry. Shared by renderer (draw) and canvas (hit-test).
 /// </summary>
 internal readonly struct DataBlockLayout
@@ -77,7 +104,20 @@ internal readonly struct DataBlockLayout
         LineCount = lineCount;
     }
 
-    public static DataBlockLayout Compute(AircraftModel ac, float screenX, float screenY, SKPoint offset, TextStyle style, bool isAirborne)
+    /// <summary>
+    /// The block's geometry and lines. <paramref name="gateStands"/> are the displayed layout's stands, which decide whether a bare
+    /// <c>/V/ C3</c> remark shows a gate line (<see cref="AircraftModel.GateLineFor"/>); every caller passes the same set, so draw
+    /// and hit-test size the block alike.
+    /// </summary>
+    public static DataBlockLayout Compute(
+        AircraftModel ac,
+        float screenX,
+        float screenY,
+        SKPoint offset,
+        TextStyle style,
+        bool isAirborne,
+        GateStands? gateStands
+    )
     {
         float blockX = screenX + offset.X;
         float blockY = screenY + offset.Y;
@@ -106,7 +146,7 @@ internal readonly struct DataBlockLayout
         string cwtType = DatablockText.FormatCwtType(cwt, ac.AircraftType);
         string line2 = string.IsNullOrEmpty(fix) ? cwtType : (cwtType.Length > 0 ? $"{cwtType} {fix}" : fix);
         // Flight-plan gate from the remarks, its own line directly under the type/fix line.
-        string gateLine = ac.GateLine;
+        string gateLine = ac.GateLineFor(gateStands?.Names, gateStands?.AirportId);
         string line3 = isAirborne ? $"{(int)(ac.Altitude / 100):D3}" : "";
         // Beacon-code mismatch: reported code + assigned code on their own line, sharing the Scope's
         // gate (discrete code assigned, codes differ, Mode C, no emergency code, no SQVFR latch) so a
@@ -498,6 +538,9 @@ public sealed class GroundRenderer : IDisposable
     /// painted below it. Driven by the <c>ShowSpeechBubbles</c> user preference.
     /// </summary>
     public bool ShowSpeechBubbles { get; set; }
+
+    /// <summary>The displayed layout's stands, set from each frame's render snapshot; passed to every datablock layout.</summary>
+    internal GateStands? GateStands { get; set; }
 
     /// <summary>
     /// Per-aircraft bubble rect captured during the last DrawDataBlocks pass. Populated only
@@ -2724,7 +2767,7 @@ public sealed class GroundRenderer : IDisposable
             offset = resolvedOffset;
         }
 
-        var layout = DataBlockLayout.Compute(ac, sx, sy, offset, DataBlockStyle, isAirborne);
+        var layout = DataBlockLayout.Compute(ac, sx, sy, offset, DataBlockStyle, isAirborne, GateStands);
 
         bool isHighlighted = highlightedCallsigns is not null && highlightedCallsigns.Contains(ac.Callsign);
         SKColor dbColor =
