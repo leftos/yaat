@@ -997,7 +997,7 @@
 - [ ] YAAT-1846 Leave one speed revert when a Mach revert is pending, and restore speed bounds past a direct-to's crossing
 - [ ] YAAT-1848 Fly a controller crossing speed issued after a delete-speed-restrictions
 - [ ] YAAT-1849 Restore the earlier SPD past a crossing when the SPD target was already reached
-- [ ] YAAT-1853 Slow to the holding speed 3 minutes before the hold fix · release vNext
+- [/] YAAT-1853 Slow to the holding speed 3 minutes before the hold fix · release vNext
 - [ ] YAAT-1912 Stop an unassigned Mach from overriding published SID/STAR speeds in the speed planner · release vNext
 - [ ] YAAT-1913 Do not fly or draw active published speeds on a route rebuilt after a vector off the procedure
 - [ ] YAAT-1916 Give pistons no Mmo and TP2M turboprops sourced per-type Mmo instead of class figures below their own descent speed
@@ -1362,9 +1362,8 @@
 - [ ] YAAT-1793 Read back the pattern altitude of a CTO closed-traffic modifier
 - [ ] YAAT-3584 Read back 'without delay' on an expedited exit
 
-### 2 Refinements and rulings (4/29 done)
+### 2 Refinements and rulings (5/29 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
-  - [/] YAAT-3527 Readbacks agree 4: GroundCommandHandler RSPs other than TAXI · release vNext
   - [ ] YAAT-3529 Readbacks agree 6: NavigationCommandHandler and CommandDispatcher inline RSPs · release vNext
   - [/] YAAT-3530 Readbacks agree 7: add pilot readbacks for HOLDP, descend-via, JoinRadial, JoinAirway, AssignRunway · release vNext
   - [ ] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
@@ -1613,7 +1612,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text · release vNext
 
-### 2 Refinements and rulings (24/36 done)
+### 2 Refinements and rulings (24/37 done)
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
 - [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
@@ -1626,6 +1625,7 @@
 - [ ] YAAT-1919 Let the nav-route speed-latency walk read queued AT-fix speed blocks (SPD until E, AT N SPD)
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
+- [ ] YAAT-3588 Hold flyout caption words the course differently from the HOLDP readback
 
 ### 3 Hygiene and tests (0/19 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
