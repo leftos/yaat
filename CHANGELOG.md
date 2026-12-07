@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Aircraft flying a Mach nobody assigned slow for published SID and STAR fix speeds; an ATC-assigned Mach still overrides them.
 - Takeoff and line-up responses follow the pilot's readback: "Cleared for immediate takeoff", "…, without delay", and "Cancel takeoff clearance (hold in position, Runway 28R)".
 - Approach clearance responses follow the pilot's readback, such as "Cleared ILS runway 28R approach (forced)" and visual clearances that name the traffic side.
 - Ground command responses follow the pilot's readback, such as "Cross runway 28R", "Hold short of runway 28R", "Exit left V" and "Continue taxi (past B)".

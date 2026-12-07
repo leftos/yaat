@@ -1734,8 +1734,16 @@ public static class FlightPhysics
             return false;
         }
 
-        if (aircraft.Targets.TargetMach is not null)
+        if (aircraft.Targets.TargetMach is { } mach)
         {
+            // A published "at or below" above the speed the Mach flies is a maximum only (7110.65 5-7-2), so the Mach keeps
+            // flying under it rather than the planner ending the hold to climb to it; a controller-set crossing is an
+            // assignment and always plans.
+            if (IsMaximumAboveTheMachSpeed(aircraft, restriction, mach, controllerSet))
+            {
+                return true;
+            }
+
             PlanCrossingUnderMach(aircraft, cat, constraintSpeed, floorGivesWay, sequencingDistNm);
         }
         else
@@ -1753,20 +1761,21 @@ public static class FlightPhysics
 
     /// <summary>
     /// Whether the speed planner is off: on the ground or not moving, or with the published speeds deleted. Under an
-    /// assigned speed or a Mach hold it still runs, for controller crossings only.
+    /// assigned speed it still runs, for controller crossings only.
     /// </summary>
     private static bool IsSpeedPlanningOff(AircraftState aircraft) =>
         (aircraft.IsOnGround) || (aircraft.GroundSpeed <= 0) || (aircraft.Procedure.SpeedRestrictionsDeleted);
 
     /// <summary>
-    /// Whether <paramref name="fix"/>'s speed is a published one an ATC speed or a Mach hold overrides, so the planner
-    /// neither plans it nor stops at it. An assigned speed overrides a published one (AIM 5-4-1.a.1; 7110.65 5-7-1.f,
-    /// 5-7-4.c), so a published fix is neither planned nor hides a controller crossing after it; a controller crossing is
-    /// an ATC assignment itself, flown at the assigned speed until its slowdown point. The same rule
-    /// ApplyFixSpeedConstraint keeps at sequencing. Under a Mach hold a published fix is not planned either.
+    /// Whether <paramref name="fix"/>'s speed is a published one an ATC speed overrides, so the planner neither plans it
+    /// nor stops at it: an assigned speed outranks a published one (AIM 5-4-1.a.1; 7110.65 5-7-1.f, 5-7-4.c), so a
+    /// published fix is neither planned nor hides a controller crossing after it; a controller crossing is an ATC
+    /// assignment itself, flown at the assigned speed until its slowdown point. This is the rule
+    /// <see cref="ApplyFixSpeedConstraint"/> keeps at sequencing, <see cref="PublishedSpeedApplies"/>. A Mach nobody
+    /// assigned is the aircraft's own cruise state, and the published speeds still apply under it (AIM 5-4-1.a.1).
     /// </summary>
     private static bool IsPublishedSpeedOverridden(AircraftState aircraft, NavigationTarget fix) =>
-        (aircraft.Targets.HasExplicitSpeedCommand || (aircraft.Targets.TargetMach is not null)) && !IsControllerSetSpeed(fix);
+        !PublishedSpeedApplies(fix, aircraft.Targets.HasExplicitSpeedCommand, aircraft.Procedure.SpeedRestrictionsDeleted);
 
     /// <summary>
     /// Whether the planner plans <paramref name="restriction"/> (planned as <paramref name="constraintSpeed"/>), or
@@ -1897,6 +1906,16 @@ public static class FlightPhysics
         (plan.Type == CifpSpeedRestrictionType.AtOrBelow) && !plan.ControllerSet && (plan.PublishedKts >= aircraft.IndicatedAirspeed + SpeedSnapKts);
 
     /// <summary>
+    /// Whether <paramref name="restriction"/> is a published "at or below" above the speed the aircraft flies under the Mach
+    /// hold, a maximum only (7110.65 5-7-2), never a speed to fly toward: the faster of its present IAS and the Mach's knot
+    /// speed is the speed it flies.
+    /// </summary>
+    private static bool IsMaximumAboveTheMachSpeed(AircraftState aircraft, CifpSpeedRestriction restriction, double mach, bool controllerSet) =>
+        (restriction.Type == CifpSpeedRestrictionType.AtOrBelow)
+        && !controllerSet
+        && (restriction.SpeedKts >= Math.Max(aircraft.IndicatedAirspeed, WindInterpolator.MachToIas(mach, aircraft.Altitude)) + SpeedSnapKts);
+
+    /// <summary>
     /// The speed held short of a fix speed's change window: the present speed while a speed-up waits level (AIM 5-4-1.a.2(a)
     /// NOTE 2), else a published speed the aircraft has reached (<see cref="HoldReachedPublishedSpeed"/>).
     /// </summary>
@@ -2016,8 +2035,9 @@ public static class FlightPhysics
     }
 
     /// <summary>
-    /// Plans a controller's crossing speed (<paramref name="constraintSpeed"/>) under the Mach hold in force,
-    /// <paramref name="sequencingDistNm"/> before the point the fix sequences: the Mach is held until the window opens,
+    /// Plans a fix's speed (<paramref name="constraintSpeed"/>) under the Mach hold in force, a controller's crossing speed
+    /// or a published one under a Mach nobody assigned, <paramref name="sequencingDistNm"/> before the point the fix
+    /// sequences: the Mach is held until the window opens,
     /// at the slowdown point for a crossing below the speed it flies (the larger of the IAS and the Mach's IAS
     /// equivalent), and for a crossing at or above it at the earlier of the acceleration point and the point where the
     /// Mach's IAS equivalent reaches the crossing speed. There the Mach hold and SMAX end and the crossing speed is
@@ -2366,11 +2386,11 @@ public static class FlightPhysics
     /// controller-set speed under an assigned speed too, so the aircraft holds its speed until the slowdown point
     /// (7110.65 5-7-1.g NOTE 3; AIM 5-4-1.a.2(a) NOTE 2), and under a Mach hold a controller-set speed too, which the
     /// planner plans there (<see cref="PlanCrossingUnderMach"/>). Under an ATC-assigned Mach a published speed is not
-    /// applied at all (an assigned speed outranks it, AIM 5-4-1.a.1); under a Mach nobody assigned (live traffic) it is
-    /// applied at once, but the Mach rewrites the target speed each tick while it is held, so of what it sets only the
-    /// <see cref="ControlTargets.SpeedFloor"/> and <see cref="AircraftProcedure.LastProcedureSpeedKts"/> outlast the
-    /// Mach. An altitude is left immediate by the flag itself; an acceleration and an "at or above" floor above the present
-    /// speed wait for their acceleration window (<see cref="SpeedChangeStartsNow"/>) whatever the flag.
+    /// applied at all (an assigned speed outranks it, AIM 5-4-1.a.1); under a Mach nobody assigned the planner plans the
+    /// published speeds too (<see cref="PlanCrossingUnderMach"/>), so the sequencing leaves a lower one to it, and a
+    /// published maximum above the speed the Mach flies is not applied at all. An altitude is left immediate by the flag
+    /// itself; an acceleration and an "at or above" floor above the present speed wait for their acceleration window
+    /// (<see cref="SpeedChangeStartsNow"/>) whatever the flag.
     /// </summary>
     internal static void ApplySequencedFixConstraints(AircraftState aircraft, NavigationTarget target) =>
         ApplyFixConstraints(aircraft, target, slowdownLeftToPlanner: (aircraft.Targets.TargetMach is null) || IsControllerSetSpeed(target));

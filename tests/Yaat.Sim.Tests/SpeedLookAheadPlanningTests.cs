@@ -203,16 +203,17 @@ public class SpeedLookAheadPlanningTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Mach_PublishedFixSpeed_IsNotPlanned()
+    public void AssignedMach_PublishedFixSpeed_IsNotPlanned()
     {
         AircraftState aircraft = CreateAircraft(ias: 280, altitude: 35000);
         aircraft.Targets.TargetMach = 0.78;
+        aircraft.Targets.HasExplicitSpeedCommand = true;
         NavigationTarget fix = MakeFix("CNSTR", 2.0, speed: new CifpSpeedRestriction(210, CifpSpeedRestrictionType.AtOrBelow));
         aircraft.Targets.NavigationRoute.Add(fix);
 
         FlightPhysics.Update(aircraft, 0.25);
 
-        // A published speed is not planned under a Mach hold: the planner leaves the Mach in place.
+        // An ATC-assigned Mach outranks a published speed: the planner leaves the Mach in place.
         Log(aircraft, "after tick");
         Assert.Equal(0.78, aircraft.Targets.TargetMach);
     }
