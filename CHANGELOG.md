@@ -12,6 +12,7 @@
 ### Changed
 
 - The main window's menu headers sit closer together.
+- CM or DM to the altitude the aircraft is already at reads back and responds "Maintain 5000" instead of "Climb and maintain 5000".
 - The RPO Class B warning reads "present course enters the SFO Class B" or "cleared path enters" instead of naming a pattern leg such as Upwind.
 - ELB/ERB refused as too close for base names the minimum distance and the command to use, such as "ERB 28R 1".
 - ELB/ERB with a distance below the aircraft's minimum base distance is now refused instead of flown.

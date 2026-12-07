@@ -633,7 +633,7 @@ Commands/CommandDispatcher.cs       # Static: DispatchCompound (phase interactio
                                     # ClearPhaseChain: the one phase-teardown path (immediate dispatch, triggered re-dispatch, APT to another airport)
                                     # PeelTransparentHead: a leading all-transparent `;` block, or a leading APT inside a `,` block (`APT OAK, ELB 28L 4`),
                                     # applies first and the remainder re-dispatches fresh; RehydrateRestoredBlock matches a peeled remainder by command-count suffix
-Commands/AltitudeDirection.cs       # Whether a CM/DM assignment climbs or descends against the aircraft's actual altitude (Descends, MaintainVerb): the one verb the RSP and the pilot readback both use
+Commands/AltitudeDirection.cs       # Whether a CM/DM assignment climbs, descends or is already level against the aircraft's actual altitude (Descends, IsLevelAt, MaintainVerb): the one verb the RSP and the pilot readback both use
 Commands/FlightCommandHandler.cs    # Heading, altitude, speed, squawk, direct-to, warp, wait/say commands; a constrained direct-to's plain speed revert carries the Mach mark (ConstrainedDirectSpeedFromMach)
 Commands/NavigationCommandHandler.cs # Multi-block navigation (a fix's plain speed revert is a PlainSpeedRevert: speed, assignment, its Mach mark, bounds): JRADO/JRADI, depart/cross fix, JARR STAR resolution,
                                     # JAWY airway intercept, CVIA/DVIA (CVIA clears the assigned altitude and climbs to the SID's top altitude, ResolveClimbViaTarget; DVIA SPD fix; each supersedes earlier CFIX/DCTF crossings), JFAC, holding pattern, RFIS/RTIS/SAFAL, list approaches

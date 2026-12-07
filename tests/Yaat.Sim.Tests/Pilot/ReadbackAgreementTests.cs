@@ -95,6 +95,8 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("DM 8000 at 5000", () => Airborne(5000), () => One(new DescendMaintainCommand(8000))),
         AgreementRow.Compared("CM 24000 at 10000", () => Airborne(10000), () => One(new ClimbMaintainCommand(24000))),
         AgreementRow.Compared("DM 19000 at 30000", () => Airborne(30000), () => One(new DescendMaintainCommand(19000))),
+        AgreementRow.Compared("CM 5000 at 5000", () => Airborne(5000), () => One(new ClimbMaintainCommand(5000))),
+        AgreementRow.Compared("DM 5000 at 5000", () => Airborne(5000), () => One(new DescendMaintainCommand(5000))),
         AgreementRow.Compared(
             "CM 24000+ (at or above)",
             () => Airborne(10000),
@@ -172,6 +174,27 @@ public partial class ReadbackAgreementTests
 
         Assert.False(string.IsNullOrWhiteSpace(row.ExemptionReason));
         Assert.Null(row.Command);
+    }
+
+    /// <summary>
+    /// A CM or DM to the altitude the aircraft is already at (within the altitude snap) reads "Maintain" in the RSP and the
+    /// readback (7110.65 4-5-7.a); one outside the snap keeps its climb-or-descend verb.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 5000.0, "Maintain 5000", "maintain 5000")]
+    [InlineData(false, 5000.0, "Maintain 5000", "maintain 5000")]
+    [InlineData(true, 5005.0, "Maintain 5000", "maintain 5000")]
+    [InlineData(true, 5100.0, "Descend and maintain 5000", "descend and maintain 5000")]
+    public void AssignmentAtPresentAltitude_ReadsMaintain(bool climb, double altitude, string rsp, string terminal)
+    {
+        AgreementFixture fixture = Airborne(altitude);
+        CompoundCommand compound = One(climb ? new ClimbMaintainCommand(5000) : new DescendMaintainCommand(5000));
+
+        CommandResult result = CommandDispatcher.DispatchCompound(compound, fixture.Aircraft, fixture.Context);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(rsp, result.Message);
+        Assert.Equal(terminal, PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways)?.Terminal);
     }
 
     [Fact]

@@ -115,7 +115,7 @@ To see what a command reads back, run `BuildReadback` on it: several readbacks a
 |---|---|---|
 | `SPD 250` | "Maintain 250 knots" (7110.65 5-7-2.a.1) | "maintain 250 knots" |
 | `SPD 250+` / `SPD 250-` | "Maintain 250 knots or greater" / "Do not exceed 250 knots" | the same, in `RenderDirectClause`; the rule path would drop the floor or ceiling |
-| `CM` / `DM` / `EXP` altitude | "Climb and maintain 5000" or "Descend and maintain 3000", by the aircraft's actual altitude (`AltitudeDirection`, shared by both texts); an altitude at or above FL180 prints "FL240" | the verb follows the actual altitude (a `CM` below the aircraft reads back "descend and maintain") only in the transmission's first block when it has no condition; a conditioned or later block keeps the typed verb |
+| `CM` / `DM` / `EXP` altitude | "Climb and maintain 5000" or "Descend and maintain 3000", by the aircraft's actual altitude (`AltitudeDirection`, shared by both texts), or "Maintain 5000" when the aircraft is already within `FlightPhysics.AltitudeSnapFt` of it (7110.65 4-5-7.a); an altitude at or above FL180 prints "FL240" | the verb follows the actual altitude (a `CM` below the aircraft reads back "descend and maintain") only in the transmission's first block when it has no condition; a conditioned or later block keeps the typed verb |
 | `CM A` / `CM B` | "Maintain VFR at or above 5000" for a VFR plan, "Maintain at or above 5000" for IFR | "maintain at or above 5000" |
 | `FH E` | "Proceeding eastbound (heading 090)" | "proceeding eastbound" |
 | `FPH`, `T20L` | "Fly present heading (270) (was …)", "Turn 20 degrees left (heading 250)" | "fly present heading", "turn 20 degrees left" |

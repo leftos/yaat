@@ -535,7 +535,8 @@ public static partial class PilotResponder
         }
         else
         {
-            clause = VerbalizeForReadback(cmd, assembly.Aircraft, blockContext, trace, assembly.ActiveRunways);
+            clause =
+                LevelAssignmentClause(cmd, assembly) ?? VerbalizeForReadback(cmd, assembly.Aircraft, blockContext, trace, assembly.ActiveRunways);
         }
 
         assembly.OfferedQuietRows |= trace.OfferedQuietRows;
@@ -585,6 +586,30 @@ public static partial class PilotResponder
             DescendMaintainCommand dm when !AltitudeDirection.Descends(assembly.Aircraft, dm.Altitude) => new ClimbMaintainCommand(dm.Altitude),
             _ => cmd,
         };
+
+    /// <summary>
+    /// A CM with no modifier or a DM to the altitude the aircraft is already at (<see cref="AltitudeDirection.IsLevelAt"/>), where
+    /// <see cref="ReadbackAssembly.VerbFollowsAltitude"/>: "maintain {altitude}" (7110.65 4-5-7.a), as the RSP says it. Null for
+    /// any other command or altitude.
+    /// </summary>
+    private static PilotSpeechText? LevelAssignmentClause(ParsedCommand cmd, ReadbackAssembly assembly)
+    {
+        int? altitude = cmd switch
+        {
+            ClimbMaintainCommand { Modifier: AltitudeAssignmentModifier.None } cm => cm.Altitude,
+            DescendMaintainCommand dm => dm.Altitude,
+            _ => null,
+        };
+        if (!assembly.VerbFollowsAltitude || (altitude is not { } feet) || !AltitudeDirection.IsLevelAt(assembly.Aircraft, feet))
+        {
+            return null;
+        }
+
+        return new PilotSpeechText(
+            $"maintain {PhraseologyVerbalizer.CompactAltitude(feet)}",
+            $"maintain {PhraseologyVerbalizer.AltitudeWords(feet)}"
+        );
+    }
 
     /// <summary>
     /// What a readback tells the clause it builds, whether the clause is the whole readback, and what the clause reports back,
