@@ -602,13 +602,24 @@ public class ScopeMiddleClickTests
         }
     }
 
-    // Gives UAL238 an HSF speed alone, so line 4 draws the speed token, and lets the canvas build its next frame.
+    // Gives UAL238 an HSF speed alone, so line 4 draws the speed token, and renders until a drawn frame shows it. A change to an
+    // aircraft's fields keeps the canvas's cached hit-test frame, which only a render replaces: a real render tick that lands
+    // after the aircraft is added and before the speed is set caches a frame without the token, so the test drives frames
+    // itself rather than relying on a timer tick, with a frame count as the hang guard.
     private static void SetHsfSpeed(ScopeView view, AircraftModel ac)
     {
+        const int HangGuardFrames = 100;
         ac.EramAssignedSpeed = "S250";
-        view.Canvas.MarkDirty();
-        Dispatcher.UIThread.RunJobs();
+        for (int frames = 0; !DrawsField(view.Canvas.LastRenderedFrame, ac.Callsign, ScopeFieldSlot.Line4Speed); frames++)
+        {
+            Assert.True(frames < HangGuardFrames, $"hung: after {HangGuardFrames} frames, {ac.Callsign}'s block still draws no speed token.");
+            view.Canvas.MarkDirty();
+            HitTest.Render();
+        }
     }
+
+    private static bool DrawsField(ScopeFrame? frame, string callsign, ScopeFieldSlot slot) =>
+        frame?.Tracks.FirstOrDefault(t => t.Aircraft.Callsign == callsign)?.Block.Fields.Any(f => f.Slot == slot) == true;
 
     [AvaloniaFact]
     public async Task EramMiddleClickOnTheSpeedToken_WithAnEmptyPreview_OpensTheSpeedPopup()
