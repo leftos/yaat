@@ -72,14 +72,13 @@ public sealed partial class SimulationEngine
             Scenario.ActiveRunways
         );
 
-        // Add immediate aircraft and dispatch their presets
+        // Add immediate aircraft and dispatch their presets; a runway start on an occupied runway is queued, due now
         foreach (LoadedAircraft loaded in result.ImmediateAircraft)
         {
             loaded.State.ScenarioId = Scenario.ScenarioId;
-            loaded.State.SpawnedAtSeconds = Scenario.ElapsedSeconds;
-            World.AddAircraft(loaded.State);
-            DispatchPresetCommands(loaded);
         }
+
+        PlaceImmediateAircraft(result.ImmediateAircraft, static _ => { });
 
         // Queue delayed aircraft
         foreach (LoadedAircraft loaded in result.DelayedAircraft)
@@ -154,6 +153,44 @@ public sealed partial class SimulationEngine
         Scenario.HasOngoingTrafficSource = result.HasOngoingTrafficSource;
 
         return result.Warnings;
+    }
+
+    /// <summary>
+    /// Places a load's immediate aircraft in the world in the scenario's list order, each added and then given its presets. A
+    /// runway start whose runway is occupied (<see cref="RunwayStartGate.DeferredAtLoad"/>: every aircraft that is not a runway
+    /// start counts, then the runway starts before it in list order) is queued instead, due now, and spawns, with its presets,
+    /// once the runway is clear. Every load places through here, the live server's and a replay's alike, so a load with no
+    /// deferral keeps the world order and preset order the list gives.
+    /// </summary>
+    /// <param name="immediate">The load's spawn-delay-0 aircraft, their scenario id already set.</param>
+    /// <param name="afterPlaced">Run on each placed aircraft after its presets dispatch.</param>
+    /// <returns>The aircraft placed in the world, in list order; the rest wait in the delayed queue.</returns>
+    public IReadOnlyList<LoadedAircraft> PlaceImmediateAircraft(IReadOnlyList<LoadedAircraft> immediate, Action<AircraftState> afterPlaced)
+    {
+        SimScenarioState scenario = Scenario!;
+        HashSet<LoadedAircraft> deferred = RunwayStartGate.DeferredAtLoad(immediate, World.GetSnapshot());
+        List<LoadedAircraft> placed = [.. immediate.Where(l => !deferred.Contains(l))];
+        foreach (LoadedAircraft loaded in placed)
+        {
+            loaded.State.SpawnedAtSeconds = scenario.ElapsedSeconds;
+            World.AddAircraft(loaded.State);
+            DispatchPresetCommands(loaded);
+            afterPlaced(loaded.State);
+        }
+
+        foreach (LoadedAircraft loaded in immediate.Where(deferred.Contains))
+        {
+            scenario.DelayedQueue.Add(
+                new DelayedSpawn
+                {
+                    Aircraft = loaded,
+                    SpawnAtSeconds = (int)scenario.ElapsedSeconds,
+                    HeldForRelease = DepartureSpawnClassifier.IsHeldSpawnCandidate(loaded),
+                }
+            );
+        }
+
+        return placed;
     }
 
     // --- Three-phase tick API ---

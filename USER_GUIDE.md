@@ -656,7 +656,7 @@ Click an aircraft row to select it, or type a callsign in the command input and 
 
 Drag column headers to rearrange. **Right-click any column header** to open the Column Chooser, where you can show/hide columns and reorder them. The Column Chooser also has an **alternating-row shading** toggle if you prefer striped rows. Click **Reset to Defaults** to restore the original layout.
 
-**Show only active aircraft:** Use the checkbox in the Column Chooser to hide delayed aircraft. Column order, widths, visibility, sort state, and the active-only filter are remembered across sessions.
+**Show only active aircraft:** Use the checkbox in the Column Chooser to hide delayed aircraft. Column order, widths, visibility, sort state, and the active-only filter are remembered across sessions. An aircraft due to start lined up on a runway stays delayed while another aircraft is departing, landing, on, crossing or fouling that runway (either end) or on short final to it, and spawns on the first second the runway is clear; two starts on one runway spawn one at a time.
 
 **Alternating row colors:** A checkbox in the Column Chooser shades every other row for easier scanning. It's on by default; turn it off for plain uniform rows. The setting is remembered across sessions.
 
@@ -2257,7 +2257,7 @@ This is not the same as **Jump to start** (⏮) on the timeline, which rewinds t
 
 ### Hold for Release
 
-Model the departure-release coordination a TRACON provides to satellite towered airports: an IFR departure can't take off until you release it. Type `HFR <airport>` (e.g. `HFR SJC`) to arm a field — its IFR departures are then **held**. A departure that would appear airborne stays off-scope until released; one that would appear lined up on the runway appears on time, held at its runway's hold-short bar (or lined up where there is none), one at a time per field; a departure taxiing out **holds short** of the runway rather than taking it. VFR departures are never held.
+Model the departure-release coordination a TRACON provides to satellite towered airports: an IFR departure can't take off until you release it. Type `HFR <airport>` (e.g. `HFR SJC`) to arm a field — its IFR departures are then **held**. A departure that would appear airborne stays off-scope until released; one that would appear lined up on the runway appears on time, held at its runway's hold-short bar (or lined up where there is none, and then only once the runway is clear), one at a time per field; a departure taxiing out **holds short** of the runway rather than taking it. VFR departures are never held.
 
 Release them in any of these ways:
 

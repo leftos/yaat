@@ -27,14 +27,17 @@ public sealed partial class SimulationEngine
         // Hold-for-release: per armed field, the earliest due held runway departure spawns at its runway's bar, held, while
         // the field has no held departure waiting at a bar; chosen before the loop, which walks the queue backwards.
         HashSet<DelayedSpawn> heldRunwaySpawns = HeldReleaseService.SelectHeldRunwaySpawns(scenario, World);
+        // A due runway start waits in the queue while its runway is occupied, and one runway start spawns per runway per tick.
+        HashSet<DelayedSpawn> waitingRunwayStarts = RunwayStartGate.SelectBlocked(scenario, World, heldRunwaySpawns);
         for (int i = scenario.DelayedQueue.Count - 1; i >= 0; i--)
         {
             DelayedSpawn entry = scenario.DelayedQueue[i];
             bool spawnsHeld = heldRunwaySpawns.Contains(entry);
 
-            // Hold-for-release spawn gate: any other held runway/airborne departure does not appear on the
-            // scope while its airport is armed — it spawns only when released (REL clears the flag).
-            if ((!spawnsHeld) && (HeldReleaseService.IsSpawnHeld(scenario, entry)))
+            // A queued spawn waits this tick for either of two reasons: it is a runway start whose runway is occupied or already
+            // taken by an earlier start this tick, or it is a held runway/airborne departure kept off the scope while its
+            // airport is armed for hold for release (it spawns only when released; REL clears the flag).
+            if (WaitsThisTick(scenario, entry, spawnsHeld, waitingRunwayStarts))
             {
                 continue;
             }
@@ -69,6 +72,13 @@ public sealed partial class SimulationEngine
             EmitTerminal("System", "", "[Scenario] No delayed spawns left");
         }
     }
+
+    /// <summary>
+    /// A queued spawn waits this tick when it is a runway start whose runway is taken, or a held departure the hold-for-release
+    /// gate keeps off the scope.
+    /// </summary>
+    private static bool WaitsThisTick(SimScenarioState scenario, DelayedSpawn entry, bool spawnsHeld, HashSet<DelayedSpawn> waitingRunwayStarts) =>
+        (waitingRunwayStarts.Contains(entry)) || ((!spawnsHeld) && (HeldReleaseService.IsSpawnHeld(scenario, entry)));
 
     private const double SpawnRetryBackoffSeconds = 5.0;
     private const double FinalCorridorHalfWidthNm = 2.0;

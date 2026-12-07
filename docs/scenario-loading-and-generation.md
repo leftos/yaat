@@ -145,7 +145,7 @@ load-time triage at `ScenarioLoader.cs:114`:
   parking spot not found). The aircraft still gets a `CreateBaseState` (so it shows in lists) but no position/phase; it is built
   by `BuildDeferredAircraft` (`:809`). The server never auto-spawns these — they sit in `ScenarioLoadResult.DeferredAircraft` as broadcast-only entries (`ScenarioLifecycleService.BuildLoadedAircraftDtos`).
 - **Delayed** (`SpawnDelaySeconds > 0`) — positioned correctly but held in `DelayedQueue` until its delay elapses.
-- **Immediate** (everything else) — added to the world and its presets dispatched at load.
+- **Immediate** (everything else) — added to the world and its presets dispatched at load; a runway start whose runway an aircraft already added occupies is queued instead, due now (`SimulationEngine.AddImmediateAircraft`), and gets its presets when it spawns.
 
 `ScenarioLoadResult` also surfaces `HasParkingSpawns` (any immediate, delayed or deferred aircraft whose `InitialCallup` plan is a paced ground call — `StandCall`, `AfterPush` or `AfterTaxiArrival`, not `None` and not a runway plan; drives the solo-training call-up pacing gate; the plans are in [solo-training-pilot-speech.md](solo-training-pilot-speech.md), "Which spawns make the first call") and `HasArrivalGenerators`.
 
@@ -449,7 +449,7 @@ have a non-blank readout. IFR runway/final spawns canonicalize the departure/des
 
 All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
 
-- **`ProcessDelayedSpawns`** (`SimulationEngine.Generators.cs`) — iterates `DelayedQueue` backward; when `ElapsedSeconds >= SpawnAtSeconds`, removes the
+- **`ProcessDelayedSpawns`** (`SimulationEngine.Generators.cs`) — iterates `DelayedQueue` backward; a due runway start (`LinedUpAndWaitingPhase`) stays queued while its runway, either end of the pavement, is occupied (`RunwayOccupancy.Classify`, or an arrival on short final inside 2 NM), and one spawns per runway per tick (`RunwayStartGate.SelectBlocked`, debug log category `RunwayStartGate`, one line per deferred spawn); when `ElapsedSeconds >= SpawnAtSeconds`, removes the
   entry, stamps `SpawnedAtSeconds`, adds to world, dispatches presets, emits a `[Spawn] Delayed` terminal line and any
   auto-track messages.
 - **`ProcessGenerators`** — skipped entirely while the run profile is a replay (`RunProfile.RunsGenerators` is

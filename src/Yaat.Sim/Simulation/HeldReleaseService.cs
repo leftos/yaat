@@ -480,7 +480,7 @@ public static class HeldReleaseService
         foreach (DelayedSpawn entry in HeldCandidatesInOrder(scenario, airport: null))
         {
             AircraftState state = entry.Aircraft.State;
-            if ((entry.SpawnAtSeconds > scenario.ElapsedSeconds) || (!IsSpawnHeld(scenario, entry)) || (!IsRunwayStart(state)))
+            if ((entry.SpawnAtSeconds > scenario.ElapsedSeconds) || (!IsSpawnHeld(scenario, entry)) || (!RunwayStartGate.IsRunwayStart(state)))
             {
                 continue;
             }
@@ -504,8 +504,6 @@ public static class HeldReleaseService
                 .ThenBy(p => p.index)
                 .Select(p => p.entry),
         ];
-
-    private static bool IsRunwayStart(AircraftState state) => state.Phases?.CurrentPhase is LinedUpAndWaitingPhase;
 
     /// <summary>
     /// True when <paramref name="state"/> may spawn held now: no held departure of its field waits at a bar or on the runway, and
