@@ -5,7 +5,6 @@
 ## Do first
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Test infrastructure and CI
-- [ ] YAAT-3592 CI build-and-test on 2dcbc914c died in Test yaat-server with no log after 70 minutes · release vNext — Urgent · Test infrastructure and CI
 
 ## PUSHP command (feat/pushp-command)
 
@@ -213,7 +212,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3580 SFO 28RT arrivals in S1-SFO-3 lose their remarks gate: no gate in the Ground View datablock, TTP refused · release vNext
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 - [ ] YAAT-3571 An aircraft spawned on the runway never gets Procedure.DepartureRunway
 
@@ -584,9 +582,8 @@
 
 ## Ground traffic: follow, give-way and conflicts
 
-### 1 Defects (2/24 done)
+### 1 Defects (3/24 done)
 - [ ] YAAT-911 Stop a taxiing aircraft before it drives head-on into a stopped follower
-- [ ] YAAT-325 GIVEWAY to traffic that is just starting to taxi releases at once · release vNext
 - [ ] YAAT-660 Ground conflict prediction ignores a ground expedite before the first navigator tick
 - [ ] YAAT-690 Resolve a tail-to-tail pair of pushing aircraft that hold each other
 - [ ] YAAT-837 Brake a yielding taxiing aircraft to a stop instead of clamping it to zero
@@ -608,7 +605,7 @@
 - [ ] YAAT-1995 Stop a turning arrival's sweeping nose from head-on-holding a tow on the parallel SFO alley lane
 - [ ] YAAT-2126 Keep a deferred give-way waiting when its taxi route stops building
 
-### 2 Refinements and rulings (1/9 done)
+### 2 Refinements and rulings (1/10 done)
 - [ ] YAAT-1311 Brake a FOLLOWG follower that turns back with its nose at an exit bar instead of stopping dead
 - [ ] YAAT-1276 Rule on the GIVEWAY rejoin rule's unbounded detour; test the bug_bundle trim tail paths
 - [ ] YAAT-767 Number a no-runway FOLLOWG follower behind its lead in the departure queue while it taxis
@@ -617,6 +614,7 @@
 - [ ] YAAT-1587 Judge a deferred GIVEWAY PUSH on the path the push would take
 - [ ] YAAT-1588 Break a mutual give-way between a deferred GIVEWAY and a hold
 - [ ] YAAT-1652 Harden GIVEWAY head-on judging: driven segments, fillet arcs, off-axis start node
+- [ ] YAAT-3602 GIVEWAY stopped-traffic call from ground phases other than TaxiingPhase and from deferred GIVEWAY forms
 
 ### 3 Hygiene and tests (0/4 done)
 - [ ] YAAT-326 Split the over-150-character lines in GroundConflictDetector and NodeAimedEntryOntoFilletTests
@@ -725,7 +723,7 @@
 - [ ] YAAT-2032 Skip parking stops outside the destination's reach in SelectBestParkingStop
 - [ ] YAAT-2162 Refuse a taxi route that reaches the cleared taxiways out of clearance order
 
-### 3 Hygiene and tests (2/13 done)
+### 3 Hygiene and tests (2/14 done)
 - [ ] YAAT-898 Pass SegmentExpander's walk state as a SegmentWalk record
 - [ ] YAAT-939 Tidy YAAT-899's detour ranking: pair by index, split RankBridges, try farther joins
 - [ ] YAAT-873 Split GeoJsonParser.BuildLayout under the 100-line limit
@@ -737,6 +735,7 @@
 - [ ] YAAT-2149 Rebuild SpotEdgeBuildTests on a committed airport layout instead of invented taxiways
 - [ ] YAAT-2167 Split SegmentExpander.RankBridges under the complexity limit; stop BridgePavementCost allocating per candidate
 - [ ] YAAT-2738 Remove the unreachable fillet skip branches and route junction-less plan warnings
+- [ ] YAAT-3603 Unify the parking-or-helipad stand lookup behind AirportGroundLayout.HasStand
 
 ### No milestone
 - [ ] YAAT-1516 Point the remaining :link literal checks at GroundEdge.IsRunwayCrossingLinkName
@@ -1120,15 +1119,13 @@
 
 ## Approaches and holds
 
-### 1 Defects (26/67 done)
+### 1 Defects (29/67 done)
 - [ ] YAAT-3098 Vertical speed reads 0 while an aircraft descends on an angled visual join
 - [ ] YAAT-920 Track a hold's inbound course to the fix instead of flying direct
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback
 - [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix
 - [ ] YAAT-1413 Keep a slower assigned speed in a hold instead of accelerating to the maximum holding speed
 - [ ] YAAT-203 Measure ApproachEvaluator separation at a common instant, not the current lead
-- [ ] YAAT-1071 Keep the approach on a bare EXP, and decide whether SPDN overrides the procedure-turn speed ceiling · release vNext
-- [ ] YAAT-1072 Fly a controller's CM/DM during the published missed approach · release vNext
 - [ ] YAAT-1073 Trim the approach transition at a direct-to fix instead of looping back through it
 - [ ] YAAT-1403 Keep approach transition and last STAR speed true after a later DCT or approach clearance (YAAT-1356 review)
 - [ ] YAAT-1886 Report the commanded descent rate on a pre-FAF continuous descent (ApproachNavigationPhase snaps VerticalSpeed to 0)
@@ -1139,7 +1136,6 @@
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu
 - [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course
 - [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course
-- [ ] YAAT-3138 CAPP direct to the FAF never reaches final · release vNext
 - [ ] YAAT-3142 Grade a sidestepped approach at the new runway's FAF
 - [ ] YAAT-3144 A repeated visual clearance under a pilot reaction delay still drops pending WAITs
 - [ ] YAAT-3151 RFIS never resolves with the field below or abeam the aircraft (forward-hemisphere only)
@@ -1161,7 +1157,7 @@
 - [ ] YAAT-3500 Build the published missed approach on a go-around after a rewind (Procedure is not snapshotted)
 - [ ] YAAT-3590 Take the holding speed limit from the holding altitude, not the present altitude
 
-### 2 Refinements and rulings (4/33 done)
+### 2 Refinements and rulings (4/34 done)
 - [ ] YAAT-913 Read charted enroute holds from CIFP
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
@@ -1188,6 +1184,7 @@
 - [ ] YAAT-3499 Make the hold after a pre-MAP DCT to the missed-hold fix a clearance-limit hold (pilot asks for further clearance)
 - [ ] YAAT-3510 Run the too-high go-around check at the published MAP for runway-fix missed approach points
 - [ ] YAAT-3591 Speed assignments above the holding maximum inside the 3-minute reduction: SPD capped silently, MACH flown
+- [ ] YAAT-3604 Bare EXP on final inside 5 nm is accepted while speed commands are refused there
 
 ### 3 Hygiene and tests (3/12 done)
 - [ ] YAAT-3548 FOLLOW cross-runway refusal says 'is landing' for a lead that is not landing
@@ -1296,7 +1293,7 @@
 
 ## Navigation data and route geometry
 
-### 1 Defects (7/18 done)
+### 1 Defects (7/19 done)
 - [ ] YAAT-676 Make a JAWY intercept planned with no airway fix behind the aircraft fire
 - [ ] YAAT-2021 Check the runway width YAAT derives for SFO (ADG ceiling comes out V, SFO runways are 200 ft)
 - [ ] YAAT-627 Show 360, not 000, for a magnetic heading of exactly 0.5 degrees
@@ -1308,6 +1305,7 @@
 - [ ] YAAT-2739 Keep published at-or-below STAR speeds on the spawned route (ARYEL, DYAMD)
 - [ ] YAAT-2809 JRADO: correct for wind on the radial, and trigger the intercept from the right side only
 - [ ] YAAT-3201 DCTF to a fix on the route drops the route beyond it when no procedure is active
+- [ ] YAAT-3605 CIFP parser maps waypoint description codes D and I to the wrong fix roles
 
 ### 2 Refinements and rulings (5/16 done)
 - [ ] YAAT-214 Warn the RPO in the terminal when an amended flight plan has unresolvable route elements
@@ -1334,7 +1332,7 @@
 
 ## Pilot readbacks and phraseology
 
-### 1 Defects (2/28 done)
+### 1 Defects (2/34 done)
 - [ ] YAAT-313 Readback RPO form (callsign of the traffic) never reaches the instructor
 - [ ] YAAT-1331 Read an uncovered RES CROSS naming a taxiway as "cross taxiway", not "cross runway"
 - [ ] YAAT-1592 Radar-vector SIDs check in with 'climbing via' instead of 'climbing to'
@@ -1358,11 +1356,16 @@
 - [ ] YAAT-1421 Speak a pilot's unable line when a chained command is refused at fire time (ApplyBlock drops PilotUnable)
 - [ ] YAAT-1793 Read back the pattern altitude of a CTO closed-traffic modifier
 - [ ] YAAT-3584 Read back 'without delay' on an expedited exit
+- [ ] YAAT-3593 CLBRV reads back and reports "cleared through Bravo airspace" for every aircraft; derive "to enter"/"through" from the destination
+- [ ] YAAT-3594 Caution wake turbulence produces a pilot readback, which pilots do not read back
+- [ ] YAAT-3595 CAR on a refueling anchor reads back "along {X} track"
+- [ ] YAAT-3596 CMTR on a VR or SR route reads back "cleared into"
+- [ ] YAAT-3597 CLBRV reports "Cleared through Bravo airspace" when no Class B resolves and nothing was granted
+- [ ] YAAT-3598 DEPART to a fix off the route gets no pilot readback
 
-### 2 Refinements and rulings (6/29 done)
+### 2 Refinements and rulings (7/29 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
-  - [ ] YAAT-3529 Readbacks agree 6: NavigationCommandHandler and CommandDispatcher inline RSPs · release vNext
-  - [ ] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
+  - [/] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
 - [ ] YAAT-330 Pilot readback for REL: released for departure
 - [ ] YAAT-201 Work the phraseology coverage backlog
 - [ ] YAAT-333 Drop the generic Airport suffix from spoken airport names
@@ -1555,19 +1558,19 @@
 
 ## Scenarios, spawning and fleets
 
-### 1 Defects (7/13 done)
+### 1 Defects (9/13 done)
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
-- [ ] YAAT-2777 Hold a due runway-start spawn while the runway is occupied · release vNext
 - [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
-- [ ] YAAT-2940 Retry or re-issue a runway spawn's preset CTO refused because another spawn is on the runway · release vNext
 - [ ] YAAT-2941 HFROFF with the FAA id fails after HFR with the ICAO id ("not armed")
 - [ ] YAAT-3124 A scenario spawn on a STAR runway transition leaves the destination runway unset
 
-### 2 Refinements and rulings (0/6 done)
+### 2 Refinements and rulings (0/8 done)
 - [ ] YAAT-615 Park SFO GA arrivals on the side of 28R they exit toward
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 - [ ] YAAT-2233 Export an intersection line-up and a shadow holding on a runway faithfully
+- [ ] YAAT-3600 A phase-less aircraft on a parallel's short final blocks a runway start (ShortFinal cross-track wider than SJC's spacing)
+- [ ] YAAT-3601 A runway start spawns beside an arrival or ground spawn due in the same second
 
 ### 3 Hygiene and tests (0/2 done)
 - [ ] YAAT-194 Auto-delete follow-ups: split TickAutoDelete, override null check
@@ -1575,7 +1578,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (9/40 done)
+### 1 Defects (11/41 done)
 - [ ] YAAT-344 Bundle import: reject a favorite set with no name instead of throwing in the planner
 - [ ] YAAT-380 Settings: block other windows after OnOpened's layout work, not before
 - [ ] YAAT-2327 AtomicFile.WriteAllText leaves its .tmp file behind when the write fails
@@ -1599,14 +1602,13 @@
 - [ ] YAAT-1110 All Commands may open on a separator for a live-traffic aircraft that cannot be assumed
 - [ ] YAAT-1722 WindowGeometryHelper unregisters a window whose Closing was cancelled
 - [ ] YAAT-1736 Overlapping CRC alias reloads corrupt the alias table (903 of 15341 aliases until the next reload)
-- [ ] YAAT-1887 Filter the speed picker by the flown type for an aircraft with no flight plan (150-350 kt list today) · release vNext
 - [ ] YAAT-2393 Report SIMRATE with a bad rate, a declined UNPAUSE and BM NEXT with no bookmark instead of staying silent
 - [ ] YAAT-2426 Draw the nav-route overlay's hold, procedure-turn and orbit turns at the aircraft's own turn rate, not 3°/s
 - [ ] YAAT-2427 Draw the heading-select preview along the ground track, not the heading, in a crosswind
 - [ ] YAAT-2770 Write the tower-cab image to its cache by temp file then move
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
-- [ ] YAAT-3203 A short callsign after a STARS scratchpad entry is read as scratchpad text · release vNext
+- [ ] YAAT-3599 MF Y with a beacon code or list number and nothing slewed answers NO TRK; a FLID can be either
 
 ### 2 Refinements and rulings (24/37 done)
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
@@ -1749,7 +1751,7 @@
 
 ## Test infrastructure and CI
 
-### 1 Defects (40/53 done)
+### 1 Defects (40/52 done)
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-1689 Make tools/tests collect: add brotli to the dev dependencies
@@ -2073,7 +2075,7 @@
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1093, YAAT-1149
-- [readbacks-agree-audit.md](readbacks-agree-audit.md) — YAAT-3545
+- [readbacks-agree-audit.md](readbacks-agree-audit.md) — YAAT-3545, YAAT-3598
 - [say-again.md](say-again.md) — Say again
 - [sfo-ground-technique-tests.md](sfo-ground-technique-tests.md) — YAAT-2228
 - [sfo-local-technique-tests.md](sfo-local-technique-tests.md) — YAAT-1306, YAAT-3022, YAAT-3023, YAAT-3024, YAAT-3025, YAAT-3026, YAAT-3027, YAAT-3028, YAAT-3029, YAAT-3030, YAAT-3031, YAAT-3032, YAAT-3033, YAAT-3034, YAAT-3035, YAAT-3036, YAAT-3037, YAAT-3038, YAAT-3039, YAAT-3040, YAAT-3041, YAAT-3042, YAAT-3043, YAAT-3044, YAAT-3045, YAAT-3046, YAAT-3047, YAAT-3048, YAAT-3049, YAAT-3050, YAAT-3051, YAAT-3052, YAAT-3053, YAAT-3054, YAAT-3055, YAAT-3056, YAAT-3057, YAAT-3058, YAAT-3059,
