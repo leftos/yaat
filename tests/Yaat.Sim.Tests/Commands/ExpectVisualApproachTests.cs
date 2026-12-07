@@ -41,7 +41,7 @@ public class ExpectVisualApproachTests
         Assert.True(result.Success, result.Message);
         Assert.Equal("VIS28R", aircraft.Approach.Expected);
         Assert.Equal("28R", aircraft.Procedure.DestinationRunway);
-        Assert.Equal("Expecting visual approach runway 28R", result.Message);
+        Assert.Equal("Expect visual approach runway 28R", result.Message);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class ExpectVisualApproachTests
         Assert.True(result.Success, result.Message);
         Assert.Equal("VIS01R", aircraft.Approach.Expected);
         Assert.Equal("01R", aircraft.Procedure.DestinationRunway);
-        Assert.Equal("Expecting visual approach runway 1R", result.Message);
+        Assert.Equal("Expect visual approach runway 1R", result.Message);
     }
 
     [Fact]

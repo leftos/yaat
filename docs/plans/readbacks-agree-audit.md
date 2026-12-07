@@ -86,6 +86,8 @@ Done (YAAT-3526). The RSP now follows the readback: "Cleared for immediate takeo
 
 ### Brief 5: Commands/ApproachCommandHandler.cs (RSP) with ApproachReadbackName / PilotResponder.BuildApproachClause
 
+Done (YAAT-3528). The RSP now follows the readback: the spoken approach name with DCT and crossing clauses first, force as a trailing " (forced)", the visual-approach side and follow words, "Expect visual approach runway 28R", and PTAC in the readback's words; the readback keeps its wording.
+
 | # | Command | RSP | Readback | Difference | Kind | Doc says |
 |---|---|---|---|---|---|---|
 | 5.1 | ClearedApproach (CAPP/CAPPF) | "Cleared I28R approach, runway 28R", "Force: cleared ..." (ApproachCommandHandler.cs:529-533, 588-592, 644-648) | "cleared ILS runway 28R approach", with DCT, AT and crossing clauses first (ApproachCommandHandler.cs:168-188, 224-227) | raw procedure id vs spoken type/variant; RSP omits route and crossing | CONTENT | doc line 172: readback "cleared ILS runway two eight right approach" (7110.65 4-8-1). Readback right |

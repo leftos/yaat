@@ -67,6 +67,9 @@ public static class ApproachCommandHandler
     /// </summary>
     private const double PtacLevelToleranceFt = 10.0;
 
+    /// <summary>The words a PTAC reads back for the present heading, in the terminal and spoken forms.</summary>
+    private const string PresentHeadingWords = "fly present heading";
+
     /// <summary>
     /// <c>CAPP</c>, given in transmission <paramref name="transmissionId"/> (the dispatch's
     /// <see cref="DispatchContext.TransmissionId"/>; 0 outside a dispatch): a crossing speed stamped by that transmission is
@@ -79,6 +82,7 @@ public static class ApproachCommandHandler
             TryClearedApproachCore(cmd, aircraft, resolved, transmissionId),
             CommandDescriber.ToCanonicalType(cmd),
             resolved,
+            cmd.Force,
             approach => ClearedApproachReadback(cmd, approach)
         );
         return AttachProcedureSourceAdvisory(cleared, resolved);
@@ -86,13 +90,20 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// <paramref name="result"/> carrying the pilot's readback of the approach clearance it reports, built by
-    /// <paramref name="build"/> from the resolved approach's name (<see cref="ApproachReadbackName.ForProcedure"/>); unchanged
-    /// when the clearance failed or names an approach type no readback names, which leaves the readback to the verbalizer.
+    /// <paramref name="build"/> from the resolved approach's name (<see cref="ApproachReadbackName.ForProcedure"/>), and its
+    /// RSP rewritten to that readback's words (<see cref="RspText"/>); unchanged when the clearance failed or names an
+    /// approach type no readback names, which leaves the readback to the verbalizer.
     /// </summary>
+    /// <param name="result">The dispatched clearance.</param>
+    /// <param name="readbackType">The canonical type the readback is for.</param>
+    /// <param name="resolved">The approach the clearance resolved.</param>
+    /// <param name="forced">Whether the clearance was forced, which the RSP states as a trailing hint.</param>
+    /// <param name="build">Builds the readback from the approach's readback name.</param>
     private static CommandResult WithApproachReadback(
         CommandResult result,
         CanonicalCommandType readbackType,
         ResolvedApproach resolved,
+        bool forced,
         Func<PilotSpeechText, PilotSpeechText?> build
     )
     {
@@ -118,8 +129,30 @@ public static class ApproachCommandHandler
         return result with
         {
             PilotReadback = handlerReadback,
+            Message = RspText(readback.Terminal, forced),
         };
     }
+
+    /// <summary>
+    /// The RSP a readback's terminal words become: its own words with a capital first letter, then the force marker as an
+    /// RPO-only parenthetical ("Cleared ILS runway 28R approach (forced)").
+    /// </summary>
+    /// <param name="terminal">The readback's terminal text.</param>
+    /// <param name="forced">Whether the clearance was forced.</param>
+    /// <returns>The RSP text.</returns>
+    private static string RspText(string terminal, bool forced) => AircraftStatusDescriber.CapitalizeFirst(terminal) + (forced ? " (forced)" : "");
+
+    /// <summary>
+    /// The RSP of a clearance whose resolved approach no readback names: "{verb} {id} approach, runway {rwy}", with the force
+    /// marker trailing ("Cleared I28R approach, runway 28R (forced)").
+    /// </summary>
+    /// <param name="verb">The clearance's opening verb ("Cleared", "Cleared straight-in", "Join").</param>
+    /// <param name="procedure">The resolved approach.</param>
+    /// <param name="forced">Whether the clearance was forced.</param>
+    /// <returns>The RSP text.</returns>
+    private static string FallbackRsp(string verb, CifpApproachProcedure procedure, bool forced) =>
+        $"{verb} {procedure.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")}"
+        + (forced ? " (forced)" : "");
 
     /// <summary>
     /// The variant set a varied pilot picks the final clearance clause of an approach readback from, and its captures:
@@ -330,7 +363,7 @@ public static class ApproachCommandHandler
     {
         if (heading is not { } flyHeading)
         {
-            return new PilotSpeechText("fly present heading", "fly present heading");
+            return new PilotSpeechText(PresentHeadingWords, PresentHeadingWords);
         }
 
         string lead = direction is { } turn ? $"turn {TurnWord(turn)}" : "fly";
@@ -526,11 +559,7 @@ public static class ApproachCommandHandler
                 // Append approach fixes after the connecting fix in the NavigationRoute
                 AppendApproachFixesToNavRoute(aircraft, trimmedFixes);
 
-                string deferredPrefix = cmd.Force ? "Force: cleared" : "Cleared";
-                return new CommandResult(
-                    true,
-                    $"{deferredPrefix} {procedure.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")}"
-                );
+                return new CommandResult(true, FallbackRsp("Cleared", procedure, cmd.Force));
             }
         }
 
@@ -585,11 +614,7 @@ public static class ApproachCommandHandler
             aircraft.Phases.Add(isHeliIntercept ? new HelicopterLandingPhase() : new LandingPhase());
 
             StartPhases(aircraft);
-            string impliedPrefix = cmd.Force ? "Force: cleared" : "Cleared";
-            return new CommandResult(
-                true,
-                $"{impliedPrefix} {procedure.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")}"
-            );
+            return new CommandResult(true, FallbackRsp("Cleared", procedure, cmd.Force));
         }
 
         // Rich CAPP forms: the AT or DCT fix is the entry
@@ -641,11 +666,7 @@ public static class ApproachCommandHandler
 
         StartPhases(aircraft);
 
-        string cappPrefix = cmd.Force ? "Force: cleared" : "Cleared";
-        return new CommandResult(
-            true,
-            $"{cappPrefix} {procedure.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")}"
-        );
+        return new CommandResult(true, FallbackRsp("Cleared", procedure, cmd.Force));
     }
 
     /// <summary>
@@ -668,6 +689,7 @@ public static class ApproachCommandHandler
             TryJoinApproachCore(force, straightIn, aircraft, resolved, transmissionId),
             readbackType,
             resolved,
+            force,
             approach => JoinApproachReadback(readbackType, approach)
         );
         return AttachProcedureSourceAdvisory(joined, resolved);
@@ -791,12 +813,7 @@ public static class ApproachCommandHandler
 
         StartPhases(aircraft);
 
-        string baseVerb = straightIn ? "Cleared straight-in" : "Join";
-        string prefix = force ? $"Force: {baseVerb.ToLowerInvariant()}" : baseVerb;
-        return new CommandResult(
-            true,
-            $"{prefix} {procedure.ApproachId} approach, runway {RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "")}"
-        );
+        return new CommandResult(true, FallbackRsp(straightIn ? "Cleared straight-in" : "Join", procedure, force));
     }
 
     /// <summary>
@@ -902,22 +919,52 @@ public static class ApproachCommandHandler
 
         StartPhases(aircraft);
 
-        string ptacVerb = (cmd.Forced, resolvedHeading.FromPh) switch
+        string ptacMessage = readback is { } handler
+            ? PtacRsp(handler.Speech, resolvedHeading.FromPh ? heading : null, cmd.Forced)
+            : PtacFallbackRsp(cmd, resolvedHeading, altitude, procedure);
+        return new CommandResult(true, ptacMessage) { PilotReadback = readback };
+    }
+
+    /// <summary>
+    /// The RSP of a PTAC: its readback's words, with the heading a present-heading (<c>PH</c>) clearance resolves kept as an
+    /// RPO-only parenthetical right after <see cref="PresentHeadingWords"/>, and the force marker trailing.
+    /// </summary>
+    /// <param name="readback">The readback the handler built.</param>
+    /// <param name="presentHeading">The heading a <c>PH</c> clearance flies, or null when the controller typed one.</param>
+    /// <param name="forced">Whether the clearance was forced.</param>
+    /// <returns>The RSP text.</returns>
+    private static string PtacRsp(PilotSpeechText readback, int? presentHeading, bool forced)
+    {
+        string text = readback.Terminal;
+        if ((presentHeading is { } heading) && text.StartsWith(PresentHeadingWords, StringComparison.Ordinal))
         {
-            (true, true) => "Force: fly",
-            (true, false) => "Force: turn",
-            (false, true) => "Fly",
-            (false, false) => "Turn",
-        };
-        string ptacPrefix = resolvedHeading.Direction is { } direction ? $"{ptacVerb} {TurnWord(direction)}" : ptacVerb;
-        string ptacRunway = RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "");
-        return new CommandResult(
-            true,
-            $"{ptacPrefix} heading {heading:000}, maintain {altitude}, cleared {procedure.ApproachId} approach, runway {ptacRunway}"
-        )
-        {
-            PilotReadback = readback,
-        };
+            text = $"{PresentHeadingWords} ({heading:000}){text[PresentHeadingWords.Length..]}";
+        }
+
+        return RspText(text, forced);
+    }
+
+    /// <summary>
+    /// The RSP of a PTAC whose resolved approach no readback names: "Turn left heading 240, maintain 3000, cleared I28R
+    /// approach, runway 28R", with the force marker trailing.
+    /// </summary>
+    /// <param name="cmd">The PTAC.</param>
+    /// <param name="heading">The heading and direction it flies.</param>
+    /// <param name="altitude">The altitude it clears to maintain.</param>
+    /// <param name="procedure">The resolved approach.</param>
+    /// <returns>The RSP text.</returns>
+    private static string PtacFallbackRsp(
+        PositionTurnAltitudeClearanceCommand cmd,
+        PtacHeading heading,
+        int altitude,
+        CifpApproachProcedure procedure
+    )
+    {
+        string verb = heading.FromPh ? "Fly" : "Turn";
+        string lead = heading.Direction is { } direction ? $"{verb} {TurnWord(direction)}" : verb;
+        string runway = RunwayIdentifier.ToDisplayDesignator(procedure.Runway ?? "");
+        return $"{lead} heading {heading.Heading:000}, maintain {altitude}, cleared {procedure.ApproachId} approach, runway {runway}"
+            + (cmd.Forced ? " (forced)" : "");
     }
 
     /// <summary>
@@ -1436,20 +1483,14 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>
-    /// The result of a visual clearance to a runway: the message, and the pilot's readback of the runway assignment (AIM
-    /// 4-4-7.b) in 7110.65 7-4-3.c.4's words, "cleared visual approach runway two eight right", then the pattern side and the
-    /// traffic to follow. The student's text says "follow the traffic"; the RPO's names its callsign.
+    /// The result of a visual clearance to a runway: the RSP in the pilot's readback words (AIM 4-4-7.b, 7110.65 7-4-3.c.4),
+    /// "cleared visual approach runway two eight right", then the pattern side and the traffic to follow; the RPO's text names
+    /// the callsign where the student's says "the traffic", and the RSP keeps the callsign.
     /// </summary>
     internal static CommandResult RunwayVisualCleared(ClearedVisualApproachCommand cmd, string runwayId)
     {
-        string message = $"Cleared visual approach runway {RunwayIdentifier.ToDisplayDesignator(runwayId)}";
-        if (cmd.FollowCallsign is { } follow)
-        {
-            message += $", follow {follow}";
-        }
-
         (PilotSpeechText readback, IReadOnlyDictionary<string, string> captures) = RunwayVisualReadback(cmd, runwayId);
-        return new CommandResult(true, message)
+        return new CommandResult(true, RspText(readback.TerminalForRpo, cmd.Force))
         {
             PilotReadback = new HandlerReadback(CommandDescriber.ToCanonicalType(cmd), readback)
             {
@@ -1622,10 +1663,10 @@ public static class ApproachCommandHandler
         RunwayLandability.IsLandable(RunwayLandability.LandingDistanceAvailableFt(NavigationDatabase.Instance, end), aircraftType);
 
     /// <summary>
-    /// The result of an airport-level visual clearance ("cleared visual approach to (airport)", 7110.65 7-4-3.c.4): the
-    /// message and the pilot's readback name the runway the pilot picked as its own intention ("landing runway two nine"),
-    /// never as a runway ATC assigned, and a pattern side likewise; the readback speaks the field's name without a trailing
-    /// "Airport", as pilots say it on the radio.
+    /// The result of an airport-level visual clearance ("cleared visual approach to (airport)", 7110.65 7-4-3.c.4): the RSP is
+    /// the readback's words, the runway the pilot picked named as its own intention ("landing runway two nine"), never as a
+    /// runway ATC assigned, and a pattern side likewise; the readback speaks the field's name without a trailing "Airport", as
+    /// pilots say it on the radio.
     /// </summary>
     private static CommandResult AirportLevelVisualCleared(ClearedVisualApproachCommand cmd, string airport, string runway)
     {
@@ -1642,7 +1683,7 @@ public static class ApproachCommandHandler
             ["rwy"] = spokenRunway,
             ["side"] = traffic,
         };
-        return new CommandResult(true, $"Cleared visual approach to {airport}, landing runway {RunwayIdentifier.ToDisplayDesignator(runway)}")
+        return new CommandResult(true, RspText(readback.Terminal, cmd.Force))
         {
             PilotReadback = new HandlerReadback(CommandDescriber.ToCanonicalType(cmd), readback)
             {
@@ -1686,7 +1727,7 @@ public static class ApproachCommandHandler
         aircraft.Approach.Expected = ApproachIds.Visual(designator);
         aircraft.Procedure.SetDestinationRunway(designator, fromStar: false);
         NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, designator);
-        return new CommandResult(true, ApproachIds.ExpectingText(aircraft.Approach.Expected));
+        return new CommandResult(true, $"Expect visual approach runway {RunwayIdentifier.ToDisplayDesignator(designator)}");
     }
 
     private static (double Lat, double Lon) ComputeInterceptPoint(RunwayInfo runway, double distanceNm)

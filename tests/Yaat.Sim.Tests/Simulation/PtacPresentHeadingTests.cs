@@ -62,7 +62,7 @@ public class PtacPresentHeadingTests
         InterceptCoursePhase intercept = Assert.Single(phases.Phases.OfType<InterceptCoursePhase>());
         MagneticHeading assignedIntercept = Assert.NotNull(intercept.AssignedInterceptHeading);
         Assert.Equal(250.0, assignedIntercept.Degrees);
-        Assert.Contains("Fly heading 250", ptac.Message, StringComparison.Ordinal);
+        Assert.Contains("Fly present heading (250)", ptac.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class PtacPresentHeadingTests
 
         Assert.Equal(TurnDirection.Right, harness.Aircraft.Targets.PreferredTurnDirection);
         Assert.Equal(250.0, AssignedMagneticHeading(harness));
-        Assert.Contains("Fly heading 250", ptac.Message, StringComparison.Ordinal);
+        Assert.Contains("Fly present heading (250)", ptac.Message, StringComparison.Ordinal);
 
         double beforeTick = harness.Aircraft.MagneticHeading.Degrees;
         for (int t = 0; t < 5; t++)
@@ -132,7 +132,7 @@ public class PtacPresentHeadingTests
 
         Assert.Empty(harness.Aircraft.Targets.NavigationRoute);
         Assert.Equal(present, (int)Math.Round(AssignedMagneticHeading(harness)));
-        Assert.Contains("Fly heading", ptac.Message, StringComparison.Ordinal);
+        Assert.Contains("Fly present heading", ptac.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -241,7 +241,8 @@ public class PtacPresentHeadingTests
         Assert.True(ptacf.Success, ptacf.Message);
 
         Assert.Equal(250.0, AssignedMagneticHeading(harness));
-        Assert.StartsWith("Force: fly heading 250", ptacf.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Fly present heading (250)", ptacf.Message, StringComparison.Ordinal);
+        Assert.EndsWith("(forced)", ptacf.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -271,7 +272,7 @@ public class PtacPresentHeadingTests
     }
 
     [Fact]
-    public void PtacExplicitHeading_MessageStillSaysTurn()
+    public void PtacExplicitHeading_MessageSaysFlyHeading()
     {
         if (BuildHarness(magneticHeading: 200) is not { } harness)
         {
@@ -284,7 +285,7 @@ public class PtacPresentHeadingTests
         Assert.True(ptac.Success, ptac.Message);
 
         Assert.Equal(280.0, AssignedMagneticHeading(harness));
-        Assert.StartsWith("Turn heading 280", ptac.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Fly heading 280", ptac.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -357,7 +358,7 @@ public class PtacPresentHeadingTests
         Assert.True(ptac.Success, ptac.Message);
 
         Assert.Null(harness.Aircraft.Targets.PreferredTurnDirection);
-        Assert.StartsWith("Turn heading 240", ptac.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Fly heading 240", ptac.Message, StringComparison.Ordinal);
     }
 
     private static double AssignedMagneticHeading(Harness harness)

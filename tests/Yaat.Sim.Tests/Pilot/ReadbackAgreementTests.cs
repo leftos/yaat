@@ -383,6 +383,36 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("LUAW WD holding short", OnKoak28RHoldShort, () => One(new LineUpAndWaitCommand { WithoutDelay = true })),
         AgreementRow.Compared("CTOC hold in position", LinedUpOnKoak28R, () => One(new CancelTakeoffClearanceCommand())),
         AgreementRow.Compared("CTOC hold short", TaxiingWithStoredTakeoffClearance, () => One(new CancelTakeoffClearanceCommand())),
+        // Brief 5 (ApproachCommandHandler)
+        AgreementRow.Compared("CAPP", KoakArrivalOnVectors, () => One(Capp(false))),
+        AgreementRow.Compared("CAPP DCT SUNOL crossing", KoakArrivalOnVectors, CappDctCrossing),
+        AgreementRow.Compared("CAPPF", KoakArrivalOnVectors, () => One(Capp(forced: true))),
+        AgreementRow.Compared("CAPPSI", Koak28RStraightIn, () => One(new ClearedApproachStraightInCommand("ILS28R", null))),
+        AgreementRow.Compared("JAPP", KoakArrivalOnVectors, () => One(new JoinApproachCommand("ILS28R", null, false))),
+        AgreementRow.Compared("JAPPF", KoakArrivalOnVectors, () => One(new JoinApproachCommand("ILS28R", null, true))),
+        AgreementRow.Compared("JAPPSI", Koak28RStraightIn, () => One(new JoinApproachStraightInCommand("ILS28R", null))),
+        AgreementRow.Compared(
+            "CVA 28R left traffic",
+            KoakFieldInSight,
+            () => One(new ClearedVisualApproachCommand("28R", null, PatternDirection.Left, null, false))
+        ),
+        AgreementRow.Compared("CVAF 28R", KoakFieldInSight, () => One(new ClearedVisualApproachCommand("28R", null, null, null, true))),
+        AgreementRow.Compared(
+            "CVA O69 right traffic",
+            PetalumaArrivalInWind,
+            () => One(new ClearedVisualApproachCommand(null, "O69", PatternDirection.Right, null, false))
+        ),
+        AgreementRow.Compared("EAPP VIS28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("VIS28R", null))),
+        AgreementRow.Compared(
+            "PTAC L240 3000",
+            KoakArrivalOnVectors,
+            () => One(new PositionTurnAltitudeClearanceCommand(new MagneticHeading(240), TurnDirection.Left, 3000, "ILS28R", false))
+        ),
+        AgreementRow.Compared(
+            "PTACF PH",
+            KoakArrivalOnVectors,
+            () => One(new PositionTurnAltitudeClearanceCommand(null, null, 3000, "ILS28R", true))
+        ),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
@@ -403,7 +433,11 @@ public partial class ReadbackAgreementTests
 
         CommandResult result = CommandDispatcher.DispatchCompound(compound, fixture.Aircraft, fixture.Context);
         Assert.True(result.Success, result.Message);
-        string? terminal = PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways)?.Terminal;
+        string? terminal =
+            PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways)?.Terminal
+            ?? PilotResponder
+                .BuildReadbackAsApplied(compound, result, fixture.Aircraft, PilotSpeechContext.Canonical, fixture.ActiveRunways)
+                ?.Terminal;
         Assert.NotNull(terminal);
 
         Assert.True(Agrees(result.Message!, terminal), $"RSP '{result.Message}' is not in Terminal '{terminal}'");
@@ -483,6 +517,11 @@ public partial class ReadbackAgreementTests
     [InlineData("LUAW WD holding short", "Line up and wait runway 28R, without delay")]
     [InlineData("CTOC hold in position", "Cancel takeoff clearance (hold in position, Runway 28R)")]
     [InlineData("CTOC hold short", "Cancel takeoff clearance (hold short, Runway 28R)")]
+    [InlineData("CAPPF", "Cleared ILS runway 28R approach (forced)")]
+    [InlineData("JAPPF", "Join the ILS runway 28R approach (forced)")]
+    [InlineData("CVA O69 right traffic", "Cleared visual approach to O69, landing runway 29, right traffic")]
+    [InlineData("CVAF 28R", "Cleared visual approach runway 28R (forced)")]
+    [InlineData("PTACF PH", "Fly present heading (180), descend and maintain 3000, cleared ILS runway 28R approach (forced)")]
     public void Rsp_IsExactlyTheReadbackPlusItsParentheticals(string name, string expected)
     {
         AgreementRow row = Rows.Single(r => r.Name == name);
@@ -530,4 +569,20 @@ public partial class ReadbackAgreementTests
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
+
+    /// <summary>
+    /// The full RSP of a runway visual that follows traffic: the readback's words, with the callsign the student's readback
+    /// calls "the traffic" kept (the solo-traffic-callsign exemption), which the comparison strips as no parenthetical.
+    /// </summary>
+    [Fact]
+    public void CvaFollow_Rsp_NamesTheTrafficCallsign()
+    {
+        AgreementFixture fixture = KoakFollowing("N456");
+        CompoundCommand command = One(new ClearedVisualApproachCommand("28R", null, PatternDirection.Right, "N456", false));
+
+        CommandResult result = CommandDispatcher.DispatchCompound(command, fixture.Aircraft, fixture.Context);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared visual approach runway 28R, right traffic, follow N456", result.Message);
+    }
 }

@@ -13,6 +13,7 @@
 ### Changed
 
 - Takeoff and line-up responses follow the pilot's readback: "Cleared for immediate takeoff", "…, without delay", and "Cancel takeoff clearance (hold in position, Runway 28R)".
+- Approach clearance responses follow the pilot's readback, such as "Cleared ILS runway 28R approach (forced)" and visual clearances that name the traffic side.
 - The aircraft list's Info column shows a departure's intentions through takeoff and every circuit leg, such as "Takeoff 28R, right crosswind dep" or "Final 28R, closed traffic".
 - The aircraft list's Info column uses plain wording instead of raw names such as PatternExit or TeardropReentry.
 - Pattern command responses use the pilot's readback wording, such as "Enter left downwind (Runway 28L)" and "Hold present position, left turns"; terminal readbacks show 360s and 270s as digits.

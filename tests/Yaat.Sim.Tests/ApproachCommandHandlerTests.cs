@@ -72,7 +72,7 @@ public class ApproachCommandHandlerTests
 
         Assert.True(result.Success);
         Assert.NotNull(aircraft.Phases);
-        Assert.Contains("I28R", result.Message);
+        Assert.Contains("ILS runway 28R", result.Message);
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public class ApproachCommandHandlerTests
         Assert.True(result.Success);
         Assert.NotNull(aircraft.Phases?.ActiveApproach);
         Assert.True(aircraft.Phases.ActiveApproach.Force);
-        Assert.StartsWith("Force:", result.Message);
+        Assert.EndsWith("(forced)", result.Message);
     }
 
     /// <summary>
@@ -455,7 +455,7 @@ public class ApproachCommandHandlerTests
         Assert.True(result.Success);
         Assert.NotNull(aircraft.Phases?.ActiveApproach);
         Assert.True(aircraft.Phases.ActiveApproach.Force);
-        Assert.StartsWith("Force:", result.Message);
+        Assert.EndsWith("(forced)", result.Message);
     }
 
     // --- CAPPSI / JAPPSI (straight-in) ---
@@ -730,7 +730,7 @@ public class ApproachCommandHandlerTests
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.StartsWith("Force:", result.Message);
+        Assert.EndsWith("(forced)", result.Message);
     }
 
     // --- ApproachNavigationPhase ---
@@ -910,7 +910,7 @@ public class ApproachCommandHandlerTests
         CommandResult result = CommandDispatcher.DispatchCompound(compound, aircraft, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
-        Assert.Contains("I28R", result.Message);
+        Assert.Contains("ILS runway 28R", result.Message);
         Assert.Contains("28R", result.Message);
     }
 
