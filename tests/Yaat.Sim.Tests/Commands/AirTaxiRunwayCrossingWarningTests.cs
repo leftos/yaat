@@ -114,7 +114,7 @@ public class AirTaxiRunwayCrossingWarningTests(ITestOutputHelper output)
                     CommandResult result = Dispatch(layout, from, token);
 
                     Assert.True(result.Success, result.Message);
-                    Assert.Equal($"Air taxi to {r.Name}, holding short [direct path crosses runway {runway.Name}]", result.Message);
+                    Assert.Equal($"Air taxi to {r.Name} (holding short) [direct path crosses runway {runway.Name}]", result.Message);
                     return;
                 }
             }
@@ -155,7 +155,7 @@ public class AirTaxiRunwayCrossingWarningTests(ITestOutputHelper output)
                     CommandResult result = Dispatch(layout, from, token);
 
                     Assert.True(result.Success, result.Message);
-                    Assert.Equal($"Air taxi to {r.Name}, holding short", result.Message);
+                    Assert.Equal($"Air taxi to {r.Name} (holding short)", result.Message);
                     Assert.DoesNotContain($"crosses runway {runway.Name}", result.Message, StringComparison.Ordinal);
                     return;
                 }

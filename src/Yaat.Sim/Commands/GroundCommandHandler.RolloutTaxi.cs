@@ -564,7 +564,8 @@ public static partial class GroundCommandHandler
         }
 
         CanonicalCommandType type = inputs.Options.IsTaxiAuto ? CanonicalCommandType.TaxiAuto : CanonicalCommandType.Taxi;
-        string message = $"{ExitInstructionText(exitClause, expedite: false)}, {char.ToLowerInvariant(taxiMessage[0])}{taxiMessage[1..]}";
+        string message =
+            $"{ExitInstructionText(exitClause, expedite: false, atConnector: true)}, {char.ToLowerInvariant(taxiMessage[0])}{taxiMessage[1..]}";
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("[TryTaxi] {Callsign}: implied exit {Taxiway}", aircraft.Callsign, exitClause.Taxiway);
@@ -841,8 +842,8 @@ public static partial class GroundCommandHandler
     {
         string taxiway = exit.Taxiway!;
         var spokenExit = new ExitPreference { Side = exit.Side, Taxiway = PhraseologyVerbalizer.SpellTaxiway(taxiway) };
-        string exitTerminal = LowerFirst(ExitInstructionText(exit, expedite: false));
-        string exitTts = LowerFirst(ExitInstructionText(spokenExit, expedite: false));
+        string exitTerminal = LowerFirst(ExitInstructionText(exit, expedite: false, atConnector: true));
+        string exitTts = LowerFirst(ExitInstructionText(spokenExit, expedite: false, atConnector: true));
         asCleared = WithoutTaxiway(asCleared, taxiway);
         if (PhraseologyVerbalizer.Verbalize(asCleared) is not { Length: > 0 } taxiTts)
         {

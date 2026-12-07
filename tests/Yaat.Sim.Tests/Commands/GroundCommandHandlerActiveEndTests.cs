@@ -227,7 +227,7 @@ public class GroundCommandHandlerActiveEndTests(ITestOutputHelper output)
         CommandResult result = ground.Engine.SendCommand(Callsign, "CROSS");
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cross 1R", result.Message);
+        Assert.Equal("Cross runway 1R", result.Message);
     }
 
     /// <summary>

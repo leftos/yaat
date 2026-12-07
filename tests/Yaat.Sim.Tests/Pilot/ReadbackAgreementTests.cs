@@ -413,6 +413,23 @@ public partial class ReadbackAgreementTests
             KoakArrivalOnVectors,
             () => One(new PositionTurnAltitudeClearanceCommand(null, null, 3000, "ILS28R", true))
         ),
+        // Brief 4 (GroundCommandHandler)
+        AgreementRow.Compared("RES pre-clears taxiway bar", RollingWithTaxiwayBar, () => One(new ResumeCommand([], []))),
+        AgreementRow.Compared("RES pre-clears spot bar", RollingWithSpotBar, () => One(new ResumeCommand([], []))),
+        AgreementRow.Compared("RES releases hold", HeldOnTaxiwayB, () => One(new ResumeCommand([], []))),
+        AgreementRow.Compared("RES breaks ground conflict", DetectorStalledOnTaxiwayB, () => One(new ResumeCommand([], []))),
+        AgreementRow.Compared("CROSS 28R", RollingInto28RBar, () => One(new CrossRunwayCommand(["28R"], [], Expedite: false))),
+        AgreementRow.Compared("CROSS 28R EXP", RollingInto28RBar, () => One(new CrossRunwayCommand(["28R"], [], Expedite: true))),
+        AgreementRow.Compared("CROSS 1L", RollingIntoSingleDigitBar, () => One(new CrossRunwayCommand(["1L"], [], Expedite: false))),
+        AgreementRow.Exempt("CROSS 28R/10L", "readback wrong: a combined runway designator is read back as 'continue taxi', reported"),
+        AgreementRow.Compared("HOLD on taxiway B", TaxiingOnTaxiwayB, () => One(new HoldPositionCommand())),
+        AgreementRow.Compared("HS 28R", RollingIntoHoldShort28R, () => One(new HoldShortCommand(HoldShortTarget.Parse("28R")))),
+        AgreementRow.Compared("HS 28R unable", RacingIntoHoldShort28R, () => One(new HoldShortCommand(HoldShortTarget.Parse("28R")))),
+        AgreementRow.Compared("EL T", OnSfoRollout, () => One(new ExitLeftCommand(false, "T", false))),
+        AgreementRow.Exempt("EXIT W3 EXP", "readback wrong: the expedited exit drops 'without delay' (YAAT-3584)"),
+        AgreementRow.Compared("EXIT while held after LAHSO", HeldAfterLahsoOnSfo, () => One(new ExitLeftCommand(false, "C", false))),
+        AgreementRow.Compared("GIVEWAY N123", TaxiingOnTaxiwayB, () => One(new GiveWayCommand("N123"))),
+        AgreementRow.Compared("ATXI 28L", HelicopterAtOak, () => One(new AirTaxiCommand("28L"))),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
@@ -433,11 +450,9 @@ public partial class ReadbackAgreementTests
 
         CommandResult result = CommandDispatcher.DispatchCompound(compound, fixture.Aircraft, fixture.Context);
         Assert.True(result.Success, result.Message);
-        string? terminal =
-            PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways)?.Terminal
-            ?? PilotResponder
-                .BuildReadbackAsApplied(compound, result, fixture.Aircraft, PilotSpeechContext.Canonical, fixture.ActiveRunways)
-                ?.Terminal;
+        string? terminal = PilotResponder
+            .BuildReadbackAsApplied(compound, result, fixture.Aircraft, PilotSpeechContext.Canonical, fixture.ActiveRunways)
+            ?.Terminal;
         Assert.NotNull(terminal);
 
         Assert.True(Agrees(result.Message!, terminal), $"RSP '{result.Message}' is not in Terminal '{terminal}'");
@@ -522,6 +537,12 @@ public partial class ReadbackAgreementTests
     [InlineData("CVA O69 right traffic", "Cleared visual approach to O69, landing runway 29, right traffic")]
     [InlineData("CVAF 28R", "Cleared visual approach runway 28R (forced)")]
     [InlineData("PTACF PH", "Fly present heading (180), descend and maintain 3000, cleared ILS runway 28R approach (forced)")]
+    [InlineData("RES pre-clears taxiway bar", "Continue taxi (past B)")]
+    [InlineData("RES pre-clears spot bar", "Continue taxi (past spot 17)")]
+    [InlineData("HOLD on taxiway B", "Hold position (on taxiway B)")]
+    [InlineData("GIVEWAY N123", "Behind the traffic (N123)")]
+    [InlineData("ATXI 28L", "Air taxi to runway 28L (holding short)")]
+    [InlineData("EXIT while held after LAHSO", "Exit left C, holding short of runway 1L (stored until cleared to cross)")]
     public void Rsp_IsExactlyTheReadbackPlusItsParentheticals(string name, string expected)
     {
         AgreementRow row = Rows.Single(r => r.Name == name);

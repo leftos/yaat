@@ -331,7 +331,7 @@ public class LahsoHoldReleaseTests(ITestOutputHelper output)
         CommandResult exit = run.Engine.SendCommand("TST001", "EL C");
         output.WriteLine($"EL C: success={exit.Success} message={exit.Message}");
         Assert.True(exit.Success, $"EL C refused: {exit.Message}");
-        Assert.Contains($"stored; holding short of runway {HeldRunway(run)} until cleared to cross", exit.Message);
+        Assert.Equal($"Exit left C, holding short of runway {HeldRunway(run)} (stored until cleared to cross)", exit.Message);
 
         HandlerReadback readback = Assert.IsType<HandlerReadback>(exit.PilotReadback);
         Assert.Equal(CanonicalCommandType.ExitLeft, readback.Command);
@@ -362,8 +362,8 @@ public class LahsoHoldReleaseTests(ITestOutputHelper output)
         CommandResult exitResult = run.Engine.SendCommand("TST001", $"EXIT {exit}");
         output.WriteLine($"EXIT {exit}: success={exitResult.Success} message={exitResult.Message}");
         Assert.True(exitResult.Success, $"EXIT {exit} refused: {exitResult.Message}");
-        Assert.Contains(
-            $"stored; holding short of runway {RunwayIdentifier.ToDisplayDesignator(run.CrossingRunwayId)} until cleared to cross",
+        Assert.Equal(
+            $"Exit {exit}, holding short of runway {RunwayIdentifier.ToDisplayDesignator(run.CrossingRunwayId)} (stored until cleared to cross)",
             exitResult.Message
         );
 

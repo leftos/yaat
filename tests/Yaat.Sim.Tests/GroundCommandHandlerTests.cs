@@ -686,7 +686,7 @@ public class GroundCommandHandlerTests
         CommandResult result = GroundCommandHandler.TryCrossRunway(ac, cmd, layout, null, ActiveRunways.Empty);
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cross 28R", result.Message);
+        Assert.Equal("Cross runway 28R", result.Message);
         Assert.Contains(holdPhase.Requirements, static r => r.IsSatisfied);
     }
 
@@ -824,7 +824,7 @@ public class GroundCommandHandlerTests
         CommandResult result = GroundCommandHandler.TryCrossRunway(ac, cmd, layout, null, ActiveRunways.Empty);
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cross 28R", result.Message);
+        Assert.Equal("Cross runway 28R", result.Message);
         Assert.Contains(holdPhase.Requirements, static r => r.IsSatisfied);
     }
 
@@ -1056,7 +1056,7 @@ public class GroundCommandHandlerTests
         );
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cross 28R/10L", result.Message);
+        Assert.Equal("Cross runway 28R/10L", result.Message);
         Assert.Contains(holdPhase.Requirements, static r => r.IsSatisfied);
     }
 
@@ -1846,7 +1846,7 @@ public class GroundCommandHandlerTests
 
         Assert.True(result.Success, result.Message);
         Assert.True(b.IsCleared);
-        Assert.Equal("Continue taxi past B", result.Message);
+        Assert.Equal("Continue taxi (past B)", result.Message);
     }
 
     /// <summary>
@@ -1905,7 +1905,7 @@ public class GroundCommandHandlerTests
 
         Assert.True(result.Success, result.Message);
         Assert.True(spot.IsCleared);
-        Assert.Equal("Continue taxi past spot 17", result.Message);
+        Assert.Equal("Continue taxi (past spot 17)", result.Message);
     }
 
     [Fact]
@@ -2946,7 +2946,7 @@ public class GroundCommandHandlerTests
         CommandResult result = GroundCommandHandler.TryGiveWay(ac, "UAL999");
 
         Assert.True(result.Success);
-        Assert.Contains("Give way to UAL999", result.Message!);
+        Assert.Contains("Behind the traffic (UAL999)", result.Message!);
         Assert.True(ac.Ground.IsImmobile);
         Assert.NotNull(ac.Ground.Hold);
         Assert.Equal(HoldKind.GiveWay, ac.Ground.Hold!.Kind);

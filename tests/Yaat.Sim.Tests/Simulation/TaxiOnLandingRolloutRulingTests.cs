@@ -970,7 +970,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
         CommandResult exit = afterTaxi.Engine.SendCommand(Arrival, "EXIT J");
         _output.WriteLine($"EXIT J after the TAXI -> {exit.Success} {exit.Message}");
         Assert.True(exit.Success, exit.Message);
-        Assert.Equal("Exit at J", exit.Message);
+        Assert.Equal("Exit J", exit.Message);
         Assert.Null(afterTaxi.Aircraft.Phases!.RequestedExit?.Side);
         CommandResult plain = noTaxi.Engine.SendCommand(Arrival, "EXIT J");
         Assert.True(plain.Success, plain.Message);
@@ -992,10 +992,10 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
 
         CommandResult right = afterTaxi.Engine.SendCommand(Arrival, "ER J");
         Assert.True(right.Success, right.Message);
-        Assert.Equal("Exit right at J", right.Message);
+        Assert.Equal("Exit right J", right.Message);
         CommandResult bare = afterTaxi.Engine.SendCommand(Arrival, "EXIT J");
         Assert.True(bare.Success, bare.Message);
-        Assert.Equal("Exit right at J", bare.Message);
+        Assert.Equal("Exit right J", bare.Message);
         Assert.Equal(ExitSide.Right, afterTaxi.Aircraft.Phases!.RequestedExit?.Side);
     }
 
@@ -1037,7 +1037,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
     /// The link between the requested exit and the exit a rollout TAXI implied survives a snapshot restore into the runway exit:
     /// OAK 28R B738, the TAXI accepted 6 s after touchdown, a snapshot 3 s later restored into a fresh engine, both ticked to the
     /// first tick inside <see cref="RunwayExitPhase"/>. The two snapshots then match, and a bare <c>EXIT J</c> reads back
-    /// "Exit at J" in both, the implied side not kept.
+    /// "Exit J" in both, the implied side not kept.
     /// </summary>
     [Fact]
     public void ImpliedExitLink_RestoredFromASnapshot_SurvivesIntoTheRunwayExit()
@@ -1067,8 +1067,8 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
         CommandResult liveExit = live.Engine.SendCommand(Arrival, "EXIT J");
         CommandResult restoredExit = engine.SendCommand(Arrival, "EXIT J");
         _output.WriteLine($"EXIT J in the runway exit: live {liveExit.Message}, restored {restoredExit.Message}");
-        Assert.Equal("Exit at J", liveExit.Message);
-        Assert.Equal("Exit at J", restoredExit.Message);
+        Assert.Equal("Exit J", liveExit.Message);
+        Assert.Equal("Exit J", restoredExit.Message);
     }
 
     /// <summary>
@@ -1159,7 +1159,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
         AircraftState aircraft = accepted.Spawned.Aircraft;
         CommandResult giveWay = accepted.Spawned.Engine.SendCommand(Arrival, "GIVEWAY UAL123");
         Assert.True(giveWay.Success, giveWay.Message);
-        Assert.Equal("Give way to UAL123", giveWay.Message);
+        Assert.Equal("Behind the traffic (UAL123)", giveWay.Message);
         Assert.Equal(HoldKind.GiveWay, aircraft.Ground.Hold?.Kind);
     }
 
@@ -1167,7 +1167,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
     /// A bare <c>EXIT</c> repeating the taxiway a rollout TAXI implied keeps the stored route and still turns the rollout toward
     /// it: OAK 28R B738 parked left of the runway, a TAXI 6 s after touchdown implying an exit on the right, C1 joined to C
     /// (<c>TAXI C B W W1 30</c>) or J (<c>TAXI J C B W W1 30</c>); no route resolves from the aircraft there, so both join from
-    /// the exit. The rollout's side turns right toward the route, the exit reads back "Exit at {twy}" with no side, the route
+    /// the exit. The rollout's side turns right toward the route, the exit reads back "Exit {twy}" with no side, the route
     /// stays stored, the requested exit is no longer the implied one, and ticked on the aircraft exits there on the right and
     /// rolls into the route.
     /// </summary>
@@ -1199,7 +1199,7 @@ public sealed partial class TaxiOnLandingRolloutRulingTests
 
         CommandResult exit = spawned.Engine.SendCommand(Arrival, $"EXIT {implied}");
         Assert.True(exit.Success, exit.Message);
-        Assert.Equal($"Exit at {implied}", exit.Message);
+        Assert.Equal($"Exit {implied}", exit.Message);
         Assert.Null(phases.RequestedExit?.Side);
         Assert.Equal(ExitSide.Right, landing.InferredSide);
         Assert.Same(stored, phases.TaxiRoute);

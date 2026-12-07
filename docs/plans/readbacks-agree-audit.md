@@ -72,6 +72,8 @@ Done (YAAT-3526). The RSP now follows the readback: "Cleared for immediate takeo
 
 ### Brief 4: Commands/GroundCommandHandler.cs (+ partials) with PhraseologyVerbalizer taxi renderers
 
+Done (YAAT-3527). The RSP now follows the readback: "Cross runway 28R", "Continue taxi (past B)", "Hold short of runway 28R", "Unable to hold short of runway 28R, stopping", "Exit left V", "Behind the traffic (N123)" and "Air taxi to runway 28L (holding short)"; the readbacks keep their wording.
+
 | # | Command | RSP | Readback | Difference | Kind | Doc says |
 |---|---|---|---|---|---|---|
 | 4.1 | Taxi | "Taxi via ..." full resolved route (GroundCommandHandler.cs:1098, 1146; BuildTaxiReadback :4305) | route cut at the first stopping hold short with runway lead, crossings, hold short, destination clause (PhraseologyVerbalizer.cs:1237 RenderTaxiRouteReadback) | RSP says the whole route, readback only up to the first stop | CONTENT (by design) | doc ~385-390: two independent outputs, "Changing one does not change the other"; ~147: readbacks keep "the taxi route up to the first hold short that stops the aircraft, and nothing past it". Doc says the readback is right; RSP is a deliberately different output |

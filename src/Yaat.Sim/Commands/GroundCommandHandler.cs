@@ -1476,8 +1476,9 @@ public static partial class GroundCommandHandler
         }
     }
 
-    /// <summary>The answer to a hold short the aircraft can no longer brake for: <c>Unable to hold short of T — stopping</c>.</summary>
-    private static string UnableToHoldShortMessage(HoldShortTarget target) => $"Unable to hold short of {target.ToNatural()} — stopping";
+    /// <summary>The answer to a hold short the aircraft can no longer brake for: <c>Unable to hold short of T, stopping</c>.</summary>
+    private static string UnableToHoldShortMessage(HoldShortTarget target) =>
+        $"Unable to hold short of {PhraseologyVerbalizer.RenderHoldShortTarget(target, spoken: false)}, stopping";
 
     /// <summary>
     /// The crew's answer to a TAXI whose end hold it can no longer brake for, the words an <c>HS</c> inside the stopping distance
@@ -8744,7 +8745,7 @@ public static partial class GroundCommandHandler
         string expedite = cross.Expedite ? CommandDescriber.WithoutDelaySuffix : "";
         // The pilot reads the crossing back itself, "cross runway one left" (7110.65 §3-7-2.a.3), with the expedite after it
         // (§3-7-2.j): no route continuation says it, not even a stored route's, whose readback came with its TAXI.
-        return CommandDispatcher.Ok($"Cross {display}{expedite}") with
+        return CommandDispatcher.Ok($"Cross runway {display}{expedite}") with
         {
             PilotReadback = new HandlerReadback(
                 CanonicalCommandType.CrossRunway,
@@ -8880,7 +8881,7 @@ public static partial class GroundCommandHandler
             }
 
             holdPhase.SatisfyClearance(ClearanceType.RunwayCrossing);
-            return CommandDispatcher.Ok($"Cross {target}") with
+            return CommandDispatcher.Ok(CrossEcho(target)) with
             {
                 PilotReadback = CrossContinuationReadback(aircraft, queued, holdPhase.HoldShort, CrossClearance(cross, activeRunways), layout),
             };
@@ -8956,7 +8957,7 @@ public static partial class GroundCommandHandler
             aircraft.Phases?.CurrentPhase is HoldingShortPhase
                 ? null
                 : FirstHoldShortAhead(route, hs => hs.IsCleared && HoldShortAnnotator.TargetMatches(hs.TargetName, target));
-        return CommandDispatcher.Ok($"Cross {target}") with
+        return CommandDispatcher.Ok(CrossEcho(target)) with
         {
             PilotReadback = ahead is null
                 ? null
@@ -9464,7 +9465,7 @@ public static partial class GroundCommandHandler
             return RunwayNotOnRoute(aircraft, offRoute, followerRoute.Follow);
         }
 
-        string message = cross.RunwayIds.Count == 1 ? $"Cross {cross.RunwayIds[0]}" : CommandDescriber.DescribeNatural(cross);
+        string message = cross.RunwayIds.Count == 1 ? CrossEcho(cross.RunwayIds[0]) : CommandDescriber.DescribeNatural(cross);
         if ((followerRoute.Held is not { } held) || !cross.RunwayIds.Any(r => HoldShortAnnotator.TargetMatches(held.Hold.HoldShort.TargetName, r)))
         {
             foreach (string runway in cross.RunwayIds)
@@ -9690,7 +9691,7 @@ public static partial class GroundCommandHandler
 
         string? activeEnd = RunwayNamed(aircraft, terminalHoldShort.TargetName, groundLayout, activeRunways);
         string? echoed = (activeEnd is null) ? terminalHoldShort.TargetName : (typedRunway ?? activeEnd);
-        return CommandDispatcher.Ok($"Cross {echoed}");
+        return CommandDispatcher.Ok($"Cross runway {echoed}");
     }
 
     /// <summary>
@@ -9788,12 +9789,15 @@ public static partial class GroundCommandHandler
         {
             null => "Cross next hold-short",
             var spot when HoldShortTarget.IsSpotTargetName(spot) => DescribeTaxiwayHoldShortRelease(spot),
-            var target => $"Cross {RunwayNamed(aircraft, target, layout, activeRunways) ?? target}",
+            var target => CrossEcho(RunwayNamed(aircraft, target, layout, activeRunways) ?? target),
         };
 
-    /// <summary>Echo for releasing a taxiway or spot hold short ahead: "Continue taxi past B", "Continue taxi past spot 17".</summary>
+    /// <summary>The controller-facing echo of a crossing, naming a runway as the pilot reads it back: "Cross runway 28R".</summary>
+    private static string CrossEcho(string target) => IsRunwayName(target) ? $"Cross runway {target}" : $"Cross {target}";
+
+    /// <summary>Echo for releasing a taxiway or spot hold short ahead: "Continue taxi (past B)", "Continue taxi (past spot 17)".</summary>
     private static string DescribeTaxiwayHoldShortRelease(string? targetName) =>
-        targetName is null ? "Continue taxi" : $"Continue taxi past {HoldShortTarget.Describe(targetName)}";
+        targetName is null ? "Continue taxi" : $"Continue taxi (past {HoldShortTarget.Describe(targetName)})";
 
     internal static CommandResult TryHoldShort(
         AircraftState aircraft,
@@ -9843,7 +9847,9 @@ public static partial class GroundCommandHandler
             );
         }
 
-        return CommandDispatcher.Ok(unable ? UnableToHoldShortMessage(hs.Target) : $"Hold short of {hs.Target.ToNatural()}");
+        return CommandDispatcher.Ok(
+            unable ? UnableToHoldShortMessage(hs.Target) : $"Hold short of {PhraseologyVerbalizer.RenderHoldShortTarget(hs.Target, spoken: false)}"
+        );
     }
 
     internal static CommandResult TryFollow(
@@ -10098,7 +10104,7 @@ public static partial class GroundCommandHandler
 
         aircraft.Ground.Hold = HoldDirective.GiveWay(targetCallsign);
         EndRouteExpedite(aircraft);
-        return CommandDispatcher.Ok($"Give way to {targetCallsign}");
+        return CommandDispatcher.Ok($"Behind the traffic ({targetCallsign})");
     }
 
     public static CommandResult TryAirTaxi(AircraftState aircraft, string? destination, AirportGroundLayout? groundLayout)
@@ -10282,7 +10288,7 @@ public static partial class GroundCommandHandler
     {
         string msg = resolved.Kind switch
         {
-            AirTaxiDestinationKind.Runway => $"Air taxi to {resolved.Name}, holding short",
+            AirTaxiDestinationKind.Runway => $"Air taxi to {resolved.Name} (holding short)",
             AirTaxiDestinationKind.Spot => $"Air taxi to spot {resolved.Name}",
             _ => $"Air taxi to {resolved.Name}",
         };
@@ -11046,7 +11052,7 @@ public static partial class GroundCommandHandler
         }
 
         // Held on the runway after a LAHSO stop, the exit is stored, not flown now, so the pilot reads it back with the hold it
-        // leaves the aircraft in: "exit left at charlie, holding short of runway one left" (7110.65 §3-10-9.d).
+        // leaves the aircraft in: "exit left C, holding short of runway 1L" (7110.65 §3-10-9.d).
         ParsedCommand instruction = ExitInstructionCommand(spoken, noDelete, expediteStands);
         string display = RunwayIdentifier.ToDisplayDesignator(runwayHold.CrossingRunwayId);
         return result with
@@ -11079,9 +11085,9 @@ public static partial class GroundCommandHandler
     /// </summary>
     private static string ExitResultText(PhaseList phases, ExitPreference spoken, bool expedite)
     {
-        string text = ExitInstructionText(spoken, expedite);
+        string text = ExitInstructionText(spoken, expedite, atConnector: false);
         return phases.CurrentPhase is RunwayHoldingPhase runwayHold
-            ? $"{text} stored; holding short of runway {RunwayIdentifier.ToDisplayDesignator(runwayHold.CrossingRunwayId)} until cleared to cross"
+            ? $"{text}, holding short of runway {RunwayIdentifier.ToDisplayDesignator(runwayHold.CrossingRunwayId)} (stored until cleared to cross)"
             : text;
     }
 
@@ -11102,8 +11108,12 @@ public static partial class GroundCommandHandler
         return confirms ? phases.TaxiImpliedExit! : preference;
     }
 
-    /// <summary>The controller-facing echo of an exit instruction: "Exit left at V", "Exit right", "Exit at W3, without delay".</summary>
-    private static string ExitInstructionText(ExitPreference preference, bool expedite)
+    /// <summary>
+    /// The echo of an exit instruction. The EXIT command's own result names the taxiway as the pilot reads it back — "Exit left V",
+    /// "Exit W3, without delay" (<see cref="ExitResultText"/>) — while the rollout TAXI's leading clause keeps its "at"
+    /// ("Exit right at J", <see cref="ImpliedExitReadback"/>).
+    /// </summary>
+    private static string ExitInstructionText(ExitPreference preference, bool expedite, bool atConnector)
     {
         // 7110.65 §3-7-2.j: the phrase is "without delay" (the word "expedite"
         // is reserved by §2-1-5 for imminent situations). The EXP token is just a
@@ -11117,7 +11127,8 @@ public static partial class GroundCommandHandler
                 ExitSide.Right => "right ",
                 _ => "",
             };
-            return $"Exit {sideText}at {preference.Taxiway}{expediteText}";
+            string connector = atConnector ? "at " : "";
+            return $"Exit {sideText}{connector}{preference.Taxiway}{expediteText}";
         }
 
         return (preference.Side == ExitSide.Left ? "Exit left" : "Exit right") + expediteText;

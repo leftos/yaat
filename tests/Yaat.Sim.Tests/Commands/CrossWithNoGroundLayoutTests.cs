@@ -235,7 +235,7 @@ public class CrossWithNoGroundLayoutTests(ITestOutputHelper output)
         );
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cross 19L", result.Message);
+        Assert.Equal("Cross runway 19L", result.Message);
         Assert.Contains(aircraft.Phases!.Phases, static p => p is CrossingRunwayPhase);
         Assert.Contains(holdPhase.Requirements, static r => r is { Type: ClearanceType.RunwayCrossing, IsSatisfied: true });
         Assert.Null(aircraft.Ground.Layout);

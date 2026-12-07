@@ -20,8 +20,8 @@ public class AirTaxiDestinationMarkerTests
     }
 
     [Theory]
-    [InlineData("ATXI 27", "Air taxi to runway 27, holding short")]
-    [InlineData("ATXI 9", "Air taxi to runway 9, holding short")]
+    [InlineData("ATXI 27", "Air taxi to runway 27 (holding short)")]
+    [InlineData("ATXI 9", "Air taxi to runway 9 (holding short)")]
     public void BareSpotNamedToken_IsTheRunway(string command, string expectedMessage)
     {
         (AirportGroundLayout layout, AircraftState heli) = MiaHeli(command["ATXI ".Length..]);

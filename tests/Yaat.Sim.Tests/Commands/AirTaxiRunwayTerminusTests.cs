@@ -91,7 +91,7 @@ public class AirTaxiRunwayTerminusTests(ITestOutputHelper output)
         CommandResult result = engine.SendCommand("TEST1", $"ATXI {Runway}");
         output.WriteLine($"ATXI {Runway}: success={result.Success} message=\"{result.Message}\"");
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Air taxi to runway 28L, holding short", result.Message);
+        Assert.Equal("Air taxi to runway 28L (holding short)", result.Message);
 
         HoldingShortPhase holding = TickToHoldShort(engine, heli, runway);
 
@@ -165,7 +165,7 @@ public class AirTaxiRunwayTerminusTests(ITestOutputHelper output)
         output.WriteLine($"ATXI {Runway}@{taxiway}: success={result.Success} message=\"{result.Message}\"");
         Assert.True(result.Success, result.Message);
         // The straight path from the HELI pad to the bar on G crosses 28R - 10L.
-        Assert.Equal($"Air taxi to runway 28L at {taxiway}, holding short [direct path crosses runway 28R - 10L]", result.Message);
+        Assert.Equal($"Air taxi to runway 28L at {taxiway} (holding short) [direct path crosses runway 28R - 10L]", result.Message);
 
         HoldingShortPhase holding = TickToHoldShort(engine, heli, runway);
 

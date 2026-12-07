@@ -223,7 +223,7 @@ public sealed class GroundExpediteTaxiTests
         CommandResult cross = ground.Engine.SendCommand(Callsign, $"CROSS {end} EXP");
         AssertAccepted(cross, $"CROSS {end} EXP");
 
-        Assert.Equal($"Cross {end}, without delay", cross.Message);
+        Assert.Equal($"Cross runway {end}, without delay", cross.Message);
     }
 
     [Fact]

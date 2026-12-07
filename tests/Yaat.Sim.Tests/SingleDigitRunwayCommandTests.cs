@@ -178,7 +178,7 @@ public class SingleDigitRunwayCommandTests
         CommandResult result = GroundCommandHandler.TryAirTaxi(heli, "9", layout);
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Air taxi to runway 9, holding short", result.Message);
+        Assert.Equal("Air taxi to runway 9 (holding short)", result.Message);
         AirTaxiCommand effective = Assert.IsType<AirTaxiCommand>(result.EffectiveCommand);
         Assert.Equal("09", effective.Destination);
         Assert.Equal("air taxi to runway nine", PhraseologyVerbalizer.Verbalize(effective));
