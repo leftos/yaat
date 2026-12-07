@@ -1510,6 +1510,24 @@
     "Solo": false
   },
   {
+    "File": "oak-n7lj-hs28r-b-recording.yaat-bug-report-bundle.zip",
+    "Commands": 262,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 115,
+      "Delete": 19,
+      "FlightPlan": 6,
+      "GhostTrack": 4,
+      "SetActivePosition": 2,
+      "Strip": 58,
+      "TrackOwnership": 57
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 54,
+    "Solo": false
+  },
+  {
     "File": "oak-northfield-taxi-spinning-recording.yaat-bug-report-bundle.zip",
     "Commands": 8,
     "ByKind": {

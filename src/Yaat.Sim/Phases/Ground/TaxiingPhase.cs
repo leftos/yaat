@@ -608,7 +608,7 @@ public sealed class TaxiingPhase : Phase
             return null;
         }
 
-        double toStopNm = Math.Max(0.0, AlongRouteDistanceToHoldShortFt(layout, route, ctx.Aircraft.Position, bar)) / GeoMath.FeetPerNm;
+        double toStopNm = Math.Max(0.0, PaintAwareDistanceToHoldShortFt(layout, route, ctx.Aircraft, bar)) / GeoMath.FeetPerNm;
         double curveKts = GroundNavigator.CurveKts(0.0, toStopNm, RunwayExitPhase.PullUpBrakeRate(ctx.Category), ctx.DeltaSeconds);
         double groundSpeedKts = ctx.Aircraft.GroundSpeed;
         return groundSpeedKts > StoppedGroundSpeedKts ? Math.Min(groundSpeedKts, curveKts) : curveKts;
@@ -715,6 +715,82 @@ public sealed class TaxiingPhase : Phase
     /// <returns>Distance in feet.</returns>
     public static double AlongRouteDistanceToHoldShortFt(AirportGroundLayout layout, TaxiRoute route, LatLon position, HoldShortPoint holdShort) =>
         AlongRouteDistanceToHoldShortFt(layout, route, Math.Max(0, route.CurrentSegmentIndex), position, holdShort);
+
+    /// <summary>
+    /// Distance (ft) left before <paramref name="aircraft"/> reaches <paramref name="holdShort"/>'s stop, read against the paint at a
+    /// runway bar: the along-route distance (<see cref="AlongRouteDistanceToHoldShortFt(AirportGroundLayout, TaxiRoute, LatLon, HoldShortPoint)"/>)
+    /// or, when less, how far the nose still is from the bar's holding position marking (<see cref="NoseDepthPastRunwayMarkingFt"/>,
+    /// negated). The along-route distance measures the leg in progress straight from the main gear to the bar's node, so an aircraft
+    /// off its leg and turned off its heading reads its stop still ahead while its nose is already over the marking; the nose
+    /// reading stops it with no part past the marking (AIM 2-3-5.a.1). The nose is read only while the route's cursor is on the segment
+    /// that ends at the bar (the final approach into it, a fillet arc included), with the main gear on the bar's stub short of the
+    /// painted line — at any depth the nose lies past it, so a nose already beyond the hold-line tolerance puts the stop behind the
+    /// aircraft, which brakes firmly where it stands instead of rolling on to the along-route stop. Elsewhere the marking's reading
+    /// says nothing about the distance left along the route. A taxiway bar, and a bar no segment ahead leads to, keep the along-route
+    /// distance.
+    /// </summary>
+    /// <param name="layout">Ground layout the route is resolved on.</param>
+    /// <param name="route">The route being taxied.</param>
+    /// <param name="aircraft">The aircraft: its main-gear position, heading and type.</param>
+    /// <param name="holdShort">The bar to measure to.</param>
+    /// <returns>Distance in feet; negative once the stop or the marking is behind the nose.</returns>
+    public static double PaintAwareDistanceToHoldShortFt(
+        AirportGroundLayout layout,
+        TaxiRoute route,
+        AircraftState aircraft,
+        HoldShortPoint holdShort
+    )
+    {
+        double alongFt = AlongRouteDistanceToHoldShortFt(layout, route, aircraft.Position, holdShort);
+        if (
+            double.IsPositiveInfinity(alongFt)
+            || (route.Segments[Math.Max(0, route.CurrentSegmentIndex)].ToNodeId != holdShort.NodeId)
+            || (NoseDepthPastRunwayMarkingFt(layout, aircraft, holdShort) is not { } noseDepthFt)
+        )
+        {
+            return alongFt;
+        }
+
+        return Math.Min(alongFt, -noseDepthFt);
+    }
+
+    /// <summary>
+    /// How far (ft) <paramref name="aircraft"/>'s nose lies past the holding position marking painted at <paramref name="holdShort"/>'s
+    /// node (<see cref="RunwayHoldBars.DepthPastMarkingFromOutsideFt"/>; negative short of it), read only with the main gear on the
+    /// bar's stub short of the painted line. Null unless that node is a runway hold-short bar
+    /// (<see cref="GroundNodeType.RunwayHoldShort"/>) naming a runway the layout's airport carries, and null off the stub or with
+    /// the gear at or past the line (coming up to the bar from the runway side).
+    /// </summary>
+    internal static double? NoseDepthPastRunwayMarkingFt(AirportGroundLayout layout, AircraftState aircraft, HoldShortPoint holdShort)
+    {
+        if (
+            !layout.Nodes.TryGetValue(holdShort.NodeId, out GroundNode? bar)
+            || (bar.Type != GroundNodeType.RunwayHoldShort)
+            || (bar.RunwayId is not { } runwayId)
+        )
+        {
+            return null;
+        }
+
+        if (RunwayOccupancy.AirportRunways(layout.AirportId).FirstOrDefault(r => r.Id.Overlaps(runwayId)) is not { } runway)
+        {
+            // Static, so it cannot reach a phase instance to log this once: every miss is logged at Debug.
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(
+                    "[Taxi] no navdata runway for the bar #{NodeId} at {Airport} ({RunwayId}); its nose depth past the marking is not read",
+                    bar.Id,
+                    layout.AirportId,
+                    runwayId
+                );
+            }
+
+            return null;
+        }
+
+        LatLon nose = AircraftBody.Of(aircraft.AircraftType).PointOf(AircraftBodyPart.Nose, aircraft.Position, aircraft.TrueHeading.Degrees);
+        return RunwayHoldBars.DepthPastMarkingFromOutsideFt(layout, runway, bar, nose, aircraft.Position);
+    }
 
     private static double AlongRouteDistanceToHoldShortFt(
         AirportGroundLayout layout,
@@ -827,7 +903,7 @@ public sealed class TaxiingPhase : Phase
 
     /// <summary>
     /// What <see cref="IsHoldShortUnmakeable"/> and the envelope window (<see cref="MoveWindowBarToBrakingDistance"/>) judge a bar
-    /// on: the along-route distance (ft) to its placed stop (<see cref="AlongRouteDistanceToHoldShortFt"/>), the along-route
+    /// on: the paint-aware distance (ft) to its placed stop (<see cref="PaintAwareDistanceToHoldShortFt"/>), the along-route
     /// distance to the crossed taxiway's wingtip envelope entry (<see cref="HoldShortAnnotator.EnvelopeEntryAheadFt"/>), and the
     /// stop flown at the firm rate (<see cref="MovedStopDistanceFt"/> plus <see cref="GroundNavigator.SetBackStopMarginFt"/>).
     /// <c>ToEnvelopeFt</c> is null for a bar with no envelope, and is not measured when the placed stop lies at or past the flown
@@ -851,7 +927,7 @@ public sealed class TaxiingPhase : Phase
 
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         double flownStopFt = MovedStopDistanceFt(aircraft.GroundSpeed, category, subTickSeconds) + GroundNavigator.SetBackStopMarginFt;
-        double toStopFt = AlongRouteDistanceToHoldShortFt(layout, route, aircraft.Position, holdShort);
+        double toStopFt = PaintAwareDistanceToHoldShortFt(layout, route, aircraft, holdShort);
         double? toEnvelopeFt =
             toStopFt < flownStopFt
                 ? HoldShortAnnotator.EnvelopeEntryAheadFt(
@@ -1297,7 +1373,7 @@ public sealed class TaxiingPhase : Phase
     {
         (int barSegmentIndex, HoldShortPoint bar) = ahead;
         double brakingFt = Math.Min(MovedStopDistanceFt(ctx.Aircraft.GroundSpeed, ctx.Category, ctx.DeltaSeconds), maxAheadFt);
-        double paintedFt = AlongRouteDistanceToHoldShortFt(layout, route, ctx.Aircraft.Position, bar);
+        double paintedFt = PaintAwareDistanceToHoldShortFt(layout, route, ctx.Aircraft, bar);
         if (paintedFt >= brakingFt)
         {
             if (Log.IsEnabled(LogLevel.Information))
@@ -1404,10 +1480,10 @@ public sealed class TaxiingPhase : Phase
             return TryHoldAtStopAlongArc(ctx, route, layout, bar, barSegmentIndex);
         }
 
-        double alongFt = AlongRouteDistanceToHoldShortFt(layout, route, ctx.Aircraft.Position, bar);
-        if (alongFt > SetBackStopTakeFt)
+        double toStopFt = PaintAwareDistanceToHoldShortFt(layout, route, ctx.Aircraft, bar);
+        if (toStopFt > SetBackStopTakeFt)
         {
-            HoldToSetBackStopCurve(ctx, alongFt);
+            HoldToSetBackStopCurve(ctx, toStopFt);
             return false;
         }
 
@@ -1417,7 +1493,7 @@ public sealed class TaxiingPhase : Phase
             return false;
         }
 
-        WarnIfStationaryPastRunwayLine(ctx, bar, alongFt);
+        WarnIfStationaryPastRunwayLine(ctx, bar, toStopFt);
         WarnIfCancelledTakeoffOverran(ctx, route, bar);
         _nav.SayPendingTurnAboutUnable(ctx);
         TakeSetBackHold(ctx, route, bar, barSegmentIndex);
@@ -1426,10 +1502,10 @@ public sealed class TaxiingPhase : Phase
 
     /// <summary>
     /// Take the hold of a bar whose stop lies on the fillet arc in progress once the aircraft is down to a crawl within
-    /// <see cref="SetBackStopTakeFt"/> of the stop measured along the arc (<see cref="AlongRouteDistanceToHoldShortFt"/>). A stop
-    /// placed off a fillet arc is reached along the route even when its point is not, so <see cref="ArriveAtNode"/>, which waits
-    /// for the navigator to reach that point, would leave the aircraft at rest short of it for good. A straight segment is left
-    /// to <see cref="ArriveAtNode"/>.
+    /// <see cref="SetBackStopTakeFt"/> of its paint-aware distance (<see cref="PaintAwareDistanceToHoldShortFt"/>), measured along
+    /// the arc. A stop placed off a fillet arc is reached along the route even when its point is not, so
+    /// <see cref="ArriveAtNode"/>, which waits for the navigator to reach that point, would leave the aircraft at rest short of it
+    /// for good. A straight segment is left to <see cref="ArriveAtNode"/>.
     /// </summary>
     private bool TryHoldAtStopAlongArc(PhaseContext ctx, TaxiRoute route, AirportGroundLayout layout, HoldShortPoint bar, int barSegmentIndex)
     {
@@ -1442,13 +1518,13 @@ public sealed class TaxiingPhase : Phase
             return false;
         }
 
-        double alongFt = AlongRouteDistanceToHoldShortFt(layout, route, ctx.Aircraft.Position, bar);
-        if ((alongFt > SetBackStopTakeFt) || IsHeldByAnother(ctx, bar))
+        double toStopFt = PaintAwareDistanceToHoldShortFt(layout, route, ctx.Aircraft, bar);
+        if ((toStopFt > SetBackStopTakeFt) || IsHeldByAnother(ctx, bar))
         {
             return false;
         }
 
-        WarnIfStationaryPastRunwayLine(ctx, bar, alongFt);
+        WarnIfStationaryPastRunwayLine(ctx, bar, toStopFt);
         WarnIfCancelledTakeoffOverran(ctx, route, bar);
         _nav.SayPendingTurnAboutUnable(ctx);
         TakeSetBackHold(ctx, route, bar, barSegmentIndex);
@@ -1611,19 +1687,38 @@ public sealed class TaxiingPhase : Phase
     /// Where the aircraft comes to rest against <paramref name="bar"/>'s hold-short point, judged as the hold is taken and before the
     /// route is advanced past the bar's segment: after the unable call (<see cref="HoldShortPoint.Unable"/>) it is beyond
     /// a bar it could not hold short of, wherever the moved stop left it; otherwise beyond when it rests more than
-    /// <see cref="SetBackStopTakeFt"/> past the point along the route (<see cref="AlongRouteDistanceToHoldShortFt"/>), and held
-    /// short when it rests at or short of it.
+    /// <see cref="SetBackStopTakeFt"/> past the point along the route (<see cref="AlongRouteDistanceToHoldShortFt"/>) or, at a runway
+    /// bar, with its nose more than <see cref="RunwayOccupancy.HoldLineFoulToleranceFt"/> past the marking
+    /// (<see cref="IsNosePastRunwayMarking"/>), and held short when it rests at or short of both.
     /// </summary>
-    private static HoldShortArrival ArrivalAt(PhaseContext ctx, TaxiRoute route, HoldShortPoint bar)
+    private static HoldShortArrival ArrivalAt(PhaseContext ctx, TaxiRoute route, HoldShortPoint bar) =>
+        ArrivalAt(ctx.GroundLayout, route, ctx.Aircraft, bar);
+
+    /// <inheritdoc cref="ArrivalAt(PhaseContext, TaxiRoute, HoldShortPoint)"/>
+    internal static HoldShortArrival ArrivalAt(AirportGroundLayout? layout, TaxiRoute route, AircraftState aircraft, HoldShortPoint bar)
     {
         if (bar.Unable)
         {
             return HoldShortArrival.BeyondAfterUnableCall;
         }
 
-        bool beyond = (ctx.GroundLayout is { } layout) && (PastHoldShortPointFt(layout, route, ctx.Aircraft.Position, bar) > SetBackStopTakeFt);
+        bool beyond =
+            (layout is not null)
+            && (
+                (PastHoldShortPointFt(layout, route, aircraft.Position, bar) > SetBackStopTakeFt)
+                || IsNosePastRunwayMarking(layout, route, aircraft, bar)
+            );
         return beyond ? HoldShortArrival.BeyondWithoutUnableCall : HoldShortArrival.HeldShort;
     }
+
+    /// <summary>
+    /// Whether <paramref name="aircraft"/>'s nose rests more than <see cref="RunwayOccupancy.HoldLineFoulToleranceFt"/> past the
+    /// holding position marking of the runway bar <paramref name="bar"/> (<see cref="NoseDepthPastRunwayMarkingFt"/>) where a
+    /// segment ahead leads to it; false at a taxiway bar and at a bar no segment ahead leads to.
+    /// </summary>
+    private static bool IsNosePastRunwayMarking(AirportGroundLayout layout, TaxiRoute route, AircraftState aircraft, HoldShortPoint bar) =>
+        !double.IsPositiveInfinity(AlongRouteDistanceToHoldShortFt(layout, route, aircraft.Position, bar))
+        && (NoseDepthPastRunwayMarkingFt(layout, aircraft, bar) > RunwayOccupancy.HoldLineFoulToleranceFt);
 
     /// <summary>
     /// How far (ft) <paramref name="position"/> lies past <paramref name="bar"/>'s hold-short point, negative while short of it:
@@ -1859,7 +1954,7 @@ public sealed class TaxiingPhase : Phase
             return null;
         }
 
-        double toStopFt = AlongRouteDistanceToHoldShortFt(layout, route, ctx.Aircraft.Position, bar);
+        double toStopFt = PaintAwareDistanceToHoldShortFt(layout, route, ctx.Aircraft, bar);
         GroundStopBraking.StopBraking braking = GroundStopBraking.ChooseStopBraking(ctx, toStopFt);
         if (braking == GroundStopBraking.StopBraking.Routine)
         {

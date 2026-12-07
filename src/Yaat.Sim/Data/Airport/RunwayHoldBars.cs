@@ -176,26 +176,40 @@ public static class RunwayHoldBars
     public static double DepthPastMarkingFt(AirportGroundLayout layout, RunwayInfo runway, GroundNode bar, LatLon point, LatLon gearPosition)
     {
         BarMarking marking = MarkingAt(layout, runway, bar);
-        double pointFt = CentrelineFt(runway, point);
-        if (IsGearOnTheStub(runway, marking, bar, gearPosition))
+        if (IsGearOnTheStub(runway, marking, bar, LineFrame(marking.TowardRunwayDeg, bar, gearPosition)))
         {
-            double floorFt = (runway.WidthFt / 2.0) + RunwayOccupancy.LateralSlackFt - pointFt;
-            return Math.Max(LineFrame(marking.TowardRunwayDeg, bar, point).PastFt, floorFt);
+            return StubDepthFt(runway, marking, bar, point);
         }
 
         (double offsetFt, double pastFt) = LineFrame(marking.TowardRunwayDeg, bar, point);
-        double besideFt = marking.BesideLineFt - pointFt;
+        double besideFt = marking.BesideLineFt - CentrelineFt(runway, point);
         return (marking.OffEnd && (Math.Abs(offsetFt) <= marking.HalfWidthFt)) ? Math.Max(pastFt, besideFt) : besideFt;
     }
 
     /// <summary>
-    /// Whether <paramref name="gearPosition"/> lies on the stub <paramref name="bar"/>'s marking governs: within the paint's
-    /// half-width of the taxiway axis and, along the axis, between the runway edge and the stub's cut — its foot on the axis
-    /// outside the runway half-width and on the bar's side of the centreline.
+    /// How far (ft) <paramref name="point"/> lies past <paramref name="bar"/>'s marking measured for an aircraft whose main gear is
+    /// on the bar's stub (<see cref="IsGearOnTheStub"/>): past the painted line extended, along the taxiway axis, but never less
+    /// than the safety floor — how far the part lies inside the runway half-width plus <see cref="RunwayOccupancy.LateralSlackFt"/>.
     /// </summary>
-    private static bool IsGearOnTheStub(RunwayInfo runway, BarMarking marking, GroundNode bar, LatLon gearPosition)
+    /// <param name="runway">The runway the bar protects.</param>
+    /// <param name="marking">The marking painted at the bar.</param>
+    /// <param name="bar">The bar whose marking is judged.</param>
+    /// <param name="point">The part's position.</param>
+    /// <returns>The depth past the marking (ft).</returns>
+    private static double StubDepthFt(RunwayInfo runway, BarMarking marking, GroundNode bar, LatLon point) =>
+        Math.Max(
+            LineFrame(marking.TowardRunwayDeg, bar, point).PastFt,
+            (runway.WidthFt / 2.0) + RunwayOccupancy.LateralSlackFt - CentrelineFt(runway, point)
+        );
+
+    /// <summary>
+    /// Whether the main gear, at <paramref name="gearFrame"/> against the marking at <paramref name="bar"/>, lies on the stub
+    /// <paramref name="bar"/>'s marking governs: within the paint's half-width of the taxiway axis and, along the axis, between the
+    /// runway edge and the stub's cut — its foot on the axis outside the runway half-width and on the bar's side of the centreline.
+    /// </summary>
+    private static bool IsGearOnTheStub(RunwayInfo runway, BarMarking marking, GroundNode bar, (double OffsetFt, double PastFt) gearFrame)
     {
-        (double offsetFt, double pastFt) = LineFrame(marking.TowardRunwayDeg, bar, gearPosition);
+        (double offsetFt, double pastFt) = gearFrame;
         if ((Math.Abs(offsetFt) > marking.HalfWidthFt) || (-pastFt > marking.StubCutFt))
         {
             return false;
@@ -205,6 +219,32 @@ public static class RunwayHoldBars
         LatLon foot = GeoMath.ProjectPoint(bar.Position, new TrueHeading(towardDeg), Math.Abs(pastFt) / GeoMath.FeetPerNm);
         return (CentrelineFt(runway, foot) > runway.WidthFt / 2.0)
             && (IsRightOfCentreline(runway, foot) == IsRightOfCentreline(runway, bar.Position));
+    }
+
+    /// <summary>
+    /// How far (ft) <paramref name="point"/>, a part of an aircraft whose main gear is at <paramref name="gearPosition"/>, lies past
+    /// the holding position marking painted at <paramref name="bar"/> (<see cref="DepthPastMarkingFt"/>), read only for an aircraft
+    /// coming up to the marking from outside: its main gear on the stub the marking governs (<see cref="IsGearOnTheStub"/>) and short
+    /// of the painted line on the side away from <paramref name="runway"/>. Null off the stub, and with the gear at or past the line
+    /// (an aircraft coming off the runway, where every part reads past the marking by the whole distance still to go).
+    /// </summary>
+    /// <param name="layout">The airport's ground layout.</param>
+    /// <param name="runway">The runway.</param>
+    /// <param name="bar">The bar whose marking is judged.</param>
+    /// <param name="point">The point.</param>
+    /// <param name="gearPosition">The main-gear position of the aircraft the point belongs to.</param>
+    /// <returns>The depth past the marking (ft), or null.</returns>
+    internal static double? DepthPastMarkingFromOutsideFt(
+        AirportGroundLayout layout,
+        RunwayInfo runway,
+        GroundNode bar,
+        LatLon point,
+        LatLon gearPosition
+    )
+    {
+        BarMarking marking = MarkingAt(layout, runway, bar);
+        (double offsetFt, double pastFt) = LineFrame(marking.TowardRunwayDeg, bar, gearPosition);
+        return (IsGearOnTheStub(runway, marking, bar, (offsetFt, pastFt)) && (pastFt < 0.0)) ? StubDepthFt(runway, marking, bar, point) : null;
     }
 
     /// <summary>

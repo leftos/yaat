@@ -716,7 +716,7 @@ An uncleared bar's painted stop puts the centre at the stop and the nose at the 
 
 **The cap** (`TaxiingPhase.BrakeForUnclearedBar`) runs after the navigator ticks, since the navigator republishes the brake rate every tick.
 
-It judges the first uncleared bar ahead by `GroundStopBraking.ChooseStopBraking` against the painted stop: the led taxi-rate curve when the taxi rate makes the stop; when only the firm rate (`CategoryPerformance.ExpediteExitDecelRate`) does, that rate published as `DesiredDecelRate` and the led curve at it; when not even the firm rate does, the firm rate and a zero target.
+It judges the first uncleared bar ahead by `GroundStopBraking.ChooseStopBraking` against the painted stop (at a runway bar the nearer of the along-route stop and the nose's distance short of the paint, [hold-short-placement.md](./hold-short-placement.md)): the led taxi-rate curve when the taxi rate makes the stop; when only the firm rate (`CategoryPerformance.ExpediteExitDecelRate`) does, that rate published as `DesiredDecelRate` and the led curve at it; when not even the firm rate does, the firm rate and a zero target.
 
 `ChooseStopBraking` judges the stop with a continuous model from the speed before the sub-tick. Against a stop flown on the sub-ticked curve at a lower rate (the pull-up cap's, `TaxiingPhase.PullUpStopCapKts`), it fires the firm rate on the last braking sub-tick, so expect one firm sub-tick at the end of such a stop. `BrakeForUnclearedBar` logs its firm override at debug when it changes.
 

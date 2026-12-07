@@ -16,7 +16,7 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// turn from the heading it remembered at the end of its last tick. A snapshot carries that heading with the navigator's
 /// playback, so a taxi restored while physics turns the nose counts the same turn on its next tick as the run that was never
 /// interrupted. Where the navigator writes the heading itself (the instant turn model, a helicopter) the snapshot carries
-/// none. Every case taxis on real KOAK taxiways: an aircraft standing on B square across it, cleared <c>TAXI B W 30</c>.
+/// none. Every case taxis on real KOAK taxiways: an aircraft standing on B square across it, cleared <c>TAXI B W 30 CROSS 28R</c>.
 /// </summary>
 public class GroundNavigatorHeadingMemoryRestoreTests(ITestOutputHelper output)
 {
@@ -164,7 +164,10 @@ public class GroundNavigatorHeadingMemoryRestoreTests(ITestOutputHelper output)
 
         AircraftState aircraft = Spawn(start, startHeading, layout, aircraftType);
         engine.World.AddAircraft(aircraft);
-        CommandResult taxi = engine.SendCommand(Callsign, "TAXI B W 30");
+
+        // The B route to 30 crosses 28R/10L: cleared across it, the taxi rolls through the turn the test measures instead of stopping
+        // at the bar, which is what an uncleared hold short does once the nose reaches the marking.
+        CommandResult taxi = engine.SendCommand(Callsign, "TAXI B W 30 CROSS 28R");
         Assert.True(taxi.Success, taxi.Message);
         return new TaxiRun(engine, aircraft);
     }

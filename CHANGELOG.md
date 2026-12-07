@@ -30,6 +30,7 @@
 ### Fixed
 
 - A refused ELB, ERB, ELD, ERD or EF naming another runway no longer switches the aircraft to that runway.
+- Aircraft holding short of a runway stop with the nose behind the hold line even when off the taxiway centreline, and stop at once if already past it.
 - An IFR arrival leaving a hold or a cancelled approach keeps its arrival quick commands, such as Expect approach, instead of the enroute set.
 - ADD with an aircraft type and no airline now picks an airline that flies that type, preferring the airport's own carriers.
 - Save As in the Arrival Generators editor saves into the room's loaded scenario whoever loaded it, and refuses if that scenario changed since the editor opened.
