@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- After a LAHSO hold on a CLANDF rollout, CROSS lets the aircraft exit where it can join the TAXI given on the rollout instead of dropping it.
 - PRA 0 clears the pilot-reported altitude instead of being refused, so a STARS 000 entry from CRC clears it too.
 - A taxiing aircraft no longer keeps every applied ground command, such as a CROSS, in its command queue for the rest of the taxi.
 - A refused ELB, ERB, ELD, ERD or EF naming another runway no longer switches the aircraft to that runway.

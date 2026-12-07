@@ -328,6 +328,9 @@ public sealed class RunwayExitPhase : Phase
 
         TryUseCommittedExit(ctx);
 
+        // A taxi route stored behind the exit is joined from the exit that reaches it, before the general search.
+        TryFindJoiningExitForStoredRoute(ctx);
+
         if (_holdShortNode is null)
         {
             // Search for exits ahead immediately.
@@ -674,6 +677,171 @@ public sealed class RunwayExitPhase : Phase
 
         return false;
     }
+
+    /// <summary>
+    /// The sides each taxiway is searched on for an exit that reaches the stored route, in the order they are tried.
+    /// </summary>
+    private static readonly ExitSide[] JoinSearchSides = [ExitSide.Left, ExitSide.Right];
+
+    /// <summary>An exit whose end the stored route joins: the exit, the preference it was searched under, and its distance ahead
+    /// along the runway from the aircraft.</summary>
+    private readonly record struct JoiningExit(AirportGroundLayout.CenterlineExitResult Found, ExitPreference Preference, double AlongNm);
+
+    /// <summary>
+    /// The exit that reaches a taxi route stored behind it (<see cref="PhaseList.TaxiRoute"/>, a TAXI given on the rollout), when its
+    /// turn-off is the one that TAXI implied (<see cref="PhaseList.TaxiImpliedExit"/> standing as
+    /// <see cref="PhaseList.RequestedExit"/>), whatever side that implied exit carries — one picked from the rollout's makeable exits
+    /// names it, and <see cref="WalkForExit"/> then refuses candidates off it: the implied taxiway on each side first, then every exit
+    /// taxiway the runway lists ahead from the aircraft, on each side, the nearest exit whose end the stored route joins
+    /// (<see cref="Commands.GroundCommandHandler.JoinStoredRoute"/>) committed as any search's pick, one too short for the aircraft
+    /// taken only when no other joins. An exit the controller named, or one already committed, is never re-chosen; when no exit
+    /// joins, <see cref="TryFindExitAhead"/> runs unchanged.
+    /// </summary>
+    private void TryFindJoiningExitForStoredRoute(PhaseContext ctx)
+    {
+        if (
+            (_holdShortNode is not null)
+            || (ctx.GroundLayout is not { } layout)
+            || (ctx.Aircraft.Phases is not { TaxiRoute: { } stored } phases)
+            || (phases.RequestedExit is not { Taxiway: { } implied } requested)
+            || !ReferenceEquals(requested, phases.TaxiImpliedExit)
+            || (_runwayId is null)
+            || (PhaseSearch(ctx) is not { } search)
+        )
+        {
+            return;
+        }
+
+        var refusedOffSide = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (TryCommitJoiningExit(ctx, stored, search, implied, refusedOffSide))
+        {
+            return;
+        }
+
+        List<JoiningExit> fitting = [];
+        List<JoiningExit> tooShort = [];
+        foreach (JoiningExit hit in JoiningExitsAhead(ctx, stored, search, implied, refusedOffSide))
+        {
+            (RunwayTailClearance.IsTooShortForAutomaticExit(hit.Found, ctx.Aircraft) ? tooShort : fitting).Add(hit);
+        }
+
+        List<JoiningExit> candidates = (fitting.Count > 0) ? fitting : tooShort;
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        JoiningExit nearest = candidates.MinBy(static hit => hit.AlongNm);
+        CommitFoundExit(ctx, nearest.Found.HoldShort, nearest.Found.Taxiway, nearest.Found.Path, nearest.Found.ExitAngle, nearest.Preference);
+    }
+
+    /// <summary>
+    /// The exits ahead of the aircraft on a taxiway other than the implied one whose end the stored route joins: each exit taxiway the
+    /// runway lists ahead of it, on both sides, searched with the taxiway and side named. Naming both leaves out the automatic search's
+    /// own backward-exit and too-short checks (<see cref="WalkForExit"/>), so the caller takes the nearest ahead and prefers one the
+    /// aircraft fits over one too short for it: the join to the stored route is what admits the exit, whatever angle the layout gives
+    /// it (E north of SFO 28R measures 111° and is the exit both the E and C routes are joined from).
+    /// </summary>
+    private IEnumerable<JoiningExit> JoiningExitsAhead(
+        PhaseContext ctx,
+        TaxiRoute stored,
+        ExitAheadSearch search,
+        string implied,
+        HashSet<string> refusedOffSide
+    )
+    {
+        if ((ctx.GroundLayout is not { } layout) || (_runwayId is null))
+        {
+            yield break;
+        }
+
+        HashSet<string> seededAhead = layout.TaxiwaysSeededAhead(
+            ctx.Aircraft.Position.Lat,
+            ctx.Aircraft.Position.Lon,
+            _runwayHeading,
+            _runwayId,
+            excludeBranchPoints: null
+        );
+        foreach (string taxiway in layout.ExitListTaxiways(_runwayId))
+        {
+            if (!seededAhead.Contains(taxiway) || string.Equals(taxiway, implied, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (ExitSide side in JoinSearchSides)
+            {
+                var preference = new ExitPreference { Taxiway = taxiway, Side = side };
+                if (FindJoiningExit(ctx, stored, search, preference, refusedOffSide) is not { } found)
+                {
+                    continue;
+                }
+
+                double alongNm = GeoMath.AlongTrackDistanceNm(found.Path[0].Position, ctx.Aircraft.Position, search.RunwayHeading);
+                if (alongNm > 0)
+                {
+                    yield return new JoiningExit(found, preference, alongNm);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="taxiway"/> searched on each side (<see cref="RunSearchWithLookahead"/> with the side named explicitly, as an
+    /// exit instruction names one), the first exit whose end the stored route joins committed (<see cref="CommitFoundExit"/>); true
+    /// when one was, false when neither side is an exit or neither reaches the route.
+    /// </summary>
+    private bool TryCommitJoiningExit(PhaseContext ctx, TaxiRoute stored, ExitAheadSearch search, string taxiway, HashSet<string> refusedOffSide)
+    {
+        foreach (ExitSide side in JoinSearchSides)
+        {
+            var preference = new ExitPreference { Taxiway = taxiway, Side = side };
+            if (FindJoiningExit(ctx, stored, search, preference, refusedOffSide) is not { } found)
+            {
+                continue;
+            }
+
+            CommitFoundExit(ctx, found.HoldShort, found.Taxiway, found.Path, found.ExitAngle, preference);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The exit <paramref name="preference"/> is searched for whose end the stored route joins (<see cref="ReachesStoredRoute"/>),
+    /// the search's pass that passes by an exit too short for the aircraft first and the one that takes it when nothing else fits.
+    /// </summary>
+    private AirportGroundLayout.CenterlineExitResult? FindJoiningExit(
+        PhaseContext ctx,
+        TaxiRoute stored,
+        ExitAheadSearch search,
+        ExitPreference preference,
+        HashSet<string> refusedOffSide
+    )
+    {
+        AirportGroundLayout.CenterlineExitResult? found =
+            RunSearchWithLookahead(ctx, search, new SearchPass(preference, SkipTooShort: true), ctx.OccupiedHoldShortNodes, refusedOffSide)
+            ?? RunSearchWithLookahead(ctx, search, new SearchPass(preference, SkipTooShort: false), ctx.OccupiedHoldShortNodes, refusedOffSide);
+        return ((found is { } exit) && ReachesStoredRoute(stored, exit)) ? found : null;
+    }
+
+    /// <summary>
+    /// True when the stored route can be joined from the end of <paramref name="found"/>: its hold-short node, the node it came
+    /// from and its taxiway, the runway left (<see cref="Commands.GroundCommandHandler.JoinStoredRoute"/> is not null).
+    /// </summary>
+    private bool ReachesStoredRoute(TaxiRoute stored, AirportGroundLayout.CenterlineExitResult found) =>
+        (found.Path.Count >= 2)
+        && (
+            // Probed with the taxiway the search found where the join at the exit's end uses <see cref="HoldTaxiway"/> (the last
+            // exit-route segment's name, which a corner arc can rename, <see cref="ContinuationTaxiwayName"/>); the landing's own
+            // JoinAt probe names the exit's taxiway the same way.
+            Commands.GroundCommandHandler.JoinStoredRoute(
+                stored,
+                new Commands.GroundCommandHandler.StoredRouteJoin(found.HoldShort, found.Path[^2], found.Taxiway, _runwayId)
+            )
+            is not null
+        );
 
     /// <summary>
     /// Search for the nearest exit ahead of the aircraft using the runway

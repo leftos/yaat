@@ -568,9 +568,10 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
 
     /// <summary>
     /// A TAXI given on a forced (<c>CLANDF</c>) LAHSO rollout (<c>TAXI V</c>) is stored behind the rollout's implied exit, and the
-    /// aircraft still stops at the LAHSO point with it stored. That route starts at the exit's hold-short node, not at the
-    /// aircraft, so <c>CROSS 1L</c> releases the hold into the runway exit with the route still stored, and nothing installs it
-    /// from where the aircraft stands. Known gap, booked separately: the runway exit then drops the route ("unable V") instead of
+    /// aircraft still stops at the LAHSO point with it stored. That route starts at the nearest graph node the stored-route builder
+    /// reaches, not at the aircraft and not at the exit's hold-short node (<c>TAXI V</c>'s starts on crossing runway 1R's pavement),
+    /// so <c>CROSS 1L</c> releases the hold into the runway exit with the route still stored, and nothing installs it from where the
+    /// aircraft stands. Known gap, booked separately (YAAT-3577): the runway exit then drops the route ("unable V") instead of
     /// joining it, so this test asserts nothing past the release.
     /// </summary>
     [Fact]
@@ -596,6 +597,42 @@ public class LahsoHoldTaxiTests(ITestOutputHelper output)
         Assert.IsType<RunwayExitPhase>(run.Aircraft.Phases.CurrentPhase);
         Assert.Same(stored, run.Aircraft.Phases.TaxiRoute);
         Assert.Null(run.Aircraft.Ground.AssignedTaxiRoute);
+    }
+
+    /// <summary>YAAT-1979: a TAXI stored on a forced LAHSO rollout is joined after CROSS 1L from the exit whose taxiway reaches it:
+    /// E north of 28R (#834), the route's side, not E south (#835) or T, from which it is dropped "unable".</summary>
+    [Theory]
+    [InlineData("TAXI E V HS 1R", "E V HS 01R/19L at V")]
+    [InlineData("TAXI C SBE", "E C")]
+    public void RolloutStoredTaxi_ThenLahsoHoldCross_ExitJoinsTheStoredRoute(string rolloutTaxi, string joinedSummary)
+    {
+        HeldRun? run = StageHeld(forcedRolloutTaxi: rolloutTaxi);
+        if (run is null)
+        {
+            return;
+        }
+
+        Assert.NotNull(run.Aircraft.Phases!.TaxiRoute);
+        Assert.True(Send(run, "CROSS 1L").Success);
+        LatLon threshold = LandingThreshold.Resolve(run.Runway, run.Layout);
+        string? exitTaxiway = null;
+        double exitSideFt = 0;
+        for (int t = 0; (t < 240) && (run.Aircraft.Phases.CurrentPhase is RunwayHoldingPhase or RunwayExitPhase); t++)
+        {
+            run.Engine.TickOneSecond();
+            if (run.Aircraft.Phases.CurrentPhase is RunwayExitPhase)
+            {
+                exitTaxiway = run.Aircraft.Ground.CurrentTaxiway;
+                exitSideFt = GeoMath.SignedCrossTrackDistanceNm(run.Aircraft.Position, threshold, run.Runway.TrueHeading) * GeoMath.FeetPerNm;
+            }
+        }
+
+        output.WriteLine($"exit {exitTaxiway} at {exitSideFt:F0} ft; {run.Aircraft.Phases.CurrentPhase?.Name}");
+        Assert.Equal(TaxiwayPastHold, exitTaxiway);
+        Assert.True(exitSideFt > 0, $"left 28R {exitSideFt:F0} ft left of its centreline, away from the stored route");
+        Assert.IsType<TaxiingPhase>(run.Aircraft.Phases.CurrentPhase);
+        Assert.Null(run.Aircraft.Phases.TaxiRoute);
+        Assert.Equal(joinedSummary, Assert.IsType<TaxiRoute>(run.Aircraft.Ground.AssignedTaxiRoute).ToSummary());
     }
 
     /// <summary>
