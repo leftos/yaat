@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
@@ -81,6 +84,117 @@ public partial class ReadbackAgreementTests
         return new ResolvedFix(name, pos.Value.Lat, pos.Value.Lon);
     }
 
+    private static RunwayInfo Koak28L() =>
+        TestVnasData.NavigationDb?.GetRunway("KOAK", "28L") ?? throw new InvalidOperationException("KOAK 28L not found");
+
+    /// <summary>A VFR C172 6 nm out on the KOAK 28L final, 28L assigned, no pattern entry flown yet.</summary>
+    private static AgreementFixture OnKoakFinal() => OnKoakFinal(6.0, 1500);
+
+    /// <summary>A VFR C172 <paramref name="distanceNm"/> out on the KOAK 28L final at <paramref name="heightFt"/> above the field.</summary>
+    private static AgreementFixture OnKoakFinal(double distanceNm, double heightFt)
+    {
+        RunwayInfo runway = Koak28L();
+        (double lat, double lon) = GeoMath.ProjectPoint(
+            runway.ThresholdLatitude,
+            runway.ThresholdLongitude,
+            runway.TrueHeading.ToReciprocal(),
+            distanceNm
+        );
+        AircraftState aircraft = NewAircraft(runway.ElevationFt + heightFt, "VFR", "");
+        aircraft.AircraftType = "C172";
+        aircraft.IndicatedAirspeed = 90;
+        aircraft.Position = new LatLon(lat, lon);
+        aircraft.TrueHeading = runway.TrueHeading;
+        aircraft.TrueTrack = runway.TrueHeading;
+        aircraft.FlightPlan.Destination = "KOAK";
+        aircraft.Phases = new PhaseList { AssignedRunway = runway };
+        return Fixture(aircraft);
+    }
+
+    /// <summary><see cref="OnKoakFinal"/> after <paramref name="commands"/> dispatched in order, each accepted.</summary>
+    private static AgreementFixture KoakAfter(params ParsedCommand[] commands)
+    {
+        AgreementFixture fixture = OnKoakFinal();
+        foreach (ParsedCommand command in commands)
+        {
+            CommandResult setup = CommandDispatcher.DispatchCompound(One(command), fixture.Aircraft, fixture.Context);
+            Assert.True(setup.Success, setup.Message);
+        }
+
+        return fixture;
+    }
+
+    /// <summary>A left-traffic downwind on KOAK 28L with a 270 planned for the next turn (P270).</summary>
+    private static AgreementFixture With270Planned()
+    {
+        AgreementFixture fixture = OnKoakFinal();
+        RunwayInfo runway = Koak28L();
+        PatternWaypoints waypoints = PatternGeometry.Compute(
+            new PatternGeometryRequest(runway, AircraftCategorization.Categorize("C172"), "", 0, PatternDirection.Left)
+            {
+                SizeOverrideNm = null,
+                AltitudeOverrideFt = null,
+                AirportRunways = null,
+                AuthoredRunway = null,
+                ActiveRunways = ActiveRunways.Empty,
+                Commanded = PatternCommanded.None,
+            }
+        );
+        AircraftState aircraft = fixture.Aircraft;
+        aircraft.Phases = new PhaseList { AssignedRunway = runway, TrafficDirection = PatternDirection.Left };
+        aircraft.Phases.Add(new DownwindPhase { Waypoints = waypoints });
+        aircraft.Phases.Add(new BasePhase { Waypoints = waypoints });
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        Assert.True(PatternCommandHandler.TryPlan270(aircraft).Success);
+        return fixture;
+    }
+
+    private static AgreementFixture OnKoakFinalAfterEnterFinal() => KoakAfter(new EnterFinalCommand());
+
+    /// <summary>HFIX at SUNOL: orbiting in <paramref name="direction"/> turns, or hovering when it is null.</summary>
+    private static CompoundCommand HoldAtSunol(TurnDirection? direction)
+    {
+        ResolvedFix sunol = RealFix("SUNOL");
+        return direction is { } turns
+            ? One(new HoldAtFixOrbitCommand("SUNOL", sunol.Lat, sunol.Lon, turns))
+            : One(new HoldAtFixHoverCommand("SUNOL", sunol.Lat, sunol.Lon));
+    }
+
+    /// <summary>An airborne EC35 helicopter, for the hover holds.</summary>
+    private static AgreementFixture AirborneHelicopter()
+    {
+        AircraftState aircraft = NewAircraft(1500, "VFR", "");
+        aircraft.AircraftType = "EC35";
+        aircraft.IndicatedAirspeed = 60;
+        return Fixture(aircraft);
+    }
+
+    /// <summary>A VFR C172 established on the KOAK 28L final 2 nm out (EF flown from there), on the 3° path.</summary>
+    private static AgreementFixture EstablishedOnKoak28LFinal()
+    {
+        AgreementFixture fixture = OnKoakFinal(2.0, 640);
+        CommandResult setup = CommandDispatcher.DispatchCompound(One(new EnterFinalCommand("28L")), fixture.Aircraft, fixture.Context);
+        Assert.True(setup.Success, setup.Message);
+        Assert.IsType<FinalApproachPhase>(fixture.Aircraft.Phases?.CurrentPhase);
+        return fixture;
+    }
+
+    /// <summary>A VFR C172 on a low approach to KOAK 28R, 800 ft over the 28R final (the #292 retarget geometry).</summary>
+    private static AgreementFixture OnKoak28RLowApproach()
+    {
+        RunwayInfo runway = TestVnasData.NavigationDb?.GetRunway("KOAK", "28R") ?? throw new InvalidOperationException("KOAK 28R not found");
+        AircraftState aircraft = NewAircraft(800, "VFR", "");
+        aircraft.AircraftType = "C172";
+        aircraft.IndicatedAirspeed = 90;
+        aircraft.Position = new LatLon(37.70, -122.15);
+        aircraft.TrueHeading = new TrueHeading(292);
+        aircraft.TrueTrack = new TrueHeading(292);
+        aircraft.FlightPlan.Destination = "KOAK";
+        aircraft.Phases = new PhaseList { AssignedRunway = runway, LandingClearance = ClearanceType.ClearedLowApproach };
+        aircraft.Phases.Add(new LowApproachPhase());
+        return Fixture(aircraft);
+    }
+
     private static CompoundCommand DirectToSunol() => One(new DirectToCommand([RealFix("SUNOL")], [], 1));
 
     public static IReadOnlyList<AgreementRow> Rows { get; } =
@@ -140,6 +254,56 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("RNS", () => Airborne(5000), () => One(new ResumeNormalSpeedCommand())),
         AgreementRow.Compared("RPS", () => Airborne(5000), () => One(new ResumePublishedSpeedCommand())),
         AgreementRow.Compared("MACH .78", () => Airborne(35000), () => One(new MachCommand(0.78))),
+        // Brief 2 (PatternCommandHandler)
+        AgreementRow.Compared(
+            "GA MLT 270 3000",
+            OnKoakFinalAfterEnterFinal,
+            () => One(new GoAroundCommand(new MagneticHeading(270), 3000, PatternDirection.Left, false))
+        ),
+        AgreementRow.Compared("GA RH", OnKoakFinalAfterEnterFinal, () => One(new GoAroundCommand(null, null, null, true))),
+        AgreementRow.Compared("GA MRT", OnKoakFinalAfterEnterFinal, () => One(new GoAroundCommand(null, null, PatternDirection.Right, false))),
+        // The command records no typed order, so altitude-before-heading reads back, and is reported, heading first.
+        AgreementRow.Compared(
+            "GA altitude before heading",
+            OnKoakFinalAfterEnterFinal,
+            () => One(new GoAroundCommand(new MagneticHeading(90), 3000, null, false))
+        ),
+        AgreementRow.Compared("ELD", OnKoakFinal, () => One(new EnterLeftDownwindCommand())),
+        AgreementRow.Compared("ELD 28L", OnKoakFinal, () => One(new EnterLeftDownwindCommand("28L"))),
+        AgreementRow.Compared("ERD", OnKoakFinal, () => One(new EnterRightDownwindCommand())),
+        AgreementRow.Compared("ELB", OnKoakFinal, () => One(new EnterLeftBaseCommand())),
+        AgreementRow.Compared("ERB 28L", OnKoakFinal, () => One(new EnterRightBaseCommand("28L"))),
+        AgreementRow.Compared("ELB 2nm final", OnKoakFinal, () => One(new EnterLeftBaseCommand(null, 2.0))),
+        AgreementRow.Compared("ELC", OnKoakFinal, () => One(new EnterLeftCrosswindCommand())),
+        AgreementRow.Compared("ELC 28L", OnKoakFinal, () => One(new EnterLeftCrosswindCommand("28L"))),
+        AgreementRow.Compared("EF", OnKoakFinal, () => One(new EnterFinalCommand())),
+        AgreementRow.Compared("EF 28L", OnKoakFinal, () => One(new EnterFinalCommand("28L"))),
+        AgreementRow.Compared("MLT", () => KoakAfter(new EnterRightDownwindCommand()), () => One(new MakeLeftTrafficCommand(null, null))),
+        AgreementRow.Compared("MRT 28L", () => KoakAfter(new EnterLeftDownwindCommand()), () => One(new MakeRightTrafficCommand("28L", null))),
+        AgreementRow.Compared("TG MLT", OnKoakFinalAfterEnterFinal, () => One(new TouchAndGoCommand(null, PatternDirection.Left, null, null))),
+        AgreementRow.Compared("TG MLT 28R", OnKoakFinalAfterEnterFinal, () => One(new TouchAndGoCommand(null, PatternDirection.Left, "28R", null))),
+        AgreementRow.Compared("SG", OnKoakFinalAfterEnterFinal, () => One(new StopAndGoCommand(null, null, null))),
+        AgreementRow.Compared("LA", OnKoakFinalAfterEnterFinal, () => One(new LowApproachCommand(null, null, null))),
+        AgreementRow.Compared("COPT MRT", OnKoakFinalAfterEnterFinal, () => One(new ClearedForOptionCommand(PatternDirection.Right, null, null))),
+        AgreementRow.Compared("CLAND", OnKoakFinalAfterEnterFinal, () => One(new ClearedToLandCommand())),
+        AgreementRow.Compared("CLAND 28L", OnKoakFinalAfterEnterFinal, () => One(new ClearedToLandCommand { RunwayId = "28L" })),
+        AgreementRow.Compared(
+            "CLC",
+            () => KoakAfter(new EnterFinalCommand(), new ClearedToLandCommand()),
+            () => One(new CancelLandingClearanceCommand())
+        ),
+        AgreementRow.Compared("HPPL", () => Airborne(5000), () => One(new HoldPresentPosition360Command(TurnDirection.Left))),
+        AgreementRow.Compared("HFIXR SUNOL", () => Airborne(5000), () => HoldAtSunol(TurnDirection.Right)),
+        AgreementRow.Compared("HPP hover", AirborneHelicopter, () => One(new HoldPresentPositionHoverCommand())),
+        AgreementRow.Compared("HFIX SUNOL hover", AirborneHelicopter, () => HoldAtSunol(null)),
+        AgreementRow.Compared("EF established on final", EstablishedOnKoak28LFinal, () => One(new EnterFinalCommand())),
+        AgreementRow.Compared("EF 28R sidestep", EstablishedOnKoak28LFinal, () => One(new EnterFinalCommand("28R"))),
+        AgreementRow.Compared("CLAND 33 after LA on 28R", OnKoak28RLowApproach, () => One(new ClearedToLandCommand { RunwayId = "33" })),
+        AgreementRow.Compared("L360", () => Airborne(5000), () => One(new MakeLeft360Command())),
+        AgreementRow.Compared("R360", () => Airborne(5000), () => One(new MakeRight360Command())),
+        AgreementRow.Compared("L270", () => Airborne(5000), () => One(new MakeLeft270Command())),
+        AgreementRow.Compared("R270", () => Airborne(5000), () => One(new MakeRight270Command())),
+        AgreementRow.Compared("NO270", With270Planned, () => One(new Cancel270Command())),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
@@ -195,6 +359,55 @@ public partial class ReadbackAgreementTests
         Assert.True(result.Success, result.Message);
         Assert.Equal(rsp, result.Message);
         Assert.Equal(terminal, PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways)?.Terminal);
+    }
+
+    /// <summary>
+    /// A 360 or 270 reads back in digits on the Terminal ("make left 360"), as the RSP states it, and in words when spoken
+    /// ("make left three sixty"), per the YAAT-3525 owner ruling.
+    /// </summary>
+    [Theory]
+    [InlineData("L360", "make left 360", "make left three sixty")]
+    [InlineData("R360", "make right 360", "make right three sixty")]
+    [InlineData("L270", "make left 270", "make left two seventy")]
+    [InlineData("R270", "make right 270", "make right two seventy")]
+    [InlineData("NO270", "cancel the 270", "cancel the two seventy")]
+    public void PatternTurn_ReadsDigitsOnTerminalAndWordsWhenSpoken(string name, string terminal, string tts)
+    {
+        AgreementFixture fixture = Airborne(5000);
+        CompoundCommand compound = Rows.Single(r => r.Name == name).Command!();
+
+        PilotSpeechText? readback = PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways);
+
+        Assert.NotNull(readback);
+        Assert.Equal(terminal, readback.Terminal);
+        Assert.StartsWith(tts, readback.Tts, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The exact RSP of rows whose RPO-only parentheticals the comparison strips: the runway the controller did not type, the
+    /// entry distance, the midfield crossing, the hover, the continued final and the sidestep.
+    /// </summary>
+    [Theory]
+    [InlineData("ELD", "Enter left downwind (Runway 28L) (crossing midfield)")]
+    [InlineData("ELB 2nm final", "Enter left base (Runway 28L) (2nm final) (crossing midfield)")]
+    [InlineData("ELC 28L", "Enter left crosswind, Runway 28L")]
+    [InlineData("EF", "Make straight in (Runway 28L)")]
+    [InlineData("EF established on final", "Make straight in (Runway 28L) (continuing final)")]
+    [InlineData("EF 28R sidestep", "Make straight in, Runway 28R (sidestep)")]
+    [InlineData("CLC", "Cancel landing clearance (Runway 28L)")]
+    [InlineData("CLAND 33 after LA on 28R", "Change to runway 33, cleared to land")]
+    [InlineData("GA MLT 270 3000", "Go around, make left traffic, fly heading 270, climb and maintain 3,000")]
+    [InlineData("HPP hover", "Hold present position (hover)")]
+    [InlineData("HFIX SUNOL hover", "Hold at SUNOL (hover)")]
+    public void Rsp_IsExactlyTheReadbackPlusItsParentheticals(string name, string expected)
+    {
+        AgreementRow row = Rows.Single(r => r.Name == name);
+        AgreementFixture fixture = row.Setup!();
+
+        CommandResult result = CommandDispatcher.DispatchCompound(row.Command!(), fixture.Aircraft, fixture.Context);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(expected, result.Message);
     }
 
     [Fact]

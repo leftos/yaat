@@ -246,7 +246,9 @@ internal static class PatternCommandHandler
             )
             {
                 CommitEntryRunway(aircraft, entryPhases, runway, runwayNamed, endsClosedTraffic);
-                return CommandDispatcher.Ok($"Continuing final{CommandDispatcher.RunwayLabel(aircraft)}");
+                return CommandDispatcher.Ok(
+                    $"Make straight in{RunwayClause(aircraft.Phases?.AssignedRunway, request.RunwayId is not null)} (continuing final)"
+                );
             }
         }
 
@@ -963,11 +965,11 @@ internal static class PatternCommandHandler
 
         string verb =
             request.EntryLeg == PatternEntryLeg.Final
-                ? "Make straight-in"
+                ? "Make straight in"
                 : $"Enter {(direction == PatternDirection.Left ? "left" : "right")} {request.EntryLeg.ToString().ToLowerInvariant()}";
-        string distStr = request.FinalDistanceNm is not null ? $", {request.FinalDistanceNm:G}nm final" : "";
+        string distStr = request.FinalDistanceNm is not null ? $" ({request.FinalDistanceNm:G}nm final)" : "";
         string sideStr = isOnWrongSide ? " (crossing midfield)" : "";
-        return CommandDispatcher.Ok($"{verb}{CommandDispatcher.RunwayLabel(aircraft)}{distStr}{sideStr}");
+        return CommandDispatcher.Ok($"{verb}{RunwayClause(aircraft.Phases?.AssignedRunway, request.RunwayId is not null)}{distStr}{sideStr}");
     }
 
     /// <summary>
@@ -1097,7 +1099,7 @@ internal static class PatternCommandHandler
             PreClearedHoldShortNodeIds = stored.PreClearedHoldShortNodeIds,
         };
         return CommandDispatcher.Ok(
-            $"Make {DirectionWord(direction)} traffic{CommandDispatcher.RunwayLabel(patternRunway ?? phases.AssignedRunway)}"
+            $"Make {DirectionWord(direction)} traffic{RunwayClause(patternRunway ?? phases.AssignedRunway, namedRunway is not null)}"
         );
     }
 
@@ -1149,7 +1151,9 @@ internal static class PatternCommandHandler
                 ActiveRunways = activeRunways,
             }
         );
-        return CommandDispatcher.Ok($"Make {DirectionWord(direction)} traffic{CommandDispatcher.RunwayLabel(aircraft)}");
+        return CommandDispatcher.Ok(
+            $"Make {DirectionWord(direction)} traffic{RunwayClause(aircraft.Phases?.AssignedRunway, namedRunway is not null)}"
+        );
     }
 
     /// <summary>Hands the re-stated departure to the line-up-and-wait and takeoff phases from the current one to the takeoff.</summary>
@@ -1396,7 +1400,7 @@ internal static class PatternCommandHandler
             }
 
             string dirStrGoAround = DirectionWord(newDirection);
-            return CommandDispatcher.Ok($"Make {dirStrGoAround} traffic{CommandDispatcher.RunwayLabel(aircraft)}");
+            return CommandDispatcher.Ok($"Make {dirStrGoAround} traffic{RunwayClause(aircraft.Phases?.AssignedRunway, runwayId is not null)}");
         }
 
         // When the aircraft has an Active standard pattern leg, rebuild the
@@ -1460,9 +1464,8 @@ internal static class PatternCommandHandler
             }
 
             string dirStrRebuild = DirectionWord(newDirection);
-            return CommandDispatcher.Ok(
-                $"Make {dirStrRebuild} traffic{CommandDispatcher.RunwayLabel(aircraft)}{MidfieldCrossingLabel(rebuiltChain)}"
-            );
+            string rebuildRunway = RunwayClause(aircraft.Phases?.AssignedRunway, runwayId is not null);
+            return CommandDispatcher.Ok($"Make {dirStrRebuild} traffic{rebuildRunway}{MidfieldCrossingLabel(rebuiltChain)}");
         }
 
         // Update waypoints on existing pattern phases. A queued field crossing then holds the refreshed pattern altitude,
@@ -1479,7 +1482,7 @@ internal static class PatternCommandHandler
         if (!hasPatternPhases && aircraft.IsOnGround)
         {
             string dirStrGround = DirectionWord(newDirection);
-            return CommandDispatcher.Ok($"Make {dirStrGround} traffic{CommandDispatcher.RunwayLabel(aircraft)}");
+            return CommandDispatcher.Ok($"Make {dirStrGround} traffic{RunwayClause(aircraft.Phases?.AssignedRunway, runwayId is not null)}");
         }
 
         // If no pattern phases exist yet (a departure told to stay in closed traffic), append a full
@@ -1546,7 +1549,22 @@ internal static class PatternCommandHandler
         }
 
         string dirStr = DirectionWord(newDirection);
-        return CommandDispatcher.Ok($"Make {dirStr} traffic{CommandDispatcher.RunwayLabel(aircraft)}{MidfieldCrossingLabel(aircraft.Phases.Phases)}");
+        string runwayClause = RunwayClause(aircraft.Phases.AssignedRunway, runwayId is not null);
+        return CommandDispatcher.Ok($"Make {dirStr} traffic{runwayClause}{MidfieldCrossingLabel(aircraft.Phases.Phases)}");
+    }
+
+    /// <summary>
+    /// The runway clause of a pattern RSP: inline (", Runway 28R") when the pilot's readback names it, which it does when the
+    /// controller typed it; otherwise the assigned runway as an RPO-only parenthetical (" (Runway 28R)"); empty with none.
+    /// </summary>
+    private static string RunwayClause(RunwayInfo? runway, bool readbackNamesRunway)
+    {
+        if (readbackNamesRunway || (runway is null))
+        {
+            return CommandDispatcher.RunwayLabel(runway);
+        }
+
+        return $" (Runway {RunwayIdentifier.ToDisplayDesignator(runway.Designator)})";
     }
 
     /// <summary>
@@ -3358,7 +3376,7 @@ internal static class PatternCommandHandler
             )
             {
                 aircraft.Phases.Phases.RemoveAt(nextIdx);
-                return CommandDispatcher.Ok("Cancel planned 270");
+                return CommandDispatcher.Ok("Cancel the 270");
             }
         }
 
@@ -3925,8 +3943,8 @@ internal static class PatternCommandHandler
         clearance switch
         {
             ClearanceType.ClearedToLand => "Cleared to land",
-            ClearanceType.ClearedTouchAndGo => "Cleared touch-and-go",
-            ClearanceType.ClearedStopAndGo => "Cleared stop-and-go",
+            ClearanceType.ClearedTouchAndGo => "Cleared touch and go",
+            ClearanceType.ClearedStopAndGo => "Cleared stop and go",
             ClearanceType.ClearedLowApproach => "Cleared low approach",
             ClearanceType.ClearedForOption => "Cleared for the option",
             _ => "Cleared",
@@ -3973,11 +3991,11 @@ internal static class PatternCommandHandler
 
         string dirStr = orbitDirection switch
         {
-            TurnDirection.Left => "left 360s",
-            TurnDirection.Right => "right 360s",
-            _ => "hover",
+            TurnDirection.Left => ", left turns",
+            TurnDirection.Right => ", right turns",
+            _ => " (hover)",
         };
-        return CommandDispatcher.Ok($"Hold present position, {dirStr}");
+        return CommandDispatcher.Ok($"Hold present position{dirStr}");
     }
 
     internal static CommandResult TryHoldAtFix(AircraftState aircraft, string fixName, double lat, double lon, TurnDirection? orbitDirection)
@@ -4016,11 +4034,11 @@ internal static class PatternCommandHandler
 
         string dirStr = orbitDirection switch
         {
-            TurnDirection.Left => "left 360s",
-            TurnDirection.Right => "right 360s",
-            _ => "hover",
+            TurnDirection.Left => ", left turns",
+            TurnDirection.Right => ", right turns",
+            _ => " (hover)",
         };
-        return CommandDispatcher.Ok($"Hold at {PhraseologyVerbalizer.FixDisplayTextUpper(fixName)}, {dirStr}");
+        return CommandDispatcher.Ok($"Hold at {PhraseologyVerbalizer.FixDisplayTextUpper(fixName)}{dirStr}");
     }
 
     /// <summary>
@@ -4770,7 +4788,7 @@ internal static class PatternCommandHandler
             phases.ClearedRunwayId = newRunway.Designator;
         }
         finalApproach.RetargetRunway(newRunway, groundLayout, GlideSlopeGeometry.AngleForCategory(category));
-        return CommandDispatcher.Ok($"Sidestep, runway {RunwayIdentifier.ToDisplayDesignator(newRunway.Designator)}");
+        return CommandDispatcher.Ok($"Make straight in{CommandDispatcher.RunwayLabel(newRunway)} (sidestep)");
     }
 
     /// <summary>
@@ -4980,7 +4998,7 @@ internal static class PatternCommandHandler
         }
         if (ga.TargetAltitude is not null)
         {
-            gaMsg += $", climb to {ga.TargetAltitude:N0}";
+            gaMsg += $", climb and maintain {ga.TargetAltitude:N0}";
         }
         return CommandDispatcher.Ok(gaMsg);
     }
@@ -5526,10 +5544,10 @@ internal static class PatternCommandHandler
 
         RunwaySafetyAdvisor.WarnIfRunwayOccupied(aircraft, runwayB, ctx);
 
-        // 7110.65 §3-10-5 subpara 3: restate the runway number to emphasize the changed runway —
-        // "CHANGE TO RUNWAY (n), RUNWAY (n) CLEARED TO LAND".
+        // The controller's 7110.65 §3-10-5 form restates the runway ("CHANGE TO RUNWAY (n), RUNWAY (n) CLEARED TO LAND");
+        // the response mirrors the pilot's readback, "change to runway (n), cleared to land" (PilotResponder).
         string bDisplay = RunwayIdentifier.ToDisplayDesignator(runwayB.Designator);
-        return CommandDispatcher.Ok($"Change to runway {bDisplay}, runway {bDisplay}, cleared to land");
+        return CommandDispatcher.Ok($"Change to runway {bDisplay}, cleared to land");
     }
 
     /// <summary>
@@ -5799,7 +5817,7 @@ internal static class PatternCommandHandler
 
         if (aircraft.Phases is null || aircraft.Phases.LandingClearance is null)
         {
-            return cancelledPrearm ? CommandDispatcher.Ok("Landing clearance cancelled") : new CommandResult(false, "No landing clearance to cancel");
+            return cancelledPrearm ? CommandDispatcher.Ok("Cancel landing clearance") : new CommandResult(false, "No landing clearance to cancel");
         }
 
         aircraft.Phases.LandingClearance = null;
@@ -5810,7 +5828,7 @@ internal static class PatternCommandHandler
         // is cancelled with it — the amended-clearance case of AIM 4-3-11.b.5. Otherwise the aircraft would
         // still brake to a point it no longer holds a clearance for.
         aircraft.Phases.LahsoHoldShort = null;
-        return CommandDispatcher.Ok($"Landing clearance cancelled{CommandDispatcher.RunwayLabel(aircraft)}");
+        return CommandDispatcher.Ok($"Cancel landing clearance{RunwayClause(aircraft.Phases.AssignedRunway, readbackNamesRunway: false)}");
     }
 
     /// <summary>

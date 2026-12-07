@@ -122,7 +122,14 @@ To see what a command reads back, run `BuildReadback` on it: several readbacks a
 | `NORM`, `DSR`, `IDENT`, `SMAX` | "Normal rate", "No speed restrictions", "Squawk ident", "Maximum forward speed" | the same words |
 | `DCT`, `DCTF`, a direct on a cleared approach | "Proceed direct to SUNOL (then filed route)" | "proceed direct to SUNOL" |
 | `ADCT`, `ADCTF` | "Proceed direct to SUNOL (then filed route; route SUNOL MOD)" when the route ran out | exempt in the agreement table |
-| `GA` | "go around" with what the controller added, in order | "go around", "go around make left traffic", "go around fly heading 270", "go around fly runway heading", then ", climb and maintain 3000" |
+| `GA` | "go around" with what the controller added, in order: "Go around, make left traffic, fly heading 270, climb and maintain 3,000" | Terminal "go around, make left traffic, fly heading 270, climb and maintain 3000" (every addition after a comma); spoken "go around make left traffic, fly heading two seven zero, climb and maintain three thousand" (the first addition follows "go around" directly, later ones a comma); a bare `GA` is "go around" |
+| `L360` / `R360` / `L270` / `R270` / `NO270` | "Make left 360", "Make right 270", "Cancel the 270" | Terminal in digits: "make left 360", "make right 270", "cancel the 270"; spoken keeps words ("make left three sixty", "cancel the two seventy"); `PhraseologyVerbalizer.RenderDirectClause`, not the rule table |
+| `ELD`/`ERD`/`ELB`/`ERB`/`ELC`/`ERC` | untyped runway "Enter left downwind (Runway 28L)" (the assigned runway is an RPO-only parenthetical), typed "Enter left downwind, Runway 28L"; crosswind entries read the same; a straight-in is "Make straight in" and an extra "(2nm final)" is a parenthetical | "enter left downwind runway 28L" (the runway only when typed), "enter left crosswind runway 28L" |
+| `MLT`/`MRT` | untyped "Make left traffic (Runway 28R)" | "make left traffic" (runway only when typed) |
+| `TG`/`SG`/`COPT` | "Cleared touch and go …", "Cleared stop and go …" (no hyphens) | "cleared touch and go runway 28R", as the option rows below |
+| `CLC` | "Cancel landing clearance (Runway 28L)" | "cancel landing clearance" |
+| `HPPL`/`HPPR`, `HFIX`, `HPP` | "Hold present position, left turns", "Hold at SUNOL, right turns", "Hold present position (hover)" | "hold present position left turns", "hold at SUNOL right turns" |
+| `CLAND` after `LA` on another runway | "Change to runway 33, cleared to land" | the same |
 
 ## AIM-grounded rules
 

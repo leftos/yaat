@@ -47,6 +47,8 @@ Not different: TurnLeft/TurnRight (FCH:78,89 vs Rules:58,71, "(was ...)" is a pa
 
 ### Brief 2: Commands/PatternCommandHandler.cs (RSP) with PilotResponder tower/pattern arms
 
+Done (YAAT-3525). The RSP now follows the readback, with the assigned runway, the "(Nms final)" figure and the midfield-crossing note as parentheticals; the readback keeps its wording, with the 360/270 forms in digits on the Terminal.
+
 | # | Command | RSP | Readback | Difference | Kind | Doc says |
 |---|---|---|---|---|---|---|
 | 2.1 | GoAround | "Go around, make left traffic, fly heading 270, climb to 3,000" (PatternCommandHandler.cs:4888-4909; CommandDescriber.cs:2245-2262 the same) | Rules:494-497 picked by PickPreferredRule; ExtractArgs has no GoAroundCommand arm (PhraseologyVerbalizer.cs:706-779) so {hdg} is never satisfied and the first zero-capture row wins: "go around make left traffic" (Rules:495), for every GA | VERIFY: by static reading every controller GA reads back as left traffic, whatever was issued; heading, runway heading and altitude never read back | CONTENT | doc silent (doc ~line 134 covers only the pilot-initiated "going around"). Test PilotResponderTests.cs:312 checks flavour only, not text |

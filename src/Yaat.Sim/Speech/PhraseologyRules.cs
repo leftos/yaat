@@ -793,6 +793,10 @@ public static class PhraseologyRules
             new(["runway", "{rwy}", "enter", "right", "base"], "ERB {rwy}", EnterRightBase),
             new(["enter", "left", "base"], "ELB", EnterLeftBase),
             new(["enter", "right", "base"], "ERB", EnterRightBase),
+            new(["enter", "left", "crosswind", "runway", "{rwy}"], "ELC {rwy}", EnterLeftCrosswind),
+            new(["enter", "right", "crosswind", "runway", "{rwy}"], "ERC {rwy}", EnterRightCrosswind),
+            new(["runway", "{rwy}", "enter", "left", "crosswind"], "ELC {rwy}", EnterLeftCrosswind),
+            new(["runway", "{rwy}", "enter", "right", "crosswind"], "ERC {rwy}", EnterRightCrosswind),
             new(["enter", "left", "crosswind"], "ELC", EnterLeftCrosswind),
             new(["enter", "right", "crosswind"], "ERC", EnterRightCrosswind),
             // Enter final / make straight-in (7110.65 §3-10-1.a "MAKE STRAIGHT-IN"; the runway per
@@ -839,8 +843,9 @@ public static class PhraseologyRules
             new(["make", "left", "two", "seventy"], "L270", MakeLeft270),
             new(["make", "right", "two", "seventy"], "R270", MakeRight270),
             new(["cancel", "the?", "two", "seventy"], "NO270", Cancel270),
-            // Digit twins of the spoken 360/270 forms above: number normalization turns "three sixty"
-            // into 360 before matching, so the spoken literals only serve the pilot verbalizer.
+            // Digit twins of the spoken 360/270 forms above: number normalization turns "three sixty" into 360 before
+            // matching, so the word rows above only feed the STT vocabulary (WhisperBiasingPrompt, NatoNearMissResolver,
+            // LocalLlmCommandMapper). The pilot's 360/270 readback is rendered by PhraseologyVerbalizer.RenderDirectClause.
             new(["make", "a?", "left", "360"], "L360", MakeLeft360, SttOnly: true),
             new(["make", "a?", "right", "360"], "R360", MakeRight360, SttOnly: true),
             new(["left", "360"], "L360", MakeLeft360, SttOnly: true),

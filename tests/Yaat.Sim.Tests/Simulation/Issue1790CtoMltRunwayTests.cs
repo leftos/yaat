@@ -128,7 +128,7 @@ public class Issue1790CtoMltRunwayTests(ITestOutputHelper output)
         CommandResult mrt = engine.SendCommand(Callsign, "MRT");
         output.WriteLine($"MRT after CTO MLT 28L -> {mrt.Success}: {mrt.Message}");
         Assert.True(mrt.Success, mrt.Message);
-        Assert.Equal("Make right traffic, Runway 28L", mrt.Message);
+        Assert.Equal("Make right traffic (Runway 28L)", mrt.Message);
 
         AssertDepartsThenFliesCircuit(engine, aircraft, "28L", PatternDirection.Right);
     }
@@ -151,7 +151,7 @@ public class Issue1790CtoMltRunwayTests(ITestOutputHelper output)
         CommandResult mrt = engine.SendCommand(Callsign, "MRT");
         output.WriteLine($"MRT after stored CTO MLT 28L -> {mrt.Success}: {mrt.Message}");
         Assert.True(mrt.Success, mrt.Message);
-        Assert.Equal("Make right traffic, Runway 28L", mrt.Message);
+        Assert.Equal("Make right traffic (Runway 28L)", mrt.Message);
 
         AssertDepartsThenFliesCircuit(engine, aircraft, "28L", PatternDirection.Right);
     }
@@ -326,7 +326,7 @@ public class Issue1790CtoMltRunwayTests(ITestOutputHelper output)
         CommandResult mlt = engine.SendCommand(Callsign, "MLT");
         output.WriteLine($"MLT after CTO -> {mlt.Success}: {mlt.Message}");
         Assert.True(mlt.Success, mlt.Message);
-        Assert.Equal("Make left traffic, Runway 28R", mlt.Message);
+        Assert.Equal("Make left traffic (Runway 28R)", mlt.Message);
 
         AssertDepartsThenFliesCircuit(engine, aircraft, "28R", PatternDirection.Left);
         Assert.Null(aircraft.Pattern.AltitudeOverrideFt);
@@ -496,7 +496,7 @@ public class Issue1790CtoMltRunwayTests(ITestOutputHelper output)
         output.WriteLine($"CTO, MLT, MRT -> {result.Success}: {result.Message}");
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal("Cleared for takeoff runway 28R, Make left traffic, Runway 28R, Make right traffic, Runway 28R", result.Message);
+        Assert.Equal("Cleared for takeoff runway 28R, Make left traffic (Runway 28R), Make right traffic (Runway 28R)", result.Message);
         AssertDepartsThenFliesCircuit(engine, aircraft, "28R", PatternDirection.Right);
     }
 

@@ -1625,7 +1625,7 @@ public class PatternCommandHandlerTests
         CommandResult result = PatternCommandHandler.TryCancel270(ac);
 
         Assert.True(result.Success);
-        Assert.Contains("Cancel planned 270", result.Message!);
+        Assert.Equal("Cancel the 270", result.Message);
         // MakeTurnPhase should be removed; next phase after downwind is BasePhase
         var remaining = ac.Phases.Phases.Skip(ac.Phases.CurrentIndex + 1).ToList();
         Assert.IsType<BasePhase>(remaining[0]);

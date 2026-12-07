@@ -146,9 +146,9 @@ public class IssueN929awHoverHoldTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(TurnDirection.Left, "left 360s")]
-    [InlineData(TurnDirection.Right, "right 360s")]
-    public void Hfix_OrbitResponse_Uses360sNotOrbits(TurnDirection direction, string expected)
+    [InlineData(TurnDirection.Left, "left turns")]
+    [InlineData(TurnDirection.Right, "right turns")]
+    public void Hfix_OrbitResponse_SaysTurnsNotOrbits(TurnDirection direction, string expected)
     {
         AircraftState ac = MakeAirborneVfr("N929AW", "BE33");
 
@@ -156,7 +156,7 @@ public class IssueN929awHoverHoldTests(ITestOutputHelper output)
 
         output.WriteLine($"HFIX/{direction}: Success={result.Success} Message={result.Message}");
         Assert.True(result.Success, result.Message);
-        Assert.Contains(expected, result.Message!);
+        Assert.Equal($"Hold at LAKE CHABOT (VPCBT), {expected}", result.Message);
         Assert.DoesNotContain("orbits", result.Message!);
     }
 }

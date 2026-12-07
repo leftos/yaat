@@ -650,7 +650,10 @@ public static class PhraseologyVerbalizer
     public static string RenderSpokenVariant(string template, IReadOnlyDictionary<string, string> captures) =>
         RenderVariantTemplate(template, captures);
 
-    /// <summary>The spoken render of <paramref name="set"/>'s pattern, whose tokens may carry punctuation, over a builder's <paramref name="captures"/>.</summary>
+    /// <summary>
+    /// The spoken render of <paramref name="set"/>'s pattern, whose tokens may carry punctuation, over a builder's
+    /// <paramref name="captures"/>.
+    /// </summary>
     internal static string RenderSetPattern(BuilderVariantSet set, IReadOnlyDictionary<string, string> captures) =>
         RenderVariantTemplate(string.Join(' ', set.Pattern), captures);
 
@@ -692,7 +695,8 @@ public static class PhraseologyVerbalizer
     /// carries its restriction. A cardinal heading is read back as the direction the controller named ("proceeding eastbound"),
     /// not as the numeric heading it maps to (the rule path would lose the instruction). A speed floor or ceiling keeps its
     /// "or greater" / "do not exceed" (7110.65 5-7-2): the "maintain {spd} knots" rule would read back a different clearance.
-    /// A go-around reads back what the controller added to it (<see cref="RenderGoAround"/>).
+    /// A go-around reads back what the controller added to it (<see cref="RenderGoAround"/>). A 360 or 270 reads back in digits on
+    /// the Terminal ("make left 360", as the RSP says it) and in words when spoken ("make left three sixty") (YAAT-3525).
     /// </summary>
     private static string? RenderDirectClause(ParsedCommand cmd, CaptureFormatter fmt) =>
         cmd switch
@@ -703,22 +707,28 @@ public static class PhraseologyVerbalizer
             SpeedCommand { Modifier: SpeedModifier.Floor } s => $"maintain {fmt.Speed(s.Speed)} knots or greater",
             SpeedCommand { Modifier: SpeedModifier.Ceiling } s => $"do not exceed {fmt.Speed(s.Speed)} knots",
             GoAroundCommand ga => RenderGoAround(ga, fmt),
+            MakeLeft360Command => fmt.Form(new PilotSpeechText("make left 360", "make left three sixty")),
+            MakeRight360Command => fmt.Form(new PilotSpeechText("make right 360", "make right three sixty")),
+            MakeLeft270Command => fmt.Form(new PilotSpeechText("make left 270", "make left two seventy")),
+            MakeRight270Command => fmt.Form(new PilotSpeechText("make right 270", "make right two seventy")),
+            Cancel270Command => fmt.Form(new PilotSpeechText("cancel the 270", "cancel the two seventy")),
             _ => null,
         };
 
     /// <summary>
     /// A controller go-around's readback: "go around", then what the controller added, in the order the RSP states it: the
     /// traffic side ("make left traffic"), the heading ("fly heading 270" or "fly runway heading") and the altitude ("climb and
-    /// maintain 3000"). The first addition follows "go around" directly, as the rule templates speak it; later ones follow a comma.
+    /// maintain 3000"). On the Terminal every addition follows a comma, as the RSP prints it; spoken, the first follows "go around"
+    /// directly, as the rule templates speak it, and later ones follow a comma.
     /// A bare GA is just "go around": the rule path picked the first declared zero-capture rule and read back "make left traffic".
     /// </summary>
     private static string RenderGoAround(GoAroundCommand ga, CaptureFormatter fmt)
     {
         string text = "go around";
-        string separator = " ";
+        string separator = fmt.Form(new PilotSpeechText(", ", " "));
         if (ga.TrafficPattern is { } side)
         {
-            text += $" make {(side == PatternDirection.Left ? "left" : "right")} traffic";
+            text += $"{separator}make {(side == PatternDirection.Left ? "left" : "right")} traffic";
             separator = ", ";
         }
 

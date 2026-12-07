@@ -35,24 +35,24 @@ public class GoAroundReadbackTests
 
     [Fact]
     public void GoAroundMakeLeftTraffic_ReadsBackLeftTraffic() =>
-        Assert.Contains("go around make left traffic", Terminal(new GoAroundCommand(null, null, PatternDirection.Left, false)));
+        Assert.Equal("go around, make left traffic", Terminal(new GoAroundCommand(null, null, PatternDirection.Left, false)));
 
     [Fact]
     public void GoAroundMakeRightTraffic_ReadsBackRightTraffic() =>
-        Assert.Contains("go around make right traffic", Terminal(new GoAroundCommand(null, null, PatternDirection.Right, false)));
+        Assert.Equal("go around, make right traffic", Terminal(new GoAroundCommand(null, null, PatternDirection.Right, false)));
 
     [Fact]
     public void GoAroundRunwayHeading_ReadsBackRunwayHeading() =>
-        Assert.Equal("go around fly runway heading", Terminal(new GoAroundCommand(null, null, null, true)));
+        Assert.Equal("go around, fly runway heading", Terminal(new GoAroundCommand(null, null, null, true)));
 
     [Fact]
     public void GoAroundAltitude_ReadsBackClimbAndMaintain() =>
-        Assert.Equal("go around climb and maintain 3000", Terminal(new GoAroundCommand(null, 3000, null, false)));
+        Assert.Equal("go around, climb and maintain 3000", Terminal(new GoAroundCommand(null, 3000, null, false)));
 
     [Fact]
     public void GoAroundLeftTrafficHeadingAltitude_ReadsBackEachAfterAComma() =>
         Assert.Equal(
-            "go around make left traffic, fly heading 270, climb and maintain 3000",
+            "go around, make left traffic, fly heading 270, climb and maintain 3000",
             Terminal(new GoAroundCommand(new MagneticHeading(270), 3000, PatternDirection.Left, false))
         );
 
@@ -61,7 +61,7 @@ public class GoAroundReadbackTests
     {
         string terminal = Terminal(new GoAroundCommand(new MagneticHeading(270), null, null, false));
 
-        Assert.Contains("go around fly heading 270", terminal);
+        Assert.Equal("go around, fly heading 270", terminal);
         Assert.DoesNotContain("traffic", terminal);
     }
 }
