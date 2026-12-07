@@ -330,7 +330,7 @@ public class LahsoTests
         AircraftState ac = MakeAircraft(runway);
         ClearLahsoOn(ac, layout);
 
-        CommandResult result = PatternCommandHandler.TrySetupTouchAndGo(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared));
+        CommandResult result = PatternCommandHandler.TrySetupTouchAndGo(ac, null, OptionPatternModifier.None, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success, result.Message);
         Assert.Null(ac.Phases!.LahsoHoldShort);

@@ -153,6 +153,7 @@ public class PatternEntryPreservesLandingClearanceTests : IDisposable
 
         CommandResult tg = PatternCommandHandler.TrySetupTouchAndGo(
             ac,
+            null,
             new OptionPatternModifier(PatternDirection.Right, null, null),
             TestDispatch.Context(Random.Shared)
         );

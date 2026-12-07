@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- TG with a runway other than the one the aircraft is established for is refused, as CLAND is, instead of touching down on its assigned runway.
 - The speed menu of an aircraft with no flight plan lists its own type's speeds instead of 150-350 knots.
 - STARS MF Y follows the slew: with a track slewed the word is its scratchpad text; with none it names an aircraft, else NO TRK.
 - GIVEWAY to traffic that is just starting to taxi holds until it has passed; a pilot held behind stopped traffic asks for instructions after 30 seconds.

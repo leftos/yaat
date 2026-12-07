@@ -508,12 +508,17 @@ public record CircleAirportCommand : ParsedCommand;
 // Option approach / special ops commands.
 //
 // Each carries the same pattern modifier CTO does: MLT/MRT with an optional pattern runway and pattern
-// altitude. The clearance is flown on the runway the aircraft is already on; the modifier says which
-// pattern it climbs out into, so `COPT MLT 28L` on the 28R final means "the option on 28R, then left
-// traffic for 28L". PatternRunwayId is null unless the modifier named one; a null TrafficPattern means
+// altitude. The clearance is flown on the runway the aircraft is already established on; only TG names that
+// runway (RunwayId), and a different one is refused, since a new runway needs its own clearance (the RPO
+// changes runway with MLT/MRT first). SG, LA and COPT carry no landing runway. The modifier says which
+// pattern the aircraft climbs out into, so `COPT MLT 28L` on the 28R final means "the option on 28R, then
+// left traffic for 28L". PatternRunwayId is null unless the modifier named one; a null TrafficPattern means
 // no modifier was given at all.
 
-/// <summary><c>TG [landingRwy] [MLT|MRT [patternRwy] [alt]]</c>.</summary>
+/// <summary>
+/// <c>TG [landingRwy] [MLT|MRT [patternRwy] [alt]]</c>. <see cref="RunwayId"/> must name the runway the
+/// aircraft is established on; a different one is refused.
+/// </summary>
 public record TouchAndGoCommand(string? RunwayId, PatternDirection? TrafficPattern, string? PatternRunwayId, int? PatternAltitude) : ParsedCommand
 {
     /// <summary>

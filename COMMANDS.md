@@ -527,7 +527,7 @@ The restriction covers only codes YAAT chooses on its own. `SQ {code}` still mak
 | Land and hold short | `LAHSO` | — | — |
 | Cancel landing | `CLC` | `CTLC` | — |
 | Go around | `GA` | — | — |
-| Touch and go | `TG [rwy] [MLT/MRT [rwy] [alt]]` | — | The pattern modifier may name the runway (and altitude) for the circuit flown after the option: `TG MLT 28L`. |
+| Touch and go | `TG [rwy] [MLT/MRT [rwy] [alt]]` | — | The pattern modifier may name the runway (and altitude) for the circuit flown after the option: `TG MLT 28L`. A leading runway must be the one the aircraft is established for; another is refused. |
 | Stop and go | `SG [MLT/MRT [rwy] [alt]]` | — | Same modifier as `TG`. |
 | Begin takeoff (stop-and-go) | `GO` | — | — |
 | Low approach | `LA [alt] [MLT/MRT [rwy] [alt]]` | — | Same modifier as `TG`. `LA {alt}` is a restricted low approach (7110.65 3-10-10): the aircraft never goes below `{alt}` (feet MSL, at least 500 ft above the airport or refused) — it climbs to it from below, or descends the glidepath to it from above and levels, crosses the threshold level, holds 10 s, then climbs out, with no too-high go-around at the missed approach point; the trailing `MLT`/`MRT` tail keeps its own pattern altitude. A three-digit altitude without a leading zero is feet as typed (`LA 600` = 600 ft, unlike `CM 150` = 15,000 ft); `LA 6` and `LA 006` are 600, `LA 15` is 1500. Unrestricted, the aircraft levels off before the threshold (100 ft AGL piston and turboprop, 150 jet, 50 helicopter), crosses it level, holds 10 s, then climbs straight ahead to 1500 ft AGL. While the low approach is current, or the aircraft is on final at or below that height, `CLAND`/`TG`/`SG`/`COPT`/`LAHSO` on the same runway is refused ("Unable, too high to land, continuing low approach, Runway 28R") once it is at or past the aim point 1000 ft down the runway or above a 4° path to it; on any pattern leg, or above that height, they are accepted. `CLANDF` is not refused for height (only once past the runway's far end). |
@@ -1585,7 +1585,7 @@ A downwind follower accepted behind an entrant that passes the entrant's join po
 |---------|--------|
 | `TG` | Touch-and-go (establishes pattern mode if not already) |
 | `TG MLT` / `TG MRT` | Touch-and-go, make left/right traffic on the go |
-| `TG 28R` | Touch-and-go, runway 28R |
+| `TG 28R` | Touch-and-go, runway 28R. Only the runway the aircraft is established for (or the queued pattern entry's, before it has a phase list) is accepted; another is refused with "Cannot clear for runway 30 — {callsign} is established for runway 28L", as `CLAND` is, and nothing changes |
 | `TG 28R MLT` | Touch-and-go, runway 28R, make left traffic |
 | `SG` | Stop-and-go (full stop then re-takeoff, establishes pattern mode) |
 | `SG MLT` / `SG MRT` | Stop-and-go, make left/right traffic |

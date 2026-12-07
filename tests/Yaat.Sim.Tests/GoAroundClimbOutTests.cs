@@ -310,7 +310,12 @@ public class GoAroundClimbOutTests
         aircraft.Phases.Add(new LandingPhase());
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, groundLayout: null));
 
-        CommandResult result = PatternCommandHandler.TrySetupTouchAndGo(aircraft, OptionPatternModifier.None, TestDispatch.Context(Random.Shared));
+        CommandResult result = PatternCommandHandler.TrySetupTouchAndGo(
+            aircraft,
+            null,
+            OptionPatternModifier.None,
+            TestDispatch.Context(Random.Shared)
+        );
 
         Assert.True(result.Success, result.Message);
         Assert.Equal(PatternDirection.Right, aircraft.Phases.TrafficDirection);
@@ -332,7 +337,12 @@ public class GoAroundClimbOutTests
         aircraft.Phases.Add(new LandingPhase());
         aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, groundLayout: null));
 
-        CommandResult result = PatternCommandHandler.TrySetupTouchAndGo(aircraft, OptionPatternModifier.None, TestDispatch.Context(Random.Shared));
+        CommandResult result = PatternCommandHandler.TrySetupTouchAndGo(
+            aircraft,
+            null,
+            OptionPatternModifier.None,
+            TestDispatch.Context(Random.Shared)
+        );
 
         Assert.True(result.Success, result.Message);
         Assert.Equal(PatternDirection.Left, aircraft.Phases.TrafficDirection);

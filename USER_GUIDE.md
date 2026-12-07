@@ -857,7 +857,7 @@ Chain the delete onto the crossing instead — `CROSS 19R; DEL` — and the airc
 
 **Pattern changes on the go.** `OTG` ("on the go") is a condition prefix like `ONHS`: `OTG MLT 28L` against an aircraft on final for 28R lets it fly the option it was cleared for and then, once it is climbing out again after the touch-and-go (or after a go-around), makes left traffic for 28L.
 
-Any command can follow `OTG`. The option clearances take the same modifier directly — `COPT MLT 28L`, `TG MLT 28L 15`, `SG MRT 28R`, `LA MLT 28L` — flying the clearance on the current runway and then the named runway's pattern. `LA` also takes a leading altitude (`LA 600 MLT 28L`) for a restricted low approach; see the `LA` row in the command reference.
+Any command can follow `OTG`. The option clearances take the same modifier directly — `COPT MLT 28L`, `TG MLT 28L 15`, `SG MRT 28R`, `LA MLT 28L` — flying the clearance on the current runway and then the named runway's pattern. A runway given before the modifier (`TG 28L`) must be the one the aircraft is established for; another is refused, as `CLAND 30` is, so change the runway with `MLT`/`MRT 30` first. `LA` also takes a leading altitude (`LA 600 MLT 28L`) for a restricted low approach; see the `LA` row in the command reference.
 
 `MLT`/`MRT` to a departure on the ground before its takeoff clearance is refused; give `CTO MLT 28L`. `CTO, MLT 28L` is flown as that.
 

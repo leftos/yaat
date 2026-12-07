@@ -1811,8 +1811,10 @@ public static class CommandParser
     }
 
     /// <summary>
-    /// Parses <c>TG [landingRwy] [MLT|MRT [patternRwy] [alt]]</c>. The leading runway is the one the
-    /// touch-and-go is flown on; the modifier names the pattern the aircraft climbs out into.
+    /// Parses <c>TG [landingRwy] [MLT|MRT [patternRwy] [alt]]</c>. The leading runway must name the runway
+    /// the aircraft is already established on — a different one is refused, since a new runway needs its own
+    /// clearance (the RPO changes runway with MLT/MRT first). The modifier names the pattern the aircraft
+    /// climbs out into.
     /// </summary>
     private static PR ParseTouchAndGo(string? arg)
     {
@@ -1836,7 +1838,8 @@ public static class CommandParser
 
     /// <summary>
     /// Parses <c>SG|LA|COPT [MLT|MRT [patternRwy] [alt]]</c>. Unlike <c>TG</c> these carry no landing
-    /// runway of their own — they clear the approach the aircraft is already flying.
+    /// runway of their own — a leading runway token is not accepted; they clear the approach the aircraft
+    /// is already flying.
     /// </summary>
     private static PR ParseOptionWithDirection(string? arg, string verb, Func<PatternDirection?, string?, int?, string?, ParsedCommand> factory)
     {

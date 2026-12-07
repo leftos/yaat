@@ -2516,6 +2516,7 @@ public static class CommandDispatcher
             case TouchAndGoCommand tg:
                 return PatternCommandHandler.TrySetupTouchAndGo(
                     aircraft,
+                    tg.RunwayId,
                     new OptionPatternModifier(tg.TrafficPattern, tg.PatternRunwayId, tg.PatternAltitude),
                     ctx
                 );
@@ -5091,6 +5092,7 @@ public static class CommandDispatcher
             case TouchAndGoCommand tg:
                 return PatternCommandHandler.TrySetupTouchAndGo(
                     aircraft,
+                    tg.RunwayId,
                     new OptionPatternModifier(tg.TrafficPattern, tg.PatternRunwayId, tg.PatternAltitude),
                     ctx
                 );

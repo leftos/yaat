@@ -3812,11 +3812,15 @@ internal static class PatternCommandHandler
             ? MidfieldCrossingSuffix
             : "";
 
-    internal static CommandResult TrySetupTouchAndGo(AircraftState aircraft, OptionPatternModifier modifier, DispatchContext ctx) =>
-        TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedTouchAndGo, null, null), modifier, ctx);
+    internal static CommandResult TrySetupTouchAndGo(
+        AircraftState aircraft,
+        string? landingRunwayId,
+        OptionPatternModifier modifier,
+        DispatchContext ctx
+    ) => TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedTouchAndGo, null, null), landingRunwayId, modifier, ctx);
 
     internal static CommandResult TrySetupStopAndGo(AircraftState aircraft, OptionPatternModifier modifier, DispatchContext ctx) =>
-        TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedStopAndGo, null, null), modifier, ctx);
+        TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedStopAndGo, null, null), null, modifier, ctx);
 
     /// <summary>
     /// <c>LA [alt] [MLT|MRT [rwy] [alt]]</c>: <paramref name="atOrAboveFt"/> is the altitude (feet MSL) a restricted low
@@ -3829,21 +3833,23 @@ internal static class PatternCommandHandler
         DispatchContext ctx,
         int? atOrAboveFt,
         string? atOrAboveText
-    ) => TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedLowApproach, atOrAboveFt, atOrAboveText), modifier, ctx);
+    ) => TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedLowApproach, atOrAboveFt, atOrAboveText), null, modifier, ctx);
 
     internal static CommandResult TrySetupClearedForOption(AircraftState aircraft, OptionPatternModifier modifier, DispatchContext ctx) =>
-        TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedForOption, null, null), modifier, ctx);
+        TrySetupOptionClearance(aircraft, new ArmedClearance(ClearanceType.ClearedForOption, null, null), null, modifier, ctx);
 
     /// <summary>
     /// Issues one of the four option clearances (TG / SG / LA / COPT). They differ only in the terminal
-    /// phase they install and the verb they read back, so the sequence is shared: validate the pattern
-    /// modifier's runway before anything is applied, pre-issue against a queued pattern entry when there
-    /// is no PhaseList yet, replace the approach's ending with this clearance's terminal, then stamp the
-    /// clearance and the modifier.
+    /// phase they install, the verb they read back, and whether they name a landing runway (only TG does,
+    /// in <paramref name="requestedRunwayId"/>). The sequence is shared: validate the pattern modifier's
+    /// runway before anything is applied, refuse a landing runway other than the assigned one, pre-issue
+    /// against a queued pattern entry when there is no PhaseList yet, replace the approach's ending with
+    /// this clearance's terminal, then stamp the clearance and the modifier.
     /// </summary>
     private static CommandResult TrySetupOptionClearance(
         AircraftState aircraft,
         ArmedClearance armed,
+        string? requestedRunwayId,
         OptionPatternModifier modifier,
         DispatchContext ctx
     )
@@ -3857,8 +3863,13 @@ internal static class PatternCommandHandler
         string verb = ClearanceVerb(clearance);
         if (aircraft.Phases is null)
         {
-            return TryArmPendingLandingClearance(aircraft, armed, requestedRunwayId: null, modifier, ctx)
+            return TryArmPendingLandingClearance(aircraft, armed, requestedRunwayId, modifier, ctx)
                 ?? new CommandResult(false, "Aircraft has no active phase sequence");
+        }
+
+        if (OptionRunwayMismatch(aircraft, requestedRunwayId) is { } runwayMismatch)
+        {
+            return runwayMismatch;
         }
 
         if ((aircraft.Phases.AssignedRunway is { } restrictedRunway) && (LowApproachRestrictionTooLow(restrictedRunway, armed) is { } tooLow))
@@ -5058,8 +5069,12 @@ internal static class PatternCommandHandler
         if (aircraft.Phases.AssignedRunway is { } assignedRunway)
         {
             if (
-                (ctl.RunwayId is not null)
-                && !string.Equals(RunwayIdentifier.NormalizeDesignator(ctl.RunwayId), assignedRunway.Designator, StringComparison.OrdinalIgnoreCase)
+                (ctl.RunwayId is { } requestedRunwayId)
+                && !string.Equals(
+                    RunwayIdentifier.NormalizeDesignator(requestedRunwayId),
+                    assignedRunway.Designator,
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
             {
                 // Low approach on runway A, then cleared to land on a different, diverging runway B
@@ -5071,11 +5086,7 @@ internal static class PatternCommandHandler
                     return TryRetargetLowApproachToRunway(ctl, aircraft, assignedRunway, ctx);
                 }
 
-                return new CommandResult(
-                    false,
-                    $"Cannot clear for runway {RunwayIdentifier.ToDisplayDesignator(ctl.RunwayId)} — {aircraft.Callsign} is established "
-                        + $"for runway {RunwayIdentifier.ToDisplayDesignator(assignedRunway.Designator)}"
-                );
+                return EstablishedRunwayMismatchRefusal(aircraft, requestedRunwayId, assignedRunway);
             }
 
             if (IsTooHighToLandFromLowApproach(aircraft, assignedRunway, ctx.GroundLayout))
@@ -5216,6 +5227,38 @@ internal static class PatternCommandHandler
                 + $"the pattern for runway {RunwayIdentifier.ToDisplayDesignator(assignedRunwayId)} — re-issue the entry for runway "
                 + $"{RunwayIdentifier.ToDisplayDesignator(requestedRunwayId)}, or CLC first"
         );
+
+    /// <summary>
+    /// The refusal for a landing or option clearance naming a runway other than the one the aircraft is established
+    /// on. YAAT refuses a clearance naming a runway other than the one the aircraft is established for rather than
+    /// retargeting it; the RPO changes runway with MLT/MRT first. Shared so CLAND and TG cannot drift apart.
+    /// </summary>
+    private static CommandResult EstablishedRunwayMismatchRefusal(AircraftState aircraft, string requestedRunwayId, RunwayInfo assignedRunway) =>
+        new(
+            false,
+            $"Cannot clear for runway {RunwayIdentifier.ToDisplayDesignator(requestedRunwayId)} — {aircraft.Callsign} is established "
+                + $"for runway {RunwayIdentifier.ToDisplayDesignator(assignedRunway.Designator)}"
+        );
+
+    /// <summary>
+    /// The refusal for an option clearance naming a landing runway other than the aircraft's assigned one, or null
+    /// when it names none or the same one. CLAND's low-approach retarget is deliberately not extended here: a
+    /// touch-and-go is flown on the assigned runway, so a mismatch is refused in every phase.
+    /// </summary>
+    private static CommandResult? OptionRunwayMismatch(AircraftState aircraft, string? requestedRunwayId)
+    {
+        if ((requestedRunwayId is null) || (aircraft.Phases?.AssignedRunway is not { } assignedRunway))
+        {
+            return null;
+        }
+
+        if (string.Equals(RunwayIdentifier.NormalizeDesignator(requestedRunwayId), assignedRunway.Designator, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return EstablishedRunwayMismatchRefusal(aircraft, requestedRunwayId, assignedRunway);
+    }
 
     // --- Low approach on runway A, then cleared to land on a diverging runway B (issue #292) ---
     // 7110.65 §3-10-5 subpara 3 "change to runway"; AIM §4-3-12.1 authorizes the low-approach turn

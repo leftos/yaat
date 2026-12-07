@@ -2,6 +2,7 @@
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
@@ -414,13 +415,20 @@ public class PatternCommandHandlerTests
     /// pre-arm can be exercised against the pending Crosswind/Downwind phases that
     /// PatternBuilder.BuildCircuit queues up front in production.
     /// </summary>
-    private static AircraftState MakeAircraftWithCircuit(PatternEntryLeg entryLeg, out PhaseList phases)
+    private static AircraftState MakeAircraftWithCircuit(PatternEntryLeg entryLeg, out PhaseList phases) =>
+        MakeAircraftWithCircuit(entryLeg, DefaultRunway(), out phases);
+
+    /// <summary>
+    /// The same circuit on a supplied runway, so a test can use a real navdata runway instead of the
+    /// synthetic DefaultRunway().
+    /// </summary>
+    private static AircraftState MakeAircraftWithCircuit(PatternEntryLeg entryLeg, RunwayInfo runway, out PhaseList phases)
     {
         AircraftState ac = MakeAircraft();
         List<Phase> circuit = PatternBuilder.BuildCircuit(
             new PatternCircuitRequest
             {
-                Runway = DefaultRunway(),
+                Runway = runway,
                 Category = AircraftCategory.Jet,
                 AircraftType = "",
                 WindSpeedKt = 0,
@@ -436,7 +444,7 @@ public class PatternCommandHandlerTests
                 Commanded = PatternCommanded.None,
             }
         );
-        ac.Phases = new PhaseList { AssignedRunway = DefaultRunway() };
+        ac.Phases = new PhaseList { AssignedRunway = runway };
         foreach (Phase p in circuit)
         {
             ac.Phases.Add(p);
@@ -2336,7 +2344,7 @@ public class PatternCommandHandlerTests
 
         CommandResult result = verb switch
         {
-            "TG" => PatternCommandHandler.TrySetupTouchAndGo(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
+            "TG" => PatternCommandHandler.TrySetupTouchAndGo(ac, null, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
             "SG" => PatternCommandHandler.TrySetupStopAndGo(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
             "LA" => PatternCommandHandler.TrySetupLowApproach(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared), null, null),
             "COPT" => PatternCommandHandler.TrySetupClearedForOption(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
@@ -2360,7 +2368,7 @@ public class PatternCommandHandlerTests
 
         CommandResult result = verb switch
         {
-            "TG" => PatternCommandHandler.TrySetupTouchAndGo(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
+            "TG" => PatternCommandHandler.TrySetupTouchAndGo(ac, null, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
             "SG" => PatternCommandHandler.TrySetupStopAndGo(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
             "LA" => PatternCommandHandler.TrySetupLowApproach(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared), null, null),
             "COPT" => PatternCommandHandler.TrySetupClearedForOption(ac, OptionPatternModifier.None, TestDispatch.Context(Random.Shared)),
@@ -2369,6 +2377,110 @@ public class PatternCommandHandlerTests
 
         Assert.True(result.Success);
         Assert.Equal(expectedClearance, ac.Phases.LandingClearance);
+    }
+
+    // -------------------------------------------------------------------------
+    // TG <rwy> — the named landing runway must be the one the aircraft is assigned
+    // -------------------------------------------------------------------------
+
+    private static AircraftState MakeAircraftOnOak28L(out PhaseList phases)
+    {
+        RunwayInfo? runway = Yaat.Sim.Data.NavigationDatabase.Instance.GetRunway("KOAK", "28L");
+        Assert.NotNull(runway);
+        AircraftState ac = MakeAircraftWithCircuit(PatternEntryLeg.Downwind, runway, out phases);
+        ac.FlightPlan.Destination = "KOAK";
+        return ac;
+    }
+
+    [Fact]
+    public void TouchAndGo_NamingAnotherRunway_IsRefusedAndLeavesTheClearanceUnset()
+    {
+        AircraftState ac = MakeAircraftOnOak28L(out PhaseList phases);
+        Type lastPhaseBefore = phases.Phases[^1].GetType();
+
+        CommandResult result = CommandDispatcher.Dispatch(CommandParser.Parse("TG 30").Value!, ac, TestDispatch.Context(Random.Shared));
+
+        Assert.False(result.Success);
+        Assert.Equal($"Cannot clear for runway 30 — {ac.Callsign} is established for runway 28L", result.Message);
+        Assert.Null(phases.LandingClearance);
+        Assert.Null(phases.ClearedRunwayId);
+        Assert.Equal(lastPhaseBefore, phases.Phases[^1].GetType());
+    }
+
+    [Fact]
+    public void TouchAndGo_NamingTheAssignedRunway_IsAccepted()
+    {
+        AircraftState ac = MakeAircraftOnOak28L(out PhaseList phases);
+
+        CommandResult result = CommandDispatcher.Dispatch(CommandParser.Parse("TG 28L").Value!, ac, TestDispatch.Context(Random.Shared));
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(ClearanceType.ClearedTouchAndGo, phases.LandingClearance);
+        Assert.Equal("28L", phases.ClearedRunwayId);
+    }
+
+    /// <summary>
+    /// A pattern modifier on a refused clearance changes nothing: the landing-runway check runs before the
+    /// modifier is applied, so no pattern runway or direction is adopted from the refused command.
+    /// </summary>
+    [Fact]
+    public void TouchAndGo_NamingAnotherRunway_WithAPatternModifier_LeavesThePatternUnchanged()
+    {
+        AircraftState ac = MakeAircraftOnOak28L(out PhaseList phases);
+        RunwayInfo? patternRunwayBefore = phases.PatternRunway;
+        PatternDirection? phaseDirectionBefore = phases.TrafficDirection;
+        PatternDirection? patternDirectionBefore = ac.Pattern.TrafficDirection;
+
+        CommandResult result = CommandDispatcher.Dispatch(CommandParser.Parse("TG 30 MRT 28R").Value!, ac, TestDispatch.Context(Random.Shared));
+
+        Assert.False(result.Success);
+        Assert.Equal($"Cannot clear for runway 30 — {ac.Callsign} is established for runway 28L", result.Message);
+        Assert.Equal(patternRunwayBefore, phases.PatternRunway);
+        Assert.Equal(phaseDirectionBefore, phases.TrafficDirection);
+        Assert.Equal(patternDirectionBefore, ac.Pattern.TrafficDirection);
+    }
+
+    /// <summary>
+    /// With no PhaseList yet, the clearance attaches to the queued pattern entry, so the mismatch is the
+    /// entry's runway: TG 30 while ERD 28R sits behind DCT VPCOL is refused and arms nothing.
+    /// </summary>
+    [Fact]
+    public void TouchAndGo_NamingAnotherRunway_BeforeTheQueuedEntryBuildsThePattern_IsRefused()
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        var aircraft = new AircraftState
+        {
+            Callsign = "TG518",
+            AircraftType = "DA62",
+            Position = new LatLon(37.66, -122.16),
+            TrueHeading = new TrueHeading(280),
+            TrueTrack = new TrueHeading(280),
+            Altitude = 2000,
+            IndicatedAirspeed = 110,
+            IsOnGround = false,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KOAK",
+                Destination = "KOAK",
+                FlightRules = "VFR",
+                Altitude = PlannedAltitude.Vfr(2000),
+                CruiseSpeed = 150,
+            },
+        };
+        engine.World.AddAircraft(aircraft);
+
+        Assert.True(engine.SendCommand("TG518", "DCT VPCOL; ERD 28R").Success);
+
+        CommandResult result = engine.SendCommand("TG518", "TG 30");
+
+        Assert.False(result.Success);
+        Assert.Equal(
+            "Cannot clear for runway 30 — TG518 is queued to enter the pattern for runway 28R — re-issue the entry for runway 30, or CLC first",
+            result.Message
+        );
+        AircraftState? queued = engine.FindAircraft("TG518");
+        Assert.NotNull(queued);
+        Assert.Null(queued.Pattern.PendingLandingClearance);
     }
 
     [Fact]
