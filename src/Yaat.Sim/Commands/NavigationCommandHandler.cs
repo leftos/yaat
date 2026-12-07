@@ -2079,27 +2079,40 @@ internal static class NavigationCommandHandler
 
         InstallHoldingPhase(aircraft, phase);
 
-        string dirStr = cmd.Direction == TurnDirection.Left ? "left" : "right";
-        string legStr = $"{legLength.ToString(CultureInfo.InvariantCulture)}{(isMinuteBased ? "min" : "nm")}";
-        string message = $"Hold at {FixDisplay(cmd.FixName)}, {cmd.InboundCourse:D3} inbound, {dirStr} turns, {legStr} legs";
-        return cmd.Efc is { } efc ? WithEfc(message, efc.ZuluAt(ctx.SessionNowUtc)) : CommandDispatcher.Ok(message);
+        // A relative EFC becomes a Zulu time on the dispatch's session clock; the pilot reads it back from this result.
+        int? efcZulu = cmd.Efc?.ZuluAt(ctx.SessionNowUtc);
+        PilotSpeechText readback = PilotResponder.BuildHoldingPatternClause(cmd, efcZulu);
+        string message = HoldRsp(cmd, readback.Terminal, legLength);
+        return efcZulu is null
+            ? CommandDispatcher.Ok(message)
+            : new CommandResult(true, message) { PilotReadback = new HandlerReadback(CanonicalCommandType.HoldingPattern, readback) };
     }
 
     /// <summary>
-    /// The hold's result with its expect-further-clearance time: the RSP names it, and the pilot reads back
-    /// "expect further clearance {HHMM}" (the Zulu time as four digits, spoken digit by digit; 7110.65 2-4-17.c.1).
+    /// The HOLDP RSP (YAAT-192): the readback sentence-cased, then the RPO-only extras the readback leaves out, in one trailing
+    /// parenthetical in this order: right turns, the standard leg resolved for an omitted one, a typed entry:
+    /// "Hold east of SUNOL on the 270 inbound course (right turns, 1 min leg, teardrop entry)".
     /// </summary>
-    private static CommandResult WithEfc(string message, int zuluHhmm)
+    private static string HoldRsp(HoldingPatternCommand cmd, string readback, double legLength)
     {
-        string hhmm = zuluHhmm.ToString("D4", CultureInfo.InvariantCulture);
-        var speech = new PilotSpeechText(
-            $"expect further clearance {hhmm}",
-            $"expect further clearance {PhraseologyVerbalizer.DigitsWords(zuluHhmm, 4)}"
-        );
-        return new CommandResult(true, $"{message}, expect further clearance {hhmm}")
+        var extras = new List<string>();
+        if (cmd.Direction != TurnDirection.Left)
         {
-            PilotReadback = new HandlerReadback(CanonicalCommandType.HoldingPattern, speech),
-        };
+            extras.Add("right turns");
+        }
+
+        if (cmd.LegLength is null)
+        {
+            extras.Add($"{legLength.ToString(CultureInfo.InvariantCulture)} min leg");
+        }
+
+        if (cmd.Entry is { } entry)
+        {
+            extras.Add($"{entry.ToString().ToLowerInvariant()} entry");
+        }
+
+        string sentence = char.ToUpperInvariant(readback[0]) + readback[1..];
+        return extras.Count == 0 ? sentence : $"{sentence} ({string.Join(", ", extras)})";
     }
 
     /// <summary>

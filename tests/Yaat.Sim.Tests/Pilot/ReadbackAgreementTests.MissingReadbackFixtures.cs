@@ -1,3 +1,4 @@
+using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 
@@ -64,6 +65,14 @@ public partial class ReadbackAgreementTests
         aircraft.TrueHeading = heading;
         aircraft.TrueTrack = heading;
         return Fixture(aircraft);
+    }
+
+    /// <summary>The transmission <paramref name="text"/> as the parser reads it, its fixes resolved on the real navdata.</summary>
+    private static CompoundCommand Parsed(string text)
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(text);
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        return parsed.Value!;
     }
 
     /// <summary>The IFR B738 stationary at the KOAK 28R threshold with no phase list, filed out of KOAK.</summary>

@@ -848,7 +848,7 @@ public static partial class PilotResponder
                 new TakeoffRunwayWording(IncludeRunway: false, Intersection: null)
             ),
             _ when HasNoReadbackClause(cmd) => null,
-            _ when MissingReadbackClause(cmd, aircraft) is { } missing => missing,
+            _ when MissingReadbackClause(cmd, aircraft, speechContext) is { } missing => missing,
             HoldShortCommand hsc when IsUnmakeableHoldShort(aircraft, hsc) => BuildUnableHoldShortClause(hsc),
             ClearedToLandCommand cland => BuildClearedToLandClause(aircraft, cland) ?? VerbalizeDual(cland, aircraft.Callsign, speechContext, trace),
             LandAndHoldShortCommand lahso => BuildLandAndHoldShortClause(aircraft, lahso),
@@ -4409,7 +4409,7 @@ public static partial class PilotResponder
     /// joins, the final approach course join and the runway assignment. Null for any other command, and where the clause
     /// cannot be named (no active STAR, an approach that does not resolve): the verbalizer then speaks it as before.
     /// </summary>
-    private static PilotSpeechText? MissingReadbackClause(ParsedCommand cmd, AircraftState aircraft) =>
+    private static PilotSpeechText? MissingReadbackClause(ParsedCommand cmd, AircraftState aircraft, PilotSpeechContext speechContext) =>
         cmd switch
         {
             DescendViaCommand dvia => BuildDescendViaClause(aircraft, DescendViaExceptClause(dvia)),
@@ -4421,12 +4421,120 @@ public static partial class PilotResponder
                 $"fly present heading, join {PhraseologyVerbalizer.SpellRouteString(jawy.AirwayId)}"
             ),
             JoinFinalApproachCourseCommand jfac => BuildJoinFinalApproachCourseClause(aircraft, jfac),
+            HoldingPatternCommand hold => BuildHoldingPatternClause(hold, IssueTimeEfc(hold.Efc, speechContext.SessionNowUtc)),
             AssignRunwayCommand rwy => new PilotSpeechText(
                 $"runway {PhraseologyVerbalizer.CompactRunway(rwy.RunwayId)}",
                 $"runway {PhraseologyVerbalizer.SpellRunway(rwy.RunwayId)}"
             ),
             _ => null,
         };
+
+    /// <summary>The eight compass points a hold lies on from its fix (AIM 5-3-8.i.1), clockwise from north.</summary>
+    private static readonly string[] CompassPoints = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+
+    /// <summary>
+    /// The direction of holding from the fix (7110.65 4-6-4.a.1, AIM 5-3-8.i.1): the eight-point compass direction of the
+    /// reciprocal of the inbound course, in 45-degree buckets centred on each point; a reciprocal exactly on a 22.5-degree
+    /// boundary goes clockwise. Inbound 270 holds "east".
+    /// </summary>
+    internal static string HoldingDirection(double inboundCourse)
+    {
+        double outbound = (((inboundCourse + 180.0) % 360.0) + 360.0) % 360.0;
+        return CompassPoints[(int)Math.Floor((outbound + 22.5) / 45.0) % 8];
+    }
+
+    /// <summary>
+    /// A HOLDP's EFC as the Zulu HHMM read back at issue: a Zulu EFC as given, a relative one converted on
+    /// <paramref name="sessionNowUtc"/> (YAAT-193); null for no EFC, or a relative one with no session clock to convert it on.
+    /// </summary>
+    private static int? IssueTimeEfc(HoldEfc? efc, DateTime? sessionNowUtc) =>
+        efc switch
+        {
+            null => null,
+            { ZuluHhmm: { } zulu } => zulu,
+            _ when sessionNowUtc is { } now => efc.ZuluAt(now),
+            _ => null,
+        };
+
+    /// <summary>
+    /// The HOLDP readback (7110.65 4-6-4, 4-6-1.c): "hold east of SUNOL on the 270 inbound course, 10 mile leg, left turns,
+    /// expect further clearance 1530". At a VOR, VORTAC or TACAN the course is the radial held on ("on the 090 radial"); a leg
+    /// is read only when given; right turns and the entry never are. <paramref name="efcZulu"/> is the EFC as Zulu HHMM, null
+    /// for none.
+    /// </summary>
+    internal static PilotSpeechText BuildHoldingPatternClause(HoldingPatternCommand cmd, int? efcZulu)
+    {
+        string direction = HoldingDirection(cmd.InboundCourse);
+        (string courseTerm, string courseTts) = HoldingCourseClause(cmd);
+        (string legTerm, string legTts) = HoldingLegClause(cmd);
+        string turns = cmd.Direction == TurnDirection.Left ? ", left turns" : "";
+        (string efcTerm, string efcTts) = efcZulu is { } hhmm
+            ? (
+                $", expect further clearance {hhmm.ToString("D4", System.Globalization.CultureInfo.InvariantCulture)}",
+                $", expect further clearance {PhraseologyVerbalizer.DigitsWords(hhmm, 4)}"
+            )
+            : ("", "");
+        return new PilotSpeechText(
+            $"hold {direction} of {PhraseologyVerbalizer.FixDisplayText(cmd.FixName)} {courseTerm}{legTerm}{turns}{efcTerm}",
+            $"hold {direction} of {PhraseologyVerbalizer.SpellFix(cmd.FixName)} {courseTts}{legTts}{turns}{efcTts}"
+        );
+    }
+
+    /// <summary>
+    /// What a hold is held on: "on the 090 radial" at a navaid that gives radials (the outbound bearing, inbound + 180, 360 for
+    /// 0; 7110.65 2-5-2.b.1), else "on the 270 inbound course".
+    /// </summary>
+    private static (string Term, string Tts) HoldingCourseClause(HoldingPatternCommand cmd)
+    {
+        if (!NavigationDatabase.Instance.IsRadialNavaid(cmd.FixName))
+        {
+            return (
+                $"on the {cmd.InboundCourse:D3} inbound course",
+                $"on the {PhraseologyVerbalizer.DigitsWords(cmd.InboundCourse, 3)} inbound course"
+            );
+        }
+
+        int outbound = (cmd.InboundCourse + 180) % 360;
+        int radial = outbound == 0 ? 360 : outbound;
+        return ($"on the {radial:D3} radial", $"on the {PhraseologyVerbalizer.DigitsWords(radial, 3)} radial");
+    }
+
+    /// <summary>
+    /// The leg clause of a hold whose leg was given: ", 10 mile leg" (spoken "ten mile leg"), ", 1.5 minute leg" (spoken "one
+    /// and one half minute leg", AIM 5-3-8.j.4.a); empty when the leg was omitted.
+    /// </summary>
+    private static (string Term, string Tts) HoldingLegClause(HoldingPatternCommand cmd)
+    {
+        if (cmd.LegLength is not { } leg)
+        {
+            return ("", "");
+        }
+
+        string unit = cmd.IsMinuteBased ? "minute" : "mile";
+        return ($", {leg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} {unit} leg", $", {LegLengthWords(leg)} {unit} leg");
+    }
+
+    /// <summary>
+    /// A hold's leg length spoken: a whole number in cardinal form ("ten"), a half as "and one half" ("one and one half", a
+    /// bare half "one half"), any other fraction digit by digit with "point".
+    /// </summary>
+    private static string LegLengthWords(double leg)
+    {
+        int whole = (int)Math.Floor(leg);
+        double fraction = leg - whole;
+        if (fraction < 1e-9)
+        {
+            return AtcNumberParser.CardinalWord(whole);
+        }
+
+        if (Math.Abs(fraction - 0.5) < 1e-9)
+        {
+            return whole == 0 ? "one half" : $"{AtcNumberParser.CardinalWord(whole)} and one half";
+        }
+
+        string digits = leg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        return string.Join(' ', digits.Select(c => c == '.' ? "point" : AtcNumberParser.CardinalWord(c - '0')));
+    }
 
     /// <summary>
     /// "descend via the SERFR4 arrival" and its "except" clause (7110.65 4-5-7.h, h.9, h.11 NOTE 2), naming the active STAR as

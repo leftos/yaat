@@ -134,7 +134,7 @@ public class HoldpEfcTests
         (CommandResult result, PilotSpeechText? readback) = Dispatch("HOLDP SUNOL 184 R EFC +15", Issue1500);
 
         Assert.True(result.Success, result.Message);
-        Assert.EndsWith(", expect further clearance 1515", result.Message);
+        Assert.Equal("Hold north of SUNOL on the 184 inbound course, expect further clearance 1515 (right turns, 1 min leg)", result.Message);
         Assert.NotNull(readback);
         Assert.Contains("expect further clearance 1515", readback.Terminal);
         Assert.Contains("expect further clearance one five one five", readback.Tts);
@@ -148,7 +148,7 @@ public class HoldpEfcTests
             new DateTime(2026, 3, 1, 23, 50, 0, DateTimeKind.Utc)
         );
 
-        Assert.EndsWith(", expect further clearance 0005", result.Message);
+        Assert.Equal("Hold north of SUNOL on the 184 inbound course, expect further clearance 0005 (right turns, 1 min leg)", result.Message);
         Assert.Contains("expect further clearance 0005", readback?.Terminal);
     }
 
@@ -157,16 +157,17 @@ public class HoldpEfcTests
     {
         (CommandResult result, PilotSpeechText? readback) = Dispatch("HOLDP SUNOL 184 R EFC 0930", Issue1500);
 
-        Assert.EndsWith(", expect further clearance 0930", result.Message);
+        Assert.Equal("Hold north of SUNOL on the 184 inbound course, expect further clearance 0930 (right turns, 1 min leg)", result.Message);
         Assert.Contains("expect further clearance 0930", readback?.Terminal);
     }
 
     [Fact]
-    public void Dispatch_NoEfc_RspUnchanged_AndNoHandlerReadback()
+    public void Dispatch_NoEfc_RspIsTheReadback_AndNoHandlerReadback()
     {
         (CommandResult result, PilotSpeechText? readback) = Dispatch("HOLDP SUNOL 184 1M R", Issue1500);
 
-        Assert.Equal("Hold at SUNOL, 184 inbound, right turns, 1min legs", result.Message);
+        Assert.Equal("Hold north of SUNOL on the 184 inbound course, 1 minute leg (right turns)", result.Message);
+        Assert.Equal("hold north of SUNOL on the 184 inbound course, 1 minute leg", readback?.Terminal);
         Assert.Null(result.PilotReadback);
         Assert.DoesNotContain("expect further clearance", readback?.Terminal ?? "");
     }
@@ -194,7 +195,7 @@ public class HoldpEfcTests
         // Fired at SUNOL, about 2 minutes after issue: the EFC is the issue time plus 15 (1515), not the fire time plus 15.
         Assert.True(block.IsApplied);
         Assert.IsType<HoldingPatternPhase>(ac.Phases?.CurrentPhase);
-        Assert.EndsWith(", expect further clearance 1515", block.NaturalDescription);
+        Assert.EndsWith(", expect further clearance 1515 (right turns, 1 min leg)", block.NaturalDescription);
     }
 
     [Fact]

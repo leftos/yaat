@@ -446,6 +446,13 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("JFAC RNAV28RZ", OnKoakFinal, () => One(new JoinFinalApproachCourseCommand("RNAV28RZ"))),
         AgreementRow.Compared("RWY 28R ground", OnGroundAtKoak28R, () => One(new AssignRunwayCommand("28R"))),
         AgreementRow.Compared("RWY 28R airborne", OnKoakFinal, () => One(new AssignRunwayCommand("28R"))),
+        AgreementRow.Compared("HOLDP SUNOL 270 L", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 L")),
+        AgreementRow.Compared("HOLDP SUNOL 270 R", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 R")),
+        AgreementRow.Compared("HOLDP SUNOL 270 10", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 10")),
+        AgreementRow.Compared("HOLDP SUNOL 270 1M R", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 1M R")),
+        AgreementRow.Compared("HOLDP SUNOL 270 1.5M L", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 1.5M L")),
+        AgreementRow.Compared("HOLDP SJC 090 10 L", () => Airborne(5000), () => Parsed("HOLDP SJC 090 10 L")),
+        AgreementRow.Compared("HOLDP SJC 090 10 L T EFC 1530", () => Airborne(5000), () => Parsed("HOLDP SJC 090 10 L T EFC 1530")),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
@@ -572,6 +579,16 @@ public partial class ReadbackAgreementTests
     [InlineData("JFAC ILS28R", "Join the localizer runway 28R (I28R)")]
     [InlineData("RWY 28R ground", "Runway 28R")]
     [InlineData("RWY 28R airborne", "Runway 28R")]
+    [InlineData("HOLDP SUNOL 270 L", "Hold east of SUNOL on the 270 inbound course, left turns (1 min leg)")]
+    [InlineData("HOLDP SUNOL 270 R", "Hold east of SUNOL on the 270 inbound course (right turns, 1 min leg)")]
+    [InlineData("HOLDP SUNOL 270 10", "Hold east of SUNOL on the 270 inbound course, 10 mile leg (right turns)")]
+    [InlineData("HOLDP SUNOL 270 1M R", "Hold east of SUNOL on the 270 inbound course, 1 minute leg (right turns)")]
+    [InlineData("HOLDP SUNOL 270 1.5M L", "Hold east of SUNOL on the 270 inbound course, 1.5 minute leg, left turns")]
+    [InlineData("HOLDP SJC 090 10 L", "Hold west of SJC on the 270 radial, 10 mile leg, left turns")]
+    [InlineData(
+        "HOLDP SJC 090 10 L T EFC 1530",
+        "Hold west of SJC on the 270 radial, 10 mile leg, left turns, expect further clearance 1530 (teardrop entry)"
+    )]
     public void Rsp_IsExactlyTheReadbackPlusItsParentheticals(string name, string expected)
     {
         AgreementRow row = Rows.Single(r => r.Name == name);

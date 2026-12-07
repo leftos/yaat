@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -68,7 +69,8 @@ public class HoldingPatternStandardLegTests
         HoldingPatternPhase phase = Assert.IsType<HoldingPatternPhase>(ac.Phases?.CurrentPhase);
         Assert.True(phase.IsMinuteBased);
         Assert.Equal(expectedLegMinutes, phase.LegLength);
-        Assert.Contains($"{expectedLegMinutes.ToString(CultureInfo.InvariantCulture)}min legs", result.Message);
+        // An omitted leg is the RPO-only "(1 min leg)" parenthetical; a typed one is read back as "1 minute leg".
+        Assert.Matches($@"\b{Regex.Escape(expectedLegMinutes.ToString(CultureInfo.InvariantCulture))} min(ute)? leg\b", result.Message);
     }
 
     private static LatLon FixPosition(string fixName)

@@ -68,7 +68,11 @@ public class HoldingPatternMagneticCourseTests
         AircraftState ac = AddAirborne(engine, "HMC01", GeoMath.ProjectPoint(fix, new TrueHeading(0), 8));
         CommandResult result = engine.SendCommand(ac.Callsign, $"HOLDP {fixName} {MagneticInboundCourse} 1M R");
         Assert.True(result.Success, result.Message);
-        Assert.Contains($"{MagneticInboundCourse:D3} inbound", result.Message);
+        // The RSP states the controller's magnetic course: the radial held on at a VOR, else the inbound course.
+        string course = NavigationDatabase.Instance.IsRadialNavaid(fixName)
+            ? $"on the {(MagneticInboundCourse + 180) % 360:D3} radial"
+            : $"on the {MagneticInboundCourse:D3} inbound course";
+        Assert.Contains(course, result.Message);
 
         (List<double> outboundTracks, List<double> headingTargets) = FlyAndObserveHold(engine, ac, fix);
         double expectedInbound = new TrueHeading(MagneticInboundCourse + declination).Degrees;

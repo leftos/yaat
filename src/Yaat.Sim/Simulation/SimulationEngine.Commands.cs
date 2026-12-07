@@ -564,7 +564,7 @@ public sealed partial class SimulationEngine
     {
         if ((Scenario is not { } scenario) || !scenario.PilotContacts.AnyAnswering)
         {
-            return PilotSpeechContext.Canonical;
+            return PilotSpeechContext.Canonical with { SessionNowUtc = Scenario?.SimTimeUtc };
         }
 
         double elapsedSeconds = scenario.ElapsedSeconds;
@@ -585,6 +585,7 @@ public sealed partial class SimulationEngine
             ShortenCallsign = shortenCallsign,
             GroupContactFrequency = SpokenFormDraws.DrawGroupedContactFrequency(aircraft.Callsign, band, scenario.RngSeed, second),
             CurrentIndicatedAirspeed = aircraft.IndicatedAirspeed,
+            SessionNowUtc = scenario.SimTimeUtc,
         };
     }
 
