@@ -1519,6 +1519,9 @@ _Avoid_: lock, resource pin (that holds a room's airport layouts and ARTCC confi
 **ARTCC config**:
 One ARTCC's whole vNAS configuration (facility tree, positions, airports, maps) as data-api serves it at `/api/artccs/{ID}`, held on disk at `cache/artcc/{ID}.json` under `YaatPaths` and read by `ArtccConfigSource` and `ArtccAirportResolver`; not the `Data/ARTCCs/{ARTCC}/` sidecar folder.
 
+**Child STARS facility** (of a facility):
+A descendant facility in the ARTCC config tree that has a facility-level STARS configuration or a position with one (in ZOA, NCT's tower facilities such as OAK and SFO); a STARS conflict alert owned by a facility is also shown to its child STARS facilities (`ArtccConfigResolver.StarsViewingFacilities`).
+
 **ILS/DME**:
 The DME paired with an ILS localizer; `CifpParser` parses it (type `ILS/DME`) but `LoadCifpNavaids` never makes it a fix or any lookup.
 

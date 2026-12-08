@@ -743,6 +743,37 @@ public static partial class ArtccConfigResolver
     }
 
     /// <summary>
+    /// The facilities shown a STARS conflict alert that <paramref name="facilityId"/> owns: the facility itself, then each of
+    /// its child STARS facilities in tree order — every descendant (recursively through
+    /// <see cref="FacilityConfig.ChildFacilities"/>) with a facility-level <see cref="FacilityConfig.StarsConfiguration"/> or a
+    /// position with a <see cref="PositionConfig.StarsConfiguration"/>. A null config, or a facility the config does not
+    /// hold, gives the facility alone.
+    /// </summary>
+    public static IReadOnlyList<string> StarsViewingFacilities(ArtccConfigRoot? config, string facilityId)
+    {
+        List<string> ids = [facilityId];
+        if (config?.FindFacility(facilityId) is { } facility)
+        {
+            CollectStarsDescendants(facility, ids);
+        }
+
+        return ids;
+    }
+
+    private static void CollectStarsDescendants(FacilityConfig facility, List<string> ids)
+    {
+        foreach (FacilityConfig child in facility.ChildFacilities)
+        {
+            if ((child.StarsConfiguration is not null) || child.Positions.Any(p => p.StarsConfiguration is not null))
+            {
+                ids.Add(child.Id);
+            }
+
+            CollectStarsDescendants(child, ids);
+        }
+    }
+
+    /// <summary>
     /// True when the airport's facility publishes an ATIS — i.e. the facility found for
     /// <paramref name="airportId"/> (matched on its FAA id, with a leading ICAO "K" stripped if
     /// needed) has a position named or radio-named "ATIS". Returns <see langword="true"/> when the

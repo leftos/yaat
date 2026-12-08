@@ -2307,9 +2307,9 @@ public record ConflictAlertDto(
 {
     /// <summary>
     /// The facilities a Scope viewer may be in to be shown the pair. ERAM: the owner facilities whose ERAM CA settings show it
-    /// (<c>ScopeEramConflictGate</c>). STARS: the distinct STARS owner facilities, sorted; empty when no STARS facility owns
-    /// either aircraft, which shows the pair to nobody (<c>ScopeStarsConflictGate</c>). The source-generated reader assigns a
-    /// missing member null, which reads as empty.
+    /// (<c>ScopeEramConflictGate</c>). STARS: the distinct STARS owner facilities and each owner's child STARS facilities,
+    /// sorted; empty when no STARS facility owns either aircraft, which shows the pair to nobody
+    /// (<c>ScopeStarsConflictGate</c>). The source-generated reader assigns a missing member null, which reads as empty.
     /// </summary>
     public List<string> ShownFacilities
     {

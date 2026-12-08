@@ -3,12 +3,12 @@ using Yaat.Client.Services;
 namespace Yaat.Client.Views.Scope;
 
 /// <summary>
-/// The Scope's half of the STARS conflict display rule: a STARS conflict alert shows only in a facility that owns one of its
-/// two aircraft, and an alert whose aircraft no STARS facility owns shows nowhere. The training hub broadcasts to the whole
-/// room, so it lists on each STARS pair its distinct STARS owner facilities (<see cref="ConflictAlertDto.ShownFacilities"/>, from
-/// yaat-server's owner helper, the same one CRC's STARS topic is gated by); this gate only tests membership. A viewer with no
-/// STARS facility (<see cref="ScopeViewer.StarsFacilityId"/>: no position yet, or an ERAM position) is shown every owned pair.
-/// A suppressed pair passes, since the Scope draws it dimmed.
+/// The Scope's half of the STARS conflict display rule: a STARS conflict alert shows only in a facility the server shows it to
+/// (an owner or an owner's child STARS facility), and an alert whose aircraft no STARS facility owns shows nowhere. The
+/// training hub broadcasts to the whole room, so it lists on each STARS pair the facilities shown it
+/// (<see cref="ConflictAlertDto.ShownFacilities"/>, from yaat-server's visibility helper, the same one CRC's STARS topic is
+/// gated by); this gate only tests membership. A viewer with no STARS facility (<see cref="ScopeViewer.StarsFacilityId"/>: no
+/// position yet, or an ERAM position) is shown every owned pair. A suppressed pair passes, since the Scope draws it dimmed.
 /// </summary>
 internal static class ScopeStarsConflictGate
 {

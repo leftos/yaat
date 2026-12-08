@@ -83,7 +83,7 @@ Triggered by specific state changes:
 |---|---|
 | `BroadcastOpenPositionsAsync` | RegisterPosition / SetPositionActive / disconnect |
 | `BroadcastStarsConsolidationAsync` | position registry changes (TCP attendance); the bound room's whole coordination topic follows, since CRC builds list items only on a coordination push |
-| `BroadcastConflictAlertsAsync` | a STARS conflict alert opens, clears, is `CASUP`-suppressed or restored; reaches each `StarsShortTermConflicts` topic whose facility owns one aircraft of the pair |
+| `BroadcastConflictAlertsAsync` | a STARS conflict alert opens, clears, is `CASUP`-suppressed or restored; reaches each `StarsShortTermConflicts` topic whose facility owns one aircraft of the pair or is a child STARS facility of an owner |
 | `ReconcileConflictOwnersAsync` | every wall tick, each room with an open alert, paused rooms included (`RoomTickLoopService.ReconcileConflictAlertOwnersAsync`): a handoff, assume or drop on an open STARS or ERAM alert deletes it from a facility that no longer sees it and sends it to one that now does |
 | `BroadcastCoordinationAsync` | coordination list / tower list changes (a line number assigned or released for a listed aircraft re-pushes only the training hub's lists, not this topic) |
 | `BroadcastDeletesAsync` / `BroadcastStarsDeletesAsync` | aircraft departure |
@@ -104,7 +104,7 @@ The ASDE-X hold-bar topic is upsert-only too, so the same resync re-sends every 
 
 A `CASUP` or `CAINH` before the target time therefore holds, and one after it is undone (pins: `StarsConflictAlertPlaybackTests`, `EramConformanceCoTests`).
 
-A STARS alert is shown to a `StarsShortTermConflicts` topic only while that topic's facility owns one aircraft of the pair (`ConflictAlertVisibility`; ordinal facility compare); a pair no STARS facility owns is shown to nobody, and Detection and the AI controllers still see it. Every STARS conflicts topic a client holds is served, so a client displaying two facilities gets each one's alerts on its own topic; deletes go unfiltered to all of them. The initial data and the owner reconcile use the same judge, and a facility that sees the alert before and after a change of hands gets nothing, so CRC's tone is not re-armed.
+A STARS alert is shown to a `StarsShortTermConflicts` topic only while that topic's facility owns one aircraft of the pair or is a child STARS facility of an owner (`ConflictAlertVisibility`; ordinal facility compare; `ArtccConfigResolver.StarsViewingFacilities` lists an owner and its descendants with a facility-level STARS configuration or a STARS position, so OAK sees NCT's pairs but NCT does not see OAK's); a pair no STARS facility owns is shown to nobody, and Detection and the AI controllers still see it. Every STARS conflicts topic a client holds is served, so a client displaying two facilities gets each one's alerts on its own topic; deletes go unfiltered to all of them. The initial data and the owner reconcile use the same judge, and a facility that sees the alert before and after a change of hands gets nothing, so CRC's tone is not re-armed.
 
 What each ERAM session is shown also follows the room's conflict-alert settings (`CA`, read back with `RK`): `EramRoomSettings` in the Sim holds each facility's CA and MCI function and the sectors whose CA or MCI display is off.
 
