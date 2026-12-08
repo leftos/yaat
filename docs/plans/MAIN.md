@@ -1249,6 +1249,10 @@
 - [ ] YAAT-2801 Spawned arrivals on STARs without common legs miss their enroute-transition restrictions
 - [ ] YAAT-3342 An ARWY trigger after time 0 is silently dropped: the room's active runways never change
 
+## Bug reports and feature requests
+
+- [ ] YAAT-3633 Make the vStrips and vTDLS web apps usable on a touch tablet (long-press menus, touch drag threshold) · release vNext
+
 ## Taxi append
 
 - [ ] YAAT-22 Taxi append: extend the uncovered part of the current taxi route
@@ -1538,9 +1542,7 @@
 - [ ] YAAT-258 Live traffic never sets a handoff to the track's own position
 - [ ] YAAT-2294 Live traffic descends to the MVA of the chart that governs it, not the highest overlapping chart
 
-### 2 Refinements and rulings (1/4 done)
-- [ ] YAAT-107 Design the ASDE-X identity-override rule (identity, never the track key) · release vNext
-- [/] YAAT-108 Live-session filter follow-ups: shadow datablocks, CA volume gate, SFDPS enum · release vNext
+### 2 Refinements and rulings (3/4 done)
 - [ ] YAAT-2191 Reconcile USER_GUIDE and COMMANDS on assuming a surface shadow
 
 ### 3 Hygiene and tests (0/0 done)
@@ -1549,9 +1551,11 @@
 - [ ] YAAT-2218 Find a ground live-traffic aircraft's field from its position, not its filed plan
 - [ ] YAAT-3010 Pattern traffic gets both a departure strip and an arrival strip
 - [ ] YAAT-3615 Treat Unknown SWIM flight rules as a distinct shadow state (datablock, ASSUME, ERAM intruder alerts) · release vNext
-- [ ] YAAT-3616 Census the SFDPS flight-rules values and map each in the parser · release vNext
+  - [ ] YAAT-3632 Merge feat/live-traffic-unknown-rules to main (#1437)
 - [ ] YAAT-3618 Give the takeoff-clearance live-traffic check the coasting-shadow treatment
 - [ ] YAAT-3624 Stop logging the SWIM queue name on connect
+- [ ] YAAT-3630 Plan-less TAIS records move a STARS view and address to the track number's previous holder
+- [ ] YAAT-3631 Bring SwimTrackCorrelator.Entry's ApplyTaisFlightPlan, AbsorbFrom and FillFromFlightPlan under the complexity limit
 
 ## Weather and winds
 
@@ -1727,10 +1731,13 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (1/29 done)
+### 2 Refinements and rulings (2/33 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [/] YAAT-114 Client-driver MCP follow-ups: CRC live check, SendInput click, scroll, dialogs · release vNext
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
+  - [ ] YAAT-3627 Client-driver keeper and restart adoption: close launched apps at session end, adopt them across a restart
+  - [ ] YAAT-3628 Client-driver CRC survives a driver restart: owner token names the session owner; re-attach on adoption
+  - [ ] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
@@ -2020,3 +2027,7 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
+- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1509, YAAT-1510, YAAT-1515, YAAT-1610
+- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385, YAAT-391
+- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
+- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
