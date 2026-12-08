@@ -1451,6 +1451,12 @@ The cheap first phase of `--tts-bench`: 3 readback lines, 1 voice, at 8, 4 and 2
 **Self-gating** (of `tools/test-all.ps1`):
 A bare run that is not already inside a gate re-invokes itself once under one heavy `tools/gate.ps1` run (900 s, 2700 s with `-Full`), so the builds, both suites and the stall watchdog route to the builder as one run; a run inside a gate runs directly. Callers never wrap it in the gate themselves.
 
+**Session owner**:
+The process whose pid and creation time key a client-driver session: the MCP front the driver runs under (`YAAT_DRIVER_SESSION_OWNER`, set by `launch.ps1`), or the driver itself when run unfronted (`smoke.ps1`, `live-check.ps1`). The driver refuses to start when the front is gone.
+
+**Session record**:
+The per-session JSON file `%LOCALAPPDATA%/yaat/client-driver-mcp/sessions/<ownerPid>-<ownerTicks>.json` listing the apps the session launched (pid, creation time, image, appDataDir), written by atomic replace under a named mutex; `launch_yaat` adds the client and `stop_process` removes it.
+
 **Slot**:
 A place machine-wide a gate must hold to run, of the kind its `-Slot` names, from one of two pools that never wait on each other: heavy slots and light slots. A gate that finds every slot of its kind held logs `gate: waiting for a heavy slot` (or `... light slot`) and waits; a gate inside another gate takes none and uses its parent's.
 
