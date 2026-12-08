@@ -937,7 +937,7 @@
 - [ ] YAAT-3135 Carry the issuer's identity on queued blocks so a deferred TRACK in a mixed block acts as the issuer
 - [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
-- [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size · release vNext+1
+- [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size · release vNext
 
 ### 3 Hygiene and tests (3/11 done)
 - [ ] YAAT-3504 Bring CommandRegistry.Bare and Cmd under the five positional parameter limit
@@ -1214,7 +1214,7 @@
 - [ ] YAAT-3450 Keep the approach on a DCT with a crossing issued inside a hold-in-lieu or procedure turn
 - [ ] YAAT-3451 Cancel controller crossings on the approach chain when a CM or DM omits them
 - [ ] YAAT-3452 Honour an earlier, uncancelled crossing at a lead-in after a DCT that does not restate it (owner question)
-- [ ] YAAT-3477 A queued block's command applies on fire even when the phase would refuse it live · release vNext+1
+- [ ] YAAT-3477 A queued block's command applies on fire even when the phase would refuse it live · release vNext
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -2048,6 +2048,12 @@
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3475 CFR departure reads DateTime.UtcNow inside Yaat.Sim (ActionArms): use the session clock
+
+## No project
+
+- [ ] YAAT-3610 Map F18H and F18S to the F18 profile, not E145 and GLF3
+- [ ] YAAT-3611 GuideCapture scenes: just-landed callsign, arrival-generators Save As disabled
+- [ ] YAAT-3612 CRC driving gaps: crc_* tools missing from debugger agent; hook profile-switch and ERAM-range docs
 
 ## Design files
 
