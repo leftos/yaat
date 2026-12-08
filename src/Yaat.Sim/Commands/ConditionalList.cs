@@ -190,7 +190,7 @@ public static class ConditionalList
 
     /// <summary>
     /// Describe a deferred dispatch's gating condition and payload, e.g.
-    /// "in 42s: Proceed direct MUNCH" (live) or "waiting: Proceed direct MUNCH" (stable).
+    /// "in 42s: Proceed direct to MUNCH" (live) or "waiting: Proceed direct to MUNCH" (stable).
     /// </summary>
     public static string DescribeDeferred(DeferredDispatch d, bool liveCountdown)
     {

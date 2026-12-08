@@ -237,8 +237,8 @@ public class HoldpEfcTests
     }
 
     [Theory]
-    [InlineData("HOLDP SUNOL 184 R EFC 1530", "Hold at SUNOL, 184 inbound, right turns, expect further clearance 1530")]
-    [InlineData("HOLDP SUNOL 184 R EFC +15", "Hold at SUNOL, 184 inbound, right turns, expect further clearance in 15 minutes")]
+    [InlineData("HOLDP SUNOL 184 R EFC 1530", "Hold north of SUNOL on the 184 inbound course, expect further clearance 1530 (right turns)")]
+    [InlineData("HOLDP SUNOL 184 R EFC +15", "Hold north of SUNOL on the 184 inbound course (right turns, expect further clearance in 15 minutes)")]
     public void Natural_NamesTheEfc(string text, string expected) => Assert.Equal(expected, CommandDescriber.DescribeNatural(ParseHold(text)));
 
     private static HoldingPatternCommand ParseHold(string text)

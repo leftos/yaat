@@ -244,17 +244,17 @@ public class CtoDepartureSiblingTests
     /// </summary>
     [Theory]
     [InlineData("CTO MRH, TR 090", "unable turn right heading 090: the takeoff clearance already assigns runway heading")]
-    [InlineData("CTO OC, DCT SUNOL", "unable proceed direct SUNOL: the takeoff clearance already assigns on course")]
+    [InlineData("CTO OC, DCT SUNOL", "unable proceed direct to SUNOL: the takeoff clearance already assigns on course")]
     [InlineData("CTO DCT SUNOL, TL 090", "unable turn left heading 090: the takeoff clearance already assigns direct SUNOL")]
     [InlineData("CTO MRT, FH 270", "unable fly heading 270: the takeoff clearance already assigns right closed traffic")]
-    [InlineData("CTO MLT, DCT SUNOL", "unable proceed direct SUNOL: the takeoff clearance already assigns left closed traffic")]
+    [InlineData("CTO MLT, DCT SUNOL", "unable proceed direct to SUNOL: the takeoff clearance already assigns left closed traffic")]
     [InlineData("CTO 250 050, CM 070", "unable climb and maintain 7,000: the takeoff clearance already assigns climb and maintain 5,000")]
     [InlineData("CTO RH090, FH 270", "unable fly heading 270: the takeoff clearance already assigns turn right heading 090")]
     [InlineData("CTO MR30, FH 270", "unable fly heading 270: the takeoff clearance already assigns turn 30 degrees right")]
     [InlineData("CTO H270, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns fly heading 270")]
     [InlineData("CTO, FH 270, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns fly heading 270")]
     [InlineData("CTO DCT SUNOL, DCTF ALTAM", "unable force direct ALTAM: the takeoff clearance already assigns direct SUNOL")]
-    [InlineData("CTO MR30, DCT SUNOL ALTAM", "unable proceed direct SUNOL ALTAM: the takeoff clearance already assigns turn 30 degrees right")]
+    [InlineData("CTO MR30, DCT SUNOL ALTAM", "unable proceed direct to SUNOL ALTAM: the takeoff clearance already assigns turn 30 degrees right")]
     [InlineData("CTO MRH, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns runway heading")]
     [InlineData("DCTF SUNOL, CTO MRH", "unable force direct SUNOL: the takeoff clearance already assigns runway heading")]
     [InlineData("CTO MR30, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns turn 30 degrees right")]
@@ -262,7 +262,7 @@ public class CtoDepartureSiblingTests
     [InlineData("CTO OC, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns on course")]
     [InlineData("DCTF SUNOL, CTO OC", "unable force direct SUNOL: the takeoff clearance already assigns on course")]
     [InlineData("CTO, DCTF ALTAM, DCT SUNOL", "unable force direct ALTAM: the takeoff clearance already assigns direct SUNOL")]
-    [InlineData("CTO, DCT SUNOL ALTAM, TR 090", "unable proceed direct SUNOL ALTAM: the takeoff clearance already assigns turn right heading 090")]
+    [InlineData("CTO, DCT SUNOL ALTAM, TR 090", "unable proceed direct to SUNOL ALTAM: the takeoff clearance already assigns turn right heading 090")]
     [InlineData("CTO MRT, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns right closed traffic")]
     public void CtoWithTheSlotFilled_RefusesNamingWhatTheClearanceCarries(string text, string expected)
     {
@@ -341,7 +341,7 @@ public class CtoDepartureSiblingTests
 
         _output.WriteLine($"CTO, DCT SUNOL (skipping ALTAM): Success={result.Success} Message={result.Message}");
         Assert.False(result.Success, result.Message);
-        Assert.StartsWith("unable proceed direct SUNOL", result.Message, StringComparison.Ordinal);
+        Assert.StartsWith("unable proceed direct to SUNOL", result.Message, StringComparison.Ordinal);
         Assert.IsType<HoldingShortPhase>(ac.Phases!.CurrentPhase);
         Assert.DoesNotContain(ac.Phases.Phases, p => p is LineUpPhase or TakeoffPhase);
         Assert.Empty(ac.Queue.Blocks);

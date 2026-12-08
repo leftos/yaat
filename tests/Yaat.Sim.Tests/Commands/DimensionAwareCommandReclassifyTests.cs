@@ -69,7 +69,7 @@ public class DimensionAwareCommandReclassifyTests : IDisposable
         // RNS (Speed) conflicts with the pending SPD block but not with DCT OAK
         // (Lateral / current applied block).
         Assert.Contains(ac.Queue.Blocks, b => b.NaturalDescription.Contains("OAK"));
-        Assert.DoesNotContain(ac.Queue.Blocks, b => b.NaturalDescription.Contains("Speed 100"));
+        Assert.DoesNotContain(ac.Queue.Blocks, b => b.NaturalDescription.Contains("Maintain 100 knots"));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class DimensionAwareCommandReclassifyTests : IDisposable
         DispatchOk(ac, "DSR");
 
         Assert.Contains(ac.Queue.Blocks, b => b.NaturalDescription.Contains("OAK"));
-        Assert.DoesNotContain(ac.Queue.Blocks, b => b.NaturalDescription.Contains("Speed 100"));
+        Assert.DoesNotContain(ac.Queue.Blocks, b => b.NaturalDescription.Contains("Maintain 100 knots"));
     }
 
     [Fact]
@@ -100,6 +100,6 @@ public class DimensionAwareCommandReclassifyTests : IDisposable
 
         // FPH (Heading/Lateral) drops the lateral block but leaves altitude/speed alone.
         Assert.DoesNotContain(ac.Queue.Blocks, b => b.NaturalDescription.Contains("OAK"));
-        Assert.Contains(ac.Queue.Blocks, b => b.NaturalDescription.Contains("Speed 100"));
+        Assert.Contains(ac.Queue.Blocks, b => b.NaturalDescription.Contains("Maintain 100 knots"));
     }
 }

@@ -18,7 +18,7 @@ namespace Yaat.Sim.Tests.Pilot;
 /// (<see cref="PilotResponder.BuildReadback(CompoundCommand, AircraftState, ActiveRunways)"/>): the readback's phraseology is
 /// the reference, and the RSP may only add RPO-only parentheticals. Both texts are normalized (parenthesized spans removed,
 /// lower case, commas and thousands separators removed, whitespace collapsed) and the RSP must be contained, whole words, in the
-/// Terminal. A row with an exemption reason is listed, not compared. Later items add rows to <see cref="Rows"/>, with fixtures
+/// Terminal. A row with an exemption reason is listed, not compared. Each subject adds rows to <see cref="Rows"/>, with fixtures
 /// of their own where a row needs more than an airborne aircraft.
 /// </summary>
 public partial class ReadbackAgreementTests
@@ -335,7 +335,7 @@ public partial class ReadbackAgreementTests
 
     public static IReadOnlyList<AgreementRow> Rows { get; } =
     [
-        // Brief 1 (FlightCommandHandler)
+        // Altitude, speed, heading, direct and transponder (FlightCommandHandler)
         AgreementRow.Compared("SPD 250", () => Airborne(5000), () => One(new SpeedCommand(250))),
         AgreementRow.Compared("SPD 250+", () => Airborne(5000), () => One(new SpeedCommand(250, SpeedModifier.Floor))),
         AgreementRow.Compared("SPD 250-", () => Airborne(5000), () => One(new SpeedCommand(250, SpeedModifier.Ceiling))),
@@ -390,7 +390,7 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("RNS", () => Airborne(5000), () => One(new ResumeNormalSpeedCommand())),
         AgreementRow.Compared("RPS", () => Airborne(5000), () => One(new ResumePublishedSpeedCommand())),
         AgreementRow.Compared("MACH .78", () => Airborne(35000), () => One(new MachCommand(0.78))),
-        // Brief 2 (PatternCommandHandler)
+        // Go-arounds, pattern entries, landing options and orbits (PatternCommandHandler)
         AgreementRow.Compared(
             "GA MLT 270 3000",
             OnKoakFinalAfterEnterFinal,
@@ -440,7 +440,7 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("L270", () => Airborne(5000), () => One(new MakeLeft270Command())),
         AgreementRow.Compared("R270", () => Airborne(5000), () => One(new MakeRight270Command())),
         AgreementRow.Compared("NO270", With270Planned, () => One(new Cancel270Command())),
-        // Brief 3 (DepartureClearanceHandler)
+        // Takeoff and line-up clearances (DepartureClearanceHandler)
         AgreementRow.Compared(
             "CTO IMM holding short",
             OnKoak28RHoldShort,
@@ -454,7 +454,7 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("LUAW WD holding short", OnKoak28RHoldShort, () => One(new LineUpAndWaitCommand { WithoutDelay = true })),
         AgreementRow.Compared("CTOC hold in position", LinedUpOnKoak28R, () => One(new CancelTakeoffClearanceCommand())),
         AgreementRow.Compared("CTOC hold short", TaxiingWithStoredTakeoffClearance, () => One(new CancelTakeoffClearanceCommand())),
-        // Brief 5 (ApproachCommandHandler)
+        // Approach clearances (ApproachCommandHandler)
         AgreementRow.Compared("CAPP", KoakArrivalOnVectors, () => One(Capp(false))),
         AgreementRow.Compared("CAPP DCT SUNOL crossing", KoakArrivalOnVectors, CappDctCrossing),
         AgreementRow.Compared("CAPPF", KoakArrivalOnVectors, () => One(Capp(forced: true))),
@@ -484,7 +484,7 @@ public partial class ReadbackAgreementTests
             KoakArrivalOnVectors,
             () => One(new PositionTurnAltitudeClearanceCommand(null, null, 3000, "ILS28R", true))
         ),
-        // Brief 4 (GroundCommandHandler)
+        // Taxi releases, crossings, holds and exits (GroundCommandHandler)
         AgreementRow.Compared("RES pre-clears taxiway bar", RollingWithTaxiwayBar, () => One(new ResumeCommand([], []))),
         AgreementRow.Compared("RES pre-clears spot bar", RollingWithSpotBar, () => One(new ResumeCommand([], []))),
         AgreementRow.Compared("RES releases hold", HeldOnTaxiwayB, () => One(new ResumeCommand([], []))),
@@ -501,7 +501,7 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("EXIT while held after LAHSO", HeldAfterLahsoOnSfo, () => One(new ExitLeftCommand(false, "C", false))),
         AgreementRow.Compared("GIVEWAY N123", TaxiingOnTaxiwayB, () => One(new GiveWayCommand("N123"))),
         AgreementRow.Compared("ATXI 28L", HelicopterAtOak, () => One(new AirTaxiCommand("28L"))),
-        // Brief 7 (missing readbacks)
+        // Via clearances, radials, airways, final approach courses, runway assignments and holds (NavigationCommandHandler)
         AgreementRow.Compared("DVIA", () => OnSerfr4(20000), () => One(new DescendViaCommand(null))),
         AgreementRow.Compared("DVIA 11000", () => OnSerfr4(20000), () => One(new DescendViaCommand(11000))),
         AgreementRow.Compared("DVIA FL190", () => OnSerfr4(30000), () => One(new DescendViaCommand(19000))),
@@ -524,7 +524,8 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("HOLDP SUNOL 270 1.5M L", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 1.5M L")),
         AgreementRow.Compared("HOLDP SJC 090 10 L", () => Airborne(5000), () => Parsed("HOLDP SJC 090 10 L")),
         AgreementRow.Compared("HOLDP SJC 090 10 L T EFC 1530", () => Airborne(5000), () => Parsed("HOLDP SJC 090 10 L T EFC 1530")),
-        // Brief 6 (CommandDispatcher inline, NavigationCommandHandler reports, MilitaryRouteCommandHandler, ImplicitBravoClearance)
+        // Expected approaches, Bravo airspace, military routes and traffic reports (CommandDispatcher, NavigationCommandHandler,
+        // MilitaryRouteCommandHandler, ImplicitBravoClearance)
         AgreementRow.Compared("EAPP I28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("I28R", null))),
         AgreementRow.Compared("EAPP RNAV28RZ", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("RNAV28RZ", null))),
         AgreementRow.Compared("EAPP RNAV28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("RNAV28R", null))),
@@ -572,6 +573,55 @@ public partial class ReadbackAgreementTests
 
     public static TheoryData<string> ExemptRows() => [.. Rows.Where(r => r.ExemptionReason is not null).Select(r => r.Name)];
 
+    /// <summary>
+    /// Compared rows the describer is not compared on, each with its reason: the describer states a queued command before it
+    /// applies, with no aircraft state, where the readback's words depend on that state.
+    /// </summary>
+    private static readonly Dictionary<string, string> DescriberExemptions = new(StringComparer.Ordinal)
+    {
+        ["CM 3000 at 5000"] = "the readback picks climb, descend or maintain by the present altitude, which the describer lacks",
+        ["DM 8000 at 5000"] = "the readback picks climb, descend or maintain by the present altitude, which the describer lacks",
+        ["CM 5000 at 5000"] = "the readback picks climb, descend or maintain by the present altitude, which the describer lacks",
+        ["DM 5000 at 5000"] = "the readback picks climb, descend or maintain by the present altitude, which the describer lacks",
+        ["CM 5000+ VFR"] = "the readback adds 'VFR' by the aircraft's flight rules, which the describer lacks",
+        ["CM 5000- VFR"] = "the readback adds 'VFR' by the aircraft's flight rules, which the describer lacks",
+        ["EXP 3000 at 5000"] = "the readback picks climb or descent by the present altitude, which the describer lacks",
+        ["EXP 8000 at 5000"] = "the readback picks climb or descent by the present altitude, which the describer lacks",
+        ["EXP 24000 at 10000"] = "the readback picks climb or descent by the present altitude, which the describer lacks",
+        ["EXP climbing"] = "the readback picks climb or descent by the assigned altitude, which the describer lacks",
+        ["RES pre-clears taxiway bar"] = "the readback says 'continue taxi' for a bar ahead and 'resume taxi' when held, by the aircraft's hold",
+        ["RES pre-clears spot bar"] = "the readback says 'continue taxi' for a bar ahead and 'resume taxi' when held, by the aircraft's hold",
+        ["LUAW WD holding short"] = "the readback names the aircraft's assigned runway, which the describer lacks",
+        ["CVA O69 right traffic"] = "the readback names the landing runway the aircraft picks by the wind, which the describer lacks",
+        ["PTAC L240 3000"] = "the readback picks the altitude verb by the present altitude, which the describer lacks",
+        ["PTACF PH"] = "the readback picks the altitude verb by the present altitude, which the describer lacks",
+        ["DVIA"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["DVIA 11000"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["DVIA FL190"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["DVIA SPD 250 EPICK"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["DVXM 280 EPICK"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["DVXM 280"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["DVXM M.78"] = "the readback names the STAR on the aircraft's route, which the describer lacks",
+        ["JFAC ILS28R"] = "the readback names the course of the approach the id resolves to at the aircraft's airport, which the describer lacks",
+        ["JFAC RNAV28RZ"] = "the readback names the course of the approach the id resolves to at the aircraft's airport, which the describer lacks",
+        ["MTRA"] = "the readback names the military route the aircraft is on, which the describer lacks",
+        ["XMTR KOAK"] = "the readback names the military route the aircraft is leaving, which the describer lacks",
+        ["XMTR KOAK 90"] = "the readback names the military route the aircraft is leaving, which the describer lacks",
+    };
+
+    /// <summary>The compared rows whose compound holds exactly one command, less the describer exemptions.</summary>
+    public static TheoryData<string> DescribedRows()
+    {
+        TestVnasData.EnsureInitialized();
+        return
+        [
+            .. Rows.Where(r =>
+                    r.ExemptionReason is null && !DescriberExemptions.ContainsKey(r.Name) && r.Command!().Blocks.Sum(b => b.Commands.Count) == 1
+                )
+                .Select(r => r.Name),
+        ];
+    }
+
     [Theory]
     [MemberData(nameof(ComparedRows))]
     public void Rsp_AgreesWithTerminalReadback(string name)
@@ -580,14 +630,110 @@ public partial class ReadbackAgreementTests
         AgreementFixture fixture = row.Setup!();
         CompoundCommand compound = row.Command!();
 
+        (CommandResult result, string terminal) = DispatchAndReadBack(fixture, compound);
+
+        Assert.True(Agrees(result.Message!, terminal), $"RSP '{result.Message}' is not in Terminal '{terminal}'");
+    }
+
+    /// <summary>
+    /// The queue and history text of a row's single command (<see cref="CommandDescriber.DescribeNatural"/>) agrees with the
+    /// Terminal readback by the same rule as the RSP.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DescribedRows))]
+    public void Describer_AgreesWithTerminalReadback(string name)
+    {
+        AgreementRow row = Rows.Single(r => r.Name == name);
+        AgreementFixture fixture = row.Setup!();
+        CompoundCommand compound = row.Command!();
+        string described = CommandDescriber.DescribeNatural(compound.Blocks.SelectMany(b => b.Commands).Single());
+
+        (_, string terminal) = DispatchAndReadBack(fixture, compound);
+
+        Assert.True(Agrees(described, terminal), $"Describer '{described}' is not in Terminal '{terminal}'");
+    }
+
+    /// <summary>
+    /// Every describer exemption names a compared row whose compound holds exactly one command, since the comparison the
+    /// exemption stands in for is only defined on one (<see cref="DescribedRows"/>).
+    /// </summary>
+    [Fact]
+    public void DescriberExemptions_EachKeyNamesASingleCommandComparedRow()
+    {
+        foreach ((string name, string reason) in DescriberExemptions)
+        {
+            AgreementRow row = Assert.Single(Rows, r => r.Name == name);
+
+            Assert.Null(row.ExemptionReason);
+            Assert.False(string.IsNullOrWhiteSpace(reason));
+            Assert.NotNull(row.Command);
+            Assert.Equal(1, row.Command().Blocks.Sum(b => b.Commands.Count));
+        }
+    }
+
+    /// <summary>
+    /// A circling approach reads back by its type and letter ("VOR A"); the sim refuses a CAPP for one, so the describer is
+    /// compared against the readback's Terminal form.
+    /// </summary>
+    [Fact]
+    public void Describer_CirclingApproach_AgreesWithTheReadback()
+    {
+        var capp = new ClearedApproachCommand("VOR-A", null, false, null, null, null, null, null, null, null, null);
+        string described = CommandDescriber.DescribeNatural(capp);
+
+        Assert.True(Agrees(described, "cleared VOR A approach"), $"Describer '{described}' is not in the readback");
+    }
+
+    /// <summary>
+    /// A CAPP whose id names a runway but no approach type reads "cleared approach" with the id as an RPO-only parenthetical;
+    /// an id of whitespace names nothing and adds none.
+    /// </summary>
+    [Fact]
+    public void Describer_CappNamingRunwayButNoType_KeepsTheIdAsAParenthetical()
+    {
+        var runwayOnly = new ClearedApproachCommand("28R", null, false, null, null, null, null, null, null, null, null);
+        var blank = new ClearedApproachCommand("  ", null, false, null, null, null, null, null, null, null, null);
+
+        Assert.Equal("Cleared approach (28R)", CommandDescriber.DescribeNatural(runwayOnly));
+        Assert.Equal("Cleared approach", CommandDescriber.DescribeNatural(blank));
+    }
+
+    /// <summary>A forced traffic report names the traffic in parentheses, then its force marker.</summary>
+    [Fact]
+    public void Describer_ForcedTrafficReport_NamesTheTrafficInParentheses() =>
+        Assert.Equal("Report traffic in sight (N123) (forced)", CommandDescriber.DescribeNatural(new ReportTrafficInSightForcedCommand("N123")));
+
+    /// <summary>
+    /// A forced PTAC with no heading flies the present one, names the approach as the readback does and ends with its force
+    /// marker.
+    /// </summary>
+    [Fact]
+    public void Describer_ForcedPtacPresentHeading_UsesTheReadbackWords()
+    {
+        string described = CommandDescriber.DescribeNatural(new PositionTurnAltitudeClearanceCommand(null, null, 3000, "ILS28R", true));
+
+        Assert.StartsWith("Fly present heading", described, StringComparison.Ordinal);
+        Assert.Contains("ILS runway 28R approach", described, StringComparison.Ordinal);
+        Assert.EndsWith(" (forced)", described, StringComparison.Ordinal);
+    }
+
+    /// <summary>A DVIA speed with no fix is not flown, so the describer drops it as the readback does.</summary>
+    [Fact]
+    public void Describer_DescendViaSpeedWithNoFix_DropsTheSpeed() =>
+        Assert.Equal("Descend via STAR", CommandDescriber.DescribeNatural(new DescendViaCommand(null, 250)));
+
+    /// <summary>
+    /// Dispatches <paramref name="compound"/> on the fixture, asserts it is accepted and returns its Terminal readback as applied.
+    /// </summary>
+    private static (CommandResult Result, string Terminal) DispatchAndReadBack(AgreementFixture fixture, CompoundCommand compound)
+    {
         CommandResult result = CommandDispatcher.DispatchCompound(compound, fixture.Aircraft, fixture.Context);
         Assert.True(result.Success, result.Message);
         string? terminal = PilotResponder
             .BuildReadbackAsApplied(compound, result, fixture.Aircraft, PilotSpeechContext.Canonical, fixture.ActiveRunways)
             ?.Terminal;
         Assert.NotNull(terminal);
-
-        Assert.True(Agrees(result.Message!, terminal), $"RSP '{result.Message}' is not in Terminal '{terminal}'");
+        return (result, terminal);
     }
 
     [Theory]

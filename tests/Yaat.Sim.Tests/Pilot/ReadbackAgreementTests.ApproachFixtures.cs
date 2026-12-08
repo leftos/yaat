@@ -4,7 +4,7 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Pilot;
 
 /// <summary>
-/// The fixtures the Brief 5 (ApproachCommandHandler) rows dispatch on: an IFR arrival on vectors into KOAK for the
+/// The fixtures the approach-clearance rows dispatch on: an IFR arrival on vectors into KOAK for the
 /// clearances, joins, PTAC and EAPP, an arrival with the field in sight for the visual clearances, and the untowered
 /// Petaluma arrival an airport-level CVA picks its own runway for.
 /// </summary>

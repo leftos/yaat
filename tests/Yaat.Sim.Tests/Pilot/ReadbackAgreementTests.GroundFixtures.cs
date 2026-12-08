@@ -8,7 +8,7 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Pilot;
 
 /// <summary>
-/// Brief 4 (GroundCommandHandler) fixtures: every aircraft sits on a committed SFO or OAK layout at a node resolved by name or
+/// The ground-command fixtures: every aircraft sits on a committed SFO or OAK layout at a node resolved by name or
 /// from a real graph edge, never on synthetic nodes. Each fixture leaves the aircraft in the phase and state its command expects,
 /// so the agreement row dispatches the command and compares its RSP with the pilot's Terminal readback.
 /// </summary>

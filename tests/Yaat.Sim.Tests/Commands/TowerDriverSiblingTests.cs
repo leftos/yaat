@@ -110,7 +110,7 @@ public class TowerDriverSiblingTests
 
         _output.WriteLine($"CTO, SPD 230: Success={result.Success} Message={result.Message} Advisory={result.Advisory}");
         Assert.False(result.Success, result.Message);
-        Assert.Equal("unable speed 230 knots: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply", result.Message);
+        Assert.Equal("unable maintain 230 knots: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply", result.Message);
         Assert.Null(ac.Targets.AssignedSpeed);
         LinedUpAndWaitingPhase lineUp = Assert.IsType<LinedUpAndWaitingPhase>(ac.Phases!.CurrentPhase);
         Assert.False(lineUp.HasTakeoffClearance, "The refused transmission must not clear the aircraft for takeoff");
@@ -303,7 +303,7 @@ public class TowerDriverSiblingTests
 
         _output.WriteLine($"CLAND, SPD 150: Success={result.Success} Message={result.Message}");
         Assert.False(result.Success, result.Message);
-        Assert.Equal("unable speed 150 knots: inside 5nm final [7110.65 §5-7-1.b.4]", result.Message);
+        Assert.Equal("unable maintain 150 knots: inside 5nm final [7110.65 §5-7-1.b.4]", result.Message);
         Assert.Null(ac.Phases!.LandingClearance);
         Assert.Null(ac.Targets.AssignedSpeed);
     }
@@ -325,7 +325,7 @@ public class TowerDriverSiblingTests
 
         _output.WriteLine($"SPDN 140, SPD 150: Success={result.Success} Message={result.Message}");
         Assert.False(result.Success, result.Message);
-        Assert.Equal("unable speed 150 knots: inside 5nm final [7110.65 §5-7-1.b.4]", result.Message);
+        Assert.Equal("unable maintain 150 knots: inside 5nm final [7110.65 §5-7-1.b.4]", result.Message);
         Assert.Same(other, Assert.Single(ac.Queue.Blocks));
         Assert.False(other.IsApplied);
         Assert.Null(ac.Targets.AssignedSpeed);

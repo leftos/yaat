@@ -97,9 +97,10 @@ public class PtacTurnDirectionTests
     }
 
     [Theory]
-    [InlineData("PTAC L240 030 ILS28R", "Turn left heading 240, maintain 3,000, cleared ILS28R approach")]
-    [InlineData("PTAC R240 030 ILS28R", "Turn right heading 240, maintain 3,000, cleared ILS28R approach")]
-    [InlineData("PTAC 240 030 ILS28R", "Fly heading 240, maintain 3,000, cleared ILS28R approach")]
+    [InlineData("PTAC L240 030 ILS28R", "Turn left heading 240, maintain 3,000, cleared ILS runway 28R approach")]
+    [InlineData("PTAC R240 030 ILS28R", "Turn right heading 240, maintain 3,000, cleared ILS runway 28R approach")]
+    [InlineData("PTAC 240 030 ILS28R", "Fly heading 240, maintain 3,000, cleared ILS runway 28R approach")]
+    [InlineData("PTAC 240 030 28R", "Fly heading 240, maintain 3,000, cleared approach (28R)")]
     public void Natural_SaysTheTurnDirectionWhenGiven(string input, string expected) =>
         Assert.Equal(expected, CommandDescriber.DescribeNatural(Parse(input)));
 

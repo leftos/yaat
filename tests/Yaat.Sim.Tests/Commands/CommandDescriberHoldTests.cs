@@ -56,7 +56,7 @@ public class CommandDescriberHoldTests
         Assert.True(parsed.IsSuccess, parsed.Reason);
         HoldingPatternCommand hold = Assert.IsType<HoldingPatternCommand>(parsed.Value);
 
-        Assert.Equal("Hold at SUNOL, 184 inbound, right turns", CommandDescriber.DescribeNatural(hold));
+        Assert.Equal("Hold north of SUNOL on the 184 inbound course (right turns)", CommandDescriber.DescribeNatural(hold));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class CommandDescriberHoldTests
             Assert.True(parsed.IsSuccess, parsed.Reason);
             HoldingPatternCommand hold = Assert.IsType<HoldingPatternCommand>(parsed.Value);
 
-            Assert.Equal("Hold at SUNOL, 090 inbound, 1.5 minute legs, right turns", CommandDescriber.DescribeNatural(hold));
+            Assert.Equal("Hold west of SUNOL on the 090 inbound course, 1.5 minute leg (right turns)", CommandDescriber.DescribeNatural(hold));
         }
         finally
         {

@@ -570,9 +570,10 @@ public class PatternEntryTests : IDisposable
     public void EnterFinal_Caption_IsMakeStraightIn()
     {
         // 7110.65 §3-10-1.a "MAKE STRAIGHT-IN"; the runway is a separate item of the landing
-        // information (§3-10-1.b), so it follows as ", Runway 28R".
-        Assert.Equal("Make straight-in, Runway 28R", CommandDescriber.DescribeNatural(new EnterFinalCommand("28R")));
-        Assert.Equal("Make straight-in", CommandDescriber.DescribeNatural(new EnterFinalCommand()));
+        // information (§3-10-1.b), so the readback states it after as ", Runway 28R", which the
+        // describer says in the same words.
+        Assert.Equal("Make straight in, Runway 28R", CommandDescriber.DescribeNatural(new EnterFinalCommand("28R")));
+        Assert.Equal("Make straight in", CommandDescriber.DescribeNatural(new EnterFinalCommand()));
     }
 
     // ───────────────────────────────────────────────────────────────────────

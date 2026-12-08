@@ -458,7 +458,7 @@ Commands/AirwayBracketing.cs        # Static Find / AheadFix: the airway segment
 Commands/VfrCommandPolicy.cs        # VfrCommandsForIfr enum (None/EnterFinalOnly/All) + classification of VFR-only commands
                                     # (RequiresVfr pattern set, IsVfrOnlyDeparture CTO modifiers, FOLLOW, CM A/B). The dispatcher
                                     # does NOT gate on flight rules — the desktop client enforces this against the setting (issue #317)
-Commands/CommandDescriber.cs        # Static: DescribeCommand, DescribeNatural, classification helpers
+Commands/CommandDescriber.cs        # Static: DescribeCommand, DescribeNatural (the queue and history text, in the readback's words), DescribeInstruction (the same in imperative form, for refusal text), classification helpers
                                     # GetDimension, GetCommandDimension, GetCompoundDimensions for queue clearing; strip family
                                     # commands are phase-transparent (STRIP/STRIPD/SCAN/etc., half-strip, separators, blanks)
                                     # InstallsIndefiniteHoldPhase: HP/VFR-hold/FOLLOW installers → dispatch-time chain warning

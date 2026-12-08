@@ -2590,7 +2590,7 @@ public static class CommandDispatcher
                 string fallbackMessage =
                     CommandDescriber.IsGroundCommand(command) && !aircraft.IsOnGround
                         ? GroundCommandRequiresGroundMessage(command)
-                        : $"Unable to {CommandDescriber.DescribeNatural(command)}";
+                        : $"Unable to {CommandDescriber.DescribeInstruction(command)}";
                 return new CommandResult(false, fallbackMessage, NoDispatcherArm: true);
         }
     }
@@ -2905,7 +2905,7 @@ public static class CommandDispatcher
     /// and the dry-run ground guard so the user reads the same sentence whichever one rejects the command.
     /// </summary>
     private static string GroundCommandRequiresGroundMessage(ParsedCommand cmd) =>
-        $"{CommandDescriber.DescribeNatural(cmd)} requires the aircraft to be on the ground";
+        $"{CommandDescriber.DescribeInstruction(cmd)} requires the aircraft to be on the ground";
 
     /// <summary>
     /// Applies a single command during dry-run validation. Handles both normal
@@ -3449,11 +3449,11 @@ public static class CommandDispatcher
     /// </summary>
     private static string ComposeUnable(ParsedCommand cmd, string reason)
     {
-        string natural = CommandDescriber.DescribeNatural(cmd);
+        string instruction = CommandDescriber.DescribeInstruction(cmd);
         string command =
-            ((natural.Length > 1) && char.IsUpper(natural[0]) && char.IsLower(natural[1]))
-                ? char.ToLowerInvariant(natural[0]) + natural[1..]
-                : natural;
+            ((instruction.Length > 1) && char.IsUpper(instruction[0]) && char.IsLower(instruction[1]))
+                ? char.ToLowerInvariant(instruction[0]) + instruction[1..]
+                : instruction;
         string because = reason.StartsWith("unable,", StringComparison.OrdinalIgnoreCase) ? reason["unable,".Length..].TrimStart() : reason;
         return $"unable {command}: {because}";
     }
@@ -3730,7 +3730,7 @@ public static class CommandDispatcher
             {
                 if (CommandDescriber.IsGroundCommand(cmd) && !aircraft.IsOnGround)
                 {
-                    return new CommandResult(false, $"{CommandDescriber.DescribeNatural(cmd)} requires the aircraft to be on the ground");
+                    return new CommandResult(false, $"{CommandDescriber.DescribeInstruction(cmd)} requires the aircraft to be on the ground");
                 }
             }
         }
@@ -3950,7 +3950,7 @@ public static class CommandDispatcher
         CommandAcceptance acceptance = currentPhase.CanAcceptCommand(cmdType);
         if (acceptance.IsRejected)
         {
-            string reason = acceptance.Reason ?? $"Cannot accept {CommandDescriber.DescribeNatural(firstCmd)} during {currentPhase.Name}";
+            string reason = acceptance.Reason ?? $"Cannot accept {CommandDescriber.DescribeInstruction(firstCmd)} during {currentPhase.Name}";
             return WithRejectedCommand(new CommandResult(false, reason), firstCmd);
         }
 

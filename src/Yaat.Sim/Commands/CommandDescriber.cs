@@ -3,6 +3,7 @@ using System.Text;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
+using Yaat.Sim.Data.MilitaryRoutes;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Pilot;
 
@@ -1153,12 +1154,30 @@ public static class CommandDescriber
         return fixText is null ? $"{via}, except maintain {speed}" : $"{via}, except maintain {speed} until {fixText}";
     }
 
+    /// <summary>
+    /// The command in the imperative form refusal and error text states, where <see cref="DescribeNatural"/>'s readback words
+    /// read as a statement ("Proceeding eastbound (heading 090)") or as their opposite ("No speed restrictions"). A command
+    /// with no instruction form of its own keeps its natural text.
+    /// </summary>
+    internal static string DescribeInstruction(ParsedCommand command) =>
+        command switch
+        {
+            FlyHeadingCommand { Cardinal: { } cardinal } cmd =>
+                $"Proceed {DirectionWord(cardinal)} (heading {cmd.MagneticHeading.ToDisplayString()})",
+            DeleteSpeedRestrictionsCommand => "Delete speed restrictions",
+            NormalRateCommand => "Resume normal rate",
+            SpeedMaxCommand => "Maintain maximum forward speed",
+            GiveWayCommand cmd => $"Give way to {cmd.TargetCallsign}",
+            AssignRunwayCommand cmd => $"Assign runway {cmd.RunwayId}",
+            _ => DescribeNatural(command),
+        };
+
     internal static string DescribeNatural(ParsedCommand command)
     {
         return command switch
         {
             FlyHeadingCommand cmd => cmd.Cardinal is { } cardinal
-                ? $"Proceed {DirectionWord(cardinal)} (heading {cmd.MagneticHeading.ToDisplayString()})"
+                ? $"Proceeding {DirectionWord(cardinal)} (heading {cmd.MagneticHeading.ToDisplayString()})"
                 : $"Fly heading {cmd.MagneticHeading.Degrees:000}",
             TurnLeftCommand cmd => $"Turn left heading {cmd.MagneticHeading.Degrees:000}",
             TurnRightCommand cmd => $"Turn right heading {cmd.MagneticHeading.Degrees:000}",
@@ -1166,19 +1185,19 @@ public static class CommandDescriber
             RightTurnCommand cmd => $"Turn {cmd.Degrees} degrees right",
             FlyPresentHeadingCommand => "Fly present heading",
             ClimbMaintainCommand cmd => FormatClimbMaintainNatural(cmd),
-            DescendMaintainCommand cmd => $"Descend and maintain {cmd.Altitude:N0}",
+            DescendMaintainCommand cmd => $"Descend and maintain {AircraftStatusDescriber.FormatAltitudeCompact(cmd.Altitude)}",
             MaintainPresentAltitudeCommand => "Maintain present altitude",
             SpeedCommand cmd => FormatSpeedNatural(cmd),
             ResumeNormalSpeedCommand => "Resume normal speed",
             ResumePublishedSpeedCommand => "Resume published speed",
             ReduceToFinalApproachSpeedCommand => "Reduce to final approach speed",
-            DeleteSpeedRestrictionsCommand => "Delete speed restrictions",
+            DeleteSpeedRestrictionsCommand => "No speed restrictions",
             // No AircraftState here, so the direction cannot be resolved — keep the slash form
             // rather than guessing, but say "climb/descent to" so it reads as the assignment it is.
             ExpediteCommand exp => exp.Altitude is not null ? $"Expedite climb/descent to {exp.Altitude:N0}" : "Expedite climb/descent",
-            NormalRateCommand => "Resume normal rate",
+            NormalRateCommand => "Normal rate",
             MachCommand mach => $"Maintain Mach {mach.MachNumber:F2}",
-            SpeedMaxCommand => "Maintain maximum forward speed",
+            SpeedMaxCommand => "Maximum forward speed",
             ForceHeadingCommand cmd => $"Force heading {cmd.MagneticHeading.Degrees:000}",
             ForceAltitudeCommand cmd => $"Force altitude {cmd.Altitude:N0}",
             ForceSpeedCommand cmd => $"Force speed {cmd.Speed}",
@@ -1189,7 +1208,7 @@ public static class CommandDescriber
             WarpGroundCommand cmd => cmd.NodeId is int nid2 ? $"Warp to node #{nid2}"
             : cmd.ParkingName is string p2 ? $"Warp to parking {p2}"
             : $"Warp to {cmd.Taxiway1}/{cmd.Taxiway2} intersection",
-            DirectToCommand cmd => $"Proceed direct {string.Join(" ", cmd.Fixes.Select(f => f.Name))}",
+            DirectToCommand cmd => $"Proceed direct to {string.Join(" ", cmd.Fixes.Select(f => f.Name))}",
             ForceDirectToCommand cmd => $"Force direct {string.Join(" ", cmd.Fixes.Select(f => f.Name))}",
             ConstrainedForceDirectToCommand cmd => $"Force direct {string.Join(" ", cmd.Fixes.Select(f => f.Name))} (constrained)",
             AppendDirectToCommand cmd => $"Then direct {string.Join(" ", cmd.Fixes.Select(f => f.Name))}",
@@ -1197,7 +1216,7 @@ public static class CommandDescriber
             TurnLeftDirectToCommand cmd => $"Turn left, direct {string.Join(" ", cmd.Fixes.Select(f => f.Name))}",
             TurnRightDirectToCommand cmd => $"Turn right, direct {string.Join(" ", cmd.Fixes.Select(f => f.Name))}",
             ProceedOnCourseCommand => "Proceed on course",
-            ExpectApproachCommand cmd => $"Expect {cmd.ApproachId} approach{(cmd.AirportCode is not null ? $" at {cmd.AirportCode}" : "")}",
+            ExpectApproachCommand cmd => DescribeExpectApproachNatural(cmd),
             SquawkCommand cmd => $"Squawk {cmd.Code:D4}",
             SquawkResetCommand => "Squawk assigned",
             SquawkVfrCommand => "Squawk VFR",
@@ -1223,8 +1242,8 @@ public static class CommandDescriber
             EnterLeftBaseCommand elb => DescribePatternEntryNatural("left base", elb.RunwayId, elb.FinalDistanceNm),
             EnterRightBaseCommand erb => DescribePatternEntryNatural("right base", erb.RunwayId, erb.FinalDistanceNm),
             EnterFinalCommand ef => ef.RunwayId is not null
-                ? $"Make straight-in, Runway {RunwayIdentifier.ToDisplayDesignator(ef.RunwayId)}"
-                : "Make straight-in",
+                ? $"Make straight in, Runway {RunwayIdentifier.ToDisplayDesignator(ef.RunwayId)}"
+                : "Make straight in",
             MakeLeftTrafficCommand => "Make left traffic",
             MakeRightTrafficCommand => "Make right traffic",
             TurnCrosswindCommand => "Turn crosswind",
@@ -1244,23 +1263,23 @@ public static class CommandDescriber
             MakeRight270Command => "Make right 270",
             PatternSizeCommand ps => $"Pattern size {ps.SizeNm:G} NM",
             MakeNormalApproachCommand => "Make normal approach",
-            Cancel270Command => "Cancel 270",
+            Cancel270Command => "Cancel the 270",
             MakeLeftSTurnsCommand mls => $"S-turns, initial left, {mls.Count}",
             MakeRightSTurnsCommand mrs => $"S-turns, initial right, {mrs.Count}",
             OffsetLeftPatternCommand ofl => $"Offset pattern left {ofl.OffsetNm ?? 0.5:G} NM",
             OffsetRightPatternCommand ofr => $"Offset pattern right {ofr.OffsetNm ?? 0.5:G} NM",
             Plan270Command => "Plan 270 at next turn",
             CircleAirportCommand => "Circle airport",
-            TouchAndGoCommand => "Cleared touch-and-go",
-            StopAndGoCommand => "Cleared stop-and-go",
+            TouchAndGoCommand => "Cleared touch and go",
+            StopAndGoCommand => "Cleared stop and go",
             LowApproachCommand { AtOrAboveAltitude: { } atOrAbove } => $"Cleared low approach at or above {atOrAbove:N0}",
             LowApproachCommand => "Cleared low approach",
             ClearedForOptionCommand => "Cleared for the option",
             HoldPresentPosition360Command cmd => cmd.Direction == TurnDirection.Left
-                ? "Hold present position, left 360s"
-                : "Hold present position, right 360s",
+                ? "Hold present position, left turns"
+                : "Hold present position, right turns",
             HoldPresentPositionHoverCommand => "Hold present position",
-            HoldAtFixOrbitCommand cmd => $"Hold at {cmd.FixName}, {(cmd.Direction == TurnDirection.Left ? "left" : "right")} 360s",
+            HoldAtFixOrbitCommand cmd => $"Hold at {cmd.FixName}, {(cmd.Direction == TurnDirection.Left ? "left" : "right")} turns",
             HoldAtFixHoverCommand cmd => $"Hold at {cmd.FixName}",
             WaitCommand cmd => $"Wait {cmd.Seconds} seconds",
             WaitDistanceCommand cmd => $"Wait {cmd.DistanceNm} nm",
@@ -1278,13 +1297,13 @@ public static class CommandDescriber
             HoldPositionCommand => "Hold position",
             ResumeCommand resume => FormatResumeNatural(resume),
             CrossRunwayCommand cross => FormatCrossNatural(cross),
-            HoldShortCommand hs => $"Hold short of {hs.Target.ToNatural()}",
+            HoldShortCommand hs => $"Hold short of {HoldShortTargetNatural(hs.Target)}",
             FollowCommand follow => $"Follow {follow.TargetCallsign}",
             FollowGroundCommand follow => $"Follow {follow.TargetCallsign} (ground)",
-            GiveWayCommand gw => $"Give way to {gw.TargetCallsign}",
-            ExitLeftCommand el => (el.Taxiway is not null ? $"Exit left at {el.Taxiway}" : "Exit left") + (el.Expedite ? WithoutDelaySuffix : ""),
-            ExitRightCommand er => (er.Taxiway is not null ? $"Exit right at {er.Taxiway}" : "Exit right") + (er.Expedite ? WithoutDelaySuffix : ""),
-            ExitTaxiwayCommand et => $"Exit at {et.Taxiway}" + (et.Expedite ? WithoutDelaySuffix : ""),
+            GiveWayCommand gw => $"Behind the traffic ({gw.TargetCallsign})",
+            ExitLeftCommand el => (el.Taxiway is not null ? $"Exit left {el.Taxiway}" : "Exit left") + (el.Expedite ? WithoutDelaySuffix : ""),
+            ExitRightCommand er => (er.Taxiway is not null ? $"Exit right {er.Taxiway}" : "Exit right") + (er.Expedite ? WithoutDelaySuffix : ""),
+            ExitTaxiwayCommand et => $"Exit {et.Taxiway}" + (et.Expedite ? WithoutDelaySuffix : ""),
             TaxiAllCommand taxiAll => FormatTaxiAllNatural(taxiAll),
             BreakConflictCommand => $"Ignore ground conflicts ({GroundCommandHandler.BreakDurationSeconds:F0} s)",
             ClearRunwayCommand => "Continue forward, clear of the runway, then hold",
@@ -1298,23 +1317,33 @@ public static class CommandDescriber
             SayPositionCommand => "Say position",
             ContactCommand cmd => cmd.Target is not null ? $"Contact {cmd.Target}" : "Contact next controller",
             FrequencyChangeApprovedCommand => "Frequency change approved",
-            ClearedBravoAirspaceCommand => "Cleared into Bravo airspace",
+            ClearedBravoAirspaceCommand => "Cleared through Bravo airspace",
             RemainOutsideBravoCommand cmd => cmd.Minutes is { } minutes
-                ? $"Remain outside Bravo airspace, expect clearance in {minutes} min"
-                : "Remain outside Bravo airspace",
+                ? $"Remain outside the Bravo, expect clearance in {minutes} {(minutes == 1 ? "minute" : "minutes")}"
+                : "Remain outside the Bravo",
             AcknowledgePilotContactCommand => "Standby",
             SayAgainCommand cmd => cmd.CallsignOnly ? "Say again callsign" : "Say again",
             SayAgainUnaddressedCommand cmd => cmd.CallsignOnly ? "Aircraft calling, say again your call sign" : "Aircraft calling, say again",
             UnsupportedCommand cmd => cmd.RawText,
             ClearedApproachCommand cmd => FormatCappNatural(cmd),
-            JoinApproachCommand cmd => $"Join {cmd.ApproachId} approach{(cmd.AirportCode is not null ? $" at {cmd.AirportCode}" : "")}",
-            ClearedApproachStraightInCommand cmd => $"Cleared straight-in {cmd.ApproachId} approach",
-            JoinApproachStraightInCommand cmd => $"Join straight-in {cmd.ApproachId} approach",
+            JoinApproachCommand cmd => DescribeJoinApproachNatural(CanonicalCommandType.JoinApproach, cmd.ApproachId, cmd.AirportCode, cmd.Force),
+            ClearedApproachStraightInCommand cmd => DescribeJoinApproachNatural(
+                CanonicalCommandType.ClearedApproachStraightIn,
+                cmd.ApproachId,
+                cmd.AirportCode,
+                false
+            ),
+            JoinApproachStraightInCommand cmd => DescribeJoinApproachNatural(
+                CanonicalCommandType.JoinApproachStraightIn,
+                cmd.ApproachId,
+                cmd.AirportCode,
+                false
+            ),
             JoinFinalApproachCourseCommand cmd => cmd.ApproachId is not null
                 ? $"Join final approach course, {cmd.ApproachId}"
                 : "Join final approach course",
             JoinStarCommand cmd => FormatJarrNatural(cmd),
-            JoinAirwayCommand cmd => $"Join airway {cmd.AirwayId}",
+            JoinAirwayCommand cmd => $"Fly present heading, join {cmd.AirwayId}",
             ClearedIntoMilitaryRouteCommand cmd => DescribeClearedIntoMilitaryRouteNatural(cmd),
             MaintainMilitaryRouteAltitudesCommand => "Maintain military route altitudes",
             ClearedOutOfMilitaryRouteCommand cmd => DescribeClearedOutOfMilitaryRouteNatural(cmd),
@@ -1322,13 +1351,16 @@ public static class CommandDescriber
             ClearedToConductRefuelingCommand cmd => cmd.BlockFloorFt is { } floor && cmd.BlockCeilingFt is { } ceiling
                 ? $"Cleared to conduct refueling along {cmd.Designator} track, maintain block {floor:N0} through {ceiling:N0}"
                 : $"Cleared to conduct refueling along {cmd.Designator} track",
-            JoinRadialOutboundCommand cmd => $"Join {cmd.FixName} {cmd.Radial:000} radial outbound",
-            JoinRadialInboundCommand cmd => $"Join {cmd.FixName} {cmd.Radial:000} radial inbound",
+            JoinRadialOutboundCommand cmd => $"Fly present heading, intercept the {cmd.FixName} {cmd.Radial:000} radial outbound",
+            JoinRadialInboundCommand cmd => $"Fly present heading, intercept the {cmd.FixName} {cmd.Radial:000} radial inbound",
             HoldingPatternCommand cmd => FormatHoldNatural(cmd),
             PositionTurnAltitudeClearanceCommand cmd => FormatPtacNatural(cmd),
-            ClimbViaCommand cmd => cmd.Altitude is not null ? $"Climb via SID, except maintain {cmd.Altitude:N0}" : "Climb via SID",
-            DescendViaCommand cmd => cmd.Speed is not null ? $"Descend via STAR, {cmd.Speed} knots at {cmd.SpeedFixName}"
-            : cmd.Altitude is not null ? $"Descend via STAR, except maintain {cmd.Altitude:N0}"
+            ClimbViaCommand cmd => cmd.Altitude is { } cvAlt
+                ? $"Climb via SID, except maintain {AircraftStatusDescriber.FormatAltitudeCompact(cvAlt)}"
+                : "Climb via SID",
+            DescendViaCommand cmd => (cmd.Speed is not null) && (cmd.SpeedFixName is { } speedFix)
+                ? $"Descend via STAR, except cross {speedFix} at {cmd.Speed} knots"
+            : cmd.Altitude is { } dvAlt ? $"Descend via STAR, except maintain {AircraftStatusDescriber.FormatAltitudeCompact(dvAlt)}"
             : "Descend via STAR",
             DescendViaExceptSpeedCommand cmd => DescribeDvxmNatural(cmd, cmd.FixName, starId: null),
             CrossFixCommand cmd => FormatCfixNatural(cmd),
@@ -1340,7 +1372,7 @@ public static class CommandDescriber
             ReportFieldAdvisoryCommand => "Report field in sight",
             ReportFieldInSightForcedCommand => "Report field in sight (forced)",
             ReportTrafficInSightCommand cmd => cmd.TargetCallsign is not null
-                ? $"Report traffic in sight, {cmd.TargetCallsign}"
+                ? $"Report traffic in sight ({cmd.TargetCallsign})"
                 : "Report traffic in sight",
             ReportTrafficAdvisoryCommand { Details: not null } cmd => FormatTrafficAdvisoryPhrase(cmd.Details),
             ReportTrafficAdvisoryCommand => "Report traffic in sight",
@@ -1351,7 +1383,7 @@ public static class CommandDescriber
             ReportTrafficLandmarkCommand { Details: not null } cmd => FormatTrafficLandmarkPhrase(cmd.Details),
             ReportTrafficLandmarkCommand => "Report traffic in sight",
             ReportTrafficInSightForcedCommand cmd => cmd.TargetCallsign is not null
-                ? $"Report traffic in sight, {cmd.TargetCallsign} (forced)"
+                ? $"Report traffic in sight ({cmd.TargetCallsign}) (forced)"
                 : "Report traffic in sight (forced)",
             ReportCommand cmd => FormatReportNatural(cmd),
             SafetyAlertCommand { Details: not null } cmd => FormatSafetyAlertPhrase(cmd.Details),
@@ -1413,7 +1445,7 @@ public static class CommandDescriber
             CoordinationReorderCommand cmd => $"Move coordination message to line {cmd.Position}",
             CoordinationModifyCommand cmd => $"Set coordination message text: {cmd.Text}",
             // Data / ASDE-X
-            AssignRunwayCommand cmd => $"Assign runway {cmd.RunwayId}",
+            AssignRunwayCommand cmd => $"Runway {cmd.RunwayId}",
             Scratchpad1Command cmd => cmd.Text.Length > 0 ? $"Set scratchpad 1: {cmd.Text}" : "Clear scratchpad 1",
             Scratchpad2Command cmd => cmd.Text.Length > 0 ? $"Set scratchpad 2: {cmd.Text}" : "Clear scratchpad 2",
             TemporaryAltitudeCommand cmd => $"Temporary altitude {cmd.AltitudeHundreds * 100:N0}",
@@ -1826,7 +1858,7 @@ public static class CommandDescriber
         {
             SpeedModifier.Floor => $"Maintain {cmd.Speed} knots or greater{suffix}",
             SpeedModifier.Ceiling => $"Do not exceed {cmd.Speed} knots{suffix}",
-            _ => $"Speed {cmd.Speed} knots{suffix}",
+            _ => $"Maintain {cmd.Speed} knots{suffix}",
         };
     }
 
@@ -1834,9 +1866,9 @@ public static class CommandDescriber
     {
         return cmd.Modifier switch
         {
-            AltitudeAssignmentModifier.AtOrAbove => $"Maintain at or above {cmd.Altitude:N0}",
-            AltitudeAssignmentModifier.AtOrBelow => $"Maintain at or below {cmd.Altitude:N0}",
-            _ => $"Climb and maintain {cmd.Altitude:N0}",
+            AltitudeAssignmentModifier.AtOrAbove => $"Maintain at or above {AircraftStatusDescriber.FormatAltitudeCompact(cmd.Altitude)}",
+            AltitudeAssignmentModifier.AtOrBelow => $"Maintain at or below {AircraftStatusDescriber.FormatAltitudeCompact(cmd.Altitude)}",
+            _ => $"Climb and maintain {AircraftStatusDescriber.FormatAltitudeCompact(cmd.Altitude)}",
         };
     }
 
@@ -2266,7 +2298,7 @@ public static class CommandDescriber
         }
         if (ga.TargetAltitude is not null)
         {
-            msg += $", climb to {ga.TargetAltitude:N0}";
+            msg += $", climb and maintain {AircraftStatusDescriber.FormatAltitudeCompact(ga.TargetAltitude.Value)}";
         }
         return msg;
     }
@@ -2308,7 +2340,7 @@ public static class CommandDescriber
 
         if (distNm is not null)
         {
-            msg += $", {distNm:G}nm final";
+            msg += $" ({distNm:G}nm final)";
         }
 
         return msg;
@@ -2342,29 +2374,76 @@ public static class CommandDescriber
         return string.Join(' ', parts);
     }
 
+    /// <summary>
+    /// A CAPP in its readback's words ("Cleared direct SUNOL, cross SUNOL at or above 3400, cleared ILS runway 28R approach"),
+    /// the id that names a runway but no type as a trailing parenthetical, the force marker as another.
+    /// </summary>
     private static string FormatCappNatural(ClearedApproachCommand cmd)
     {
-        string msg = "Cleared";
-        if (cmd.AtFix is not null)
+        PilotSpeechText? approach = ApproachNameNatural(cmd.ApproachId);
+        string unnamed = ((approach is null) && ApproachReadbackName.NamesRunwayButNoType(cmd.ApproachId)) ? $" ({cmd.ApproachId})" : "";
+        return AircraftStatusDescriber.CapitalizeFirst(ApproachCommandHandler.ClearedApproachReadback(cmd, approach).Terminal)
+            + unnamed
+            + (cmd.Force ? " (forced)" : "");
+    }
+
+    /// <summary>
+    /// The readback name of a typed approach id ("ILS runway 28R") or of a circling one's type and letter ("VOR A"), the id
+    /// itself when no readback names it; null for no id, and for one naming a runway but no type, which reads "cleared approach".
+    /// </summary>
+    private static PilotSpeechText? ApproachNameNatural(string? approachId)
+    {
+        if (string.IsNullOrWhiteSpace(approachId))
         {
-            msg += $" at {cmd.AtFix},";
+            return null;
         }
-        if (cmd.DctFix is not null)
+
+        if (ApproachReadbackName.ForShorthand(approachId) is { } typed)
         {
-            msg += $" direct {cmd.DctFix},";
+            return typed;
         }
-        if (cmd.CrossFixAltitude is not null && cmd.CrossFixAltType is not null)
+
+        if (ApproachReadbackName.ForCirclingId(approachId) is { } circling)
         {
-            string altWord = cmd.CrossFixAltType switch
-            {
-                CrossFixAltitudeType.AtOrAbove => " at or above",
-                CrossFixAltitudeType.AtOrBelow => " at or below",
-                _ => "",
-            };
-            msg += $" cross{altWord} {cmd.CrossFixAltitude:N0},";
+            return circling;
         }
-        msg += $" {cmd.ApproachId} approach";
-        return msg;
+
+        return ApproachReadbackName.NamesRunwayButNoType(approachId) ? null : new PilotSpeechText(approachId, approachId);
+    }
+
+    /// <summary>
+    /// A straight-in clearance or an approach join in its readback's words ("Join the ILS runway 28R approach"), a typed airport and
+    /// the force marker as trailing parentheticals.
+    /// </summary>
+    private static string DescribeJoinApproachNatural(CanonicalCommandType readbackType, string approachId, string? airportCode, bool forced)
+    {
+        PilotSpeechText name = ApproachNameNatural(approachId) ?? new PilotSpeechText(approachId, approachId);
+        string text = ApproachCommandHandler.JoinApproachReadback(readbackType, name)?.Terminal ?? approachId;
+        string airport = airportCode is not null ? $" (at {airportCode})" : "";
+        return AircraftStatusDescriber.CapitalizeFirst(text) + airport + (forced ? " (forced)" : "");
+    }
+
+    /// <summary>
+    /// An EAPP in its readback's words: "Expect visual approach runway 28R", "Expect approach runway 28R" for an id naming no type,
+    /// else "Expect ILS runway 28R approach"; the id itself when no readback names it. A typed airport trails as a parenthetical.
+    /// </summary>
+    private static string DescribeExpectApproachNatural(ExpectApproachCommand cmd)
+    {
+        string airport = cmd.AirportCode is not null ? $" (at {cmd.AirportCode})" : "";
+        string id = cmd.ApproachId.Trim().ToUpperInvariant();
+        if (ApproachIds.TryParseVisual(id, out string? visualRunway))
+        {
+            return $"Expect visual approach runway {RunwayIdentifier.ToDisplayDesignator(visualRunway)}{airport}";
+        }
+
+        if (ApproachReadbackName.NamesRunwayButNoType(id) && (NavigationDatabase.ParseShorthand(id)?.Runway is { } runway))
+        {
+            return $"Expect approach runway {PhraseologyVerbalizer.CompactRunway(runway)}{airport}";
+        }
+
+        return (ApproachReadbackName.ForShorthand(id) ?? ApproachReadbackName.ForCirclingId(id)) is { } name
+            ? $"Expect {name.Terminal} approach{airport}"
+            : $"Expect {id} approach{airport}";
     }
 
     private static string FormatHoldCanonical(HoldingPatternCommand cmd)
@@ -2397,30 +2476,32 @@ public static class CommandDescriber
             _ => "",
         };
 
-    /// <summary>A HOLDP's EFC for the queue view: ", expect further clearance 1530" or ", expect further clearance in 15 minutes".</summary>
-    private static string EfcNatural(HoldEfc? efc) =>
-        efc switch
-        {
-            { MinutesFromNow: 1 } => ", expect further clearance in 1 minute",
-            { MinutesFromNow: { } minutes } => $", expect further clearance in {minutes.ToString(CultureInfo.InvariantCulture)} minutes",
-            { ZuluHhmm: { } hhmm } => $", expect further clearance {hhmm.ToString("D4", CultureInfo.InvariantCulture)}",
-            _ => "",
-        };
-
+    /// <summary>
+    /// A HOLDP in its readback's words ("Hold east of SUNOL on the 270 inbound course, 10 mile leg, left turns, expect further
+    /// clearance 1530"), then the RPO-only extras in one trailing parenthetical: right turns, a typed entry, and a relative EFC,
+    /// which the readback states as the Zulu time it converts to at dispatch.
+    /// </summary>
     private static string FormatHoldNatural(HoldingPatternCommand cmd)
     {
-        string dir = cmd.Direction == TurnDirection.Left ? "left" : "right";
-        string leg = cmd.LegLength is { } length
-            ? $", {length.ToString(CultureInfo.InvariantCulture)} {(cmd.IsMinuteBased ? "minute" : "nm")} legs"
-            : "";
-        string entry = cmd.Entry switch
+        string readback = PilotResponder.BuildHoldingPatternClause(cmd, cmd.Efc?.ZuluHhmm).Terminal;
+        var extras = new List<string>();
+        if (cmd.Direction != TurnDirection.Left)
         {
-            HoldingEntry.Direct => ", direct entry",
-            HoldingEntry.Teardrop => ", teardrop entry",
-            HoldingEntry.Parallel => ", parallel entry",
-            _ => "",
-        };
-        return $"Hold at {cmd.FixName}, {cmd.InboundCourse:000} inbound{leg}, {dir} turns{entry}{EfcNatural(cmd.Efc)}";
+            extras.Add("right turns");
+        }
+
+        if (cmd.Entry is { } entry)
+        {
+            extras.Add($"{entry.ToString().ToLowerInvariant()} entry");
+        }
+
+        if (cmd.Efc is { MinutesFromNow: { } minutes })
+        {
+            extras.Add($"expect further clearance in {minutes.ToString(CultureInfo.InvariantCulture)} {(minutes == 1 ? "minute" : "minutes")}");
+        }
+
+        string sentence = AircraftStatusDescriber.CapitalizeFirst(readback);
+        return extras.Count == 0 ? sentence : $"{sentence} ({string.Join(", ", extras)})";
     }
 
     private static string FormatCfixCanonical(CrossFixCommand cmd)
@@ -2491,6 +2572,12 @@ public static class CommandDescriber
         }
         return string.Join(" ", parts);
     }
+
+    /// <summary>A hold-short target as the readback names it: "runway 28R" for a runway, else "C", "C at J" or "spot 17".</summary>
+    private static string HoldShortTargetNatural(HoldShortTarget target) =>
+        (!target.IsSpot && !string.IsNullOrEmpty(target.Target) && CommandParser.IsRunwayArg(target.Target))
+            ? $"runway {target.ToNatural()}"
+            : target.ToNatural();
 
     private static string FormatResumeNatural(ResumeCommand resume)
     {
@@ -2767,13 +2854,12 @@ public static class CommandDescriber
             TurnDirection.Right => "Turn right",
             _ => "Fly",
         };
-        string headingPart = cmd.MagneticHeading is { } h
-            ? $"{headingVerb} heading {h.ToDisplayInt():000}"
-            : "Keep the assigned heading, else present heading";
-        string altPart = cmd.Altitude is { } a ? $"maintain {a:N0}" : "maintain present altitude";
-        string clearedVerb = cmd.Forced ? "forced cleared" : "cleared";
-        string approachPart = cmd.ApproachId is not null ? $", {clearedVerb} {cmd.ApproachId} approach" : $", {clearedVerb} approach";
-        return $"{headingPart}, {altPart}{approachPart}";
+        string headingPart = cmd.MagneticHeading is { } h ? $"{headingVerb} heading {h.ToDisplayInt():000}" : "Fly present heading";
+        string altPart = cmd.Altitude is { } a ? $"maintain {AircraftStatusDescriber.FormatAltitudeCompact(a)}" : "maintain present altitude";
+        PilotSpeechText? approach = ApproachNameNatural(cmd.ApproachId);
+        string approachPart = approach is { } named ? $"cleared {named.Terminal} approach" : "cleared approach";
+        string unnamed = ((approach is null) && ApproachReadbackName.NamesRunwayButNoType(cmd.ApproachId)) ? $" ({cmd.ApproachId})" : "";
+        return $"{headingPart}, {altPart}, {approachPart}{unnamed}{(cmd.Forced ? " (forced)" : "")}";
     }
 
     private static string FormatJarrNatural(JoinStarCommand cmd)
@@ -3239,13 +3325,12 @@ public static class CommandDescriber
 
     private static string DescribeClearedIntoMilitaryRouteNatural(ClearedIntoMilitaryRouteCommand cmd)
     {
+        string route = MilitaryRouteDatabase.Normalize(cmd.Designator);
         if (cmd.AltitudeFt is not { } altitude)
         {
-            return $"Cleared into {cmd.Designator}, maintain {cmd.Designator} altitudes";
+            return $"Cleared into {route}, maintain {route} altitudes";
         }
 
-        return cmd.AtOrBelow
-            ? $"Cleared into {cmd.Designator}, maintain at or below {altitude:N0}"
-            : $"Cleared into {cmd.Designator}, maintain {altitude:N0}";
+        return cmd.AtOrBelow ? $"Cleared into {route}, maintain at or below {altitude:N0}" : $"Cleared into {route}, maintain {altitude:N0}";
     }
 }
