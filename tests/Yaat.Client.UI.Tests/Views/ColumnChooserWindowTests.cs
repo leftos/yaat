@@ -122,6 +122,29 @@ public class ColumnChooserWindowTests : IDisposable
         }
     }
 
+    [AvaloniaFact(Timeout = 60_000)]
+    public void ImportedColumnLayoutWithoutAge_StagesAgeRightAfterInfo()
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            DataGrid grid = EmbeddedGrid(main);
+            ColumnChooserWindow chooser = OpenChooser(main, vm, grid);
+            List<string> exported = ["Info", .. chooser.Entries.Select(e => e.Key).Where(k => (k != "Age") && (k != "Info"))];
+            ImportInto(chooser, WriteGridLayoutFile(new SavedGridLayout { ColumnOrder = exported }));
+
+            List<string> staged = [.. chooser.Entries.Select(e => e.Key)];
+            chooser.Close();
+
+            Assert.Equal(["Info", "Age"], staged.GetRange(0, 2));
+            Assert.Equal(exported.Count + 1, staged.Count);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
     private static DataGrid EmbeddedGrid(MainWindow main) => main.FindControl<DataGridView>("EmbeddedDataGridView")!.GetDataGrid()!;
 
     private static ColumnChooserWindow OpenChooser(MainWindow main, MainViewModel vm, DataGrid grid)

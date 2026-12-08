@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.Services;
+using Yaat.Client.Views;
 
 namespace Yaat.Client.UI.Tests;
 
@@ -10,6 +11,27 @@ namespace Yaat.Client.UI.Tests;
 // inter-instance Save() race noted in Save_ConcurrentWritersDoNotRaceOnTmpFile.
 public class UserPreferencesLayoutTests
 {
+    [Fact]
+    public void AircraftListColumnOrder_SavedBeforeAge_PlacesAgeRightAfterInfo()
+    {
+        string[] columns = ["Callsign", "Info", "Age", "RPO", "Status"];
+
+        Assert.Equal(["Callsign", "Info", "Age", "RPO", "Status"], GridColumnOrder.Merge(["Callsign", "Info", "RPO", "Status"], columns));
+        Assert.Equal(["Status", "Info", "Age", "Callsign", "RPO"], GridColumnOrder.Merge(["Status", "Info", "Callsign", "RPO"], columns));
+    }
+
+    [Fact]
+    public void AircraftListColumnOrder_SavedKeyTheGridNoLongerHas_IsDropped() =>
+        Assert.Equal(["Info", "Callsign"], GridColumnOrder.Merge(["Info", "Gone", "Callsign"], ["Callsign", "Info"]));
+
+    [Fact]
+    public void AircraftListColumnOrder_RepeatedSavedKey_AppearsOnce() =>
+        Assert.Equal(["Info", "Callsign"], GridColumnOrder.Merge(["Info", "Callsign", "Info"], ["Callsign", "Info"]));
+
+    [Fact]
+    public void AircraftListColumnOrder_MissingFirstColumn_GoesFirst() =>
+        Assert.Equal(["Callsign", "Status", "Info"], GridColumnOrder.Merge(["Status", "Info"], ["Callsign", "Info", "Status"]));
+
     [Fact]
     public void SaveLayout_RoundTripsThroughDisk()
     {

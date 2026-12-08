@@ -245,14 +245,16 @@ public static class SharedMenuGroups
     /// The header every aircraft menu opens with, information rows only: the title row (<see cref="HeaderTitleRow"/>) —
     /// the callsign and the type the aircraft filed (<see cref="IMenuAircraft.DisplayAircraftType"/>), or the bare
     /// callsign with no aircraft model or no type — then the state line (<see cref="StateLineItem"/>) and the rows under
-    /// it, the route summary (<see cref="RouteSummaryItem"/>) and the hold status (<see cref="HoldStatusItem"/>) the
-    /// aircraft's own state raises. Every row carries <see cref="HeaderClass"/>, so together they draw as one shaded block
+    /// it, a live-feed track's last update (<see cref="LiveTrafficAgeItem"/>), the route summary
+    /// (<see cref="RouteSummaryItem"/>) and the hold status (<see cref="HoldStatusItem"/>) the aircraft's own state raises.
+    /// Every row carries <see cref="HeaderClass"/>, so together they draw as one shaded block
     /// (<see cref="MarkHeaderBlock"/>). The caller adds the separator under it.
     /// </summary>
     public static void AddHeader(ItemCollection items, IMenuAircraft? aircraft, MenuContext context)
     {
         items.Add(HeaderTitleRow(HeaderTitle(aircraft, context.Callsign)));
         TryAdd(items, StateLineItem(aircraft));
+        TryAdd(items, LiveTrafficAgeItem(aircraft));
         TryAdd(items, RouteSummaryItem(aircraft));
         TryAdd(items, HoldStatusItem(aircraft));
     }
@@ -263,6 +265,33 @@ public static class SharedMenuGroups
         TryAdd(items, TryLeaf(MenuIds.AircraftCommand, aircraft, context, host));
         TryAdd(items, TryLeaf(MenuIds.AircraftNote, aircraft, context, host));
     }
+
+    /// <summary>
+    /// The live-feed track's age row: <c>Last update {N} s ago ({SOURCE})</c>, the source as STARS, ERAM or ASDE-X and
+    /// left out when unknown, with <c> · coasting</c> appended while the track coasts. Null when the aircraft has no age
+    /// (simulated, or assumed from the feed). The menu is built at open, so the age is the one at that moment.
+    /// </summary>
+    private static MenuItem? LiveTrafficAgeItem(IMenuAircraft? aircraft)
+    {
+        if (aircraft?.LiveTrafficAgeSeconds is not { } age)
+        {
+            return null;
+        }
+
+        string? source = LiveTrafficSourceName(aircraft.LiveTrafficSource);
+        string text = (source is null) ? $"Last update {age} s ago" : $"Last update {age} s ago ({source})";
+        return HeaderDetailRow(aircraft.LiveTrafficStale ? $"{text} · coasting" : text);
+    }
+
+    /// <summary>The display name of a live-traffic wire source (<c>Stars</c>, <c>Eram</c>, <c>Asdex</c>), null for any other.</summary>
+    private static string? LiveTrafficSourceName(string? source) =>
+        source switch
+        {
+            "Stars" => "STARS",
+            "Eram" => "ERAM",
+            "Asdex" => "ASDE-X",
+            _ => null,
+        };
 
     /// <summary>The header title: <c>{callsign} · {type}</c>, or the bare callsign when there is no aircraft model or no type.</summary>
     private static string HeaderTitle(IMenuAircraft? aircraft, string callsign) =>

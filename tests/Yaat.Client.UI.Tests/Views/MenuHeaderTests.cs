@@ -633,7 +633,52 @@ public class MenuHeaderTests
         return [.. menu.Items.Select(Describe)];
     }
 
+    // --- The live-traffic age row, under the state line -----------------------------------------
+
+    [AvaloniaFact]
+    public void LiveTrafficAge_FreshAsdexShadow_ShowsTheAgeAndSourceUnderTheStateLine()
+    {
+        ItemCollection items = Header(LiveShadow(25, "Asdex", stale: false));
+
+        MenuItem row = Assert.IsType<MenuItem>(items[2]);
+        Assert.Equal("Last update 25 s ago (ASDE-X)", row.Header);
+        Assert.False(row.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public void LiveTrafficAge_CoastingEramShadow_AppendsCoasting() =>
+        Assert.Contains("Last update 70 s ago (ERAM) · coasting", DetailRows(LiveShadow(70, "Eram", stale: true)));
+
+    [AvaloniaFact]
+    public void LiveTrafficAge_StarsShadow_NamesStars() =>
+        Assert.Contains("Last update 10 s ago (STARS)", DetailRows(LiveShadow(10, "Stars", stale: false)));
+
+    [AvaloniaFact]
+    public void LiveTrafficAge_UnknownSource_DropsTheSource() =>
+        Assert.Contains("Last update 25 s ago", DetailRows(LiveShadow(25, null, stale: false)));
+
+    [AvaloniaFact]
+    public void LiveTrafficAge_SimulatedAircraft_HasNoRow() =>
+        Assert.DoesNotContain(
+            DetailRows(AirborneAircraft("ApproachNav", 2960, 180.4)),
+            text => text.StartsWith("Last update", StringComparison.Ordinal)
+        );
+
     // --- Fixtures -----------------------------------------------------------------------------
+
+    /// <summary>An airborne live-traffic shadow with the given wire age, feed source and coast state.</summary>
+    private static AircraftModel LiveShadow(int? ageSeconds, string? source, bool stale)
+    {
+        AircraftModel ac = AirborneAircraft("ApproachNav", 2960, 180.4);
+        ac.IsLiveTraffic = true;
+        ac.LiveTrafficAgeSeconds = ageSeconds;
+        ac.LiveTrafficSource = source;
+        ac.LiveTrafficStale = stale;
+        return ac;
+    }
+
+    /// <summary>The texts of the header's rows whose header is a plain string (the title's is a text block), in order.</summary>
+    private static List<string> DetailRows(AircraftModel ac) => [.. Header(ac).OfType<MenuItem>().Select(item => item.Header).OfType<string>()];
 
     private readonly NavigationDatabase _navDb = MenuGoldenFixtures.EnsureNavData();
 

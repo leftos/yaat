@@ -748,11 +748,20 @@ public partial class MainWindow : Window
         return column.DisplayIndex.ToString();
     }
 
+    /// <summary>The comparer a column sorts by because of its header alone (Status, Age), null for any other column.</summary>
+    private static IComparer? HeaderSortComparer(object? header) =>
+        header switch
+        {
+            "Status" => StatusSortComparer.Instance,
+            "Age" => LiveTrafficAgeSortComparer.Instance,
+            _ => null,
+        };
+
     internal static IComparer GetColumnSortComparer(DataGridColumn column)
     {
-        if (column.Header is string header && header == "Status")
+        if (HeaderSortComparer(column.Header) is { } byHeader)
         {
-            return StatusSortComparer.Instance;
+            return byHeader;
         }
 
         // Resolve the property to sort by. SortMemberPath wins; otherwise pull the path out of the
@@ -801,7 +810,7 @@ public partial class MainWindow : Window
                 }
 
                 int displayIndex = 0;
-                foreach (string key in layout.ColumnOrder)
+                foreach (string key in GridColumnOrder.Merge(layout.ColumnOrder, [.. dataGrid.Columns.Select(GetColumnKey)]))
                 {
                     if (keyToColumn.Remove(key, out DataGridColumn? col))
                     {

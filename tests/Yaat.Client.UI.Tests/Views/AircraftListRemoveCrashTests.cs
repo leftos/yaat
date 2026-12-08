@@ -257,6 +257,33 @@ public class AircraftListRemoveCrashTests
         Assert.Equal(3, vm.Aircraft.Count);
     }
 
+    // The Age column sorts by the live-traffic age with the production comparer, aircraft with no age (simulated) after
+    // every aircraft with one in an ascending sort.
+    [AvaloniaFact]
+    public void SortingAgeColumn_Ascending_PutsAircraftWithNoAgeLast()
+    {
+        (Window _, MainViewModel? vm, DataGrid _) = HostGrid([
+            MakeAircraft("N1"),
+            MakeAircraft("N2") with
+            {
+                LiveTrafficAgeSeconds = 30,
+            },
+            MakeAircraft("N3") with
+            {
+                LiveTrafficAgeSeconds = 5,
+            },
+            MakeAircraft("N4"),
+        ]);
+
+        var comparer = new GroupStableSortComparer(MainWindow.GetColumnSortComparer(new DataGridTemplateColumn { Header = "Age" }));
+        vm.AircraftView.SortDescriptions.Add(DataGridSortDescription.FromComparer(comparer));
+        vm.AircraftView.Refresh();
+        Dispatcher.UIThread.RunJobs();
+
+        int?[] expected = [5, 30, null, null];
+        Assert.Equal(expected, VisibleCallsigns(vm).Select(callsign => vm.Aircraft.First(a => a.Callsign == callsign).LiveTrafficAgeSeconds));
+    }
+
     // A column that resolves to no sort property (e.g. an action/template column) must sort as a
     // stable no-op, never throwing on the non-IComparable AircraftModel rows.
     [AvaloniaFact]

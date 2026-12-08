@@ -48,7 +48,27 @@ public class AircraftModelAssumedFromLiveTrafficTests
         Assert.False(model.AssumedFromLiveTraffic);
     }
 
-    private static AircraftDto Dto(bool assumedFromLiveTraffic) =>
+    [Fact]
+    public void FromDto_CarriesTheLiveTrafficAge()
+    {
+        var model = AircraftModel.FromDto(Dto(assumedFromLiveTraffic: false, liveTrafficAgeSeconds: 25));
+
+        Assert.Equal(25, model.LiveTrafficAgeSeconds);
+    }
+
+    [Fact]
+    public void UpdateFromDto_FollowsTheLiveTrafficAge()
+    {
+        var model = AircraftModel.FromDto(Dto(assumedFromLiveTraffic: false, liveTrafficAgeSeconds: 25));
+
+        model.UpdateFromDto(Dto(assumedFromLiveTraffic: false, liveTrafficAgeSeconds: 30));
+        Assert.Equal(30, model.LiveTrafficAgeSeconds);
+
+        model.UpdateFromDto(Dto(assumedFromLiveTraffic: true));
+        Assert.Null(model.LiveTrafficAgeSeconds);
+    }
+
+    private static AircraftDto Dto(bool assumedFromLiveTraffic, int? liveTrafficAgeSeconds = null) =>
         new()
         {
             Callsign = "UAL123",
@@ -71,5 +91,6 @@ public class AircraftModelAssumedFromLiveTrafficTests
             FlightRules = "IFR",
             Status = "",
             AssumedFromLiveTraffic = assumedFromLiveTraffic,
+            LiveTrafficAgeSeconds = liveTrafficAgeSeconds,
         };
 }

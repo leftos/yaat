@@ -48,6 +48,15 @@ public interface IMenuAircraft
     /// <summary>True when a simulated aircraft was seeded from a live-feed track and can be handed back with <c>UNASSUME</c>.</summary>
     bool AssumedFromLiveTraffic { get; }
 
+    /// <summary>True while a live-feed track has missed its sweeps and its position is dead-reckoned (coasting).</summary>
+    bool LiveTrafficStale { get; }
+
+    /// <summary>The feed a live-feed track's latest sample came from (<c>Stars</c>, <c>Eram</c>, <c>Asdex</c>); null when none.</summary>
+    string? LiveTrafficSource { get; }
+
+    /// <summary>Seconds since the feed last delivered a sample for a live-feed track, in 5 s steps; null for a simulated aircraft.</summary>
+    int? LiveTrafficAgeSeconds { get; }
+
     /// <summary>True while the aircraft is on the surface rather than airborne.</summary>
     bool IsOnGround { get; }
 

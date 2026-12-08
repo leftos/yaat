@@ -1610,11 +1610,14 @@ public record AircraftDto
 
     // Live-traffic shadow (a real aircraft mirrored from the server's feed): not commandable until assumed.
     // LiveTrafficStale = the feed has missed its sweeps and the position is dead-reckoned (CST).
+    // LiveTrafficAgeSeconds = seconds since the feed last delivered a sample, floored to 5 s steps by the
+    // server; null for an aircraft that is not a shadow.
     // AssumedFromLiveTraffic marks a simulated aircraft that was assumed from the feed — the only state
     // UNASSUME accepts, so the menus offer the release-to-the-feed item exactly for those.
     public bool IsLiveTraffic { get; init; } = false;
     public bool LiveTrafficStale { get; init; } = false;
     public string? LiveTrafficSource { get; init; } = null;
+    public int? LiveTrafficAgeSeconds { get; init; } = null;
     public bool AssumedFromLiveTraffic { get; init; } = false;
 
     // The tug's pose while the aircraft is under tow: the direction from the nose gear out along the towbar to

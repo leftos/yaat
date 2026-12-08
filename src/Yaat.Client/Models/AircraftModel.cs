@@ -375,6 +375,13 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     private string? _liveTrafficSource;
 
     /// <summary>
+    /// Seconds since the feed last delivered a sample for the shadow, floored to 5 s steps by the server; null for a
+    /// simulated aircraft. The Aircraft List's Age column and the menu header's "Last update" row show it.
+    /// </summary>
+    [ObservableProperty]
+    private int? _liveTrafficAgeSeconds;
+
+    /// <summary>
     /// True for a simulated aircraft that was assumed from the live feed. The only state <c>UNASSUME</c> accepts,
     /// so the menus offer "Release to live feed" exactly for these; back to false when the aircraft becomes a
     /// shadow again.
@@ -1708,6 +1715,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             IsLiveTraffic = dto.IsLiveTraffic,
             LiveTrafficStale = dto.LiveTrafficStale,
             LiveTrafficSource = dto.LiveTrafficSource,
+            LiveTrafficAgeSeconds = dto.LiveTrafficAgeSeconds,
             AssumedFromLiveTraffic = dto.AssumedFromLiveTraffic,
             BelowDisplayFloor = dto.BelowDisplayFloor,
             IsEstablishedOnApproach = dto.IsEstablishedOnApproach,
@@ -1898,6 +1906,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         IsLiveTraffic = dto.IsLiveTraffic;
         LiveTrafficStale = dto.LiveTrafficStale;
         LiveTrafficSource = dto.LiveTrafficSource;
+        LiveTrafficAgeSeconds = dto.LiveTrafficAgeSeconds;
         AssumedFromLiveTraffic = dto.AssumedFromLiveTraffic;
         BelowDisplayFloor = dto.BelowDisplayFloor;
         IsEstablishedOnApproach = dto.IsEstablishedOnApproach;
@@ -2004,6 +2013,31 @@ public sealed class PropertySortComparer : IComparer
         }
 
         return va.CompareTo(vb);
+    }
+}
+
+/// <summary>
+/// Sorts the Aircraft List's Age column by <see cref="AircraftModel.LiveTrafficAgeSeconds"/>, aircraft with no age
+/// (simulated) after every aircraft with one.
+/// </summary>
+public sealed class LiveTrafficAgeSortComparer : IComparer
+{
+    public static readonly LiveTrafficAgeSortComparer Instance = new();
+
+    public int Compare(object? x, object? y)
+    {
+        if ((x is not AircraftModel a) || (y is not AircraftModel b))
+        {
+            return 0;
+        }
+
+        return (a.LiveTrafficAgeSeconds, b.LiveTrafficAgeSeconds) switch
+        {
+            (null, null) => 0,
+            (null, _) => 1,
+            (_, null) => -1,
+            ({ } ageA, { } ageB) => ageA.CompareTo(ageB),
+        };
     }
 }
 

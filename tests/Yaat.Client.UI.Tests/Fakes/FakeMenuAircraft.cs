@@ -31,6 +31,12 @@ internal sealed record FakeMenuAircraft : IMenuAircraft
 
     public bool AssumedFromLiveTraffic => false;
 
+    public bool LiveTrafficStale => false;
+
+    public string? LiveTrafficSource => null;
+
+    public int? LiveTrafficAgeSeconds => null;
+
     public bool IsOnGround { get; init; }
 
     public string CurrentTaxiway { get; init; } = "";

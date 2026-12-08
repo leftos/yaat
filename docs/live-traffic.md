@@ -384,8 +384,8 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
   a message without en-route state says nothing) → `AircraftEramState.Pointouts`. Owner precedence: a coarse owner
   (single-letter centre cps, no facility) never replaces a specific one, for owner and pending alike; a completed
   ocr still ends a pending handoff even when its coarse owner write is skipped.
-- **Wire** — `AircraftStateDto.IsLiveTraffic` / `LiveTrafficStale` / `LiveTrafficSource` / `AssumedFromLiveTraffic` (+ client
-  `AircraftDto`), all four in `TrainingDtoFingerprint`. `AssumedFromLiveTraffic` mirrors the `AircraftState` marker `UNASSUME`
+- **Wire** — `AircraftStateDto.IsLiveTraffic` / `LiveTrafficStale` / `LiveTrafficSource` / `AssumedFromLiveTraffic` / `LiveTrafficAgeSeconds` (+ client
+  `AircraftDto`), all five in `TrainingDtoFingerprint`. `LiveTrafficAgeSeconds` is `DeliverySilenceSeconds` floored to a 5 s step (null for a non-shadow), so it rebroadcasts once per step, not per tick. `AssumedFromLiveTraffic` mirrors the `AircraftState` marker `UNASSUME`
   gates on, so a client can offer the verb; it co-varies with `IsLiveTraffic` today (`Assume` and its rollback write both). Shadows are excluded from auto-TDLS, auto arrival strips and the rolling-call strip
   (`StripSpawnDefault.IsDepartureStripAircraft` / `IsArrivalCandidate` / `IsApproachDepartureCandidate`).
 
@@ -513,8 +513,8 @@ harness shows is what the server did.
 
 ## Client (yaat `src/Yaat.Client*`)
 
-- **Model** — `AircraftModel.IsLiveTraffic` / `LiveTrafficStale` / `LiveTrafficSource` / `AssumedFromLiveTraffic`, copied in `FromDto`
-  and `UpdateFromDto`.
+- **Model** — `AircraftModel.IsLiveTraffic` / `LiveTrafficStale` / `LiveTrafficSource` / `AssumedFromLiveTraffic` / `LiveTrafficAgeSeconds`, copied in `FromDto`
+  and `UpdateFromDto`. The Aircraft List **Age** column (after Info, blank for a simulated aircraft, sorted with blanks last by `LiveTrafficAgeSortComparer`) and the menu header's `Last update {N} s ago ({SOURCE})` row (`SharedMenuGroups.AddHeader`, ` · coasting` while stale, frozen at open) read it; `IMenuAircraft` carries `LiveTrafficStale`, `LiveTrafficSource` and `LiveTrafficAgeSeconds` for the row.
   The assume hand-off flips `IsLiveTraffic` in the same `AircraftUpdated`, so every surface below re-evaluates at once.
 - **Applicability** — `AircraftCommandApplicability.IsControllable(ac)` (`!IsLiveTraffic || CanAssume(ac)`) gates every maneuver predicate; `CanAssume(ac)` = airborne shadow, which any manoeuvre command auto-assumes server-side (`CommandDispatcher.TryAssumeShadow`), so the menus offer it the All Commands tree a simulated aircraft gets.
 

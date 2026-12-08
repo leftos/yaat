@@ -112,6 +112,13 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
+          <DataGridTemplateColumn x:DataType="models:AircraftModel" Header="Age" Width="Auto" SortMemberPath="LiveTrafficAgeSeconds">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="models:AircraftModel">
+                <TextBlock Text="{Binding LiveTrafficAgeSeconds}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="4,0" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="RPO" Binding="{Binding AssignedTo}" Width="Auto" />
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="Status" Binding="{Binding StatusDisplay}" Width="Auto" />
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="Owner" Binding="{Binding OwnerDisplay}" Width="Auto" />

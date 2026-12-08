@@ -359,7 +359,9 @@ The list keys apply once the vTDLS view has focus: click it or Tab into it, as t
 
 Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view-1) or the [Aircraft List](#aircraft-list-1) and the same menu opens on all three. It leads with a short list of **quick commands** for what the aircraft is doing right now, and keeps every other command one level down under **All Commands**. From the top:
 
-- The title (callsign and type), then the dimmed state line, the route summary and hold status rows when they apply.
+- The title (callsign and type), then the dimmed state line, a live-traffic shadow's last-update row, the route summary and hold status rows when they apply.
+
+  The **last-update row** reads `Last update 10 s ago (STARS)`, the source being STARS, ERAM or ASDE-X (`Last update 10 s ago` when the source is unknown) and ` · coasting` added while the track coasts. It shows the age when the menu opened and does not tick while the menu stays open; a simulated or assumed aircraft has no such row.
 
   The **state line** says what the aircraft is doing right now. Airborne it reads phase, altitude (to the nearest 100 ft), speed and runway, the airport being the departure airport while taking off or departing and the destination otherwise: `Approach · 3,000 ft · 180 kt · KOAK rwy 30`.
 
@@ -620,6 +622,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 |--------|-------------|
 | Callsign | Aircraft callsign (e.g., UAL123) |
 | Info | Smart status — contextual summary (see [Info Column](#info-column)) |
+| Age | Live-traffic shadows only: seconds since the feed last delivered the track, in steps of 5 (0 for a fresh track), right-aligned; blank for a simulated aircraft. Sorting ascending puts the blanks last. A saved column order from before the column existed gets it right after Info |
 | Status | Spawn status (Active, Delayed, etc.) |
 | Type | Aircraft type code of the aircraft actually flying (e.g., B738/L) |
 | Filed | The flight plan's aircraft type, shown in amber only when it differs from **Type** (hover for "Filed as …"). An instructor hint; the matching datablock tint is a [Radar Display](#settings) setting |

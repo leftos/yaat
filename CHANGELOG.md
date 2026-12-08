@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The Aircraft List has an Age column, and a live-traffic aircraft's right-click menu shows when it last updated, e.g. "Last update 25 s ago (ASDE-X)".
+
 ### Changed
 
 - Live-traffic aircraft that stop updating stay in landing and line-up warnings, marked coasting; ASDE-X targets now coast after 45 seconds.

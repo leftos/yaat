@@ -298,7 +298,8 @@ public partial class ColumnChooserWindow : Window
             var ordered = new List<ColumnEntry>();
             var used = new HashSet<string>();
 
-            foreach (string key in layout.ColumnOrder)
+            // A column the import lacks (added since it was exported) goes right after its neighbour in the grid's order.
+            foreach (string key in GridColumnOrder.Merge(layout.ColumnOrder, _state.DefaultOrder))
             {
                 if (keyToEntry.TryGetValue(key, out ColumnEntry? entry))
                 {
@@ -307,7 +308,7 @@ public partial class ColumnChooserWindow : Window
                 }
             }
 
-            // Append any columns not mentioned in the import (keep relative order)
+            // Append any rows the grid's order does not name (keep relative order)
             foreach (ColumnEntry entry in Entries)
             {
                 if (!used.Contains(entry.Key))
