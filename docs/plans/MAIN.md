@@ -1607,7 +1607,7 @@
 - [ ] YAAT-3199 Ground View Shift+wheel rotates one way on a horizontal tilt
 - [ ] YAAT-3599 MF Y with a beacon code or list number and nothing slewed answers NO TRK; a FLID can be either
 
-### 2 Refinements and rulings (24/37 done)
+### 2 Refinements and rulings (24/38 done)
 - [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam
 - [ ] YAAT-340 Quick commands as an Import / Export hub item type
 - [ ] YAAT-3232 Sector slices: show each slice's live owner after consolidation in the hover label
@@ -1621,6 +1621,7 @@
 - [ ] YAAT-2929 Draw the STARS CA-inhibit triangle aliased under realistic scope text
 - [ ] YAAT-3419 STARS entries accept and show the Δ the Radar dialect key types
 - [ ] YAAT-3588 Hold flyout caption words the course differently from the HOLDP readback
+- [ ] YAAT-3609 Mixed profile: the classic bar CRR toggle stays lit while declutter hides CRR
 
 ### 3 Hygiene and tests (0/19 done)
 - [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup
@@ -1671,7 +1672,6 @@
 - [ ] YAAT-3372 Airport Editor: an explicit null key cannot be cleared by typing null
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 - [ ] YAAT-3409 ERAM QD and WR readouts, then bind Shift+F2 and Shift+F7
-- [/] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext
 - [ ] YAAT-3442 Radar View STARS: route the *T / RBL measure responses through the CRC-parity feedback funnel
 - [ ] YAAT-3464 Send a map click's location with Scope STARS DA and VP entries
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
