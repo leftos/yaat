@@ -1068,7 +1068,7 @@
 - [ ] YAAT-2361 STAR spawn route drops the published fly-over flag on its fixes
 - [ ] YAAT-2740 Let a departure accelerate past its last SID speed restriction
 - [ ] YAAT-2858 CFIX then a later DVXM: the target speed is null past the crossing fix
-- [ ] YAAT-2907 A later at-or-above CFIX under a via compares against the present altitude, not the via's top · release vNext
+- [/] YAAT-2907 A later at-or-above CFIX under a via compares against the present altitude, not the via's top · release vNext
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-3519 A CTO direct-to departure from line-up-and-wait is never flown on the lined-up fixture
@@ -1361,9 +1361,8 @@
 - [ ] YAAT-3597 CLBRV reports "Cleared through Bravo airspace" when no Class B resolves and nothing was granted
 - [ ] YAAT-3598 DEPART to a fix off the route gets no pilot readback
 
-### 2 Refinements and rulings (7/29 done)
+### 2 Refinements and rulings (8/29 done)
 - [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
-  - [/] YAAT-3531 Readbacks agree 8: CommandDescriber strings agree with the readback · release vNext
 - [ ] YAAT-330 Pilot readback for REL: released for departure
 - [ ] YAAT-201 Work the phraseology coverage backlog
 - [ ] YAAT-333 Drop the generic Airport suffix from spoken airport names
@@ -1672,7 +1671,7 @@
 - [ ] YAAT-3372 Airport Editor: an explicit null key cannot be cleared by typing null
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 - [ ] YAAT-3409 ERAM QD and WR readouts, then bind Shift+F2 and Shift+F7
-- [ ] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext
+- [/] YAAT-3430 ERAM declutter levels on Ctrl+Shift+D in the Radar View · release vNext
 - [ ] YAAT-3442 Radar View STARS: route the *T / RBL measure responses through the CRC-parity feedback funnel
 - [ ] YAAT-3464 Send a map click's location with Scope STARS DA and VP entries
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
