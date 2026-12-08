@@ -451,8 +451,7 @@
 - [ ] YAAT-2734 Keep planning past a higher published at-or-below speed on a STAR
 - [ ] YAAT-1868 Climb at no less than the profile rate toward a far constrained fix
 
-### 3 Hygiene and tests (0/5 done)
-- [ ] YAAT-117 Split FlightPhysics.UpdateSpeed into layer helpers (complexity ≤8) · release vNext
+### 3 Hygiene and tests (1/5 done)
 - [ ] YAAT-1682 Split FlightPhysics.UpdateNavigation under the 100-line limit
 - [ ] YAAT-1804 Measure the per-tick cost of FinalGateRunway for every arrival with a route
 - [ ] YAAT-3533 Split DispatchDepartFix, StampConstrainedDirectFix, ApplyConstrainedForceDirectTo and CaptureSpeedRevert under complexity 8
@@ -608,10 +607,9 @@
 - [ ] YAAT-3238 Require vEDST's PKCE codeVerifier at /vnas/auth/login once vEDST ships PKCE
 - [!] YAAT-539 vTBFM: follow each user's chosen YAAT room (contributed PR)
 
-### 3 Hygiene and tests (1/23 done)
+### 3 Hygiene and tests (2/23 done)
 - [ ] YAAT-2586 Pin the rewind resync's conflict-latch clear with a same-signature rewind
 - [ ] YAAT-1998 Read a CRC session's secondary positions from PositionRegistry in StudentIssuer
-- [ ] YAAT-132 Table-drive AircraftChangeTracker.DetectChanges comparisons (yaat-server) · release vNext
 - [ ] YAAT-1011 Pin and document the Tower Cab room-attach contract: kick-then-offer, kick-only isForcible, position fallbacks
 - [ ] YAAT-1121 Flatten CRC SendAsync/BroadcastAsync to void and remove the await-era send wrappers
 - [ ] YAAT-1127 Give CrcClientState an injected TimeProvider so the forced-disconnect test does not wait on the real close timeout
@@ -638,6 +636,11 @@
 - [ ] YAAT-2601 Read per-room ARTCC config from the room's pinned config in CRC broadcasts, ATPA, hubs and position lookups
 - [ ] YAAT-2840 CRC rundown: a bare FLID can delete a sent item on another list
 - [ ] YAAT-2841 CRC: binding an already-active lobby client into a room pushes no consolidation or coordination
+- [ ] YAAT-3619 Send STARS conflict alerts to every STARS display a CRC client opens, not only the first
+- [ ] YAAT-3620 Unsubscribe only the CRC topic instance for the facility named
+- [ ] YAAT-3621 Re-send the ERAM data block flash after an inter-facility handoff of a conflicting aircraft
+- [ ] YAAT-3622 Stop the ungated CRC periodic pass from reading conflict sets that gated paths mutate
+- [ ] YAAT-3623 Use CRC's radar facility for an ATCT position's OpenPositionDto.RadarFacilityId
 
 ## Server: coordination, auto-accept and auto-track
 
@@ -1235,10 +1238,9 @@
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
-### 3 Hygiene and tests (0/6 done)
+### 3 Hygiene and tests (1/6 done)
 - [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule · release vNext
 - [ ] YAAT-2363 Bring ArrivalRouteResolver.AppendStarRunwayTransition under complexity 8
-- [ ] YAAT-194 Auto-delete follow-ups: split TickAutoDelete, override null check · release vNext
 - [ ] YAAT-331 Move the remaining FNV callsign hashes onto one DeterministicHash helper
 - [ ] YAAT-2678 Fold the atomic-write copies into one Yaat.Sim helper
 - [ ] YAAT-1999 Split ApplyAutoTrackConditions under the 100-line limit
@@ -1536,10 +1538,9 @@
 - [ ] YAAT-258 Live traffic never sets a handoff to the track's own position
 - [ ] YAAT-2294 Live traffic descends to the MVA of the chart that governs it, not the highest overlapping chart
 
-### 2 Refinements and rulings (0/4 done)
-- [ ] YAAT-106 Gate runway-safety warnings on coasting shadows; acceleration; obs age · release vNext
+### 2 Refinements and rulings (1/4 done)
 - [ ] YAAT-107 Design the ASDE-X identity-override rule (identity, never the track key) · release vNext
-- [ ] YAAT-108 Live-session filter follow-ups: shadow datablocks, CA volume gate, SFDPS enum · release vNext
+- [/] YAAT-108 Live-session filter follow-ups: shadow datablocks, CA volume gate, SFDPS enum · release vNext
 - [ ] YAAT-2191 Reconcile USER_GUIDE and COMMANDS on assuming a surface shadow
 
 ### 3 Hygiene and tests (0/0 done)
@@ -1547,6 +1548,10 @@
 ### No milestone
 - [ ] YAAT-2218 Find a ground live-traffic aircraft's field from its position, not its filed plan
 - [ ] YAAT-3010 Pattern traffic gets both a departure strip and an arrival strip
+- [ ] YAAT-3615 Treat Unknown SWIM flight rules as a distinct shadow state (datablock, ASSUME, ERAM intruder alerts) · release vNext
+- [ ] YAAT-3616 Census the SFDPS flight-rules values and map each in the parser · release vNext
+- [ ] YAAT-3618 Give the takeoff-clearance live-traffic check the coasting-shadow treatment
+- [ ] YAAT-3624 Stop logging the SWIM queue name on connect
 
 ## Weather and winds
 
@@ -1615,9 +1620,8 @@
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 - [ ] YAAT-1812 Radar re-centre follow-ups: RestoreSettings fallback marker, scenario unload, LiveTrafficClock forwarding
 
-### 3 Hygiene and tests (0/16 done)
+### 3 Hygiene and tests (1/16 done)
 - [ ] YAAT-2473 Bring the shared map helpers under the five-parameter limit · release vNext
-- [ ] YAAT-102 Inspect Discord's SET_ACTIVITY response and add an AppLog capture seam · release vNext
 - [ ] YAAT-269 Route the ground canvas's data-block drag and reset through DataBlockViewState
 - [ ] YAAT-529 Remove the pass-through SettingsViewModel.ParseKeybind wrapper
 - [ ] YAAT-262 RBL readout nudges: avoid pinned blocks; two RadarCanvas tidy-ups
@@ -1723,12 +1727,11 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (0/29 done)
+### 2 Refinements and rulings (1/29 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
-- [ ] YAAT-114 Client-driver MCP follow-ups: CRC live check, SendInput click, scroll, dialogs · release vNext
+- [/] YAAT-114 Client-driver MCP follow-ups: CRC live check, SendInput click, scroll, dialogs · release vNext
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
-- [ ] YAAT-174 Install the client-driver MCP to LOCALAPPDATA and launch it from there · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
 - [ ] YAAT-991 Client driver: server-side wait on the client log, from a point before the call
@@ -1982,8 +1985,8 @@
 - [ ] YAAT-727 Refuse weather JSON whose root is not an object instead of throwing in a tick
 - [ ] YAAT-715 Make WeatherProfile.SurfaceElevationFt's lazy cache safe across threads
 - [ ] YAAT-263 Solo toggle: a failed SetSoloTrainingMode send is silent
-- [ ] YAAT-98 Observe and log a throwing onSubmit in MenuPopups' text-entry popup · release vNext
 - [ ] YAAT-2199 Scroll the vTDLS keyboard-highlighted row into view
+- [ ] YAAT-3617 Move the five nested test capturing loggers onto the shared CapturingLogger
 
 ## Design files
 
@@ -2017,7 +2020,3 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
-- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1509, YAAT-1510, YAAT-1515, YAAT-1610
-- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385, YAAT-391
-- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
-- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
