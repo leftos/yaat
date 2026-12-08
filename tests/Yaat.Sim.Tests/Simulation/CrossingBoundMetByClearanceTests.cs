@@ -388,6 +388,107 @@ public class CrossingBoundMetByClearanceTests
     }
 
     /// <summary>
+    /// Under a descend via, a later "CFIX X at or above" a floor above the present altitude needs a climb the via never
+    /// authorizes: the pilot says unable, and the fix's restriction, the via and the assigned altitude are left as they were.
+    /// </summary>
+    [Fact]
+    public void DescendVia_LaterCrossingNeedingAClimb_IsRefusedAndLeavesTheVia()
+    {
+        if (DescendViaSupersedesEarlierAltitudeTests.BuildOakesHarness(_output, 16000) is not { } harness)
+        {
+            _output.WriteLine("KOAK ground layout is unavailable, skipping");
+            return;
+        }
+
+        AircraftState aircraft = harness.Aircraft;
+        SendOk(harness, "DVIA");
+        string fixName = StarFixOnRoute(aircraft);
+        NavigationTarget fix = aircraft.Targets.NavigationRoute.First(f => f.Name == fixName);
+        CifpAltitudeRestriction? before = fix.AltitudeRestriction;
+        int floorFt = ((int)Math.Ceiling(aircraft.Altitude / 100.0) * 100) + 2000;
+
+        string command = $"CFIX {fixName} A{floorFt / 100:D3}";
+        CommandResult result = harness.Engine.SendCommand(aircraft.Callsign, command);
+        _output.WriteLine($"{command} -> {result.Message}");
+
+        Assert.False(result.Success);
+        Assert.Equal($"unable crossing {fixName} at or above {floorFt:N0}, we're descending via", result.Message);
+        Assert.Equal(before, fix.AltitudeRestriction);
+        Assert.True(aircraft.Procedure.StarViaMode);
+        Assert.Null(aircraft.Targets.AssignedAltitude);
+    }
+
+    /// <summary>
+    /// Under a descend via, a crossing is refused only when its floor needs a climb: an "at" or at-or-above above the
+    /// present altitude (plus the altitude snap). An at-or-above at the present altitude and any at-or-below are accepted.
+    /// The present altitude is rounded down to the hundreds a CFIX altitude is typed in.
+    /// </summary>
+    [Theory]
+    [InlineData("", 2000, true)]
+    [InlineData("A", 2000, true)]
+    [InlineData("A", 0, false)]
+    [InlineData("B", 2000, false)]
+    public void DescendVia_LaterCrossing_RefusedOnlyWhenItNeedsAClimb(string typePrefix, int aboveFt, bool refused)
+    {
+        if (DescendViaSupersedesEarlierAltitudeTests.BuildOakesHarness(_output, 16000) is not { } harness)
+        {
+            _output.WriteLine("KOAK ground layout is unavailable, skipping");
+            return;
+        }
+
+        AircraftState aircraft = harness.Aircraft;
+        SendOk(harness, "DVIA");
+        string fixName = StarFixOnRoute(aircraft);
+        int crossingFt = ((int)Math.Floor(aircraft.Altitude / 100.0) * 100) + aboveFt;
+
+        string command = $"CFIX {fixName} {typePrefix}{crossingFt / 100:D3}";
+        CommandResult result = harness.Engine.SendCommand(aircraft.Callsign, command);
+        _output.WriteLine($"{command} at {aircraft.Altitude:F0} ft -> {result.Message}");
+
+        Assert.Equal(!refused, result.Success);
+        if (refused)
+        {
+            string word = typePrefix == "A" ? "at or above" : "at";
+            Assert.Equal($"unable crossing {fixName} {word} {crossingFt:N0}, we're descending via", result.Message);
+        }
+
+        Assert.True(aircraft.Procedure.StarViaMode);
+    }
+
+    /// <summary>
+    /// Under "CVIA 120" on the CNDEL5 past its coded legs, a later "CFIX PORTE at or above 80" from 3,000 changes PORTE's
+    /// restriction only: no altitude is assigned, the via keeps its top, and the aircraft climbs on past 8,000 to the top.
+    /// </summary>
+    [Fact]
+    public void ClimbVia_LaterAtOrAboveBelowTheTop_AssignsNothingAndKeepsClimbing()
+    {
+        AircraftState ac = ClimbViaTopAltitudeTests.Cndel5Departure(sidAlreadyActive: true, out _);
+        DispatchContext ctx = TestDispatch.Context(Random.Shared);
+        DispatchLine(ac, "CVIA 120", ctx);
+        Assert.Equal(12000, ac.Procedure.ClimbViaTargetFt);
+        Assert.True(ac.Altitude < 8000, $"setup: the aircraft must be below the 8,000 floor, at {ac.Altitude:F0}");
+
+        DispatchLine(ac, "CFIX PORTE A080", TestDispatch.Context(Random.Shared));
+        Assert.Null(ac.Targets.AssignedAltitude);
+        Assert.Equal(12000, ac.Procedure.ClimbViaTargetFt);
+        var crossing = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 8000) { Source = CifpAltitudeRestrictionSource.Atc };
+        Assert.Equal(crossing, ac.Targets.NavigationRoute.First(f => f.Name == "PORTE").AltitudeRestriction);
+
+        FlyPastFix(ac, "PORTE", _ => { });
+        double atPorte = ac.Altitude;
+        _output.WriteLine($"Sequenced PORTE at {atPorte:F0} ft");
+        Assert.True(atPorte > 8000 + 500, $"The aircraft levelled at the 8,000 floor: it sequenced PORTE at {atPorte:F0} ft");
+        for (int t = 1; Math.Abs(ac.VerticalSpeed) > 1.0; t++)
+        {
+            Assert.True(t <= 300, $"The aircraft never levelled within 300 s past PORTE: {ac.Altitude:F0} ft, {ac.VerticalSpeed:F0} fpm");
+            FlightPhysics.Update(ac, 1.0);
+        }
+
+        _output.WriteLine($"Levelled past PORTE at {ac.Altitude:F0} ft");
+        Assert.InRange(ac.Altitude, 12000 - FlightPhysics.AltitudeSnapFt, 12000 + FlightPhysics.AltitudeSnapFt);
+    }
+
+    /// <summary>
     /// A plain "CFIX TOOOL at or below 120" from 16,000 with the fix far ahead assigns 12,000, which then equals the bound:
     /// that is not a clearance beyond the bound, so the planner keeps planning the crossing itself. The crossing is at the
     /// pilot's discretion until the fix (AIM 4-4-10.e), so the aircraft holds 16,000 until its top of descent, 4,000 ft at
@@ -581,6 +682,38 @@ public class CrossingBoundMetByClearanceTests
         aircraft.Procedure.ClimbViaTargetFt = descendVia ? null : 14000;
         var bound = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 11000);
         Assert.False(NavigationCommandHandler.CrossingBoundMetByClearance(aircraft, bound));
+    }
+
+    /// <summary>
+    /// Under a climb via or a descend via a later CFIX never assigns an altitude: it changes its fix's restriction and the
+    /// via stays in force (7110.65 4-5-7 h.9). The one exception is a floor above the climb-via top, which is assigned.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 8000, CifpAltitudeRestrictionType.AtOrAbove, 12000, null, false)]
+    [InlineData(true, 8000, CifpAltitudeRestrictionType.At, 12000, null, false)]
+    [InlineData(true, 8000, CifpAltitudeRestrictionType.AtOrBelow, 11000, null, false)]
+    [InlineData(true, 8000, CifpAltitudeRestrictionType.Between, 13000, 11000, false)]
+    [InlineData(true, 8000, CifpAltitudeRestrictionType.AtOrAbove, 17000, null, true)]
+    [InlineData(true, 8000, CifpAltitudeRestrictionType.At, 17000, null, true)]
+    [InlineData(false, 14000, CifpAltitudeRestrictionType.AtOrBelow, 11000, null, false)]
+    [InlineData(false, 14000, CifpAltitudeRestrictionType.At, 11000, null, false)]
+    [InlineData(false, 14000, CifpAltitudeRestrictionType.AtOrAbove, 10000, null, false)]
+    public void CrossingUnderAVia_AssignsOnlyAFloorAboveTheClimbViaTop(
+        bool climbVia,
+        double altitude,
+        CifpAltitudeRestrictionType type,
+        int bound,
+        int? lowerBound,
+        bool assigns
+    )
+    {
+        AircraftState aircraft = AircraftClearedTo(null);
+        aircraft.Altitude = altitude;
+        aircraft.Procedure.StarViaMode = !climbVia;
+        aircraft.Procedure.SidViaMode = climbVia;
+        aircraft.Procedure.ClimbViaTargetFt = climbVia ? 15000 : null;
+        var restriction = new CifpAltitudeRestriction(type, bound, lowerBound);
+        Assert.Equal(assigns, NavigationCommandHandler.CrossingAssignsAltitude(aircraft, restriction));
     }
 
     /// <summary>

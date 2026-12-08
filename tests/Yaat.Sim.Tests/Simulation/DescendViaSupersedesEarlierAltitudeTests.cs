@@ -746,8 +746,8 @@ public class DescendViaSupersedesEarlierAltitudeTests
 
     /// <summary>
     /// A DVIA from an earlier transmission is in force when "CFIX X 110; AT A DVIA" is issued: this transmission's DVIA
-    /// has not fired, so the CFIX assigns 11,000 and keeps the reverts (here the speed assigned before it), and they
-    /// survive that DVIA being dropped.
+    /// has not fired, so the CFIX keeps the reverts (here the speed assigned before it), and they survive that DVIA being
+    /// dropped. Under the earlier via in force the CFIX assigns no altitude.
     /// </summary>
     [Fact]
     public void AppliedCrossFix_UnderEarlierDescendVia_ThenQueuedDescendViaDropped_KeepsTheReverts()
@@ -766,7 +766,7 @@ public class DescendViaSupersedesEarlierAltitudeTests
         string triggerFix = aircraft.Targets.NavigationRoute[1].Name;
         string fixName = aircraft.Targets.NavigationRoute[3].Name;
         SendOk(harness, $"CFIX {fixName} 110 230; AT {triggerFix} DVIA");
-        Assert.Equal(11000, aircraft.Targets.AssignedAltitude);
+        Assert.Null(aircraft.Targets.AssignedAltitude);
         SendOk(harness, "DELAT 1");
         // The earlier transmission's applied DVIA stays in place as its frontier (YAAT-3178: no reset, so nothing wipes
         // it); only the queued DVIA is dropped.

@@ -13,6 +13,7 @@
 
 ### Changed
 
+- A CFIX under a climb or descend via changes only that fix's crossing and keeps the via; one needing a climb under a descend via is refused.
 - In a procedure turn an SPD above 200 knots is refused "unable, procedure turn", while SPDN and SPEEDF are flown.
 - CAPP direct to a final approach fix that is not an IAF is refused when the turn onto final exceeds 90 degrees; CAPPF flies it.
 - Aircraft flying a Mach nobody assigned slow for published SID and STAR fix speeds; an ATC-assigned Mach still overrides them.

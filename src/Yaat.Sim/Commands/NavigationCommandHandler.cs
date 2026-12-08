@@ -438,7 +438,10 @@ internal static class NavigationCommandHandler
     /// only one carrying a speed takes its speed stamp, so an altitude-only CFIX leaves the fix's speed, and the
     /// transmission that set it, as they were. A crossing speed the type can fly neither at its present altitude nor at the
     /// crossing altitude is refused before anything changes, as SPD is (<see cref="FlightCommandHandler.RefuseUnflyableSpeed"/>),
-    /// and so is any crossing speed for an arrival on final inside 5 nm (7110.65 §5-7-1.b.4).
+    /// and so is any crossing speed for an arrival on final inside 5 nm (7110.65 §5-7-1.b.4). Under a climb or descend via a
+    /// later CFIX amends its fix's restriction and assigns no altitude, the via staying in force (7110.65 4-5-7 h.9;
+    /// <see cref="CrossingAssignsAltitude"/>), and under a descend via one whose floor needs a climb is refused as unable
+    /// (<see cref="DescendViaClimbRefusal"/>).
     /// </summary>
     internal static CommandResult DispatchCrossFix(CrossFixCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
@@ -515,9 +518,12 @@ internal static class NavigationCommandHandler
 
         // Let the planner handle altitude on the next tick — don't set TargetAltitude directly.
         // But do set AssignedAltitude for the datablock display, unless this transmission's DVIA or CVIA already applied
-        // and cleared it: both orders of "CFIX, DVIA" and of "CFIX, CVIA" then end with no assigned altitude. A cleared
-        // altitude that already meets the crossing's bound stays the altitude flown, and an at-or-above floor at or below the
-        // altitude cleared or held assigns nothing (CrossingAssignsAltitude). While a SID handover is pending only a floor
+        // and cleared it: both orders of "CFIX, DVIA" and of "CFIX, CVIA" then end with no assigned altitude. Under a via
+        // in force a later CFIX assigns nothing either: it only revises its fix's restriction and the remainder of the
+        // procedure is flown as published (7110.65 4-5-7 h.9; only a "maintain" cancels published restrictions, h.11
+        // NOTE 1), except a floor above the climb-via top (CrossingAssignsAltitude). A cleared altitude that already meets
+        // the crossing's bound stays the altitude flown, and an at-or-above floor at or below the altitude cleared or held
+        // assigns nothing (CrossingAssignsAltitude). While a SID handover is pending only a floor
         // above the cleared altitude is written (AssignsCrossingAltitude): any other crossing there gives no new altitude to
         // maintain, and the handover reads the assigned altitude to choose the altitude it holds after the coded legs.
         if ((!restatedWithVia) && AssignsCrossingAltitude(aircraft, altRestriction, handoverPending))
@@ -736,7 +742,8 @@ internal static class NavigationCommandHandler
     /// Refuses a CFIX before anything changes: a crossing speed for an arrival on final inside 5 nm, as a plain SPD is
     /// (7110.65 §5-7-1.b.4; a crossing with no speed is an altitude instruction and is accepted), a crossing speed the type
     /// cannot fly, and, while a SID handover is pending, a fix off the pending route or a coded-leg fix already behind the
-    /// aircraft (<see cref="RefuseOffPendingRoute"/>). Null when the crossing may go ahead.
+    /// aircraft (<see cref="RefuseOffPendingRoute"/>), and under a descend via a crossing that needs a climb
+    /// (<see cref="DescendViaClimbRefusal"/>). Null when the crossing may go ahead.
     /// </summary>
     private static CommandResult? RefuseCrossFix(
         CrossFixCommand cmd,
@@ -755,7 +762,33 @@ internal static class NavigationCommandHandler
             return passed;
         }
 
-        return RefuseOffPendingRoute(aircraft, pendingRoute, cmd.FixName);
+        if (RefuseOffPendingRoute(aircraft, pendingRoute, cmd.FixName) is { } offRoute)
+        {
+            return offRoute;
+        }
+
+        return DescendViaClimbRefusal(cmd, aircraft);
+    }
+
+    /// <summary>
+    /// Refuses as unable, under a descend via, an "at" or at-or-above crossing whose floor lies above the present altitude.
+    /// A descend via authorizes descent only (7110.65 4-5-7.h NOTE 2, its items 1 to 3), so it grants no climb; the same
+    /// NOTE adds: "Once leaving an altitude, the pilot may not return to that altitude without an ATC clearance." The fix's
+    /// restriction and the via are left as they were. Null when the crossing may go ahead.
+    /// </summary>
+    private static CommandResult? DescendViaClimbRefusal(CrossFixCommand cmd, AircraftState aircraft)
+    {
+        bool descendVia = aircraft.Procedure.StarViaMode && (aircraft.Procedure.ClimbViaTargetFt is null);
+        bool floor = cmd.AltType is CrossFixAltitudeType.At or CrossFixAltitudeType.AtOrAbove;
+        if ((!descendVia) || (!floor) || (cmd.Altitude <= aircraft.Altitude + FlightPhysics.AltitudeSnapFt))
+        {
+            return null;
+        }
+
+        return new CommandResult(
+            false,
+            $"unable crossing {FixDisplay(cmd.FixName)} {CrossFixAltitudeWord(cmd.AltType)} {cmd.Altitude:N0}, we're descending via"
+        );
     }
 
     /// <summary>
@@ -951,10 +984,16 @@ internal static class NavigationCommandHandler
     /// (<see cref="ClearedAltitude"/>), else the one it holds: the climb to the floor is then the altitude to maintain,
     /// while a floor at or below it is a bound the route restriction keeps, not a new altitude (7110.65 4-5-7.a, .c, .d;
     /// AIM 4-4-10.a, .d, .e). Any other bound writes unless the cleared altitude already meets it
-    /// (<see cref="CrossingBoundMetByClearance"/>).
+    /// (<see cref="CrossingBoundMetByClearance"/>). Under a climb or descend via none writes
+    /// (<see cref="ViaCrossingAssigns"/>).
     /// </summary>
     internal static bool CrossingAssignsAltitude(AircraftState aircraft, CifpAltitudeRestriction restriction)
     {
+        if (AltitudeRestrictionInForce.ViaClearanceInForce(aircraft))
+        {
+            return ViaCrossingAssigns(aircraft, restriction);
+        }
+
         if (restriction.Type != CifpAltitudeRestrictionType.AtOrAbove)
         {
             return !CrossingBoundMetByClearance(aircraft, restriction);
@@ -965,6 +1004,18 @@ internal static class NavigationCommandHandler
     }
 
     /// <summary>
+    /// Whether a crossing writes its altitude under a climb or descend via. A later crossing amends only its fix's
+    /// restriction: "CLIMB VIA SID / DESCEND VIA ... EXCEPT CROSS (fix), (revised altitude information)" leaves the
+    /// remainder of the departure or arrival to be flown as published (7110.65 4-5-7 h.9 and its NOTE), and only a
+    /// "maintain" cancels the published restrictions (h.11 NOTE 1), so whatever its type it assigns nothing. Owner ruling,
+    /// kept: a floor above the climb-via top (an "at" or at-or-above bound above it) is assigned.
+    /// </summary>
+    private static bool ViaCrossingAssigns(AircraftState aircraft, CifpAltitudeRestriction restriction) =>
+        (aircraft.Procedure.ClimbViaTargetFt is { } top)
+        && (restriction.Type is CifpAltitudeRestrictionType.At or CifpAltitudeRestrictionType.AtOrAbove)
+        && (restriction.Altitude1Ft > top);
+
+    /// <summary>
     /// The cleared altitude while the departure phase flies its coded legs: the assigned altitude, else the SID hold altitude
     /// the phase flies. Null outside the departure phase or with neither.
     /// </summary>
@@ -973,16 +1024,19 @@ internal static class NavigationCommandHandler
             ? aircraft.Targets.AssignedAltitude ?? procedure.SidHoldAltitude(aircraft)
             : null;
 
-    /// <summary>The readback of a CFIX: the fix, the altitude with its at / at or above / at or below, and any speed.</summary>
-    internal static string CrossFixReadback(CrossFixCommand cmd)
-    {
-        string altTypeStr = cmd.AltType switch
+    /// <summary>The words a CFIX's altitude type is read back with: at, at or above, at or below.</summary>
+    private static string CrossFixAltitudeWord(CrossFixAltitudeType type) =>
+        type switch
         {
             CrossFixAltitudeType.AtOrAbove => "at or above",
             CrossFixAltitudeType.AtOrBelow => "at or below",
             _ => "at",
         };
-        string cfixMsg = $"Cross {FixDisplay(cmd.FixName)} {altTypeStr} {cmd.Altitude:N0}";
+
+    /// <summary>The readback of a CFIX: the fix, the altitude with its at / at or above / at or below, and any speed.</summary>
+    internal static string CrossFixReadback(CrossFixCommand cmd)
+    {
+        string cfixMsg = $"Cross {FixDisplay(cmd.FixName)} {CrossFixAltitudeWord(cmd.AltType)} {cmd.Altitude:N0}";
         if (cmd.Speed is not null)
         {
             cfixMsg += $", speed {cmd.Speed}";

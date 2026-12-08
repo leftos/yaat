@@ -558,7 +558,7 @@ public class DescendViaExceptSpeedTests
     {
         OakesHarness harness = PastOakes("12");
         SendOk(harness, "DVXM 250 SULRR");
-        SendOk(harness, "CFIX BANND 170 240");
+        SendOk(harness, "CFIX BANND 150 240");
 
         AssertNoExceptSpeedEnd(harness.Aircraft);
     }
