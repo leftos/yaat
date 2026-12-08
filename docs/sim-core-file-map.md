@@ -63,7 +63,7 @@ PlannedAltitude.cs             # Value type for the filed flight-plan altitude (
                                # ControlTargets.AssignedAltitude (current ATC clearance) and FlightRules (IFR/VFR rules axis).
                                # UntilFix(feet, fix, afterFixFeet) builds ERAM's fix-qualified form (AltitudeFix / AfterFixFeet,
                                # init-only; data only — AircraftFlightPlan's latch picks the altitude in effect for Field B and QF).
-AircraftFlightPlan.cs          # Flight plan sub-object of AircraftState; FormatSpeedField(knots, mach, classified) writes the filed speed as ERAM does (SC / Mddd / knots / empty), shared by the client displays and the server's ERAM speed readout
+AircraftFlightPlan.cs          # Flight plan sub-object of AircraftState; FlightRules is "IFR", "VFR" or UnknownRules ("UNKNOWN", IsUnknownRules: a live shadow whose feed has not said, neither VFR nor IFR); FormatSpeedField(knots, mach, classified) writes the filed speed as ERAM does (SC / Mddd / knots / empty), shared by the client displays and the server's ERAM speed readout
 FlightPlanAltitude.cs          # Parser + formatter for the CRC altitude grammar used in FP forms and STARS DA/VP:
                                # `VFR` (rules-only), `VFR/045` / `OTP/120` (rules + altitude), `045` (IFR + altitude), blank.
                                # Parse → (Rules, PlannedAltitude); Format(PlannedAltitude) → text (incl. block NNNBNNN). OTP is

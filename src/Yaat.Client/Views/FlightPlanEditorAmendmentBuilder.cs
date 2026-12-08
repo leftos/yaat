@@ -4,6 +4,11 @@ using Yaat.Sim;
 namespace Yaat.Client.Views;
 
 /// <summary>
+/// What the editor showed before the user's edits: the plan's composed remarks and its altitude text.
+/// </summary>
+internal sealed record FlightPlanEditorOriginals(string Remarks, string Altitude);
+
+/// <summary>
 /// Pure text-to-<see cref="FlightPlanAmendment"/> conversion used by
 /// <see cref="FlightPlanEditorWindow"/>. Cleared user-editable fields map to
 /// the "clear this value" sentinel that the server's <c>SimulationEngine.AmendFlightPlan</c>
@@ -30,7 +35,7 @@ internal static class FlightPlanEditorAmendmentBuilder
         string? rteText,
         string? rmkText,
         string strippedRemarksPrefix,
-        string originalRemarks
+        FlightPlanEditorOriginals originals
     )
     {
         string typ = (typText ?? "").Trim().ToUpperInvariant();
@@ -48,7 +53,9 @@ internal static class FlightPlanEditorAmendmentBuilder
         // explicitly cleared this," distinct from null = "leave alone".
         string trimmedAlt = (altText ?? "").Trim();
         (string Rules, PlannedAltitude Altitude)? parsedAlt = AircraftModel.ParseAltitudeField(trimmedAlt);
-        string flightRules = parsedAlt?.Rules ?? "";
+        // The rules derive from the altitude text, so an unchanged altitude amends no rules (null): an Unknown live shadow
+        // keeps following the feed through a remarks- or route-only save.
+        string? flightRules = (trimmedAlt == originals.Altitude.Trim()) ? null : (parsedAlt?.Rules ?? "");
         PlannedAltitude altitude = parsedAlt?.Altitude ?? PlannedAltitude.None;
 
         // Re-glue any RMK/ prefix that was hidden during editing so the protocol header
@@ -58,7 +65,7 @@ internal static class FlightPlanEditorAmendmentBuilder
 
         // Remarks the user left as they were go out as null (not edited), so the server keeps the intrafacility and
         // interfacility parts it composed them from rather than folding both into the interfacility part.
-        string? remarks = (rebuiltRemarks.Trim() == originalRemarks.Trim()) ? null : rebuiltRemarks;
+        string? remarks = (rebuiltRemarks.Trim() == originals.Remarks.Trim()) ? null : rebuiltRemarks;
 
         return new FlightPlanAmendment(
             AircraftType: typ,

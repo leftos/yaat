@@ -101,7 +101,7 @@ public class FlightPlanEditorRoundTripTests
             rteText: ac.FlightPlan.Route,
             rmkText: rmkText,
             strippedRemarksPrefix: "",
-            originalRemarks: ac.FlightPlan.Remarks
+            originals: new FlightPlanEditorOriginals(ac.FlightPlan.Remarks, AircraftModel.FromDto(Dto(ac.FlightPlan)).CruiseAltitudeDisplay)
         );
 
         var engine = new SimulationEngine(new NoGroundData(), PushPlanStore.CreateShipped());

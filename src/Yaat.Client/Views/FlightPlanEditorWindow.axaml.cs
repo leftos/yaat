@@ -306,7 +306,7 @@ public partial class FlightPlanEditorWindow : Window
             rteText: RteBox.Text,
             rmkText: RmkBox.Text,
             strippedRemarksPrefix: _strippedRemarksPrefix,
-            originalRemarks: aircraft.Remarks
+            originals: new FlightPlanEditorOriginals(aircraft.Remarks, _origAlt)
         );
 
         _onAmend(aircraft.Callsign, amendment);

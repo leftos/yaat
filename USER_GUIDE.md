@@ -627,7 +627,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 | Type | Aircraft type code of the aircraft actually flying (e.g., B738/L) |
 | Filed | The flight plan's aircraft type, shown in amber only when it differs from **Type** (hover for "Filed as …"). An instructor hint; the matching datablock tint is a [Radar Display](#settings) setting |
 | Name | Human-readable aircraft type (e.g., "Boeing 737-800", "Cessna Skyhawk 172") |
-| Rules | Flight rules ([IFR](#glossary) / [VFR](#glossary)) |
+| Rules | Flight rules ([IFR](#glossary) / [VFR](#glossary)); `UNKNOWN` for a live-traffic aircraft whose feed has not said which |
 | Dep / Dest | Departure and destination airports |
 | Fix | ASDE-style surface fix — a departure's exit fix or the destination, chosen per the airport's ASDE-X/SAID facility config (falls back to the destination when no fix rule applies) |
 | Route | Filed route |
@@ -2136,7 +2136,7 @@ The FPE shows editable flight plan fields: beacon code, aircraft type, equipment
 
 The ICAO EQ field takes ICAO flight-plan field-10a equipment codes (e.g., `SDE2E3FGHIJ5M1RWXY`); entering a satcom code (`J5`–`J7` or `M1`–`M3`) lights the aircraft's SATCOMM `*` indicator on ERAM data blocks in CRC.
 
-A cruise speed filed as a Mach number or as classified shows in the SPD box in grey as ERAM writes it (`M078`, `SC`). Leave the box empty to keep it, or type knots to replace it. Edit any field, then click **Amend** to send the changes to the server. The Amend button is only enabled when at least one field differs from the current flight plan.
+A cruise speed filed as a Mach number or as classified shows in the SPD box in grey as ERAM writes it (`M078`, `SC`). Leave the box empty to keep it, or type knots to replace it. Edit any field, then click **Amend** to send the changes to the server. The Amend button is only enabled when at least one field differs from the current flight plan. The flight rules come from the ALT field, so a save that leaves ALT as it was never changes them; on a live-traffic aircraft a rules change you do make stays, and the feed stops changing that aircraft's rules.
 
 An aircraft with no flight plan gets no new code from **Recycle beacon**: the editor refuses it with "<callsign> has no flight plan". **Amend** (or **Create**) on such an aircraft files the plan and assigns its code together.
 
@@ -3310,13 +3310,13 @@ On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙)
   Right-click the aircraft and pick **Release to live feed** (directly above **Delete**; on the radar it is under **Sim Control**), or type `UNASSUME UAL123`: it removes the simulated aircraft and releases the callsign to the feed — if the feed still tracks the real aircraft, its shadow reappears on the next update where the aircraft really is (if the feed has since dropped it, nothing comes back: the aircraft is simply gone).
 
   `UNASSUME` is refused for an aircraft that is still a shadow or was never live traffic. Neither `ASSUME` nor `UNASSUME` can be chained with other commands.
-- **Assume many at once** — **Assume Live Traffic…** in the session-settings (⚙) flyout (shown while live traffic is on) assumes every airborne live aircraft, or those within a radius of an airport, fix or FRD (the centre starts at your primary airport), optionally only VFR or only IFR.
+- **Assume many at once** — **Assume Live Traffic…** in the session-settings (⚙) flyout (shown while live traffic is on) assumes every airborne live aircraft, or those within a radius of an airport, fix or FRD (the centre starts at your primary airport), optionally only VFR or only IFR (an aircraft whose rules are unknown is in neither).
 
   Aircraft on the ground and stale targets are skipped, and the terminal sums it up: `Assumed 7 of 10 live aircraft (2 on the ground, 1 stale)`. To take a hand-picked set instead, select the rows in the Aircraft List and right-click **Assume selected live traffic**. Each aircraft is assumed exactly as a typed `ASSUME` would, so `UNASSUME` and `DEL` work on them as usual — assume everything, then delete what you don't want.
 - **Altitude ceiling** — **Live Traffic Ceiling** next to the toggle caps which aircraft are mirrored (0 = automatic: the tower cab's visibility ceiling, 15,000 ft for a TRACON, the center's boundary for a center room).
 - **Traffic filters** — the picker's **Filters** tab (and, mid-session, **Live Traffic Filters...** in the session-settings ⚙ flyout) narrows which real aircraft the room shadows, in three ways.
 
-  The first is **VFR only / IFR only / both** (a target with no flight plan counts as VFR when it squawks a VFR conspicuity code like 1200; one on a discrete code with no plan is *unknown* — often VFR flight following — and only appears under "both").
+  The first is **VFR only / IFR only / both** (a target with no flight plan counts as VFR when it squawks a VFR conspicuity code like 1200; one on a discrete code with no plan, or with a plan whose rules the feed has not given, is *unknown* — often VFR flight following — and only appears under "both").
 
   The second keeps only aircraft whose **flight plan names one of a list of airports** (as departure, destination, or either — FAA and ICAO forms both match, and a toggle decides whether aircraft with no flight plan still appear).
 

@@ -18,9 +18,15 @@ public static class TrackCorrelation
     /// <summary>
     /// True when an ERAM target is correlated: it has a flight plan and is either tracked (on any code, 1200 included, or
     /// with its transponder on standby or off) or squawking its assigned code with the transponder on and not 1200 (the non-discrete VFR code never
-    /// starts a correlation, AIM 4-1-20).
+    /// starts a correlation, AIM 4-1-20). An unowned live shadow whose flight rules are unknown
+    /// (<see cref="AircraftFlightPlan.IsUnknownRules"/>) is never correlated: it draws as an unlinked track (beacon code and
+    /// Mode C) whatever it squawks, while its plan data stays on it for ASSUME. That is a YAAT display rule for live traffic,
+    /// not ERAM behaviour: ERAM correlates by code and track (7110.65 §5-2-1.b.2 NOTE).
     /// </summary>
     public static bool IsEramCorrelated(AircraftState ac) =>
         ac.FlightPlan.HasFlightPlan
+        && !IsUnownedUnknownRulesShadow(ac)
         && ((ac.Track.Owner is not null) || (!ac.Transponder.IsNotReplying && !ac.Transponder.IsVfrCode && SquawksAssignedCode(ac)));
+
+    private static bool IsUnownedUnknownRulesShadow(AircraftState ac) => ac.IsShadow && ac.FlightPlan.IsUnknownRules && (ac.Track.Owner is null);
 }

@@ -101,6 +101,12 @@ public sealed class AircraftLiveTraffic
     public string? LatchedRunwayAirport { get; set; }
     public string? LatchedRunwayDesignator { get; set; }
 
+    /// <summary>
+    /// A controller amended the shadow's flight rules in the room: from then on the feed's rules
+    /// (<see cref="LiveTrafficSample.FlightRules"/>) no longer change them.
+    /// </summary>
+    public bool FlightRulesAmended { get; set; }
+
     public AircraftLiveTrafficDto ToSnapshot() =>
         new()
         {
@@ -143,6 +149,7 @@ public sealed class AircraftLiveTraffic
             DepartedOnRunway = DepartedOnRunway,
             LatchedRunwayAirport = LatchedRunwayAirport,
             LatchedRunwayDesignator = LatchedRunwayDesignator,
+            FlightRulesAmended = FlightRulesAmended,
         };
 
     public static AircraftLiveTraffic FromSnapshot(AircraftLiveTrafficDto dto)
@@ -175,6 +182,7 @@ public sealed class AircraftLiveTraffic
             DepartedOnRunway = dto.DepartedOnRunway,
             LatchedRunwayAirport = dto.LatchedRunwayAirport,
             LatchedRunwayDesignator = dto.LatchedRunwayDesignator,
+            FlightRulesAmended = dto.FlightRulesAmended,
         };
         foreach (LiveTrafficHistoryPointDto h in dto.History ?? [])
         {

@@ -173,7 +173,7 @@ transponder plus the subscribing facility's ERAM config. Precedence:
    included, or not replying; 7110.65 5-4-6e2 NOTE: a tracked aircraft that changes code stays associated) or, with the
    transponder on, the code its flight plan assigned when that is not 1200 (5-2-1b2 NOTE, §5-3-3d: automatic association
    needs a discrete assigned code). 1200 is the non-discrete universal VFR code and never starts a correlation (AIM §4-1-20);
-   an untracked filed aircraft squawking another code (after `RANDSQ`) is uncorrelated. Correlated →
+   an untracked filed aircraft squawking another code (after `RANDSQ`) is uncorrelated, as is an unowned live shadow whose rules are UNKNOWN (a YAAT display rule, not ERAM's). Correlated →
    `ReducedSeparation` inside single-sensor ASR coverage, else `CorrelatedBeacon`, so a tracked aircraft that changes to 1200
    never draws `Vfr` or `Mci`.
 4. **Uncorrelated** (so never a tracked aircraft) → `Mci` inside the MCI band (`EramConflictDetector.IsMciAltitudeEligible`: the floor below to 99,500 ft, inclusive), 1200 included; outside it `Vfr` for 1200, else `UncorrelatedBeacon` (CRC manual Table 1).

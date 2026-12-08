@@ -833,6 +833,25 @@ public sealed partial class SimulationEngine
         || (amendment.AircraftType is not null);
 
     /// <summary>
+    /// Writes amended flight rules that differ from the plan's own. A controller's change of a live shadow's rules sticks:
+    /// the feed's rules no longer change that shadow (<see cref="AircraftLiveTraffic.FlightRulesAmended"/>). An amendment
+    /// carrying the rules the plan already has is not a rules amendment and leaves the shadow following the feed.
+    /// </summary>
+    private static void ApplyFlightRulesAmendment(AircraftState ac, string rules)
+    {
+        if (rules.Equals(ac.FlightPlan.FlightRules, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        ac.FlightPlan.FlightRules = rules;
+        if (ac.IsShadow && (ac.LiveTraffic is not null))
+        {
+            ac.LiveTraffic.FlightRulesAmended = true;
+        }
+    }
+
+    /// <summary>
     /// Copies the cleared profile — speed, altitude, flight rules, route, remarks — and runs the two side effects
     /// that reach past the plan: a route change refreshes the stored departure clearance and the pending
     /// initial-climb phases (a filing that sets the pilot's filed altitude also refreshes their cruise altitude, route or
@@ -852,7 +871,7 @@ public sealed partial class SimulationEngine
         }
         if (amendment.FlightRules is not null)
         {
-            ac.FlightPlan.FlightRules = amendment.FlightRules;
+            ApplyFlightRulesAmendment(ac, amendment.FlightRules);
         }
         // Before the refresh, which rebuilds the pending initial climb from the pilot's filed altitude.
         bool filedAltitudeSet = SeedFiledCruiseAltitude(ac, amendment);

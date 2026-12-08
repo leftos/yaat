@@ -29,8 +29,8 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
 
 | File | Role |
 |---|---|
-| `LiveTraffic/LiveTrafficSample.cs` | `LiveTrafficSample` (one observation: sim-clock time, lat/lon, altitude, GS, true track, optional VS, source, beacon; `Instance` + `ObservedAtUtc` are the feed provenance for bundles), `LiveTrafficSource` (`Stars` 4.5 s sweep / `Eram` 12 s / `Asdex` 1 s — `Asdex` means on the ground), `LiveTrafficRemovalReason`. |
-| `LiveTraffic/AircraftLiveTraffic.cs` | The satellite on `AircraftState.LiveTraffic`: last sample fields, `FloorAltitudeFt` (nearest field elevation within 5 nm at the last sample — the dead-reckoning floor), `SecondsSinceSample` (the dead-reckoning clock `Advance` projects by), `AppliedAtSimSeconds` + per-tick `DeliverySilenceSeconds` (the freshness clock — coast, removal, ghost rules), a bounded `History` of the last 24 samples (vertical-speed derivation, level/hold detection at assume), the feed's latest clearance fields (assigned/interim altitude, cleared heading/speed, clearance text), `IsCoasting`, `ExternalId`. `ToSnapshot`/`FromSnapshot` ↔ `AircraftLiveTrafficDto`. |
+| `LiveTraffic/LiveTrafficSample.cs` | `LiveTrafficSample` (one observation: sim-clock time, lat/lon, altitude, GS, true track, optional VS, source, beacon, optional `FlightRules`; `Instance` + `ObservedAtUtc` are the feed provenance for bundles), `LiveTrafficSource` (`Stars` 4.5 s sweep / `Eram` 12 s / `Asdex` 1 s — `Asdex` means on the ground), `LiveTrafficRemovalReason`. |
+| `LiveTraffic/AircraftLiveTraffic.cs` | The satellite on `AircraftState.LiveTraffic`: last sample fields, `FloorAltitudeFt` (nearest field elevation within 5 nm at the last sample — the dead-reckoning floor), `SecondsSinceSample` (the dead-reckoning clock `Advance` projects by), `AppliedAtSimSeconds` + per-tick `DeliverySilenceSeconds` (the freshness clock — coast, removal, ghost rules), a bounded `History` of the last 24 samples (vertical-speed derivation, level/hold detection at assume), the feed's latest clearance fields (assigned/interim altitude, cleared heading/speed, clearance text), `IsCoasting`, `ExternalId`, `FlightRulesAmended` (a controller amended the shadow's flight rules, so the feed's no longer apply). `ToSnapshot`/`FromSnapshot` ↔ `AircraftLiveTrafficDto`. |
 | `LiveTraffic/LiveTrafficKinematics.cs` | `CreateShadow`, `Apply(ac, sample)`, `Resync(simNow)`, `Advance(ac, dt, weather, simTime)`: dead-reckons a shadow from its latest sample and writes the air vector (heading + IAS) so the computed `GroundSpeed` equals the sampled GS under the room wind; coast timing (coasts after `CoastAfterSeconds` of delivery silence, 45 s for every source, or when the feed flags the coast). |
 | `Simulation/Snapshots/AircraftLiveTrafficDto.cs` | Nullable `AircraftSnapshotDto.LiveTraffic`: a shadow aircraft's last sample + dead-reckoning clock; null for simulated aircraft and for older snapshots (no schema bump). |
 | `Simulation/RecordedAction.cs` | `RecordedLiveTrafficSample(Callsign, Sample, SpawnState?)`, `RecordedLiveTrafficRemoval(Callsign, Reason)`. |
@@ -147,8 +147,8 @@ squawk note (7700/7600) → coasting note → `SeedState`:
    `OnSurface` > 30 kt → `RunwayExitPhase`; otherwise a phase-less ground aircraft (`Ground.Layout` attached,
    `GroundSpawnSnap` when off-runway) with `TargetSpeed` = wheel speed; the layout's airport becomes the aircraft's field (`AirportId`), so it taxis on its own field's layout. Airborne `Landing` (< 50 ft) → `LandingPhase`
    with `LandingClearance = ClearedToLand` (the real aircraft has one; §3-10-5).
-2. **VFR** (`LiveTrafficAircraftFactory.RulesOf` ≠ IFR: VFR plan, a §5-2-11.a conspicuity code, or a no-plan track whose
-   rules are unknown — best-guessed VFR, §5-2-7.a): heading hold (feed cleared heading first); level → altitude to the 100 ft,
+2. **VFR** (`LiveTrafficAssumer.IsVfr`: the shadow's plan says VFR, or it has no plan and squawks 1200; a shadow whose
+   rules are Unknown is neither VFR nor IFR and does not take this step): heading hold (feed cleared heading first); level → altitude to the 100 ft,
    climbing/descending → keep the rate to the next §91.159 VFR cruising altitude (`NextVfrCruisingAltitude`, odd/even
    thousands + 500 by magnetic course; a descent that would end below 3 500 ft MSL levels instead). Done.
 4. **Hold**: the feed's own flag (`LiveTrafficSample.AirborneHold`, ERAM `airborneHold`, with `HoldFix` named in the
@@ -322,6 +322,20 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
   Set via `LiveSessionRequestDto.Filter` at Start Live Session or the hub's `SetLiveTrafficFilter` mid-session; `SimControlService.SetLiveTrafficFilter` validates (parse + radius-centre resolution) and canonicalizes before recording it as a `RecordedSettingChange`, so recorded values always parse.
 
   Two parts gate the per-track spawn/refresh path. The rules part is `LiveTrafficFilterMatcher.Matches` via `LiveTrafficAircraftFactory.RulesOf`: a plan's own rules answer (a plan the feed has not classified reads VFR on a VFR conspicuity code, else Unknown); no plan + a §5-2-11.a VFR conspicuity code (1200/1202/1203/1255/1277) = VFR; no plan + a discrete or missing code = **Unknown** — usually VFR flight following on an assigned code or an uncorrelated IFR plan, so a one-sided rules filter excludes it rather than guessing; only "both" shows it.
+
+  **Flight rules on the shadow.** The shadow keeps the same three states in `AircraftFlightPlan.FlightRules`: `"VFR"`, `"IFR"` or `"UNKNOWN"` (`AircraftFlightPlan.UnknownRules`, `IsUnknownRules`; neither `IsVfr` nor IFR).
+  A live shadow's rules are Unknown until a source gives a signal (TAIS `flightRules`, an SFDPS `initialFlightRules`, or a `vfr`/`vfrPlus` altitude), so an ERAM-only flight with plain altitudes stays Unknown.
+  `CreateShadow` writes `LiveTrafficAircraftFactory.FlightRulesString(RulesOf(track))` and kinds the filed altitude with it: `PlannedAltitude.Vfr` only for VFR, the plain `PlannedAltitude.Ifr` for IFR and Unknown (only the VFR kind draws a VFR marker), `None` with nothing filed.
+  Every sample carries the same string (`LiveTrafficSample.FlightRules`; null in older recordings = no change).
+  `SimulationEngine.ApplyLiveTrafficFlightRules`, on the live apply and its replay twin alike, takes a changed value onto the plan and re-kinds a single filed altitude (a block, VFR-on-top or absent altitude is left alone).
+
+  A controller amendment that changes the rules (`ApplyClearanceFields` → `ApplyFlightRulesAmendment`) sets `AircraftLiveTraffic.FlightRulesAmended`, carried in the snapshot, and from then on the feed no longer changes that shadow's rules.
+  A typed ERAM altitude entry (`QZ`, `AM` altitude, `DM`, filing) counts as a rules amendment, since ERAM derives the rules from the altitude typed.
+  A flight-plan editor save (CRC's editor and YAAT's own) carries rules only when its altitude text changed, so a save that leaves the altitude as it was amends no rules; an amendment carrying the rules the plan already has is no rules amendment either.
+
+  An **unowned** shadow with Unknown rules is never correlated (`TrackCorrelation.IsEramCorrelated`, which feeds the ERAM target symbol and `AircraftDto.EramIsCorrelated`), whatever it squawks, while its plan data stays on it for `ASSUME`; an owned one correlates through its track as any other.
+  That unlinked look is a YAAT display rule for live traffic, not ERAM behaviour: ERAM correlates by code and track (7110.65 §5-2-1.b.2 NOTE).
+  The hub's `AircraftDto.FlightRules` carries `"UNKNOWN"` as is; scenario export still writes an Unknown shadow as VFR (`TrainingHub.ShadowFlightPlan`).
 
   The flight-plan-airport part matches FAA↔ICAO twins via `NavigationDatabase.AirportIdsMatch` (the navdata's pairs, so `HNL`/`PHNL` match); no-plan targets are excluded unless `NOPLAN=1`, and a plan that doesn't carry the *side being asked about* — TAIS plans often hold a single airport — falls to the same toggle instead of hard-missing. A shadow that stops matching is torn down promptly (`Filtered`, one aggregated terminal line naming the count).
 
@@ -525,7 +539,7 @@ harness shows is what the server did.
   `CanUnassume(ac)` = a simulated aircraft that was assumed from the feed (`AssumedFromLiveTraffic && !IsLiveTraffic` — the `ActionArms.Unassume` gate); "Release to live feed" (sends `UNASSUME`) closes All Commands after Warp… on every view (`SharedMenuGroups.AddSimControl`).
 - **Bulk assume** — `AssumeLiveTrafficWindow` (session flyout "Assume Live Traffic…", shown while live traffic is on) and the aircraft-list multi-select item "Assume selected live traffic (n)" call the `AssumeLiveTraffic` hub method.
 
-  The server picks candidates (`ShadowAssumeSelector`): every shadow for All, those within `RadiusNm` of a resolved airport/fix/FRD for WithinRadius, both narrowed by the Both / VFR / IFR rules (`RulesOf(AircraftState)`, the store's three-state reading), or the listed callsigns for Selected.
+  The server picks candidates (`ShadowAssumeSelector`): every shadow for All, those within `RadiusNm` of a resolved airport/fix/FRD for WithinRadius, both narrowed by the Both / VFR / IFR rules (`RulesOf(AircraftState)`, the store's three-state reading: a plan's VFR or IFR rules answer; an Unknown plan, or no plan, reads VFR on a VFR conspicuity code and otherwise Unknown, which only Both takes), or the listed callsigns for Selected.
 
   It skips on-ground shadows always and stale ones for All / WithinRadius (an unattended bulk action does not take a coasting track; a hand-picked one does), then issues one recorded `ASSUME` per aircraft under a single room gate. The client prints `Assumed X of Y live aircraft (n on the ground, n stale, n refused)`.
 - **Rendering** — `ScopeRenderer` draws a shadow's symbol as a dashed outline circle;

@@ -60,9 +60,37 @@ public sealed partial class SimulationEngine
             LiveTrafficOwnerResolver.Apply(ac, sample, Scenario);
         }
 
+        ApplyLiveTrafficFlightRules(ac, sample);
         TrackShadowBeacon(codeBefore, ac.Transponder.Code);
         RecordAction(new RecordedLiveTrafficSample(now, callsign, sample, spawned ? spawnState : null));
         return true;
+    }
+
+    /// <summary>
+    /// Takes the feed's flight rules (<see cref="LiveTrafficSample.FlightRules"/>) onto the shadow's plan, unless the sample
+    /// says nothing, they already match, or a controller amended the shadow's rules in the room
+    /// (<see cref="AircraftLiveTraffic.FlightRulesAmended"/>). A single filed altitude is re-kinded with them: the VFR kind for
+    /// VFR, the plain kind for IFR and Unknown (only the VFR kind draws a VFR marker); a block, VFR-on-top or absent altitude
+    /// is left alone. Shared by the live and replay apply paths so a replay reproduces the rules.
+    /// </summary>
+    private static void ApplyLiveTrafficFlightRules(AircraftState ac, LiveTrafficSample sample)
+    {
+        string? rules = sample.FlightRules;
+        if (
+            (rules is null)
+            || (ac.LiveTraffic is { FlightRulesAmended: true })
+            || rules.Equals(ac.FlightPlan.FlightRules, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
+
+        ac.FlightPlan.FlightRules = rules;
+        PlannedAltitude filed = ac.FlightPlan.Altitude;
+        if ((filed.CruiseFeet is int feet) && (filed.BlockFloorFeet is null) && !filed.IsVfrOnTop)
+        {
+            ac.FlightPlan.Altitude = rules.Equals("VFR", StringComparison.OrdinalIgnoreCase) ? PlannedAltitude.Vfr(feet) : PlannedAltitude.Ifr(feet);
+        }
     }
 
     /// <summary>
@@ -452,6 +480,8 @@ public sealed partial class SimulationEngine
         {
             LiveTrafficOwnerResolver.Apply(ac, recorded.Sample, Scenario);
         }
+
+        ApplyLiveTrafficFlightRules(ac, recorded.Sample);
 
         return spawned;
     }

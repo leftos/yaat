@@ -52,4 +52,7 @@ public sealed class AircraftLiveTrafficDto
     public bool DepartedOnRunway { get; init; }
     public string? LatchedRunwayAirport { get; init; }
     public string? LatchedRunwayDesignator { get; init; }
+
+    /// <summary>A controller amended the shadow's flight rules; false in snapshots written before the field existed.</summary>
+    public bool FlightRulesAmended { get; init; }
 }

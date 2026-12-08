@@ -30,7 +30,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "+/V/",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("", amendment.Departure);
@@ -54,7 +54,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("", amendment.Departure);
@@ -75,7 +75,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("", amendment.AircraftType);
@@ -105,7 +105,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal(0, amendment.CruiseSpeed);
@@ -126,7 +126,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal(0, amendment.CruiseSpeed);
@@ -173,7 +173,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "DCT",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: ""
+            originals: new FlightPlanEditorOriginals("", "")
         );
 
     [Fact]
@@ -190,7 +190,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("", amendment.Route);
@@ -213,7 +213,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Null(amendment.EquipmentSuffix);
@@ -233,7 +233,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Null(amendment.EquipmentSuffix);
@@ -253,7 +253,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Null(amendment.EquipmentSuffix);
@@ -275,7 +275,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "PATTERN",
             rmkText: "",
             strippedRemarksPrefix: "+/V/",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("+/V/RMK/", amendment.Remarks);
@@ -295,7 +295,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: " pattern ",
             rmkText: " notes ",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("DA42", amendment.AircraftType);
@@ -321,7 +321,7 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("SDE2E3FGHIJ5M1RWXY", amendment.IcaoEquipmentCodes);
@@ -337,10 +337,50 @@ public class FlightPlanEditorAmendmentBuilderTests
             rteText: "",
             rmkText: "",
             strippedRemarksPrefix: "",
-            originalRemarks: "OLD REMARKS"
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "")
         );
 
         Assert.Equal("", cleared.IcaoEquipmentCodes);
         Assert.NotNull(cleared.IcaoEquipmentCodes);
+    }
+
+    [Fact]
+    public void AnUnchangedAltitude_SendsNoFlightRules()
+    {
+        FlightPlanAmendment amendment = FlightPlanEditorAmendmentBuilder.Build(
+            typText: "C172",
+            eqText: "G",
+            icaoEqText: "",
+            depText: "KOAK",
+            destText: "KSAC",
+            spdText: "110",
+            altText: " 045 ",
+            rteText: "OAK SAC",
+            rmkText: "NEW REMARKS",
+            strippedRemarksPrefix: "",
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "045")
+        );
+
+        Assert.Null(amendment.FlightRules);
+    }
+
+    [Fact]
+    public void AChangedAltitude_SendsTheParsedRules()
+    {
+        FlightPlanAmendment amendment = FlightPlanEditorAmendmentBuilder.Build(
+            typText: "C172",
+            eqText: "G",
+            icaoEqText: "",
+            depText: "KOAK",
+            destText: "KSAC",
+            spdText: "110",
+            altText: "VFR/065",
+            rteText: "OAK SAC",
+            rmkText: "OLD REMARKS",
+            strippedRemarksPrefix: "",
+            originals: new FlightPlanEditorOriginals("OLD REMARKS", "045")
+        );
+
+        Assert.Equal("VFR", amendment.FlightRules);
     }
 }

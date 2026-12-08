@@ -139,6 +139,15 @@ public class AircraftFlightPlan
     public bool IsVfr => FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The <see cref="FlightRules"/> of a live shadow whose feed has not said VFR or IFR: neither rules, so neither
+    /// <see cref="IsVfr"/> nor IFR. Only a live shadow carries it.
+    /// </summary>
+    public const string UnknownRules = "UNKNOWN";
+
+    /// <summary>True when <see cref="FlightRules"/> is <see cref="UnknownRules"/>.</summary>
+    public bool IsUnknownRules => FlightRules.Equals(UnknownRules, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Filed altitude — the notation axis of the plan (single / block / VFR / OTP / above), in feet.
     /// Distinct from <see cref="FlightRules"/> (the IFR/VFR rules axis) and from
     /// <see cref="ControlTargets.AssignedAltitude"/> (the current ATC clearance). Defaults to

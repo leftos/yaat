@@ -1,4 +1,5 @@
 using Xunit;
+using Yaat.Sim.LiveTraffic;
 
 namespace Yaat.Sim.Tests;
 
@@ -63,4 +64,34 @@ public class TrackCorrelationTests
     [InlineData(true, true)] // filed and tracked: the track correlates the primary target
     public void IsEramCorrelated_TransponderOff(bool tracked, bool expected) =>
         Assert.Equal(expected, TrackCorrelation.IsEramCorrelated(Ac(true, 3456u, 3456u, tracked, "Off")));
+
+    /// <summary>A live shadow with a plan on its assigned code, as the feed spawns it.</summary>
+    private static AircraftState Shadow(string rules, bool tracked)
+    {
+        var sample = new LiveTrafficSample(0, 37.7, -122.2, 5_000, 250, 90, null, LiveTrafficSource.Stars, 4521);
+        var plan = new AircraftFlightPlan { HasFlightPlan = true, FlightRules = rules };
+        AircraftState ac = LiveTrafficKinematics.CreateShadow("N123AB", "C172", sample, plan);
+        ac.Track.Owner = tracked ? Sector44 : null;
+        return ac;
+    }
+
+    [Theory]
+    [InlineData(AircraftFlightPlan.UnknownRules, false, false)] // unowned, rules unknown: drawn unlinked although on its assigned code
+    [InlineData(AircraftFlightPlan.UnknownRules, true, true)] // owned, rules unknown: the track correlates it
+    [InlineData("IFR", false, true)] // unowned IFR on its assigned code: correlated as before
+    public void IsEramCorrelated_Shadow(string rules, bool tracked, bool expected)
+    {
+        AircraftState ac = Shadow(rules, tracked);
+        Assert.True(TrackCorrelation.SquawksAssignedCode(ac));
+        Assert.Equal(expected, TrackCorrelation.IsEramCorrelated(ac));
+    }
+
+    [Fact]
+    public void IsEramCorrelated_NotAShadow_UnknownRules_SquawkingTheAssignedCode_IsCorrelated()
+    {
+        AircraftState ac = Ac(true, 4521u, 4521u, false, "C");
+        ac.FlightPlan.FlightRules = AircraftFlightPlan.UnknownRules;
+
+        Assert.True(TrackCorrelation.IsEramCorrelated(ac));
+    }
 }

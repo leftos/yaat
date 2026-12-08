@@ -115,6 +115,13 @@ public sealed record LiveTrafficSample(
     public string? HoldFix { get; init; }
 
     /// <summary>
+    /// The flight rules the feed gives the track: <c>"VFR"</c>, <c>"IFR"</c> or <see cref="AircraftFlightPlan.UnknownRules"/>.
+    /// Applied to the shadow's plan unless a controller has amended its rules; null = no change (recordings written
+    /// before the field existed).
+    /// </summary>
+    public string? FlightRules { get; init; }
+
+    /// <summary>
     /// Real-world controlling facility (a TRACON or centre id; null with a set sector = the overlying centre).
     /// Resolved into the shadow's <see cref="TrackOwner"/> at apply; recorded so replays reproduce the datablocks.
     /// </summary>
