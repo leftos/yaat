@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- A live-traffic surface target that ASDE-X labels with another flight's callsign takes the radar's callsign when the two positions agree, instead of becoming a phantom.
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
 
 ## v0.21.2-beta [2026/12/07]

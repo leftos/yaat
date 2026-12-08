@@ -476,17 +476,17 @@ measurements: yaat-server `docs/plans/live-traffic-swim/04-swim-ingest.md`; depl
   hence the margin) drops the surface view and leaves STARS/ERAM in charge until the aircraft is back on the ground. An ERAM
   **callsign amendment** (`flightIdentificationPrevious`; never inferred from a GUFI seen under another callsign)
   folds the old entry into the new callsign — views the new one lacks, empty plan fields, every index key — and retires
-  the old, so a target never shows twice. A GUFI-keyed flight-plan index (SFDPS publishes plans hours ahead; 6 h TTL)
+  the old, so a target never shows twice. An ASDE-X full report whose callsign disagrees with the radar entry holding its Mode S address (a wrong-beacon name) goes to that radar entry, **callsign only** (no type, GUFI, airports or revival), when that entry's own STARS or ERAM record named it with that address, the target is on its live non-coasting radar track (STARS first: live ≤ 12 s, observation gap ≤ 15 s, projected distance ≤ 0.5 NM; ERAM only when no STARS view is live: ≤ 24 s, ≤ 60 s, ≤ 1.0 NM — engineering values measured on a captured hour and reviewed by the aviation expert, not FAA values) and the named flight is not itself on a live radar track there. The ASDE-X track key and its partial reports move with it, and later full reports repeating the same name follow while their address is absent or matches, until the radar entry loses the key or is evicted; `PO\d+` names are never checked and partial reports never run the check. Counters `asdexCallsignOverridden` / `asdexCallsignOffRadarTrack`. A GUFI-keyed flight-plan index (SFDPS publishes plans hours ahead; 6 h TTL)
   fills route / filed altitude / speed / equipment into tracks fill-if-empty when TAIS or ASDE-X links the GUFI. `Reap()` (every
   60 s) removes views past 10× their timeout, evicts viewless tracks together with every index entry (10 min after the last
   activity, or 6 h for an entry whose plan is still waiting to activate — an ERAM COMPLETED/DROPPED/CANCELLED marks the entry
   `Ended` so a finished flight never lingers for the plan TTL), and expires uncorrelated plans; every change is published to
   `LiveTrafficStore` as an immutable `LiveTrack`. `SwimCorrelatorSoakTests` drives generated nationwide-shaped traffic under
   a fake clock (a small fleet for 9 simulated hours on every run; the full fleet for 24 h under the `Nightly` trait) and asserts
-  that store, plan index and identity indices plateau.
+  that store, plan index and identity indices plateau; 2 % of its flights send a wrong ASDE-X name. Soak counters are not deterministic (generator addresses come from `string.GetHashCode`, randomized per process), so compare runs by ratio. The generator never sends a departure-TRACON drop/terminate and in-run spawns get no SFDPS plan ahead of time, so plan-less key resolution is far more frequent than on the real feed. Its output lines print only via `dotnet run --show-live-output on`; they and the capture-replay output carry both override counters.
 - **Health** — `LiveTrafficStore.ReportFeedState` (any product connected, last message time) feeds the room status broadcasts;
   meter `Yaat.Server.Swim` carries message counts by root element, drops, broker lag, handle time and store gauges; a
-  `SWIM store: …` log line every minute summarises the correlator's counters.
+  `SWIM store: …` log line every minute summarises the correlator's counters (including `ASDE-X callsign overridden {N} / off radar track {N}`).
 
 ## Reproducing a report (yaat-server plan 07)
 
@@ -501,7 +501,7 @@ for the sky to repeat itself:
    flight-plan message for the callsigns/GUFIs the slice carries (from before the window too, so correlation is warm).
 3. `dotnet run --project tools/Yaat.SwimSlice -- trace --callsign X <slice>` (yaat-server) — the raw TAIS/ASDE-X/SFDPS records
    for the callsign interleaved with the correlator's decisions (view written, sticky-rejected, backwards, unresolved, rekeyed,
-   dropped, terminated, ended, evicted) and the store's final view of it.
+   dropped, terminated, ended, evicted; `CallsignOverridden` "now R (STARS 0.08 nm)" / "now R (continuing)" and `CallsignKept` "radar has R; why" noted under the ASDE-X callsign) and the store's final view of it. `tools/swim-plan-questions.py` Q2x prints the override gap/distance distributions (counts only).
 4. A test: `SwimSliceReplay.Load(files, store, ladd, clock)` + `AdvanceTo(utc)` asserts on the store at an instant;
    `SwimReplayHarness.Attach(room, files, ladd)` + `StepRoom(n)` pushes the slice through a real `RoomEngineTestHarness` room
    (its own store and clock) so shadows spawn, coast and get removed exactly as live. Fix; keep a regression fixture only as a
