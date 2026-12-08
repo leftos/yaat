@@ -4659,6 +4659,25 @@ public static class FlightPhysics
         double speedLimit = limitsLifted ? double.MaxValue : SpeedLimitWithin(aircraft, envelopeLimit, cylinders);
         LogDescentBandStart(aircraft, deltaSeconds);
 
+        ApplyMachHold(aircraft, speedLimit);
+        ApplyBoundsCorrection(aircraft, speedLimit);
+        ApplyAutoSpeedSchedule(aircraft, cat, envelopeLimit);
+
+        if (aircraft.Targets.TargetSpeed is not { } target)
+        {
+            return;
+        }
+
+        double goal = ClampSpeedGoal(aircraft, target, speedLimit, out bool heldShortBySpeedLimit);
+        StepAirspeedTowardGoal(aircraft, cat, deltaSeconds, goal, heldShortBySpeedLimit);
+    }
+
+    /// <summary>
+    /// Recomputes the equivalent IAS a Mach hold flies, kept at or under <paramref name="speedLimit"/> so a Mach hold
+    /// carried down a descent does not run the IAS past Vmo (or 14 CFR 91.117) as the air thickens.
+    /// </summary>
+    private static void ApplyMachHold(AircraftState aircraft, double speedLimit)
+    {
         // Mach hold: recompute equivalent IAS each tick so the aircraft maintains constant Mach. The limit keeps a Mach
         // hold carried down a descent from running the IAS past Vmo (or 91.117) as the air thickens, unless SPDN has
         // lifted the limits. A descending Mach hold is handed over to an IAS first (HandOverMachHold), so this block
@@ -4668,25 +4687,29 @@ public static class FlightPhysics
             double machIas = Math.Min(WindInterpolator.MachToIas(targetMach, aircraft.Altitude), speedLimit);
             aircraft.Targets.TargetSpeed = machIas;
         }
+    }
 
+    /// <summary>
+    /// Creates a target to correct an indicated airspeed that violates a floor, a ceiling, 14 CFR 91.117 or the type's
+    /// Vmo/Mmo, when no other source has set one.
+    /// </summary>
+    private static void ApplyBoundsCorrection(AircraftState aircraft, double speedLimit)
+    {
         // Bound enforcement: if IAS violates a floor, a ceiling, 14 CFR 91.117 or the type's Vmo/Mmo, create a target to correct it.
         // While SPDN has lifted the limits, only the floor and the ceiling bind.
         if (aircraft.Targets.TargetSpeed is null)
         {
             aircraft.Targets.TargetSpeed = BoundsCorrectionTarget(aircraft, speedLimit);
         }
+    }
 
-        ApplyAutoSpeedSchedule(aircraft, cat, envelopeLimit);
-
-        double? target = aircraft.Targets.TargetSpeed;
-        if (target is null)
-        {
-            return;
-        }
-
-        // IAS is the primary airspeed; TargetSpeed is an IAS command.
-        double current = aircraft.IndicatedAirspeed;
-        double goal = target.Value;
+    /// <summary>
+    /// The indicated airspeed the aircraft is aiming for this tick: the target clamped by the ground conflict limit, the
+    /// speed limit (14 CFR 91.117 or the type's Vmo/Mmo) and any active <see cref="ControlTargets.SpeedCeiling"/>.
+    /// </summary>
+    private static double ClampSpeedGoal(AircraftState aircraft, double target, double speedLimit, out bool heldShortBySpeedLimit)
+    {
+        double goal = target;
 
         // Clamp goal to ground conflict limit (ground ops only).
         if (aircraft.IsOnGround && aircraft.Ground.SpeedLimit is { } limit)
@@ -4697,7 +4720,7 @@ public static class FlightPhysics
         // 14 CFR 91.117 (250 KIAS below 10,000 ft MSL; 200 KIAS under a Class B shelf and, by (b), near a Class C or D
         // airport) and the type's Vmo/Mmo. A cap that bites here holds the aircraft short of the speed it was told to fly,
         // which is not the same as reaching it.
-        bool heldShortBySpeedLimit = goal > speedLimit;
+        heldShortBySpeedLimit = goal > speedLimit;
         goal = Math.Min(goal, speedLimit);
 
         // Honor SpeedCeiling continuously, including when a non-procedural source
@@ -4708,6 +4731,23 @@ public static class FlightPhysics
             goal = Math.Min(goal, activeCeiling);
         }
 
+        return goal;
+    }
+
+    /// <summary>
+    /// Steps the indicated airspeed toward <paramref name="goal"/> by at most one tick of the aircraft's change rate,
+    /// snapping onto the goal inside the snap window and retiring the target on arrival.
+    /// </summary>
+    private static void StepAirspeedTowardGoal(
+        AircraftState aircraft,
+        AircraftCategory cat,
+        double deltaSeconds,
+        double goal,
+        bool heldShortBySpeedLimit
+    )
+    {
+        // IAS is the primary airspeed; TargetSpeed is an IAS command.
+        double current = aircraft.IndicatedAirspeed;
         double diff = goal - current;
 
         bool accelerating = diff > 0;
