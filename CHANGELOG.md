@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.21.2-beta [2026/12/07]
+
+### Highlights
+
+- ERAM Radar: Ctrl+Shift+D steps through CRC's declutter levels.
+- Pilot readbacks and command responses now use the same words, with new readbacks for HOLDP, descend via, and radial and airway joins.
+- Aircraft keep to 200 knots near Class C and towered Class D airports, and unexpedited descents follow a realistic angle.
+- The Radar and Ground views show the Zulu time and the scenario's elapsed time.
 
 ### Added
 
@@ -17,26 +24,24 @@
 - A CFIX under a climb or descend via changes only that fix's crossing and keeps the via; one needing a climb under a descend via is refused.
 - In a procedure turn an SPD above 200 knots is refused "unable, procedure turn", while SPDN and SPEEDF are flown.
 - CAPP direct to a final approach fix that is not an IAF is refused when the turn onto final exceeds 90 degrees; CAPPF flies it.
-- Aircraft flying a Mach nobody assigned slow for published SID and STAR fix speeds; an ATC-assigned Mach still overrides them.
+- Live-traffic aircraft you take control of at cruise Mach slow for published SID and STAR fix speeds; a Mach you assign still overrides them.
 - Takeoff and line-up responses follow the pilot's readback: "Cleared for immediate takeoff", "…, without delay", and "Cancel takeoff clearance (hold in position, Runway 28R)".
 - Approach clearance responses follow the pilot's readback, such as "Cleared ILS runway 28R approach (forced)" and visual clearances that name the traffic side.
 - Ground command responses follow the pilot's readback, such as "Cross runway 28R", "Hold short of runway 28R", "Exit left V" and "Continue taxi (past B)".
-- The aircraft list's Info column shows a departure's intentions through takeoff and every circuit leg, such as "Takeoff 28R, right crosswind dep" or "Final 28R, closed traffic".
-- The aircraft list's Info column uses plain wording instead of raw names such as PatternExit or TeardropReentry.
+- The aircraft list's Info column uses plain wording and shows a departure's intentions through takeoff and every circuit leg, such as "Final 28R, closed traffic".
 - Pattern command responses use the pilot's readback wording, such as "Enter left downwind (Runway 28L)" and "Hold present position, left turns"; terminal readbacks show 360s and 270s as digits.
 - The main window's menu headers sit closer together.
 - CM or DM to the altitude the aircraft is already at reads back and responds "Maintain 5000" instead of "Climb and maintain 5000".
 - The RPO Class B warning reads "present course enters the SFO Class B" or "cleared path enters" instead of naming a pattern leg such as Upwind.
-- ELB/ERB refused as too close for base names the minimum distance and the command to use, such as "ERB 28R 1".
-- ELB/ERB with a distance below the aircraft's minimum base distance is now refused instead of flown.
+- ELB/ERB too close for base, or given a distance below the aircraft's minimum, is refused naming the minimum and the command to use, such as "ERB 28R 1".
 - The Scenario Editor's Aircraft tab uses YAATEdit's layout again: the aircraft list across the top and the selected aircraft's fields across the page below it.
-- A paused room left with only vStrips or vTDLS tabs open now closes 5 minutes after the last YAAT or CRC client leaves; the tabs are told why.
+- A room left with only vStrips or vTDLS tabs open pauses and closes 5 minutes after the last YAAT or CRC client leaves; the tabs are told why.
 - Command responses and the queue and history views use the pilot's readback wording, such as "Maintain 250 knots", "Expect ILS runway 28R approach" and "Cleared through Bravo airspace".
-- A transmission whose later command the aircraft's new phase rejects is refused whole, and a queued block that can no longer fire is dropped with a warning.
-- F-15, F-16, F/A-18 and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.
+- A transmission whose later command the aircraft's new phase rejects is refused whole; a direct given with CTO is dropped with a warning if its takeoff is cancelled.
+- F-15, F-16, F/A-18 (type F18) and F-22 departures hold on the runway for an 8-second run-up before releasing brakes, and never take a rolling takeoff.
 - Recordings made before this version that delete a queued BLANK by its id replay with that blank strip left in place.
 - A loaded recording's terminal shows only the lines playback has reached; later lines appear as playback reaches them and leave on Take Control.
-- Descents outside the final approach are no steeper than 4° (5° for turboprops), and descents catching up to a crossing no steeper than 6° (7°).
+- Descents not expedited, and outside the pattern and final approach, are no steeper than 4° (5° for turboprops), and descents catching up to a crossing no steeper than 6° (7°).
 
 ### Fixed
 
