@@ -1044,7 +1044,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (33/61 done)
+### 1 Defects (34/61 done)
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
 - [ ] YAAT-1483 Sequence a SID's heading-to-intercept leg when the next leg is a fix-less course-to-altitude leg (KSJC SUNOL1 RW12B)
 - [ ] YAAT-1484 Parse TDLS initial altitudes written as 'MAINTAIN 5000FT' (every ZLA SID's hold is off)
@@ -1068,13 +1068,12 @@
 - [ ] YAAT-2361 STAR spawn route drops the published fly-over flag on its fixes
 - [ ] YAAT-2740 Let a departure accelerate past its last SID speed restriction
 - [ ] YAAT-2858 CFIX then a later DVXM: the target speed is null past the crossing fix
-- [/] YAAT-2907 A later at-or-above CFIX under a via compares against the present altitude, not the via's top · release vNext
 - [ ] YAAT-3085 Classify a nav-path SID or STAR by its filed airport in ScenarioValidator
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-3519 A CTO direct-to departure from line-up-and-wait is never flown on the lined-up fixture
 - [ ] YAAT-3581 DVIA SPD without a fix silently drops the speed
 
-### 2 Refinements and rulings (1/26 done)
+### 2 Refinements and rulings (1/28 done)
 - [ ] YAAT-1024 Decide what a separate CFIX does while an earlier descend/climb via is in force
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
 - [ ] YAAT-977 Decide what a departure does when vectored off a SID after a climb via
@@ -1099,6 +1098,8 @@
 - [ ] YAAT-2861 DVXM end before a CFIX crossing: the aircraft speeds up briefly past the end fix before slowing for the crossing
 - [ ] YAAT-2908 DM below a binding at-or-above CFIX shows the crossing floor as the assigned altitude until the fix
 - [ ] YAAT-3197 Keep a controller's direct to a STAR fix when APT cancels the STAR
+- [ ] YAAT-3607 Decide whether CFIX before DVIA in one transmission is refused when the crossing needs a climb
+- [ ] YAAT-3608 Rule the via conflicts a CFIX can raise: at-or-below needing a descent under CVIA, a crossing below the DVIA floor
 
 ### 3 Hygiene and tests (0/9 done)
 - [ ] YAAT-983 Read the active op config's SID top altitude before the others
@@ -1361,8 +1362,7 @@
 - [ ] YAAT-3597 CLBRV reports "Cleared through Bravo airspace" when no Class B resolves and nothing was granted
 - [ ] YAAT-3598 DEPART to a fix off the route gets no pilot readback
 
-### 2 Refinements and rulings (8/29 done)
-- [ ] YAAT-192 Audit pilot readbacks against the RSP text and make them agree · release vNext
+### 2 Refinements and rulings (9/29 done)
 - [ ] YAAT-330 Pilot readback for REL: released for departure
 - [ ] YAAT-201 Work the phraseology coverage backlog
 - [ ] YAAT-333 Drop the generic Airport suffix from spoken airport names
