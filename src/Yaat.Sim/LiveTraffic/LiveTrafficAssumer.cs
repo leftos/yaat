@@ -60,17 +60,22 @@ public readonly record struct AssumeUndo
     public required int PendingPilotSpeechCount { get; init; }
 
     /// <summary>
-    /// The plan's rules before the seed. When they were Unknown the seed rewrote them to VFR and re-kinded the filed
-    /// altitude, so the rollback puts them, the altitude and the altitude's ERAM and fix-passage state back.
+    /// The plan's rules before the seed. When they were Unknown the seed rewrote them to VFR, or to IFR at or above the
+    /// Class A floor, and re-kinded the filed altitude, so the rollback puts them, the altitude and the altitude's ERAM and
+    /// fix-passage state back.
     /// </summary>
     public required string FlightRules { get; init; }
 
+    /// <summary>The plan's filed altitude before the seed.</summary>
     public required PlannedAltitude FiledAltitude { get; init; }
 
+    /// <summary>The plan's ERAM assigned altitude before the seed.</summary>
     public required int? EramAssignedAltitudeFeet { get; init; }
 
+    /// <summary>The filed altitude's fix-passage flag before the seed.</summary>
     public required bool AltitudeFixApproached { get; init; }
 
+    /// <summary>The filed altitude's fix-passage flag before the seed.</summary>
     public required bool AltitudeFixPassed { get; init; }
 }
 
@@ -141,7 +146,7 @@ public static class LiveTrafficAssumer
     /// <summary>The note when the shadow with Unknown rules is at or above <see cref="ClassAFloorFt"/> and is seeded IFR instead.</summary>
     public const string UnknownRulesSeededIfrNote = "Flight rules were unknown from the feed; seeded IFR (Class A)";
 
-    /// <summary>14 CFR §71.33 / §91.135: Class A starts at 18 000 ft MSL, where every flight is IFR.</summary>
+    /// <summary>Class A floor, 18 000 ft MSL (AIM 3-2-2; 14 CFR §71.33): IFR unless ATC authorizes otherwise (§91.135(d)).</summary>
     public const double ClassAFloorFt = 18_000;
 
     /// <summary>
@@ -207,6 +212,22 @@ public static class LiveTrafficAssumer
             notes.Add("assumed from a coasting track — position is dead-reckoned; verbal coordination required (§5-4-5)");
         }
 
+        string summary = SeedWithRules(aircraft, lt, ctx, notes);
+
+        foreach (string note in notes)
+        {
+            aircraft.PendingWarnings.Add(note);
+        }
+
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("{Callsign} assumed: {Summary}", aircraft.Callsign, summary);
+        }
+        return new CommandResult(true, $"{aircraft.Callsign} assumed — {summary}");
+    }
+
+    private static string SeedWithRules(AircraftState aircraft, AircraftLiveTraffic lt, DispatchContext ctx, List<string> notes)
+    {
         // An Unknown shadow in Class A is IFR, and becomes so before the seed so that it never takes the VFR branch; below
         // Class A it is seeded VFR after the seed, which reads its Unknown rules as VFR (IsVfr).
         bool unknownRules = aircraft.FlightPlan.IsUnknownRules;
@@ -222,16 +243,7 @@ public static class LiveTrafficAssumer
             SeedUnknownRulesAs(aircraft.FlightPlan, "VFR", UnknownRulesSeededVfrNote, notes);
         }
 
-        foreach (string note in notes)
-        {
-            aircraft.PendingWarnings.Add(note);
-        }
-
-        if (Log.IsEnabled(LogLevel.Information))
-        {
-            Log.LogInformation("{Callsign} assumed: {Summary}", aircraft.Callsign, summary);
-        }
-        return new CommandResult(true, $"{aircraft.Callsign} assumed — {summary}");
+        return summary;
     }
 
     /// <summary>

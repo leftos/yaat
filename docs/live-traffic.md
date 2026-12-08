@@ -147,16 +147,13 @@ squawk note (7700/7600) → coasting note → `SeedState`:
    `OnSurface` > 30 kt → `RunwayExitPhase`; otherwise a phase-less ground aircraft (`Ground.Layout` attached,
    `GroundSpawnSnap` when off-runway) with `TargetSpeed` = wheel speed; the layout's airport becomes the aircraft's field (`AirportId`), so it taxis on its own field's layout. Airborne `Landing` (< 50 ft) → `LandingPhase`
    with `LandingClearance = ClearedToLand` (the real aircraft has one; §3-10-5).
-2. **VFR** (`LiveTrafficAssumer.IsVfr`: the shadow's plan says VFR, its rules are Unknown, or it has no plan and squawks 1200;
-   a plan-less shadow on a discrete code reads Unknown, so it takes this step too). A shadow still Unknown at ASSUME is seeded VFR below 18 000 ft
-   and IFR at or above it (Class A, `LiveTrafficAssumer.ClassAFloorFt`; the IFR seed runs first, so such a shadow takes the IFR steps below with its route and filed altitude).
-   Its plan's rules become `"VFR"` or `"IFR"`, and only a plain single filed altitude (or a VFR one with an altitude) takes their kind
-   (`AircraftFlightPlan.ApplyFlightRulesRekindingAltitude`, the rule the live apply path uses); a block, VFR-on-top, above or fix-qualified altitude keeps its form,
-   the ERAM assigned altitude is kept, and the rest of the plan stays. The amber note "Flight rules were unknown from the feed; seeded VFR" (or "…; seeded IFR (Class A)")
-   goes to `PendingWarnings`; this applies whichever seed branch runs, and a rollback of a refused auto-assume puts `"UNKNOWN"`, the filed altitude, its fix-passage
-   flags and the ERAM assigned altitude back. Then: heading hold (feed cleared heading first); level → altitude to the 100 ft,
-   climbing/descending → keep the rate to the next §91.159 VFR cruising altitude (`NextVfrCruisingAltitude`, odd/even
-   thousands + 500 by magnetic course; a descent that would end below 3 500 ft MSL levels instead). Done.
+2. **VFR** (`LiveTrafficAssumer.IsVfr`: the shadow's plan says VFR, its rules are Unknown, or it has no plan and squawks 1200; a plan-less shadow on a discrete code reads Unknown, so it takes this step too). A shadow still Unknown at ASSUME is seeded VFR below 18 000 ft and IFR at or above it (Class A, `LiveTrafficAssumer.ClassAFloorFt`; the IFR seed runs first, so such a shadow takes the IFR steps below with its route and filed altitude).
+
+   Its plan's rules become `"VFR"` or `"IFR"`, and only a plain single filed altitude (or a VFR one with an altitude) takes their kind (`AircraftFlightPlan.ApplyFlightRulesRekindingAltitude`, the rule the live apply path uses); a block, VFR-on-top, above or fix-qualified altitude keeps its form, the ERAM assigned altitude is kept, and the rest of the plan stays.
+
+   The amber note "Flight rules were unknown from the feed; seeded VFR" (or "…; seeded IFR (Class A)") goes to `PendingWarnings`; this applies whichever seed branch runs, and a rollback of a refused auto-assume puts `"UNKNOWN"`, the filed altitude, its fix-passage flags and the ERAM assigned altitude back.
+
+   Then: heading hold (feed cleared heading first); level → altitude to the 100 ft, climbing/descending → keep the rate to the next §91.159 VFR cruising altitude (`NextVfrCruisingAltitude`, odd/even thousands + 500 by magnetic course; a descent that would end below 3 500 ft MSL levels instead). Done.
 4. **Hold**: the feed's own flag (`LiveTrafficSample.AirborneHold`, ERAM `airborneHold`, with `HoldFix` named in the
    warning), else a `HOLD` token in `ClearanceText` or the filed route, or ≥ 270° of accumulated turn over ≤ 90 s of
    history within 3 nm → heading + altitude hold and a "reissue holding or a rejoin" warning (§4-6-1). Done.
@@ -333,7 +330,7 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
   A live shadow's rules are Unknown until a source gives a signal (TAIS `flightRules`, an SFDPS `initialFlightRules`, or a `vfr`/`vfrPlus` altitude), so an ERAM-only flight with plain altitudes stays Unknown.
   `CreateShadow` writes `LiveTrafficAircraftFactory.FlightRulesString(RulesOf(track))` and kinds the filed altitude with it: `PlannedAltitude.Vfr` only for VFR, the plain `PlannedAltitude.Ifr` for IFR and Unknown (only the VFR kind draws a VFR marker), `None` with nothing filed.
   Every sample carries the same string (`LiveTrafficSample.FlightRules`; null in older recordings = no change).
-  `SimulationEngine.ApplyLiveTrafficFlightRules`, on the live apply and its replay twin alike, takes a changed value onto the plan and re-kinds a single filed altitude (a block, VFR-on-top or absent altitude is left alone).
+  `SimulationEngine.ApplyLiveTrafficFlightRules`, on the live apply and its replay twin alike, takes a changed value onto the plan and re-kinds a single filed altitude; only a plain single altitude changes kind (`AircraftFlightPlan.ApplyFlightRulesRekindingAltitude`): a block, VFR-on-top, above or fix-qualified altitude keeps its form, and the ERAM assigned altitude survives.
 
   A controller amendment that changes the rules (`ApplyClearanceFields` → `ApplyFlightRulesAmendment`) sets `AircraftLiveTraffic.FlightRulesAmended`, carried in the snapshot, and from then on the feed no longer changes that shadow's rules.
   A typed ERAM altitude entry (`QZ`, `AM` altitude, `DM`, filing) counts as a rules amendment, since ERAM derives the rules from the altitude typed.

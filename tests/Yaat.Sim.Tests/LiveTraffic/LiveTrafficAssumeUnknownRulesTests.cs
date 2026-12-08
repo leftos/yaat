@@ -118,6 +118,58 @@ public class LiveTrafficAssumeUnknownRulesTests
         Assert.DoesNotContain(ClassANote, ac.PendingWarnings);
     }
 
+    [Fact]
+    public void UnknownShadowAtExactlyTheClassAFloor_IsSeededIfr()
+    {
+        AircraftState ac = Shadow(FiledPlan(AircraftFlightPlan.UnknownRules, PlannedAltitude.Ifr(18_000)), 18_000, 300);
+
+        CommandResult result = Assume(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("IFR", ac.FlightPlan.FlightRules);
+        Assert.Contains(ClassANote, ac.PendingWarnings);
+        Assert.DoesNotContain(UnknownRulesNote, ac.PendingWarnings);
+    }
+
+    [Fact]
+    public void UnknownShadowAt17900_IsSeededVfr()
+    {
+        AircraftState ac = Shadow(FiledPlan(AircraftFlightPlan.UnknownRules, PlannedAltitude.Ifr(17_900)), 17_900, 300);
+
+        CommandResult result = Assume(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("VFR", ac.FlightPlan.FlightRules);
+        Assert.Contains(UnknownRulesNote, ac.PendingWarnings);
+        Assert.DoesNotContain(ClassANote, ac.PendingWarnings);
+    }
+
+    [Fact]
+    public void ExplicitVfrShadowInClassA_StaysVfr_WithNoNote()
+    {
+        AircraftState ac = Shadow(FiledPlan("VFR", PlannedAltitude.Vfr(19_000)), 19_000, 300);
+
+        CommandResult result = Assume(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("VFR", ac.FlightPlan.FlightRules);
+        Assert.DoesNotContain(ClassANote, ac.PendingWarnings);
+        Assert.DoesNotContain(UnknownRulesNote, ac.PendingWarnings);
+    }
+
+    [Fact]
+    public void ExplicitIfrShadowLow_GetsNoNote()
+    {
+        AircraftState ac = Shadow(FiledPlan("IFR", PlannedAltitude.Ifr(4_500)));
+
+        CommandResult result = Assume(ac);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("IFR", ac.FlightPlan.FlightRules);
+        Assert.DoesNotContain(ClassANote, ac.PendingWarnings);
+        Assert.DoesNotContain(UnknownRulesNote, ac.PendingWarnings);
+    }
+
     public static TheoryData<string> NonPlainAltitudes => ["above", "untilFix"];
 
     private static PlannedAltitude NonPlain(string form) =>
@@ -192,5 +244,19 @@ public class LiveTrafficAssumeUnknownRulesTests
         Assert.Equal(AircraftFlightPlan.UnknownRules, ac.FlightPlan.FlightRules);
         Assert.Equal(PlannedAltitude.Ifr(4_500), ac.FlightPlan.Altitude);
         Assert.DoesNotContain(UnknownRulesNote, ac.PendingWarnings);
+    }
+
+    [Fact]
+    public void Rollback_AfterAClassAUnknownAssume_RestoresTheUnknownRules()
+    {
+        AircraftState ac = Shadow(FiledPlan(AircraftFlightPlan.UnknownRules, PlannedAltitude.Ifr(35_000)), 35_000, 450);
+
+        CommandResult assumed = LiveTrafficAssumer.Assume(ac, Ctx(ac), out AssumeUndo? undo);
+        Assert.True(assumed.Success, assumed.Message);
+
+        LiveTrafficAssumer.Rollback(ac, undo!.Value);
+
+        Assert.Equal(AircraftFlightPlan.UnknownRules, ac.FlightPlan.FlightRules);
+        Assert.Equal(PlannedAltitude.Ifr(35_000), ac.FlightPlan.Altitude);
     }
 }
