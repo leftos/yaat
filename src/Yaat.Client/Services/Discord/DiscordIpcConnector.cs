@@ -12,8 +12,6 @@ namespace Yaat.Client.Services.Discord;
 /// </summary>
 internal sealed class DiscordIpcConnector : IDiscordIpcConnector
 {
-    private static readonly ILogger Log = AppLog.CreateLogger<DiscordIpcConnector>();
-
     /// <summary>
     /// How long one endpoint gets to answer. A running Discord accepts immediately; the bound keeps
     /// a full sweep of ten dead endpoints short, since it runs on every reconnect attempt.
@@ -30,18 +28,34 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
     /// </summary>
     private bool _absenceLogged;
 
+    private readonly ILogger _log;
+    private readonly Func<int, CancellationToken, Task<Stream?>> _tryConnect;
+
+    public DiscordIpcConnector()
+    {
+        _log = AppLog.CreateLogger<DiscordIpcConnector>();
+        _tryConnect = TryConnectAsync;
+    }
+
+    /// <summary>Test seam: lets a test script every endpoint's answer and capture what is logged.</summary>
+    internal DiscordIpcConnector(ILogger log, Func<int, CancellationToken, Task<Stream?>> tryConnect)
+    {
+        _log = log;
+        _tryConnect = tryConnect;
+    }
+
     public async Task<Stream?> ConnectAsync(CancellationToken cancellationToken)
     {
         for (int index = LowestEndpointIndex; index <= HighestEndpointIndex; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Stream? stream = await TryConnectAsync(index, cancellationToken);
+            Stream? stream = await _tryConnect(index, cancellationToken);
             if (stream is not null)
             {
                 _absenceLogged = false;
-                if (Log.IsEnabled(LogLevel.Debug))
+                if (_log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug("Connected to Discord IPC endpoint discord-ipc-{Index}", index);
+                    _log.LogDebug("Connected to Discord IPC endpoint discord-ipc-{Index}", index);
                 }
                 return stream;
             }
@@ -50,13 +64,13 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
         if (!_absenceLogged)
         {
             _absenceLogged = true;
-            Log.LogDebug("No Discord IPC endpoint answered (discord-ipc-0..9); Discord is not running");
+            _log.LogDebug("No Discord IPC endpoint answered (discord-ipc-0..9); Discord is not running");
         }
 
         return null;
     }
 
-    private static async Task<Stream?> TryConnectAsync(int index, CancellationToken cancellationToken)
+    private async Task<Stream?> TryConnectAsync(int index, CancellationToken cancellationToken)
     {
         string name = $"discord-ipc-{index}";
         try
@@ -73,9 +87,9 @@ internal sealed class DiscordIpcConnector : IDiscordIpcConnector
             // connection refused, the connect timeout. Trace level, and the message rather than the
             // exception object: a machine without Discord produces ten of these per sweep forever,
             // and a stack trace for each says nothing the message does not.
-            if (Log.IsEnabled(LogLevel.Trace))
+            if (_log.IsEnabled(LogLevel.Trace))
             {
-                Log.LogTrace("Discord IPC endpoint {Name} did not accept a connection: {Reason}", name, ex.Message);
+                _log.LogTrace("Discord IPC endpoint {Name} did not accept a connection: {Reason}", name, ex.Message);
             }
             return null;
         }

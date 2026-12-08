@@ -121,8 +121,7 @@ same machine over Discord's local RPC channel.
 
 Nothing is published when no scenario is active, and the room, its members and other people's names never go on the
 wire. Both text fields are clamped to 128 characters (`DiscordRpcJson.Clamp`, ellipsis-terminated, never splitting a
-surrogate pair) because Discord rejects a longer one outright and the rejection only comes back in the `SET_ACTIVITY`
-response, which the client does not inspect.
+surrogate pair) because Discord rejects a longer one outright. A rejection comes back in the `SET_ACTIVITY` response (an opcode-1 frame with `evt` `ERROR`); the worker logs it at Warning (see Fail-silent below) and neither reconnects nor resends.
 
 **User control.** `UserPreferences.DiscordRichPresenceEnabled` (JSON key `discordRichPresenceEnabled`, default `true`),
 the **Discord** checkbox on Settings › General. It takes effect on each Settings Apply (Apply or OK) via `MainViewModel.RefreshRichPresence`.
@@ -150,7 +149,7 @@ pings and pick up changes.
 the user. A sweep that finds no endpoint, a handshake Discord does not acknowledge within 10 s, a close frame and a
 dropped connection all end the session; the worker retries after 5 s, doubling to a 60 s ceiling, and resets to 5 s
 after a session that ended cleanly. A change to the wanted activity cuts a back-off short, so starting a scenario never
-waits out a minute inherited from an earlier failure. Logging goes to `AppLog` at Debug (per-endpoint misses at Trace);
+waits out a minute inherited from an earlier failure. Logging goes to `AppLog` at Debug (per-endpoint misses at Trace), with one Warning: a `SET_ACTIVITY` reply with `evt` `ERROR` logs "Discord rejected the rich presence activity: {Code} {Message}" (a non-JSON frame logs Debug "Discord sent a frame that is not JSON", and a reply whose fields have unexpected types logs Debug "Discord sent a reply the client cannot read"; a missing or non-numeric code logs as null); the session stays up and nothing is resent;
 "Discord is not running" is logged once per absence — again only after a connection has succeeded in between.
 `Dispose` cancels the worker and waits at most 2 s, because it runs on the UI thread from `MainWindow.OnClosing`; a
 worker wedged in a native pipe call is abandoned with a warning rather than holding the window open.
@@ -159,8 +158,8 @@ worker wedged in a native pipe call is abandoned with a warning rather than hold
 only `Program.Main` sets it — so a headless host (`Yaat.Client.UI.Tests`, `Yaat.GuideCapture`) never opens a pipe to
 the developer's own Discord and publishes a status from a test run. `MainViewModel.RichPresence` stays null there;
 `MainViewModelRichPresenceTests` assigns a recording fake. The service has an internal constructor taking an
-`IDiscordIpcConnector` and a `TimeProvider`: `DiscordRichPresenceServiceTests` scripts Discord's side over an
-in-memory duplex stream and drives the handshake timeout and back-off with a manual clock.
+`IDiscordIpcConnector` and a `TimeProvider`, and an overload that also takes an `ILogger`: `DiscordRichPresenceServiceTests` scripts Discord's side over an
+in-memory duplex stream, drives the handshake timeout and back-off with a manual clock, and asserts on logged lines through `CapturingLogger`. `DiscordIpcConnector` likewise has an internal constructor taking an `ILogger` and a per-endpoint connect function, which `DiscordIpcConnectorTests` uses to script every endpoint's answer.
 
 ### Footguns
 
@@ -186,9 +185,10 @@ Discord Rich Presence over Discord's local RPC-over-IPC channel, hand-rolled wit
 |---|---|
 | `DiscordIpcFrame.cs` | Frame read/write (`[int32 opcode LE][int32 length LE][UTF-8 JSON]`), opcode constants (handshake/frame/close/ping/pong), the 64 KiB payload cap |
 | `DiscordActivity.cs` | The `DiscordActivity` record (`Details`, `State`, `StartUnixSeconds`) and `DiscordRpcJson`, the `Utf8JsonWriter` builders for the handshake and `SET_ACTIVITY` payloads, text fields clamped to 128 chars |
-| `IDiscordIpcConnector.cs` / `DiscordIpcConnector.cs` | Finds and opens the IPC endpoint; returns null when Discord is not running. The seam tests script Discord's side through |
+| `IDiscordIpcConnector.cs` / `DiscordIpcConnector.cs` | Finds and opens the IPC endpoint; returns null when Discord is not running. The seam tests script Discord's side through; an internal constructor injects the `ILogger` and the per-endpoint connect function |
 | `IRichPresencePublisher.cs` | What `MainViewModel` sees: `Publish(activity)` / `Clear()`, both fire-and-forget, never throwing |
-| `DiscordRichPresenceService.cs` | The worker that owns the connection, one background worker, latest-wins: connects only while an activity is wanted, handshake (10 s timeout) → `SET_ACTIVITY` → ping/pong; clearing = closing the connection; back-off 5 s doubling to 60 s; `Dispose` bounded to 2 s |
+| `DiscordRichPresenceService.cs` | The worker that owns the connection, one background worker, latest-wins: connects only while an activity is wanted, handshake (10 s timeout) → `SET_ACTIVITY` → ping/pong; clearing = closing the connection; back-off 5 s doubling to 60 s; `Dispose` bounded to 2 s; logs through an injected `ILogger` (default `AppLog`), including the Warning for a rejected `SET_ACTIVITY` |
+| `tests/Yaat.Client.Tests/DiscordRichPresenceServiceTests.cs`, `DiscordIpcConnectorTests.cs`, `CapturingLogger.cs` | Worker tests over a scripted in-memory Discord and manual clock; connector tests over a scripted connect function; `CapturingLogger` is the recording `ILogger` both assert logged lines on |
 
 ### discord-bot — Cloudflare Worker (`tools/discord-bot/`)
 

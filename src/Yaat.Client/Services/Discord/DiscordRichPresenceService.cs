@@ -17,7 +17,7 @@ namespace Yaat.Client.Services.Discord;
 /// </summary>
 public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDisposable
 {
-    private static readonly ILogger Log = AppLog.CreateLogger<DiscordRichPresenceService>();
+    private readonly ILogger _log;
 
     /// <summary>How long the worker waits after the first failed connection attempt.</summary>
     internal static readonly TimeSpan InitialRetryDelay = TimeSpan.FromSeconds(5);
@@ -51,14 +51,18 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
 
     /// <param name="clientId">The Discord application id the presence is published under.</param>
     public DiscordRichPresenceService(string clientId)
-        : this(clientId, new DiscordIpcConnector(), TimeProvider.System) { }
+        : this(clientId, new DiscordIpcConnector(), TimeProvider.System, AppLog.CreateLogger<DiscordRichPresenceService>()) { }
 
-    /// <summary>Test seam: lets tests script Discord's side of the wire and drive the back-off clock.</summary>
-    internal DiscordRichPresenceService(string clientId, IDiscordIpcConnector connector, TimeProvider time)
+    /// <summary>
+    /// Test seam: lets tests script Discord's side of the wire, drive the back-off clock and capture
+    /// what the worker logs.
+    /// </summary>
+    internal DiscordRichPresenceService(string clientId, IDiscordIpcConnector connector, TimeProvider time, ILogger log)
     {
         _clientId = clientId;
         _connector = connector;
         _time = time;
+        _log = log;
         _worker = Task.Run(() => RunAsync(_cts.Token), CancellationToken.None);
     }
 
@@ -134,9 +138,9 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
             }
             catch (Exception ex)
             {
-                if (Log.IsEnabled(LogLevel.Debug))
+                if (_log.IsEnabled(LogLevel.Debug))
                 {
-                    Log.LogDebug(ex, "Discord rich presence session failed; retrying in {Seconds}s", retry.TotalSeconds);
+                    _log.LogDebug(ex, "Discord rich presence session failed; retrying in {Seconds}s", retry.TotalSeconds);
                 }
             }
 
@@ -290,7 +294,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
     }
 
-    private static bool IsReady(byte[] payload)
+    private bool IsReady(byte[] payload)
     {
         try
         {
@@ -301,35 +305,121 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
         catch (JsonException ex)
         {
-            Log.LogDebug(ex, "Discord sent a frame that is not JSON while the handshake was outstanding");
+            _log.LogDebug(ex, "Discord sent a frame that is not JSON while the handshake was outstanding");
             return false;
         }
     }
 
-    /// <summary>Answers a keepalive ping, reports a close. Returns false when Discord ended the connection.</summary>
-    private static async Task<bool> HandleFrameAsync(Stream stream, int opcode, byte[] payload, CancellationToken cancellationToken)
+    /// <summary>
+    /// Answers a keepalive ping, reports a close, reports a rejected command. Returns false when
+    /// Discord ended the connection.
+    /// </summary>
+    private async Task<bool> HandleFrameAsync(Stream stream, int opcode, byte[] payload, CancellationToken cancellationToken)
     {
         if (opcode == DiscordIpcFrame.CloseOpcode)
         {
-            Log.LogDebug("Discord closed the rich presence connection");
+            _log.LogDebug("Discord closed the rich presence connection");
             return false;
         }
 
         if (opcode == DiscordIpcFrame.PingOpcode)
         {
             await DiscordIpcFrame.WriteAsync(stream, DiscordIpcFrame.PongOpcode, payload, cancellationToken);
+            return true;
+        }
+
+        if (opcode == DiscordIpcFrame.FrameOpcode)
+        {
+            LogSetActivityRejection(payload);
         }
 
         return true;
     }
 
-    private static async Task SendActivityAsync(Stream stream, DiscordActivity activity, CancellationToken cancellationToken)
+    /// <summary>
+    /// Discord answers every command with an opcode-1 frame: <c>evt</c> null when it accepted the
+    /// command, <c>evt</c> "ERROR" with <c>data.code</c> and <c>data.message</c> when it rejected it.
+    /// A rejected SET_ACTIVITY is the only way a malformed activity becomes visible, since nothing
+    /// else reads the reply; the session stays up either way, and nothing is resent.
+    /// </summary>
+    private void LogSetActivityRejection(byte[] payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            if (IsSetActivityRejection(document.RootElement))
+            {
+                (int? code, string message) = ReadRejection(document.RootElement);
+                _log.LogWarning("Discord rejected the rich presence activity: {Code} {Message}", code, message);
+            }
+        }
+        catch (JsonException ex)
+        {
+            _log.LogDebug(ex, "Discord sent a frame that is not JSON");
+        }
+        catch (InvalidOperationException ex)
+        {
+            _log.LogDebug(ex, "Discord sent a reply the client cannot read");
+        }
+    }
+
+    private static bool IsSetActivityRejection(JsonElement root) =>
+        TryGetString(root, "cmd", out string cmd) && (cmd == "SET_ACTIVITY") && TryGetString(root, "evt", out string evt) && (evt == "ERROR");
+
+    /// <summary>
+    /// The rejected activity's error code and description. A field Discord sent in another shape is
+    /// left at its default rather than read, so a reply this client does not understand cannot throw.
+    /// </summary>
+    private static (int? Code, string Message) ReadRejection(JsonElement root)
+    {
+        if (!root.TryGetProperty("data", out JsonElement data) || (data.ValueKind != JsonValueKind.Object))
+        {
+            return (null, "");
+        }
+
+        int? code = null;
+        if (
+            data.TryGetProperty("code", out JsonElement codeElement)
+            && (codeElement.ValueKind == JsonValueKind.Number)
+            && codeElement.TryGetInt32(out int parsedCode)
+        )
+        {
+            code = parsedCode;
+        }
+
+        string message = "";
+        if (data.TryGetProperty("message", out JsonElement messageElement) && (messageElement.ValueKind == JsonValueKind.String))
+        {
+            message = messageElement.GetString()!;
+        }
+
+        return (code, message);
+    }
+
+    /// <summary>Reads a string property, treating a property of another kind (or a non-object) as absent.</summary>
+    private static bool TryGetString(JsonElement element, string name, out string value)
+    {
+        value = "";
+        if (
+            (element.ValueKind != JsonValueKind.Object)
+            || !element.TryGetProperty(name, out JsonElement property)
+            || (property.ValueKind != JsonValueKind.String)
+        )
+        {
+            return false;
+        }
+
+        value = property.GetString()!;
+        return true;
+    }
+
+    private async Task SendActivityAsync(Stream stream, DiscordActivity activity, CancellationToken cancellationToken)
     {
         byte[] json = DiscordRpcJson.SetActivity(activity, Environment.ProcessId, Guid.NewGuid().ToString());
         await DiscordIpcFrame.WriteAsync(stream, DiscordIpcFrame.FrameOpcode, json, cancellationToken);
-        if (Log.IsEnabled(LogLevel.Debug))
+        if (_log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("Discord rich presence set to \"{Details}\"", activity.Details);
+            _log.LogDebug("Discord rich presence set to \"{Details}\"", activity.Details);
         }
     }
 
@@ -337,7 +427,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
     /// Closing the stream is how the presence is withdrawn — Discord drops an application's activity
     /// as soon as its IPC connection goes away, so no null-activity frame is needed.
     /// </summary>
-    private static async Task CloseAsync(Stream stream, Task<(int Opcode, byte[] Payload)>? pendingRead)
+    private async Task CloseAsync(Stream stream, Task<(int Opcode, byte[] Payload)>? pendingRead)
     {
         try
         {
@@ -345,7 +435,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
         catch (Exception ex)
         {
-            Log.LogDebug(ex, "Error closing the Discord IPC connection");
+            _log.LogDebug(ex, "Error closing the Discord IPC connection");
         }
 
         Observe(pendingRead);
@@ -355,7 +445,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
     /// A read left in flight fails once the stream is gone, or is simply abandoned. Observe it so the
     /// failure is logged rather than resurfacing later as an unobserved task exception.
     /// </summary>
-    private static void Observe(Task<(int Opcode, byte[] Payload)>? pendingRead)
+    private void Observe(Task<(int Opcode, byte[] Payload)>? pendingRead)
     {
         if (pendingRead is null)
         {
@@ -363,7 +453,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
 
         _ = pendingRead.ContinueWith(
-            static t => Log.LogDebug(t.Exception, "Discord IPC read ended with the connection"),
+            t => _log.LogDebug(t.Exception, "Discord IPC read ended with the connection"),
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default
@@ -417,7 +507,7 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         }
         catch (Exception ex)
         {
-            Log.LogDebug(ex, "Discord rich presence worker ended with an error");
+            _log.LogDebug(ex, "Discord rich presence worker ended with an error");
             stopped = true;
         }
 
@@ -430,6 +520,6 @@ public sealed class DiscordRichPresenceService : IRichPresencePublisher, IDispos
         // The worker is wedged in something that ignored cancellation (a native pipe connect, say).
         // Shutdown proceeds and process exit reaps it; the token source stays alive because the
         // abandoned worker still holds the token.
-        Log.LogWarning("Discord rich presence worker did not stop within {Seconds}s; abandoning it", ShutdownTimeout.TotalSeconds);
+        _log.LogWarning("Discord rich presence worker did not stop within {Seconds}s; abandoning it", ShutdownTimeout.TotalSeconds);
     }
 }

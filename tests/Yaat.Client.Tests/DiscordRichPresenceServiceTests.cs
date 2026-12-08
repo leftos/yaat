@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Client.Services.Discord;
 
@@ -28,7 +30,7 @@ public class DiscordRichPresenceServiceTests
         using var deadline = new CancellationTokenSource(HangGuard);
         var connection = new FakeConnection();
         var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
-        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
 
@@ -83,7 +85,7 @@ public class DiscordRichPresenceServiceTests
         var connection = new FakeConnection();
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var connector = new GatedConnector(opened.Task, connection.ClientStream);
-        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("Superseded scenario", "ZOA"));
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
@@ -106,7 +108,7 @@ public class DiscordRichPresenceServiceTests
         using var deadline = new CancellationTokenSource(HangGuard);
         var connection = new FakeConnection();
         var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
-        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
         await ReadHandshakeAndReplyReadyAsync(connection, deadline.Token);
@@ -126,7 +128,7 @@ public class DiscordRichPresenceServiceTests
     {
         var time = new ManualTimeProvider();
         var connector = new ScriptedConnector(_ => null, time);
-        using var service = new DiscordRichPresenceService(ClientId, connector, time);
+        using var service = new DiscordRichPresenceService(ClientId, connector, time, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
 
@@ -158,7 +160,7 @@ public class DiscordRichPresenceServiceTests
         using var deadline = new CancellationTokenSource(HangGuard);
         var connection = new FakeConnection();
         var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
-        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
         await ReadHandshakeAndReplyReadyAsync(connection, deadline.Token);
@@ -190,7 +192,7 @@ public class DiscordRichPresenceServiceTests
                 },
             time
         );
-        using var service = new DiscordRichPresenceService(ClientId, connector, time);
+        using var service = new DiscordRichPresenceService(ClientId, connector, time, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
         await ReadHandshakeAndReplyReadyAsync(first, deadline.Token);
@@ -215,7 +217,7 @@ public class DiscordRichPresenceServiceTests
     public async Task Dispose_ReturnsPromptly_WhileConnectIsHanging()
     {
         var connector = new HangingConnector();
-        var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
         try
         {
             service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
@@ -253,7 +255,7 @@ public class DiscordRichPresenceServiceTests
                 },
             time
         );
-        using var service = new DiscordRichPresenceService(ClientId, connector, time);
+        using var service = new DiscordRichPresenceService(ClientId, connector, time, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
 
@@ -283,7 +285,7 @@ public class DiscordRichPresenceServiceTests
         using var deadline = new CancellationTokenSource(HangGuard);
         var connection = new FakeConnection();
         var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
-        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
         (int opcode, _) = await DiscordIpcFrame.ReadAsync(connection.DiscordStream, deadline.Token);
@@ -305,7 +307,7 @@ public class DiscordRichPresenceServiceTests
         using var deadline = new CancellationTokenSource(HangGuard);
         var connection = new FakeConnection();
         var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
-        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, NullLogger<DiscordRichPresenceService>.Instance);
 
         service.Publish(new DiscordActivity(new string('A', 200), new string('B', 200), 1_758_240_000));
         await ReadHandshakeAndReplyReadyAsync(connection, deadline.Token);
@@ -331,11 +333,128 @@ public class DiscordRichPresenceServiceTests
         }
     }
 
+    /// <summary>
+    /// Discord rejects an activity it cannot accept with an opcode-1 ERROR reply. Nothing reads that
+    /// reply elsewhere, so the log is the only place a rejection becomes visible; the session stays up
+    /// and nothing is resent, since Discord already refused the same activity.
+    /// </summary>
+    [Fact]
+    public async Task SetActivityRejected_IsLoggedAsWarning_AndTheSessionStays()
+    {
+        using var deadline = new CancellationTokenSource(HangGuard);
+        var connection = new FakeConnection();
+        var log = new CapturingLogger();
+        var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, log);
+
+        service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
+        await ReadHandshakeAndReplyReadyAsync(connection, deadline.Token);
+        await DiscordIpcFrame.ReadAsync(connection.DiscordStream, deadline.Token);
+
+        byte[] rejection = Encoding.UTF8.GetBytes(
+            """{"cmd":"SET_ACTIVITY","evt":"ERROR","data":{"code":4000,"message":"child \"activity\" fails"},"nonce":"n"}"""
+        );
+        await DiscordIpcFrame.WriteAsync(connection.DiscordStream, DiscordIpcFrame.FrameOpcode, rejection, deadline.Token);
+
+        // A ping the worker answers proves the session is still live: a resend of the rejected
+        // activity, or a torn-down connection, would put something else on the wire next.
+        await WritePingAndExpectPongAsync(connection, deadline.Token);
+
+        string warning = Assert.Single(log.Messages(LogLevel.Warning));
+        Assert.Equal("""Discord rejected the rich presence activity: 4000 child "activity" fails""", warning);
+        Assert.Single(connector.Attempts);
+    }
+
+    /// <summary>
+    /// A successful SET_ACTIVITY reply — <c>evt</c> null — is the ordinary case and must stay out of
+    /// the log. The ping answered afterwards is the event that proves the worker got past the reply.
+    /// </summary>
+    [Fact]
+    public async Task SetActivityAccepted_LogsNoWarning()
+    {
+        using var deadline = new CancellationTokenSource(HangGuard);
+        var connection = new FakeConnection();
+        var log = new CapturingLogger();
+        var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, log);
+
+        service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
+        await ReadHandshakeAndReplyReadyAsync(connection, deadline.Token);
+        await DiscordIpcFrame.ReadAsync(connection.DiscordStream, deadline.Token);
+
+        byte[] accepted = Encoding.UTF8.GetBytes("""{"cmd":"SET_ACTIVITY","evt":null,"data":null,"nonce":"n"}""");
+        await DiscordIpcFrame.WriteAsync(connection.DiscordStream, DiscordIpcFrame.FrameOpcode, accepted, deadline.Token);
+
+        await WritePingAndExpectPongAsync(connection, deadline.Token);
+
+        Assert.Empty(log.Messages(LogLevel.Warning));
+    }
+
+    /// <summary>
+    /// Every opcode-1 reply that is not a readable SET_ACTIVITY rejection is ignored rather than
+    /// fatal: a frame the client cannot parse, another command's rejection, and a rejection whose
+    /// fields arrived in an unexpected shape all leave the session running and nothing resent.
+    /// </summary>
+    [Theory]
+    [InlineData("""not json at all""", null, true)]
+    [InlineData("""{"cmd":"AUTHORIZE","evt":"ERROR","data":{"code":4007,"message":"No client id provided"},"nonce":"n"}""", null, false)]
+    [InlineData("""{"cmd":"SET_ACTIVITY","evt":"ERROR","nonce":"n"}""", "Discord rejected the rich presence activity: (null) ", false)]
+    [InlineData(
+        """{"cmd":"SET_ACTIVITY","evt":"ERROR","data":{"code":"4000","message":""},"nonce":"n"}""",
+        "Discord rejected the rich presence activity: (null) ",
+        false
+    )]
+    public async Task SessionReply_ThatIsNotAReadableRejection_LeavesTheSessionRunning(string reply, string? expectedWarning, bool expectNotJsonDebug)
+    {
+        using var deadline = new CancellationTokenSource(HangGuard);
+        var connection = new FakeConnection();
+        var log = new CapturingLogger();
+        var connector = new ScriptedConnector(attempt => attempt == 0 ? connection.ClientStream : null, TimeProvider.System);
+        using var service = new DiscordRichPresenceService(ClientId, connector, TimeProvider.System, log);
+
+        service.Publish(Activity("OAK Ground 7", "ZOA · KOAK"));
+        await ReadHandshakeAndReplyReadyAsync(connection, deadline.Token);
+        await DiscordIpcFrame.ReadAsync(connection.DiscordStream, deadline.Token);
+
+        byte[] frame = Encoding.UTF8.GetBytes(reply);
+        await DiscordIpcFrame.WriteAsync(connection.DiscordStream, DiscordIpcFrame.FrameOpcode, frame, deadline.Token);
+        await WritePingAndExpectPongAsync(connection, deadline.Token);
+
+        IReadOnlyList<string> warnings = log.Messages(LogLevel.Warning);
+        if (expectedWarning is null)
+        {
+            Assert.Empty(warnings);
+        }
+        else
+        {
+            Assert.Equal(expectedWarning, Assert.Single(warnings));
+        }
+
+        if (expectNotJsonDebug)
+        {
+            Assert.Single(log.Entries, entry => (entry.Level == LogLevel.Debug) && (entry.Message == "Discord sent a frame that is not JSON"));
+        }
+
+        Assert.Single(connector.Attempts);
+    }
+
     private static async Task ReadHandshakeAndReplyReadyAsync(FakeConnection connection, CancellationToken cancellationToken)
     {
         (int opcode, _) = await DiscordIpcFrame.ReadAsync(connection.DiscordStream, cancellationToken);
         Assert.Equal(DiscordIpcFrame.HandshakeOpcode, opcode);
         await DiscordIpcFrame.WriteAsync(connection.DiscordStream, DiscordIpcFrame.FrameOpcode, ReadyFrame, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a keepalive ping and asserts the pong comes back next. Frames are handled in order, so a
+    /// pong is the observable proof the worker got past everything written before the ping.
+    /// </summary>
+    private static async Task WritePingAndExpectPongAsync(FakeConnection connection, CancellationToken cancellationToken)
+    {
+        byte[] ping = Encoding.UTF8.GetBytes("""{"nonce":"keepalive-1"}""");
+        await DiscordIpcFrame.WriteAsync(connection.DiscordStream, DiscordIpcFrame.PingOpcode, ping, cancellationToken);
+        (int opcode, _) = await DiscordIpcFrame.ReadAsync(connection.DiscordStream, cancellationToken);
+        Assert.Equal(DiscordIpcFrame.PongOpcode, opcode);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)
