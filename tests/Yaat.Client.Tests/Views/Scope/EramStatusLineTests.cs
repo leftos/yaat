@@ -12,7 +12,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// </summary>
 public class EramStatusLineTests
 {
-    private static readonly ScopeViewer Viewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer Viewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static AircraftModel Plain() => ScopeTestAircraft.CreateModel();
 
@@ -301,7 +301,7 @@ public class EramStatusLineTests
     [Fact]
     public void ViewerSector_NullSectorId_FallsBackToTheActingCTcpDigits()
     {
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), null, null);
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), null, null, null);
 
         Assert.Equal(("44", "ZOA"), EramStatusLine.ViewerSector(viewer));
     }
@@ -309,7 +309,7 @@ public class EramStatusLineTests
     [Fact]
     public void ViewerSector_StarsTcp_HasNoSector()
     {
-        var viewer = new ScopeViewer(new ActingPosition("NCT_2S", "NCT", "2S"), null, null);
+        var viewer = new ScopeViewer(new ActingPosition("NCT_2S", "NCT", "2S"), null, null, null);
 
         Assert.Equal((null, "NCT"), EramStatusLine.ViewerSector(viewer));
     }
@@ -317,7 +317,7 @@ public class EramStatusLineTests
     [Fact]
     public void ViewerSector_ServerSector_WinsOverTheTcp()
     {
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOB", "45");
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOB", "45", null);
 
         Assert.Equal(("45", "ZOB"), EramStatusLine.ViewerSector(viewer));
     }
@@ -327,7 +327,7 @@ public class EramStatusLineTests
     [InlineData("C4A")]
     public void ViewerSector_NotACAndDigits_HasNoSector(string tcp)
     {
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", tcp), null, null);
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", tcp), null, null, null);
 
         Assert.Null(EramStatusLine.ViewerSector(viewer).SectorId);
     }
@@ -338,7 +338,7 @@ public class EramStatusLineTests
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "ZOA", "44", forced: false);
         ac.EramRecentHandoffFromFacilityId = null;
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", null, "C44"), null, null);
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", null, "C44"), null, null, null);
 
         Assert.Equal(("O-40", false), EramStatusLine.Build(ac, viewer));
     }
@@ -357,7 +357,7 @@ public class EramStatusLineTests
     {
         AircraftModel ac = Plain();
         RecentlyAccepted(ac, "ZOA", "44", forced: false);
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), null, null);
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), null, null, null);
 
         Assert.Equal(("O-40", false), EramStatusLine.Build(ac, viewer));
     }

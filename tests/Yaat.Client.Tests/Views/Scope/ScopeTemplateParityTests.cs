@@ -60,7 +60,6 @@ public class ScopeTemplateParityTests
                 With(ac =>
                 {
                     ac.Owner = "AB";
-                    ac.ConflictPeerCallsign = "SWA1234";
                 }),
                 null,
                 ScopeTestAircraft.CreateConflictPeer(),
@@ -142,7 +141,14 @@ public class ScopeTemplateParityTests
     private static ScopeBlockLayout ScopeLayout(string templateId, Case c, bool flashOn, TextStyle style)
     {
         TrackPresentation presentation = TrackPresenter.Present(
-            ScopeTestAircraft.Input(c.Ac, templateId, flashOn, atpaLead: c.Lead, conflictPeer: c.Peer) with
+            ScopeTestAircraft.Input(
+                c.Ac,
+                templateId,
+                flashOn,
+                atpaLead: c.Lead,
+                conflictPeer: c.Peer,
+                starsPair: (c.Peer is null) ? null : ScopeTestAircraft.StarsPair(c.Ac.Callsign, c.Peer.Callsign)
+            ) with
             {
                 Display = ScopeTestAircraft.AllDisplay with { MarkStudentLevel = c.MarkLevel },
             }

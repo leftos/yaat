@@ -94,7 +94,8 @@ public class ScopeCanvasHitTestTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hoveredCallsign,
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -305,7 +306,8 @@ public class ScopeCanvasHitTestTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -320,7 +322,7 @@ public class ScopeCanvasHitTestTests
         ScopeFrame frame;
         using (MapBlinkPin.Phase(true))
         {
-            frame = BuildViewedFrom(new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44"), ac);
+            frame = BuildViewedFrom(new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null), ac);
         }
 
         foreach (ScopeFieldSlot slot in new[] { ScopeFieldSlot.Vci, ScopeFieldSlot.NotYourControl })

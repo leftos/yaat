@@ -19,11 +19,11 @@ public class ScopeEramColumn0Tests
     // An independent oracle for DatablockTemplate.ColumnGap (CRC: 2 + 1 + 3 px), deliberately not read from the engine.
     private const float ColumnGap = 6f;
 
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
-    private static readonly ScopeViewer EramViewerWithoutActing = new(null, "ZOA", "44");
+    private static readonly ScopeViewer EramViewerWithoutActing = new(null, "ZOA", "44", null);
 
-    private static readonly ScopeViewer StarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null);
+    private static readonly ScopeViewer StarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null, null);
 
     private static TrackPresenterInput Input(AircraftModel ac, ScopeViewer viewer, bool flashOn = true) =>
         ScopeTestAircraft.Input(ac, ScopeTemplates.EramId, flashOn) with
@@ -312,7 +312,8 @@ public class ScopeEramColumn0Tests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

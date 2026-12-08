@@ -5,6 +5,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Scope;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
 
@@ -73,7 +74,7 @@ public class MainViewModelConflictPairSelectionTests
         vm.ApplyConflictAlerts([LiveAb, SuppressedAc]);
 
         Assert.Equal("BRAVO1", Find(vm, "ALPHA1").ConflictPeerCallsign);
-        Assert.False(Find(vm, "ALPHA1").ConflictSuppressed);
+        Assert.False(ConflictSuppressedOf(vm, "ALPHA1"));
     }
 
     [AvaloniaFact]
@@ -84,7 +85,7 @@ public class MainViewModelConflictPairSelectionTests
         vm.ApplyConflictAlerts([SuppressedAc, LiveAb]);
 
         Assert.Equal("BRAVO1", Find(vm, "ALPHA1").ConflictPeerCallsign);
-        Assert.False(Find(vm, "ALPHA1").ConflictSuppressed);
+        Assert.False(ConflictSuppressedOf(vm, "ALPHA1"));
     }
 
     [AvaloniaFact]
@@ -98,7 +99,7 @@ public class MainViewModelConflictPairSelectionTests
         ]);
 
         Assert.Equal("CHARLIE1", Find(vm, "ALPHA1").ConflictPeerCallsign);
-        Assert.False(Find(vm, "ALPHA1").ConflictAcknowledged);
+        Assert.False(ConflictAcknowledgedOf(vm, "ALPHA1"));
     }
 
     [AvaloniaFact]
@@ -110,8 +111,8 @@ public class MainViewModelConflictPairSelectionTests
 
         AircraftModel alpha = Find(vm, "ALPHA1");
         Assert.Equal("BRAVO1", alpha.ConflictPeerCallsign);
-        Assert.False(alpha.ConflictSuppressed);
-        Assert.True(alpha.ConflictAcknowledged);
+        Assert.False(ConflictSuppressedOf(vm, alpha.Callsign));
+        Assert.True(ConflictAcknowledgedOf(vm, alpha.Callsign));
     }
 
     [AvaloniaFact]
@@ -125,7 +126,7 @@ public class MainViewModelConflictPairSelectionTests
         ]);
 
         Assert.Equal("BRAVO1", Find(vm, "ALPHA1").ConflictPeerCallsign);
-        Assert.True(Find(vm, "ALPHA1").ConflictSuppressed);
+        Assert.True(ConflictSuppressedOf(vm, "ALPHA1"));
     }
 
     [AvaloniaFact]
@@ -138,6 +139,13 @@ public class MainViewModelConflictPairSelectionTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("BRAVO1", Find(vm, "ALPHA1").ConflictPeerCallsign);
-        Assert.False(Find(vm, "ALPHA1").ConflictSuppressed);
+        Assert.False(ConflictSuppressedOf(vm, "ALPHA1"));
     }
+
+    // The state of the STARS pair a callsign shows (the ranking the Scope draws with), false when it is in none.
+    private static bool ConflictSuppressedOf(MainViewModel vm, string callsign) =>
+        ScopeStarsConflictGate.PairFor(callsign, vm.ConflictAlerts)?.Suppressed ?? false;
+
+    private static bool ConflictAcknowledgedOf(MainViewModel vm, string callsign) =>
+        ScopeStarsConflictGate.PairFor(callsign, vm.ConflictAlerts)?.Acknowledged ?? false;
 }

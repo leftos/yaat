@@ -8,6 +8,7 @@
 
 ### Changed
 
+- STARS conflict alerts show only to the facility that owns one of the two aircraft, follow handoffs, and unowned pairs show to nobody.
 - Live-traffic aircraft that stop updating stay in landing and line-up warnings, marked coasting; ASDE-X targets now coast after 45 seconds.
 
 ### Fixed

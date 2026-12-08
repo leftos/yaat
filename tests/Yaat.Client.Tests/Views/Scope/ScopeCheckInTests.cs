@@ -12,9 +12,9 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// </summary>
 public class ScopeCheckInTests
 {
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
-    private static readonly ScopeViewer StarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null);
+    private static readonly ScopeViewer StarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null, null);
 
     private static readonly PendingPilotRequestDto Release = new("Release", "Pending", "ready for release", 1.0, 1.0);
 
@@ -100,7 +100,7 @@ public class ScopeCheckInTests
         AircraftModel ac = OwnedByViewer();
         ac.HasMadeInitialContact = false;
 
-        Assert.Equal((ScopeCheckInState.None, null), Mark(ac, new ScopeViewer(null, null, null)));
+        Assert.Equal((ScopeCheckInState.None, null), Mark(ac, new ScopeViewer(null, null, null, null)));
     }
 
     [Fact]

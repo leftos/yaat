@@ -18,7 +18,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeFrameLayersTests
 {
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static ScopeFrame Frame(ScopeViewer viewer, ScopeVectorOwnership ownership, double minutes, int history, params AircraftModel[] aircraft)
     {
@@ -51,7 +51,8 @@ public class ScopeFrameLayersTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -147,7 +148,8 @@ public class ScopeFrameLayersTests
             LensQueue: lensQueue,
             QueueHoveredCallsign: queueHovered,
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -200,7 +202,8 @@ public class ScopeFrameLayersTests
             IntentPaths: new ScopeIntentPathCache(),
             LensCheckIn: lensCheckIn,
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -324,7 +327,8 @@ public class ScopeFrameLayersTests
             IntentPaths: new ScopeIntentPathCache(),
             CrrGroups: groups,
             SymbolTemplateId: templateId,
-            RdbOffset: rdbOffset
+            RdbOffset: rdbOffset,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

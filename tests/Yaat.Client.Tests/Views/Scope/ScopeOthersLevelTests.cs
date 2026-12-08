@@ -16,7 +16,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeOthersLevelTests
 {
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static ScopeFrame Frame(string templateId, ScopeViewer viewer, string othersLevel, string? hovered, params AircraftModel[] aircraft)
     {
@@ -50,7 +50,8 @@ public class ScopeOthersLevelTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hovered,
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

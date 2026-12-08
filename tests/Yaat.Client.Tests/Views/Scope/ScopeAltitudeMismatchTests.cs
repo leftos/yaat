@@ -169,7 +169,7 @@ public class ScopeAltitudeMismatchTests
         Assert.Equal(Layout(ac, templateId).Bounds, dwell.Bounds);
     }
 
-    private static readonly ScopeViewer Viewer = new(new Yaat.Sim.ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer Viewer = new(new Yaat.Sim.ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     /// <summary>An unowned, frozen track the viewer's sector is on frequency for: the VCI and <c>R</c> both show.</summary>
     private static ScopeBlockLayout Column0Layout(int cruise, ScopeBlockLevel level)
@@ -291,7 +291,8 @@ public class ScopeAltitudeMismatchTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

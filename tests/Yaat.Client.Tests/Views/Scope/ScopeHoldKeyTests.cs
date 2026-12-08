@@ -18,7 +18,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeHoldKeyTests
 {
-    private static readonly ScopeViewer OtherViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer OtherViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     [Fact]
     public void F1OnStars_HoldsTheBeaconReadout() =>
@@ -177,7 +177,8 @@ public class ScopeHoldKeyTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks).Level;
     }

@@ -2285,8 +2285,14 @@ public enum ConflictAlertKind
 /// <param name="Suppressed">STARS only: <c>CASUP</c> suppressed the alert. ERAM pairs a <c>CO</c> suppressed are not sent.</param>
 /// <param name="Acknowledged">STARS only: the sim's <c>IsAcknowledged</c> (set by <c>CAACK</c> and <c>CASUP</c>); false for ERAM.</param>
 /// <param name="IntruderCallsign">ERAM only: the untracked, uncorrelated Mode C side of an MCI-class pair, else null.</param>
-/// <param name="OwnerFacilityA">ERAM only: the ERAM facility owning <see cref="CallsignA"/>, or null when it is not ERAM-owned.</param>
-/// <param name="OwnerFacilityB">ERAM only: the ERAM facility owning <see cref="CallsignB"/>, or null when it is not ERAM-owned.</param>
+/// <param name="OwnerFacilityA">
+/// The facility owning <see cref="CallsignA"/> under the pair's kind: the ERAM facility for an ERAM pair, the STARS facility for a
+/// STARS pair; null when it is not owned so.
+/// </param>
+/// <param name="OwnerFacilityB">
+/// The facility owning <see cref="CallsignB"/> under the pair's kind: the ERAM facility for an ERAM pair, the STARS facility for a
+/// STARS pair; null when it is not owned so.
+/// </param>
 public record ConflictAlertDto(
     string Id,
     string CallsignA,
@@ -2300,9 +2306,10 @@ public record ConflictAlertDto(
 )
 {
     /// <summary>
-    /// ERAM only: the owner facilities whose ERAM CA settings show the pair, the facilities a Scope viewer may be in to be
-    /// shown it (<c>ScopeEramConflictGate</c>); empty for STARS. The source-generated reader assigns a missing member null,
-    /// which reads as empty.
+    /// The facilities a Scope viewer may be in to be shown the pair. ERAM: the owner facilities whose ERAM CA settings show it
+    /// (<c>ScopeEramConflictGate</c>). STARS: the distinct STARS owner facilities, sorted; empty when no STARS facility owns
+    /// either aircraft, which shows the pair to nobody (<c>ScopeStarsConflictGate</c>). The source-generated reader assigns a
+    /// missing member null, which reads as empty.
     /// </summary>
     public List<string> ShownFacilities
     {

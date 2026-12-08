@@ -39,7 +39,7 @@ public sealed class ScopeRealisticTextTests : IDisposable
     private static readonly ScopePalette NoTints = new(null, null, SKColors.White, null);
 
     // A viewer whose ERAM sector is 44, for a track's VCI mark to light on.
-    private static readonly ScopeViewer Viewer44 = new(null, "ZOA", "44");
+    private static readonly ScopeViewer Viewer44 = new(null, "ZOA", "44", null);
 
     private static MapViewport Viewport() =>
         new()
@@ -79,7 +79,8 @@ public sealed class ScopeRealisticTextTests : IDisposable
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: templateId,
             RdbOffset: ScopeRdbOffset.D180,
-            EramMetrics: eram
+            EramMetrics: eram,
+            StarsConflicts: []
         );
 
     /// <summary>A STARS-owned track (owner sector 2S) at screen (300, 400).</summary>

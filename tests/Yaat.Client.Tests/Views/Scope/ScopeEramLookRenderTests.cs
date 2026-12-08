@@ -40,7 +40,7 @@ public class ScopeEramLookRenderTests
     private static readonly float[] HistoryOffsets = [180f, 120f, 60f];
 
     /// <summary>A viewer acting at a STARS position (NCT 2S) with ERAM sector ZOA 44, so other tracks take the others' level.</summary>
-    private static readonly ScopeViewer Viewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "ZOA", "44");
+    private static readonly ScopeViewer Viewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "ZOA", "44", null);
 
     /// <summary>How a frame is built: its template, the others' level, the history count, manual offsets, viewer and width.</summary>
     private sealed record Setup
@@ -91,7 +91,8 @@ public class ScopeEramLookRenderTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: setup.TemplateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

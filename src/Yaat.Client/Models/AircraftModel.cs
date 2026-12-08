@@ -472,9 +472,10 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     private bool _isCaInhibited;
 
     /// <summary>
-    /// Callsign of the other aircraft in an active conflict-alert pair, or <c>null</c> when this
-    /// aircraft is not in conflict. Drives the flashing "CA" datablock field and the 3 nm conflict
-    /// ring on the radar.
+    /// Callsign of the other member of this aircraft's STARS conflict pair (the pair <c>ScopeStarsConflictGate.PairFor</c> ranks
+    /// first), or <c>null</c> when it is in none. This is the ungated automation projection: it names the pair whoever views the
+    /// room, for the pause triggers and coaching. The Scope does not read it; it draws STARS conflicts from the pair list through
+    /// its viewer's facility gate.
     /// <para>
     /// Unlike every other property here this is <b>not</b> carried on <c>AircraftDto</c> — conflict
     /// alerts are room-level pair state delivered by the separate <c>ConflictAlertsChanged</c>
@@ -486,23 +487,6 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     /// </summary>
     [ObservableProperty]
     private string? _conflictPeerCallsign;
-
-    /// <summary>
-    /// Whether the STARS pair behind <see cref="ConflictPeerCallsign"/> is suppressed (<c>CASUP</c>): the Scope draws its CA
-    /// line and ring steady at half brightness, and it forces the block Full only when STARS or EuroScope draws it. Room-level
-    /// pair state projected with the peer by <c>MainViewModel.ApplyConflictAlerts</c>; never assigned in <see cref="FromDto"/> or
-    /// <see cref="UpdateFromDto"/>.
-    /// </summary>
-    [ObservableProperty]
-    private bool _conflictSuppressed;
-
-    /// <summary>
-    /// Whether the STARS pair behind <see cref="ConflictPeerCallsign"/> is acknowledged (<c>CAACK</c>): the Scope draws its CA
-    /// line steady (docs/crc/stars.md: CA goes solid red once acknowledged). Projected and guarded as
-    /// <see cref="ConflictSuppressed"/> is.
-    /// </summary>
-    [ObservableProperty]
-    private bool _conflictAcknowledged;
 
     /// <summary>
     /// Callsign of the aircraft immediately ahead of this one in its ATPA in-trail pairing, or

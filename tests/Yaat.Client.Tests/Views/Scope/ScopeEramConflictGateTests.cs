@@ -41,7 +41,7 @@ public class ScopeEramConflictGateTests
         Assert.Equal(shown, ScopeEramConflictGate.IsShown(pair, ViewerIn(viewer)));
     }
 
-    private static ScopeViewer ViewerIn(string? eramFacility) => new(null, eramFacility, null);
+    private static ScopeViewer ViewerIn(string? eramFacility) => new(null, eramFacility, null, null);
 
     public static TheoryData<string?, string?, string?, string?, bool> GateRows =>
         new()
@@ -62,7 +62,7 @@ public class ScopeEramConflictGateTests
     public void IsShown_PassesAPairOwnedInTheViewersFacility(string? viewer, string? ownerA, string? ownerB, string? intruder, bool shown) =>
         Assert.Equal(shown, ScopeEramConflictGate.IsShown(EramPair(ownerA, ownerB, intruder), ViewerIn(viewer)));
 
-    private static ScopeViewer ViewerAt(string? eramFacility, string? eramSector) => new(null, eramFacility, eramSector);
+    private static ScopeViewer ViewerAt(string? eramFacility, string? eramSector) => new(null, eramFacility, eramSector, null);
 
     /// <summary>The server lists ZOA sector 44 as hidden (its CA display off): a viewer at 44 is not shown the pair, 45 is.</summary>
     [Fact]

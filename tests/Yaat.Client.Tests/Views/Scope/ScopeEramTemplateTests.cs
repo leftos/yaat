@@ -1,6 +1,7 @@
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 using Yaat.Sim.Data.Mva;
@@ -216,11 +217,8 @@ public class ScopeEramTemplateTests
         Assert.NotEmpty(status);
         AircraftModel ac = ScopeTestAircraft.CreateModel();
         arrange(ac);
-        if (inConflict)
-        {
-            ac.ConflictPeerCallsign = "SWA1234";
-        }
-        TrackPresenterInput input = ScopeTestAircraft.Input(ac, ScopeTemplates.EramId, flashOn: false) with
+        ConflictAlertDto? starsPair = inConflict ? ScopeTestAircraft.StarsPair(ac.Callsign, "SWA1234") : null;
+        TrackPresenterInput input = ScopeTestAircraft.Input(ac, ScopeTemplates.EramId, flashOn: false, starsPair: starsPair) with
         {
             Display = ScopeTestAircraft.AllDisplay with { Viewer = Viewer },
         };
@@ -406,7 +404,7 @@ public class ScopeEramTemplateTests
         Assert.Equal(0f, line4.Rect.Left);
     }
 
-    private static readonly ScopeViewer Viewer = new(new Yaat.Sim.ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer Viewer = new(new Yaat.Sim.ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static ScopeBlockLayout LayOut(AircraftModel ac)
     {

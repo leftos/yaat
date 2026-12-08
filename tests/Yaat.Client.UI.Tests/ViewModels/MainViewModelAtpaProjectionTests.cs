@@ -5,6 +5,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Scope;
 using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -172,16 +173,16 @@ public class MainViewModelAtpaProjectionTests
             new ConflictAlertDto("ESTCA_ALPHA1_DELTA1", "ALPHA1", "DELTA1", ConflictAlertKind.Eram, Suppressed: true),
         ]);
 
-        Assert.True(Find(vm, "ALPHA1").ConflictSuppressed);
-        Assert.True(Find(vm, "BRAVO1").ConflictSuppressed);
-        Assert.True(Find(vm, "BRAVO1").ConflictAcknowledged);
-        Assert.False(Find(vm, "DELTA1").ConflictSuppressed);
-        Assert.True(Find(vm, "DELTA1").ConflictAcknowledged);
+        Assert.True(ConflictSuppressedOf(vm, "ALPHA1"));
+        Assert.True(ConflictSuppressedOf(vm, "BRAVO1"));
+        Assert.True(ConflictAcknowledgedOf(vm, "BRAVO1"));
+        Assert.False(ConflictSuppressedOf(vm, "DELTA1"));
+        Assert.True(ConflictAcknowledgedOf(vm, "DELTA1"));
 
         vm.ApplyConflictAlerts([]);
 
-        Assert.False(Find(vm, "ALPHA1").ConflictSuppressed);
-        Assert.False(Find(vm, "DELTA1").ConflictAcknowledged);
+        Assert.False(ConflictSuppressedOf(vm, "ALPHA1"));
+        Assert.False(ConflictAcknowledgedOf(vm, "DELTA1"));
     }
 
     /// <summary>An aircraft added after the broadcast is seeded with its STARS pair's state, as it is with the peer.</summary>
@@ -196,7 +197,14 @@ public class MainViewModelAtpaProjectionTests
 
         AircraftModel bravo = Find(vm, "BRAVO1");
         Assert.Equal("ALPHA1", bravo.ConflictPeerCallsign);
-        Assert.True(bravo.ConflictSuppressed);
-        Assert.True(bravo.ConflictAcknowledged);
+        Assert.True(ConflictSuppressedOf(vm, bravo.Callsign));
+        Assert.True(ConflictAcknowledgedOf(vm, bravo.Callsign));
     }
+
+    // The state of the STARS pair a callsign shows (the ranking the Scope draws with), false when it is in none.
+    private static bool ConflictSuppressedOf(MainViewModel vm, string callsign) =>
+        ScopeStarsConflictGate.PairFor(callsign, vm.ConflictAlerts)?.Suppressed ?? false;
+
+    private static bool ConflictAcknowledgedOf(MainViewModel vm, string callsign) =>
+        ScopeStarsConflictGate.PairFor(callsign, vm.ConflictAlerts)?.Acknowledged ?? false;
 }

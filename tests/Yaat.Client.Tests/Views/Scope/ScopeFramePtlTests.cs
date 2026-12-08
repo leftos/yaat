@@ -15,7 +15,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeFramePtlTests
 {
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static HashSet<string> Ptl(params string[] callsigns) => new(callsigns, StringComparer.Ordinal);
 
@@ -57,7 +57,8 @@ public class ScopeFramePtlTests
             IntentPaths: new ScopeIntentPathCache(),
             LocalPtlCallsigns: ptl,
             SymbolTemplateId: ScopeTemplates.EramId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

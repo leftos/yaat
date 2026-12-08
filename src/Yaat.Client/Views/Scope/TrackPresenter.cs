@@ -1,6 +1,7 @@
 using System.Globalization;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.Views.Map;
 using Yaat.Sim;
 using Yaat.Sim.Data.Airport;
@@ -87,6 +88,10 @@ public sealed record ScopeDisplayOptions(
 /// The track is a flashing member of an ERAM conflict pair the viewer's facility gate shows
 /// (<see cref="ScopeEramConflictGate.FlashingCallsigns"/>); only a block drawn with the ERAM template reads it.
 /// </param>
+/// <param name="StarsPair">
+/// The STARS pair the track draws its CA line for, one <see cref="ScopeStarsConflictGate"/> shows the viewer; null when it is in
+/// none. Its suppressed and acknowledged state style the line; <paramref name="ConflictPeer"/> is its other member.
+/// </param>
 public sealed record TrackPresenterInput(
     AircraftModel Aircraft,
     string TemplateId,
@@ -98,6 +103,7 @@ public sealed record TrackPresenterInput(
     ScopeDisplayOptions Display,
     MvaRelation? Mva,
     bool IsHighlighted,
+    ConflictAlertDto? StarsPair,
     ScopeBlockLevel Level = ScopeBlockLevel.Full,
     bool VciPreview = false,
     bool InEramConflict = false
@@ -907,7 +913,7 @@ public static class TrackPresenter
             Styled(ScopeFieldSlot.Squawk, squawk, squawkStyle),
             Styled(ScopeFieldSlot.ModeC, notReplying ? "ModeC" : "", notReplying ? ScopeFieldStyle.Strikethrough : ScopeFieldStyle.None),
             Flashing(ScopeFieldSlot.NoLandingClearance, noLandingClearance, input.FlashOn, ScopeColorToken.NoLandingClearance),
-            ConflictField(conflict, ac, input.FlashOn),
+            ConflictField(conflict, input.StarsPair, input.FlashOn),
             Steady(ScopeFieldSlot.InstructorNote, ac.HasNote ? ac.Note : "", ScopeColorToken.Note),
         ];
     }
@@ -917,14 +923,14 @@ public static class TrackPresenter
     /// suppressed, steady red once acknowledged (docs/crc/stars.md, STCA: "the CA text will be displayed in solid red"), and
     /// flashing otherwise.
     /// </summary>
-    private static ScopeField ConflictField(string text, AircraftModel ac, bool flashOn)
+    private static ScopeField ConflictField(string text, ConflictAlertDto? pair, bool flashOn)
     {
-        if (ac.ConflictSuppressed)
+        if (pair?.Suppressed == true)
         {
             return new(ScopeFieldSlot.ConflictAlert, text, text, ScopeColorToken.ConflictAlert, ScopeFieldAction.None, ScopeFieldStyle.Dimmed);
         }
 
-        return ac.ConflictAcknowledged
+        return (pair?.Acknowledged == true)
             ? Steady(ScopeFieldSlot.ConflictAlert, text, ScopeColorToken.ConflictAlert)
             : Flashing(ScopeFieldSlot.ConflictAlert, text, flashOn, ScopeColorToken.ConflictAlert);
     }
@@ -946,8 +952,7 @@ public static class TrackPresenter
     private static bool NoLandingClearanceActive(TrackPresenterInput input) =>
         input.Alerts.ShowNoLandingClearance && input.Aircraft.NoLandingClearanceWarningActive && !input.Aircraft.IsAutoClearedToLand;
 
-    private static bool ConflictActive(TrackPresenterInput input) =>
-        input.Alerts.ShowConflictAlerts && !string.IsNullOrEmpty(input.Aircraft.ConflictPeerCallsign);
+    private static bool ConflictActive(TrackPresenterInput input) => input.Alerts.ShowConflictAlerts && (input.StarsPair is not null);
 
     /// <summary>
     /// Whether the whole block flashes for an ERAM conflict, as docs/crc/eram.md (Conflict Alert Processing) has it: "ERAM

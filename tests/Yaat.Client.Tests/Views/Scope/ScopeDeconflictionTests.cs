@@ -58,7 +58,8 @@ public class ScopeDeconflictionTests
             HiddenCallsigns: setup.Hidden,
             SyncLeaderDirection: setup.SyncLeader,
             SymbolTemplateId: setup.TemplateId ?? ScopeTemplates.StarsId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return build(input);
     }

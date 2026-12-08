@@ -999,7 +999,7 @@ public class TrackPresenterTests
         Assert.Throws<ArgumentException>(() => TrackPresenter.Present(ScopeTestAircraft.Input(ScopeTestAircraft.CreateModel(), "nope")));
 
     /// <summary>A STARS viewer that owns no test track, so the others' level applies.</summary>
-    private static readonly ScopeViewer OtherStarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null);
+    private static readonly ScopeViewer OtherStarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null, null);
 
     /// <summary>DAL385, an A321 on the ground filed to KATL and squawking 4521, as CRC's ground data block image shows it.</summary>
     private static AircraftModel GroundTarget() =>
@@ -1053,7 +1053,8 @@ public class TrackPresenterTests
             HoveredCallsign: hovered,
             ShowTopDown: showTopDown,
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks);
     }
@@ -1252,8 +1253,16 @@ internal static class ScopeTestAircraft
         string templateId,
         bool flashOn = true,
         AircraftModel? atpaLead = null,
-        AircraftModel? conflictPeer = null
-    ) => new(ac, templateId, atpaLead, conflictPeer, flashOn, IsSelected: false, AllAlerts, AllDisplay, Mva: null, IsHighlighted: false);
+        AircraftModel? conflictPeer = null,
+        ConflictAlertDto? starsPair = null
+    ) => new(ac, templateId, atpaLead, conflictPeer, flashOn, IsSelected: false, AllAlerts, AllDisplay, Mva: null, IsHighlighted: false, starsPair);
+
+    /// <summary>
+    /// A STARS pair of <paramref name="callsignA"/> and <paramref name="callsignB"/> as the server sends it once NCT owns a member:
+    /// shown to a viewer in NCT or with no STARS facility.
+    /// </summary>
+    public static ConflictAlertDto StarsPair(string callsignA, string callsignB) =>
+        new($"CA_{callsignA}_{callsignB}", callsignA, callsignB) { ShownFacilities = ["NCT"] };
 
     /// <summary>Every alert overlay on, matching the flags the parity rows pass to today's layouts.</summary>
     public static readonly ScopeAlertOptions AllAlerts = new(

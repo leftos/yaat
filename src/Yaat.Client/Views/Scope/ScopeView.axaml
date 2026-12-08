@@ -39,6 +39,7 @@
       ScenarioElapsedSeconds="{Binding Main.ScenarioElapsedSeconds}"
       RundownOrigin="{Binding RundownOrigin, Mode=TwoWay}"
       EramConflicts="{Binding Main.EramConflictAlerts}"
+      StarsConflicts="{Binding Main.StarsConflictAlerts}"
       Lens="{Binding Lens}"
       LensPathCallsigns="{Binding LensPathCallsigns}"
       ShowTopDown="{Binding IsTdm}"

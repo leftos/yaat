@@ -46,7 +46,13 @@ public class ScopeRendererBrightnessTests
     /// The vector minutes and history dots a frame draws, and whether the lens queue draws with the first track's badge
     /// hovered, and whether the lens check-in draws; <see cref="None"/> draws none of them.
     /// </summary>
-    private sealed record Layers(double VectorMinutes, int HistoryCount, bool QueueHovered = false, bool CheckIn = false)
+    private sealed record Layers(
+        double VectorMinutes,
+        int HistoryCount,
+        bool QueueHovered = false,
+        bool CheckIn = false,
+        IReadOnlyList<ConflictAlertDto>? StarsPairs = null
+    )
     {
         public static Layers None { get; } = new(0, 0);
     }
@@ -79,6 +85,7 @@ public class ScopeRendererBrightnessTests
             LensQueue: layers.QueueHovered,
             QueueHoveredCallsign: layers.QueueHovered ? aircraft[0].Callsign : null,
             LensCheckIn: layers.CheckIn,
+            StarsConflicts: layers.StarsPairs ?? [],
             SymbolTemplateId: templateId,
             RdbOffset: ScopeRdbOffset.D180
         );
@@ -231,8 +238,9 @@ public class ScopeRendererBrightnessTests
     {
         using var pin = MapBlinkPin.Phase(true);
         AircraftModel ac = ScopeTestAircraft.CreateModel();
-        ac.ConflictPeerCallsign = "SWA1234";
-        ScopeFrame frame = Frame(ScopeTemplates.StarsId, null, null, ac, ScopeTestAircraft.CreateConflictPeer());
+        AircraftModel peer = ScopeTestAircraft.CreateConflictPeer();
+        Layers starsPair = Layers.None with { StarsPairs = [ScopeTestAircraft.StarsPair(ac.Callsign, peer.Callsign)] };
+        ScopeFrame frame = Frame(ScopeTemplates.StarsId, null, null, starsPair, [ac, peer]);
         ScopeTrack track = TrackOf(frame, ac.Callsign);
         SKRectI conflict = FieldPixels(track, ScopeFieldSlot.ConflictAlert);
 

@@ -20,7 +20,7 @@ public class ScopeDwellLockTests
 {
     private const float FontSize = 12f;
 
-    private static readonly ScopeViewer Viewer44 = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer Viewer44 = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static MapViewport Viewport() =>
         new()
@@ -71,7 +71,8 @@ public class ScopeDwellLockTests
             VciHoveredCallsign: vciHovered,
             LocalDwellLockedCallsigns: localLocks,
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -119,7 +120,7 @@ public class ScopeDwellLockTests
     public void IsDwellLocked_NoViewerOrNoEramSector_IsNotLocked()
     {
         AircraftModel ac = Named("UAL238", -122.0, new EramSectorKey("ZOA", "44"), new EramSectorKey("NCT", "1A"));
-        var starsViewer = new ScopeViewer(new ActingPosition("NCT_A", "NCT", "1A"), null, null);
+        var starsViewer = new ScopeViewer(new ActingPosition("NCT_A", "NCT", "1A"), null, null, null);
 
         Assert.False(EramDwellLock.IsDwellLocked(ac, ScopeViewer.None));
         Assert.False(EramDwellLock.IsDwellLocked(ac, starsViewer));

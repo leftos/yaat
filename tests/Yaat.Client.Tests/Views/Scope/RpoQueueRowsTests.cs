@@ -13,7 +13,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// </summary>
 public class RpoQueueRowsTests
 {
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static readonly PendingPilotRequestDto Release = new("Release", "Pending", "ready for release", 1.0, 1.0);
 

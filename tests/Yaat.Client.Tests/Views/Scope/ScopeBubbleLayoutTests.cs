@@ -62,7 +62,8 @@ public class ScopeBubbleLayoutTests
             IntentPaths: new ScopeIntentPathCache(),
             HiddenCallsigns: hidden ? new HashSet<string>(StringComparer.Ordinal) { ac.Callsign } : null,
             SymbolTemplateId: ScopeTemplates.StarsId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

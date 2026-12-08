@@ -32,7 +32,15 @@ public class ScopeConflictRingTests
         ScopeAlertOptions alerts,
         IReadOnlyList<ConflictAlertDto>? eramPairs,
         params AircraftModel[] aircraft
-    ) => ScopeFrame.Build(Input(templateId, alerts, eramPairs, aircraft, viewer: ScopeViewer.None));
+    ) => Frame(templateId, alerts, eramPairs, [], aircraft);
+
+    private static ScopeFrame Frame(
+        string templateId,
+        ScopeAlertOptions alerts,
+        IReadOnlyList<ConflictAlertDto>? eramPairs,
+        IReadOnlyList<ConflictAlertDto> starsPairs,
+        params AircraftModel[] aircraft
+    ) => ScopeFrame.Build(Input(templateId, alerts, eramPairs, starsPairs, aircraft, viewer: ScopeViewer.None));
 
     // Compact metrics measure with this font for as long as a frame built from them is read, so it lives as long as the class.
     private static readonly SKFont Font = new() { Size = 12f };
@@ -47,15 +55,17 @@ public class ScopeConflictRingTests
         string templateId,
         ScopeAlertOptions alerts,
         IReadOnlyList<ConflictAlertDto>? eramPairs,
+        IReadOnlyList<ConflictAlertDto> starsPairs,
         AircraftModel[] aircraft,
         ScopeViewer viewer
-    ) => ScopeFrame.Build(Input(templateId, alerts, eramPairs, aircraft, viewer));
+    ) => ScopeFrame.Build(Input(templateId, alerts, eramPairs, starsPairs, aircraft, viewer));
 
     /// <summary>The input of a frame seen by <paramref name="viewer"/>, its blocks and symbols drawn with <paramref name="templateId"/>.</summary>
     private static ScopeFrameInput Input(
         string templateId,
         ScopeAlertOptions alerts,
         IReadOnlyList<ConflictAlertDto>? eramPairs,
+        IReadOnlyList<ConflictAlertDto> starsPairs,
         AircraftModel[] aircraft,
         ScopeViewer viewer
     )
@@ -82,6 +92,7 @@ public class ScopeConflictRingTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             EramConflicts: eramPairs,
+            StarsConflicts: starsPairs,
             SymbolTemplateId: templateId,
             RdbOffset: ScopeRdbOffset.D180
         );
@@ -90,13 +101,11 @@ public class ScopeConflictRingTests
     private static ScopeConflictRing? RingOf(ScopeFrame frame, string callsign) =>
         Assert.Single(frame.Tracks, t => t.Aircraft.Callsign == callsign).Rings.ConflictRing;
 
-    private static (AircraftModel A, AircraftModel B) StarsPair()
+    private static (AircraftModel A, AircraftModel B, ConflictAlertDto Pair) StarsPair()
     {
         AircraftModel a = ScopeTestAircraft.CreateModel();
         AircraftModel b = ScopeTestAircraft.CreateConflictPeer();
-        a.ConflictPeerCallsign = b.Callsign;
-        b.ConflictPeerCallsign = a.Callsign;
-        return (a, b);
+        return (a, b, ScopeTestAircraft.StarsPair(a.Callsign, b.Callsign));
     }
 
     private static (AircraftModel A, AircraftModel B) EramMembers(double altitudeA, double altitudeB)
@@ -135,16 +144,9 @@ public class ScopeConflictRingTests
     private static (AircraftModel Ac, ScopeConflictRing? Ring) EramTemplateRing(bool inStarsPair, bool suppressed, bool inEramPair, bool caRing)
     {
         (AircraftModel a, AircraftModel b) = EramMembers(35000, 35000);
-        if (inStarsPair)
-        {
-            a.ConflictPeerCallsign = b.Callsign;
-            b.ConflictPeerCallsign = a.Callsign;
-            a.ConflictSuppressed = suppressed;
-            b.ConflictSuppressed = suppressed;
-        }
-
+        ConflictAlertDto[] starsPairs = inStarsPair ? [ScopeTestAircraft.StarsPair(a.Callsign, b.Callsign) with { Suppressed = suppressed }] : [];
         ConflictAlertDto[]? eramPairs = inEramPair ? [EramPair(intruder: null)] : null;
-        ScopeFrame frame = Frame(ScopeTemplates.EramId, ScopeTestAircraft.AllAlerts with { ShowEramCaRing = caRing }, eramPairs, a, b);
+        ScopeFrame frame = Frame(ScopeTemplates.EramId, ScopeTestAircraft.AllAlerts with { ShowEramCaRing = caRing }, eramPairs, starsPairs, a, b);
         return (a, RingOf(frame, a.Callsign));
     }
 
@@ -156,12 +158,72 @@ public class ScopeConflictRingTests
         Assert.Equal(ScopeRingGeometry.Circle(ac.Position, radiusNm, Vp), ring.Points);
     }
 
+    /// <summary>An acting STARS viewer in <paramref name="facility"/>, so pair members are others' tracks and draw Partial unforced.</summary>
+    private static ScopeViewer StarsViewer(string facility) => new(new ActingPosition($"{facility}_APP", facility, "1A"), facility, null, facility);
+
+    /// <summary>The CA field's text in <paramref name="callsign"/>'s block, or empty when the block lays none out.</summary>
+    private static string CaTextOf(ScopeFrame frame, string callsign) =>
+        Assert
+            .Single(frame.Tracks, t => t.Aircraft.Callsign == callsign)
+            .Block.Fields.Where(f => f.Slot == ScopeFieldSlot.ConflictAlert)
+            .Select(f => f.Text)
+            .FirstOrDefault()
+        ?? "";
+
+    /// <summary>
+    /// YAAT-108: a STARS pair only NCT owns draws its CA ring, its CA line naming the peer and its block forced Full for an NCT
+    /// viewer, and none of them for a FAT viewer.
+    /// </summary>
+    [Theory]
+    [InlineData("NCT", true)]
+    [InlineData("FAT", false)]
+    public void AStarsPair_DrawsItsConflict_OnlyForAViewerInAnOwnerFacility(string viewerFacility, bool drawn)
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        (AircraftModel a, AircraftModel b, ConflictAlertDto pair) = StarsPair();
+        ScopeFrameInput input = Input(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts, null, [pair], [a, b], StarsViewer(viewerFacility));
+
+        var frame = ScopeFrame.Build(input);
+
+        Assert.Equal(drawn, RingOf(frame, a.Callsign) is not null);
+        Assert.Equal(drawn, RingOf(frame, b.Callsign) is not null);
+        ScopeTrack track = Assert.Single(frame.Tracks, t => t.Aircraft.Callsign == a.Callsign);
+        Assert.Equal(drawn, track.Level == ScopeBlockLevel.Full);
+        Assert.Equal(drawn ? DatablockText.BuildConflictLine(a, b) : "", CaTextOf(frame, a.Callsign));
+    }
+
+    /// <summary>
+    /// YAAT-108: a track in two STARS pairs, the first-ranked owned only in NCT and the other only in FAT, draws for each viewer
+    /// the peer of the pair that viewer is shown.
+    /// </summary>
+    [Theory]
+    [InlineData("NCT", false)]
+    [InlineData("FAT", true)]
+    public void ATrackInTwoStarsPairs_DrawsThePeerOfThePairTheViewerIsShown(string viewerFacility, bool drawsTheFatPeer)
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        (AircraftModel a, AircraftModel b, ConflictAlertDto nctPair) = StarsPair();
+        AircraftModel c = ThirdTrack(9000);
+        ConflictAlertDto fatPair = ScopeTestAircraft.StarsPair(a.Callsign, c.Callsign) with { ShownFacilities = ["FAT"] };
+        string nctLine = DatablockText.BuildConflictLine(a, b);
+        string fatLine = DatablockText.BuildConflictLine(a, c);
+        Assert.NotEqual(nctLine, fatLine);
+
+        var frame = ScopeFrame.Build(
+            Input(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts, null, [nctPair, fatPair], [a, b, c], StarsViewer(viewerFacility))
+        );
+
+        Assert.Equal(drawsTheFatPeer ? fatLine : nctLine, CaTextOf(frame, a.Callsign));
+        Assert.Equal(drawsTheFatPeer, RingOf(frame, c.Callsign) is not null);
+        Assert.Equal(!drawsTheFatPeer, RingOf(frame, b.Callsign) is not null);
+    }
+
     [Fact]
     public void AStarsPair_DrawsA3NmRing_OnBothMembers()
     {
-        (AircraftModel a, AircraftModel b) = StarsPair();
+        (AircraftModel a, AircraftModel b, ConflictAlertDto pair) = StarsPair();
 
-        ScopeFrame frame = Frame(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts, null, a, b);
+        ScopeFrame frame = Frame(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts, null, [pair], a, b);
 
         AssertRing(RingOf(frame, a.Callsign), a, 3.0, dimmed: false);
         AssertRing(RingOf(frame, b.Callsign), b, 3.0, dimmed: false);
@@ -170,11 +232,12 @@ public class ScopeConflictRingTests
     [Fact]
     public void ASuppressedStarsPair_DrawsItsRingDimmed_AtHalfTheAlertsBrightness()
     {
-        (AircraftModel a, AircraftModel b) = StarsPair();
-        a.ConflictSuppressed = true;
-        b.ConflictSuppressed = true;
+        (AircraftModel a, AircraftModel b, ConflictAlertDto pair) = StarsPair();
 
-        ScopeConflictRing? ring = RingOf(Frame(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts, null, a, b), a.Callsign);
+        ScopeConflictRing? ring = RingOf(
+            Frame(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts, null, [pair with { Suppressed = true }], a, b),
+            a.Callsign
+        );
 
         AssertRing(ring, a, 3.0, dimmed: true);
         Assert.Equal(40, ScopeRenderer.ConflictRingPercent(ring!, 80));
@@ -184,9 +247,11 @@ public class ScopeConflictRingTests
     [Fact]
     public void WithConflictAlertsOff_AStarsPairDrawsNoRing()
     {
-        (AircraftModel a, AircraftModel b) = StarsPair();
+        (AircraftModel a, AircraftModel b, ConflictAlertDto pair) = StarsPair();
 
-        Assert.Null(RingOf(Frame(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts with { ShowConflictAlerts = false }, null, a, b), a.Callsign));
+        Assert.Null(
+            RingOf(Frame(ScopeTemplates.StarsId, ScopeTestAircraft.AllAlerts with { ShowConflictAlerts = false }, null, [pair], a, b), a.Callsign)
+        );
     }
 
     [Fact]
@@ -204,7 +269,14 @@ public class ScopeConflictRingTests
     public void AnEramProfilesPair_WithTheEuroScopeDatablock_DrawsTheEramRing()
     {
         (AircraftModel a, AircraftModel b) = EramMembers(35000, 35000);
-        ScopeFrameInput input = Input(ScopeTemplates.EuroScopeId, ScopeTestAircraft.AllAlerts, [EramPair(intruder: null)], [a, b], ScopeViewer.None);
+        ScopeFrameInput input = Input(
+            ScopeTemplates.EuroScopeId,
+            ScopeTestAircraft.AllAlerts,
+            [EramPair(intruder: null)],
+            [],
+            [a, b],
+            ScopeViewer.None
+        );
 
         var frame = ScopeFrame.Build(input with { SymbolTemplateId = ScopeTemplates.EramId });
 
@@ -319,7 +391,7 @@ public class ScopeConflictRingTests
     [Fact]
     public void AnEramTemplateBlock_InAStarsPair_IsForcedFull_WithTheCaLine_AndDrawsTheStars3NmRing()
     {
-        (AircraftModel a, AircraftModel b) = StarsPair();
+        (AircraftModel a, AircraftModel b, ConflictAlertDto pair) = StarsPair();
         AircraftModel alone = ThirdTrack(23000);
         AircraftModel[] othersTracks = [a, alone];
         foreach (AircraftModel ac in othersTracks)
@@ -328,9 +400,9 @@ public class ScopeConflictRingTests
             ac.OwnerFacilityId = "ZOA";
             ac.OwnerSectorCode = "C12";
         }
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
-        ScopeFrame frame = ViewerFrame(ScopeTemplates.EramId, ScopeTestAircraft.AllAlerts, null, [a, b, alone], viewer);
+        ScopeFrame frame = ViewerFrame(ScopeTemplates.EramId, ScopeTestAircraft.AllAlerts, null, [pair], [a, b, alone], viewer);
         ScopeTrack track = Assert.Single(frame.Tracks, t => t.Aircraft.Callsign == a.Callsign);
 
         Assert.Equal(ScopeBlockLevel.Partial, Assert.Single(frame.Tracks, t => t.Aircraft.Callsign == alone.Callsign).Level);

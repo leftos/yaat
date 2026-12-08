@@ -208,7 +208,7 @@ public class ScopeFieldActionTests
         ac.OwnerFacilityId = "ZOA";
         ac.OwnerSectorCode = "C45";
         ac.EramOnFrequencySectorIds = ["44"];
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
         TrackPresenterInput input = ScopeTestAircraft.Input(ac, ScopeTemplates.EramId) with
         {
             Display = ScopeTestAircraft.AllDisplay with { Viewer = viewer },
@@ -232,7 +232,7 @@ public class ScopeFieldActionTests
     {
         AircraftModel ac = ScopeTestAircraft.CreateModel();
         ac.OwnerSectorCode = null;
-        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+        var viewer = new ScopeViewer(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
         ScopeFrame full;
         ScopeFrame limited;
         using (MapBlinkPin.Phase(true))
@@ -289,7 +289,8 @@ public class ScopeFieldActionTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: ScopeTemplates.StarsId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }
@@ -324,7 +325,8 @@ public class ScopeFieldActionTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: ScopeTemplates.MixedId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

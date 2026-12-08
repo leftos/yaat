@@ -51,6 +51,10 @@ public class ScopeDockTests
 
     private static ScopeViewCard CardOf(Window window, string name) => Cards(window).Single(c => c.ViewName == name);
 
+    // A STARS pair as the server sends it once a STARS facility owns a member: listed for viewers with no STARS facility.
+    private static ConflictAlertDto OwnedStarsPair(string id, string callsignA, string callsignB, string facility = "NCT") =>
+        new(id, callsignA, callsignB) { ShownFacilities = [facility] };
+
     private static double ContentWidth(Window window) => ((Control)window.Content!).Bounds.Width;
 
     internal static string[] Texts(Control control) =>
@@ -123,7 +127,7 @@ public class ScopeDockTests
             Assert.Contains("LA/CA/MCI", Texts(ca));
 
             // The list shows the pairs whatever the conflict-alert preference says: an opened view is shown.
-            main.ApplyConflictAlerts([new ConflictAlertDto("CA_AAL22_UAL1", "UAL1", "AAL22")]);
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22")]);
             Settle(window);
             Assert.Contains("AAL22*UAL1        CA", Texts(ca));
 
@@ -233,7 +237,7 @@ public class ScopeDockTests
         try
         {
             main.RunViewCommand(".view ca on");
-            main.ApplyConflictAlerts([new ConflictAlertDto("CA_AAL22_UAL1", "UAL1", "AAL22")]);
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22")]);
             Settle(window);
             Assert.Contains("AAL22*UAL1        CA", Texts(CardOf(window, ScopeToolbarButtons.ViewCaName)));
 
@@ -258,7 +262,7 @@ public class ScopeDockTests
             ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
 
             main.RunViewCommand(".view ca off");
-            main.ApplyConflictAlerts([new ConflictAlertDto("CA_AAL22_UAL1", "UAL1", "AAL22")]);
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22")]);
 
             Assert.Empty(list.Rows);
         }
@@ -278,7 +282,7 @@ public class ScopeDockTests
 
         window.Close();
         Dispatcher.UIThread.RunJobs();
-        main.ApplyConflictAlerts([new ConflictAlertDto("CA_AAL22_UAL1", "UAL1", "AAL22")]);
+        main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22")]);
 
         Assert.Empty(list.Rows);
 
@@ -298,7 +302,7 @@ public class ScopeDockTests
             AircraftModel tracked = ScopeTestFixture.AddAircraft(main, "SKW5", 9000);
             tracked.Owner = "OAK_44_CTR";
             main.RunViewCommand(".view ca on");
-            main.ApplyConflictAlerts([new ConflictAlertDto("CA_N123_SKW5", "N123", "SKW5")]);
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_N123_SKW5", "N123", "SKW5")]);
             Settle(window);
             Assert.DoesNotContain("1200*SKW5         MCI", Texts(CardOf(window, ScopeToolbarButtons.ViewCaName)));
 
@@ -338,7 +342,7 @@ public class ScopeDockTests
             AircraftModel tracked = ScopeTestFixture.AddAircraft(main, "SKW5", 9000);
             tracked.Owner = "OAK_44_CTR";
             main.RunViewCommand(".view ca on");
-            main.ApplyConflictAlerts([new ConflictAlertDto("CA_N123_SKW5", "N123", "SKW5")]);
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_N123_SKW5", "N123", "SKW5")]);
             Settle(window);
             Assert.Contains("1200*SKW5         MCI", Texts(CardOf(window, ScopeToolbarButtons.ViewCaName)));
 
@@ -368,7 +372,7 @@ public class ScopeDockTests
             main.OnAircraftUpdated(QueuedDto("UAL1", ""));
             main.RunViewCommand(".view ca on");
             ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
-            main.ApplyConflictAlerts([new ConflictAlertDto("CA_AAL22_UAL1", "UAL1", "AAL22")]);
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22")]);
             Settle(window);
             IReadOnlyList<ConflictListRow> before = list.Rows;
             Assert.NotEmpty(before);
@@ -557,6 +561,126 @@ public class ScopeDockTests
             EramSectorId: "44"
         );
         main.SetActivePositionFromServer(new PositionDisplayConfigDto([], [], [], "C44", sector44, 3, NoStarsDisplay: true));
+    }
+
+    private static void ViewFromTracon(MainViewModel main, string facility, string positionType = "Tracon")
+    {
+        var tracon = new ActivePositionDto(
+            Callsign: $"{facility}_APP",
+            Name: $"{facility} Approach",
+            RadioName: null,
+            Frequency: "125.350",
+            FacilityId: facility,
+            FacilityName: $"{facility} TRACON",
+            PositionType: positionType,
+            HandoffCode: "1A"
+        );
+        main.SetActivePositionFromServer(new PositionDisplayConfigDto([], [], [], "1A", tracon, 3, NoStarsDisplay: true));
+    }
+
+    // YAAT-108: a STARS pair lists only for a viewer whose STARS facility owns a member, and the list follows a viewer change.
+    [AvaloniaFact]
+    public async Task ConflictList_HidesAStarsPairOwnedInAnotherFacility_AndRebuildsWhenTheViewerChanges()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            ViewFromTracon(main, "FAT");
+            main.RunViewCommand(".view ca on");
+            ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22", "NCT")]);
+            Settle(window);
+
+            Assert.Empty(list.Rows);
+
+            ViewFromTracon(main, "NCT");
+            Settle(window);
+
+            Assert.Single(list.Rows);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // YAAT-108: a combined ATCT/TRACON position arrives as "Other"; it is a STARS viewer of its facility all the same.
+    [AvaloniaFact]
+    public async Task ConflictList_GatesStarsPairs_ForAnOtherTypePosition()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            ViewFromTracon(main, "FAT", "Other");
+            main.RunViewCommand(".view ca on");
+            ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
+            main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22", "NCT")]);
+            Settle(window);
+
+            Assert.Empty(list.Rows);
+
+            ViewFromTracon(main, "NCT", "Other");
+            Settle(window);
+
+            Assert.Single(list.Rows);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // YAAT-108: an ERAM pair is listed for an ERAM viewer in its shown facility and not for a TRACON viewer.
+    [AvaloniaFact]
+    public async Task ConflictList_ListsAnEramPair_ForAnEramViewerOfItsFacility_AndNotForATraconViewer()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            ViewFromSector44(main);
+            main.RunViewCommand(".view ca on");
+            ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
+            main.ApplyConflictAlerts([
+                new ConflictAlertDto("ESTCA_AAL22_UAL1", "UAL1", "AAL22", ConflictAlertKind.Eram) { ShownFacilities = ["ZOA"] },
+            ]);
+            Settle(window);
+
+            Assert.Single(list.Rows);
+
+            ViewFromTracon(main, "NCT");
+            Settle(window);
+
+            Assert.Empty(list.Rows);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // YAAT-108: a STARS pair no STARS facility owns is listed for nobody, a viewer with no facility included.
+    [AvaloniaFact]
+    public async Task ConflictList_ListsAnUnownedStarsPair_ForNobody()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            main.RunViewCommand(".view ca on");
+            ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
+            main.ApplyConflictAlerts([new ConflictAlertDto("CA_AAL22_UAL1", "UAL1", "AAL22")]);
+            Settle(window);
+
+            Assert.Empty(list.Rows);
+
+            ViewFromTracon(main, "NCT");
+            Settle(window);
+
+            Assert.Empty(list.Rows);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

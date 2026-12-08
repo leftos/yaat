@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 
@@ -15,18 +16,23 @@ public class TrackPresenterEramConflictTests
 {
     private static ScopeField Field(TrackPresentation p, ScopeFieldSlot slot) => Assert.Single(p.Fields, f => f.Slot == slot);
 
-    private static TrackPresentation Present(AircraftModel ac, string templateId, bool flashOn, bool inEramConflict) =>
-        TrackPresenter.Present(ScopeTestAircraft.Input(ac, templateId, flashOn) with { InEramConflict = inEramConflict });
+    private static TrackPresentation Present(
+        AircraftModel ac,
+        string templateId,
+        bool flashOn,
+        bool inEramConflict,
+        ConflictAlertDto? starsPair = null
+    ) => TrackPresenter.Present(ScopeTestAircraft.Input(ac, templateId, flashOn, starsPair: starsPair) with { InEramConflict = inEramConflict });
 
     [Fact]
     public void EramTrackInAnEramPair_FlashesTheWholeBlock()
     {
         AircraftModel ac = ScopeTestAircraft.CreateModel();
         // In a STARS pair as well: the ERAM look draws no CA line in place of the flash.
-        ac.ConflictPeerCallsign = "SWA1234";
+        ConflictAlertDto starsPair = ScopeTestAircraft.StarsPair(ac.Callsign, "SWA1234");
 
-        TrackPresentation on = Present(ac, ScopeTemplates.EramId, flashOn: true, inEramConflict: true);
-        TrackPresentation off = Present(ac, ScopeTemplates.EramId, flashOn: false, inEramConflict: true);
+        TrackPresentation on = Present(ac, ScopeTemplates.EramId, flashOn: true, inEramConflict: true, starsPair);
+        TrackPresentation off = Present(ac, ScopeTemplates.EramId, flashOn: false, inEramConflict: true, starsPair);
 
         Assert.Equal("UAL238", Field(on, ScopeFieldSlot.Callsign).Text);
         Assert.All(off.Fields, f => Assert.Equal("", f.Text));
@@ -81,12 +87,13 @@ public class TrackPresenterEramConflictTests
     public void StarsPairOnAnEramTrack_KeepsTodaysCaLine()
     {
         AircraftModel ac = ScopeTestAircraft.CreateModel();
-        ac.ConflictPeerCallsign = "SWA1234";
+        AircraftModel peer = ScopeTestAircraft.CreateConflictPeer();
         TrackPresenterInput input = ScopeTestAircraft.Input(
             ac,
             ScopeTemplates.EramId,
             flashOn: false,
-            conflictPeer: ScopeTestAircraft.CreateConflictPeer()
+            conflictPeer: peer,
+            starsPair: ScopeTestAircraft.StarsPair(ac.Callsign, peer.Callsign)
         );
 
         TrackPresentation off = TrackPresenter.Present(input);

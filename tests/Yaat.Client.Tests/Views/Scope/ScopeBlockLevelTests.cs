@@ -317,7 +317,8 @@ public class ScopeBlockLevelTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
 
         var frame = ScopeFrame.Build(input);
@@ -327,7 +328,7 @@ public class ScopeBlockLevelTests
         Assert.All(frame.Tracks, t => Assert.True(t.ShowsLeader));
     }
 
-    private static readonly ScopeViewer OtherViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer OtherViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     /// <summary>A track owned by another sector of the viewer's facility, so the viewer does not own it.</summary>
     private static AircraftModel OthersTrack()
@@ -371,7 +372,8 @@ public class ScopeBlockLevelTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return Assert.Single(ScopeFrame.Build(input).Tracks).Level;
     }

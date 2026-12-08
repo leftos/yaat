@@ -19,12 +19,20 @@ namespace Yaat.Client.Tests.Views.Scope;
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeConflictLevelTests
 {
-    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer EramViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     private static ScopeFrame Frame(
         string templateId,
         string othersLevel,
         IReadOnlyList<ConflictAlertDto>? eramPairs,
+        params AircraftModel[] aircraft
+    ) => Frame(templateId, othersLevel, eramPairs, [], aircraft);
+
+    private static ScopeFrame Frame(
+        string templateId,
+        string othersLevel,
+        IReadOnlyList<ConflictAlertDto>? eramPairs,
+        IReadOnlyList<ConflictAlertDto> starsPairs,
         params AircraftModel[] aircraft
     )
     {
@@ -57,6 +65,7 @@ public class ScopeConflictLevelTests
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
             EramConflicts: eramPairs,
+            StarsConflicts: starsPairs,
             SymbolTemplateId: templateId,
             RdbOffset: ScopeRdbOffset.D180
         );
@@ -77,6 +86,9 @@ public class ScopeConflictLevelTests
         return ac;
     }
 
+    /// <summary>The STARS pair of the others' track and <see cref="Peer"/>, owned in NCT.</summary>
+    private static ConflictAlertDto Pair() => ScopeTestAircraft.StarsPair("UAL238", "SWA1234");
+
     private static AircraftModel Peer(bool inStarsPair)
     {
         AircraftModel peer = ScopeTestAircraft.CreateConflictPeer();
@@ -93,7 +105,10 @@ public class ScopeConflictLevelTests
     [Fact]
     public void StarsLimited_InAnUnsuppressedStarsPair_IsFull_WithTheCaFieldFlashing()
     {
-        ScopeTrack track = TrackOf(Frame(ScopeTemplates.StarsId, ScopeProfile.OthersPartial, null, OthersTrack(true), Peer(true)), "UAL238");
+        ScopeTrack track = TrackOf(
+            Frame(ScopeTemplates.StarsId, ScopeProfile.OthersPartial, null, [Pair()], OthersTrack(true), Peer(true)),
+            "UAL238"
+        );
         FieldRect ca = CaFieldOf(track);
 
         Assert.Equal(ScopeBlockLevel.Full, track.Level);
@@ -106,9 +121,11 @@ public class ScopeConflictLevelTests
     public void StarsLimited_InASuppressedStarsPair_IsFull_WithTheCaFieldSteadyAndDimmed()
     {
         AircraftModel ac = OthersTrack(true);
-        ac.ConflictSuppressed = true;
 
-        ScopeTrack track = TrackOf(Frame(ScopeTemplates.StarsId, ScopeProfile.OthersPartial, null, ac, Peer(true)), "UAL238");
+        ScopeTrack track = TrackOf(
+            Frame(ScopeTemplates.StarsId, ScopeProfile.OthersPartial, null, [Pair() with { Suppressed = true }], ac, Peer(true)),
+            "UAL238"
+        );
         FieldRect ca = CaFieldOf(track);
 
         Assert.Equal(ScopeBlockLevel.Full, track.Level);
@@ -121,9 +138,11 @@ public class ScopeConflictLevelTests
     public void StarsFull_InAnAcknowledgedStarsPair_StaysFull_WithTheCaFieldSteadyAtFullBrightness()
     {
         AircraftModel ac = OthersTrack(true);
-        ac.ConflictAcknowledged = true;
 
-        ScopeTrack track = TrackOf(Frame(ScopeTemplates.StarsId, ScopeProfile.OthersFull, null, ac, Peer(true)), "UAL238");
+        ScopeTrack track = TrackOf(
+            Frame(ScopeTemplates.StarsId, ScopeProfile.OthersFull, null, [Pair() with { Acknowledged = true }], ac, Peer(true)),
+            "UAL238"
+        );
         FieldRect ca = CaFieldOf(track);
 
         Assert.Equal(ScopeBlockLevel.Full, track.Level);
@@ -150,7 +169,7 @@ public class ScopeConflictLevelTests
     [Fact]
     public void EramPartial_InAnUnsuppressedStarsPair_IsFull_WithTheCaField()
     {
-        ScopeTrack track = TrackOf(Frame(ScopeTemplates.EramId, ScopeProfile.OthersPartial, null, OthersTrack(true), Peer(true)), "UAL238");
+        ScopeTrack track = TrackOf(Frame(ScopeTemplates.EramId, ScopeProfile.OthersPartial, null, [Pair()], OthersTrack(true), Peer(true)), "UAL238");
         FieldRect ca = CaFieldOf(track);
 
         Assert.Equal(ScopeBlockLevel.Full, track.Level);
@@ -161,9 +180,11 @@ public class ScopeConflictLevelTests
     public void EramPartial_InASuppressedStarsPair_StaysPartial()
     {
         AircraftModel ac = OthersTrack(true);
-        ac.ConflictSuppressed = true;
 
-        ScopeTrack track = TrackOf(Frame(ScopeTemplates.EramId, ScopeProfile.OthersPartial, null, ac, Peer(true)), "UAL238");
+        ScopeTrack track = TrackOf(
+            Frame(ScopeTemplates.EramId, ScopeProfile.OthersPartial, null, [Pair() with { Suppressed = true }], ac, Peer(true)),
+            "UAL238"
+        );
 
         Assert.Equal(ScopeBlockLevel.Partial, track.Level);
         Assert.DoesNotContain(track.Block.Fields, f => f.Slot == ScopeFieldSlot.ConflictAlert);

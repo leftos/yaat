@@ -200,7 +200,7 @@ public class EramLine4Tests
         Assert.Equal("", status.Text);
     }
 
-    private static readonly ScopeViewer Viewer44 = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer Viewer44 = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     // A bare QS from the viewer's sector suppresses line 4 as CRC's GetFieldF does: the HSF branches are skipped, so the
     // type/destination fallback shows, and the HSF indicator stays so the controller can click it back.

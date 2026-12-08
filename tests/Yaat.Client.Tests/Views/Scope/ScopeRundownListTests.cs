@@ -186,7 +186,8 @@ public class ScopeRundownListTests
             RundownRows: Rows(Item("Unsent", null)),
             RundownOrigin: origin,
             SymbolTemplateId: ScopeTemplates.StarsId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
 
         return ScopeFrame.Build(input);

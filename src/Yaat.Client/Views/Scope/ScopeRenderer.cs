@@ -100,6 +100,10 @@ namespace Yaat.Client.Views.Scope;
 /// The room's ERAM conflict pairs (<c>MainViewModel.EramConflictAlerts</c>), copied on the UI thread; null is none. A member
 /// <see cref="ScopeEramConflictGate"/> shows the viewer flashes its block when drawn with the ERAM template.
 /// </param>
+/// <param name="StarsConflicts">
+/// The room's STARS conflict pairs (<c>MainViewModel.StarsConflictAlerts</c>), copied on the UI thread; empty is none. A member of
+/// a pair <see cref="ScopeStarsConflictGate"/> shows the viewer draws its CA line and ring with the peer that pair names.
+/// </param>
 /// <param name="UnownedTemplateId">
 /// The template a track nobody owns draws with under <see cref="ScopeTemplates.MixedId"/> (the zoom band's
 /// <see cref="Profiles.ScopeZoomBand.Unowned"/>): <see cref="ScopeTemplates.StarsId"/> or <see cref="ScopeTemplates.EramId"/>.
@@ -139,6 +143,7 @@ public sealed record ScopeFrameInput(
     ScopeIntentPathCache IntentPaths,
     string SymbolTemplateId,
     ScopeRdbOffset RdbOffset,
+    IReadOnlyList<ConflictAlertDto> StarsConflicts,
     string? HoveredCallsign = null,
     string? VciHoveredCallsign = null,
     IReadOnlySet<string>? LocalDwellLockedCallsigns = null,
@@ -170,13 +175,21 @@ public sealed record ScopeFrameInput(
 
 /// <summary>
 /// One frame's conflict reads: the callsigns whose ERAM block flashes (<see cref="ScopeEramConflictGate.FlashingCallsigns"/>) and
-/// each shown ERAM pair member's ring radius in NM.
+/// each shown ERAM pair member's ring radius in NM, and the STARS pair each member of a shown STARS pair draws.
 /// </summary>
 /// <param name="EramFlashing">The callsigns whose ERAM block flashes for the viewer.</param>
 /// <param name="EramRingNm">
 /// The ERAM conflict ring radius of each member of a pair the viewer is shown, an MCI pair's Mode C intruder excepted, by callsign.
 /// </param>
-internal sealed record ScopeConflictSets(IReadOnlySet<string> EramFlashing, IReadOnlyDictionary<string, double> EramRingNm);
+/// <param name="StarsPairs">
+/// The STARS pair each callsign draws for the viewer (<see cref="ScopeStarsConflictGate.ShownPairs"/>); a callsign absent is in no
+/// pair the viewer is shown.
+/// </param>
+internal sealed record ScopeConflictSets(
+    IReadOnlySet<string> EramFlashing,
+    IReadOnlyDictionary<string, double> EramRingNm,
+    IReadOnlyDictionary<string, ConflictAlertDto> StarsPairs
+);
 
 /// <summary>One track as the frame draws it: its symbol's screen point and its block laid out at its placed position.</summary>
 /// <param name="Aircraft">The track.</param>
@@ -371,7 +384,8 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
 
         var conflicts = new ScopeConflictSets(
             ScopeEramConflictGate.FlashingCallsigns(input.EramConflicts, input.Display.Viewer),
-            EramRingRadii(input, byCallsign)
+            EramRingRadii(input, byCallsign),
+            ScopeStarsConflictGate.ShownPairs(input.StarsConflicts, input.Display.Viewer)
         );
         var tracks = new List<ScopeTrack>(input.Aircraft.Count);
         var locked = new List<ScopeTrack>();
@@ -409,7 +423,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     /// the others' level for the track's template (<see cref="OthersLevelFor"/>), drawn Full for an associated STARS track while
     /// the beacon code readout is held (<see cref="BeaconReadoutLevel"/>).
     /// </summary>
-    private static ScopeBlockLevel LevelFor(AircraftModel ac, string templateId, ScopeFrameInput input, bool dwelled, bool inEramConflict)
+    private static ScopeBlockLevel LevelFor(AircraftModel ac, string templateId, ScopeFrameInput input, bool dwelled, ScopeConflictSets conflicts)
     {
         if (IsGroundTarget(ac, templateId, input))
         {
@@ -422,11 +436,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         }
 
         ScopeViewer viewer = input.Display.Viewer;
-        if (
-            IsOwnTrack(ac, viewer)
-            || IsForcedFullForConflict(ac, templateId, input.Alerts, inEramConflict)
-            || IsForcedFullForPointout(ac, templateId)
-        )
+        if (IsOwnTrack(ac, viewer) || IsForcedFullForConflict(ac, templateId, input.Alerts, conflicts) || IsForcedFullForPointout(ac, templateId))
         {
             return ScopeBlockLevel.Full;
         }
@@ -452,19 +462,22 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
 
     /// <summary>
     /// Whether a conflict draws <paramref name="ac"/>'s block Full, so its CA field or whole-block flash shows, while conflict
-    /// alerts are on: a block drawn with the ERAM template in an ERAM pair the viewer's gate shows it as flashing
-    /// (<paramref name="inEramConflict"/>; a Mode C intruder is not) or in an unsuppressed STARS pair, since its Full block
-    /// carries the CA line; any other block in any STARS pair, so a suppressed pair's steady, dimmed CA line shows.
+    /// alerts are on: a block drawn with the ERAM template in an ERAM pair the viewer's gate shows it as flashing (a Mode C
+    /// intruder is not) or in an unsuppressed STARS pair the viewer is shown, since its Full block carries the CA line; any other
+    /// block in any STARS pair the viewer is shown, so a suppressed pair's steady, dimmed CA line shows.
     /// </summary>
-    private static bool IsForcedFullForConflict(AircraftModel ac, string templateId, ScopeAlertOptions alerts, bool inEramConflict)
+    private static bool IsForcedFullForConflict(AircraftModel ac, string templateId, ScopeAlertOptions alerts, ScopeConflictSets conflicts)
     {
         if (!alerts.ShowConflictAlerts)
         {
             return false;
         }
 
-        bool inStarsPair = !string.IsNullOrEmpty(ac.ConflictPeerCallsign);
-        return (templateId == ScopeTemplates.EramId) ? (inEramConflict || (inStarsPair && !ac.ConflictSuppressed)) : inStarsPair;
+        bool inEramConflict = conflicts.EramFlashing.Contains(ac.Callsign);
+        ConflictAlertDto? starsPair = conflicts.StarsPairs.GetValueOrDefault(ac.Callsign);
+        return (templateId == ScopeTemplates.EramId)
+            ? (inEramConflict || ((starsPair is not null) && !starsPair.Suppressed))
+            : (starsPair is not null);
     }
 
     /// <summary>
@@ -537,18 +550,20 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         bool locked = IsDwellLockedTrack(ac, templateId, input);
         bool dwelled = (IsHovered(ac, input) || locked) && !hidden;
         bool inEramConflict = conflicts.EramFlashing.Contains(ac.Callsign);
+        ConflictAlertDto? starsPair = conflicts.StarsPairs.GetValueOrDefault(ac.Callsign);
         var presenterInput = new TrackPresenterInput(
             ac,
             templateId,
             atpaLead,
-            Peer(byCallsign, ac.ConflictPeerCallsign),
+            Peer(byCallsign, (starsPair is null) ? null : ScopeStarsConflictGate.PeerOf(starsPair, ac.Callsign)),
             flashOn,
             isSelected,
             input.Alerts,
             input.Display,
             MvaRelationFor(ac, input.Display.ShowMvaAltitudeTint, input.MvaFacilityId),
             input.HighlightedCallsigns.Contains(ac.Callsign),
-            LevelFor(ac, templateId, input, dwelled, inEramConflict),
+            starsPair,
+            LevelFor(ac, templateId, input, dwelled, conflicts),
             VciPreview: string.Equals(ac.Callsign, input.VciHoveredCallsign, StringComparison.Ordinal),
             InEramConflict: inEramConflict
         );
@@ -699,7 +714,7 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     /// The conflict ring of <paramref name="ac"/> while conflict alerts are on: on a target whose symbol template
     /// (<paramref name="symbolTemplateId"/>) resolved to ERAM's, in a pair <see cref="ScopeEramConflictGate"/> shows the viewer,
     /// the pair's ring (<see cref="EramRingRadii"/>) while CA RING is on;
-    /// else, in a STARS pair, the 3 NM ring, dimmed while the pair is suppressed, whatever CA RING says (it governs ERAM rings
+    /// else, in a STARS pair the viewer is shown, the 3 NM ring, dimmed while the pair is suppressed, whatever CA RING says (it governs ERAM rings
     /// only); else null.
     /// </summary>
     private static ScopeConflictRing? ConflictRingFor(AircraftModel ac, string symbolTemplateId, ScopeFrameInput input, ScopeConflictSets conflicts)
@@ -718,9 +733,9 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
             return ScopeRingGeometry.ConflictRing(ac, eramNm, false, input.Viewport);
         }
 
-        return string.IsNullOrEmpty(ac.ConflictPeerCallsign)
-            ? null
-            : ScopeRingGeometry.ConflictRing(ac, ScopeRingGeometry.StarsConflictRingNm, ac.ConflictSuppressed, input.Viewport);
+        return conflicts.StarsPairs.TryGetValue(ac.Callsign, out ConflictAlertDto? starsPair)
+            ? ScopeRingGeometry.ConflictRing(ac, ScopeRingGeometry.StarsConflictRingNm, starsPair.Suppressed, input.Viewport)
+            : null;
     }
 
     /// <summary>

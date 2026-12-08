@@ -74,7 +74,8 @@ public class ScopeFrameRingsTests
             LocalRings: rings,
             IntentPaths: new ScopeIntentPathCache(),
             SymbolTemplateId: templateId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

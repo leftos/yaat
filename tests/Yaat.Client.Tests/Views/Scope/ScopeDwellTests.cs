@@ -32,7 +32,7 @@ public class ScopeDwellTests
         };
 
     /// <summary>A STARS viewer that owns none of the test tracks, so the others' level applies to each of them.</summary>
-    private static readonly ScopeViewer OtherStarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null);
+    private static readonly ScopeViewer OtherStarsViewer = new(new ActingPosition("OAK_APP", "NCT", "2S"), "NCT", null, null);
 
     private static ScopeFrame Build(string? hovered, string othersLevel, ScopeViewer viewer, AircraftModel? selected, params AircraftModel[] aircraft)
     {
@@ -60,7 +60,8 @@ public class ScopeDwellTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: hovered,
             SymbolTemplateId: ScopeTemplates.StarsId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

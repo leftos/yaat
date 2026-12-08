@@ -61,7 +61,8 @@ public class ScopeMeasureTests
             IntentPaths: new ScopeIntentPathCache(),
             HoveredCallsign: null,
             SymbolTemplateId: ScopeTemplates.StarsId,
-            RdbOffset: ScopeRdbOffset.D180
+            RdbOffset: ScopeRdbOffset.D180,
+            StarsConflicts: []
         );
         return ScopeFrame.Build(input);
     }

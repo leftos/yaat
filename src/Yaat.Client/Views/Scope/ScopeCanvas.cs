@@ -191,6 +191,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         IReadOnlyList<ConflictAlertDto>
     >(nameof(EramConflicts), defaultValue: []);
 
+    /// <summary>
+    /// The room's STARS conflict pairs (<c>MainViewModel.StarsConflictAlerts</c>, replaced whole); read in <see cref="BuildFrame"/>,
+    /// never on the render thread.
+    /// </summary>
+    public static readonly StyledProperty<IReadOnlyList<ConflictAlertDto>> StarsConflictsProperty = AvaloniaProperty.Register<
+        ScopeCanvas,
+        IReadOnlyList<ConflictAlertDto>
+    >(nameof(StarsConflicts), defaultValue: []);
+
     /// <summary>The pilot lens's switches; read in <see cref="BuildFrame"/>, never on the render thread.</summary>
     public static readonly StyledProperty<ScopeLensSettings> LensProperty = AvaloniaProperty.Register<ScopeCanvas, ScopeLensSettings>(
         nameof(Lens),
@@ -439,6 +448,12 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     {
         get => GetValue(EramConflictsProperty);
         set => SetValue(EramConflictsProperty, value);
+    }
+
+    public IReadOnlyList<ConflictAlertDto> StarsConflicts
+    {
+        get => GetValue(StarsConflictsProperty);
+        set => SetValue(StarsConflictsProperty, value);
     }
 
     public ScopeLensSettings Lens
@@ -868,6 +883,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         || (property == ScenarioElapsedSecondsProperty)
         || (property == RundownOriginProperty)
         || (property == EramConflictsProperty)
+        || (property == StarsConflictsProperty)
         || (property == VectorOwnershipProperty)
         || (property == RdbOffsetProperty)
         || (property == HistoryCountProperty)
@@ -1353,6 +1369,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
                     HiddenCallsigns: DataBlockState?.HiddenCallsigns,
                     SyncLeaderDirection: Preferences?.SyncStudentLeaderDirection ?? false,
                     EramConflicts: EramConflicts,
+                    StarsConflicts: StarsConflicts,
                     EramMetrics: eramMetrics,
                     UnownedTemplateId: UnownedTemplateId,
                     RundownRows: RundownRows.Build(CoordinationLists, ScenarioElapsedSeconds),

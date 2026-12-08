@@ -326,7 +326,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The viewer <paramref name="main"/>'s active position names: the acting position as <c>MenuSession.Acting</c> builds it,
-    /// and the position's track facility (else its listing facility) and ERAM sector id.
+    /// and the position's track facility (else its listing facility) and ERAM sector id; the same facility is its STARS
+    /// facility when the position is a STARS one (<see cref="IsStarsPosition"/>).
     /// </summary>
     private static ScopeViewer BuildViewer(MainViewModel main)
     {
@@ -339,6 +340,16 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
             return ScopeViewer.None;
         }
 
-        return new ScopeViewer(acting, position?.TrackFacilityId ?? position?.FacilityId, position?.EramSectorId);
+        string? facility = position?.TrackFacilityId ?? position?.FacilityId;
+        return new ScopeViewer(acting, facility, position?.EramSectorId, IsStarsPosition(position) ? facility : null);
     }
+
+    /// <summary>
+    /// A position that is not an ARTCC one and has no ERAM sector (a TRACON, an ATCT, or a combined ATCT/TRACON or ATCT/RAPCON
+    /// one, which arrives as <c>Other</c>): one that views STARS conflict alerts as its facility's.
+    /// </summary>
+    private static bool IsStarsPosition(ActivePositionDto? position) =>
+        (position is not null)
+        && (position.EramSectorId is null)
+        && !string.Equals(position.PositionType, "Artcc", StringComparison.OrdinalIgnoreCase);
 }
