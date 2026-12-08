@@ -1188,55 +1188,28 @@ public sealed partial class SimulationEngine
             || mode.Equals("None", StringComparison.OrdinalIgnoreCase)
             || mode.Equals("Never", StringComparison.OrdinalIgnoreCase);
 
+        List<AircraftState> toDelete = CollectAutoDeletes(scenario, mode, modeDisabled);
+
+        if ((toDelete.Count > 0) && _logger.IsEnabled(LogLevel.Debug))
+        {
+            _logger.LogDebug("AutoDelete: {Count} aircraft pending deletion at t={T}s", toDelete.Count, scenario.ElapsedSeconds);
+        }
+
+        foreach (AircraftState ac in toDelete)
+        {
+            RemoveAutoDeleted(ac, scenario, mode);
+        }
+
+        return toDelete;
+    }
+
+    /// <summary>The aircraft this second's auto-delete pass removes, in snapshot order, each logged as it is marked.</summary>
+    private List<AircraftState> CollectAutoDeletes(SimScenarioState scenario, string? mode, bool modeDisabled)
+    {
         var toDelete = new List<AircraftState>();
         foreach (AircraftState ac in World.GetSnapshot())
         {
-            // Per-aircraft opt-in raised by a queued ONHS DEL (or any queued DeleteCommand) whose trigger
-            // has fired. This bypasses AutoDeleteExempt — the controller explicitly asked for the delete.
-            bool perAircraftDelete = ac.Ground.PendingAutoDelete;
-
-            // The session's departure distance ignores AutoDeleteExempt — spawn sets it on every ground-started
-            // aircraft, so honouring it would keep every departure — and answers to NODEL alone.
-            bool departureBeyondRange = IsDepartureBeyondAutoDeleteDistance(ac, scenario);
-
-            if (!perAircraftDelete && !departureBeyondRange && ac.Ground.AutoDeleteExempt)
-            {
-                continue;
-            }
-
-            // Delete aircraft holding after exit at airports with no taxi graph — they can't taxi. The airport is the
-            // one the aircraft landed at, not the primary: an airport first named mid-session has no layout while the
-            // primary has one.
-            // Respect "Never" mode — if the user explicitly disabled auto-delete, don't force it.
-            bool stuckAfterLanding =
-                !modeDisabled && (ac.Phases?.CurrentPhase is HoldingAfterExitPhase) && (LayoutWhereLanded(ac) is not { HasTaxiGraph: true });
-
-            // Only auto-delete arrivals: aircraft whose destination matches this airport. Departures
-            // repositioning between parking spots should never be auto-deleted.
-            bool isArrival = NavigationDatabase.AirportIdsMatch(ac.FlightPlan.Destination, scenario.PrimaryAirportId);
-
-            // A generated overflight never lands, so the destination-matching modes above can never reach it.
-            // It leaves the scenario by flying past its exit radius instead — unless a controller has taken
-            // the track, in which case it stays until they drop it rather than vanishing under them.
-            bool departedOverflight = !modeDisabled && HasLeftOverflightCorridor(ac, scenario.PrimaryAirportId) && ac.Track.Owner is null;
-
-            bool shouldDelete =
-                perAircraftDelete
-                || stuckAfterLanding
-                || departedOverflight
-                || departureBeyondRange
-                || (
-                    !modeDisabled
-                    && mode switch
-                    {
-                        "OnLanding" => ac.IsOnGround
-                            && (ac.Phases?.CurrentPhase is HoldingAfterExitPhase || (ac.Phases?.CurrentPhase is AtParkingPhase && isArrival)),
-                        "Parked" => ac.Phases?.CurrentPhase is AtParkingPhase && isArrival,
-                        _ => false,
-                    }
-                );
-
-            if (shouldDelete)
+            if (ShouldAutoDelete(ac, scenario, mode, modeDisabled))
             {
                 if (_logger.IsEnabled(LogLevel.Debug))
                 {
@@ -1250,43 +1223,103 @@ public sealed partial class SimulationEngine
             }
         }
 
-        if (toDelete.Count > 0 && _logger.IsEnabled(LogLevel.Debug))
-        {
-            _logger.LogDebug("AutoDelete: {Count} aircraft pending deletion at t={T}s", toDelete.Count, scenario.ElapsedSeconds);
-        }
-
-        foreach (AircraftState ac in toDelete)
-        {
-            // An overflight leaving its corridor is a completed transit, not a drop: stamp it so the removal below
-            // records a debrief row (landings and handoffs are stamped where they happen).
-            if ((ac.CompletionReason == CompletionReason.Active) && HasLeftOverflightCorridor(ac, scenario.PrimaryAirportId))
-            {
-                ac.CompletedAtSeconds = scenario.ElapsedSeconds;
-                ac.CompletionReason = CompletionReason.Transited;
-            }
-
-            // Likewise a departure the session's distance removes has left the area, not been dropped.
-            if ((ac.CompletionReason == CompletionReason.Active) && IsDepartureBeyondAutoDeleteDistance(ac, scenario))
-            {
-                ac.CompletedAtSeconds = scenario.ElapsedSeconds;
-                ac.CompletionReason = CompletionReason.Departed;
-            }
-
-            RegisterDisconnectCoast(ac);
-            RemoveFromWorld(ac.Callsign);
-            if (_logger.IsEnabled(LogLevel.Information))
-            {
-                _logger.LogInformation(
-                    "Auto-deleted {Callsign} (mode={Mode}) in scenario '{Name}' at t={T}s",
-                    ac.Callsign,
-                    mode,
-                    scenario.ScenarioName,
-                    scenario.ElapsedSeconds
-                );
-            }
-        }
-
         return toDelete;
+    }
+
+    /// <summary>True when any auto-delete reason applies to this aircraft and its exemption does not keep it.</summary>
+    private bool ShouldAutoDelete(AircraftState ac, SimScenarioState scenario, string? mode, bool modeDisabled)
+    {
+        // Per-aircraft opt-in raised by a queued ONHS DEL (or any queued DeleteCommand) whose trigger
+        // has fired. This bypasses AutoDeleteExempt — the controller explicitly asked for the delete.
+        bool perAircraftDelete = ac.Ground.PendingAutoDelete;
+
+        // The session's departure distance ignores AutoDeleteExempt — spawn sets it on every ground-started
+        // aircraft, so honouring it would keep every departure — and answers to NODEL alone.
+        bool departureBeyondRange = IsDepartureBeyondAutoDeleteDistance(ac, scenario);
+
+        if (!perAircraftDelete && !departureBeyondRange && ac.Ground.AutoDeleteExempt)
+        {
+            return false;
+        }
+
+        bool stuckAfterLanding = IsStuckAfterLanding(ac, modeDisabled);
+
+        // Only auto-delete arrivals: aircraft whose destination matches this airport. Departures
+        // repositioning between parking spots should never be auto-deleted.
+        bool isArrival = NavigationDatabase.AirportIdsMatch(ac.FlightPlan.Destination, scenario.PrimaryAirportId);
+
+        bool departedOverflight = IsDepartedOverflight(ac, scenario.PrimaryAirportId, modeDisabled);
+
+        return perAircraftDelete
+            || stuckAfterLanding
+            || departedOverflight
+            || departureBeyondRange
+            || IsAutoDeleteModeDue(ac, mode, modeDisabled, isArrival);
+    }
+
+    /// <summary>True when the aircraft holds after exit at an airport with no taxi graph and auto-delete is not disabled.</summary>
+    private bool IsStuckAfterLanding(AircraftState ac, bool modeDisabled) =>
+        // Delete aircraft holding after exit at airports with no taxi graph — they can't taxi. The airport is the
+        // one the aircraft landed at, not the primary: an airport first named mid-session has no layout while the
+        // primary has one.
+        // Respect "Never" mode — if the user explicitly disabled auto-delete, don't force it.
+        !modeDisabled && (ac.Phases?.CurrentPhase is HoldingAfterExitPhase) && (LayoutWhereLanded(ac) is not { HasTaxiGraph: true });
+
+    /// <summary>True when an untracked generated overflight has flown past its exit radius and auto-delete is not disabled.</summary>
+    private static bool IsDepartedOverflight(AircraftState ac, string? primaryAirportId, bool modeDisabled) =>
+        // A generated overflight never lands, so the destination-matching modes can never reach it.
+        // It leaves the scenario by flying past its exit radius instead — unless a controller has taken
+        // the track, in which case it stays until they drop it rather than vanishing under them.
+        !modeDisabled && HasLeftOverflightCorridor(ac, primaryAirportId) && (ac.Track.Owner is null);
+
+    /// <summary>True when the scenario's <c>OnLanding</c>/<c>Parked</c> auto-delete mode removes this aircraft now.</summary>
+    private static bool IsAutoDeleteModeDue(AircraftState ac, string? mode, bool modeDisabled, bool isArrival)
+    {
+        if (modeDisabled)
+        {
+            return false;
+        }
+
+        Phase? phase = ac.Phases?.CurrentPhase;
+        bool parkedArrival = (phase is AtParkingPhase) && isArrival;
+        return mode switch
+        {
+            "OnLanding" => ac.IsOnGround && ((phase is HoldingAfterExitPhase) || parkedArrival),
+            "Parked" => parkedArrival,
+            _ => false,
+        };
+    }
+
+    /// <summary>Stamps a transited overflight or a departed departure as completed, then removes the aircraft from the world.</summary>
+    private void RemoveAutoDeleted(AircraftState ac, SimScenarioState scenario, string? mode)
+    {
+        // An overflight leaving its corridor is a completed transit, not a drop: stamp it so the removal below
+        // records a debrief row (landings and handoffs are stamped where they happen).
+        if ((ac.CompletionReason == CompletionReason.Active) && HasLeftOverflightCorridor(ac, scenario.PrimaryAirportId))
+        {
+            ac.CompletedAtSeconds = scenario.ElapsedSeconds;
+            ac.CompletionReason = CompletionReason.Transited;
+        }
+
+        // Likewise a departure the session's distance removes has left the area, not been dropped.
+        if ((ac.CompletionReason == CompletionReason.Active) && IsDepartureBeyondAutoDeleteDistance(ac, scenario))
+        {
+            ac.CompletedAtSeconds = scenario.ElapsedSeconds;
+            ac.CompletionReason = CompletionReason.Departed;
+        }
+
+        RegisterDisconnectCoast(ac);
+        RemoveFromWorld(ac.Callsign);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation(
+                "Auto-deleted {Callsign} (mode={Mode}) in scenario '{Name}' at t={T}s",
+                ac.Callsign,
+                mode,
+                scenario.ScenarioName,
+                scenario.ElapsedSeconds
+            );
+        }
     }
 
     /// <summary>

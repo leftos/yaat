@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
+
 ## v0.21.2-beta [2026/12/07]
 
 ### Highlights

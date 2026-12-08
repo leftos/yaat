@@ -790,7 +790,7 @@ Both entry points construct a **brand-new `SimScenarioState`**, so anything a co
 The division of labour:
 
 - **`SimScenarioState` is the runtime source of truth.** Every gate and every DTO reads the scenario, falling back to the room
-  copy only when no scenario is loaded. Replay (`SimulationEngine.ApplySettingChange`) writes the scenario directly, so during a
+  copy only when no scenario is loaded; a loaded scenario's own `ClientAutoDeleteOverride` is sent as it is, null included. Replay (`SimulationEngine.ApplySettingChange`) writes the scenario directly, so during a
   rewind reconstruction the scenario is ahead of the room copy — which is why the DTOs must not read the room.
 - **`TrainingRoom.SessionSettings` is what outlives the reload.** `SimControlService`'s setters write it first and unconditionally (so a toggle flipped with no scenario loaded still seeds the next load), then the scenario. A tape's setting changes, applied in playback or reconstruction, refresh it through `RoomHost.ApplyRecordedAction`, and a rewind ends with `CaptureFrom(newScenario)`.
 - **A tape's t≤0 settings replace the room's when the scenario is built.** A recording load, a rewind or seek from t=0, and the export and migration snapshot generation pass the tape to `PopulateRoom`, whose `StartOnTapeSettings` resets the scenario to the defaults, applies the tape's t≤0 `RecordedSettingChange`s and captures the room copy, before any preset dispatches. A restart and a checkpoint restore pass no tape and start on the room's settings.

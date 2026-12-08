@@ -753,6 +753,21 @@ public class MainViewModelSessionSettingsTests
         Assert.True(vm.SessionCommitter.IsPending(SessionSettingKey.DepartureDistance));
     }
 
+    [AvaloniaFact]
+    public void ApplySessionSettings_DepartureDistanceFromServer_IsNotEchoedBack()
+    {
+        (MainViewModel vm, ManualTimeProvider clock, List<SessionSettingKey> commits) = NewDebouncedVm();
+        Assert.NotEqual(30m, vm.SessionDepartureAutoDeleteDistanceNm);
+
+        vm.ApplySessionSettings(SessionSettingsWithDepartureDistance(30));
+        AdvanceClock(clock, TimeSpan.FromSeconds(5));
+        vm.FlushPendingSessionSettings();
+
+        Assert.Equal(30m, vm.SessionDepartureAutoDeleteDistanceNm);
+        Assert.Empty(commits);
+        Assert.False(vm.SessionCommitter.IsPending(SessionSettingKey.DepartureDistance));
+    }
+
     /// <summary>Moves the clock, then lets the UI thread run what the fired timers posted.</summary>
     private static void AdvanceClock(ManualTimeProvider clock, TimeSpan delta)
     {
