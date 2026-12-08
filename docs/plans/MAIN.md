@@ -1251,7 +1251,7 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3633 Make the vStrips and vTDLS web apps usable on a touch tablet (long-press menus, touch drag threshold) · release vNext
+- [/] YAAT-3633 Make the vStrips and vTDLS web apps usable on a touch tablet (long-press menus, touch drag threshold) · release vNext
 
 ## Taxi append
 
@@ -1550,7 +1550,7 @@
 ### No milestone
 - [ ] YAAT-2218 Find a ground live-traffic aircraft's field from its position, not its filed plan
 - [ ] YAAT-3010 Pattern traffic gets both a departure strip and an arrival strip
-- [ ] YAAT-3615 Treat Unknown SWIM flight rules as a distinct shadow state (datablock, ASSUME, ERAM intruder alerts) · release vNext
+- [/] YAAT-3615 Treat Unknown SWIM flight rules as a distinct shadow state (datablock, ASSUME, ERAM intruder alerts) · release vNext
   - [ ] YAAT-3632 Merge feat/live-traffic-unknown-rules to main (#1437)
 - [ ] YAAT-3618 Give the takeoff-clearance live-traffic check the coasting-shadow treatment
 - [ ] YAAT-3624 Stop logging the SWIM queue name on connect
@@ -1731,12 +1731,10 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (2/33 done)
+### 2 Refinements and rulings (4/33 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
-- [/] YAAT-114 Client-driver MCP follow-ups: CRC live check, SendInput click, scroll, dialogs · release vNext
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
-  - [ ] YAAT-3627 Client-driver keeper and restart adoption: close launched apps at session end, adopt them across a restart
-  - [ ] YAAT-3628 Client-driver CRC survives a driver restart: owner token names the session owner; re-attach on adoption
+  - [/] YAAT-3628 Client-driver CRC survives a driver restart: owner token names the session owner; re-attach on adoption
   - [ ] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
@@ -1771,6 +1769,15 @@
 - [ ] YAAT-1636 Trim client-driver recordings to the frames drawn during tool calls
 - [ ] YAAT-997 Move BatchToolsTests' remaining wall-clock races onto HeldClock
 - [ ] YAAT-998 Move the WaitForAndFilePick and ZOrder wall-clock bounds onto HeldClock
+
+### No milestone
+- [ ] YAAT-3634 Scroll the Radar and Ground views through an automation pipe verb
+- [ ] YAAT-3635 Client-driver processes outlive their session with no parent
+- [ ] YAAT-3636 Attach errors an async void UI handler throws after a tool answered
+- [ ] YAAT-3637 Refuse a real-mode click_point whose point is over another app's window
+- [ ] YAAT-3638 Capture CRC screenshots with Windows.Graphics.Capture, not a screen copy
+- [ ] YAAT-3639 Keep an app stop_process could not kill in the session record
+- [ ] YAAT-3641 Prune old client-driver keeper logs
 
 ## Test fixtures and harness
 
@@ -1994,6 +2001,8 @@
 - [ ] YAAT-263 Solo toggle: a failed SetSoloTrainingMode send is silent
 - [ ] YAAT-2199 Scroll the vTDLS keyboard-highlighted row into view
 - [ ] YAAT-3617 Move the five nested test capturing loggers onto the shared CapturingLogger
+- [ ] YAAT-3640 Group FlightPlanEditorAmendmentBuilder.Build's box texts into one record
+- [ ] YAAT-3642 Adding a blank strip from a touch menu pops the iPad soft keyboard
 
 ## Design files
 
