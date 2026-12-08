@@ -58,6 +58,20 @@ public readonly record struct AssumeUndo
 
     /// <summary>The RPO-mode form of the same transmissions.</summary>
     public required int PendingPilotSpeechCount { get; init; }
+
+    /// <summary>
+    /// The plan's rules before the seed. When they were Unknown the seed rewrote them to VFR and re-kinded the filed
+    /// altitude, so the rollback puts them, the altitude and the altitude's ERAM and fix-passage state back.
+    /// </summary>
+    public required string FlightRules { get; init; }
+
+    public required PlannedAltitude FiledAltitude { get; init; }
+
+    public required int? EramAssignedAltitudeFeet { get; init; }
+
+    public required bool AltitudeFixApproached { get; init; }
+
+    public required bool AltitudeFixPassed { get; init; }
 }
 
 /// <summary>
@@ -121,6 +135,15 @@ public static class LiveTrafficAssumer
     /// <summary>A rollout still faster than this gets <see cref="RunwayExitPhase"/> rather than a bare ground state.</summary>
     public const double RolloutExitMinSpeedKts = 30;
 
+    /// <summary>The amber note an ASSUME of a shadow with Unknown flight rules adds when it seeds the aircraft VFR.</summary>
+    public const string UnknownRulesSeededVfrNote = "Flight rules were unknown from the feed; seeded VFR";
+
+    /// <summary>The note when the shadow with Unknown rules is at or above <see cref="ClassAFloorFt"/> and is seeded IFR instead.</summary>
+    public const string UnknownRulesSeededIfrNote = "Flight rules were unknown from the feed; seeded IFR (Class A)";
+
+    /// <summary>14 CFR §71.33 / §91.135: Class A starts at 18 000 ft MSL, where every flight is IFR.</summary>
+    public const double ClassAFloorFt = 18_000;
+
     /// <summary>
     /// Takes the shadow. <paramref name="undo"/> comes back with everything the seed is about to replace, for the
     /// caller that has to hand the aircraft back (<c>CommandDispatcher</c>'s shadow gate, when the command the
@@ -158,6 +181,11 @@ public static class LiveTrafficAssumer
             PendingObservations = [.. aircraft.PendingObservations],
             PendingPilotTransmissionCount = aircraft.PendingPilotTransmissions.Count,
             PendingPilotSpeechCount = aircraft.PendingPilotSpeech.Count,
+            FlightRules = aircraft.FlightPlan.FlightRules,
+            FiledAltitude = aircraft.FlightPlan.Altitude,
+            EramAssignedAltitudeFeet = aircraft.FlightPlan.EramAssignedAltitudeFeet,
+            AltitudeFixApproached = aircraft.FlightPlan.AltitudeFixApproached,
+            AltitudeFixPassed = aircraft.FlightPlan.AltitudeFixPassed,
         };
 
         LiveTrafficKinematics.Advance(aircraft, 0, ctx.Weather, ctx.ScenarioElapsedSeconds, ctx.SessionStartUtc.Date);
@@ -179,7 +207,21 @@ public static class LiveTrafficAssumer
             notes.Add("assumed from a coasting track — position is dead-reckoned; verbal coordination required (§5-4-5)");
         }
 
+        // An Unknown shadow in Class A is IFR, and becomes so before the seed so that it never takes the VFR branch; below
+        // Class A it is seeded VFR after the seed, which reads its Unknown rules as VFR (IsVfr).
+        bool unknownRules = aircraft.FlightPlan.IsUnknownRules;
+        bool inClassA = unknownRules && (aircraft.Altitude >= ClassAFloorFt);
+        if (inClassA)
+        {
+            SeedUnknownRulesAs(aircraft.FlightPlan, "IFR", UnknownRulesSeededIfrNote, notes);
+        }
+
         string summary = SeedState(aircraft, lt, ctx, notes);
+        if (unknownRules && !inClassA)
+        {
+            SeedUnknownRulesAs(aircraft.FlightPlan, "VFR", UnknownRulesSeededVfrNote, notes);
+        }
+
         foreach (string note in notes)
         {
             aircraft.PendingWarnings.Add(note);
@@ -195,8 +237,9 @@ public static class LiveTrafficAssumer
     /// <summary>
     /// Hands an assumed aircraft back to the feed in place: it is a shadow again, driven by the same satellite object,
     /// with the field it had, the seeded phases, targets, procedure, approach state, observations and queued pilot
-    /// transmissions put back and the seed's warnings dropped. The queue and the deferred dispatches are not restored because
-    /// <see cref="Assume"/> cleared nothing — a shadow refuses every command, so both are empty when it is taken.
+    /// transmissions put back and the seed's warnings dropped. A shadow whose rules were Unknown gets them back, with its
+    /// filed altitude, the altitude's fix-passage flags and its ERAM assigned altitude. The queue and the deferred
+    /// dispatches are not restored because <see cref="Assume"/> cleared nothing — a shadow refuses every command, so both are empty when it is taken.
     /// <para>
     /// Only what <see cref="Assume"/> seeds is restored. A <c>;</c>-sequenced compound whose earlier block succeeded
     /// and committed something outside that set (<c>SQ 1234; TAXI A</c> leaves the new beacon code) leaves that
@@ -219,10 +262,42 @@ public static class LiveTrafficAssumer
         TruncateTo(aircraft.PendingPilotSpeech, undo.PendingPilotSpeechCount);
         aircraft.PendingObservations.Clear();
         aircraft.PendingObservations.AddRange(undo.PendingObservations);
+        RestoreUnknownRules(aircraft.FlightPlan, undo);
 
         if (Log.IsEnabled(LogLevel.Information))
         {
             Log.LogInformation("{Callsign}: assume rolled back — the aircraft is live traffic again", aircraft.Callsign);
+        }
+    }
+
+    /// <summary>
+    /// A shadow whose feed never said VFR or IFR is taken as VFR, or as IFR in Class A: its plan's rules become
+    /// <paramref name="rules"/>, a plain single filed altitude takes their kind
+    /// (<see cref="AircraftFlightPlan.ApplyFlightRulesRekindingAltitude"/>, the rule the live apply path uses) and the
+    /// controller is told why. Every other altitude form, the ERAM assigned altitude and the rest of the plan stay.
+    /// </summary>
+    private static void SeedUnknownRulesAs(AircraftFlightPlan plan, string rules, string note, List<string> notes)
+    {
+        plan.ApplyFlightRulesRekindingAltitude(rules);
+        notes.Add(note);
+    }
+
+    /// <summary>Undoes <see cref="SeedUnknownRulesAs"/>; a no-op when the shadow was VFR or IFR at the assume.</summary>
+    private static void RestoreUnknownRules(AircraftFlightPlan plan, AssumeUndo undo)
+    {
+        if (!undo.FlightRules.Equals(AircraftFlightPlan.UnknownRules, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        plan.FlightRules = undo.FlightRules;
+        // The setter clears the ERAM assigned altitude and the fix-passage flags, so they go back after it.
+        plan.Altitude = undo.FiledAltitude;
+        plan.AltitudeFixApproached = undo.AltitudeFixApproached;
+        plan.AltitudeFixPassed = undo.AltitudeFixPassed;
+        if (undo.EramAssignedAltitudeFeet is int eram)
+        {
+            plan.AssignEramAltitude(eram);
         }
     }
 
@@ -998,7 +1073,12 @@ public static class LiveTrafficAssumer
         !string.IsNullOrWhiteSpace(text)
         && text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(t => t.Equals("HOLD", StringComparison.OrdinalIgnoreCase));
 
-    private static bool IsVfr(AircraftState ac) => ac.FlightPlan.IsVfr || (!ac.FlightPlan.HasFlightPlan && ac.Transponder.Code == 1200);
+    /// <summary>
+    /// VFR for the seed: the plan says VFR, the rules are Unknown (the owner's ruling: an Unknown shadow is assumed VFR,
+    /// which also covers a plan-less shadow on a discrete code), or there is no plan and the code is 1200.
+    /// </summary>
+    private static bool IsVfr(AircraftState ac) =>
+        (ac.FlightPlan.IsVfr) || (ac.FlightPlan.IsUnknownRules) || (!ac.FlightPlan.HasFlightPlan && (ac.Transponder.Code == 1200));
 
     private static void NoteEmergencySquawk(AircraftState ac, List<string> notes)
     {

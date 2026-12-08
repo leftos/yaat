@@ -85,12 +85,7 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        ac.FlightPlan.FlightRules = rules;
-        PlannedAltitude filed = ac.FlightPlan.Altitude;
-        if ((filed.CruiseFeet is int feet) && (filed.BlockFloorFeet is null) && !filed.IsVfrOnTop)
-        {
-            ac.FlightPlan.Altitude = rules.Equals("VFR", StringComparison.OrdinalIgnoreCase) ? PlannedAltitude.Vfr(feet) : PlannedAltitude.Ifr(feet);
-        }
+        ac.FlightPlan.ApplyFlightRulesRekindingAltitude(rules);
     }
 
     /// <summary>
@@ -181,7 +176,10 @@ public sealed partial class SimulationEngine
         }
     }
 
-    /// <summary>Departure window for the latch: within a mile of the latched runway's departure end (the §3-9-6 landmarks all lie inside it).</summary>
+    /// <summary>
+    /// Departure window for the latch: within a mile of the latched runway's departure end (the §3-9-6 landmarks all lie
+    /// inside it).
+    /// </summary>
     private const double DepartureLatchWindowNm = 1.0;
 
     private static bool StillInDepartureWindow(AircraftState ac, AircraftLiveTraffic lt)

@@ -86,6 +86,18 @@ public class LiveTrafficFlightRulesTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void VfrSample_OnAnUnknownShadow_KeepsTheEramAssignedAltitude()
+    {
+        SimulationEngine engine = BareEngine();
+        SpawnAtOne(engine, AircraftFlightPlan.UnknownRules, PlannedAltitude.Ifr(4_500)).FlightPlan.AssignEramAltitude(9_000);
+
+        AircraftState shadow = ApplyAt(engine, 2, "VFR");
+
+        Assert.Equal(PlannedAltitude.Vfr(4_500), shadow.FlightPlan.Altitude);
+        Assert.Equal(9_000, shadow.FlightPlan.EramAssignedAltitudeFeet);
+    }
+
+    [Fact]
     public void UnknownSample_OnAVfrShadow_MakesItUnknown_WithAPlainFiledAltitude()
     {
         SimulationEngine engine = BareEngine();

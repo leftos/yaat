@@ -148,6 +148,33 @@ public class AircraftFlightPlan
     public bool IsUnknownRules => FlightRules.Equals(UnknownRules, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Sets <see cref="FlightRules"/> to <paramref name="rules"/> and re-kinds a single filed altitude with them: the VFR kind
+    /// for VFR, the plain kind for IFR and Unknown (only the VFR kind draws a VFR marker). Only a plain single altitude or
+    /// a VFR one with an altitude changes kind; a block, VFR-on-top, above, fix-qualified or absent altitude keeps its form.
+    /// The ERAM assigned altitude survives the write. The one rule shared by the live-traffic apply paths and the ASSUME of
+    /// an Unknown shadow.
+    /// </summary>
+    public void ApplyFlightRulesRekindingAltitude(string rules)
+    {
+        FlightRules = rules;
+        if (Altitude is not { CruiseFeet: int feet, BlockFloorFeet: null, IsVfrOnTop: false, IsAbove: false, AltitudeFix: null })
+        {
+            return;
+        }
+
+        PlannedAltitude rekinded = rules.Equals("VFR", StringComparison.OrdinalIgnoreCase) ? PlannedAltitude.Vfr(feet) : PlannedAltitude.Ifr(feet);
+        if (rekinded == Altitude)
+        {
+            return;
+        }
+
+        // The setter clears the ERAM assigned altitude, which a change of rules has no business dropping.
+        int? eramAssigned = EramAssignedAltitudeFeet;
+        Altitude = rekinded;
+        EramAssignedAltitudeFeet = eramAssigned;
+    }
+
+    /// <summary>
     /// Filed altitude — the notation axis of the plan (single / block / VFR / OTP / above), in feet.
     /// Distinct from <see cref="FlightRules"/> (the IFR/VFR rules axis) and from
     /// <see cref="ControlTargets.AssignedAltitude"/> (the current ATC clearance). Defaults to
