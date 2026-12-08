@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YAAT-3614 · Live-traffic observation age: where to show it</title>
+<style>
+:root{--bg:#1C1D20;--surface:#252629;--raised:#2D2F33;--border:#3A3C41;--divider:#34363B;--text:#ECEDEF;--subtle:#9DA3AD;--accent:#8EB8FF;--alt:rgba(255,255,255,0.10);--mark:#ff5fd2}
+*{box-sizing:border-box}
+body{margin:0;background:#141518;color:var(--text);font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:13px}
+header.page{padding:20px 28px 8px}
+h1{font-size:20px;margin:0 0 6px}
+.lede{color:var(--subtle);max-width:1250px;line-height:1.5;margin:0}
+.legend{display:inline-flex;gap:8px;align-items:center;margin-top:10px;color:var(--subtle)}
+.legend i{display:inline-block;width:26px;height:12px;border:1.2px dashed var(--mark)}
+.lane{margin:18px 28px;border:1px solid var(--border);border-radius:10px;background:var(--bg);padding:14px 16px 12px}
+.lane h2{font-size:15px;margin:0 0 10px}
+.lane h2 .n{display:inline-block;background:var(--accent);color:#10131a;border-radius:4px;padding:0 7px;margin-right:8px}
+.row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.panel{display:block;border:1px solid var(--border);border-radius:4px}
+.caption{margin-top:10px;color:var(--subtle);line-height:1.45}
+.caption b{color:var(--text);font-weight:600}
+.ldb{font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;font-weight:700;fill:rgb(50,205,50)}
+.gdb{font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;font-weight:700;fill:#00E600}
+.gtxt{font-family:"JetBrains Mono",Consolas,monospace;font-size:11px;fill:#A0A0AA}
+.paneltag{font-family:Inter,"Segoe UI",sans-serif;font-size:10.5px;fill:#8a8f98}
+.menus{display:flex;gap:14px;flex-wrap:wrap}
+.menu{width:262px;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.55);padding-bottom:4px}
+.mh{background:var(--raised);padding:1px 12px}
+.mh.top{padding:8px 12px 2px}
+.mtitle{font-weight:700;font-size:14px;color:var(--text)}
+.mh.det{font-size:11px;color:var(--subtle);padding:1px 12px}
+.mh.det:last-of-type{}
+.mh.end{padding-bottom:6px;border-bottom:1px solid var(--divider);margin-bottom:4px}
+.mh.det.end{padding-top:4px}
+.newmark{outline:1.2px dashed var(--mark);outline-offset:1px}
+.msec{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.04em;padding:4px 12px 2px}
+.mi{font-size:12px;padding:4px 12px;display:flex;justify-content:space-between}
+.chev{color:var(--subtle)}
+.mcap{font-size:10.5px;color:#7d838b;padding:6px 12px 2px;border-top:1px solid var(--divider);margin-top:4px;font-style:italic}
+.gridwrap{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:4px;min-width:820px}
+.search{border:1px solid var(--border);border-radius:4px;padding:4px 6px;color:#6f747c;font-size:12px;margin-bottom:4px}
+table.grid{border-collapse:collapse;font-size:12px}
+table.grid th{font-weight:400;text-align:left;padding:6px 14px 6px 6px;border-right:1px solid var(--divider);color:var(--text);white-space:nowrap}
+table.grid td{padding:4px 14px 4px 6px;white-space:nowrap;border-top:1px solid var(--divider)}
+table.grid tr.alt td{background:var(--alt)}
+th.agecol,td.agecol{border-left:1.2px dashed var(--mark);border-right:1.2px dashed var(--mark)}
+td.num{text-align:right}
+.unchanged{font-size:11.5px;color:var(--subtle);margin:6px 0 0}
+.notes{margin:18px 28px 28px;border:1px solid #5b4a1f;background:#221d12;border-radius:10px;padding:14px 18px}
+.notes h2{font-size:15px;margin:0 0 8px;color:#FFC062}
+.notes h3{font-size:13px;margin:14px 0 6px}
+.notes p{margin:4px 0;color:#d8d2c4;line-height:1.5}
+.notes table{border-collapse:collapse;margin-top:6px;font-size:12px}
+.notes td,.notes th{border:1px solid #4a3f25;padding:4px 10px;text-align:left}
+.notes th{color:#FFC062;font-weight:600}
+</style></head><body>
+<header class="page">
+<h1>YAAT-3614 · Show each live-traffic track's age to the instructor</h1>
+<p class="lede">Today a shadow shows only <b>LIVE</b> / <b>LIVE CST</b> (Aircraft List Info column, from AircraftStatusDescriber) and draws at half alpha while coasting (ScopeRenderer, GroundRenderer). Each lane below shows the same three shadows: <b>UAL1532</b>, a fresh STARS track 3 s old; <b>SWA1905</b>, an ASDE-X surface track 28 s old, not yet coasting (ASDE-X coasts at 30 s of silence); <b>ASA612</b>, an ERAM track coasting for 70 s. The numbers are delivery silence; side choice (i) below changes them. Pick one lane, then the two side choices.</p>
+<div class="legend"><i></i> pink dashed outline = what the option adds (mock marking only, not drawn in YAAT)</div>
+</header>
+<section class="lane"><h2><span class="n">1</span>Datablock: age appended to the live-traffic datablock line, from 10 s</h2><div class="row"><svg class="panel" viewBox="0 0 500 320" width="500" height="320"><rect width="500" height="320" fill="#000"/><circle cx="250" cy="170" r="60" fill="none" stroke="#5a5a5a" stroke-width="1"/><circle cx="250" cy="170" r="120" fill="none" stroke="#5a5a5a" stroke-width="1"/><circle cx="250" cy="170" r="180" fill="none" stroke="#5a5a5a" stroke-width="1"/><circle cx="250" cy="170" r="240" fill="none" stroke="#5a5a5a" stroke-width="1"/><path d="M30 60 L90 90 L120 150 L100 210 L140 270" fill="none" stroke="#6b6b6b" stroke-width="1"/><path d="M330 40 L380 70 L420 60" fill="none" stroke="#6b6b6b" stroke-width="1"/><path d="M160 200 L260 230 L340 215" fill="none" stroke="#6b6b6b" stroke-width="1" stroke-dasharray="4 4"/><g opacity="1"><circle cx="150" cy="120" r="4.5" fill="none" stroke="#3c9cff" stroke-width="1.5" stroke-dasharray="2.5 2.5"/><line x1="153" y1="117" x2="176" y2="92" stroke="rgb(50,205,50)" stroke-width="1.5"/><text x="178" y="96" class="ldb" textLength="56" lengthAdjust="spacingAndGlyphs">3427 079</text></g><g opacity="0.5"><circle cx="330" cy="215" r="4.5" fill="none" stroke="#3c9cff" stroke-width="1.5" stroke-dasharray="2.5 2.5"/><line x1="333" y1="212" x2="356" y2="187" stroke="rgb(50,205,50)" stroke-width="1.5"/><text x="358" y="191" class="ldb" textLength="112" lengthAdjust="spacingAndGlyphs">5214 240 CST 70s</text></g><rect x="419" y="179" width="53" height="16" fill="none" stroke="#ff5fd2" stroke-width="1.2" stroke-dasharray="3 2"/><text x="10" y="18" class="paneltag">Radar (STARS) · UAL1532 STARS 3 s · ASA612 ERAM coasting 70 s</text></svg><svg class="panel" viewBox="0 0 500 320" width="500" height="320"><rect width="500" height="320" fill="#0E0E1A"/>
+<path d="M40 260 L460 120" stroke="#646464" stroke-width="24"/><path d="M40 260 L460 120" stroke="#3C3C3C" stroke-width="22"/>
+<text x="70" y="232" class="gtxt" transform="rotate(-18 70 232)">28L/10R</text>
+<path d="M120 300 L180 200 L260 150 L330 110" stroke="#787882" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M260 150 L250 60" stroke="#787882" stroke-width="7" fill="none" stroke-linecap="round"/>
+<text x="264" y="80" class="gtxt">W</text><text x="200" y="196" class="gtxt">B</text>
+<path d="M170 222 L190 212" stroke="#DCC83C" stroke-width="2"/>
+<g transform="translate(240,163) rotate(-35)"><path d="M0 -12 L2 -4 L11 1 L11 3 L2 1 L1.5 8 L5 11 L5 12 L0 11 L-5 12 L-5 11 L-1.5 8 L-2 1 L-11 3 L-11 1 L-2 -4 Z" fill="none" stroke="#FFFFFF" stroke-width="1.2"/></g>
+<line x1="246" y1="156" x2="300" y2="120" stroke="#00E600" stroke-width="1"/>
+<rect x="300" y="92" width="98" height="36" fill="rgba(0,0,0,0.63)"/>
+<text x="304" y="106" class="gdb" textLength="82.5" lengthAdjust="spacingAndGlyphs">SWA1905 28s</text><text x="304" y="122" class="gdb" textLength="90" lengthAdjust="spacingAndGlyphs">F/B738/L SAN</text><rect x="362" y="94" width="26.5" height="16" fill="none" stroke="#ff5fd2" stroke-width="1.2" stroke-dasharray="3 2"/>
+<text x="10" y="18" class="paneltag">Ground View · SWA1905 ASDE-X 28 s, not coasting</text></svg></div><div class="caption"><b>Shows</b> the age on the target itself: nothing under 10 s, <code>28s</code> on a live track, <code>CST 70s</code> on a coasting one (the coasting block stays at half alpha). <b>When:</b> always, at a glance, on Radar and Ground View. <b>Worst case:</b> healthy SCDS tracks go quiet for p50 8 / p90 22 / p99 45 s, so the field pops on and off on healthy traffic and the block's width changes every second, nudging leader and overlap layout; on observation age every ERAM track would show it permanently.</div></section>
+<section class="lane"><h2><span class="n">2</span>Aircraft menu header: a "Last update" row; datablock unchanged</h2><div class="menus">
+
+  <div class="menu">
+    <div class="mh top"><span class="mtitle">UAL1532 · B739</span></div>
+    <div class="mh det">7,900 ft · 250 kt</div>
+    <div class="mh det end"><span class="newmark">Last update 3 s ago (STARS)</span></div>
+    <div class="mbody">
+      <div class="msec">COMMANDS</div>
+      <div class="mi">Command…</div><div class="mi">Note…</div>
+      <div class="mi">All Commands<span class="chev">›</span></div>
+      <div class="mi">Favorite Commands<span class="chev">›</span></div>
+    </div>
+    <div class="mcap">STARS track, 3 s</div>
+  </div>
+
+  <div class="menu">
+    <div class="mh top"><span class="mtitle">SWA1905 · B738</span></div>
+    <div class="mh det">Taxi · 14 kt</div>
+    <div class="mh det end"><span class="newmark">Last update 28 s ago (ASDE-X)</span></div>
+    <div class="mbody">
+      <div class="msec">COMMANDS</div>
+      <div class="mi">Command…</div><div class="mi">Note…</div>
+      <div class="mi">All Commands<span class="chev">›</span></div>
+      <div class="mi">Favorite Commands<span class="chev">›</span></div>
+    </div>
+    <div class="mcap">ASDE-X surface track, 28 s</div>
+  </div>
+
+  <div class="menu">
+    <div class="mh top"><span class="mtitle">ASA612 · A321</span></div>
+    <div class="mh det">24,000 ft · 290 kt</div>
+    <div class="mh det end"><span class="newmark">Last update 70 s ago (ERAM) · coasting</span></div>
+    <div class="mbody">
+      <div class="msec">COMMANDS</div>
+      <div class="mi">Command…</div><div class="mi">Note…</div>
+      <div class="mi">All Commands<span class="chev">›</span></div>
+      <div class="mi">Favorite Commands<span class="chev">›</span></div>
+    </div>
+    <div class="mcap">ERAM track, coasting 70 s</div>
+  </div>
+</div><p class="unchanged">The right-click menu's header block (title, state line) gains one detail row in the subtle colour. Radar and Ground datablocks stay as today.</p><div class="caption"><b>Shows</b> <code>Last update 28 s ago (ASDE-X)</code>, the source named, <code>· coasting</code> appended while CST. <b>When:</b> only while the instructor has that aircraft's menu open, one aircraft at a time. <b>Worst case:</b> nobody opens a menu to ask "is this one fresh?", so a stale shadow goes unnoticed until it turns CST, which is what the dimming already says.</div></section>
+<section class="lane"><h2><span class="n">3</span>Aircraft List: an "Age" column (seconds, blank for simulated aircraft)</h2><div class="gridwrap"><div class="search">Search aircraft (callsign, type, squawk, dep, dest...)</div>
+    <table class="grid"><thead><tr><th class="">Callsign</th><th class="">Info</th><th class="agecol">Age</th><th class="">RPO</th><th class="">Status</th><th class="">Owner</th><th class="">Phase</th><th class="">Type</th><th class="">Rules</th><th class="">Dep</th><th class="">Dest</th></tr></thead><tbody><tr class=""><td class="">UAL1532</td><td class="">LIVE</td><td class="agecol num">3</td><td class=""></td><td class="">Active</td><td class=""></td><td class=""></td><td class="">B739</td><td class="">IFR</td><td class="">KORD</td><td class="">KSFO</td></tr><tr class="alt"><td class="">SWA1905</td><td class="">LIVE</td><td class="agecol num">28</td><td class=""></td><td class="">Active</td><td class=""></td><td class=""></td><td class="">B738</td><td class="">IFR</td><td class="">KOAK</td><td class="">KSAN</td></tr><tr class=""><td class="">ASA612</td><td class="">LIVE CST</td><td class="agecol num">70</td><td class=""></td><td class="">Active</td><td class=""></td><td class=""></td><td class="">A321</td><td class="">IFR</td><td class="">KSEA</td><td class="">KLAS</td></tr><tr class="alt"><td class="">SKW3422</td><td class="">Climbing 7,000 · hdg 270</td><td class="agecol num"></td><td class="">AB</td><td class="">Active</td><td class="">3Y</td><td class="">Departure</td><td class="">E75L</td><td class="">IFR</td><td class="">KOAK</td><td class="">KBOI</td></tr><tr class=""><td class="">FDX440</td><td class="">At parking FDX1</td><td class="agecol num"></td><td class="">AB</td><td class="">Active</td><td class=""></td><td class="">At Parking</td><td class="">MD11</td><td class="">IFR</td><td class="">KOAK</td><td class="">KSMF</td></tr></tbody></table></div><div class="caption"><b>Shows</b> every shadow's age side by side, sortable, next to <b>LIVE / LIVE CST</b>; simulated aircraft leave it blank. <b>When:</b> while the Aircraft List is in view: it is a tab beside Radar and Ground View, so on one screen it is either the list or the scope unless popped out. <b>Worst case:</b> a column of numbers ticking every second; with the list on another tab the instructor never sees it while watching traffic.</div></section>
+<section class="lane"><h2><span class="n">4</span>Combination: Aircraft List column + menu header row; datablock unchanged</h2><div class="row"><div class="gridwrap"><div class="search">Search aircraft (callsign, type, squawk, dep, dest...)</div>
+    <table class="grid"><thead><tr><th class="">Callsign</th><th class="">Info</th><th class="agecol">Age</th><th class="">RPO</th><th class="">Status</th><th class="">Owner</th><th class="">Phase</th><th class="">Type</th><th class="">Rules</th><th class="">Dep</th><th class="">Dest</th></tr></thead><tbody><tr class=""><td class="">UAL1532</td><td class="">LIVE</td><td class="agecol num">3</td><td class=""></td><td class="">Active</td><td class=""></td><td class=""></td><td class="">B739</td><td class="">IFR</td><td class="">KORD</td><td class="">KSFO</td></tr><tr class="alt"><td class="">SWA1905</td><td class="">LIVE</td><td class="agecol num">28</td><td class=""></td><td class="">Active</td><td class=""></td><td class=""></td><td class="">B738</td><td class="">IFR</td><td class="">KOAK</td><td class="">KSAN</td></tr><tr class=""><td class="">ASA612</td><td class="">LIVE CST</td><td class="agecol num">70</td><td class=""></td><td class="">Active</td><td class=""></td><td class=""></td><td class="">A321</td><td class="">IFR</td><td class="">KSEA</td><td class="">KLAS</td></tr><tr class="alt"><td class="">SKW3422</td><td class="">Climbing 7,000 · hdg 270</td><td class="agecol num"></td><td class="">AB</td><td class="">Active</td><td class="">3Y</td><td class="">Departure</td><td class="">E75L</td><td class="">IFR</td><td class="">KOAK</td><td class="">KBOI</td></tr><tr class=""><td class="">FDX440</td><td class="">At parking FDX1</td><td class="agecol num"></td><td class="">AB</td><td class="">Active</td><td class=""></td><td class="">At Parking</td><td class="">MD11</td><td class="">IFR</td><td class="">KOAK</td><td class="">KSMF</td></tr></tbody></table></div><div class="menus">
+  <div class="menu">
+    <div class="mh top"><span class="mtitle">SWA1905 · B738</span></div>
+    <div class="mh det">Taxi · 14 kt</div>
+    <div class="mh det end"><span class="newmark">Last update 28 s ago (ASDE-X)</span></div>
+    <div class="mbody">
+      <div class="msec">COMMANDS</div>
+      <div class="mi">Command…</div><div class="mi">Note…</div>
+      <div class="mi">All Commands<span class="chev">›</span></div>
+      <div class="mi">Favorite Commands<span class="chev">›</span></div>
+    </div>
+    <div class="mcap">ASDE-X surface track, 28 s</div>
+  </div></div></div><div class="caption"><b>Shows</b> the list column for the overview and the menu row for the aircraft being worked. <b>When:</b> list tab in view, or a menu open. <b>Worst case:</b> two surfaces to build, test and keep worded alike, and still nothing on the scope, where the instructor's eyes are.</div></section>
+<section class="notes">
+<h2>Two side choices the owner also picks</h2>
+<h3>(i) Which age</h3>
+<p><b>Delivery silence</b>: time since the last <i>new</i> sample reached YAAT (<code>DeliverySilenceSeconds</code>), the clock coast and removal already run on, so the number agrees with LIVE CST. <b>Observation age</b>: age of the sample's own timestamp (<code>SecondsSinceSample</code>), which adds the feed's latency, ≈ 10 s terminal (STARS) and ≈ 50 s en-route (ERAM) per docs/live-traffic.md.</p>
+<table><tr><th>Track</th><th>Delivery silence</th><th>Observation age</th></tr>
+<tr><td>UAL1532 · STARS, fresh</td><td>3 s</td><td>≈ 13 s (3 + ≈ 10), over lane 1's 10 s threshold</td></tr>
+<tr><td>SWA1905 · ASDE-X</td><td>28 s</td><td>28 s + ASDE-X latency (not measured)</td></tr>
+<tr><td>ASA612 · ERAM, coasting</td><td>70 s</td><td>≈ 120 s (70 + ≈ 50); every ERAM track reads ≥ ≈ 50 s</td></tr></table>
+<h3>(ii) Quantisation (the value is broadcast to every client)</h3>
+<p><b>Whole seconds</b> change every shadow's aircraft DTO every second, so each shadow is re-sent every tick. <b>5 s steps</b> (floored) change it once per 5 s and read a little coarse.</p>
+<table><tr><th>Track</th><th>Whole seconds</th><th>5 s steps</th></tr>
+<tr><td>UAL1532</td><td>3</td><td>0 (blank under lane 1)</td></tr>
+<tr><td>SWA1905</td><td>28</td><td>25</td></tr>
+<tr><td>ASA612</td><td>70</td><td>70</td></tr></table>
+</section>
+</body></html>
