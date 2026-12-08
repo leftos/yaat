@@ -45,7 +45,7 @@ internal static class TextEntryPopup
         async Task Submit(string value)
         {
             popup.Close();
-            await onSubmit(value);
+            await MenuPopups.RunSubmitAsync(onSubmit, value, title);
         }
 
         textBox.KeyDown += async (_, e) =>
@@ -92,7 +92,7 @@ internal static class TextEntryPopup
             btn.Click += async (_, _) =>
             {
                 popup.Close();
-                await act();
+                await MenuPopups.RunSubmitAsync(_ => act(), "", title);
             };
             actionWrap.Children.Add(btn);
         }

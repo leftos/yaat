@@ -54,7 +54,7 @@ internal static class MenuPopups
                 submitting = true;
                 try
                 {
-                    await onSubmit(text);
+                    await RunSubmitAsync(onSubmit, text, "input");
                 }
                 finally
                 {
@@ -118,6 +118,19 @@ internal static class MenuPopups
     /// <summary>Opens the Note… flyout for <paramref name="callsign"/> on <paramref name="anchor"/>.</summary>
     public static void ShowNote(Control anchor, string callsign, string currentNote, Func<string, Task> sendCommand) =>
         Open(anchor, NoteFlyout.Build(anchor, callsign, currentNote, sendCommand), "note");
+
+    /// <summary>Runs a popup's submit; a failure is logged, never thrown into the dispatcher.</summary>
+    internal static async Task RunSubmitAsync(Func<string, Task> onSubmit, string text, string popupName)
+    {
+        try
+        {
+            await onSubmit(text);
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "The {Popup} popup's submit failed", popupName);
+        }
+    }
 
     private static Popup NewPopup(Control anchor) =>
         new()
