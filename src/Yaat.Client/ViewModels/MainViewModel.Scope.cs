@@ -32,13 +32,15 @@ public partial class MainViewModel
         + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
         + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
         + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315>";
+        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315> | .scope declutter <0-3>";
 
     private const string ScopeLensUsage = "Usage: .scope lens <on|off> | .scope lens <path|queue|checkin> <on|off> | .scope lens path <callsign>";
 
     private const string ScopeTdmUsage = "Usage: .scope tdm <on|off>";
 
     private const string ScopeRdbUsage = "Usage: .scope rdb <45|90|135|180|225|270|315>";
+
+    private const string ScopeDeclutterUsage = "Usage: .scope declutter <0-3>";
 
     private const string ScopeBarUsage = "Usage: .scope bar <hide|show>";
 
@@ -283,6 +285,7 @@ public partial class MainViewModel
             "PTL" => RunScopePtl,
             "LENS" => RunScopeLens,
             "RDB" => SetScopeRdb,
+            "DECLUTTER" => SetScopeDeclutter,
             _ => null,
         };
         if (handler is null)
@@ -434,6 +437,25 @@ public partial class MainViewModel
 
         scope.RdbOffset = offset;
         return ScopeRdbCommand(offset);
+    }
+
+    /// <summary>
+    /// <c>.scope declutter 0|1|2|3</c>: ERAM's declutter level, echoed as <c>DECLUTTER n</c>; ERAM's Ctrl+Shift+D steps it
+    /// without running the command.
+    /// </summary>
+    private static string SetScopeDeclutter(ScopeViewModel scope, string[] parts)
+    {
+        if (
+            (parts.Length != 3)
+            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int level)
+            || !ScopeViewModel.IsDeclutterLevel(level)
+        )
+        {
+            return ScopeDeclutterUsage;
+        }
+
+        scope.ApplyDeclutterLevel(level);
+        return $"DECLUTTER {level.ToString(CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>The <c>.scope rdb</c> command that sets <paramref name="offset"/>, which it also echoes.</summary>

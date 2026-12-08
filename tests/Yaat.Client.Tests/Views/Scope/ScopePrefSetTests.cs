@@ -105,6 +105,7 @@ public class ScopePrefSetTests
                 "pinRings",
                 "vectorOwnership",
                 "rdbOffset",
+                "declutterLevel",
                 "tdm",
                 "barHidden",
                 "lens",
@@ -331,6 +332,37 @@ public class ScopePrefSetTests
         ScopePrefSet loaded = Assert.IsType<ScopePrefSet>(JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions));
 
         Assert.Equal(180, loaded.RdbOffset);
+    }
+
+    [Fact]
+    public void DeclutterLevel_IsSavedAsDeclutterLevel_AndRoundTrips()
+    {
+        ScopePrefSet set = FullSet() with { DeclutterLevel = 2 };
+
+        string json = JsonSerializer.Serialize(set, ScopePrefSet.JsonOptions);
+
+        Assert.Equal(2, JsonDocument.Parse(json).RootElement.GetProperty("declutterLevel").GetInt32());
+        Assert.Equal(2, RoundTrip(set).DeclutterLevel);
+    }
+
+    [Fact]
+    public void MissingDeclutterLevel_LoadsAs0()
+    {
+        const string json = """
+            {
+              "name": "SR-DAY",
+              "db": { "line4": true, "hoverDwell": false, "atpa": true, "atpaAlertCones": true, "atpaMonitorCones": true,
+                      "eramCaRing": true, "charSize": 14 },
+              "kind": "eram",
+              "vectorOwnership": "own",
+              "lens": { "enabled": false, "path": false, "queue": false, "checkIn": false },
+              "mapTools": { "mva": false, "lock": false, "rangeRing": null, "weather": null, "fixesAndMarkers": null }
+            }
+            """;
+
+        ScopePrefSet loaded = Assert.IsType<ScopePrefSet>(JsonSerializer.Deserialize<ScopePrefSet>(json, ScopePrefSet.JsonOptions));
+
+        Assert.Equal(0, loaded.DeclutterLevel);
     }
 
     [Fact]

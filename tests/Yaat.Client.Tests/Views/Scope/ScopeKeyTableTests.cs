@@ -256,6 +256,7 @@ public class ScopeKeyTableTests
             (Key.PageDown, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.VectorShorter, "VECTOR SHORTER"),
             (Key.B, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Eram, ScopeKeyAction.BriteDefault, "BRITE DEFAULT"),
             (Key.O, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Eram, ScopeKeyAction.RdbOffsetNext, "RDB OFFSET"),
+            (Key.D, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Eram, ScopeKeyAction.DeclutterNext, "DECLUTTER"),
             (Key.Insert, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.InsertToggle, "INSERT"),
         ];
 
@@ -282,6 +283,7 @@ public class ScopeKeyTableTests
     [InlineData(Key.PageDown, KeyModifiers.None)]
     [InlineData(Key.B, KeyModifiers.Control | KeyModifiers.Shift)]
     [InlineData(Key.O, KeyModifiers.Control | KeyModifiers.Shift)]
+    [InlineData(Key.D, KeyModifiers.Control | KeyModifiers.Shift)]
     public void UnownedMixedDialectOf_TheEramActionKeys_IsEram(Key key, KeyModifiers modifiers) =>
         Assert.Equal(ScopeProfileKind.Eram, ScopeKeyTable.UnownedMixedDialectOf(key, modifiers));
 
@@ -312,6 +314,28 @@ public class ScopeKeyTableTests
         Assert.Contains(("Radar ERAM VECTOR SHORTER", "PageDown"), chords);
         Assert.Contains(("Radar ERAM BRITE DEFAULT", "Ctrl+Shift+B"), chords);
         Assert.Contains(("Radar ERAM RDB OFFSET", "Ctrl+Shift+O"), chords);
+        Assert.Contains(("Radar ERAM DECLUTTER", "Ctrl+Shift+D"), chords);
+    }
+
+    [Fact]
+    public void CtrlShiftD_IsEramsDeclutterRow_TheOnlyRowThatFiresOnRelease()
+    {
+        ScopeKeyBinding? row = ScopeKeyTable.FindAction(Key.D, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Eram);
+
+        Assert.NotNull(row);
+        Assert.Equal(ScopeKeyAction.DeclutterNext, row.Action);
+        Assert.Equal("DECLUTTER", row.Label);
+        Assert.True(row.FiresOnRelease);
+        Assert.Null(ScopeKeyTable.FindAction(Key.D, KeyModifiers.Control | KeyModifiers.Shift, ScopeProfileKind.Stars));
+        Assert.Equal([row], ScopeKeyTable.Actions.Where(r => r.FiresOnRelease));
+    }
+
+    [Fact]
+    public void OnMac_CmdShiftD_IsFoundAsTheDeclutterRow()
+    {
+        KeyModifiers read = ScopeKeyTable.NormalizeModifiers(KeyModifiers.Meta | KeyModifiers.Shift, mac: true);
+
+        Assert.Equal(ScopeKeyAction.DeclutterNext, ScopeKeyTable.FindAction(Key.D, read, ScopeProfileKind.Eram)?.Action);
     }
 
     [Fact]
@@ -323,6 +347,7 @@ public class ScopeKeyTableTests
         Assert.Contains(("Radar ERAM VECTOR SHORTER", "PageDown"), chords);
         Assert.DoesNotContain(chords, c => c.Name == "Radar ERAM BRITE DEFAULT");
         Assert.DoesNotContain(chords, c => c.Name == "Radar ERAM RDB OFFSET");
+        Assert.DoesNotContain(chords, c => c.Name == "Radar ERAM DECLUTTER");
     }
 
     [Fact]

@@ -113,6 +113,11 @@ public sealed record ScopePrefSet : IJsonOnDeserialized
     /// </summary>
     public int RdbOffset { get; init; } = ScopeCrrReadout.DegreesOf(ScopeCrrReadout.DefaultOffset);
 
+    /// <summary>
+    /// ERAM's declutter level, 0 to 3 (Ctrl+Shift+D, <c>.scope declutter</c>); a file without it loads as 0, nothing hidden.
+    /// </summary>
+    public int DeclutterLevel { get; init; }
+
     /// <summary>Whether top-down mode shows ground targets.</summary>
     public bool Tdm { get; init; }
 

@@ -697,6 +697,29 @@ public class EramBarTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task YaatTools_ThenDeclutterLevel1_ClosesTools_AndDisarmsTheRingTool_AndLevel0OpensNoMenu()
+    {
+        await using Opened scope = await OpenAsync();
+        scope.Click(EramButtonType.YaatMenu);
+        scope.Click(EramButtonType.YaatToolsMenu);
+        Assert.NotEqual(ScopeRingTool.None, scope.Scope.ArmedRingTool);
+
+        scope.Scope.ApplyDeclutterLevel(1);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(scope.Toolbar.OpenMenu);
+        Assert.Null(scope.Scope.OpenMenu);
+        Assert.Equal(ScopeRingTool.None, scope.Scope.ArmedRingTool);
+
+        scope.Scope.ApplyDeclutterLevel(0);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(scope.Toolbar.OpenMenu);
+        Assert.Null(scope.Toolbar.OpenSubmenu);
+        Assert.Null(scope.Scope.OpenMenu);
+    }
+
+    [AvaloniaFact]
     public async Task YaatProfileMixed_SwapsTheBarToTheClassicToolbar()
     {
         await using Opened scope = await OpenAsync();

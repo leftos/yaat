@@ -104,6 +104,9 @@ public sealed partial class ScopeViewModel
         EntryCaret = EntryText.Length;
         OnPropertyChanged(nameof(TemplateId));
         OnPropertyChanged(nameof(SymbolTemplateId));
+
+        // The declutter level hides the CRR view on the ERAM layout only.
+        SyncViewCollections();
     }
 
     partial void OnDatablockKindChanged(ScopeDatablockKind value) => OnPropertyChanged(nameof(TemplateId));

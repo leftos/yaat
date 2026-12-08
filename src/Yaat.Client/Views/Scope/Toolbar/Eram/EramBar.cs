@@ -541,15 +541,23 @@ public sealed class EramBar : UserControl
             FollowTray(viewModel);
         }
 
-        // A bar hiding to its SHOW tile closes its open menu, and with it any submenu.
-        if ((e.PropertyName == nameof(ScopeViewModel.IsBarHidden)) && (_viewModel is { IsBarHidden: true }))
+        // A bar that stops being shown, hidden to its SHOW tile or by ERAM's declutter level, closes its tray, its open menu and
+        // with it any submenu.
+        if ((_viewModel is { } shown) && StopsShowing(e.PropertyName, shown))
         {
-            Toolbar.OpenMenu = null;
-            FollowEscape();
+            CloseTrays(shown);
         }
 
         Refresh();
     }
+
+    /// <summary>
+    /// Whether the change of <paramref name="propertyName"/> makes the bar stop being shown: the user hid it
+    /// (<see cref="ScopeViewModel.IsBarHidden"/>) or ERAM's declutter level hides it (<see cref="ScopeViewModel.IsBarDecluttered"/>).
+    /// </summary>
+    private static bool StopsShowing(string? propertyName, ScopeViewModel viewModel) =>
+        ((propertyName == nameof(ScopeViewModel.IsBarHidden)) && viewModel.IsBarHidden)
+        || ((propertyName == nameof(ScopeViewModel.IsBarDecluttered)) && viewModel.IsBarDecluttered);
 
     private void OnMapTogglesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

@@ -23,13 +23,19 @@ public sealed partial class ScopeViewModel
     /// <summary>The open views, docked or floating, in dock order: the single home of which views are open.</summary>
     private readonly List<ScopeDockViewModel> _openViews = [];
 
-    /// <summary>The open views that sit in the dock, in dock order; the dock shows one card per item.</summary>
+    /// <summary>
+    /// The open views that sit in the dock, in dock order, but a view the declutter level hides (<see cref="HidesCrrView"/>);
+    /// the dock shows one card per item.
+    /// </summary>
     public ObservableCollection<ScopeDockViewModel> DockViews { get; } = [];
 
-    /// <summary>The open views that float on the scope, in dock order; the scope shows one floating view card per item.</summary>
+    /// <summary>
+    /// The open views that float on the scope, in dock order, but a view the declutter level hides; the scope shows one floating
+    /// view card per item.
+    /// </summary>
     public ObservableCollection<ScopeDockViewModel> FloatingViews { get; } = [];
 
-    /// <summary>Whether any open view sits in the dock; the dock is hidden otherwise.</summary>
+    /// <summary>Whether any open view the declutter level shows sits in the dock; the dock is hidden otherwise.</summary>
     public bool HasDockedViews => DockViews.Count > 0;
 
     /// <summary>The open views' names, docked or floating, in dock order.</summary>
@@ -133,11 +139,14 @@ public sealed partial class ScopeViewModel
     /// <summary>Rebuilds the docked and floating projections of the open views, after an open, a close or a place change.</summary>
     private void SyncViewCollections()
     {
-        Project(DockViews, v => v.Place is null);
-        Project(FloatingViews, v => v.Place is not null);
+        Project(DockViews, v => (v.Place is null) && IsViewShown(v));
+        Project(FloatingViews, v => (v.Place is not null) && IsViewShown(v));
         OnPropertyChanged(nameof(OpenViews));
         OnPropertyChanged(nameof(HasDockedViews));
     }
+
+    /// <summary>Whether the declutter level shows <paramref name="view"/>: every view but the CRR view while it hides that.</summary>
+    private bool IsViewShown(ScopeDockViewModel view) => !(HidesCrrView && (view.Name == ScopeToolbarButtons.ViewCrrName));
 
     /// <summary>Makes <paramref name="target"/> the open views that <paramref name="keep"/> keeps; an unchanged list is left alone.</summary>
     private void Project(ObservableCollection<ScopeDockViewModel> target, Func<ScopeDockViewModel, bool> keep)

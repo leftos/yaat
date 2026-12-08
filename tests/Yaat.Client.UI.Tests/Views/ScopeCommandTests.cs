@@ -27,9 +27,11 @@ public class ScopeCommandTests
         + " | .scope lens <on|off> | .scope lens path <on|off|callsign> | .scope lens <queue|checkin> <on|off>"
         + " | .scope mva <on|off> | .scope lock <on|off> | .scope center"
         + " | .scope rr <on|off|place|center> | .scope rr size <2|5|10|15|20> | .scope wx <on|off> | .scope fix <on|off>"
-        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315>";
+        + " | .scope dcnf <off|snap|free> | .scope bar <hide|show> | .scope rdb <45|90|135|180|225|270|315> | .scope declutter <0-3>";
 
     private const string RdbUsage = "Usage: .scope rdb <45|90|135|180|225|270|315>";
+
+    private const string DeclutterUsage = "Usage: .scope declutter <0-3>";
 
     private const string VectorUsage = "Usage: .scope vector <0|0.5|1|1.5|2|2.5|3|4|8|auto> | .scope vector <own|all>";
 
@@ -391,6 +393,47 @@ public class ScopeCommandTests
 
             Assert.Equal(RdbUsage, main.StatusText);
             Assert.Equal(ScopeRdbOffset.D180, scope.RdbOffset);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Declutter_SetsTheLevel_AndEchoes()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            Assert.Equal(0, scope.DeclutterLevel);
+
+            main.RunScopeCommand(".scope declutter 2");
+
+            Assert.Equal(2, scope.DeclutterLevel);
+            Assert.Equal("DECLUTTER 2", main.StatusText);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(".scope declutter")]
+    [InlineData(".scope declutter 4")]
+    [InlineData(".scope declutter -1")]
+    [InlineData(".scope declutter x")]
+    [InlineData(".scope declutter 1 2")]
+    public async Task Declutter_AnythingButALevel_GivesTheUsage_AndLeavesTheLevel(string command)
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            main.RunScopeCommand(command);
+
+            Assert.Equal(DeclutterUsage, main.StatusText);
+            Assert.Equal(0, scope.DeclutterLevel);
         }
         finally
         {

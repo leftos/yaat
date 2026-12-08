@@ -55,6 +55,7 @@ public partial class ScopeEntryLayer : UserControl
                 or nameof(ScopeViewModel.Brightness)
                 or nameof(ScopeViewModel.EffectiveBand)
                 or nameof(ScopeViewModel.TemplateId)
+                or nameof(ScopeViewModel.DeclutterLevel)
         )
         {
             Refresh();
@@ -73,7 +74,8 @@ public partial class ScopeEntryLayer : UserControl
             return;
         }
 
-        EramBoxes.IsVisible = vm.IsEramEntryLayout;
+        // ERAM's declutter level 3 hides the MCA and the response area.
+        EramBoxes.IsVisible = vm.IsEramEntryLayout && (!vm.HidesEntryBoxesAndClock);
         if (vm.IsEramEntryLayout)
         {
             FillEramPreview(vm);

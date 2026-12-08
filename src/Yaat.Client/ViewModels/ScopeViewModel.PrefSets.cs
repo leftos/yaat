@@ -126,6 +126,7 @@ public sealed partial class ScopeViewModel
             PinRings = Pins.Rings,
             VectorOwnership = ScopeVectorOwnerships.NameOf(VectorOwnership),
             RdbOffset = ScopeCrrReadout.DegreesOf(RdbOffset),
+            DeclutterLevel = DeclutterLevel,
             Tdm = IsTdm,
             BarHidden = IsBarHidden,
             Lens = new ScopePrefLens(Lens.Enabled, Lens.Path, Lens.Queue, Lens.CheckIn),
@@ -152,6 +153,7 @@ public sealed partial class ScopeViewModel
         ApplyPins(set);
         ApplyVectorOwnership(set.VectorOwnership);
         ApplyRdbOffset(set.RdbOffset);
+        ApplyDeclutterLevel(set.DeclutterLevel);
         IsTdm = set.Tdm;
         SetBarHidden(set.BarHidden);
         Lens = new ScopeLensSettings(set.Lens.Enabled, set.Lens.Path, set.Lens.Queue, set.Lens.CheckIn);

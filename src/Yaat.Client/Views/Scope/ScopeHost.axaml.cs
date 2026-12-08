@@ -20,7 +20,8 @@ namespace Yaat.Client.Views.Scope;
 /// Toolbar under the ERAM profile and the classic <see cref="Toolbar.ScopeToolbar"/> under Mixed; the bar's row is as tall
 /// as the bar shown. While <see cref="ScopeViewModel.IsBarHidden"/> the bar row collapses, the bar stays in its slot unseen,
 /// and the show slot holds the bar kind's SHOW tile at the scope's top-left, which runs
-/// <see cref="ScopeToolbarButtons.BarShowCommand"/>. The bar, its menus and its SHOW tile are drawn at the bar kind's
+/// <see cref="ScopeToolbarButtons.BarShowCommand"/>. While <see cref="ScopeViewModel.IsBarDecluttered"/> (ERAM's declutter
+/// level 1 and up) the bar row collapses the same way with no SHOW tile. The bar, its menus and its SHOW tile are drawn at the bar kind's
 /// scale preference (<see cref="UserPreferences.BarScales"/>), the row as tall as the scaled bar, and a scale change
 /// applies to the shown bar at once.
 /// </summary>
@@ -38,7 +39,7 @@ public partial class ScopeHost : UserControl
     private const string ShowDcbLabel = "SHOW\nDCB";
 
     private ScopeViewModel? _viewModel;
-    private (ScopeBarKind Kind, bool Hidden)? _builtFor;
+    private (ScopeBarKind Kind, bool Hidden, bool Tile)? _builtFor;
     private UserPreferences? _watchedPrefs;
 
     public ScopeHost()
@@ -73,7 +74,7 @@ public partial class ScopeHost : UserControl
         WatchPreferences((VisualRoot is not null) ? _viewModel?.Preferences : null);
         if (_viewModel is { } viewModel)
         {
-            ShowBar(viewModel.BarKind, viewModel.IsBarHidden);
+            ShowBar(viewModel);
         }
 
         SyncMapSearch();
@@ -106,12 +107,18 @@ public partial class ScopeHost : UserControl
         prefs?.BarScalesChanged += ApplyBarScale;
     }
 
-    /// <summary>Shows the bar, or its SHOW tile, for the view model's bar kind when the kind or the hidden flag changed.</summary>
+    /// <summary>
+    /// Shows the bar, or its SHOW tile, for the view model's bar kind when the kind, the hidden flag or the declutter level
+    /// changed.
+    /// </summary>
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if ((e.PropertyName is nameof(ScopeViewModel.BarKind) or nameof(ScopeViewModel.IsBarHidden)) && (_viewModel is { } viewModel))
+        if (
+            (e.PropertyName is nameof(ScopeViewModel.BarKind) or nameof(ScopeViewModel.IsBarHidden) or nameof(ScopeViewModel.IsBarDecluttered))
+            && (_viewModel is { } viewModel)
+        )
         {
-            ShowBar(viewModel.BarKind, viewModel.IsBarHidden);
+            ShowBar(viewModel);
         }
         else if (e.PropertyName == nameof(ScopeViewModel.IsMapSearchOpen))
         {
@@ -145,13 +152,21 @@ public partial class ScopeHost : UserControl
         };
 
     /// <summary>
+    /// Shows <paramref name="viewModel"/>'s bar: hidden while the user hid it or the declutter level hides it, and its SHOW
+    /// tile only while the user hid it and the declutter level does not hide the bar.
+    /// </summary>
+    private void ShowBar(ScopeViewModel viewModel) =>
+        ShowBar(viewModel.BarKind, viewModel.IsBarHidden || viewModel.IsBarDecluttered, viewModel.IsBarHidden && (!viewModel.IsBarDecluttered));
+
+    /// <summary>
     /// Shows the bar for <paramref name="kind"/> in the slot, its row as tall as the bar so the bar never covers the scope's
     /// top; a kind whose bar type is already shown keeps that instance. While <paramref name="hidden"/> the bar stays in its
-    /// slot unseen, its row is 0 so the scope grows up into it, and the show slot holds the kind's SHOW tile.
+    /// slot unseen and its row is 0 so the scope grows up into it; while <paramref name="tile"/> the show slot holds the kind's
+    /// SHOW tile.
     /// </summary>
-    private void ShowBar(ScopeBarKind kind, bool hidden)
+    private void ShowBar(ScopeBarKind kind, bool hidden, bool tile)
     {
-        if ((_builtFor == (kind, hidden)) && (BarSlot.Content is not null))
+        if ((_builtFor == (kind, hidden, tile)) && (BarSlot.Content is not null))
         {
             return;
         }
@@ -162,9 +177,9 @@ public partial class ScopeHost : UserControl
         }
 
         BarSlot.IsVisible = !hidden;
-        ShowSlot.Content = hidden ? BuildShowTile(kind) : null;
-        ShowSlot.IsVisible = hidden;
-        _builtFor = (kind, hidden);
+        ShowSlot.Content = tile ? BuildShowTile(kind) : null;
+        ShowSlot.IsVisible = tile;
+        _builtFor = (kind, hidden, tile);
         ApplyBarScale();
     }
 

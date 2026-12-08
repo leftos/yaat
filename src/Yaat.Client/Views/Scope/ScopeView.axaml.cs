@@ -342,7 +342,8 @@ public partial class ScopeView : UserControl
 
     private void OnCanvasTextInput(object? sender, TextInputEventArgs e)
     {
-        if ((DataContext is ScopeViewModel vm) && vm.TypeEntryText(e.Text))
+        // At declutter level 3 on the ERAM layout the entry takes no typing.
+        if ((DataContext is ScopeViewModel vm) && (!vm.BlocksEntryKeys) && vm.TypeEntryText(e.Text))
         {
             e.Handled = true;
         }
@@ -363,8 +364,8 @@ public partial class ScopeView : UserControl
 
     // A key the profile's key table binds starts its entry (F2, F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
     // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins; ERAM's PgUp, PgDn,
-    // Ctrl+Shift+B, Ctrl+Shift+O and Ins); a key the table binds nowhere, or with another modifier, passes on. On macOS Cmd reads as Ctrl,
-    // as the Radar's other action chords do.
+    // Ctrl+Shift+B, Ctrl+Shift+O and Ins; Ctrl+Shift+D's press is only taken, OnCanvasKeyUp runs it); a key the table binds nowhere,
+    // or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
     {
         KeyModifiers modifiers = ScopeKeyTable.NormalizeModifiers(e.KeyModifiers, PlatformHelper.IsMacOS);
@@ -372,9 +373,24 @@ public partial class ScopeView : UserControl
     }
 
     // The entry's keys: the key table, then the hold keys, then the dialect key, then the editing keys, where a chord with Ctrl,
-    // Alt or Meta other than the layout's own (Ctrl+R, Ctrl+Del, Ctrl+PgUp and Ctrl+PgDn) passes on.
+    // Alt or Meta other than the layout's own (Ctrl+R, Ctrl+Del, Ctrl+PgUp and Ctrl+PgDn) passes on. At declutter level 3 on the
+    // ERAM layout the entry takes only the press of a key that fires on its release (Ctrl+Shift+D), the way back from there,
+    // read as ERAM's whatever is selected, so on Mixed a selected STARS-owned track does not take it.
     private bool RunEntryKey(ScopeViewModel vm, KeyEventArgs e) =>
-        RunScopeKey(vm, e) || RunHoldKey(vm, e) || RunDialectKey(vm, e) || RunEditingKey(vm, e);
+        vm.BlocksEntryKeys
+            ? vm.IsReleaseKey(e.Key, ScopeKeyTable.NormalizeModifiers(e.KeyModifiers, PlatformHelper.IsMacOS))
+            : (RunScopeKey(vm, e) || RunHoldKey(vm, e) || RunDialectKey(vm, e) || RunEditingKey(vm, e));
+
+    // A key that fires on its release (ERAM's Ctrl+Shift+D) runs here, once per release, with the modifiers the release event
+    // carries (as CRC reads them): D let go of after Ctrl or Shift runs nothing. Its press and repeats ran nothing. At level 0 to 2
+    // it follows the ERAM keys' dialect rule; at level 3 it steps whatever is selected.
+    private void OnCanvasKeyUp(object? sender, KeyEventArgs e)
+    {
+        if ((DataContext is ScopeViewModel vm) && vm.RunKeyRelease(e.Key, ScopeKeyTable.NormalizeModifiers(e.KeyModifiers, PlatformHelper.IsMacOS)))
+        {
+            e.Handled = true;
+        }
+    }
 
     // The dialect key (Ctrl+backtick by default, the bare backtick while no other key holds it) types what a backtick typed on
     // the canvas types: the STARS delta, which is the backtick itself, or the ERAM clear-weather marker. Its press is taken, so

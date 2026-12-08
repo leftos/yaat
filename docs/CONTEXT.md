@@ -908,6 +908,9 @@ A named ERAM continuous range readout group (`LF`): a point and its member aircr
 **Datablock setting (Radar)**:
 The room's choice of datablock, beside the Scope profile: Default draws the profile's own block (STARS, ERAM, or each owner's under Mixed), EuroScope draws the EuroScope block, with its field clicks, flyouts, draw route and heading vector, on every track under any profile; the bar, target symbol, pinned markers, conflict ring and typed-entry dialect keep following the profile; picked and saved per student position type like the profile, changed with the DATABLOCK menu or `.scope datablock`, and carried by a pref set (`ScopeDatablockKind`).
 
+**Declutter level (Radar)**:
+ERAM's display level, 0 to 3, which Ctrl+Shift+D steps (on release) and `.scope declutter` sets: 1 hides the ERAM bar and its SHOW tile, 2 also the CRR view (its open state kept), 3 also the MCA, the Response Area and the clock line, and the entry takes no keys but Ctrl+Shift+D. Per Radar, saved in pref sets and the saved state; targets, datablocks, maps and weather lines never change, and the STARS layout ignores it.
+
 **Dialect (Radar)**:
 The STARS or ERAM command language a Radar key or typed entry is read in: the profile's own, and on Mixed the selected track's owner's (a STARS-owned track reads STARS, an ERAM-owned one ERAM); with no track or an unowned one a key acts in the only dialect that binds it, and a key both bind passes on.
 

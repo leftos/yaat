@@ -29,13 +29,19 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
     /// </summary>
     public bool OwnedTrackOnlyOnMixed { get; init; }
 
+    /// <summary>
+    /// Whether the action runs when the key is let go of rather than when it is pressed (ERAM's Ctrl+Shift+D, as CRC steps its
+    /// declutter level on release): the press only takes the key, so it types nothing and reaches no window hot key.
+    /// </summary>
+    public bool FiresOnRelease { get; init; }
+
     /// <summary>The key's name as Settings and the docs show it: CRC's key name for an action row, the word for a word row.</summary>
     public string Label { get; init; } = Word?.Trim() ?? "";
 }
 
 /// <summary>
-/// What a Radar action key runs: CRC's STARS DCB keys and ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O and Ins, which start no
-/// entry word of their own (MAPS also seeds one).
+/// What a Radar action key runs: CRC's STARS DCB keys and ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O, Ctrl+Shift+D and Ins,
+/// which start no entry word of their own (MAPS also seeds one).
 /// </summary>
 internal enum ScopeKeyAction
 {
@@ -81,6 +87,9 @@ internal enum ScopeKeyAction
     /// <summary>ERAM's Ctrl+Shift+O: turns the range data block's offset to the next one, D45 after D315, through <c>.scope rdb</c>.</summary>
     RdbOffsetNext,
 
+    /// <summary>ERAM's Ctrl+Shift+D, on release: steps the declutter level 0, 1, 2, 3 and back to 0.</summary>
+    DeclutterNext,
+
     /// <summary>ERAM's Ins: toggles the entry between overstrike (the default) and insert.</summary>
     InsertToggle,
 }
@@ -105,7 +114,8 @@ internal sealed record ScopeHoldBinding(Key Key, KeyModifiers Modifiers, ScopePr
 /// <summary>
 /// The Radar's key table: which key, with which modifiers, starts which entry word or runs which action in which dialect. A
 /// row matches only the exact modifiers it names, so Shift+F3 never matches F3. The table holds the STARS and ERAM word rows,
-/// the action rows (CRC's STARS DCB keys; ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O and Ins), and apart from them the hold rows:
+/// the action rows (CRC's STARS DCB keys; ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O, Ctrl+Shift+D and Ins; Ctrl+Shift+D's
+/// fires on release, <see cref="ScopeKeyBinding.FiresOnRelease"/>), and apart from them the hold rows:
 /// <see cref="Find"/> reads only the word rows, <see cref="FindAction"/> only the action rows, and <see cref="DialectsOf"/> and
 /// <see cref="OnlyDialectOf(Key, KeyModifiers)"/> both. <see cref="Chords"/> lists every row's chord, which Settings' clash check reads.
 /// </summary>
@@ -150,6 +160,10 @@ internal static class ScopeKeyTable
         EramAction(Key.PageDown, KeyModifiers.None, ScopeKeyAction.VectorShorter, "VECTOR SHORTER"),
         EramAction(Key.B, KeyModifiers.Control | KeyModifiers.Shift, ScopeKeyAction.BriteDefault, "BRITE DEFAULT"),
         EramAction(Key.O, KeyModifiers.Control | KeyModifiers.Shift, ScopeKeyAction.RdbOffsetNext, "RDB OFFSET"),
+        EramAction(Key.D, KeyModifiers.Control | KeyModifiers.Shift, ScopeKeyAction.DeclutterNext, "DECLUTTER") with
+        {
+            FiresOnRelease = true,
+        },
         EramAction(Key.Insert, KeyModifiers.None, ScopeKeyAction.InsertToggle, "INSERT") with
         {
             WinsUnownedMixed = true,

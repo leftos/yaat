@@ -4,6 +4,7 @@
 
 ### Added
 
+- ERAM Radar: Ctrl+Shift+D steps CRC's declutter levels, hiding the toolbar, then CRR, then the entry and clock; `.scope declutter 0-3` sets it.
 - The pilot reads back HOLDP, descend via, radial and airway joins, JFAC and RWY, and their responses use the same words.
 - The Radar and Ground views show the real-world Zulu time and the scenario's elapsed time on one line above the weather, e.g. "1523/41  +00:42:17".
 - The EuroScope tag shows the ATPA in-trail distance at the end of its altitude line while ATPA DIST is on.

@@ -4443,6 +4443,205 @@ public class ScopeEntryTests
         }
     }
 
+    // ERAM's Ctrl+Shift+D: the declutter level steps when D is let go of with Ctrl and Shift still held.
+
+    private static void DeclutterDown(Window window)
+    {
+        window.KeyPressQwerty(PhysicalKey.D, ActionShift);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void DeclutterUp(Window window, RawInputModifiers modifiers)
+    {
+        window.KeyReleaseQwerty(PhysicalKey.D, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void PressDeclutter(Window window)
+    {
+        DeclutterDown(window);
+        DeclutterUp(window, ActionShift);
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlShiftD_OnEram_StepsTheLevelOnRelease_AndWrapsAfter3_WithNoEcho()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "QF");
+            string status = main.StatusText;
+            var seen = new List<int>();
+
+            for (int i = 0; i < 4; i++)
+            {
+                PressDeclutter(window);
+                seen.Add(scope.DeclutterLevel);
+            }
+
+            Assert.Equal([1, 2, 3, 0], seen);
+            Assert.Equal("QF", scope.EntryText);
+            Assert.Equal(status, main.StatusText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlShiftD_ItsPressAndRepeats_StepNothing_TypeNothing_AndAreTaken()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            List<bool> handled = WatchHandled(view);
+
+            DeclutterDown(window);
+            DeclutterDown(window);
+            DeclutterDown(window);
+
+            Assert.Equal(0, scope.DeclutterLevel);
+            Assert.Equal("", scope.EntryText);
+            Assert.Equal([true, true, true], handled);
+
+            DeclutterUp(window, ActionShift);
+            Assert.Equal(1, scope.DeclutterLevel);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(RawInputModifiers.Shift)]
+    [InlineData(RawInputModifiers.None)]
+    public async Task CtrlShiftD_LetGoOfAfterCtrl_StepsNothing(RawInputModifiers heldAtRelease)
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+
+            DeclutterDown(window);
+            DeclutterUp(window, heldAtRelease);
+
+            Assert.Equal(0, scope.DeclutterLevel);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlShiftD_LetGoOfWithoutShift_StepsNothing()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+
+            DeclutterDown(window);
+            DeclutterUp(window, ActionModifier);
+
+            Assert.Equal(0, scope.DeclutterLevel);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AtLevel3_OnEram_TheEntryTakesNoKeys_ButCtrlShiftDStillSteps()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            scope.DeclutterLevel = 3;
+
+            Type(window, "QQ");
+            window.DispatchKey(Key.F1);
+            window.DispatchKey(Key.PageUp);
+
+            Assert.Equal("", scope.EntryText);
+            Assert.Equal(1, scope.EffectiveBand.VectorMin);
+
+            PressDeclutter(window);
+            Assert.Equal(0, scope.DeclutterLevel);
+
+            Type(window, "QQ");
+            Assert.Equal("QQ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.None, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.Unowned, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.EramOwned, true)]
+    [InlineData(ScopeProfileKind.Mixed, MixedSelection.StarsOwned, false)]
+    [InlineData(ScopeProfileKind.Stars, MixedSelection.None, false)]
+    public async Task CtrlShiftD_OnMixedUnlessAStarsOwnedTrackIsSelected_StepsTheLevel_AndNeverOnStars(
+        ScopeProfileKind profile,
+        MixedSelection selection,
+        bool steps
+    )
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(profile);
+        try
+        {
+            FocusCanvas(window, view);
+            if (profile == ScopeProfileKind.Mixed)
+            {
+                SelectForMixed(main, scope, selection);
+            }
+
+            List<bool> handled = WatchHandled(view);
+
+            PressDeclutter(window);
+
+            Assert.Equal(steps ? 1 : 0, scope.DeclutterLevel);
+            Assert.Equal([steps], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(3, 0)]
+    [InlineData(1, 1)]
+    public async Task CtrlShiftD_OnMixedWithAStarsOwnedTrackSelected_StepsAtLevel3Only(int level, int after)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            FocusCanvas(window, view);
+            SelectForMixed(main, scope, MixedSelection.StarsOwned);
+            scope.ApplyDeclutterLevel(level);
+            List<bool> handled = WatchHandled(view);
+
+            PressDeclutter(window);
+
+            Assert.Equal(after, scope.DeclutterLevel);
+            Assert.Equal([level == 3], handled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // ERAM's caret: Left and Right, Ins, Ctrl+PgUp and Ctrl+PgDn, overstrike by default.
 
     private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeView View, Window Window)> TypedEramAsync(string text)

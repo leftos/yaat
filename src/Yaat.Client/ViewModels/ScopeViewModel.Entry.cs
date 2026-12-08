@@ -420,18 +420,37 @@ public sealed partial class ScopeViewModel
     /// <summary>
     /// Runs the action a Radar action key binds (<see cref="ScopeKeyTable.FindAction"/>): CRC's STARS DCB keys, Ctrl+F1 to
     /// Ctrl+F11 and Ins, and ERAM's PgUp and PgDn (the vector one step longer or shorter), Ctrl+Shift+B (the default
-    /// brightness), Ctrl+Shift+O (the next RDB offset) and Ins (insert or overstrike), by the same dialect rule as
-    /// <see cref="StartKeyEntry"/>. Only MAPS touches the entry, which it seeds with <c>MAPS</c>; the others leave it as it was.
-    /// With no STARS DCB on the Scope (the Mixed profile's classic bar) a key that opens a DCB page or latches its spinner answers
-    /// NOT SUPPORTED, as LDR and WX do.
+    /// brightness), Ctrl+Shift+O (the next RDB offset), Ctrl+Shift+D (the next declutter level) and Ins (insert or overstrike),
+    /// by the same dialect rule as <see cref="StartKeyEntry"/>. A key that fires on its release (Ctrl+Shift+D) is only taken
+    /// here, its press and repeats running nothing; <see cref="RunKeyRelease"/> runs it. Only MAPS touches the entry, which it seeds with
+    /// <c>MAPS</c>; the others leave it as it was. With no STARS DCB on the Scope (the Mixed profile's classic bar) a key that
+    /// opens a DCB page or latches its spinner answers NOT SUPPORTED, as LDR and WX do.
     /// </summary>
     /// <returns>False when the key's dialect binds it no action.</returns>
     internal bool RunKeyAction(Key key, KeyModifiers modifiers)
     {
-        if (
-            (ScopeKeyDialect(key, modifiers) is not { } dialect)
-            || (ScopeKeyTable.FindAction(key, modifiers, dialect) is not { Action: { } action } row)
-        )
+        if (KeyActionRow(key, modifiers) is not { Action: { } action } row)
+        {
+            return false;
+        }
+
+        if (!row.FiresOnRelease)
+        {
+            RunAction(action, row.Label);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Runs the action of a key that fires on its release (<see cref="ScopeKeyBinding.FiresOnRelease"/>: ERAM's Ctrl+Shift+D,
+    /// which steps the declutter level), let go of with exactly <paramref name="modifiers"/> still held, by the same dialect rule
+    /// as <see cref="RunKeyAction"/>, except at declutter level 3 (<see cref="ReleaseRow"/>).
+    /// </summary>
+    /// <returns>False when the key's dialect binds it no action that fires on release.</returns>
+    internal bool RunKeyRelease(Key key, KeyModifiers modifiers)
+    {
+        if (ReleaseRow(key, modifiers) is not { Action: { } action, FiresOnRelease: true } row)
         {
             return false;
         }
@@ -440,10 +459,69 @@ public sealed partial class ScopeViewModel
         return true;
     }
 
-    // One action key's run: the DCB's pages and spinner through the bar's requests, the Scope's own verbs directly, and an
-    // answer in the response area for the keys YAAT has no function for.
+    /// <summary>
+    /// Whether <paramref name="key"/> with <paramref name="modifiers"/> is, in its dialect, a key that fires on its release, whose
+    /// press the entry takes even while it takes no other key (<see cref="BlocksEntryKeys"/>).
+    /// </summary>
+    internal bool IsReleaseKey(Key key, KeyModifiers modifiers) => ReleaseRow(key, modifiers) is { FiresOnRelease: true };
+
+    // The row a key's press and release read for firing on release: at declutter level 3 (BlocksEntryKeys) ERAM's own whatever
+    // is selected, as CRC's declutter toggle sits above every gate, so a STARS-owned track selected on Mixed never takes the
+    // only key back; at the other levels the key's dialect's (KeyActionRow).
+    private ScopeKeyBinding? ReleaseRow(Key key, KeyModifiers modifiers) =>
+        BlocksEntryKeys ? ScopeKeyTable.FindAction(key, modifiers, ScopeProfileKind.Eram) : KeyActionRow(key, modifiers);
+
+    // The action row the key's dialect binds it, or null.
+    private ScopeKeyBinding? KeyActionRow(Key key, KeyModifiers modifiers) =>
+        (ScopeKeyDialect(key, modifiers) is { } dialect) ? ScopeKeyTable.FindAction(key, modifiers, dialect) : null;
+
+    // One action key's run: ERAM's keys on the Scope's own state, else a STARS DCB key.
     private void RunAction(ScopeKeyAction action, string label)
     {
+        if (!RunEramAction(action))
+        {
+            RunStarsAction(action, label);
+        }
+    }
+
+    // ERAM's action keys, which act on the Scope's own state directly or through its own verbs; false for any other action.
+    private bool RunEramAction(ScopeKeyAction action)
+    {
+        switch (action)
+        {
+            case ScopeKeyAction.VectorLonger:
+                StepSpinner(ScopeButtonId.Vector, 1);
+                return true;
+            case ScopeKeyAction.VectorShorter:
+                StepSpinner(ScopeButtonId.Vector, -1);
+                return true;
+            case ScopeKeyAction.BriteDefault:
+                RunCommand(MainViewModel.ScopeBriteDefaultCommand);
+                return true;
+            case ScopeKeyAction.InsertToggle:
+                IsEntryInsert = !IsEntryInsert;
+                return true;
+            case ScopeKeyAction.RdbOffsetNext:
+                RunCommand(MainViewModel.ScopeRdbCommand(ScopeCrrReadout.NextOffset(RdbOffset)));
+                return true;
+            case ScopeKeyAction.DeclutterNext:
+                StepDeclutter();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // A STARS DCB key: its pages and spinner through the bar's requests, CNTR and DCB directly, and an answer in the response
+    // area for the keys YAAT has no function for.
+    private void RunStarsAction(ScopeKeyAction action, string label)
+    {
+        if (DcbPageOf(action) is { } page)
+        {
+            ShowBarPage(page, label);
+            return;
+        }
+
         switch (action)
         {
             case ScopeKeyAction.Center:
@@ -452,44 +530,28 @@ public sealed partial class ScopeViewModel
             case ScopeKeyAction.Maps:
                 StartMapsEntry(label);
                 break;
-            case ScopeKeyAction.Brite:
-                ShowBarPage(StarsDcbPage.Brite, label);
-                break;
-            case ScopeKeyAction.CharSize:
-                ShowBarPage(StarsDcbPage.CharSize, label);
-                break;
-            case ScopeKeyAction.Shift:
-                ShowBarPage(StarsDcbPage.Aux, label);
-                break;
-            case ScopeKeyAction.PrefSet:
-                ShowBarPage(StarsDcbPage.Pref, label);
-                break;
             case ScopeKeyAction.Dcb:
                 SetBarHidden(!IsBarHidden);
                 break;
             case ScopeKeyAction.RangeRing:
                 LatchBarSpinner(ScopeButtonId.RrSize, label);
                 break;
-            case ScopeKeyAction.VectorLonger:
-                StepSpinner(ScopeButtonId.Vector, 1);
-                break;
-            case ScopeKeyAction.VectorShorter:
-                StepSpinner(ScopeButtonId.Vector, -1);
-                break;
-            case ScopeKeyAction.BriteDefault:
-                RunCommand(MainViewModel.ScopeBriteDefaultCommand);
-                break;
-            case ScopeKeyAction.InsertToggle:
-                IsEntryInsert = !IsEntryInsert;
-                break;
-            case ScopeKeyAction.RdbOffsetNext:
-                RunCommand(MainViewModel.ScopeRdbCommand(ScopeCrrReadout.NextOffset(RdbOffset)));
-                break;
             default:
                 AnswerKey(KeyError(NotSupportedMessage, label));
                 break;
         }
     }
+
+    // The DCB page a STARS key opens (BRITE, CHAR SIZE, SHIFT's Aux, PREF SET), or null for a key that opens none.
+    private static StarsDcbPage? DcbPageOf(ScopeKeyAction action) =>
+        action switch
+        {
+            ScopeKeyAction.Brite => StarsDcbPage.Brite,
+            ScopeKeyAction.CharSize => StarsDcbPage.CharSize,
+            ScopeKeyAction.Shift => StarsDcbPage.Aux,
+            ScopeKeyAction.PrefSet => StarsDcbPage.Pref,
+            _ => null,
+        };
 
     // CNTR: recentres and answers as .scope center does.
     private void AnswerCenter() =>

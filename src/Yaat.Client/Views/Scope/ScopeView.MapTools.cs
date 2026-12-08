@@ -12,7 +12,8 @@ namespace Yaat.Client.Views.Scope;
 /// The view's map-tools wiring: Control for the MVA readout, the hold keys' readouts (let go with the key, the focus, the window,
 /// a detach, a DataContext change or the profile), the view model's LOCK on the canvas's pan and zoom, its range
 /// ring and PLACE RR's click, its FIX overlay and pinned markers, its datablock deconfliction mode, and its weather lines under
-/// the clock line, set above the ERAM entry boxes while they show; WX off hides both.
+/// the clock line, set above the ERAM entry boxes while they show; WX off hides both, and ERAM's declutter level 3 hides the
+/// clock line and the boxes, the weather lines then sitting at the bottom margin.
 /// </summary>
 public partial class ScopeView
 {
@@ -25,6 +26,7 @@ public partial class ScopeView
         Canvas.AddHandler(KeyDownEvent, (_, e) => Canvas.TrackMvaKey(e, isDown: true), RoutingStrategies.Bubble, handledEventsToo: true);
         Canvas.AddHandler(KeyUpEvent, (_, e) => Canvas.TrackMvaKey(e, isDown: false), RoutingStrategies.Bubble, handledEventsToo: true);
         Canvas.AddHandler(KeyUpEvent, (_, e) => Canvas.ReleaseReadoutKey(e.Key), RoutingStrategies.Bubble, handledEventsToo: true);
+        Canvas.AddHandler(KeyUpEvent, OnCanvasKeyUp, RoutingStrategies.Bubble, handledEventsToo: true);
         Canvas.LostFocus += (_, _) => ReleaseHeldKeys();
         Canvas.AttachedToVisualTree += OnMapToolsCanvasAttached;
         Canvas.DetachedFromVisualTree += OnMapToolsCanvasDetached;
@@ -87,7 +89,6 @@ public partial class ScopeView
         SyncRangeRing(vm);
         Canvas.IsPlacingRangeRing = vm.IsPlacingRangeRing;
         SyncWeather(vm);
-        Canvas.ClockSource = vm.CurrentClockLine;
         Canvas.ShownFixes = vm.ShownFixes;
         Canvas.PinnedMarkers = vm.Markers;
     }
@@ -152,7 +153,10 @@ public partial class ScopeView
             case nameof(ScopeViewModel.IsPlacingRangeRing):
                 Canvas.IsPlacingRangeRing = vm.IsPlacingRangeRing;
                 break;
-            case nameof(ScopeViewModel.ShowWeather) or nameof(ScopeViewModel.WeatherLines) or nameof(ScopeViewModel.ProfileKind):
+            case nameof(ScopeViewModel.ShowWeather)
+            or nameof(ScopeViewModel.WeatherLines)
+            or nameof(ScopeViewModel.ProfileKind)
+            or nameof(ScopeViewModel.DeclutterLevel):
                 SyncWeather(vm);
                 break;
         }
@@ -163,17 +167,21 @@ public partial class ScopeView
     private void SyncRangeRing(ScopeViewModel vm) =>
         Canvas.RangeRing = (vm.ShowRangeRing && (vm.RangeRingCenterShown is { } center)) ? new ScopeRangeRing(center, vm.RangeRingSizeNm) : null;
 
-    // With WX on the overlay always draws: the clock line alone while no weather is loaded.
-    private void SyncWeather(ScopeViewModel vm) =>
+    // With WX on the overlay always draws: the clock line alone while no weather is loaded. ERAM's declutter level 3 takes the
+    // clock line (CRC's time view) off it, leaving the weather lines.
+    private void SyncWeather(ScopeViewModel vm)
+    {
+        Canvas.ClockSource = vm.HidesEntryBoxesAndClock ? null : vm.CurrentClockLine;
         Canvas.Weather = vm.ShowWeather ? new ScopeWeatherText(vm.WeatherLines, WeatherBottomInset(vm), Clock: null) : null;
+    }
 
     /// <summary>
-    /// How far above the canvas's bottom edge the weather ends: the margin on a STARS profile, else the margin above the
-    /// Response Area and the MCA.
+    /// How far above the canvas's bottom edge the weather ends: the margin on a STARS profile or while the declutter level hides
+    /// the Response Area and the MCA, else the margin above them.
     /// </summary>
     private float WeatherBottomInset(ScopeViewModel vm)
     {
-        if (!vm.IsEramEntryLayout)
+        if ((!vm.IsEramEntryLayout) || vm.HidesEntryBoxesAndClock)
         {
             return ScopeMapToolsRenderer.WeatherMargin;
         }
