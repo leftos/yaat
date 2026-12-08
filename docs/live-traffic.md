@@ -31,7 +31,7 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
 |---|---|
 | `LiveTraffic/LiveTrafficSample.cs` | `LiveTrafficSample` (one observation: sim-clock time, lat/lon, altitude, GS, true track, optional VS, source, beacon; `Instance` + `ObservedAtUtc` are the feed provenance for bundles), `LiveTrafficSource` (`Stars` 4.5 s sweep / `Eram` 12 s / `Asdex` 1 s — `Asdex` means on the ground), `LiveTrafficRemovalReason`. |
 | `LiveTraffic/AircraftLiveTraffic.cs` | The satellite on `AircraftState.LiveTraffic`: last sample fields, `FloorAltitudeFt` (nearest field elevation within 5 nm at the last sample — the dead-reckoning floor), `SecondsSinceSample` (the dead-reckoning clock `Advance` projects by), `AppliedAtSimSeconds` + per-tick `DeliverySilenceSeconds` (the freshness clock — coast, removal, ghost rules), a bounded `History` of the last 24 samples (vertical-speed derivation, level/hold detection at assume), the feed's latest clearance fields (assigned/interim altitude, cleared heading/speed, clearance text), `IsCoasting`, `ExternalId`. `ToSnapshot`/`FromSnapshot` ↔ `AircraftLiveTrafficDto`. |
-| `LiveTraffic/LiveTrafficKinematics.cs` | `CreateShadow`, `Apply(ac, sample)`, `Resync(simNow)`, `Advance(ac, dt, weather, simTime)`: dead-reckons a shadow from its latest sample and writes the air vector (heading + IAS) so the computed `GroundSpeed` equals the sampled GS under the room wind; coast timing (coasts after two missed sweeps). |
+| `LiveTraffic/LiveTrafficKinematics.cs` | `CreateShadow`, `Apply(ac, sample)`, `Resync(simNow)`, `Advance(ac, dt, weather, simTime)`: dead-reckons a shadow from its latest sample and writes the air vector (heading + IAS) so the computed `GroundSpeed` equals the sampled GS under the room wind; coast timing (coasts after `CoastAfterSeconds` of delivery silence, 45 s for every source, or when the feed flags the coast). |
 | `Simulation/Snapshots/AircraftLiveTrafficDto.cs` | Nullable `AircraftSnapshotDto.LiveTraffic`: a shadow aircraft's last sample + dead-reckoning clock; null for simulated aircraft and for older snapshots (no schema bump). |
 | `Simulation/RecordedAction.cs` | `RecordedLiveTrafficSample(Callsign, Sample, SpawnState?)`, `RecordedLiveTrafficRemoval(Callsign, Reason)`. |
 | `LiveTraffic/LiveTrafficAssumer.cs` | `ASSUME`: the in-place hand-off from shadow to simulated aircraft (below): feed clearances first, then level/climb/descent, hold, final/visual, route rejoin (`NextFixAhead`), initial climb, VFR, runway/surface kinds. Never refused. Also run implicitly by `CommandDispatcher.DispatchCompound`'s shadow gate for any non-SAY command to a shadow; stamps `AircraftState.AssumedFromLiveTraffic`, the marker `UNASSUME` (`ActionArms.Unassume`) requires. |
@@ -66,7 +66,7 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
   (out of order, or a lower-priority source arriving late). Sample time is **sim seconds**, never wall-clock.
 - **Coast, don't freeze.** The authentic coast is the source's own flag (`LiveTrafficSample.SourceCoasting`: STARS
   `coasting` status, ERAM `coastIndicator`) — CST at once. **Delivery silence** past `CoastAfterSeconds` (STARS 45 s,
-  ERAM 45 s, ASDE-X 30 s; measured from `AppliedAtSimSeconds`, the second the last new sample was applied, cached per
+  ERAM 45 s, ASDE-X 45 s; measured from `AppliedAtSimSeconds`, the second the last new sample was applied, cached per
   tick as `DeliverySilenceSeconds`) is only a backstop for a pipe that went quiet: SCDS publishes *selectively* — healthy
   tracks measure per-track delivery gaps of p50 8 / p90 22 / p99 45 s (TAIS and ASDE-X; SFDPS p99 16 s),
   so short silence usually means "unchanged" and a tight silence-CST fires constantly on healthy traffic.
@@ -189,17 +189,17 @@ Nothing is transmitted at assume. The `CommandResult` message summarises the see
   every simulated ground aircraft yields to (closing-proximity stop/trail limits, crossing resolution; in a mutual stop the
   simulated aircraft is always the holder), never a subject (`ApplyMinLimit` returns for shadows). A stopped shadow is
   `Stationary` (passable with wingtip clearance, like a parked aircraft). A coasting surface track whose delivery silence
-  exceeds `ExternalCoastGraceFraction` (0.6) of its source's removal window (ASDE-X 36 s, STARS 54 s) is dropped from the
-  sweep so a dead feed target cannot pin traffic (explicitly ended tracks are removed promptly anyway). Runway priority:
+  exceeds `LiveTrafficKinematics.CoastGraceFraction` (0.6) of its source's removal window (STARS 54 s; an ASDE-X track reaches its 36 s grace before it coasts, so it drops at the 45 s coast) is dropped from the
+  sweep (`LiveTrafficKinematics.IsPastCoastGrace`, which the on-final advisory shares) so a dead feed target cannot pin traffic (explicitly ended tracks are removed promptly anyway). Runway priority:
   the detector writes the per-tick `[JsonIgnore]` flag `Ground.ExternalOnRunway` from `RunwayOccupancy.ClassifyBest` over
   the layout airport's runways (`RunwayOccupancy.AirportRunways`), and `IsOnRunwayByPhase` reads it for shadows.
 - **Runway advisories** (`RunwaySafetyAdvisor`): a shadow **on the runway surface** (`RunwayOccupancy.Classify` =
   `OnSurface`: lined up, holding, or a landed rollout) makes a landing-family clearance warn "live traffic on runway —
   not clear" (3-10-3.a / 3-10-5.e; `WarnIfLiveTrafficOnRunway`, both overloads); a shadow the observer latched as
-  `LandedOnRunway` is named as a rollout and cites 3-10-3.a.1 alone. A shadow still airborne on the final
+  `LandedOnRunway` is named as a rollout and cites 3-10-3.a.1 alone. A coasting shadow is named "CALLSIGN [coasting]" in these warnings and, since dead reckoning cannot say it is landing, rolling out or rolling, draws only the plain "live traffic on runway" warning. A shadow still airborne on the final
   is sequencing (3-10-6.a), not an occupant, and belongs to `WarnIfTrafficOnFinal` (called on LUAW from
   `DepartureClearanceHandler`): the closest shadow on that runway's final within `OnFinalAdvisoryNm` (6 nm) is the
-  3-9-4.d traffic to issue to the LUAW aircraft (one-way; the text gives the phrase). `RunwayOccupancy.IsOnFinal` = approach
+  3-9-4.d traffic to issue to the LUAW aircraft (one-way; the text gives the phrase). A coasting shadow stays named (3-6-3.c, with the `[coasting]` note) until `IsPastCoastGrace`: its silence passes 0.6 × `RemovalAfterSeconds` (STARS 54 s, ERAM 90 s, ASDE-X 36 s). `RunwayOccupancy.IsOnFinal` = approach
   side, ≤ 30° off the final course, cross-track inside a 10° wedge (0.3–1 nm), not climbing; `ClosestFinal` picks one
   runway between parallels (OAK 28L/28R are 0.4 nm apart). Simulated arrivals stay covered by their clearance state.
 - **Solo evaluator** (`SoloTrainingEvaluator.ResolveShadowRunwayUse`): a shadow's runway is the one it geometrically uses
@@ -226,6 +226,7 @@ Nothing is transmitted at assume. The `CommandResult` message summarises the see
 - **Roll start** (`RunwayOccupancy.IsRolling`): a surface shadow aligned on the pavement is `Departing` past 35 kt, or past
   20 kt while accelerating ≥ 2.5 kt/s over the last 4 s of feed samples (`LiveTrafficKinematics.GroundAcceleration`, a
   least-squares slope of the reported ground speeds — positions are too noisy; `History` now carries `GroundSpeedKts`).
+  `GroundAcceleration` is null when the feed itself flags the coast (`SourceCoasting`) or the newest sample is over `GroundAccelerationMaxSilenceSeconds` (10 s) old; a silence-derived coast alone does not void it while samples are fresh.
   That halves the jet-vs-light-single spread of the §3-9-6 / §3-10-3 clocks and seeds `TakeoffPhase` on `ASSUME` earlier.
   A decelerating rejected takeoff drops back to `OnSurface`, and `OccupiedRunwayGoAround.WillBeFlying` projects the
   occupant to rotation speed with the measured acceleration (type ground acceleration when there is none), so an RTO
@@ -326,7 +327,7 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
 
   The radius part **replaces the lateral scope** (`RoomLiveTrafficScope.Build` swaps in a single circle at `ResolveFilterCenter` — airport, fix, or FRD — keeping the ceiling; the surface airport survives only if the primary airport lies inside the radius, so distant ground targets aren't stamped with the wrong field), letting a room watch a fix outside its facility's footprint — the set-filter terminal line warns that the home field is no longer covered.
 
-  Aviation-reviewed; the deferred findings (three-state flight-rules on the shadow's datablock, gating CA to the facility volume) are tracked in yaat `docs/plans/MAIN.md`, Wave 9.
+  Aviation-reviewed; the deferred findings (three-state flight-rules on the shadow's datablock, gating CA to the facility volume) are tracked as YAAT-3615 (Unknown flight rules on the datablock), YAAT-108 (STARS CA ownership gate) and YAAT-3616 (SFDPS census).
 - **The sync** — the last pre-physics step, so a sample lands at second *t*, is recorded at *t*, and replays pre-tick at *t*.
   It is split at a feed port (tick-path 04e): `SimulationEngine.TickLiveTrafficSync` (Sim) runs the per-track gates, spawn vs
   refresh and the removal tiers below; the room's port, `ShadowTrafficSync.FeedFor(room)` (server), owns everything that needs

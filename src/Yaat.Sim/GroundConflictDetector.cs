@@ -263,14 +263,6 @@ public static class GroundConflictDetector
         RunwayUser,
     }
 
-    /// <summary>
-    /// Fraction of the source's removal window of delivery silence after which a coasting live surface track stops
-    /// being an obstacle (the feed host removes it at the full window). A fraction rather than a fixed grace so the
-    /// ghost threshold always lands between the coast threshold and removal for every source (ASDE-X 36 s, STARS 54 s;
-    /// explicitly ended tracks are removed promptly and never linger this long).
-    /// </summary>
-    public const double ExternalCoastGraceFraction = 0.6;
-
     private enum MovementState
     {
         Stationary,
@@ -476,10 +468,7 @@ public static class GroundConflictDetector
             {
                 // A coasting surface track past the grace period is a ghost: it must not sweep stops through the movement area.
                 AircraftLiveTraffic live = ac.LiveTraffic!;
-                if (
-                    live.IsCoasting
-                    && (live.DeliverySilenceSeconds > ExternalCoastGraceFraction * LiveTraffic.LiveTrafficKinematics.RemovalAfterSeconds(live.Source))
-                )
+                if (LiveTraffic.LiveTrafficKinematics.IsPastCoastGrace(live))
                 {
                     continue;
                 }

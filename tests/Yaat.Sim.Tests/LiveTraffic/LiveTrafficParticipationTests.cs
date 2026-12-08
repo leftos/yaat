@@ -106,7 +106,7 @@ public class LiveTrafficParticipationTests
         shadow.Position = GeoMath.ProjectPoint(shadow.Position, Runway28R.TrueHeading + 90, 0.2);
         shadow.LiveTraffic!.IsCoasting = true;
         shadow.LiveTraffic.DeliverySilenceSeconds =
-            (GroundConflictDetector.ExternalCoastGraceFraction * LiveTrafficKinematics.RemovalAfterSeconds(LiveTrafficSource.Asdex)) + 1;
+            (LiveTrafficKinematics.CoastGraceFraction * LiveTrafficKinematics.RemovalAfterSeconds(LiveTrafficSource.Asdex)) + 1;
         LatLon ahead = GeoMath.ProjectPoint(shadow.Position, Runway28R.TrueHeading, 150 / GeoMath.FeetPerNm);
         AircraftState taxiing = Simulated("SIM1", ahead, Runway28R.TrueHeading.Degrees + 180, 10, onGround: true, new TaxiingPhase());
 
@@ -181,6 +181,136 @@ public class LiveTrafficParticipationTests
         string warning = Assert.Single(arrival.PendingWarnings);
         Assert.Contains("LIVE1", warning);
         Assert.Contains("3-10-3.a.2", warning);
+    }
+
+    private const string CoastingOccupantWarning =
+        "live traffic on runway 28R (LIVE1 [coasting])"
+        + " — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a, 3-10-5.e, 3-6-3.c)";
+
+    private static AircraftState CoastingOnRunway(string callsign, double alongFt, double gs, double silenceSeconds)
+    {
+        AircraftState shadow = Shadow(
+            callsign,
+            OnRunway(alongFt),
+            Runway28R.ElevationFt,
+            gs,
+            Runway28R.TrueHeading.Degrees,
+            0,
+            LiveTrafficSource.Asdex
+        );
+        shadow.LiveTraffic!.IsCoasting = true;
+        shadow.LiveTraffic.DeliverySilenceSeconds = silenceSeconds;
+        return shadow;
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingShadowPastTheGroundGrace_StillOccupiesTheRunway()
+    {
+        // 50 s of ASDE-X silence: past the coast and the 36 s ground-conflict grace, before the 60 s removal. The runway
+        // is not shown clear until the track is gone, so the surface warning ignores the grace.
+        AircraftState coasting = CoastingOnRunway("LIVE1", 300, 0, 50);
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, coasting));
+
+        Assert.Equal(CoastingOccupantWarning, Assert.Single(arrival.PendingWarnings));
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingAndFreshLinedUpShadows_ShareOneOccupantWarning_NoteOnTheCoastingOnly()
+    {
+        AircraftState coasting = CoastingOnRunway("LIVE1", 300, 0, 20);
+        AircraftState fresh = Shadow("LIVE2", OnRunway(1500), Runway28R.ElevationFt, 0, Runway28R.TrueHeading.Degrees, 0, LiveTrafficSource.Asdex);
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, coasting, fresh));
+
+        Assert.Equal(
+            "live traffic on runway 28R (LIVE1 [coasting], LIVE2)"
+                + " — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a, 3-10-5.e, 3-6-3.c)",
+            Assert.Single(arrival.PendingWarnings)
+        );
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingShadowAndFreshRollingShadow_DrawSeparateWarnings()
+    {
+        AircraftState coasting = CoastingOnRunway("LIVE1", 300, 0, 20);
+        AircraftState rolling = Shadow("LIVE2", OnRunway(3000), Runway28R.ElevationFt, 60, Runway28R.TrueHeading.Degrees, 0, LiveTrafficSource.Asdex);
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, coasting, rolling));
+
+        Assert.Equal(
+            [
+                CoastingOccupantWarning,
+                "live departure rolling on runway 28R (LIVE2) — the arrival may not cross the threshold until it has crossed the runway end"
+                    + " or is airborne past the same-runway landmark (7110.65 3-10-3.a.2)",
+            ],
+            arrival.PendingWarnings
+        );
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingShadowInTheAirOverTheRunway_WarnsPlainTrafficOnRunway()
+    {
+        // Classified Landing (over the pavement below threshold-crossing height), but a coasting position cannot say it
+        // is landing: the plain occupant warning, never "live arrival landing".
+        AircraftState flaring = Shadow(
+            "LIVE1",
+            OnRunway(300),
+            Runway28R.ElevationFt + 30,
+            130,
+            Runway28R.TrueHeading.Degrees,
+            -300,
+            LiveTrafficSource.Stars
+        );
+        flaring.LiveTraffic!.IsCoasting = true;
+        Assert.Equal(RunwayUseKind.Landing, RunwayOccupancy.Classify(flaring, Runway28R, null)?.Kind);
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, flaring));
+
+        Assert.Equal(CoastingOccupantWarning, Assert.Single(arrival.PendingWarnings));
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingShadowOnRunway_StillWarnsWithCoastingNote()
+    {
+        // 7110.65 §3-6-3.c: a coasting track still occupies the runway until shown clear; it is named with a note.
+        AircraftState linedUp = Shadow("LIVE1", OnRunway(300), Runway28R.ElevationFt, 0, Runway28R.TrueHeading.Degrees, 0, LiveTrafficSource.Asdex);
+        linedUp.LiveTraffic!.IsCoasting = true;
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, linedUp));
+
+        Assert.Equal(CoastingOccupantWarning, Assert.Single(arrival.PendingWarnings));
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingRollingShadow_WarnsPlainTrafficOnRunway()
+    {
+        // A dead-reckoned position cannot say the roll is still under way: no "rolling" wording, only the plain occupant.
+        AircraftState rolling = Shadow("LIVE1", OnRunway(300), Runway28R.ElevationFt, 60, Runway28R.TrueHeading.Degrees, 0, LiveTrafficSource.Asdex);
+        rolling.LiveTraffic!.IsCoasting = true;
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, rolling));
+
+        Assert.Equal(CoastingOccupantWarning, Assert.Single(arrival.PendingWarnings));
+    }
+
+    [Fact]
+    public void LandingClearance_CoastingLandedShadow_WarnsPlainTrafficOnRunway()
+    {
+        AircraftState rollout = Shadow("LIVE1", OnRunway(2500), Runway28R.ElevationFt, 60, Runway28R.TrueHeading.Degrees, 0, LiveTrafficSource.Asdex);
+        rollout.LiveTraffic!.LandedOnRunway = true;
+        rollout.LiveTraffic.IsCoasting = true;
+        AircraftState arrival = Simulated("ARR1", OnFinal(4), Runway28R.TrueHeading.Degrees, 140, onGround: false, new FinalApproachPhase());
+
+        RunwaySafetyAdvisor.WarnIfRunwayOccupied(arrival, Runway28R, Ctx(arrival, rollout));
+
+        Assert.Equal(CoastingOccupantWarning, Assert.Single(arrival.PendingWarnings));
     }
 
     [Fact]
@@ -287,6 +417,76 @@ public class LiveTrafficParticipationTests
         Assert.Contains("traffic, LIVE1, 4.5 mile final", warning);
         Assert.DoesNotContain("LIVE2", warning);
         Assert.Contains("3-9-4.d", warning);
+    }
+
+    private static AircraftState CoastingOnFinal(double silenceSeconds)
+    {
+        AircraftState onFinal = Shadow(
+            "LIVE1",
+            OnFinal(4.5),
+            Runway28R.ElevationFt + 1400,
+            150,
+            Runway28R.TrueHeading.Degrees,
+            -700,
+            LiveTrafficSource.Stars
+        );
+        onFinal.LiveTraffic!.IsCoasting = true;
+        onFinal.LiveTraffic.DeliverySilenceSeconds = silenceSeconds;
+        return onFinal;
+    }
+
+    private static double StarsCoastGraceSeconds =>
+        LiveTrafficKinematics.CoastGraceFraction * LiveTrafficKinematics.RemovalAfterSeconds(LiveTrafficSource.Stars);
+
+    [Fact]
+    public void LineUpAndWait_CoastingShadowOnFinal_IsNamedWithCoastingNote()
+    {
+        AircraftState onFinal = CoastingOnFinal(StarsCoastGraceSeconds - 1);
+        AircraftState departure = Simulated("DEP1", OnRunway(0), Runway28R.TrueHeading.Degrees, 0, onGround: true, new LinedUpAndWaitingPhase());
+
+        RunwaySafetyAdvisor.WarnIfTrafficOnFinal(departure, Runway28R, Ctx(departure, onFinal));
+
+        Assert.Equal(
+            "live traffic on final runway 28R"
+                + " — issue traffic before line up and wait: \"traffic, LIVE1, 4.5 mile final\" (LIVE1 position coasting) (7110.65 3-9-4.d)",
+            Assert.Single(departure.PendingWarnings)
+        );
+    }
+
+    [Fact]
+    public void LineUpAndWait_ShadowCoastingPastTheGrace_IsNotNamed()
+    {
+        AircraftState onFinal = CoastingOnFinal(StarsCoastGraceSeconds + 1);
+        AircraftState departure = Simulated("DEP1", OnRunway(0), Runway28R.TrueHeading.Degrees, 0, onGround: true, new LinedUpAndWaitingPhase());
+
+        RunwaySafetyAdvisor.WarnIfTrafficOnFinal(departure, Runway28R, Ctx(departure, onFinal));
+
+        Assert.Empty(departure.PendingWarnings);
+    }
+
+    [Fact]
+    public void LineUpAndWait_CoastingShadowDeadReckonedPastTheThreshold_IsNotNamed()
+    {
+        // Inside the grace (30 s of silence, STARS grace 54 s) but its dead-reckoned position has crossed the 28R threshold.
+        AircraftState onFinal = Shadow(
+            "LIVE1",
+            OnFinal(0.3),
+            Runway28R.ElevationFt + 100,
+            150,
+            Runway28R.TrueHeading.Degrees,
+            -700,
+            LiveTrafficSource.Stars
+        );
+        onFinal.LiveTraffic!.SourceCoasting = true;
+        LiveTrafficKinematics.Advance(onFinal, 30, null, 30, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.True(onFinal.LiveTraffic.IsCoasting);
+        Assert.False(LiveTrafficKinematics.IsPastCoastGrace(onFinal.LiveTraffic));
+        Assert.True(RunwayOccupancy.DistanceToLandingThresholdNm(onFinal, Runway28R, null) < 0);
+        AircraftState departure = Simulated("DEP1", OnRunway(0), Runway28R.TrueHeading.Degrees, 0, onGround: true, new LinedUpAndWaitingPhase());
+
+        RunwaySafetyAdvisor.WarnIfTrafficOnFinal(departure, Runway28R, Ctx(departure, onFinal));
+
+        Assert.Empty(departure.PendingWarnings);
     }
 
     [Fact]

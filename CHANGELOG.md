@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Live-traffic aircraft that stop updating stay in landing and line-up warnings, marked coasting; ASDE-X targets now coast after 45 seconds.
+
 ### Fixed
 
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.

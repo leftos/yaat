@@ -507,8 +507,9 @@ public class RunwayOccupancyTests
     {
         Assert.Equal(RunwayUseKind.OnSurface, Kind(SurfaceShadow(1, 5, 9, 13, 17)));
 
+        // ASDE-X never sets the source coast flag: its acceleration goes unknown once the newest sample is over 10 s old.
         AircraftState coasting = SurfaceShadow(1, 7, 13, 19, 25);
-        coasting.LiveTraffic!.IsCoasting = true;
+        coasting.LiveTraffic!.DeliverySilenceSeconds = 11;
         Assert.Equal(RunwayUseKind.OnSurface, Kind(coasting));
     }
 

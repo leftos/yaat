@@ -90,7 +90,7 @@ public class LiveTrafficKinematicsTests
     }
 
     [Fact]
-    public void GroundAcceleration_IsUnknown_WithTooFewSamples_OrWhileCoasting()
+    public void GroundAcceleration_IsUnknown_WithTooFewSamples()
     {
         AircraftState ac = Shadow(Sample(0, Origin, 0, 10, 280, 0, LiveTrafficSource.Asdex));
         Assert.Null(LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic!, 4.0));
@@ -98,9 +98,88 @@ public class LiveTrafficKinematicsTests
         Assert.Null(LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic!, 4.0));
         LiveTrafficKinematics.Apply(ac, Sample(2, Origin, 0, 20, 280, 0, LiveTrafficSource.Asdex));
         Assert.NotNull(LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic!, 4.0));
+    }
 
-        ac.LiveTraffic!.IsCoasting = true;
+    /// <summary>The slope test's samples (t = 0..5 s, 5.2 kt/s over the 4 s window), the last one optionally flagged a coast by the feed.</summary>
+    private static AircraftState RollingShadow(bool lastSourceCoasting)
+    {
+        AircraftState ac = Shadow(Sample(0, Origin, 0, 10, 280, 0, LiveTrafficSource.Asdex));
+        foreach ((double t, double gs) in new[] { (1.0, 14.0), (2.0, 21.0), (3.0, 24.0), (4.0, 31.0), (5.0, 35.0) })
+        {
+            LiveTrafficSample sample = Sample(t, Origin, 0, gs, 280, 0, LiveTrafficSource.Asdex);
+            LiveTrafficKinematics.Apply(ac, (t == 5.0) ? sample with { SourceCoasting = lastSourceCoasting } : sample);
+        }
+
+        return ac;
+    }
+
+    [Fact]
+    public void GroundAcceleration_IsUnknown_WhenTheFeedSaysTheTrackIsCoasting()
+    {
+        AircraftState ac = RollingShadow(lastSourceCoasting: true);
+
+        Assert.Null(LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic!, 4.0));
+    }
+
+    [Fact]
+    public void GroundAcceleration_IsUnknown_WhenTheNewestSampleIsOverTenSecondsOld()
+    {
+        AircraftState ac = RollingShadow(lastSourceCoasting: false);
+        ac.LiveTraffic!.DeliverySilenceSeconds = 11;
+
         Assert.Null(LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic, 4.0));
+    }
+
+    [Fact]
+    public void GroundAcceleration_IgnoresTheSilenceCoast_WhileTheNewestSampleIsFresh()
+    {
+        // Not a state production reaches (Advance sets IsCoasting only from the source flag or 45 s of silence); the test
+        // pins that the acceleration reads the source flag and the sample age, never IsCoasting.
+        AircraftState ac = RollingShadow(lastSourceCoasting: false);
+        ac.LiveTraffic!.IsCoasting = true;
+        ac.LiveTraffic.DeliverySilenceSeconds = 9;
+
+        Assert.Equal(5.2, LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic, 4.0)!.Value, 2);
+    }
+
+    [Fact]
+    public void GroundAcceleration_IsKnown_AtExactlyTenSecondsOfSilence()
+    {
+        AircraftState ac = RollingShadow(lastSourceCoasting: false);
+        ac.LiveTraffic!.DeliverySilenceSeconds = LiveTrafficKinematics.GroundAccelerationMaxSilenceSeconds;
+
+        Assert.Equal(5.2, LiveTrafficKinematics.GroundAcceleration(ac.LiveTraffic, 4.0)!.Value, 2);
+    }
+
+    [Fact]
+    public void GroundAcceleration_SurvivesASnapshotRoundTrip_WithTheDeliverySilence()
+    {
+        AircraftState stale = RollingShadow(lastSourceCoasting: false);
+        stale.LiveTraffic!.DeliverySilenceSeconds = 11;
+        AircraftState fresh = RollingShadow(lastSourceCoasting: false);
+        fresh.LiveTraffic!.DeliverySilenceSeconds = 9;
+        double? freshBefore = LiveTrafficKinematics.GroundAcceleration(fresh.LiveTraffic, 4.0);
+
+        AircraftLiveTraffic staleRestored = AircraftState.FromSnapshot(stale.ToSnapshot(), null).LiveTraffic!;
+        AircraftLiveTraffic freshRestored = AircraftState.FromSnapshot(fresh.ToSnapshot(), null).LiveTraffic!;
+
+        Assert.Equal(11, staleRestored.DeliverySilenceSeconds);
+        Assert.Null(LiveTrafficKinematics.GroundAcceleration(staleRestored, 4.0));
+        Assert.NotNull(freshBefore);
+        Assert.Equal(freshBefore, LiveTrafficKinematics.GroundAcceleration(freshRestored, 4.0));
+    }
+
+    [Fact]
+    public void AsdexShadow_CoastsAfterFortyFiveSecondsOfSilence_LikeStarsAndEram()
+    {
+        var magneticDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        AircraftState ac = Shadow(Sample(0, Origin, 0, 10, 280, 0, LiveTrafficSource.Asdex));
+
+        LiveTrafficKinematics.Advance(ac, 44, null, 44, magneticDate);
+        Assert.False(ac.LiveTraffic!.IsCoasting);
+
+        LiveTrafficKinematics.Advance(ac, 2, null, 46, magneticDate);
+        Assert.True(ac.LiveTraffic.IsCoasting);
     }
 
     [Fact]

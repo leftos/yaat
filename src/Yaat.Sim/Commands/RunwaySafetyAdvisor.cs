@@ -533,12 +533,14 @@ public static class RunwaySafetyAdvisor
         // observable intent for a shadow. Between parallel finals an arrival is reported for the closest runway only.
         IReadOnlyList<RunwayInfo> airportRunways = RunwayOccupancy.AirportRunways(runway.AirportId);
         var traffic = ctx.ListAircraft!()
-            .Where(other =>
-                (!ReferenceEquals(other, aircraft))
-                && other.IsShadow
-                && (RunwayOccupancy.ClosestFinal(other, airportRunways, ctx.GroundLayout, OnFinalAdvisoryNm)?.Id.Overlaps(runway.Id) ?? false)
+            .Where(other => (!ReferenceEquals(other, aircraft)) && IsNamedOnFinal(other, runway, airportRunways, ctx.GroundLayout))
+            .Select(other =>
+                (
+                    other.Callsign,
+                    Coasting: other.LiveTraffic is { IsCoasting: true },
+                    DistNm: RunwayOccupancy.DistanceToLandingThresholdNm(other, runway, ctx.GroundLayout)
+                )
             )
-            .Select(other => (other.Callsign, DistNm: RunwayOccupancy.DistanceToLandingThresholdNm(other, runway, ctx.GroundLayout)))
             .OrderBy(t => t.DistNm)
             .ToList();
         if (traffic.Count == 0)
@@ -547,16 +549,39 @@ public static class RunwaySafetyAdvisor
         }
 
         string display = RunwayIdentifier.ToDisplayDesignator(runway.Designator);
-        (string Callsign, double DistNm) closest = traffic[0];
-        string others = traffic.Count > 1 ? $"; also {string.Join(", ", traffic.Skip(1).Select(t => $"{t.Callsign} {t.DistNm:F1} nm"))}" : "";
+        (string Callsign, bool Coasting, double DistNm) closest = traffic[0];
+        string others =
+            traffic.Count > 1
+                ? $"; also {string.Join(", ", traffic.Skip(1).Select(t => $"{WithCoastingNote(t.Callsign, t.Coasting)} {t.DistNm:F1} nm"))}"
+                : "";
+        // The note stays outside the quoted transmission: the phraseology itself is unchanged for a coasting target.
+        string coastingNote = closest.Coasting ? $" ({closest.Callsign} position coasting)" : "";
         string warning =
-            $"live traffic on final runway {display} — issue traffic before line up and wait: \"traffic, {closest.Callsign}, {closest.DistNm:F1} mile final\" (7110.65 3-9-4.d){others}";
+            $"live traffic on final runway {display} — issue traffic before line up and wait: "
+            + $"\"traffic, {closest.Callsign}, {closest.DistNm:F1} mile final\"{coastingNote} (7110.65 3-9-4.d){others}";
         aircraft.PendingWarnings.Add(warning);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("[RunwaySafety] {Warning}", warning);
         }
     }
+
+    /// <summary>
+    /// A shadow on <paramref name="runway"/>'s final inside <see cref="OnFinalAdvisoryNm"/> (closest final only, so a parallel
+    /// arrival is not named twice). A coasting shadow is still named (7110.65 §3-6-3.c) until its silence passes the
+    /// coast grace (<see cref="LiveTrafficKinematics.IsPastCoastGrace"/>); <see cref="RunwayOccupancy.ClosestFinal"/> already
+    /// drops one whose dead-reckoned position has passed the landing threshold. An ASDE-X shadow is always on the ground
+    /// (<see cref="LiveTrafficSample.IsOnGround"/>), so it never reaches this advisory.
+    /// </summary>
+    private static bool IsNamedOnFinal(
+        AircraftState other,
+        RunwayInfo runway,
+        IReadOnlyList<RunwayInfo> airportRunways,
+        AirportGroundLayout? layout
+    ) =>
+        (other.LiveTraffic is { } live)
+        && (!LiveTrafficKinematics.IsPastCoastGrace(live))
+        && (RunwayOccupancy.ClosestFinal(other, airportRunways, layout, OnFinalAdvisoryNm)?.Id.Overlaps(runway.Id) ?? false);
 
     /// <summary>
     /// A live-traffic shadow on the runway surface (lined up, holding, or a landed rollout) when a landing-family clearance
@@ -567,68 +592,106 @@ public static class RunwaySafetyAdvisor
     /// </summary>
     private static void WarnIfLiveTrafficOnRunway(AircraftState aircraft, RunwayInfo runway, DispatchContext ctx)
     {
-        var shadows = ctx.ListAircraft!()
-            .Where(other => (!ReferenceEquals(other, aircraft)) && other.IsShadow)
-            .Select(other =>
-                (
-                    other.Callsign,
-                    RunwayOccupancy.Classify(other, runway, ctx.GroundLayout)?.Kind,
-                    Landed: other.LiveTraffic is { LandedOnRunway: true }
-                )
-            )
-            .ToList();
-        // The runway-use observer latches a shadow that landed on this runway, which is the only way to tell a landed
-        // rollout (3-10-3.a.1) from a shadow lined up or holding on the surface (3-10-5.e, and 3-10-3.a.2 once it rolls).
-        var landed = shadows.Where(s => (s.Kind == RunwayUseKind.OnSurface) && s.Landed).Select(s => s.Callsign).ToList();
-        var occupying = shadows.Where(s => (s.Kind == RunwayUseKind.OnSurface) && (!s.Landed)).Select(s => s.Callsign).ToList();
-        var landing = shadows.Where(s => s.Kind == RunwayUseKind.Landing).Select(s => s.Callsign).ToList();
-        var rolling = shadows.Where(s => s.Kind == RunwayUseKind.Departing).Select(s => s.Callsign).ToList();
+        LiveRunwayOccupants occupants = BucketLiveRunwayOccupants(aircraft, runway, ctx);
         string display = RunwayIdentifier.ToDisplayDesignator(runway.Designator);
-        if (occupying.Count > 0)
-        {
-            string warning =
-                $"live traffic on runway {display} ({string.Join(", ", occupying)}) — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a, 3-10-5.e)";
-            aircraft.PendingWarnings.Add(warning);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[RunwaySafety] {Warning}", warning);
-            }
-        }
-
-        if (landed.Count > 0)
-        {
-            string warning =
-                $"live arrival rolling out on runway {display} ({string.Join(", ", landed)}) — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a.1)";
-            aircraft.PendingWarnings.Add(warning);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[RunwaySafety] {Warning}", warning);
-            }
-        }
-
-        if (landing.Count > 0)
-        {
-            string warning =
-                $"live arrival landing on runway {display} ({string.Join(", ", landing)}) — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a.1)";
-            aircraft.PendingWarnings.Add(warning);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("[RunwaySafety] {Warning}", warning);
-            }
-        }
+        // A coasting occupant adds the radar-coast rule it is still held under (7110.65 §3-6-3.c).
+        string occupyingCite = occupants.Occupying.Exists(name => name.EndsWith(CoastingNote, StringComparison.Ordinal))
+            ? "3-10-3.a, 3-10-5.e, 3-6-3.c"
+            : "3-10-3.a, 3-10-5.e";
+        EmitLiveRunwayWarning(
+            aircraft,
+            occupants.Occupying,
+            names =>
+                $"live traffic on runway {display} ({names})"
+                + $" — the runway is not clear; withhold the landing/option clearance until it is (7110.65 {occupyingCite})"
+        );
+        EmitLiveRunwayWarning(
+            aircraft,
+            occupants.Landed,
+            names =>
+                $"live arrival rolling out on runway {display} ({names})"
+                + " — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a.1)"
+        );
+        EmitLiveRunwayWarning(
+            aircraft,
+            occupants.Landing,
+            names =>
+                $"live arrival landing on runway {display} ({names})"
+                + " — the runway is not clear; withhold the landing/option clearance until it is (7110.65 3-10-3.a.1)"
+        );
 
         // A departure that has started its roll lifts the holding-in-position prohibition (3-9-4.c.1, 3-10-5.e.1) but
         // 3-10-3.a.2 still governs: the arrival may not cross the threshold until it has crossed the runway end or is
         // airborne past the landmark.
-        if (rolling.Count > 0)
+        EmitLiveRunwayWarning(
+            aircraft,
+            occupants.Rolling,
+            names =>
+                $"live departure rolling on runway {display} ({names})"
+                + " — the arrival may not cross the threshold until it has crossed the runway end"
+                + " or is airborne past the same-runway landmark (7110.65 3-10-3.a.2)"
+        );
+    }
+
+    /// <summary>Callsigns of the live shadows using a runway, by the warning each one draws.</summary>
+    private readonly record struct LiveRunwayOccupants(List<string> Occupying, List<string> Landed, List<string> Landing, List<string> Rolling);
+
+    /// <summary>
+    /// Appended to a coasting shadow's callsign where the landing/option occupant warning or the line-up-and-wait
+    /// "also" list names it (the quoted on-final transmission carries its note outside the quotes instead).
+    /// </summary>
+    private const string CoastingNote = " [coasting]";
+
+    private static string WithCoastingNote(string callsign, bool coasting) => coasting ? $"{callsign}{CoastingNote}" : callsign;
+
+    private static string NameWithCoastingNote(AircraftState shadow) => WithCoastingNote(shadow.Callsign, shadow.LiveTraffic is { IsCoasting: true });
+
+    private static LiveRunwayOccupants BucketLiveRunwayOccupants(AircraftState aircraft, RunwayInfo runway, DispatchContext ctx)
+    {
+        var occupants = new LiveRunwayOccupants([], [], [], []);
+        foreach (AircraftState other in ctx.ListAircraft!())
         {
-            string warning =
-                $"live departure rolling on runway {display} ({string.Join(", ", rolling)}) — the arrival may not cross the threshold until it has crossed the runway end or is airborne past the same-runway landmark (7110.65 3-10-3.a.2)";
-            aircraft.PendingWarnings.Add(warning);
-            if (Log.IsEnabled(LogLevel.Debug))
+            if (ReferenceEquals(other, aircraft) || (!other.IsShadow))
             {
-                Log.LogDebug("[RunwaySafety] {Warning}", warning);
+                continue;
             }
+
+            RunwayUseKind? kind = RunwayOccupancy.Classify(other, runway, ctx.GroundLayout)?.Kind;
+            LiveRunwayBucket(other.LiveTraffic, kind, occupants)?.Add(NameWithCoastingNote(other));
+        }
+
+        return occupants;
+    }
+
+    /// <summary>
+    /// The warning a shadow on the runway draws. The runway-use observer latches a shadow that landed on this runway,
+    /// which is the only way to tell a landed rollout (3-10-3.a.1) from a shadow lined up or holding on the surface
+    /// (3-10-5.e, and 3-10-3.a.2 once it rolls). A coasting shadow (7110.65 §3-6-3.c) still occupies the runway, but its
+    /// dead-reckoned position cannot say it is landing, rolling out or rolling: it draws only the plain occupant warning.
+    /// </summary>
+    private static List<string>? LiveRunwayBucket(AircraftLiveTraffic? live, RunwayUseKind? kind, LiveRunwayOccupants occupants) =>
+        (kind, live) switch
+        {
+            (not (RunwayUseKind.OnSurface or RunwayUseKind.Landing or RunwayUseKind.Departing), _) => null,
+            (_, { IsCoasting: true }) => occupants.Occupying,
+            (RunwayUseKind.Landing, _) => occupants.Landing,
+            (RunwayUseKind.Departing, _) => occupants.Rolling,
+            (_, { LandedOnRunway: true }) => occupants.Landed,
+            _ => occupants.Occupying,
+        };
+
+    private static void EmitLiveRunwayWarning(AircraftState aircraft, List<string> callsigns, Func<string, string> warningFor)
+    {
+        if (callsigns.Count == 0)
+        {
+            return;
+        }
+
+        string warning = warningFor(string.Join(", ", callsigns));
+        aircraft.PendingWarnings.Add(warning);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[RunwaySafety] {Warning}", warning);
         }
     }
 

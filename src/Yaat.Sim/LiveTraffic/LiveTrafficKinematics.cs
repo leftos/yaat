@@ -56,7 +56,7 @@ public static class LiveTrafficKinematics
         {
             LiveTrafficSource.Stars => 45,
             LiveTrafficSource.Eram => 45,
-            LiveTrafficSource.Asdex => 30,
+            LiveTrafficSource.Asdex => 45,
             _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown live-traffic source"),
         };
 
@@ -81,12 +81,13 @@ public static class LiveTrafficKinematics
     /// Ground acceleration (kt/s) as the least-squares slope of the feed's tracker-smoothed ground speeds over the
     /// samples inside <paramref name="windowSeconds"/> of the latest one. Differencing positions would be hopeless at
     /// ASDE-X noise (≈ 20 ft, 1 Hz: σ ≈ 7 kt/s over 2 s); the reported speeds are already filtered (σ ≈ 1–2 kt), so a
-    /// 4 s window resolves ≈ 0.7 kt/s. Null while coasting, or with fewer than three samples / under two seconds of
-    /// span — too little to call.
+    /// 4 s window resolves ≈ 0.7 kt/s. Null when the feed itself flags the track as coasting, when the newest sample is
+    /// older than <see cref="GroundAccelerationMaxSilenceSeconds"/>, or with fewer than three samples / under two seconds
+    /// of span — too little to call. A silence-derived coast alone does not void it while the samples are fresh.
     /// </summary>
     public static double? GroundAcceleration(AircraftLiveTraffic lt, double windowSeconds)
     {
-        if (lt.IsCoasting || (lt.History.Count < 3))
+        if (lt.SourceCoasting || (lt.DeliverySilenceSeconds > GroundAccelerationMaxSilenceSeconds) || (lt.History.Count < 3))
         {
             return null;
         }
@@ -125,6 +126,31 @@ public static class LiveTrafficKinematics
 
     /// <summary>Shortest sample span (s) a ground-acceleration estimate may rest on.</summary>
     public const double MinAccelerationSpanSeconds = 2.0;
+
+    /// <summary>
+    /// Delivery silence (s) past which <see cref="GroundAcceleration"/> is unknown. A judgement call, not a measured
+    /// figure: the feed skips a report only when nothing changed, and a rolling aircraft changes speed every second, so a
+    /// track silent this long is not accelerating as its last samples said; a speed trend from older samples would
+    /// mislead the rotation and rejected-takeoff reads.
+    /// </summary>
+    public const double GroundAccelerationMaxSilenceSeconds = 10.0;
+
+    /// <summary>
+    /// Fraction of the source's removal window of delivery silence after which a coasting live track is a ghost: it stops
+    /// being a ground-conflict obstacle and the on-final advisory stops naming it (the feed host removes it at the full
+    /// window). A fraction rather than a fixed grace so the ghost threshold scales with each source's removal (ASDE-X 36 s,
+    /// STARS 54 s, ERAM 90 s; explicitly ended tracks are removed promptly and never linger this long).
+    /// </summary>
+    public const double CoastGraceFraction = 0.6;
+
+    /// <summary>
+    /// A coasting shadow whose delivery silence has passed <see cref="CoastGraceFraction"/> of
+    /// <see cref="RemovalAfterSeconds"/>: a ghost the ground-conflict detector no longer treats as an obstacle and the
+    /// on-final advisory no longer names. For ASDE-X the silence coast (45 s) comes after 0.6 × removal (36 s), so a
+    /// silent ASDE-X track reaches the grace the moment it coasts.
+    /// </summary>
+    public static bool IsPastCoastGrace(AircraftLiveTraffic live) =>
+        live.IsCoasting && (live.DeliverySilenceSeconds > (CoastGraceFraction * RemovalAfterSeconds(live.Source)));
 
     /// <summary>
     /// Builds a new shadow aircraft from its first sample. The transponder carries the reported code

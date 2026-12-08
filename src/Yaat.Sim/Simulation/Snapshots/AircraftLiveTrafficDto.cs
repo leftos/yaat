@@ -25,6 +25,10 @@ public sealed class AircraftLiveTrafficDto
     public double? AppliedAtSimSeconds { get; init; }
 
     public double SecondsSinceSample { get; init; }
+
+    /// <summary>Delivery silence at the snapshot (s); 0 in snapshots written before the field existed, as a restore read it then.</summary>
+    public double DeliverySilenceSeconds { get; init; }
+
     public double SampleLat { get; init; }
     public double SampleLon { get; init; }
     public double SampleAltitude { get; init; }
