@@ -1889,7 +1889,7 @@
 - [ ] YAAT-1299 Put functional work before hardening in yaat-server's CLAUDE.md; drop its hardening priorities
 - [ ] YAAT-390 Name the app tools that verify a feature in its issue plan
 
-### 3 Hygiene and tests (66/104 done)
+### 3 Hygiene and tests (67/104 done)
 - [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
 - [ ] YAAT-2304 Document the routed census regenerate (--env, --bring-tracked), never --local
 - [ ] YAAT-3512 Reword the --srt FOLLOW-montage references now that tools/montage is gone
@@ -1910,7 +1910,6 @@
 - [ ] YAAT-880 docs: Task Index rows for training-hub calls and the recording lifecycle
 - [ ] YAAT-881 yaat-nextup: build at-risk tests from staged figures on a threshold change
 - [ ] YAAT-1419 Give the menu golden regeneration command its routed gate --env form in tests/CLAUDE.md, CONTEXT.md and the context-menu plans
-- [ ] YAAT-1651 Repoint issue descriptions that link retired plan files
 - [ ] YAAT-1658 Move the yaat-nextup orchestration rules into docs/agents/orchestrator.md (CC-567)
 - [ ] YAAT-1690 Use tools/airac.py in stash-procedure.py instead of its own cycle math
 - [ ] YAAT-1756 Run tests in Release in yaat's agent instructions (CLAUDE.md, AGENTS.md)
@@ -2015,6 +2014,10 @@
   YAAT-3062, YAAT-3063, YAAT-3064, YAAT-3065, YAAT-3066, YAAT-3067, YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080, YAAT-3081
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
-- [test-suite-speed.md](test-suite-speed.md) — YAAT-1651, YAAT-2038, YAAT-2040, YAAT-3458
+- [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
+- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1509, YAAT-1510, YAAT-1515, YAAT-1610
+- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385, YAAT-391
+- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
+- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
