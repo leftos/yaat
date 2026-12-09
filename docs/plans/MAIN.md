@@ -1552,12 +1552,11 @@
 ### No milestone
 - [ ] YAAT-2218 Find a ground live-traffic aircraft's field from its position, not its filed plan
 - [ ] YAAT-3010 Pattern traffic gets both a departure strip and an arrival strip
-- [/] YAAT-3615 Treat Unknown SWIM flight rules as a distinct shadow state (datablock, ASSUME, ERAM intruder alerts) · release vNext
-  - [ ] YAAT-3632 Merge feat/live-traffic-unknown-rules to main (#1437)
 - [ ] YAAT-3618 Give the takeoff-clearance live-traffic check the coasting-shadow treatment
 - [ ] YAAT-3624 Stop logging the SWIM queue name on connect
 - [ ] YAAT-3630 Plan-less TAIS records move a STARS view and address to the track number's previous holder
 - [ ] YAAT-3631 Bring SwimTrackCorrelator.Entry's ApplyTaisFlightPlan, AbsorbFrom and FillFromFlightPlan under the complexity limit
+- [ ] YAAT-3647 Keep a TAIS flight-rules signal that arrives without other plan data · release vNext
 
 ## Weather and winds
 
