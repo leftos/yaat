@@ -181,7 +181,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
 
         // Touch and pen presses held still open the strip / empty-rack menu
         // (the right-press menus); StripPressGesture owns the timer.
-        _pressGesture = CreatePressGesture(DispatcherLongPressScheduler.Instance);
+        _pressGesture = CreatePressGesture(_scheduler);
 
         // Drag-source wiring at the UserControl level (Tunnel) so pointer
         // presses on any strip — rack or printer — can participate in the
@@ -730,6 +730,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
     private Point _pressPos;
     private PointerType _pressPointerType;
     private StripPressGesture _pressGesture;
+
+    // The scheduler behind the long-press and the pen ink notice's hide: production runs it on the UI dispatcher,
+    // tests replace it with UseLongPressScheduler and fire the pending callbacks by hand.
+    private ILongPressScheduler _scheduler = DispatcherLongPressScheduler.Instance;
 
     // The long-press target recorded at the press: the strip (and its control)
     // or the empty rack. The fire path opens the menu for it, never for
@@ -2100,9 +2104,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// docs/crc/vstrips.md:197 (Offset), :221 (Push), :180 (half-strip slide),
     /// :193 (separator edit).
     /// </summary>
-    private MenuFlyout ShowStripContextMenu(Control anchor, StripItemViewModel strip, VStripsViewModel vm, Point? at)
+    internal MenuFlyout ShowStripContextMenu(Control anchor, StripItemViewModel strip, VStripsViewModel vm, Point? at)
     {
         MenuFlyout menu = BuildStripContextMenu(strip, vm, anchor);
+        _shownStripMenu = menu;
         ShowMenu(menu, anchor, at);
         return menu;
     }
@@ -2134,10 +2139,14 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// <summary>The menu the last long-press opened, or null when it opened none (for tests).</summary>
     internal MenuFlyout? LongPressMenu { get; private set; }
 
-    /// <summary>Replaces the long-press timer (tests fire it by hand); cancels any pending long-press.</summary>
+    /// <summary>
+    /// Replaces the long-press timer and the ink notice's hide timer (tests fire them by hand); cancels any pending
+    /// long-press.
+    /// </summary>
     internal void UseLongPressScheduler(ILongPressScheduler scheduler)
     {
         _pressGesture.Cancel();
+        _scheduler = scheduler;
         _pressGesture = CreatePressGesture(scheduler);
     }
 
@@ -2146,6 +2155,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _pressGesture.Cancel();
+        CancelInkNotice();
         _twoFinger.Reset();
         _soloTouch = null;
         _scrollHeldTouchId = null;
@@ -2366,6 +2376,8 @@ public partial class VStripsView : UserControl, IFlightStripHost
         {
             menu.Items.Add(BuildAutoSortItem(sourceBay, sourceRack, vm));
         }
+
+        menu.Items.Add(BuildInkColourItem(vm));
 
         menu.Items.Add(new Separator());
 

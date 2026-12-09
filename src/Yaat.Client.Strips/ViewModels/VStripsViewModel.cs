@@ -159,6 +159,15 @@ public partial class VStripsViewModel : ObservableObject
     public const double MaxZoomScale = 1.5;
 
     /// <summary>
+    /// The pen ink colour the strip menu's swatch row selects, as an index into
+    /// <see cref="Yaat.Client.Ink.StripInkPalette.Colours"/> (0 black, 1 red, 2 green, 3 blue). Every stroke carries the
+    /// colour that was selected when it was drawn; the choice is per view model and in memory only, so it starts black
+    /// each launch.
+    /// </summary>
+    [ObservableProperty]
+    private int _inkColourIndex;
+
+    /// <summary>
     /// True while a two-finger pinch or pan holds the zoom: <see cref="ZoomScale"/> changes on every
     /// finger move, so whoever saves the zoom waits for this to turn false and saves the final value once.
     /// </summary>

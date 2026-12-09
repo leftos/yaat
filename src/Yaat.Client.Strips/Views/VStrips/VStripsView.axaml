@@ -61,6 +61,23 @@
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Foreground" Value="{StaticResource StripPrintedBrush}" />
     </Style>
+    <!-- The strip menu's ink swatches: a bare, transparent button whose theme hover and pressed
+             fills are nulled out, so the selection ring drawn on a Border inside it never hides
+             under a hover state. -->
+    <Style Selector="Button.inkSwatch">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.inkSwatch /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.inkSwatch:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.inkSwatch:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,56,*">
@@ -150,6 +167,46 @@
              drag finishes. IsHitTestVisible=false keeps hover/drop events
              flowing to the underlying drop targets. -->
     <Canvas x:Name="DragGhostCanvas" Grid.Row="0" Grid.RowSpan="3" ZIndex="1000" IsHitTestVisible="False" />
+
+    <!-- Pen ink notice (docs/plans/canvases/pen-ink-toast, lane C): the small
+             callout a strip at the pen stroke cap shows, placed by VStripsView.
+             Ink.cs just above the strip that refused the stroke, its tail on the
+             pen point. Spans every row so a callout above a strip near the top
+             of the racks can sit over the header; IsHitTestVisible=false keeps
+             every press and hover flowing to the racks underneath. -->
+    <Canvas x:Name="InkNoticeLayer" Grid.Row="0" Grid.RowSpan="3" ZIndex="998" IsHitTestVisible="False">
+      <!-- The callout as one opacity-animated parent, so the tail fades with the body. -->
+      <Canvas x:Name="InkNoticeCallout" IsVisible="False" Opacity="0">
+        <Canvas.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+          </Transitions>
+        </Canvas.Transitions>
+        <Border
+          x:Name="InkNotice"
+          Padding="9,5,10,5"
+          Background="{DynamicResource YaatSurfaceRaisedBrush}"
+          BorderBrush="{DynamicResource YaatBorderBrush}"
+          BorderThickness="1"
+          CornerRadius="4"
+        >
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource YaatWarningBrush}" />
+            <TextBlock
+              x:Name="InkNoticeText"
+              FontFamily="{StaticResource MonoFont}"
+              FontSize="12"
+              FontWeight="Bold"
+              Foreground="{DynamicResource YaatTextBrush}"
+            />
+          </StackPanel>
+        </Border>
+        <!-- A filled triangle whose two slanted edges are stroked and whose base is not, so no
+                 border line crosses the seam with the body. -->
+        <Polygon x:Name="InkNoticeTail" Points="0,0 10,0 5,6" Fill="{DynamicResource YaatSurfaceRaisedBrush}" />
+        <Polyline x:Name="InkNoticeTailEdge" Points="0,0 5,6 10,0" Stroke="{DynamicResource YaatBorderBrush}" StrokeThickness="1" />
+      </Canvas>
+    </Canvas>
 
     <!-- Shared inline editor, instantiated once per VStripsView. Round 3
              annotation/half-strip/separator edits all reuse it via Open(). -->

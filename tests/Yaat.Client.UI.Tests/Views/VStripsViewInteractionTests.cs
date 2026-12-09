@@ -186,8 +186,8 @@ public class VStripsViewInteractionTests
         Assert.DoesNotContain("Edit label", headers);
 
         // "Push to" sub-menu has one item per bay.
-        MenuItem pushItem = menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Push to");
-        var pushTargets = pushItem.Items.OfType<MenuItem>().Select(m => (string?)m.Header).ToList();
+        MenuItem pushItem = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Push to");
+        var pushTargets = pushItem.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
         Assert.Equal(2, pushTargets.Count);
         Assert.Contains("GROUND", pushTargets);
         Assert.Contains("LOCAL", pushTargets);
@@ -217,8 +217,8 @@ public class VStripsViewInteractionTests
         List<string?> headers = ExtractHeaders(menu);
 
         Assert.Contains("Push all in rack to", headers);
-        MenuItem pushAll = menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Push all in rack to");
-        var targets = pushAll.Items.OfType<MenuItem>().Select(m => (string?)m.Header).ToList();
+        MenuItem pushAll = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Push all in rack to");
+        var targets = pushAll.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
         Assert.Equal(2, targets.Count);
         Assert.Contains("GROUND", targets);
         Assert.Contains("LOCAL", targets);
@@ -271,8 +271,8 @@ public class VStripsViewInteractionTests
 
         StripItemViewModel strip = vm.ItemsByIdForTests["S1"];
         MenuFlyout menu = view.BuildStripContextMenu(strip, vm);
-        MenuItem pushAll = menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Push all in rack to");
-        MenuItem localItem = pushAll.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "LOCAL");
+        MenuItem pushAll = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Push all in rack to");
+        MenuItem localItem = pushAll.Items.OfType<MenuItem>().Single(m => m.Header as string == "LOCAL");
 
         // Click handlers are async void Click handlers; await the underlying
         // PushAllInRackAsync indirectly by invoking the same path the click
@@ -348,8 +348,8 @@ public class VStripsViewInteractionTests
         List<string?> headers = ExtractHeaders(menu);
 
         Assert.Contains("Scan to", headers);
-        MenuItem scanItem = menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Scan to");
-        var targets = scanItem.Items.OfType<MenuItem>().Select(m => (string?)m.Header).ToList();
+        MenuItem scanItem = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Scan to");
+        var targets = scanItem.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
 
         // Only external bays should appear; internal bays would create a
         // confusing "scan to your own facility" affordance.
@@ -381,8 +381,8 @@ public class VStripsViewInteractionTests
 
         StripItemViewModel strip = vm.ItemsByIdForTests["S1"];
         MenuFlyout menu = view.BuildStripContextMenu(strip, vm);
-        MenuItem scanItem = menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Scan to");
-        MenuItem nctItem = scanItem.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "NCT");
+        MenuItem scanItem = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Scan to");
+        MenuItem nctItem = scanItem.Items.OfType<MenuItem>().Single(m => m.Header as string == "NCT");
 
         nctItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         for (int i = 0; i < 4 && captured.Count < 1; i++)
@@ -471,8 +471,8 @@ public class VStripsViewInteractionTests
         List<string?> headers = ExtractHeaders(menu!);
 
         Assert.Contains("Push all to", headers);
-        MenuItem pushAll = menu!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Push all to");
-        var targets = pushAll.Items.OfType<MenuItem>().Select(m => (string?)m.Header).ToList();
+        MenuItem pushAll = menu!.Items.OfType<MenuItem>().Single(m => m.Header as string == "Push all to");
+        var targets = pushAll.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
         Assert.Equal(2, targets.Count);
         Assert.Contains("GROUND", targets);
         Assert.Contains("LOCAL", targets);
@@ -514,8 +514,8 @@ public class VStripsViewInteractionTests
         Assert.Contains("Add blank strip", headers);
         Assert.DoesNotContain("Add handwritten separator", headers);
 
-        MenuItem sepItem = menu!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "Add separator");
-        var styles = sepItem.Items.OfType<MenuItem>().Select(m => (string?)m.Header).ToList();
+        MenuItem sepItem = menu!.Items.OfType<MenuItem>().Single(m => m.Header as string == "Add separator");
+        var styles = sepItem.Items.OfType<MenuItem>().Select(m => m.Header as string).ToList();
         Assert.Equal(4, styles.Count);
         Assert.Contains("Handwritten", styles);
         Assert.Contains("White", styles);
@@ -610,8 +610,12 @@ public class VStripsViewInteractionTests
         MenuFlyout unsortedMenu = view.BuildStripContextMenu(vm.ItemsByIdForTests["S1"], vm);
         MenuFlyout sortedMenu = view.BuildStripContextMenu(vm.ItemsByIdForTests["S2"], vm);
 
+        // Order: ..., Auto-sort, the ink colour row (whose header is a panel, so null here), Delete. The
+        // Separator before Delete holds no MenuItem and so never reaches headers.
         List<string?> headers = ExtractHeaders(sortedMenu);
-        Assert.Equal(headers.IndexOf("Delete") - 1, headers.IndexOf(AutoSortHeader));
+        Assert.Equal("Delete", headers[^1]);
+        Assert.Null(headers[^2]);
+        Assert.Equal(AutoSortHeader, headers[^3]);
         MenuItem sortedItem = AutoSortItem(sortedMenu);
         MenuItem unsortedItem = AutoSortItem(unsortedMenu);
         Assert.Equal(MenuItemToggleType.CheckBox, sortedItem.ToggleType);
@@ -1181,11 +1185,11 @@ public class VStripsViewInteractionTests
         );
     }
 
-    private static List<string?> ExtractHeaders(MenuFlyout menu) => [.. menu.Items.OfType<MenuItem>().Select(i => (string?)i.Header)];
+    private static List<string?> ExtractHeaders(MenuFlyout menu) => [.. menu.Items.OfType<MenuItem>().Select(i => i.Header as string)];
 
     private const string AutoSortHeader = "Auto-sort this rack";
 
-    private static MenuItem AutoSortItem(MenuFlyout menu) => menu.Items.OfType<MenuItem>().Single(m => (string?)m.Header == AutoSortHeader);
+    private static MenuItem AutoSortItem(MenuFlyout menu) => menu.Items.OfType<MenuItem>().Single(m => m.Header as string == AutoSortHeader);
 
     // Raises the item's click and drains the async handler until the capture holds the expected count.
     private static async Task ClickAndDrain(MenuItem item, List<(string Callsign, string Command)> captured, int expectedCount)
