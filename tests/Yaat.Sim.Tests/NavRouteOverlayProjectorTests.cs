@@ -5,6 +5,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
@@ -88,10 +89,16 @@ public class NavRouteOverlayProjectorTests
         Assert.All(shape.Points, p => Assert.Equal(2, p.Length));
     }
 
+    /// <summary>An aircraft on the ground with no phase: nothing to draw. (An airborne one with no route draws its present heading.)</summary>
     [Fact]
     public void BuildShapes_NoActivePhase_ReturnsEmpty()
     {
-        var ac = new AircraftState { Callsign = "TEST2", AircraftType = "B738" };
+        var ac = new AircraftState
+        {
+            Callsign = "TEST2",
+            AircraftType = "B738",
+            IsOnGround = true,
+        };
         Assert.Empty(NavRouteOverlayProjector.BuildShapes(ac));
     }
 
@@ -147,6 +154,217 @@ public class NavRouteOverlayProjectorTests
         Assert.Equal(ac.Position.Lat, shapes[0].Points[0][0], 9);
         Assert.Equal(ac.Position.Lon, shapes[0].Points[0][1], 9);
     }
+
+    /// <summary>
+    /// A VM/FM (heading-to-manual-termination) leg is flown as a raw heading from wherever the aircraft is when the leg
+    /// becomes active, so its vector starts at the aircraft — 6 NM past the leg's entry anchor — and follows the leg
+    /// course (YAAT-2445).
+    /// </summary>
+    [Fact]
+    public void ActiveHeadingToManualLeg_StartsItsVectorAtTheAircraft()
+    {
+        List<ProcedureLeg> legs = Sunne1Rw30CodedLegs();
+        var entry = new LatLon(37.62, -122.38);
+        var ac = new AircraftState
+        {
+            Callsign = "SWA22",
+            AircraftType = "B738",
+            Altitude = 3000,
+            IsOnGround = false,
+            Declination = MagneticDeclination.GetDeclination(entry, DeclinationDate),
+        };
+        TrueHeading course = new MagneticHeading(legs[1].CourseMagnetic!.Value).ToTrue(ac.Declination);
+        ac.Position = GeoMath.ProjectPoint(entry, course, 6.0);
+        ac.Phases = new PhaseList();
+        ac.Phases.Add(DepartureOnLeg(legs, legIndex: 1, entry));
+
+        NavRouteShapeDto shape = Assert.Single(NavRouteOverlayProjector.BuildShapes(ac));
+
+        Assert.Equal(NavRouteShapeKind.CodedLegVector, shape.Kind);
+        Assert.Equal(ac.Position.Lat, shape.Points[0][0], 9);
+        Assert.Equal(ac.Position.Lon, shape.Points[0][1], 9);
+        LatLon end = GeoMath.ProjectPoint(ac.Position, course, 4.0);
+        Assert.Equal(end.Lat, shape.Points[1][0], 9);
+        Assert.Equal(end.Lon, shape.Points[1][1], 9);
+    }
+
+    /// <summary>
+    /// Past a VM/FM leg the later coded legs belong to ATC's vectors (AIM 5-2-9), so the overlay stops at it: COAST9
+    /// RWY30's CF fix leg after the VM leg is not drawn (YAAT-2445).
+    /// </summary>
+    [Fact]
+    public void HeadingToManualLeg_EndsTheCodedLegVectors()
+    {
+        List<ProcedureLeg> legs = Coast9Rw30CodedLegs();
+        var position = new LatLon(37.62, -122.38);
+        var ac = new AircraftState
+        {
+            Callsign = "SWA22",
+            AircraftType = "B738",
+            Position = position,
+            Altitude = 3000,
+            IsOnGround = false,
+            Declination = MagneticDeclination.GetDeclination(position, DeclinationDate),
+            Phases = new PhaseList(),
+        };
+        ac.Phases.Add(DepartureOnLeg(legs, legIndex: 0, position));
+
+        List<NavRouteShapeDto> shapes = NavRouteOverlayProjector.BuildShapes(ac);
+
+        // VD, then VM — and nothing for the CF leg to SEGUL that follows the manual-termination leg.
+        Assert.Equal(2, shapes.Count);
+        Assert.All(shapes, s => Assert.Equal(NavRouteShapeKind.CodedLegVector, s.Kind));
+        Assert.Equal(shapes[0].Points[^1][0], shapes[1].Points[0][0], 9);
+        Assert.Equal(shapes[0].Points[^1][1], shapes[1].Points[0][1], 9);
+    }
+
+    /// <summary>
+    /// A VA/CA climb-to-altitude leg is flown along its published course through the point where the leg became active,
+    /// so its vector keeps starting at the entry anchor even with the aircraft 6 NM past it (YAAT-2445).
+    /// </summary>
+    [Fact]
+    public void ActiveClimbToAltitudeLeg_KeepsItsEntryAnchor()
+    {
+        List<ProcedureLeg> legs = Sunne1Rw30CodedLegs();
+        var entry = new LatLon(37.62, -122.38);
+        var ac = new AircraftState
+        {
+            Callsign = "SWA22",
+            AircraftType = "B738",
+            Altitude = 3000,
+            IsOnGround = false,
+            Declination = MagneticDeclination.GetDeclination(entry, DeclinationDate),
+        };
+        TrueHeading course = new MagneticHeading(legs[0].CourseMagnetic!.Value).ToTrue(ac.Declination);
+        ac.Position = GeoMath.ProjectPoint(entry, course, 6.0);
+        ac.Phases = new PhaseList();
+        ac.Phases.Add(DepartureOnLeg(legs, legIndex: 0, entry));
+
+        List<NavRouteShapeDto> shapes = NavRouteOverlayProjector.BuildShapes(ac);
+
+        Assert.Equal(ProcedureLegType.HeadingToAltitude, legs[0].Type);
+        Assert.Equal(entry.Lat, shapes[0].Points[0][0], 9);
+        Assert.Equal(entry.Lon, shapes[0].Points[0][1], 9);
+        // The chain continues past the VA leg to the VM leg, which then ends it.
+        Assert.Equal(2, shapes.Count);
+    }
+
+    /// <summary>
+    /// An FM (heading-to-manual-termination with a fix) leg's fix is where the leg starts, not where it ends, so its
+    /// vector runs 4 NM along the leg course from the aircraft even though the leg carries a fix (YAAT-2445).
+    /// </summary>
+    [Fact]
+    public void ActiveFmLeg_DrawsAlongItsCourseFromTheAircraft()
+    {
+        List<ProcedureLeg> legs = Boi3Rw10BCodedLegs();
+        LatLon fix = legs[0].FixPosition!.Value;
+        var ac = new AircraftState
+        {
+            Callsign = "SWA22",
+            AircraftType = "B738",
+            Altitude = 14000,
+            IsOnGround = false,
+            Declination = MagneticDeclination.GetDeclination(fix, DeclinationDate),
+        };
+        TrueHeading course = new MagneticHeading(legs[0].CourseMagnetic!.Value).ToTrue(ac.Declination);
+        ac.Position = GeoMath.ProjectPoint(fix, course, 6.0);
+        ac.Phases = new PhaseList();
+        ac.Phases.Add(DepartureOnLeg(legs, legIndex: 0, fix));
+
+        NavRouteShapeDto shape = Assert.Single(NavRouteOverlayProjector.BuildShapes(ac));
+
+        Assert.Equal(NavRouteShapeKind.CodedLegVector, shape.Kind);
+        Assert.Equal(ac.Position.Lat, shape.Points[0][0], 9);
+        Assert.Equal(ac.Position.Lon, shape.Points[0][1], 9);
+        LatLon end = GeoMath.ProjectPoint(ac.Position, course, 4.0);
+        Assert.Equal(end.Lat, shape.Points[1][0], 9);
+        Assert.Equal(end.Lon, shape.Points[1][1], 9);
+    }
+
+    /// <summary>A live-traffic shadow is not commanded to hold anything, so it draws no present-heading line (YAAT-2444).</summary>
+    [Fact]
+    public void AirborneShadow_DrawsNoPresentHeadingLine()
+    {
+        var ac = new AircraftState
+        {
+            Callsign = "UAL123",
+            AircraftType = "B738",
+            Position = new LatLon(37.8, -122.3),
+            TrueHeading = new TrueHeading(90),
+            Altitude = 10000,
+            IsOnGround = false,
+            LiveTraffic = new AircraftLiveTraffic(),
+        };
+        Assert.True(ac.IsShadow);
+
+        Assert.Empty(NavRouteOverlayProjector.BuildShapes(ac));
+    }
+
+    /// <summary>SUNNE1 RWY30's coded legs as the bundled CIFP resolves them: VA, then the VM leg that ends the flown run.</summary>
+    private static List<ProcedureLeg> Sunne1Rw30CodedLegs()
+    {
+        List<ProcedureLeg> legs = CodedLegsOf("KOAK", "SUNNE1", "RW30");
+        Assert.Equal(2, legs.Count);
+        Assert.Equal(ProcedureLegType.HeadingToAltitude, legs[0].Type);
+        Assert.Equal(ProcedureLegType.HeadingToManual, legs[1].Type);
+        Assert.NotNull(legs[1].CourseMagnetic);
+        return legs;
+    }
+
+    /// <summary>COAST9 RWY30's coded legs as the bundled CIFP resolves them: VD, the VM leg, then the CF leg to SEGUL.</summary>
+    private static List<ProcedureLeg> Coast9Rw30CodedLegs()
+    {
+        List<ProcedureLeg> legs = CodedLegsOf("KOAK", "COAST9", "RW30");
+        Assert.Equal(3, legs.Count);
+        Assert.Equal(ProcedureLegType.HeadingToDistance, legs[0].Type);
+        Assert.Equal(ProcedureLegType.HeadingToManual, legs[1].Type);
+        Assert.NotNull(legs[1].CourseMagnetic);
+        Assert.Equal(ProcedureLegType.CourseToFix, legs[2].Type);
+        Assert.NotNull(legs[2].FixPosition);
+        return legs;
+    }
+
+    /// <summary>BOI3 RW10B's coded legs as the bundled CIFP resolves them: one FM leg, whose fix is where it starts.</summary>
+    private static List<ProcedureLeg> Boi3Rw10BCodedLegs()
+    {
+        List<ProcedureLeg> legs = CodedLegsOf("KBOI", "BOI3", "RW10B");
+        Assert.Equal(ProcedureLegType.HeadingToManual, Assert.Single(legs).Type);
+        Assert.NotNull(legs[0].FixPosition);
+        Assert.NotNull(legs[0].CourseMagnetic);
+        return legs;
+    }
+
+    /// <summary>A SID's leading coded legs for a runway, resolved the way a departure clearance resolves them.</summary>
+    private static List<ProcedureLeg> CodedLegsOf(string airport, string sidName, string runway)
+    {
+        TestVnasData.EnsureInitialized();
+        CifpSidProcedure sid = Assert.IsType<CifpSidProcedure>(NavigationDatabase.Instance.GetSid(airport, sidName));
+        Assert.True(sid.RunwayTransitions.TryGetValue(runway, out CifpTransition? transition));
+        List<ProcedureLeg>? resolved = ProcedureLegResolver.ExtractActiveDepartureLegs(
+            ProcedureLegResolver.Resolve([.. transition.Legs, .. sid.CommonLegs])
+        );
+        return Assert.IsType<List<ProcedureLeg>>(resolved);
+    }
+
+    /// <summary>
+    /// A departure-procedure phase sitting on coded leg <paramref name="legIndex"/> with <paramref name="entry"/> as that
+    /// leg's entry anchor, as the live phase stands once it advances: the snapshot is how the phase's own index and anchor
+    /// are restored.
+    /// </summary>
+    private static DepartureProcedurePhase DepartureOnLeg(List<ProcedureLeg> legs, int legIndex, LatLon entry) =>
+        DepartureProcedurePhase.FromSnapshot(
+            new DepartureProcedurePhaseDto
+            {
+                Status = (int)PhaseStatus.Active,
+                ElapsedSeconds = 0,
+                Legs = [.. legs.Select(l => l.ToSnapshot())],
+                PostRoute = [],
+                CruiseAltitude = 0,
+                LegIndex = legIndex,
+                Overridden = false,
+                LegEntryPosition = entry,
+            }
+        );
 
     [Fact]
     public void BuildShapes_ProcedureTurn_ProjectsBarbReturningToFix()
@@ -246,12 +464,8 @@ public class NavRouteOverlayProjectorTests
     /// </summary>
     private static void AssertLegNm(double expectedNm, double drawnNm) => Assert.InRange(drawnNm, expectedNm - 0.02, expectedNm + 0.02);
 
-    private static NavRouteShapeDto SinglePending(AircraftState ac)
-    {
-        NavRouteShapeDto shape = Assert.Single(NavRouteOverlayProjector.BuildShapes(ac));
-        Assert.Equal(NavRouteShapeKind.PendingHoldRacetrack, shape.Kind);
-        return shape;
-    }
+    private static NavRouteShapeDto SinglePending(AircraftState ac) =>
+        Assert.Single(NavRouteOverlayProjector.BuildShapes(ac), s => s.Kind == NavRouteShapeKind.PendingHoldRacetrack);
 
     [Fact]
     public void BuildShapes_QueuedHoldNoLeg_PresentAltitudeAtOrBelow14000_DrawsOneMinuteLeg()
@@ -354,6 +568,8 @@ public class NavRouteOverlayProjectorTests
     public void BuildShapes_AppliedBlockOrBlockWithoutParsedCommands_DrawsNothing()
     {
         AircraftState ac = AircraftAt(10000);
+        // Vectored: the client draws the assigned heading's own tail, so the projector's heading vector does not appear.
+        ac.Targets.AssignedMagneticHeading = new MagneticHeading(270);
         CommandBlock applied = QueuedBlock(HoldCommand());
         applied.IsApplied = true;
         CommandBlock unparsed = QueuedBlock(HoldCommand());
@@ -780,6 +996,24 @@ public class NavRouteOverlayProjectorTests
                 Assert.Null(ac.Targets.TargetTrueHeading);
                 break;
         }
+    }
+
+    /// <summary>
+    /// A route ending on the straight-on branch holds the aircraft's present heading (<see cref="FlightPhysics.ApplyRouteEndLateral"/>
+    /// leaves the target heading null), and the overlay draws that present heading as a line, like an assigned heading
+    /// (YAAT-2444).
+    /// </summary>
+    [Fact]
+    public void StraightOnRouteEnd_DrawsThePresentHeading()
+    {
+        AircraftState ac = RouteEndFixture(FlightPhysics.RouteEndLateral.Straight);
+
+        FlightPhysics.Update(ac, 1.0);
+
+        Assert.Null(ac.Targets.TargetTrueHeading);
+        NavRouteShapeDto shape = Assert.Single(NavRouteOverlayProjector.BuildShapes(ac));
+        Assert.Equal(NavRouteShapeKind.HeadingVector, shape.Kind);
+        AssertVectorFrom(ac.Position, ac.TrueHeading, shape);
     }
 
     // ---- Final approach course: a cleared, pending or expected approach's final, from the sim's stored clearance ----

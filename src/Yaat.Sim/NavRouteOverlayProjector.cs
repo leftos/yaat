@@ -154,14 +154,18 @@ public static class NavRouteOverlayProjector
 
     /// <summary>
     /// The heading an airborne aircraft flies with no route and no assigned heading (an assigned one is drawn by the
-    /// client's own vector tail) while in the departure climb or in no phase: a heading-only departure, or the heading
-    /// flown after the route ended. Null otherwise.
+    /// client's own vector tail) while in the departure climb or in no phase: a heading-only departure, or the present
+    /// heading an aircraft holds once its route ends on the straight-on branch (<see cref="FlightPhysics.ApplyRouteEndLateral"/>
+    /// clears the target heading there). Null otherwise — a live-traffic shadow is commanded nothing to hold, so it draws none.
     /// </summary>
     private static TrueHeading? HeadingVectorHeading(AircraftState aircraft)
     {
         ControlTargets targets = aircraft.Targets;
-        bool headingOnly = (targets.NavigationRoute.Count == 0) && !aircraft.IsOnGround && (targets.AssignedMagneticHeading is null);
-        return headingOnly && (aircraft.Phases?.CurrentPhase is null or InitialClimbPhase) ? targets.TargetTrueHeading : null;
+        bool headingOnly =
+            (targets.NavigationRoute.Count == 0) && !aircraft.IsOnGround && !aircraft.IsShadow && (targets.AssignedMagneticHeading is null);
+        return (headingOnly && (aircraft.Phases?.CurrentPhase is null or InitialClimbPhase))
+            ? (targets.TargetTrueHeading ?? aircraft.TrueHeading)
+            : null;
     }
 
     /// <summary>A two-point line from <paramref name="origin"/> along <paramref name="trueCourse"/> for <see cref="RouteEndTailNm"/>.</summary>
@@ -478,8 +482,8 @@ public static class NavRouteOverlayProjector
     /// the route-end course's fix and true course, the final approach course's stored state (<see cref="FinalApproachKey"/>),
     /// and each queued DEPART heading or JRADO or JRADI radial (<see cref="QueuedVectorKey"/>).
     /// Empty when there are none, so it leaves an existing fingerprint unchanged.
-    /// The heading vector adds nothing: its origin is the aircraft's position and its heading the target heading, both in
-    /// the training fingerprint already.
+    /// The heading vector adds nothing: its origin is the aircraft's position and its heading the target heading, or the
+    /// present heading it holds past a straight-on route end, both in the training fingerprint already.
     /// </summary>
     internal static string BuildPendingShapeKey(AircraftState aircraft)
     {
@@ -734,7 +738,10 @@ public static class NavRouteOverlayProjector
     /// Projects the remaining coded departure legs (from the active leg on) as chained vectors, each
     /// labeled with its crossing restriction. Fix-terminated legs end at their fix; open-ended legs
     /// (CA/VA/CD/VD/CR/VR) draw a nominal-length vector along the leg course, since their real endpoint
-    /// is a condition, not a point. A CA/VA "climb to" altitude is shown as an at-or-above floor.
+    /// is a condition, not a point. A CA/VA "climb to" altitude is shown as an at-or-above floor. A VM/FM
+    /// (heading-to-manual-termination) leg draws along its course from the aircraft when it is active, from its own fix
+    /// (an FM's fix is where the leg starts) or the chain point when it is later, and it is the last leg drawn: past it
+    /// the later coded legs are flown only after ATC vectors.
     /// </summary>
     private static List<NavRouteShapeDto> BuildCodedLegVectors(AircraftState aircraft, DepartureProcedurePhase departure)
     {
@@ -745,41 +752,75 @@ public static class NavRouteOverlayProjector
         for (int i = start; i < departure.Legs.Count; i++)
         {
             ProcedureLeg leg = departure.Legs[i];
-
-            LatLon end;
-            if (leg.FixPosition is { } fixPos)
-            {
-                end = fixPos;
-            }
-            else if (leg.CourseMagnetic is { } course)
-            {
-                end = GeoMath.ProjectPoint(anchor, new MagneticHeading(course).ToTrue(aircraft.Declination), CodedLegNominalNm);
-            }
-            else
+            LatLon origin = CodedLegOrigin(aircraft, leg, i == start, anchor);
+            if (CodedLegEnd(aircraft, leg, origin) is not { } end)
             {
                 // No fix and no course to place the leg — stop rather than chain from a stale anchor.
                 break;
             }
 
-            List<string> labels = BuildCodedLegLabels(leg);
-            shapes.Add(
-                new NavRouteShapeDto(
-                    NavRouteShapeKind.CodedLegVector,
-                    [
-                        [anchor.Lat, anchor.Lon],
-                        [end.Lat, end.Lon],
-                    ],
-                    labels.Count > 0 ? labels : null,
-                    labels.Count > 0 ? end.Lat : null,
-                    labels.Count > 0 ? end.Lon : null
-                )
-            );
+            shapes.Add(CodedLegShape(origin, end, BuildCodedLegLabels(leg)));
+
+            if (leg.Type == ProcedureLegType.HeadingToManual)
+            {
+                // A manual termination hands the rest of the procedure to ATC's vectors (AIM 5-2-9).
+                break;
+            }
 
             anchor = end;
         }
 
         return shapes;
     }
+
+    /// <summary>
+    /// Where a coded leg's vector starts: the aircraft for the active manual-termination leg (it is flown from wherever the
+    /// aircraft is), an FM leg's own fix (the leg starts there), else the chain's previous end.
+    /// </summary>
+    private static LatLon CodedLegOrigin(AircraftState aircraft, ProcedureLeg leg, bool active, LatLon anchor)
+    {
+        if (leg.Type != ProcedureLegType.HeadingToManual)
+        {
+            return anchor;
+        }
+
+        if (active)
+        {
+            return aircraft.Position;
+        }
+
+        return (leg.FixPosition ?? anchor);
+    }
+
+    /// <summary>
+    /// Where a coded leg's drawn vector ends: a manual-termination leg always a nominal length along its course from its
+    /// origin (its fix is where the leg starts), any other leg at its fix, else along its course from
+    /// <paramref name="origin"/>.
+    /// </summary>
+    private static LatLon? CodedLegEnd(AircraftState aircraft, ProcedureLeg leg, LatLon origin)
+    {
+        if ((leg.FixPosition is { } fixPos) && (leg.Type != ProcedureLegType.HeadingToManual))
+        {
+            return fixPos;
+        }
+
+        return leg.CourseMagnetic is { } course
+            ? GeoMath.ProjectPoint(origin, new MagneticHeading(course).ToTrue(aircraft.Declination), CodedLegNominalNm)
+            : null;
+    }
+
+    /// <summary>One coded leg's vector from <paramref name="origin"/> to <paramref name="end"/>, its restriction labels at the far end.</summary>
+    private static NavRouteShapeDto CodedLegShape(LatLon origin, LatLon end, List<string> labels) =>
+        new(
+            NavRouteShapeKind.CodedLegVector,
+            [
+                [origin.Lat, origin.Lon],
+                [end.Lat, end.Lon],
+            ],
+            (labels.Count > 0) ? labels : null,
+            (labels.Count > 0) ? end.Lat : null,
+            (labels.Count > 0) ? end.Lon : null
+        );
 
     private static List<string> BuildCodedLegLabels(ProcedureLeg leg)
     {

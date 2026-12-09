@@ -21,6 +21,7 @@
 - Zooming the Scope out with the mouse wheel stops at 256 NM without sliding the map, and the range readout matches the picture.
 - Clicking a Scope view card's close or dock button no longer takes typing away from the Scope entry.
 - A Scope aircraft menu, tag field menu or flyout closes when its aircraft is deleted or the traffic is cleared.
+- Show nav route draws a SID's heading-to-manual leg from the aircraft and nothing past it, and the present heading once a route ends.
 - The ERAM clear-weather mark in Scope entries and popups draws as a circle, not a lowercase o; mono text now uses its intended JetBrains Mono.
 - A live-traffic surface target that ASDE-X labels with another flight's callsign takes the radar's callsign when the two positions agree, instead of becoming a phantom.
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
