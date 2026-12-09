@@ -760,6 +760,30 @@ public class ScopeCommandTests
         Assert.Equal(Usage, main.StatusText);
     }
 
+    /// <summary>A usage line typed into the Scope entry is the preview's error, as CRC shows what it refused.</summary>
+    [AvaloniaFact]
+    public async Task AnEntryUsageError_ShowsInTheErrorKind()
+    {
+        (_, ScopeViewModel scope) = await OpenScopeAsync();
+        try
+        {
+            scope.ProfileKind = ScopeProfileKind.Eram;
+
+            Assert.True(scope.TypeEntryText(".scope nosuchverb"));
+            Assert.True(scope.ExecuteEntry());
+            await scope.LastEntryRun;
+
+            ScopeEntryResponse? response = scope.EntryResponse;
+            Assert.NotNull(response);
+            Assert.Equal(ScopeResponseKind.Error, response.Kind);
+            Assert.StartsWith("Usage: .scope", response.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
     [AvaloniaFact]
     public async Task TypedRange_ThroughTheCommandLine_ChangesTheRange()
     {

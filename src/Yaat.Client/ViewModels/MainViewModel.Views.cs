@@ -37,7 +37,7 @@ public partial class MainViewModel
             return false;
         }
 
-        sink.ReportStatus(RunViewVerb(scope, parts));
+        ReportScopeResult(sink, RunViewVerb(scope, parts));
         return true;
     }
 

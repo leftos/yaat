@@ -124,6 +124,54 @@ public class MainViewModelScopeSinkTests
         AssertCommandLineUntouched(vm, statusBefore);
     }
 
+    /// <summary>A usage line from <c>.scope</c> is an error to the sink, never a status: the Scope shows it red.</summary>
+    [AvaloniaTheory]
+    [InlineData(".scope")]
+    [InlineData(".scope nosuchverb")]
+    public async Task ScopeUsageError_IsReportedAsAnError(string line)
+    {
+        MainViewModel vm = await NewVmAsync();
+        string statusBefore = vm.StatusText;
+
+        RecordingSink sink = await SendAsync(vm, line);
+
+        string message = Assert.Single(sink.Messages);
+        Assert.StartsWith("Usage: .scope", message, StringComparison.Ordinal);
+        Assert.Equal([message], sink.Errors);
+        AssertCommandLineUntouched(vm, statusBefore);
+    }
+
+    /// <summary>A usage line from <c>.view</c> is an error to the sink, never a status: the Scope shows it red.</summary>
+    [AvaloniaTheory]
+    [InlineData(".view ssa")]
+    [InlineData(".view nosuch on")]
+    public async Task ViewUsageError_IsReportedAsAnError(string line)
+    {
+        MainViewModel vm = await NewVmAsync();
+        using var scope = new ScopeViewModel(vm, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        vm.OpenScope = scope;
+        string statusBefore = vm.StatusText;
+
+        RecordingSink sink = await SendAsync(vm, line);
+
+        string message = Assert.Single(sink.Messages);
+        Assert.StartsWith("Usage: .view", message, StringComparison.Ordinal);
+        Assert.Equal([message], sink.Errors);
+        AssertCommandLineUntouched(vm, statusBefore);
+    }
+
+    /// <summary>A success echo from <c>.scope</c> stays a status, which the Scope shows as its response text.</summary>
+    [AvaloniaFact]
+    public async Task ScopeSuccess_IsReportedAsStatus()
+    {
+        MainViewModel vm = await NewVmAsync();
+
+        RecordingSink sink = await SendAsync(vm, ".scope range 40");
+
+        Assert.Equal([".scope range 40"], sink.Messages);
+        Assert.Empty(sink.Errors);
+    }
+
     [AvaloniaFact]
     public async Task CrcAliasCommand_ReportsToTheSink()
     {

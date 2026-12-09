@@ -242,6 +242,32 @@ public partial class MainViewModel
     /// <summary>Puts <paramref name="data"/> in the video-map cache, as a facility's map load would. Test seam.</summary>
     internal void CacheVideoMapForTesting(VideoMapData data) => _videoMapService.CacheForTesting(data);
 
+    // The result prefixes of a .scope or .view error: a usage line, an unknown name, a retired verb, a refused pref-set change.
+    private static readonly string[] ScopeErrorPrefixes =
+    [
+        "Usage:",
+        "Unknown video map: ",
+        "Unknown Radar DB item: ",
+        "Unknown Radar profile ",
+        "Unknown Radar datablock ",
+        "Unknown aircraft: ",
+        "Unknown pref set: ",
+        "Pref set exists: ",
+        "Bad pref set name: ",
+        "Could not save pref sets: ",
+        "retired: ",
+    ];
+
+    // The whole results of a .scope or .view verb that are an error rather than a status.
+    private static readonly HashSet<string> ScopeErrorResults = new(StringComparer.Ordinal)
+    {
+        ReducedDriRefusal,
+        ScopeNoHomeCenter,
+        "Pref sets are not available",
+        "No facility: pref sets need an active position",
+        ScopeViewModel.NoActivePrefSetMessage,
+    };
+
     /// <summary>
     /// Handles <c>.scope range</c>, <c>.scope template</c>, <c>.scope brite</c>, <c>.scope map</c>, <c>.scope db</c>,
     /// <c>.scope pref</c>, <c>.scope profile</c>, <c>.scope others</c>, <c>.scope auto</c>,
@@ -257,9 +283,28 @@ public partial class MainViewModel
             return false;
         }
 
-        sink.ReportStatus(RunScopeVerb(scope, parts));
+        ReportScopeResult(sink, RunScopeVerb(scope, parts));
         return true;
     }
+
+    /// <summary>
+    /// Reports a <c>.scope</c> or <c>.view</c> result to <paramref name="sink"/>: a usage line or a refusal goes as an error,
+    /// so the Scope shows it red; every echo and empty success goes as a status.
+    /// </summary>
+    private static void ReportScopeResult(ICommandTextSink sink, string text)
+    {
+        if (IsScopeErrorResult(text))
+        {
+            sink.ReportError(text);
+            return;
+        }
+
+        sink.ReportStatus(text);
+    }
+
+    /// <summary>Whether <paramref name="text"/> is a usage line, an unknown name or a refusal, which changed nothing.</summary>
+    private static bool IsScopeErrorResult(string text) =>
+        (ScopeErrorResults.Contains(text)) || (Array.Exists(ScopeErrorPrefixes, prefix => text.StartsWith(prefix, StringComparison.Ordinal)));
 
     /// <summary>Runs the verb in <paramref name="parts"/>[1] against <paramref name="scope"/> and returns the status text.</summary>
     private string RunScopeVerb(ScopeViewModel scope, string[] parts)
