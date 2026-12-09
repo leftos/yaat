@@ -73,7 +73,7 @@
 ## YAAT Scope
 
 ### Fixes and polish (0/35 done)
-- [ ] YAAT-2460 Clear-weather mark draws as a lowercase o in Scope entries and popups · release vNext
+- [/] YAAT-2460 Clear-weather mark draws as a lowercase o in Scope entries and popups · release vNext
 - [ ] YAAT-2445 Start a SID's VM/FM coded-leg vector at the aircraft, not where the leg began · release vNext
 - [ ] YAAT-2444 Draw the present heading when a route ends with no next instruction (straight-on branch) · release vNext
 - [ ] YAAT-2429 Keep the YAAT Scope's entry focused after a dock card's close or dock button · release vNext
@@ -157,6 +157,9 @@
 - [ ] YAAT-2634 Scope STARS: MF B: beacon code display toggles
 - [ ] YAAT-2633 Scope STARS: MF F: altitude filters
 - [ ] YAAT-2632 Scope STARS: MF D: flight-plan digest, slewed coordinates, consolidation display
+
+### No milestone
+- [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 
 ## Controller-AI coaching
 
@@ -1731,11 +1734,10 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (4/33 done)
+### 2 Refinements and rulings (5/33 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
-  - [/] YAAT-3628 Client-driver CRC survives a driver restart: owner token names the session owner; re-attach on adoption
-  - [ ] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers
+  - [ ] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers · release vNext
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
