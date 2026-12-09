@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3655 pen ink look on vStrips strips</title>
+<style>
+  :root { --bg:#1b1c1e; --surface:#252629; --raised:#2D2F33; --border:#3A3C41; --text:#ECEDEF; --subtle:#9DA3AD; --accent:#8EB8FF; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { width:1180px; margin:0 auto; padding:28px 24px 40px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  .intro { color:var(--subtle); margin:0 0 6px; max-width:1100px; }
+  .notes { color:var(--subtle); margin:0 0 22px; padding-left:18px; }
+  .lane { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px 18px 18px; margin:0 0 18px; }
+  .lane h2 { font-size:16px; margin:0 0 2px; }
+  .lane h2 .tag { display:inline-block; min-width:22px; color:var(--accent); }
+  .caption { color:var(--subtle); margin:0 0 12px; }
+  .row { display:flex; align-items:flex-start; gap:22px; margin-bottom:12px; }
+  .scale { color:var(--subtle); font-size:12px; margin:0 0 4px; }
+  .bay { background:#2D2F33; padding:6px; border-radius:4px; display:inline-block; }
+  .bay svg { display:block; }
+  .menu { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:4px 0; width:190px; box-shadow:0 6px 18px rgba(0,0,0,.45); font-size:13px; margin-top:22px; position:relative; }
+  .menu::before { content:""; position:absolute; left:-30px; top:-14px; width:14px; height:20px;
+    background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 20'%3E%3Cpath d='M1 1v15l4-4 3 7 2.5-1-3-7h5.5z' fill='white' stroke='black' stroke-width='1'/%3E%3C/svg%3E"); }
+  .mi { margin:0 4px; padding:5px 8px; border-radius:4px; display:flex; justify-content:space-between; }
+  .mi.dim { color:var(--subtle); }
+  .sep { height:1px; background:#34363B; margin:4px 0; }
+  .section { margin:2px 12px 4px; font-size:11px; font-weight:700; letter-spacing:.6px; color:var(--accent); }
+  .swatches { display:flex; gap:8px; margin:2px 12px 6px; }
+  .sw { width:22px; height:22px; border-radius:50%; border:2px solid #ECEDEF33; }
+  .sw.on { outline:2px solid var(--text); outline-offset:2px; }
+  footer { color:var(--subtle); font-size:12px; margin-top:8px; }
+  code { font-family:"JetBrains Mono", Consolas, monospace; font-size:12px; color:var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>YAAT-3655: pen ink colour and width on vStrips strips</h1>
+  <p class="intro">The same handwritten notes on the same full strip in every lane; only the ink changes. Each lane shows the strip at its real size (1x, 540 x 66 px) and at 2x for detail.</p>
+  <ul class="notes">
+    <li>An underline under the callsign, a checkmark in box 1, <b>FL240</b> scrawled over box 8a, a circle round the route fix <b>LKV</b>, and <b>RV</b> in box 9.</li>
+    <li>Every stroke is drawn the vNAS way: points smoothed with quadratic curves through segment midpoints, round caps and joins, above the printed text and typed boxes.</li>
+  </ul>
+  <div id="lanes"></div>
+  <footer>Mock only: the strip is a likeness of <code>FlightStripControl</code> (cream #EEEBE0 paper, #BFBBAE lines, bold monospace print) squeezed to the vNAS ink canvas of 540 x 66; the stroke data is hand-made, not recorded pen input.</footer>
+</main>
+<svg id="measure" width="0" height="0" style="position:absolute;visibility:hidden"></svg>
+<script>
+"use strict";
+const INK = { black: "#000000", red: "#D90000", green: "#008C00", blue: "#004DE6" };
+const PAPER = "#EEEBE0", LINE = "#BFBBAE", PRINT = "#111111";
+const MONO = "'JetBrains Mono', Consolas, Menlo, monospace";
+const SVGNS = "http://www.w3.org/2000/svg";
+
+function seeded(seed) {
+  return function () {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = seeded(3655);
+
+// Turn hand-placed corner points into pen-like dense input: about one sample every 1.6 px, with a little hand tremor.
+function resample(points, step, jitter) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, last = (i === points.length - 1) && (k === n);
+      const j = last ? 0 : jitter;
+      out.push([ax + (bx - ax) * t + (rand() - 0.5) * j, ay + (by - ay) * t + (rand() - 0.5) * j]);
+    }
+  }
+  return out;
+}
+
+function ellipse(cx, cy, rx, ry, startDeg, sweepDeg, tiltDeg, grow) {
+  const pts = [], n = Math.ceil(Math.abs(sweepDeg) / 10), tilt = tiltDeg * Math.PI / 180;
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, a = (startDeg + sweepDeg * f) * Math.PI / 180, g = 1 + grow * f;
+    const x = Math.cos(a) * rx * g, y = Math.sin(a) * ry * g;
+    pts.push([cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)]);
+  }
+  return pts;
+}
+
+// Single-stroke handwriting glyphs in a unit cell: x 0..0.8, y 0 (top) .. 1 (baseline).
+const GLYPHS = {
+  F: [[[0.62, 0.02], [0.12, 0.05], [0.1, 0.5], [0.08, 1.0]], [[0.1, 0.5], [0.5, 0.47]]],
+  L: [[[0.12, 0.0], [0.1, 0.5], [0.09, 1.0], [0.4, 0.98], [0.7, 0.95]]],
+  2: [[[0.07, 0.27], [0.15, 0.09], [0.32, 0.0], [0.52, 0.03], [0.64, 0.18], [0.6, 0.38], [0.45, 0.58], [0.25, 0.78], [0.05, 0.98], [0.38, 0.97], [0.74, 0.94]]],
+  4: [[[0.47, 0.0], [0.25, 0.34], [0.04, 0.66], [0.4, 0.66], [0.78, 0.64]], [[0.56, 0.3], [0.55, 0.65], [0.54, 1.02]]],
+  0: [ellipse(0.38, 0.5, 0.29, 0.5, -95, 385, 6, 0.06)],
+  R: [[[0.1, 1.0], [0.1, 0.5], [0.12, 0.03], [0.35, 0.0], [0.55, 0.05], [0.65, 0.2], [0.59, 0.37], [0.41, 0.48], [0.13, 0.5], [0.36, 0.7], [0.7, 1.0]]],
+  V: [[[0.0, 0.0], [0.17, 0.5], [0.33, 1.0], [0.5, 0.5], [0.72, -0.02]]],
+};
+
+function word(text, x0, baseline, size, slant, rotDeg) {
+  const strokes = [], rot = rotDeg * Math.PI / 180;
+  let x = x0;
+  for (const ch of text) {
+    for (const stroke of GLYPHS[ch]) {
+      strokes.push(stroke.map(([u, v]) => {
+        const px = x + (u + (1 - v) * slant) * size, py = baseline - size + v * size;
+        const dx = px - x0, dy = py - baseline;
+        return [x0 + dx * Math.cos(rot) - dy * Math.sin(rot), baseline + dx * Math.sin(rot) + dy * Math.cos(rot)];
+      }));
+    }
+    x += size * (ch === "0" ? 0.78 : 0.84);
+  }
+  return strokes;
+}
+
+function measureToken(text, x, y, size) {
+  const m = document.getElementById("measure");
+  const t = document.createElementNS(SVGNS, "text");
+  t.setAttribute("x", x); t.setAttribute("y", y);
+  t.setAttribute("font-family", MONO); t.setAttribute("font-size", size); t.setAttribute("font-weight", "700");
+  t.textContent = text;
+  m.appendChild(t);
+  const b = t.getBBox();
+  m.removeChild(t);
+  return b;
+}
+
+// Strip geometry: columns 118 / 46 / 90 / route / 32 / 32 / 34 px, rows 26 / 20 / 20, inside the 540 x 66 vNAS ink canvas.
+const COLS = [0, 118, 164, 254, 442, 474, 506, 540];
+const ROWS = [0, 26, 46, 66];
+const ROUTE_X = 260;
+const ROUTE = [
+  { y: 16, text: "KOAK CNDEL5 PYE J501" },
+  { y: 37, text: "FMG J5 " },
+  { y: 58, text: "HAWKZ7 KSEA" },
+];
+
+function buildNotes() {
+  const upTo = measureToken(ROUTE[1].text.replace(/ /g, "\u00a0") + "LKV", ROUTE_X, ROUTE[1].y, 12);
+  const fix = measureToken("LKV", ROUTE_X, ROUTE[1].y, 12);
+  const cx = upTo.x + upTo.width - fix.width / 2, cy = fix.y + fix.height / 2;
+  return [
+    { name: "underline", c: INK.black, strokes: [[[4, 17.2], [18, 16.9], [34, 16.7], [50, 16.4], [57, 15.7], [59, 14.8]]] },
+    { name: "check", c: INK.green, strokes: [[[447.5, 12.5], [450.5, 15.5], [453.5, 19.5], [455.5, 22], [458.5, 16.5], [462.5, 9], [468, 2.5]]] },
+    { name: "FL240", c: INK.red, strokes: word("FL240", 170, 44.5, 15, 0.22, -4) },
+    { name: "circle", c: INK.blue, strokes: [ellipse(cx, cy, fix.width / 2 + 5.5, fix.height / 2 + 3, 200, 395, -5, 0.1)] },
+    { name: "RV", c: INK.red, strokes: word("RV", 510, 63, 13.5, 0.18, -3) },
+  ].map((n) => ({ ...n, strokes: n.strokes.map((s) => resample(s, 1.6, 0.35)) }));
+}
+
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const f = (p) => p[0].toFixed(2) + " " + p[1].toFixed(2);
+
+// vNAS constant-width stroke: one path, quadratic curves through segment midpoints.
+function smoothPath(p) {
+  if (p.length < 3) return "M" + f(p[0]) + " L" + f(p[p.length - 1]);
+  let d = "M" + f(p[0]) + " L" + f(mid(p[0], p[1]));
+  for (let i = 1; i < p.length - 1; i++) d += " Q" + f(p[i]) + " " + f(mid(p[i], p[i + 1]));
+  return d + " L" + f(p[p.length - 1]);
+}
+
+// vNAS varying-width stroke: each segment drawn at its own point's width.
+function smoothSegments(p) {
+  const segs = [{ d: "M" + f(p[0]) + " L" + f(mid(p[0], p[1])), i: 0 }];
+  for (let i = 1; i < p.length - 1; i++) segs.push({ d: "M" + f(mid(p[i - 1], p[i])) + " Q" + f(p[i]) + " " + f(mid(p[i], p[i + 1])), i });
+  segs.push({ d: "M" + f(mid(p[p.length - 2], p[p.length - 1])) + " L" + f(p[p.length - 1]), i: p.length - 1 });
+  return segs;
+}
+
+// Pencil-like pressure: light touch-down, firm middle, lift-off taper; 1 to 3 px.
+function pressureWidths(p, seed) {
+  const r = seeded(seed), n = p.length;
+  return p.map((_, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    const body = Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.55);
+    return Math.max(1, Math.min(3, 1 + 2 * body * (0.85 + 0.15 * r())));
+  });
+}
+
+function barcode() {
+  const r = seeded(487);
+  let x = 36, out = "";
+  while (x < 112) {
+    const w = r() < 0.5 ? 1 : 2;
+    out += '<rect x="' + x + '" y="50" width="' + w + '" height="12" fill="' + PRINT + '"/>';
+    x += w + (r() < 0.6 ? 1 : 2);
+  }
+  return out;
+}
+
+function stripBase() {
+  const t = (x, y, s, txt, extra) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" ' + (extra || "") + ">" + txt + "</text>";
+  let s = '<rect x="0.5" y="0.5" width="539" height="65" fill="' + PAPER + '" stroke="' + LINE + '"/>';
+  for (const x of COLS.slice(1, -1)) s += '<line x1="' + (x + 0.5) + '" y1="0" x2="' + (x + 0.5) + '" y2="66" stroke="' + LINE + '"/>';
+  for (const y of ROWS.slice(1, -1)) s += '<line x1="442" y1="' + (y + 0.5) + '" x2="540" y2="' + (y + 0.5) + '" stroke="' + LINE + '"/>';
+  s += '<g font-family="' + MONO.replace(/'/g, "&#39;") + '" font-weight="700" fill="' + PRINT + '">';
+  s += t(5, 14, 13, "DAL713") + t(5, 24.5, 8, "2");
+  s += t(5, 40.5, 13, "B739/L") + t(5, 60.5, 13, "487");
+  s += t(122, 18, 13, "4621") + t(122, 40.5, 13, "P1450") + t(122, 60.5, 13, "350");
+  s += t(168, 18, 13, "KOAK KSEA");
+  ROUTE.forEach((l, i) => { s += t(ROUTE_X, l.y, 12, i === 1 ? l.text.replace(/ /g, "\u00a0") + "LKV J1 BTG" : l.text); });
+  s += "</g>" + barcode();
+  return s;
+}
+
+function inkLayer(notes, lane) {
+  let s = '<g fill="none" stroke-linecap="round" stroke-linejoin="round">';
+  let seed = 11;
+  for (const n of notes) {
+    for (const p of n.strokes) {
+      seed++;
+      if (lane.pressure) {
+        const w = pressureWidths(p, seed);
+        for (const seg of smoothSegments(p)) s += '<path d="' + seg.d + '" stroke="' + lane.color(n) + '" stroke-width="' + w[seg.i].toFixed(2) + '"/>';
+      } else {
+        s += '<path d="' + smoothPath(p) + '" stroke="' + lane.color(n) + '" stroke-width="2"/>';
+      }
+    }
+  }
+  return s + "</g>";
+}
+
+function strip(notes, lane, scale) {
+  return '<svg xmlns="' + SVGNS + '" viewBox="0 0 540 66" width="' + 540 * scale + '" height="' + 66 * scale + '">' + stripBase() + inkLayer(notes, lane) + "</svg>";
+}
+
+const PICKER = '<div class="menu" aria-label="Strip menu with pen colour picker">' +
+  '<div class="mi">Push to <span>&rsaquo;</span></div><div class="mi">Delete</div><div class="sep"></div>' +
+  '<div class="section">PEN INK</div><div class="swatches">' +
+  '<div class="sw" style="background:#000000" title="Black #000000"></div>' +
+  '<div class="sw on" style="background:#D90000" title="Red #D90000"></div>' +
+  '<div class="sw" style="background:#008C00" title="Green #008C00"></div>' +
+  '<div class="sw" style="background:#004DE6" title="Blue #004DE6"></div></div>' +
+  '<div class="mi dim">Clear ink</div></div>';
+
+const LANES = [
+  { tag: "A", title: "Fixed black #000000, 2 px", caption: "One black pen: every stroke is a single smoothed path at a constant 2 px; nothing to choose.", color: () => INK.black },
+  { tag: "B", title: "Black, pressure-varying 1 to 3 px (pencil)", caption: "One black pen whose width follows pen pressure point by point, light at touch-down and lift-off, each segment drawn at its own width.", color: () => INK.black, pressure: true },
+  { tag: "C", title: "vNAS palette with a picker (black, red, green, blue), 2 px", caption: "The four vNAS colours, picked from a swatch row in the strip's right-click menu; each stroke keeps the colour it was drawn in, all at 2 px.", color: (n) => n.c, picker: true },
+  { tag: "D", title: "Fixed blue #004DE6 (ballpoint), 2 px", caption: "One blue ballpoint pen at a constant 2 px, so handwriting always stands apart from the black printed text.", color: () => INK.blue },
+];
+
+const notes = buildNotes();
+document.getElementById("lanes").innerHTML = LANES.map((lane) =>
+  '<section class="lane" id="lane-' + lane.tag + '"><h2><span class="tag">' + lane.tag + ".</span> " + lane.title + "</h2>" +
+  '<p class="caption">' + lane.caption + "</p>" +
+  '<div class="row"><div><p class="scale">1x (real size)</p><div class="bay">' + strip(notes, lane, 1) + "</div></div>" + (lane.picker ? PICKER : "") + "</div>" +
+  '<div><p class="scale">2x</p><div class="bay">' + strip(notes, lane, 2) + "</div></div></section>"
+).join("");
+</script>
+</body>
+</html>
