@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -83,7 +84,10 @@ public class Issue438SfoLuawPivotTests(ITestOutputHelper output)
         var phase = new LineUpPhase();
         phase.OnStart(ctx);
 
-        output.WriteLine($"[OnStart] state={phase.CurrentState} targetHdg={ctx.Targets.TargetTrueHeading?.Degrees.ToString("F1") ?? "null"}");
+        output.WriteLine(
+            $"[OnStart] state={phase.CurrentState} "
+                + $"targetHdg={ctx.Targets.TargetTrueHeading?.Degrees.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
+        );
         Assert.Equal(LineUpPhase.State.GraphTaxi, phase.CurrentState);
         Assert.True(
             ctx.Targets.TargetTrueHeading is null,

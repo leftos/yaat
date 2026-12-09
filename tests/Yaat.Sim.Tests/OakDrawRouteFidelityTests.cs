@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -372,7 +373,10 @@ public class OakDrawRouteFidelityTests
                     broken++;
                     if (broken <= 5)
                     {
-                        failures.AppendLine($"{a.Id}->{b.Id}: TAXI {string.Join(" ", path)} -> {(resolved is null ? fail : "wrong nodes")}");
+                        failures.AppendLine(
+                            CultureInfo.InvariantCulture,
+                            $"{a.Id}->{b.Id}: TAXI {string.Join(" ", path)} -> {(resolved is null ? fail : "wrong nodes")}"
+                        );
                     }
                 }
             }

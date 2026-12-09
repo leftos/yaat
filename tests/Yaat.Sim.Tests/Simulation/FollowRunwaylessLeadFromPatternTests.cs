@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -2564,7 +2565,8 @@ public class FollowRunwaylessLeadFromPatternTests(ITestOutputHelper output)
             Assert.True(altitudeAtSequencing is not null, "N123AB never sequenced a PTN-ENTRY within the window");
             List<double> last = [.. rates.TakeLast(10)];
             output.WriteLine(
-                $"Planned |rate| over the last {last.Count} s before sequencing: {string.Join(", ", last.Select(r => r.ToString("F0")))}"
+                $"Planned |rate| over the last {last.Count} s before sequencing: "
+                    + $"{string.Join(", ", last.Select(r => r.ToString("F0", CultureInfo.InvariantCulture)))}"
             );
             for (int k = 1; k < last.Count; k++)
             {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data;
@@ -65,7 +66,9 @@ public class CfixSpeedAccelerationTests(ITestOutputHelper output)
         Assert.NotNull(aircraft);
 
         double initialIas = aircraft.IndicatedAirspeed;
-        output.WriteLine($"Spawn IAS={initialIas:F1}, TargetSpeed={aircraft.Targets.TargetSpeed?.ToString("F1") ?? "null"}");
+        output.WriteLine(
+            $"Spawn IAS={initialIas:F1}, TargetSpeed={aircraft.Targets.TargetSpeed?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
+        );
 
         // CFIX should set TargetSpeed=210 at dispatch
         Assert.Equal(210.0, aircraft.Targets.TargetSpeed);

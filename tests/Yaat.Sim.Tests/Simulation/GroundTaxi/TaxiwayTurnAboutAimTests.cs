@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -246,7 +247,7 @@ public class TaxiwayTurnAboutAimTests(ITestOutputHelper output)
                 + $"reversal's start; reversal rolled out on {rollOutDeg:F1}°"
         );
         LogReversalStart(run.Poses, run.Track, run.Junction, run.Outgoing);
-        output.WriteLine($"headings: {string.Join(" ", run.Poses.Select(p => p.HeadingDeg.ToString("F0")))}");
+        output.WriteLine($"headings: {string.Join(" ", run.Poses.Select(p => p.HeadingDeg.ToString("F0", CultureInfo.InvariantCulture)))}");
 
         Assert.True(
             reversalYawDeg <= MaxN152spYawDeg,
@@ -338,10 +339,12 @@ public class TaxiwayTurnAboutAimTests(ITestOutputHelper output)
                 ),
         ];
         output.WriteLine(
-            $"past {run.Outgoing.TaxiwayName}'s bearing before established (deg): {string.Join(" ", pastDeg.Select(d => d.ToString("F1")))}"
+            $"past {run.Outgoing.TaxiwayName}'s bearing before established (deg): "
+                + $"{string.Join(" ", pastDeg.Select(d => d.ToString("F1", CultureInfo.InvariantCulture)))}"
         );
         output.WriteLine(
-            $"off {run.Outgoing.TaxiwayName}'s centreline once established (ft): {string.Join(" ", offLineFt.Select(d => d.ToString("F1")))}"
+            $"off {run.Outgoing.TaxiwayName}'s centreline once established (ft): "
+                + $"{string.Join(" ", offLineFt.Select(d => d.ToString("F1", CultureInfo.InvariantCulture)))}"
         );
         Assert.True(
             establishedOnSegment == 1,
@@ -599,7 +602,7 @@ public class TaxiwayTurnAboutAimTests(ITestOutputHelper output)
         List<(LatLon A, LatLon B)> pavement = PavedCentrelines(run.Layout, run.Junction, run.D.TaxiwayName, run.Outgoing.TaxiwayName);
         output.WriteLine(
             $"gear half {gearHalfFt:F2} ft; excess per sample: "
-                + string.Join(" ", run.Poses.Select(p => WorstGearExcessFt([p], pavement, gearHalfFt).ToString("F1")))
+                + string.Join(" ", run.Poses.Select(p => WorstGearExcessFt([p], pavement, gearHalfFt).ToString("F1", CultureInfo.InvariantCulture)))
         );
         double worstExcessFt = WorstGearExcessFt(run.Poses, pavement, gearHalfFt);
         Assert.True(
@@ -806,7 +809,7 @@ public class TaxiwayTurnAboutAimTests(ITestOutputHelper output)
         List<double> exitOffFt = ExitOffCentrelineFt(ReplayPosesOnSegmentOne(held.Engine, held.Aircraft, held.Route), outgoing, held.Junction);
         output.WriteLine(
             $"off {outgoing.TaxiwayName}'s centreline from established to {PreTurnBlendFt:F0} ft short of node {outgoing.ToNodeId} (ft): "
-                + string.Join(" ", exitOffFt.Select(d => d.ToString("F1")))
+                + string.Join(" ", exitOffFt.Select(d => d.ToString("F1", CultureInfo.InvariantCulture)))
         );
         Assert.NotEmpty(exitOffFt);
         Assert.All(exitOffFt, ft => Assert.True(ft <= OnCentrelineFt, $"established on {outgoing.TaxiwayName} but {ft:F1} ft off its centreline"));

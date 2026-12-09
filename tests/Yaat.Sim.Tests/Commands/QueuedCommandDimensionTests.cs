@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -1097,7 +1098,7 @@ public class QueuedCommandDimensionTests
 
         Assert.True(
             climbFiredAtFt is >= 950 and < 1300,
-            $"the climb must fire passing 1,000 ft, fired at {climbFiredAtFt?.ToString("F0") ?? "never"}"
+            $"the climb must fire passing 1,000 ft, fired at {climbFiredAtFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "never"}"
         );
         Assert.True(ac.Altitude > 4900 && ac.Altitude < 5100, $"...and be flown: the aircraft should level at 5,000, but is at {ac.Altitude:F0}");
         Assert.True(squawk.IsApplied, "the squawk applies once the departure phases end");

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -198,7 +199,7 @@ public sealed class SpeedMaxCommandTests
             }
         );
 
-        _output.WriteLine($"Switched at {string.Join(", ", switchAltitudes.Select(alt => alt.ToString("F0")))} ft");
+        _output.WriteLine($"Switched at {string.Join(", ", switchAltitudes.Select(alt => alt.ToString("F0", CultureInfo.InvariantCulture)))} ft");
         Assert.InRange(ac.Altitude, 34_990, 35_010);
         double switchedAt = Assert.Single(switchAltitudes);
         Assert.True(
@@ -893,7 +894,10 @@ public sealed class SpeedMaxCommandTests
             }
         );
 
-        _output.WriteLine($"Switched at {string.Join(", ", switchAltitudes.Select(alt => alt.ToString("F0")))} ft; worst excess {worstExcess:F1} kt");
+        _output.WriteLine(
+            $"Switched at {string.Join(", ", switchAltitudes.Select(alt => alt.ToString("F0", CultureInfo.InvariantCulture)))} ft; worst excess "
+                + $"{worstExcess:F1} kt"
+        );
         Assert.InRange(ac.Altitude, 7_990, 8_010);
         Assert.Single(switchAltitudes);
         Assert.True(worstExcess <= SpeedSnapKts, $"flew {worstExcess:F1} kt past the type's maximum");

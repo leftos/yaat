@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -71,7 +72,7 @@ public class PushTaxiwayFacingJunctionTests(ITestOutputHelper output)
         double offDeg = GeoMath.AbsBearingDifference(ac.TrueHeading.Degrees, expectedDeg);
         double shortFt = NoseTipShortOfFt(ac, junction);
         output.WriteLine(
-            $"nose-toward-junction headings {string.Join("/", towardJunctionDeg.Select(d => d.ToString("F1")))}; stand {standDeg:F1}; expected {expectedDeg:F1}; "
+            $"nose-toward-junction headings {string.Join("/", towardJunctionDeg.Select(d => d.ToString("F1", CultureInfo.InvariantCulture)))}; stand {standDeg:F1}; expected {expectedDeg:F1}; "
                 + $"ended on {ac.TrueHeading.Degrees:F1}, nose tip {shortFt:F1} ft short of the junction"
         );
         Assert.True(

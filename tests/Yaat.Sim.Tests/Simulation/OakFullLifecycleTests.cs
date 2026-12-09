@@ -124,7 +124,7 @@ public class OakFullLifecycleTests(ITestOutputHelper output)
             aircraft,
             300,
             "hold short 28R",
-            ac => ac.GroundSpeed < 0.5 && ac.Phases?.CurrentPhase?.Name?.StartsWith("Holding Short") == true
+            ac => ac.GroundSpeed < 0.5 && ac.Phases?.CurrentPhase?.Name?.StartsWith("Holding Short", StringComparison.Ordinal) == true
         );
         HoldShortPoint? holdShort28R = FindActiveHoldShort(aircraft, "28R");
         Assert.NotNull(holdShort28R);
@@ -146,7 +146,7 @@ public class OakFullLifecycleTests(ITestOutputHelper output)
             aircraft,
             300,
             "hold short 28L",
-            ac => ac.GroundSpeed < 0.5 && ac.Phases?.CurrentPhase?.Name?.StartsWith("Holding Short") == true
+            ac => ac.GroundSpeed < 0.5 && ac.Phases?.CurrentPhase?.Name?.StartsWith("Holding Short", StringComparison.Ordinal) == true
         );
         HoldShortPoint? holdShort28L = FindActiveHoldShort(aircraft, "28L");
         Assert.NotNull(holdShort28L);

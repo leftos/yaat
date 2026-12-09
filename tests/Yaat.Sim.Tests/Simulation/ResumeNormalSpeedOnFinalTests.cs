@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -261,10 +262,13 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         double touchdownIas = FlyToLanding(engine, JetCallsign, runway);
         aircraft = engine.FindAircraft(JetCallsign)!;
         double? standing = aircraft.Targets.TargetSpeed;
-        output.WriteLine($"at touchdown: {touchdownIas:F0} kt, target {standing?.ToString("F0") ?? "(none)"} (restored was {restored:F0} kt)");
+        output.WriteLine(
+            $"at touchdown: {touchdownIas:F0} kt, target {standing?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"} (restored was "
+                + $"{restored:F0} kt)"
+        );
         Assert.True(
             (standing is null) || (standing.Value <= touchdownIas + SnapToleranceKts),
-            $"a {standing?.ToString("F0")} kt target survived to the runway at {touchdownIas:F0} kt"
+            $"a {standing?.ToString("F0", CultureInfo.InvariantCulture)} kt target survived to the runway at {touchdownIas:F0} kt"
         );
 
         for (int t = 1; t <= RolloutSeconds; t++)
@@ -434,7 +438,9 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
         CommandResult resume = engine.SendCommand(TurbopropCallsign, "RNS");
         Assert.True(resume.Success, resume.Message);
 
-        output.WriteLine($"target after RNS on an unticked phase: {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}");
+        output.WriteLine(
+            $"target after RNS on an unticked phase: {aircraft.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}"
+        );
         Assert.Null(aircraft.Targets.TargetSpeed);
     }
 
@@ -711,7 +717,7 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"  t+{t, 3}s: {aircraft.IndicatedAirspeed:F0} kt at {AlongFinalNm(aircraft, runway):F1} nm, "
-                        + $"target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}, "
+                        + $"target {aircraft.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}, "
                         + $"cap {RegulatoryCapKts(engine, aircraft):F0}, {aircraft.Altitude:F0} ft"
                 );
             }
@@ -734,7 +740,8 @@ public class ResumeNormalSpeedOnFinalTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"{what} after {t}s: {aircraft.IndicatedAirspeed:F0} kt at {AlongFinalNm(aircraft, runway):F1} nm, "
-                        + $"target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}, cap {RegulatoryCapKts(engine, aircraft):F0}"
+                        + $"target {aircraft.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}, cap "
+                        + $"{RegulatoryCapKts(engine, aircraft):F0}"
                 );
                 return aircraft;
             }

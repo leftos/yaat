@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -130,7 +131,10 @@ public abstract class FollowGroundAtRunwayBarTestBase(ITestOutputHelper output)
         );
         GroundNode nearBar = staged.Ground.Layout.Nodes[Assert.IsType<HoldingShortPhase>(staged.Follower.Phases?.CurrentPhase).HoldShort.NodeId];
         double? roomFt = FollowingPhase.RoomBeyondFarBarFt(staged.Follower, plan, staged.Leader, new FollowingPhase.BarCrossing(nearBar, []));
-        Output.WriteLine($"merge at node {plan.MergeNode} aheadOfLead={plan.MergeAheadOfLead}; room beyond 1R {roomFt?.ToString("F0") ?? "none"} ft");
+        Output.WriteLine(
+            $"merge at node {plan.MergeNode} aheadOfLead={plan.MergeAheadOfLead}; room beyond 1R "
+                + $"{roomFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"} ft"
+        );
         Assert.True(plan.MergeAheadOfLead, $"the merge at node {plan.MergeNode} is not ahead of the held leader");
         // No room: the tail would stop short of the far bar, or the give-way stop itself lies short of it (no far bar before it).
         Assert.True(roomFt is null or < 0.0, $"the follower fits beyond 1R ({roomFt:F0} ft of room)");

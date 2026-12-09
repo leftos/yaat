@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -133,7 +134,7 @@ public class FollowBreaksOnLeaderPatternEntryTests(ITestOutputHelper output)
         output.WriteLine($"{label}:");
         output.WriteLine($"  leader   {Leader}  phase={lead.Phases?.CurrentPhase?.GetType().Name ?? "none"}  ias={lead.IndicatedAirspeed:F1}");
         output.WriteLine(
-            $"  follower {Follower}  phase={follower.Phases?.CurrentPhase?.GetType().Name ?? "none"}  ias={follower.IndicatedAirspeed:F1}  tgtSpd={follower.Targets.TargetSpeed?.ToString("F1") ?? "null"}  follCS={follower.Approach.FollowingCallsign ?? "null"}"
+            $"  follower {Follower}  phase={follower.Phases?.CurrentPhase?.GetType().Name ?? "none"}  ias={follower.IndicatedAirspeed:F1}  tgtSpd={follower.Targets.TargetSpeed?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}  follCS={follower.Approach.FollowingCallsign ?? "null"}"
         );
         output.WriteLine($"  gap={gap:F3} nm  warnings=[{string.Join("; ", follower.PendingWarnings)}]");
     }

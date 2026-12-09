@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -242,8 +243,9 @@ public class Sfo28rArrivalOccupancyTests(ITestOutputHelper output)
     private VacateStats AssertVacatesWithinTheExitLeg(VacateTrace trace, string[] acceptedExits, int maxVacateSeconds)
     {
         output.WriteLine(
-            $"{trace.Callsign} ({trace.Runway}): landing={trace.LandingSecond?.ToString() ?? "(never)"} "
-                + $"exit={trace.ExitSecond?.ToString() ?? "(never)"} clear={trace.ClearSecond?.ToString() ?? "(never)"} "
+            $"{trace.Callsign} ({trace.Runway}): landing={trace.LandingSecond?.ToString(CultureInfo.InvariantCulture) ?? "(never)"} "
+                + $"exit={trace.ExitSecond?.ToString(CultureInfo.InvariantCulture) ?? "(never)"} "
+                + $"clear={trace.ClearSecond?.ToString(CultureInfo.InvariantCulture) ?? "(never)"} "
                 + $"→ {trace.PhaseAfterExit ?? "(nothing)"} via {trace.ExitTaxiway ?? "(no taxiway)"}"
         );
 

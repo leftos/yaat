@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -410,7 +411,8 @@ public class SfoHoldShortLiveSegmentTests(ITestOutputHelper output)
             engine.TickOneSecond();
             output.WriteLine(
                 $"t={WindowStartSeconds + second}s dist={DistanceFt(aircraft.Position, junction.Position):F0} ft gs={aircraft.GroundSpeed:F1} kt "
-                    + $"cap={(aircraft.Ground.SpeedLimit is { } cap ? cap.ToString("F0") : "none")} phase={PhaseName(aircraft)}"
+                    + $"cap={(aircraft.Ground.SpeedLimit is { } cap ? cap.ToString("F0", CultureInfo.InvariantCulture) : "none")} "
+                    + $"phase={PhaseName(aircraft)}"
             );
             if (aircraft.Ground.SpeedLimit is not null)
             {
@@ -589,7 +591,10 @@ public class SfoHoldShortLiveSegmentTests(ITestOutputHelper output)
             }
         }
 
-        output.WriteLine($"phase {PhaseName(aircraft)}; speeds: {string.Join(" ", trace.SpeedsAfterIssue.Select(s => s.ToString("F1")))}");
+        output.WriteLine(
+            $"phase {PhaseName(aircraft)}; speeds: "
+                + $"{string.Join(" ", trace.SpeedsAfterIssue.Select(s => s.ToString("F1", CultureInfo.InvariantCulture)))}"
+        );
         return new HsRun(aircraft, spawn, junction, issued, trace);
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -1599,7 +1600,7 @@ public class FollowGroundOnGraphTests(ITestOutputHelper output)
         Assert.True(
             run.Seconds.TakeLast(5).All(s => s.SpeedKts < 0.05),
             "the follower was not holding at the end: last speeds "
-                + string.Join(", ", run.Seconds.TakeLast(5).Select(s => s.SpeedKts.ToString("F2")))
+                + string.Join(", ", run.Seconds.TakeLast(5).Select(s => s.SpeedKts.ToString("F2", CultureInfo.InvariantCulture)))
         );
         (double tailFt, double barFt, bool sameSide) = TailAgainstBar(run);
         Assert.True(sameSide && (tailFt > barFt), $"the follower held with its tail {tailFt:F0} ft from 28R's centreline, the bar is {barFt:F0} ft");

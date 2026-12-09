@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -931,7 +932,10 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                     }
                 }
 
-                Assert.True(releasedAt is <= ReleaseWithinSeconds, $"UAL2237 left the give-way at t+{releasedAt?.ToString() ?? "never"}");
+                Assert.True(
+                    releasedAt is <= ReleaseWithinSeconds,
+                    $"UAL2237 left the give-way at t+{releasedAt?.ToString(CultureInfo.InvariantCulture) ?? "never"}"
+                );
                 Assert.True(speedAtReleaseKt > 0, $"UAL2237 should be moving on down N when it leaves the give-way, gs {speedAtReleaseKt:F1}");
             }
         );
@@ -1036,7 +1040,8 @@ public class SfoGiveWayCrossingTests(ITestOutputHelper output, SfoGiveWayPrefixF
                 }
 
                 output.WriteLine(
-                    $"first release at t+{firstReleaseAt?.ToString() ?? "none"}: UAL2237 hold {held.Ground.Hold?.Kind.ToString() ?? "-"}, "
+                    $"first release at t+{firstReleaseAt?.ToString(CultureInfo.InvariantCulture) ?? "none"}: UAL2237 hold "
+                        + $"{held.Ground.Hold?.Kind.ToString() ?? "-"}, "
                         + $"UAL926 hold {traffic.Ground.Hold?.Kind.ToString() ?? "-"}"
                 );
                 Assert.True(firstReleaseAt is not null, "both still give way to each other after 120 s");

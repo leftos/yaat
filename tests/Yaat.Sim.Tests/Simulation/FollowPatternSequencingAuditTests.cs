@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -1167,7 +1168,10 @@ public class FollowPatternSequencingAuditTests
             followerBaseAt ??= IsBaseOrLater(follower) ? s : null;
         }
 
-        _output.WriteLine($"lead base at {leadBaseAt?.ToString() ?? "never"} s, follower base at {followerBaseAt?.ToString() ?? "never"} s");
+        _output.WriteLine(
+            $"lead base at {leadBaseAt?.ToString(CultureInfo.InvariantCulture) ?? "never"} s, follower base at "
+                + $"{followerBaseAt?.ToString(CultureInfo.InvariantCulture) ?? "never"} s"
+        );
         Assert.NotNull(followerBaseAt);
         Assert.True((leadBaseAt is not null) && (leadBaseAt <= followerBaseAt), "the follower turned base ahead of its go-around lead");
     }

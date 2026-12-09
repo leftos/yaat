@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data;
@@ -155,7 +156,7 @@ public class Issue72DescentProfileTests(ITestOutputHelper output)
                 string routeNames = string.Join("→", aircraft.Targets.NavigationRoute.Select(f => f.Name));
                 string nextFix = aircraft.Targets.NavigationRoute.Count > 0 ? aircraft.Targets.NavigationRoute[0].Name : "(none)";
                 output.WriteLine(
-                    $"{t, 5} {aircraft.Altitude, 7:F0} {aircraft.Targets.TargetAltitude?.ToString("F0") ?? "null", 7} {aircraft.VerticalSpeed, 6:F0} {nextFix, -8} {routeNames}"
+                    $"{t, 5} {aircraft.Altitude, 7:F0} {aircraft.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 7} {aircraft.VerticalSpeed, 6:F0} {nextFix, -8} {routeNames}"
                 );
             }
         }

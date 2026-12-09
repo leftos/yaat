@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Yaat.Sim.Data.Airport;
 
@@ -221,7 +222,7 @@ public static partial class FilletComparisonGates
             {
                 string twyA = match.Groups["twyA"].Value;
                 string twyB = match.Groups["twyB"].Value;
-                junctionId = int.Parse(match.Groups["junction"].Value);
+                junctionId = int.Parse(match.Groups["junction"].Value, CultureInfo.InvariantCulture);
                 taxiwayKey = string.CompareOrdinal(twyA, twyB) <= 0 ? $"{twyA}/{twyB}" : $"{twyB}/{twyA}";
                 return true;
             }

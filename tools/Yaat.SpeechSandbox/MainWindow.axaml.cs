@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -277,7 +278,7 @@ public partial class MainWindow : Window
         sb.Append("LLM model source: ")
             .AppendLine(string.IsNullOrWhiteSpace(_preferences.LlmModelPath) ? "(not configured)" : _preferences.LlmModelPath);
         sb.Append("LLM configured: ").AppendLine(_llmService.IsConfigured ? "yes" : "no");
-        sb.Append("LLM GPU layers: ").AppendLine(_preferences.LlmGpuLayers.ToString());
+        sb.Append("LLM GPU layers: ").AppendLine(_preferences.LlmGpuLayers.ToString(CultureInfo.InvariantCulture));
         sb.Append("Speech enabled in prefs: ").AppendLine(_preferences.SpeechEnabled ? "yes" : "no");
         return sb.ToString();
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Speech;
@@ -1476,11 +1477,11 @@ public class PhraseologyMapperTests
 
         public void WriteLine(string message) => _sb.AppendLine(message);
 
-        public void WriteLine(string format, params object[] args) => _sb.AppendLine(string.Format(format, args));
+        public void WriteLine(string format, params object[] args) => _sb.AppendLine(string.Format(CultureInfo.InvariantCulture, format, args));
 
         public void Write(string message) => _sb.Append(message);
 
-        public void Write(string format, params object[] args) => _sb.Append(string.Format(format, args));
+        public void Write(string format, params object[] args) => _sb.Append(string.Format(CultureInfo.InvariantCulture, format, args));
 
         public string Output => _sb.ToString();
 

@@ -322,14 +322,14 @@ internal static partial class OuroborosRunner
     {
         OuroborosCase c = r.Case;
         var sb = new StringBuilder();
-        sb.AppendLine($"# {c.Name}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"# {c.Name}");
         sb.AppendLine();
-        sb.AppendLine($"Callsign:        {c.Callsign}");
-        sb.AppendLine($"Input canonical: {c.Canonical}");
-        sb.AppendLine($"Verdict:         {VerdictLabel(r)}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Callsign:        {c.Callsign}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Input canonical: {c.Canonical}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Verdict:         {VerdictLabel(r)}");
         if (r.SetupFailure is not null)
         {
-            sb.AppendLine($"Setup failure:   {r.SetupFailure}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Setup failure:   {r.SetupFailure}");
         }
         sb.AppendLine();
         sb.AppendLine("--- Readback (terminal form) ---");
@@ -338,25 +338,28 @@ internal static partial class OuroborosRunner
         sb.AppendLine("--- Readback (TTS form) ---");
         sb.AppendLine(r.ReadbackTts ?? "<none>");
         sb.AppendLine();
-        sb.AppendLine($"Synth: {r.SynthMs} ms");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Synth: {r.SynthMs} ms");
         if (r.WavPath is not null)
         {
-            sb.AppendLine($"WAV:   {r.WavPath}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"WAV:   {r.WavPath}");
         }
         sb.AppendLine();
         for (int i = 0; i < r.Trials.Count; i++)
         {
             TrialResult t = r.Trials[i];
-            sb.AppendLine($"--- Trial {i + 1}/{r.Trials.Count} ({(t.Passed ? "PASS" : "FAIL")} via {t.WinnerStage}) ---");
-            sb.AppendLine($"Whisper transcript: {t.RawTranscript ?? "<none>"}");
-            sb.AppendLine($"Normalized:         {t.Normalized ?? "<none>"}");
-            sb.AppendLine($"Rule canonical:     {t.RuleCanonical ?? "<null>"}");
-            sb.AppendLine($"LLM canonical:      {t.LlmCanonical ?? "<not run>"}");
+            sb.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"--- Trial {i + 1}/{r.Trials.Count} ({(t.Passed ? "PASS" : "FAIL")} via {t.WinnerStage}) ---"
+            );
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Whisper transcript: {t.RawTranscript ?? "<none>"}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Normalized:         {t.Normalized ?? "<none>"}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Rule canonical:     {t.RuleCanonical ?? "<null>"}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"LLM canonical:      {t.LlmCanonical ?? "<not run>"}");
             if (t.Notes is not null)
             {
-                sb.AppendLine($"Notes:              {t.Notes}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"Notes:              {t.Notes}");
             }
-            sb.AppendLine($"Timings: stt={t.SttMs} ms, rule={t.RuleMs} ms, llm={t.LlmMs} ms");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Timings: stt={t.SttMs} ms, rule={t.RuleMs} ms, llm={t.LlmMs} ms");
             sb.AppendLine();
         }
         string path = Path.Combine(casesDir, $"{c.Name}.txt");
@@ -368,7 +371,10 @@ internal static partial class OuroborosRunner
         var sb = new StringBuilder();
         sb.AppendLine("# Ouroboros round-trip report");
         sb.AppendLine();
-        sb.AppendLine($"Corpus: `{corpusPath}` — {results.Count} cases × {trials} trial{(trials == 1 ? "" : "s")} each");
+        sb.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"Corpus: `{corpusPath}` — {results.Count} cases × {trials} trial{(trials == 1 ? "" : "s")} each"
+        );
         sb.AppendLine();
         sb.AppendLine("| Case | Input | Verdict | Pass/N | Most-frequent recovery | synth ms |");
         sb.AppendLine("| --- | --- | --- | --: | --- | --: |");
@@ -401,7 +407,7 @@ internal static partial class OuroborosRunner
         int passCount = results.Count(r => r.Verdict == CaseVerdict.Pass);
         int flakyCount = results.Count(r => r.Verdict == CaseVerdict.Flaky);
         int failCount = results.Count(r => r.Verdict == CaseVerdict.Fail);
-        sb.AppendLine($"**{passCount} pass, {flakyCount} flaky, {failCount} fail** (of {results.Count}).");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"**{passCount} pass, {flakyCount} flaky, {failCount} fail** (of {results.Count}).");
         sb.AppendLine();
         var notGreen = results.Where(r => r.Verdict != CaseVerdict.Pass).ToList();
         if (notGreen.Count > 0)
@@ -409,7 +415,7 @@ internal static partial class OuroborosRunner
             sb.AppendLine("Cases needing attention (per-case dumps at `cases/{name}.txt`):");
             foreach (CaseResult? r in notGreen)
             {
-                sb.AppendLine($"- `{r.Case.Name}` ({r.PassCount}/{r.TrialCount}) — {r.SetupFailure ?? "see trials"}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{r.Case.Name}` ({r.PassCount}/{r.TrialCount}) — {r.SetupFailure ?? "see trials"}");
             }
         }
         await File.WriteAllTextAsync(Path.Combine(outDir, "report.md"), sb.ToString()).ConfigureAwait(false);

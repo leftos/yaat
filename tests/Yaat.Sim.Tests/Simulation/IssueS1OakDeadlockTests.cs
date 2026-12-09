@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -93,8 +94,8 @@ public class IssueS1OakDeadlockTests(ITestOutputHelper output)
 
             output.WriteLine(
                 $"t={t}: "
-                    + $"{Winner} gs={w.GroundSpeed:F1} lim={w.Ground.SpeedLimit?.ToString("F1") ?? "null"} | "
-                    + $"{Yielder} gs={y.GroundSpeed:F1} lim={y.Ground.SpeedLimit?.ToString("F1") ?? "null"} "
+                    + $"{Winner} gs={w.GroundSpeed:F1} lim={w.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} | "
+                    + $"{Yielder} gs={y.GroundSpeed:F1} lim={y.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} "
                     + $"gap={GeoMath.DistanceNm(w.Position, y.Position) * 6076.12:F0}ft"
             );
 

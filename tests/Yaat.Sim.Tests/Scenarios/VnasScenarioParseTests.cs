@@ -60,7 +60,11 @@ public class VnasScenarioParseTests
             return;
         }
 
-        var files = Directory.GetFiles(dir, "*.json").Where(f => !Path.GetFileName(f).StartsWith("_")).OrderBy(f => f).ToList();
+        var files = Directory
+            .GetFiles(dir, "*.json")
+            .Where(f => !Path.GetFileName(f).StartsWith("_", StringComparison.Ordinal))
+            .OrderBy(f => f)
+            .ToList();
 
         if (files.Count == 0)
         {

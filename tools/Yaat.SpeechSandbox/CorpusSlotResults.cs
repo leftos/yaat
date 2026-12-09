@@ -83,7 +83,7 @@ public static class CorpusSlotReport
     {
         if (unbuilt is { Count: > 0 })
         {
-            report.AppendLine($"- Callsigns with no entity: {string.Join("; ", unbuilt)}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"- Callsigns with no entity: {string.Join("; ", unbuilt)}");
         }
     }
 
@@ -94,7 +94,7 @@ public static class CorpusSlotReport
         {
             string weight = decoder.AcousticWeight.ToString(CultureInfo.InvariantCulture);
             string prob = decoder.ConfidentWordProb.ToString(CultureInfo.InvariantCulture);
-            report.AppendLine($"- Decoder: acoustic weight {weight}, confident word prob {prob}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"- Decoder: acoustic weight {weight}, confident word prob {prob}");
         }
     }
 
@@ -110,10 +110,13 @@ public static class CorpusSlotReport
     private static void AppendRoom(StringBuilder report, CorpusSlotRoomResult room)
     {
         report.AppendLine();
-        report.AppendLine($"### Slots: {room.Room}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"### Slots: {room.Room}");
         report.AppendLine();
-        report.AppendLine($"| Group | Clips | {string.Join(" | ", KindLabels)} | all | Inserted/100 | Wrong addressee | Say again | No callsign |");
-        report.AppendLine($"|{string.Concat(Enumerable.Repeat("---|", KindLabels.Length + 7))}");
+        report.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"| Group | Clips | {string.Join(" | ", KindLabels)} | all | Inserted/100 | Wrong addressee | Say again | No callsign |"
+        );
+        report.AppendLine(CultureInfo.InvariantCulture, $"|{string.Concat(Enumerable.Repeat("---|", KindLabels.Length + 7))}");
         foreach (CorpusSlotGroup group in room.Groups)
         {
             report.AppendLine(GroupRow(group));
@@ -126,7 +129,7 @@ public static class CorpusSlotReport
             CorpusWerRunner.AppendTable(report, "Resolved", room.ResolvedWer);
         }
         report.AppendLine();
-        report.AppendLine($"Confidence gate on for {room.ConfidenceGated} of {room.Groups[0].Clips} clips");
+        report.AppendLine(CultureInfo.InvariantCulture, $"Confidence gate on for {room.ConfidenceGated} of {room.Groups[0].Clips} clips");
     }
 
     private static string GroupRow(CorpusSlotGroup group)

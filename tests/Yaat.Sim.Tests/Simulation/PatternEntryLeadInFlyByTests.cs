@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -72,7 +73,10 @@ public class PatternEntryLeadInFlyByTests(ITestOutputHelper output)
                 }
             }
 
-            output.WriteLine($"entry at t={observer.EntryAt?.ToString() ?? "never"}, downwind at t={observer.DownwindAt?.ToString() ?? "never"}");
+            output.WriteLine(
+                $"entry at t={observer.EntryAt?.ToString(CultureInfo.InvariantCulture) ?? "never"}, downwind at "
+                    + $"t={observer.DownwindAt?.ToString(CultureInfo.InvariantCulture) ?? "never"}"
+            );
             output.WriteLine($"cumulative turn through the entry: {observer.CumulativeTurnDeg:F1} degrees");
 
             Assert.True(

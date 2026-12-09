@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -145,7 +146,7 @@ public class FollowDownwindLeadHeldTests(ITestOutputHelper output)
             Assert.True(
                 leadBaseAt is not null && leadBaseAt <= followerBaseAt,
                 $"OVERTAKE: {Follower} turned base at t={followerBaseAt} while its lead {Lead} "
-                    + $"was still on {leadPhaseWhenFollowerTurnedBase} (leadBaseAt={leadBaseAt?.ToString() ?? "never"}). "
+                    + $"was still on {leadPhaseWhenFollowerTurnedBase} (leadBaseAt={leadBaseAt?.ToString(CultureInfo.InvariantCulture) ?? "never"}). "
                     + $"FOLLOW must keep {Follower} behind {Lead} until it is safe to turn base behind it."
             );
         }

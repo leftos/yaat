@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -110,7 +111,8 @@ public class SfoClandfPastThresholdTests(ITestOutputHelper output)
 
         public string Describe() =>
             $"touchdown {TouchdownAlongFt:F0} ft (xte {TouchdownCrossTrackFt:F0} ft), max along on runway {MaxAlongOnRunwayFt:F0} ft, "
-            + $"first stop {FirstStopAlongFt?.ToString("F0") ?? "none"} ft, of {RunwayLengthFt:F0} ft; max descent {MaxDescentFpm:F0} fpm "
+            + $"first stop {FirstStopAlongFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"} ft, of {RunwayLengthFt:F0} ft; max descent "
+            + $"{MaxDescentFpm:F0} fpm "
             + $"(cap gave way: {CapGaveWay}, aim limit at touchdown {TouchdownAimLimitFt:F0} ft); left runway t={LeftRunwaySecond}";
     }
 

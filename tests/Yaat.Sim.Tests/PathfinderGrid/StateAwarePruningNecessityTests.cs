@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -58,7 +59,10 @@ public class StateAwarePruningNecessityTests
     {
         var report = new StringBuilder();
         report.AppendLine("# State-aware A* pruning — necessity sweep (production node-id pruning vs (node,bearing) oracle)");
-        report.AppendLine($"bucket={BearingBucketDeg}deg  maxExpansions={MaxExpansions}  parkingPairSample={ParkingPairSampleSize}");
+        report.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"bucket={BearingBucketDeg}deg  maxExpansions={MaxExpansions}  parkingPairSample={ParkingPairSampleSize}"
+        );
         report.AppendLine();
 
         int grandHard = 0;
@@ -72,7 +76,7 @@ public class StateAwarePruningNecessityTests
             AirportGroundLayout? layout = new TestAirportGroundData(FilletMode.Standard).GetLayout(airport);
             if (layout is null)
             {
-                report.AppendLine($"## {airport}: layout unavailable — SKIP");
+                report.AppendLine(CultureInfo.InvariantCulture, $"## {airport}: layout unavailable — SKIP");
                 report.AppendLine();
                 continue;
             }
@@ -112,8 +116,9 @@ public class StateAwarePruningNecessityTests
             grandAnomaly += counts.GetValueOrDefault(Verdict.Anomaly);
             grandInconclusive += counts.GetValueOrDefault(Verdict.Inconclusive);
 
-            report.AppendLine($"## {airport}  ({grid.Count} pairs)");
+            report.AppendLine(CultureInfo.InvariantCulture, $"## {airport}  ({grid.Count} pairs)");
             report.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"  AGREE={counts.GetValueOrDefault(Verdict.Agree)}  "
                     + $"AGREE_UNREACHABLE={counts.GetValueOrDefault(Verdict.AgreeUnreachable)}  "
                     + $"HARD={counts.GetValueOrDefault(Verdict.Hard)}  "
@@ -122,7 +127,10 @@ public class StateAwarePruningNecessityTests
                     + $"ANOMALY={counts.GetValueOrDefault(Verdict.Anomaly)}  "
                     + $"INCONCLUSIVE={counts.GetValueOrDefault(Verdict.Inconclusive)}"
             );
-            report.AppendLine($"  latency: production={prodMs}ms  oracle={orcMs}ms  (ratio {(prodMs == 0 ? 0 : (double)orcMs / prodMs):F1}x)");
+            report.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"  latency: production={prodMs}ms  oracle={orcMs}ms  (ratio {(prodMs == 0 ? 0 : (double)orcMs / prodMs):F1}x)"
+            );
             if (diffs.Count > 0)
             {
                 report.AppendLine("  diffs:");

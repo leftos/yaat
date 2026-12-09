@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -1498,7 +1499,9 @@ public class ClimbViaTopAltitudeTests
             fesikSequenced = !ac.Targets.NavigationRoute.Exists(f => f.Name == "FESIK");
         }
 
-        _output.WriteLine($"assigned speeds seen: {string.Join(" -> ", assignedSeen.Select(s => s?.ToString() ?? "none"))}");
+        _output.WriteLine(
+            $"assigned speeds seen: {string.Join(" -> ", assignedSeen.Select(s => s?.ToString(CultureInfo.InvariantCulture) ?? "none"))}"
+        );
         Assert.True(fesikSequenced, "FESIK was not sequenced");
         Assert.True(ac.Altitude >= gateFt, "the aircraft never flew through the gate");
         Assert.Equal([230, assignedBefore], assignedSeen);

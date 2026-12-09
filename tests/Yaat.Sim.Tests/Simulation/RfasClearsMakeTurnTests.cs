@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Tower;
@@ -93,7 +94,7 @@ public class RfasClearsMakeTurnTests(ITestOutputHelper output)
                 $"After RFAS at t={RfasTime + 5}: phasesNull={postRfas.Phases is null} "
                     + $"currentPhase={postRfas.Phases?.CurrentPhase?.GetType().Name ?? "(none)"} "
                     + $"hasExplicitSpeed={postRfas.Targets.HasExplicitSpeedCommand} "
-                    + $"assignedSpeed={postRfas.Targets.AssignedSpeed?.ToString() ?? "null"}"
+                    + $"assignedSpeed={postRfas.Targets.AssignedSpeed?.ToString(CultureInfo.InvariantCulture) ?? "null"}"
             );
 
             // The lateral 360 survives the speed instruction.

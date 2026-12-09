@@ -372,8 +372,8 @@ public class CallsignParserTests
         IReadOnlyList<string> variants = CallsignParser.GetSpokenVariants("N12345", "C172", NoActiveCallsigns);
         Assert.Contains("november one two three four five", variants);
         // C172 manufacturer is cessna, family is skyhawk — both should appear
-        Assert.Contains(variants, v => v.StartsWith("cessna "));
-        Assert.Contains(variants, v => v.StartsWith("skyhawk "));
+        Assert.Contains(variants, v => v.StartsWith("cessna ", StringComparison.Ordinal));
+        Assert.Contains(variants, v => v.StartsWith("skyhawk ", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -406,7 +406,7 @@ public class CallsignParserTests
         IReadOnlyList<string> variants = CallsignParser.GetSpokenVariants("N12345", aircraftType: null, NoActiveCallsigns);
         Assert.Contains("november one two three four five", variants);
         Assert.Contains("november three four five", variants);
-        Assert.DoesNotContain(variants, v => v.StartsWith("cessna "));
+        Assert.DoesNotContain(variants, v => v.StartsWith("cessna ", StringComparison.Ordinal));
     }
 
     [Fact]

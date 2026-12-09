@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -1524,7 +1525,8 @@ public class FirmRateHoldShortTests(ITestOutputHelper output)
         // Read off the aircraft's own heading at rest, independent of how the route measures the stop: positive = past it.
         double restPastStopFt = GeoMath.AlongTrackDistanceNm(aircraft.Position, stop, aircraft.TrueHeading) * GeoMath.FeetPerNm;
         output.WriteLine(
-            $"speeds: {string.Join(" ", speeds.Select(s => s.ToString("F2")))}; stop moved {stopMovedFt:F1} ft from the painted "
+            $"speeds: {string.Join(" ", speeds.Select(s => s.ToString("F2", CultureInfo.InvariantCulture)))}; stop moved {stopMovedFt:F1} ft from "
+                + "the painted "
                 + $"{paintedStop}; {movedStopFt:F1} ft ahead of where the hold short arrived (firm stop {firmStopFt:F1} ft); "
                 + $"{stopPastNodeFt:F1} ft from the bar's node (positive = past); {stopOffRouteFt:F2} ft off the route; rolled {rolledFt:F1} ft; "
                 + $"rest {restToNodeFt:F1} ft from the node, stop {stopToNodeFt:F1} ft"

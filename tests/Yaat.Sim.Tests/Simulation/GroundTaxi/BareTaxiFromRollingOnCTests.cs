@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -115,7 +116,7 @@ public class BareTaxiFromRollingOnCTests(ITestOutputHelper output)
             nearestToJunctionFt = Math.Min(nearestToJunctionFt, Ft(aircraft.Position, junction.Position));
         }
 
-        output.WriteLine($"speeds after TAXI B: {string.Join(" ", speeds.Select(s => s.ToString("F2")))}");
+        output.WriteLine($"speeds after TAXI B: {string.Join(" ", speeds.Select(s => s.ToString("F2", CultureInfo.InvariantCulture)))}");
         Assert.IsType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase);
         double firmRate = CategoryPerformance.ExpediteExitDecelRate(AircraftCategory.Jet);
         double previousKts = issued.SpeedKts;

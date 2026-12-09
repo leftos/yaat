@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
@@ -78,8 +79,8 @@ public class EvaCappDescentBugTests(ITestOutputHelper output)
         string nextFix = route.Count > 0 ? route[0].Name : "(none)";
         output.WriteLine(
             $"t={t, 4} alt={ac.Altitude, 6:F0} vs={ac.VerticalSpeed, 6:F0} "
-                + $"tgtAlt={ac.Targets.TargetAltitude?.ToString("F0") ?? "null", 6} "
-                + $"asgAlt={ac.Targets.AssignedAltitude?.ToString("F0") ?? "null", 6} "
+                + $"tgtAlt={ac.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 6} "
+                + $"asgAlt={ac.Targets.AssignedAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 6} "
                 + $"phase=[{PhaseSummary(ac)}] next={nextFix}"
         );
     }

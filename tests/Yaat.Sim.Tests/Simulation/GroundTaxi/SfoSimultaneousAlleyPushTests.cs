@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -417,5 +418,5 @@ public class SfoSimultaneousAlleyPushTests
 
     private static double DistFt(LatLon from, LatLon to) => GeoMath.DistanceNm(from, to) * GeoMath.FeetPerNm;
 
-    private static string Format(double? limit) => limit?.ToString("F1") ?? "none";
+    private static string Format(double? limit) => limit?.ToString("F1", CultureInfo.InvariantCulture) ?? "none";
 }

@@ -360,12 +360,12 @@ public static class AtcOuroborosRunner
         var report = new StringBuilder();
         report.AppendLine("# ATC ouroboros report");
         report.AppendLine();
-        report.AppendLine($"- Seed {results.Seed}, {results.Cases} cases planned, {results.Trials} trials per case");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- Seed {results.Seed}, {results.Cases} cases planned, {results.Trials} trials per case");
         if (results.Speeds is not null)
         {
-            report.AppendLine($"- Piper speeds: {AtcOuroborosAnalysis.FormatSpeeds(results.Speeds)}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"- Piper speeds: {AtcOuroborosAnalysis.FormatSpeeds(results.Speeds)}");
         }
-        report.AppendLine($"- STT: `{results.SttModel}`  LLM: `{results.LlmModel}`");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- STT: `{results.SttModel}`  LLM: `{results.LlmModel}`");
         if (results.Timing is not null)
         {
             report.AppendLine(EvalRunner.TimingLine(results.Timing));
@@ -375,7 +375,7 @@ public static class AtcOuroborosRunner
             report.AppendLine(EvalRunner.DecodeLine(results.Decode));
         }
         report.AppendLine();
-        report.AppendLine($"**{TotalsLine(results)}**");
+        report.AppendLine(CultureInfo.InvariantCulture, $"**{TotalsLine(results)}**");
         report.AppendLine();
         report.AppendLine("## Per rule family (worst recognition first) — compared with the baseline");
         report.AppendLine();
@@ -391,7 +391,10 @@ public static class AtcOuroborosRunner
         report.AppendLine("|---|---|---|---|---|---|---|---|---|");
         foreach (FamilyResult f in results.Families)
         {
-            report.AppendLine($"| {f.Family} | {f.Cases} | {RateCells(f.Commands)} | {f.Pass} / {f.Flaky} / {f.Fail} | {FormatWer(f.MeanWer)} |");
+            report.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"| {f.Family} | {f.Cases} | {RateCells(f.Commands)} | {f.Pass} / {f.Flaky} / {f.Fail} | {FormatWer(f.MeanWer)} |"
+            );
         }
         report.AppendLine();
         report.AppendLine("## Per template (worst recognition first) — information only");
@@ -401,6 +404,7 @@ public static class AtcOuroborosRunner
         foreach (TemplateResult t in results.Templates)
         {
             report.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"| {t.Template} | {t.Family} | {t.Cases} | {RateCells(t.Commands)} | {t.Pass} / {t.Flaky} / {t.Fail} | {FormatWer(t.MeanWer)} |"
             );
         }
@@ -414,6 +418,7 @@ public static class AtcOuroborosRunner
         foreach (TemplateGap g in results.Gaps)
         {
             report.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"- `{g.Template}`: \"{g.Transcript}\" — expected `{g.ExpectedCanonical}`, got `{g.GotCanonical ?? "(null)"}` ({g.FailureReason})"
             );
         }
@@ -432,11 +437,11 @@ public static class AtcOuroborosRunner
             return;
         }
         report.AppendLine();
-        report.AppendLine($"- Totals: {Arrow(diff.Totals)}");
-        report.AppendLine($"- Regression: {(diff.HasRegression ? "yes" : "no")}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- Totals: {Arrow(diff.Totals)}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- Regression: {(diff.HasRegression ? "yes" : "no")}");
         foreach (string gap in diff.NewGaps)
         {
-            report.AppendLine($"- `{gap}` verified in the baseline and is a gap now");
+            report.AppendLine(CultureInfo.InvariantCulture, $"- `{gap}` verified in the baseline and is a gap now");
         }
         report.AppendLine();
         report.AppendLine("| Family | Change | Recognised (baseline → now) | Wrong (baseline → now) |");
@@ -444,6 +449,7 @@ public static class AtcOuroborosRunner
         foreach (FamilyDiff f in diff.Families)
         {
             report.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"| {f.Family} | {Arrow(f.Kind)} | {FormatRate(f.BaselineRecognitionRate)} → {FormatRate(f.CurrentRecognitionRate)} "
                     + $"| {FormatRate(f.BaselineErrorRate)} → {FormatRate(f.CurrentErrorRate)} |"
             );

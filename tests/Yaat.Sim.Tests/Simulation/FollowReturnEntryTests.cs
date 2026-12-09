@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -384,7 +385,7 @@ public class FollowReturnEntryTests(ITestOutputHelper output)
         double bankRate = VfrFollowPhase.BreakOffTurnRateDegPerSec(trace.GroundSpeedAtWarningKt);
         output.WriteLine(
             $"30° rate {bankRate:F3} deg/s at {trace.GroundSpeedAtWarningKt:F1} kt; first-10-s overrides "
-                + string.Join(", ", trace.EarlyTurnRateOverrides.Select(r => r?.ToString("F3") ?? "none"))
+                + string.Join(", ", trace.EarlyTurnRateOverrides.Select(r => r?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"))
         );
         Assert.NotEmpty(trace.EarlyTurnRateOverrides);
         Assert.All(trace.EarlyTurnRateOverrides, rate => Assert.True((rate is { } r) && (Math.Abs(r - bankRate) <= 0.01), $"override {rate}"));
@@ -564,7 +565,8 @@ public class FollowReturnEntryTests(ITestOutputHelper output)
         }
 
         output.WriteLine(
-            $"at the end: gap {trace.GapNm:F3} nm (least {trace.MinGapNm:F3} nm); lead passed at {trace.PassedAtSecond?.ToString() ?? "never"} s"
+            $"at the end: gap {trace.GapNm:F3} nm (least {trace.MinGapNm:F3} nm); lead passed at "
+                + $"{trace.PassedAtSecond?.ToString(CultureInfo.InvariantCulture) ?? "never"} s"
         );
         Assert.True(trace.GapNm > trace.GapAtWarningNm, $"gap {trace.GapNm:F3} nm did not open from {trace.GapAtWarningNm:F3} nm");
         return trace;
@@ -627,7 +629,8 @@ public class FollowReturnEntryTests(ITestOutputHelper output)
     private void LogBreakOffSample(BreakOffTrace trace, int second, AircraftState follower, double sideNm, bool turningOut) =>
         output.WriteLine(
             $"t={second}s {follower.Phases?.CurrentPhase?.GetType().Name ?? "none"} turningOut {turningOut} gap {trace.GapNm:F3} "
-                + $"side {sideNm:F3} hdg {follower.TrueHeading.Degrees:F0} trate {follower.Targets.TurnRateOverride?.ToString("F2") ?? "none"}"
+                + $"side {sideNm:F3} hdg {follower.TrueHeading.Degrees:F0} trate "
+                + $"{follower.Targets.TurnRateOverride?.ToString("F2", CultureInfo.InvariantCulture) ?? "none"}"
         );
 
     /// <summary>

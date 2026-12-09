@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -172,7 +173,7 @@ public class SfoGroundControlArrivalGoAroundTests(ITestOutputHelper output)
                 if (ac.Approach.SameRunwayProtectionFasInstructed && !fasInstructed)
                 {
                     fasInstructed = true;
-                    string held = ac.Targets.SpeedCeiling?.ToString("F0") ?? "(none)";
+                    string held = ac.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)";
                     output.WriteLine($"t={t}: {callsign} told to reduce to final approach speed, holding {held} kt");
                 }
 

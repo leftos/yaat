@@ -438,7 +438,9 @@ public class ArrivalCrossParallelWithoutTaxiTests(ITestOutputHelper output)
         output.WriteLine($"warnings: {string.Join(" | ", run.Warnings)}");
         Assert.Contains(
             run.Warnings,
-            w => w.StartsWith("CROSS 19R dropped: exit ", StringComparison.Ordinal) && w.EndsWith(" does not lead to runway 19R")
+            w =>
+                w.StartsWith("CROSS 19R dropped: exit ", StringComparison.Ordinal)
+                && w.EndsWith(" does not lead to runway 19R", StringComparison.Ordinal)
         );
         Assert.Null(run.Aircraft.Phases?.PreClearedCrossing);
     }

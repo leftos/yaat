@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -171,7 +172,7 @@ public class Issue5N152spNimiRvHeadingTests(ITestOutputHelper output)
                 // recorded snapshots because they hold the bug, not the fix.
                 output.WriteLine(
                     $"recorded snap t={t}: hdg={snapAc.TrueHeadingDeg:F1}° "
-                        + $"tgtTrue={snapAc.Targets?.TargetTrueHeadingDeg?.ToString("F1") ?? "(null)"}°"
+                        + $"tgtTrue={snapAc.Targets?.TargetTrueHeadingDeg?.ToString("F1", CultureInfo.InvariantCulture) ?? "(null)"}°"
                 );
             }
         }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Phases;
@@ -237,7 +238,8 @@ public class FinalApproachSpeedVarietyTests(ITestOutputHelper output)
         }
 
         Assert.Fail(
-            $"Aircraft never settled at Vref ({vref:F0}kts) [explicitGate={explicitGate?.ToString("F1") ?? "null"}, variety={varietyEnabled}]"
+            $"Aircraft never settled at Vref ({vref:F0}kts) [explicitGate={explicitGate?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}, "
+                + $"variety={varietyEnabled}]"
         );
         return 0;
     }

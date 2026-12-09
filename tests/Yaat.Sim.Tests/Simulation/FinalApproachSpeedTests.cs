@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -97,7 +98,7 @@ public class FinalApproachSpeedTests(ITestOutputHelper output)
 
                 output.WriteLine(
                     $"At {distNm:F1}nm: ias={ac.IndicatedAirspeed:F0}kts, fas={fas:F0}kts, "
-                        + $"tgtSpd={ac.Targets.TargetSpeed?.ToString("F0") ?? "null"}"
+                        + $"tgtSpd={ac.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "null"}"
                 );
 
                 Assert.True(
@@ -226,7 +227,7 @@ public class FinalApproachSpeedTests(ITestOutputHelper output)
 
                 output.WriteLine(
                     $"At {distNm:F2}nm: ias={ac.IndicatedAirspeed:F0}kts, fas={fas:F0}kts, configBand≤{configBand:F0}kts, "
-                        + $"tgtSpd={ac.Targets.TargetSpeed?.ToString("F0") ?? "null"}"
+                        + $"tgtSpd={ac.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "null"}"
                 );
 
                 Assert.True(

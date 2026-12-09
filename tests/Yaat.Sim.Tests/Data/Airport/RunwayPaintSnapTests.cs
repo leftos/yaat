@@ -66,6 +66,7 @@ public class RunwayPaintSnapTests(ITestOutputHelper output)
                 : double.NaN;
             double nearEndFt = Math.Min(CrossFt(rect, segment.A), CrossFt(rect, segment.B));
             report.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"#{node.Id} {node.RunwayId} {TaxiwayOf(layout, node)} seg {node.PaintSegmentIndex} ({(isMinted ? "minted" : "reused")}): "
                     + $"D_paint {CrossFt(rect, node.Position):F1} ft, D_rule (no-map bar) {ruleFt:F1} ft, near end {nearEndFt:F1} ft, "
                     + $"{offLineFt:F2} ft off the line, {toSnapFt:F2} ft from the snap point, {beyondEndFt:F1} ft past an end, "
@@ -73,7 +74,7 @@ public class RunwayPaintSnapTests(ITestOutputHelper output)
             );
         }
 
-        report.AppendLine($"{snapped.Length} snapped: {minted} minted, {snapped.Length - minted} reused");
+        report.AppendLine(CultureInfo.InvariantCulture, $"{snapped.Length} snapped: {minted} minted, {snapped.Length - minted} reused");
         output.WriteLine(report.ToString());
         Assert.True(allOnPaint, report.ToString());
         Assert.True(

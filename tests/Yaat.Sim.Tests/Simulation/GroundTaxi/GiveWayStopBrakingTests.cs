@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -108,7 +109,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 output.WriteLine(
                     $"t={second} {giver.Phases?.CurrentPhase?.Name} gs={giver.GroundSpeed:F1} hold={giver.Ground.Hold?.Kind} "
                         + $"off-track={clearanceFt:F1} ft decelRate={giver.Targets.DesiredDecelRate} | lead gs={lead.GroundSpeed:F1} "
-                        + $"limit={lead.Ground.SpeedLimit?.ToString("F1")}"
+                        + $"limit={lead.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)}"
                 );
                 if (stoppedAt < 0)
                 {
@@ -434,7 +435,8 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 speeds.Add((second, giver.GroundSpeed));
                 output.WriteLine(
                     $"t={second} gs={giver.GroundSpeed:F1} seg={giver.Ground.AssignedTaxiRoute?.CurrentSegmentIndex} hold={giver.Ground.Hold?.Kind} "
-                        + $"{giver.Phases?.CurrentPhase?.Name} limit={giver.Ground.SpeedLimit?.ToString("F1")} | lead gs={lead.GroundSpeed:F1}"
+                        + $"{giver.Phases?.CurrentPhase?.Name} limit={giver.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)} | lead "
+                        + $"gs={lead.GroundSpeed:F1}"
                 );
                 return giver.GroundSpeed < StationaryKts;
             }
@@ -537,7 +539,8 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                     || (giver.Ground.AssignedTaxiRoute?.CurrentSegmentIndex > nearBarSegmentIndex);
                 output.WriteLine(
                     $"t={second} gs={giver.GroundSpeed:F1} centre {centrePastFt:F1} ft past the hold line hold={giver.Ground.Hold?.Kind} "
-                        + $"{giver.Phases?.CurrentPhase?.Name} limit={giver.Ground.SpeedLimit?.ToString("F1")} | lead gs={lead.GroundSpeed:F1}"
+                        + $"{giver.Phases?.CurrentPhase?.Name} limit={giver.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)} | lead "
+                        + $"gs={lead.GroundSpeed:F1}"
                 );
                 return giver.GroundSpeed < StationaryKts;
             }
@@ -656,7 +659,8 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 windowOpen = windowOpen || (inCrossing && (tailPastFarFt < 0.0) && CrossingCurveBindsFrom(giver, lead));
                 output.WriteLine(
                     $"t={second} gs={giver.GroundSpeed:F2} {giver.Phases?.CurrentPhase?.Name} tail {tailPastFarFt:F1} ft past the far marking "
-                        + $"window={windowOpen} limit={giver.Ground.SpeedLimit?.ToString("F2")} | lead gs={lead.GroundSpeed:F1}"
+                        + $"window={windowOpen} limit={giver.Ground.SpeedLimit?.ToString("F2", CultureInfo.InvariantCulture)} | lead "
+                        + $"gs={lead.GroundSpeed:F1}"
                 );
                 countedFromKts = windowOpen ? giver.GroundSpeed : null;
                 return inCrossing && ((tailPastFarFt >= 0.0) || (giver.GroundSpeed < StationaryKts));
@@ -749,7 +753,7 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 limitedSeconds += crosser.Ground.SpeedLimit is null ? 0 : 1;
                 output.WriteLine(
                     $"t={second} gs={crosser.GroundSpeed:F1} {crosser.Phases?.CurrentPhase?.Name} "
-                        + $"limit={crosser.Ground.SpeedLimit?.ToString("F1")} | lead gs={lead.GroundSpeed:F1}"
+                        + $"limit={crosser.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)} | lead gs={lead.GroundSpeed:F1}"
                 );
                 bool pastTheCrossingAndFree =
                     enteredCrossing && (crosser.Phases?.CurrentPhase is TaxiingPhase) && (crosser.Ground.SpeedLimit is null);
@@ -817,9 +821,10 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 }
 
                 output.WriteLine(
-                    $"t={second} N52417 gs={lead.GroundSpeed:F2} {lead.Phases?.CurrentPhase?.Name} limit={lead.Ground.SpeedLimit?.ToString("F2")} "
+                    $"t={second} N52417 gs={lead.GroundSpeed:F2} {lead.Phases?.CurrentPhase?.Name} "
+                        + $"limit={lead.Ground.SpeedLimit?.ToString("F2", CultureInfo.InvariantCulture)} "
                         + $"| N738SP gs={crosser.GroundSpeed:F2} {crosser.Phases?.CurrentPhase?.Name} "
-                        + $"limit={crosser.Ground.SpeedLimit?.ToString("F2")}"
+                        + $"limit={crosser.Ground.SpeedLimit?.ToString("F2", CultureInfo.InvariantCulture)}"
                 );
                 if (heldAt < 0)
                 {
@@ -921,7 +926,8 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 );
                 output.WriteLine(
                     $"t={second} gs={crosser.GroundSpeed:F1} {crosser.Phases?.CurrentPhase?.Name} "
-                        + $"limit={crosser.Ground.SpeedLimit?.ToString("F1")} | lead gs={lead.GroundSpeed:F1} hdg={lead.TrueHeading.Degrees:F0}"
+                        + $"limit={crosser.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)} | lead gs={lead.GroundSpeed:F1} "
+                        + $"hdg={lead.TrueHeading.Degrees:F0}"
                 );
                 restSeconds = enteredCrossing && (crosser.GroundSpeed < StationaryKts) ? restSeconds + 1 : 0;
                 return restSeconds > NotClearWatchSeconds;
@@ -1220,7 +1226,8 @@ public class GiveWayStopBrakingTests(ITestOutputHelper output)
                 {
                     output.WriteLine(
                         $"t={second} giver gs={giver.GroundSpeed:F1} hold={giver.Ground.Hold?.Kind} | lead gs={lead.GroundSpeed:F1} "
-                            + $"limit={lead.Ground.SpeedLimit?.ToString("F1")} seg={lead.Ground.AssignedTaxiRoute?.CurrentSegmentIndex} "
+                            + $"limit={lead.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)} "
+                            + $"seg={lead.Ground.AssignedTaxiRoute?.CurrentSegmentIndex} "
                             + $"sep={GeoMath.DistanceNm(giver.Position, lead.Position) * GeoMath.FeetPerNm:F0} ft"
                     );
                 }

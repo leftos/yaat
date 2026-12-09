@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -80,7 +81,8 @@ public class ArrivalGeneratorSpawnModelTests(ITestOutputHelper output)
         foreach (GeneratorSpawnRecord s in engine.GeneratorSpawnLog.OrderBy(s => s.ElapsedSeconds))
         {
             output.WriteLine(
-                $"t={s.ElapsedSeconds} d={s.SpawnDistanceNm:F1} rearmost={s.RearmostAtSpawnNm?.ToString("F1") ?? "none"} gap={s.RequiredGapNm:F1}"
+                $"t={s.ElapsedSeconds} d={s.SpawnDistanceNm:F1} "
+                    + $"rearmost={s.RearmostAtSpawnNm?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"} gap={s.RequiredGapNm:F1}"
             );
         }
     }

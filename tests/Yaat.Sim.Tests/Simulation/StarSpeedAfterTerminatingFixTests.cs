@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -100,8 +101,8 @@ public class StarSpeedAfterTerminatingFixTests(ITestOutputHelper output)
                 berksSequencedAt = t;
                 output.WriteLine(
                     $"BERKS sequenced at t={t}: alt={aircraft.Altitude:F0} ias={aircraft.IndicatedAirspeed:F1} "
-                        + $"tgtSpd={aircraft.Targets.TargetSpeed?.ToString("F1") ?? "null"} "
-                        + $"ceil={aircraft.Targets.SpeedCeiling?.ToString("F1") ?? "null"}"
+                        + $"tgtSpd={aircraft.Targets.TargetSpeed?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} "
+                        + $"ceil={aircraft.Targets.SpeedCeiling?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
                 );
                 break;
             }
@@ -135,8 +136,8 @@ public class StarSpeedAfterTerminatingFixTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"  t+{t, 3}s ias={aircraft.IndicatedAirspeed:F1} "
-                        + $"tgtSpd={aircraft.Targets.TargetSpeed?.ToString("F1") ?? "null"} "
-                        + $"ceil={aircraft.Targets.SpeedCeiling?.ToString("F1") ?? "null"} "
+                        + $"tgtSpd={aircraft.Targets.TargetSpeed?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} "
+                        + $"ceil={aircraft.Targets.SpeedCeiling?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} "
                         + $"route={aircraft.Targets.NavigationRoute.Count}"
                 );
             }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -71,8 +72,8 @@ public class StackedWaitDispatchTests
             engine.TickOneSecond();
         }
 
-        string tgtHdg = ac.Targets.TargetTrueHeading?.Degrees.ToString("F0") ?? "null";
-        string tgtAlt = ac.Targets.TargetAltitude?.ToString() ?? "null";
+        string tgtHdg = ac.Targets.TargetTrueHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "null";
+        string tgtAlt = ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null";
         _output.WriteLine($"t=8: tgtHdg={tgtHdg} tgtAlt={tgtAlt} deferred={ac.DeferredDispatches.Count}");
         Assert.NotNull(ac.Targets.TargetTrueHeading);
         Assert.Null(ac.Targets.TargetAltitude);
@@ -84,7 +85,9 @@ public class StackedWaitDispatchTests
             engine.TickOneSecond();
         }
 
-        _output.WriteLine($"t=16: tgtAlt={ac.Targets.TargetAltitude?.ToString() ?? "null"} deferred={ac.DeferredDispatches.Count}");
+        _output.WriteLine(
+            $"t=16: tgtAlt={ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null"} deferred={ac.DeferredDispatches.Count}"
+        );
         Assert.Equal(8000, ac.Targets.TargetAltitude);
         Assert.Empty(ac.DeferredDispatches);
     }

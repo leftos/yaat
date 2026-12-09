@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -182,7 +183,8 @@ public class Issue475StaggeredStandPushTests(ITestOutputHelper output)
     {
         output.WriteLine(
             $"{scenario}: completed at t={run.CompletedSecond}s, longest hold {run.LongestHoldSeconds}s, closest outline {run.ClosestFt:F1} ft, "
-                + $"phase={pusher.Phases?.CurrentPhase?.Name ?? "none"}, limit={pusher.Ground.SpeedLimit?.ToString("F1") ?? "none"}, "
+                + $"phase={pusher.Phases?.CurrentPhase?.Name ?? "none"}, "
+                + $"limit={pusher.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"}, "
                 + $"gs={pusher.GroundSpeed:F2}kt, yield={pusher.Ground.AutoYieldTarget ?? "-"}, "
                 + $"now {GroundOutline.ClearanceBetween(pusher, aTowedNoseFirst: false, neighbour):F1} ft apart"
         );
@@ -412,7 +414,8 @@ public class Issue475StaggeredStandPushTests(ITestOutputHelper output)
         );
         output.WriteLine(
             $"{DeepStaggeredStand} sits {lateralFt:F1} ft beside {DeepRowStand}'s axis and {behindFt:F1} ft behind it (reaches {reachesFt:F1} ft), "
-                + $"noses {noseDiffDeg:F1}° apart; row gap {rowGapFt:F1} ft, row clearance {rowFt?.ToString("F1") ?? "none"} ft"
+                + $"noses {noseDiffDeg:F1}° apart; row gap {rowGapFt:F1} ft, row clearance "
+                + $"{rowFt?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"} ft"
         );
         Assert.True(noseDiffDeg <= GroundOutlineSweep.RowAnchorNoseToleranceDeg, $"the stands are no longer parallel: {noseDiffDeg:F1}°");
         Assert.True(behindFt > reachesFt, $"{DeepStaggeredStand} no longer stands further back than the reaches: {behindFt:F1} ft");

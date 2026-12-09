@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data;
@@ -113,14 +114,14 @@ public class Issue58JstarIntermediateFixTests(ITestOutputHelper output)
     {
         List<NavigationTarget> navRoute = aircraft.Targets.NavigationRoute;
         var log = new StringBuilder();
-        log.AppendLine($"=== {header} ===");
-        log.AppendLine($"Position: {aircraft.Position.Lat:F4}, {aircraft.Position.Lon:F4}");
-        log.AppendLine($"Heading: {aircraft.TrueHeading.Degrees:F1}");
-        log.AppendLine($"Altitude: {aircraft.Altitude:F0}");
-        log.AppendLine($"Nav route ({navRoute.Count} fixes):");
+        log.AppendLine(CultureInfo.InvariantCulture, $"=== {header} ===");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Position: {aircraft.Position.Lat:F4}, {aircraft.Position.Lon:F4}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Heading: {aircraft.TrueHeading.Degrees:F1}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Altitude: {aircraft.Altitude:F0}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Nav route ({navRoute.Count} fixes):");
         foreach (NavigationTarget fix in navRoute)
         {
-            log.AppendLine($"  {fix.Name} ({fix.Position.Lat:F4}, {fix.Position.Lon:F4})");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  {fix.Name} ({fix.Position.Lat:F4}, {fix.Position.Lon:F4})");
         }
 
         if (navRoute.Count > 0)
@@ -132,7 +133,10 @@ public class Issue58JstarIntermediateFixTests(ITestOutputHelper output)
                 navRoute[0].Position.Lon
             );
             double angleDiff = NormalizeAngleDiff(bearingToFirst - aircraft.TrueHeading.Degrees);
-            log.AppendLine($"Bearing to first fix ({navRoute[0].Name}): {bearingToFirst:F1}°, {angleDiff:F1}° off nose");
+            log.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"Bearing to first fix ({navRoute[0].Name}): {bearingToFirst:F1}°, {angleDiff:F1}° off nose"
+            );
         }
 
         output.WriteLine(log.ToString());
@@ -166,7 +170,10 @@ public class Issue58JstarIntermediateFixTests(ITestOutputHelper output)
             Assert.NotNull(ac);
 
             string nextFix = ac.Targets.NavigationRoute.Count > 0 ? ac.Targets.NavigationRoute[0].Name : "(none)";
-            log.AppendLine($"  {t, 3} | {ac.TrueHeading.Degrees, 7:F1} | {ac.Position.Lat:F4} | {ac.Position.Lon:F4} | {nextFix}");
+            log.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"  {t, 3} | {ac.TrueHeading.Degrees, 7:F1} | {ac.Position.Lat:F4} | {ac.Position.Lon:F4} | {nextFix}"
+            );
 
             double delta = NormalizeAngleDiff(ac.TrueHeading.Degrees - prevHeading);
             if (delta > maxDelta)
@@ -177,7 +184,7 @@ public class Issue58JstarIntermediateFixTests(ITestOutputHelper output)
             prevHeading = ac.TrueHeading.Degrees;
         }
 
-        log.AppendLine($"Max single-tick heading change: {maxDelta:F1}°");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Max single-tick heading change: {maxDelta:F1}°");
         output.WriteLine(log.ToString());
 
         AircraftState? aircraft = engine.FindAircraft(callsign);

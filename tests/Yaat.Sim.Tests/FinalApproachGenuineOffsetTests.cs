@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -159,7 +160,7 @@ public class FinalApproachGenuineOffsetTests(ITestOutputHelper output)
             string phaseName = ac.Phases?.CurrentPhase?.Name ?? "(complete)";
 
             _output.WriteLine(
-                $"{tick},{phaseName},{agl:F0},{dist:F2},{ac.TrueHeading.Degrees:F2},{ac.Targets.TargetTrueHeading?.Degrees.ToString("F2") ?? "-"},{ac.BankAngle:F1},{xteNm * 6076.12:F0}"
+                $"{tick},{phaseName},{agl:F0},{dist:F2},{ac.TrueHeading.Degrees:F2},{ac.Targets.TargetTrueHeading?.Degrees.ToString("F2", CultureInfo.InvariantCulture) ?? "-"},{ac.BankAngle:F1},{xteNm * 6076.12:F0}"
             );
 
             // Track bank below the genuine-offset ramp start window (~1000 ft AGL with our

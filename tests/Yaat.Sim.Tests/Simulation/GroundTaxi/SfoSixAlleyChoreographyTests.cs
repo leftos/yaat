@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -500,7 +501,7 @@ public class SfoSixAlleyChoreographyTests
     }
 
     private static string Describe(AircraftState ac) =>
-        $"{ac.Callsign} {PhaseName(ac)} gs={ac.GroundSpeed:F1}kt lim={ac.Ground.SpeedLimit?.ToString("F1") ?? "-"} yield={ac.Ground.AutoYieldTarget ?? "-"}";
+        $"{ac.Callsign} {PhaseName(ac)} gs={ac.GroundSpeed:F1}kt lim={ac.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"} yield={ac.Ground.AutoYieldTarget ?? "-"}";
 
     private static double DistanceFt(LatLon from, LatLon to) => GeoMath.DistanceNm(from, to) * GeoMath.FeetPerNm;
 

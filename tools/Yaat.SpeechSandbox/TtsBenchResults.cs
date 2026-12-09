@@ -280,14 +280,17 @@ internal static class TtsBenchReport
         {
             string rate = m.SampleRate is null ? "" : $", {m.SampleRate} Hz";
             string threads = m.Threads is null ? "" : $" Full run at {m.Threads} threads ({VerdictText(m.Verdict)}).";
-            md.AppendLine($"- **{m.Id}** ({m.Name}{rate}): voices {string.Join(", ", m.Voices)}. Licence: {m.License}.{threads}");
+            md.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"- **{m.Id}** ({m.Name}{rate}): voices {string.Join(", ", m.Voices)}. Licence: {m.License}.{threads}"
+            );
             if (m.Notes is not null)
             {
-                md.AppendLine($"  {m.Notes}");
+                md.AppendLine(CultureInfo.InvariantCulture, $"  {m.Notes}");
             }
             if (m.NotRun is not null)
             {
-                md.AppendLine($"  {m.NotRun}");
+                md.AppendLine(CultureInfo.InvariantCulture, $"  {m.NotRun}");
             }
         }
         md.AppendLine();
@@ -329,16 +332,16 @@ internal static class TtsBenchReport
         AppendModels(md, results);
         md.AppendLine("## Machine");
         md.AppendLine();
-        md.AppendLine($"- CPU: {results.Machine.Cpu}, {results.Machine.LogicalCores} logical cores");
-        md.AppendLine($"- OS: {results.Machine.Os}");
-        md.AppendLine($"- {results.Machine.GateSlot}");
+        md.AppendLine(CultureInfo.InvariantCulture, $"- CPU: {results.Machine.Cpu}, {results.Machine.LogicalCores} logical cores");
+        md.AppendLine(CultureInfo.InvariantCulture, $"- OS: {results.Machine.Os}");
+        md.AppendLine(CultureInfo.InvariantCulture, $"- {results.Machine.GateSlot}");
         md.AppendLine("- A shared development PC: timings carry its background load and are comparable within this run, not across machines.");
         md.AppendLine();
         md.AppendLine("## Readback lines");
         md.AppendLine();
         foreach (TtsBenchLine line in results.Lines)
         {
-            md.AppendLine($"{line.Index}. `{line.Commands}` ({line.Callsign}): \"{line.Text}\"");
+            md.AppendLine(CultureInfo.InvariantCulture, $"{line.Index}. `{line.Commands}` ({line.Callsign}): \"{line.Text}\"");
         }
         md.AppendLine();
         md.AppendLine("The listening page is `docs/plans/canvases/tts-benchmark/` (its RECIPE.md rebuilds the clips).");
@@ -439,7 +442,7 @@ internal static class TtsBenchReport
         html.Append("<table><tr>");
         foreach (string h in TableHeader)
         {
-            html.Append($"<th>{Esc(h)}</th>");
+            html.Append(CultureInfo.InvariantCulture, $"<th>{Esc(h)}</th>");
         }
         html.AppendLine("</tr>");
         foreach (string[] row in TableRows(results))
@@ -448,7 +451,7 @@ internal static class TtsBenchReport
             for (int i = 0; i < row.Length; i++)
             {
                 string cls = i is > 0 and < 7 ? " class=\"num\"" : "";
-                html.Append($"<td{cls}>{Esc(row[i])}</td>");
+                html.Append(CultureInfo.InvariantCulture, $"<td{cls}>{Esc(row[i])}</td>");
             }
             html.AppendLine("</tr>");
         }
@@ -459,6 +462,7 @@ internal static class TtsBenchReport
     {
         html.AppendLine("<div class=\"line\">");
         html.AppendLine(
+            CultureInfo.InvariantCulture,
             $"<div class=\"text\">{line.Index:00}. {Esc(line.Text)} <span class=\"cmd\">{Esc(line.Commands)} · {Esc(line.Callsign)}</span></div>"
         );
         html.AppendLine("<div class=\"grid\">");
@@ -468,6 +472,7 @@ internal static class TtsBenchReport
             {
                 string basePath = $"clips/{model.Id}/{clip.Voice}/{line.Index:00}";
                 html.AppendLine(
+                    CultureInfo.InvariantCulture,
                     $"<div class=\"clip\">{Esc(model.Id)} · {Esc(clip.Voice)} · RTF {clip.Rtf.ToString("F2", CultureInfo.InvariantCulture)}"
                         + $"<audio controls preload=\"none\" data-base=\"{Esc(basePath)}\" src=\"{Esc(basePath)}-dry.wav\"></audio></div>"
                 );

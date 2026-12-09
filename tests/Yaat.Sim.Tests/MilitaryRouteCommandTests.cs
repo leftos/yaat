@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -391,7 +392,7 @@ public sealed class MilitaryRouteCommandTests
         int marker = spoken.IndexOf("at ", StringComparison.Ordinal);
         Assert.True(marker >= 0, $"no clock time in: {spoken}");
         string digits = spoken.Substring(marker + 3, 4);
-        return (int.Parse(digits[..2]) * 60) + int.Parse(digits[2..]);
+        return (int.Parse(digits[..2], CultureInfo.InvariantCulture) * 60) + int.Parse(digits[2..], CultureInfo.InvariantCulture);
     }
 
     [Fact]

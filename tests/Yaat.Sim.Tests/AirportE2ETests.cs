@@ -673,7 +673,7 @@ public class AirportE2ETests
         // like W1 if the destination is a variant hold-short) — fewest taxiway transitions
         List<string> bestSeq = GetTaxiwaySequence(routes[0]);
         Assert.True(
-            bestSeq.Count <= 4 && bestSeq.Contains("B") && bestSeq.Any(n => n.StartsWith("W")),
+            bestSeq.Count <= 4 && bestSeq.Contains("B") && bestSeq.Any(n => n.StartsWith("W", StringComparison.Ordinal)),
             $"Best route should go via B → W (few taxiways), got: [{string.Join(", ", bestSeq)}]"
         );
 

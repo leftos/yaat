@@ -613,7 +613,10 @@ public sealed class PilotTransmissionQueueTests
         Assert.True(afterContact.Success, afterContact.Message);
         Assert.True(aircraft.IsTunedAwayFrom(engine.Scenario!.StudentPosition));
         // The contact readback itself is still on the student's frequency, after the acknowledgement.
-        PilotTransmission contactReadback = Assert.Single(aircraft.PendingPilotTransmissions, t => t.SpeechText.EndsWith(", so long."));
+        PilotTransmission contactReadback = Assert.Single(
+            aircraft.PendingPilotTransmissions,
+            t => t.SpeechText.EndsWith(", so long.", StringComparison.Ordinal)
+        );
         Assert.EndsWith(", november three alpha bravo, so long.", contactReadback.SpeechText);
         Assert.EndsWith(", november one two three alpha bravo.", aircraft.PendingPilotTransmissions[^1].SpeechText);
     }

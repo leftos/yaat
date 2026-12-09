@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using System.Globalization;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
@@ -332,7 +333,7 @@ public class FinalApproachDescentTests(ITestOutputHelper output)
         double? tgt = ac.Targets.TargetAltitude;
         double? vs = ac.Targets.DesiredVerticalRate;
         _output.WriteLine(
-            $"Below GS by 600ft at 5nm: alt={ac.Altitude:F0}, gsAlt={gsAt5:F0}, TargetAltitude={tgt?.ToString("F0") ?? "null"}, DesiredVS={vs?.ToString("F0") ?? "null"}"
+            $"Below GS by 600ft at 5nm: alt={ac.Altitude:F0}, gsAlt={gsAt5:F0}, TargetAltitude={tgt?.ToString("F0", CultureInfo.InvariantCulture) ?? "null"}, DesiredVS={vs?.ToString("F0", CultureInfo.InvariantCulture) ?? "null"}"
         );
 
         Assert.NotNull(tgt);

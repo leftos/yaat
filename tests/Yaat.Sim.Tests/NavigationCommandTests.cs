@@ -1,4 +1,5 @@
-﻿using Xunit;
+﻿using System.Globalization;
+using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
@@ -227,7 +228,10 @@ public class NavigationCommandTests : IDisposable
             }
         }
 
-        Assert.True(jradoAtFt is < 4000, $"JRADO SNS264 applied at {jradoAtFt?.ToString("F0") ?? "never"} ft, held behind the separate climb");
+        Assert.True(
+            jradoAtFt is < 4000,
+            $"JRADO SNS264 applied at {jradoAtFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "never"} ft, held behind the separate climb"
+        );
     }
 
     /// <summary>A triggered preset fires on its own trigger while another transmission's chain waits on its intercept.</summary>
@@ -253,7 +257,10 @@ public class NavigationCommandTests : IDisposable
             }
         }
 
-        Assert.True(speedAtFt is >= 4950 and < 5300, $"SPD 210 assigned at {speedAtFt?.ToString("F0") ?? "never"} ft, expected passing 5,000");
+        Assert.True(
+            speedAtFt is >= 4950 and < 5300,
+            $"SPD 210 assigned at {speedAtFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "never"} ft, expected passing 5,000"
+        );
     }
 
     /// <summary>A WAIT in one chain counts down once per tick while another chain's climb runs.</summary>

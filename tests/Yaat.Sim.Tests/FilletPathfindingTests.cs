@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -246,7 +247,7 @@ public class FilletPathfindingTests(ITestOutputHelper output)
 
         // Walk ahead along centerline
         GroundNode? next = AirportGroundLayout.FindCenterlineNeighborAhead(centerlineNode, rwy30Heading, "30");
-        _output.WriteLine($"Centerline start: {centerlineNode.Id}, next: {next?.Id.ToString() ?? "null"}");
+        _output.WriteLine($"Centerline start: {centerlineNode.Id}, next: {next?.Id.ToString(CultureInfo.InvariantCulture) ?? "null"}");
 
         // Should be able to walk at least one step
         Assert.NotNull(next);

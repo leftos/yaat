@@ -197,7 +197,7 @@ public class SfoM2MultiTurnTaxiTests(ITestOutputHelper output)
                 {
                     taxiStartedAt = t;
                 }
-                if (phase.StartsWith("Holding Short") && reachedHoldShortAt < 0)
+                if (phase.StartsWith("Holding Short", StringComparison.Ordinal) && reachedHoldShortAt < 0)
                 {
                     reachedHoldShortAt = t;
                 }

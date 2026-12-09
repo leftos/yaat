@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -118,7 +119,7 @@ public class Issue227Coast9ClimbRestrictionTests
         Assert.True(cto.Success, cto.Message);
 
         InitialClimbPhase? climb = ac.Phases.Phases.OfType<InitialClimbPhase>().FirstOrDefault();
-        _output.WriteLine($"InitialClimb procedureLegs={climb?.DepartureProcedureLegs?.Count.ToString() ?? "null"}");
+        _output.WriteLine($"InitialClimb procedureLegs={climb?.DepartureProcedureLegs?.Count.ToString(CultureInfo.InvariantCulture) ?? "null"}");
         if (climb?.DepartureProcedureLegs is { } legs)
         {
             foreach (ProcedureLeg l in legs)
@@ -166,7 +167,7 @@ public class Issue227Coast9ClimbRestrictionTests
             if (t % 10 == 0)
             {
                 _output.WriteLine(
-                    $"t={t, 3} {phase, -18} alt={ac.Altitude, 6:F0} vs={ac.VerticalSpeed, 6:F0} dmeOAK={dme:F2} tgtAlt={ac.Targets.TargetAltitude?.ToString() ?? "-"}"
+                    $"t={t, 3} {phase, -18} alt={ac.Altitude, 6:F0} vs={ac.VerticalSpeed, 6:F0} dmeOAK={dme:F2} tgtAlt={ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "-"}"
                 );
             }
 

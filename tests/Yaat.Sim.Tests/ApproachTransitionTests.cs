@@ -1,4 +1,5 @@
-﻿using Xunit;
+﻿using System.Globalization;
+using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
@@ -813,7 +814,10 @@ public class ApproachTransitionTests(ITestOutputHelper output)
 
         CommandResult result = ApproachCommandHandler.TryClearedApproach(cmd, aircraft, 0);
 
-        output.WriteLine($"CAPP result: {result.Success} — {result.Message}; target {aircraft.Targets.TargetSpeed?.ToString("F0") ?? "(none)"}");
+        output.WriteLine(
+            $"CAPP result: {result.Success} — {result.Message}; target "
+                + $"{aircraft.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}"
+        );
         Assert.True(result.Success, result.Message);
         Assert.Null(aircraft.Targets.TargetSpeed);
     }

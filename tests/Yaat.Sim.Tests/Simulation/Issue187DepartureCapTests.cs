@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
@@ -65,7 +66,7 @@ public class Issue187DepartureCapTests(ITestOutputHelper output)
             if (t % 60 == 0)
             {
                 output.WriteLine(
-                    $"  t=+{t, 3} alt={aircraft.Altitude, 6:F0} tgt={aircraft.Targets.TargetAltitude?.ToString("F0") ?? "null", 6} VS={aircraft.VerticalSpeed, 6:F0}"
+                    $"  t=+{t, 3} alt={aircraft.Altitude, 6:F0} tgt={aircraft.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 6} VS={aircraft.VerticalSpeed, 6:F0}"
                 );
             }
         }

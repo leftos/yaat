@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -125,7 +126,8 @@ public class ConvergenceSlowdownBrakingTests(ITestOutputHelper output)
             engine.TickOneSecond();
             double lossKts = previousKts - follower.GroundSpeed;
             output.WriteLine(
-                $"t={second + 1} gs={follower.GroundSpeed:F2} loss={lossKts:F2} limit={follower.Ground.SpeedLimit?.ToString("F2") ?? "-"}"
+                $"t={second + 1} gs={follower.GroundSpeed:F2} loss={lossKts:F2} "
+                    + $"limit={follower.Ground.SpeedLimit?.ToString("F2", CultureInfo.InvariantCulture) ?? "-"}"
             );
             if (lossKts > worst.LossKts)
             {
@@ -309,7 +311,8 @@ public class ConvergenceSlowdownBrakingTests(ITestOutputHelper output)
             {
                 int second = (step + 1) / SimulationEngine.PhysicsSubTickRate;
                 output.WriteLine(
-                    $"t={second} gs={yielder.GroundSpeed:F2} dist={distFt:F0}ft limit={yielder.Ground.SpeedLimit?.ToString("F2") ?? "-"}"
+                    $"t={second} gs={yielder.GroundSpeed:F2} dist={distFt:F0}ft "
+                        + $"limit={yielder.Ground.SpeedLimit?.ToString("F2", CultureInfo.InvariantCulture) ?? "-"}"
                 );
                 double lossKts = secondStartKts - yielder.GroundSpeed;
                 if (lossKts > worstLossKts)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -197,7 +198,7 @@ public class TugMoveParkedNeighbourTests(ITestOutputHelper output)
         output.WriteLine(
             $"{scenario}: completed at t={run.CompletedSecond}s, longest hold {run.LongestHoldSeconds}s, closest outline {run.ClosestFt:F1} ft "
                 + $"({run.ClosestWithTugFt:F1} ft counting a tug), phase={mover.Phases?.CurrentPhase?.Name ?? "none"}, "
-                + $"limit={mover.Ground.SpeedLimit?.ToString("F1") ?? "none"}, gs={mover.GroundSpeed:F2}kt, "
+                + $"limit={mover.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"}, gs={mover.GroundSpeed:F2}kt, "
                 + $"largest fall {run.LargestSpeedDropKt:F2}kt in a second, "
                 + $"yield={mover.Ground.AutoYieldTarget ?? "-"}, now {nowFt:F1} ft apart"
         );

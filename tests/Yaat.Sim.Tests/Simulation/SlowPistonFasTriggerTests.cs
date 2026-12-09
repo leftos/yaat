@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -131,7 +132,7 @@ public class SlowPistonFasTriggerTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"t={t, 3}s dist={distNm:F2}nm ias={ac.IndicatedAirspeed:F1} "
-                        + $"alt={ac.Altitude:F0} tgtSpd={ac.Targets.TargetSpeed?.ToString("F0") ?? "null"}"
+                        + $"alt={ac.Altitude:F0} tgtSpd={ac.Targets.TargetSpeed?.ToString("F0", CultureInfo.InvariantCulture) ?? "null"}"
                 );
             }
 

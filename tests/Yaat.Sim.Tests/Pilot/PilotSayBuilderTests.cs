@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Pilot;
@@ -393,7 +394,7 @@ public class PilotSayBuilderTests
     {
         double mag = MagneticDeclination.TrueToMagnetic(trueDeg, pos.Lat, pos.Lon);
         int rounded = (int)(Math.Round(mag / 5.0) * 5) % 360;
-        return (rounded <= 0 ? 360 : rounded).ToString("D3");
+        return (rounded <= 0 ? 360 : rounded).ToString("D3", CultureInfo.InvariantCulture);
     }
 
     [Fact]

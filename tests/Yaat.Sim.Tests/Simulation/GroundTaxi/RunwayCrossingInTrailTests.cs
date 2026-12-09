@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -211,7 +212,8 @@ public class RunwayCrossingInTrailTests(ITestOutputHelper output)
                 crossingSecondsAfterHold++;
                 minSeparationFt = Math.Min(minSeparationFt, separationFt);
                 output.WriteLine(
-                    $"t={second} sep={separationFt:F0} ft gs={follower.GroundSpeed:F1} limit={follower.Ground.SpeedLimit?.ToString("F1")} "
+                    $"t={second} sep={separationFt:F0} ft gs={follower.GroundSpeed:F1} "
+                        + $"limit={follower.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture)} "
                         + $"leader gs={leader.GroundSpeed:F1} {leader.Phases?.CurrentPhase?.Name} | {string.Join(" | ", detectorLines)}"
                 );
                 speeds.Add((second, follower.GroundSpeed));

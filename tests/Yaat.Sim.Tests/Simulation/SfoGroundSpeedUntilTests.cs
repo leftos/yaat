@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data;
@@ -86,7 +87,10 @@ public class SfoGroundSpeedUntilTests(ITestOutputHelper output)
 
             if (phase is "Landing" or "Runway Exit")
             {
-                output.WriteLine($"t={430 + t} phase={phase} gs={wja.GroundSpeed:F1} spdLimit={wja.Ground.SpeedLimit?.ToString("F1") ?? "null"}");
+                output.WriteLine(
+                    $"t={430 + t} phase={phase} gs={wja.GroundSpeed:F1} "
+                        + $"spdLimit={wja.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
+                );
             }
         }
 

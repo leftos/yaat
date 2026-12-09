@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -227,8 +228,8 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
             output.WriteLine(
                 $"{ac.Callsign}: {RunwayOccupancy.DistanceToAssignedThresholdNm(ac, rwy30, engine.World.GroundLayout):F1} nm, "
                     + $"eta {RunwayOccupancy.SecondsToAssignedThreshold(ac, rwy30, engine.World.GroundLayout):F0}s, "
-                    + $"ceiling {ac.Targets.SpeedCeiling?.ToString("F0") ?? "(none)"}, "
-                    + $"protection {ac.Approach.SameRunwayProtectionCeilingKts?.ToString("F0") ?? "(off)"}"
+                    + $"ceiling {ac.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}, "
+                    + $"protection {ac.Approach.SameRunwayProtectionCeilingKts?.ToString("F0", CultureInfo.InvariantCulture) ?? "(off)"}"
             );
         }
 
@@ -276,7 +277,7 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
         output.WriteLine(
             $"leader eta {RunwayOccupancy.SecondsToAssignedThreshold(manualLeader, rwy30, engine.World.GroundLayout):F0}s, "
                 + $"follower eta {RunwayOccupancy.SecondsToAssignedThreshold(manualFollower, rwy30, engine.World.GroundLayout):F0}s, "
-                + $"follower ceiling {manualFollower.Targets.SpeedCeiling?.ToString("F0") ?? "(none)"}"
+                + $"follower ceiling {manualFollower.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}"
         );
 
         Assert.NotNull(manualFollower.Approach.SameRunwayProtectionCeilingKts);
@@ -377,8 +378,10 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
         }
 
         output.WriteLine(
-            $"config gate {configGate:F1} nm: IAS {iasAtConfigGate?.ToString("F0") ?? "(never reached)"} kt vs config speed {configSpeed:F0} kt; "
-                + $"FAS gate {fasGate:F1} nm: IAS {iasAtFasGate?.ToString("F0") ?? "(never reached)"} kt vs FAS {fas:F0} kt"
+            $"config gate {configGate:F1} nm: IAS {iasAtConfigGate?.ToString("F0", CultureInfo.InvariantCulture) ?? "(never reached)"} kt vs config "
+                + $"speed {configSpeed:F0} kt; "
+                + $"FAS gate {fasGate:F1} nm: IAS {iasAtFasGate?.ToString("F0", CultureInfo.InvariantCulture) ?? "(never reached)"} kt vs FAS "
+                + $"{fas:F0} kt"
         );
         Assert.NotNull(iasAtConfigGate);
         Assert.True(
@@ -435,7 +438,7 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
 
         output.WriteLine(
             $"restored at t={restoredAt}s: IAS {iasBefore:F0} → {follower.IndicatedAirspeed:F0} kt, "
-                + $"ceiling {follower.Targets.SpeedCeiling?.ToString("F0") ?? "(none)"} kt"
+                + $"ceiling {follower.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"} kt"
         );
         Assert.True(restoredAt > 0, "the follower was not given its raised ceiling back within 60 s");
         Assert.True(
@@ -537,7 +540,10 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
         engine.TickOneSecond();
 
         follower = engine.FindAircraft(FollowerCallsign)!;
-        output.WriteLine($"follower ceiling {follower.Targets.SpeedCeiling?.ToString("F1") ?? "(none)"} kt, proportional {expected:F1} kt");
+        output.WriteLine(
+            $"follower ceiling {follower.Targets.SpeedCeiling?.ToString("F1", CultureInfo.InvariantCulture) ?? "(none)"} kt, proportional "
+                + $"{expected:F1} kt"
+        );
         Assert.NotNull(follower.Targets.SpeedCeiling);
         Assert.Equal(expected, follower.Targets.SpeedCeiling!.Value, 3);
     }
@@ -758,7 +764,8 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
 
         follower = engine.FindAircraft(FollowerCallsign)!;
         output.WriteLine(
-            $"follower at {followerDistance:F1} nm: ceiling {follower.Targets.SpeedCeiling?.ToString("F1") ?? "(none)"} kt, "
+            $"follower at {followerDistance:F1} nm: ceiling {follower.Targets.SpeedCeiling?.ToString("F1", CultureInfo.InvariantCulture) ?? "(none)"}"
+                + " kt, "
                 + $"scheduled {scheduled:F1} kt"
         );
         Assert.NotNull(follower.Targets.SpeedCeiling);
@@ -860,7 +867,8 @@ public class ArrivalGeneratorInTrailSpacingTests(ITestOutputHelper output)
                 slowed = true;
                 output.WriteLine(
                     $"t={t}s: follower {follower.IndicatedAirspeed:F0} kt at {AlongFinalNm(follower, rwy30, engine.World.GroundLayout):F1} nm, "
-                        + $"{shortfall:F0} kt below scheduled, ceiling {follower.Targets.SpeedCeiling?.ToString("F0") ?? "(none)"}"
+                        + $"{shortfall:F0} kt below scheduled, ceiling "
+                        + $"{follower.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}"
                 );
             }
         }

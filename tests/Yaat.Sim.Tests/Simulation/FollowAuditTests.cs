@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -359,7 +360,8 @@ public class FollowAuditTests(ITestOutputHelper output)
             output.WriteLine(
                 $"t=1705: N172SP phase={follower.Phases?.CurrentPhase?.GetType().Name ?? "(null)"} "
                     + $"following={follower.Approach.FollowingCallsign ?? "(null)"} "
-                    + $"ias={follower.IndicatedAirspeed:F1} tgtSpd={follower.Targets.TargetSpeed?.ToString("F1") ?? "(null)"}"
+                    + $"ias={follower.IndicatedAirspeed:F1} "
+                    + $"tgtSpd={follower.Targets.TargetSpeed?.ToString("F1", CultureInfo.InvariantCulture) ?? "(null)"}"
             );
 
             Assert.Equal("N428KK", follower.Approach.FollowingCallsign);
@@ -368,7 +370,7 @@ public class FollowAuditTests(ITestOutputHelper output)
             // toward Vref (62 KIAS).
             Assert.True(
                 follower.Targets.TargetSpeed is null or >= 70.0,
-                $"Expected target speed near Downwind baseline (≥70 kt) while lead is pattern-flow-behind; got {follower.Targets.TargetSpeed?.ToString("F1") ?? "null"}"
+                $"Expected target speed near Downwind baseline (≥70 kt) while lead is pattern-flow-behind; got {follower.Targets.TargetSpeed?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
             );
         }
     }

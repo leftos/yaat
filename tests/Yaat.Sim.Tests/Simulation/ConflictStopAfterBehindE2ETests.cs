@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data;
@@ -84,11 +85,11 @@ public class ConflictStopAfterBehindE2ETests(ITestOutputHelper output)
 
         GroundConflictDetector.ApplySpeedLimits([n152, n569], groundLayout, deltaSeconds: 0.0);
 
-        output.WriteLine($"After ApplySpeedLimits: N152SP.SpeedLimit={n152.Ground.SpeedLimit?.ToString("F1") ?? "-"}");
+        output.WriteLine($"After ApplySpeedLimits: N152SP.SpeedLimit={n152.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"}");
 
         Assert.False(
             n152.Ground.SpeedLimit == 0,
-            $"N152SP (C172 taxiing past parked C172 N569SX 98 ft off-nose-right) should not be stopped by the conflict detector — but SpeedLimit={n152.Ground.SpeedLimit?.ToString("F1") ?? "-"}"
+            $"N152SP (C172 taxiing past parked C172 N569SX 98 ft off-nose-right) should not be stopped by the conflict detector — but SpeedLimit={n152.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"}"
         );
     }
 

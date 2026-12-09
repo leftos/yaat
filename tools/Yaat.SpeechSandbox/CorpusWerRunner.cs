@@ -705,7 +705,7 @@ public static class CorpusWerRunner
         string subset = results.Subset?.ToString(CultureInfo.InvariantCulture) ?? "all";
         string hotwords = (results.Hotwords is null) ? string.Empty : $", hotwords {results.Hotwords}";
         string corpus = $"- Corpus `{results.Corpus}`, revision `{revision}`, seed {results.Seed}, subset {subset}";
-        report.AppendLine($"{corpus}, model `{results.SttModel}`{hotwords}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"{corpus}, model `{results.SttModel}`{hotwords}");
         CorpusSlotReport.AppendUnbuilt(report, results.UnbuiltCallsigns);
         CorpusSlotReport.AppendDecoder(report, results.Decoder);
         foreach (CorpusWerArm arm in results.Arms)
@@ -716,7 +716,7 @@ public static class CorpusWerRunner
         report.AppendLine();
         foreach (string note in baselineNotes)
         {
-            report.AppendLine($"- {note}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"- {note}");
         }
         return report.ToString().ReplaceLineEndings("\n");
     }
@@ -724,7 +724,7 @@ public static class CorpusWerRunner
     private static void AppendArm(StringBuilder report, CorpusWerArm arm)
     {
         report.AppendLine();
-        report.AppendLine($"## Prompt: {arm.Prompt}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"## Prompt: {arm.Prompt}");
         report.AppendLine();
         AppendTable(report, "Role", arm.Roles);
         if (arm.Provenance is not null)
@@ -742,11 +742,11 @@ public static class CorpusWerRunner
         string audio = arm.AudioSeconds.ToString("0.0", CultureInfo.InvariantCulture);
         string wall = arm.WallSeconds.ToString("0.0", CultureInfo.InvariantCulture);
         string rtf = (arm.AudioSeconds > 0) ? (arm.WallSeconds / arm.AudioSeconds).ToString("0.00", CultureInfo.InvariantCulture) : "n/a";
-        report.AppendLine($"Audio {audio} s, wall {wall} s, real-time factor {rtf}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"Audio {audio} s, wall {wall} s, real-time factor {rtf}");
         if (arm.SlotSeconds is double slotSeconds)
         {
             string slots = slotSeconds.ToString("0.0", CultureInfo.InvariantCulture);
-            report.AppendLine($"Slot decoding {slots} s, excluded from wall time and real-time factor");
+            report.AppendLine(CultureInfo.InvariantCulture, $"Slot decoding {slots} s, excluded from wall time and real-time factor");
         }
         report.AppendLine();
         if (arm.Timing is not null)
@@ -768,7 +768,7 @@ public static class CorpusWerRunner
     /// <summary>One totals table: the <paramref name="label"/> column and the pooled counts beside it.</summary>
     internal static void AppendTable(StringBuilder report, string label, IReadOnlyList<CorpusWerRoleTotals> rows)
     {
-        report.AppendLine($"| {label} | Segments | Reference words | S | D | I | WER |");
+        report.AppendLine(CultureInfo.InvariantCulture, $"| {label} | Segments | Reference words | S | D | I | WER |");
         report.AppendLine("|---|---|---|---|---|---|---|");
         foreach (CorpusWerRoleTotals row in rows)
         {
@@ -792,12 +792,13 @@ public static class CorpusWerRunner
         string max = timing.LatencyMaxMs.ToString("0", CultureInfo.InvariantCulture);
         string gpu =
             (timing.PeakGpuBytes < 0) ? "n/a" : $"{Megabytes(timing.PreLoadGpuBytes)} MB before load, peak {Megabytes(timing.PeakGpuBytes)} MB";
-        report.AppendLine($"Device {timing.Device}, model load and warm-up {load} s");
+        report.AppendLine(CultureInfo.InvariantCulture, $"Device {timing.Device}, model load and warm-up {load} s");
         report.AppendLine(
+            CultureInfo.InvariantCulture,
             $"Latency over {timing.TimedSegments} segments ({timing.CachedSegments} cached, excluded): p50 {p50} ms, p90 {p90} ms, max {max} ms"
         );
         string workingSet = $"{Megabytes(timing.PreLoadWorkingSetBytes)} MB before load, peak {Megabytes(timing.PeakWorkingSetBytes)} MB";
-        report.AppendLine($"Memory: working set {workingSet}; GPU memory {gpu}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"Memory: working set {workingSet}; GPU memory {gpu}");
         if (timing.DeviceWarning is not null)
         {
             report.AppendLine(timing.DeviceWarning);

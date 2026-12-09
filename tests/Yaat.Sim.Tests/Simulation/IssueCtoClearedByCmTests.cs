@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases.Tower;
@@ -99,7 +100,7 @@ public class IssueCtoClearedByCmTests(ITestOutputHelper output)
                 $"After CM 020 at t={CmTime + 5}: alt={postCm.Altitude:F0} "
                     + $"phasesNull={postCm.Phases is null} "
                     + $"currentPhase={postCm.Phases?.CurrentPhase?.GetType().Name ?? "(none)"} "
-                    + $"assignedAlt={postCm.Targets.AssignedAltitude?.ToString() ?? "null"} "
+                    + $"assignedAlt={postCm.Targets.AssignedAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null"} "
                     + $"targetAlt={postCm.Targets.TargetAltitude}"
             );
 

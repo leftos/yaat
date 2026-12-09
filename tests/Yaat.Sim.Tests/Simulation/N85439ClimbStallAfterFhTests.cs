@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -72,8 +73,8 @@ public class N85439ClimbStallAfterFhTests(ITestOutputHelper output)
         Assert.Equal(AssignedAltitude, ac.Targets.AssignedAltitude);
         output.WriteLine(
             $"t={PhaseClearedTime}: alt={startAlt:F0} vs={ac.VerticalSpeed:F0} "
-                + $"tgtAlt={ac.Targets.TargetAltitude?.ToString("F0") ?? "(null)"} "
-                + $"asgAlt={ac.Targets.AssignedAltitude?.ToString("F0") ?? "(null)"}"
+                + $"tgtAlt={ac.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "(null)"} "
+                + $"asgAlt={ac.Targets.AssignedAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "(null)"}"
         );
 
         double maxAlt = startAlt;
@@ -88,7 +89,7 @@ public class N85439ClimbStallAfterFhTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"  t+{t, 3}: alt={ac.Altitude, 6:F0} vs={ac.VerticalSpeed, 6:F0} "
-                        + $"tgtAlt={ac.Targets.TargetAltitude?.ToString("F0") ?? "(null)"}"
+                        + $"tgtAlt={ac.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "(null)"}"
                 );
             }
         }

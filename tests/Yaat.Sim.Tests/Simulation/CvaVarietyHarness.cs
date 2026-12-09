@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -1042,7 +1043,8 @@ public sealed partial class CvaVarietySuiteTests
         if (run.LeadSamples.Count > 0)
         {
             _output.WriteLine(
-                $"lead touchdown t+{run.LeadTouchdownTick?.ToString() ?? "never"}s, runway exit t+{run.LeadExitTick?.ToString() ?? "never"}s"
+                $"lead touchdown t+{run.LeadTouchdownTick?.ToString(CultureInfo.InvariantCulture) ?? "never"}s, runway exit "
+                    + $"t+{run.LeadExitTick?.ToString(CultureInfo.InvariantCulture) ?? "never"}s"
             );
         }
 

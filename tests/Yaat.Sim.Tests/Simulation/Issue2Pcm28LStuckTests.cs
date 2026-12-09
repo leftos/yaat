@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -219,7 +220,7 @@ public class Issue2Pcm28LStuckTests
         string chain = ac.Phases is null
             ? "(null)"
             : string.Join(" -> ", ac.Phases.Phases.Select((p, i) => i == ac.Phases.CurrentIndex ? $"[{p.GetType().Name}]" : p.GetType().Name));
-        string speedLimit = ac.Ground.SpeedLimit is { } sl ? sl.ToString("F1") : "-";
+        string speedLimit = ac.Ground.SpeedLimit is { } sl ? sl.ToString("F1", CultureInfo.InvariantCulture) : "-";
         return $"phase={phase} ias={ac.IndicatedAirspeed:F1} alt={ac.Altitude:F0} vs={ac.VerticalSpeed:F0} onGround={ac.IsOnGround} spdLim={speedLimit} chain={chain}";
     }
 }

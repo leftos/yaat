@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -54,7 +55,7 @@ public class Issue187StarDviaTests(ITestOutputHelper output)
             {
                 string next = aircraft.Targets.NavigationRoute.Count > 0 ? aircraft.Targets.NavigationRoute[0].Name : "(none)";
                 output.WriteLine(
-                    $"  {callsign} t=+{t, 3} alt={aircraft.Altitude, 7:F0} tgt={aircraft.Targets.TargetAltitude?.ToString("F0") ?? "null", 7} VS={aircraft.VerticalSpeed, 6:F0} next={next}"
+                    $"  {callsign} t=+{t, 3} alt={aircraft.Altitude, 7:F0} tgt={aircraft.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 7} VS={aircraft.VerticalSpeed, 6:F0} next={next}"
                 );
             }
         }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using Yaat.Sim.Data.Vnas;
@@ -351,9 +352,9 @@ public static class Program
         Console.WriteLine($"{indent}{"seq", 3} {"fix", -7} {"role", -5} {"pt", -3} {"course", -7} {"dist", -6} {"arcR", -6} {"alt", -18} flags");
         foreach (CifpLeg leg in legs)
         {
-            string course = leg.OutboundCourse?.ToString("F1") ?? "-";
-            string dist = leg.LegDistanceNm?.ToString("F1") ?? "-";
-            string arcR = leg.ArcRadiusNm?.ToString("F2") ?? "-";
+            string course = leg.OutboundCourse?.ToString("F1", CultureInfo.InvariantCulture) ?? "-";
+            string dist = leg.LegDistanceNm?.ToString("F1", CultureInfo.InvariantCulture) ?? "-";
+            string arcR = leg.ArcRadiusNm?.ToString("F2", CultureInfo.InvariantCulture) ?? "-";
             string alt = FormatAltitude(leg.Altitude);
             string flags = string.Concat(leg.IsFlyOver ? "F" : ".", leg.TurnDirection?.ToString() ?? ".");
             Console.WriteLine(
@@ -427,7 +428,7 @@ public static class Program
             Console.WriteLine($"  {label, -32}: (no leg matched)");
             return;
         }
-        string course = leg.OutboundCourse?.ToString("F1") ?? "(no OutboundCourse — TF/DF/RF)";
+        string course = leg.OutboundCourse?.ToString("F1", CultureInfo.InvariantCulture) ?? "(no OutboundCourse — TF/DF/RF)";
         Console.WriteLine($"  {label, -32}: seq={leg.Sequence} fix={leg.FixIdentifier} pt={leg.PathTerminator} course={course}");
     }
 
@@ -631,7 +632,7 @@ public static class Program
         if (rv)
         {
             double? hdg = ExtractRadarVectorsHeadingLocal(s);
-            Console.WriteLine($"Published RV heading: {(hdg.HasValue ? hdg.Value.ToString("F1") + "°" : "(none)")}");
+            Console.WriteLine($"Published RV heading: {(hdg.HasValue ? hdg.Value.ToString("F1", CultureInfo.InvariantCulture) + "°" : "(none)")}");
         }
         Console.WriteLine();
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -332,7 +333,7 @@ public class CrossingBoundMetByClearanceTests
 
         List<double> last = [.. rates.TakeLast(10)];
         _output.WriteLine(
-            $"Sequenced PORTE at {ac.Altitude:F0} ft; planned |rate| over the last {last.Count} s: {string.Join(", ", last.Select(r => r.ToString("F0")))}"
+            $"Sequenced PORTE at {ac.Altitude:F0} ft; planned |rate| over the last {last.Count} s: {string.Join(", ", last.Select(r => r.ToString("F0", CultureInfo.InvariantCulture)))}"
         );
         for (int k = 1; k < last.Count; k++)
         {

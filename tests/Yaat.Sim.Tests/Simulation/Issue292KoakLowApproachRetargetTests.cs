@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -175,7 +176,10 @@ public class Issue292KoakLowApproachRetargetTests(ITestOutputHelper output)
             if (ac.Phases?.CurrentPhase is not LowApproachPhase)
             {
                 leftLowApproach = true;
-                output.WriteLine($"t={t} phase={ac.Phases?.CurrentPhase?.Name ?? "null"} ceiling={ac.Targets.SpeedCeiling?.ToString("F1") ?? "-"}");
+                output.WriteLine(
+                    $"t={t} phase={ac.Phases?.CurrentPhase?.Name ?? "null"} "
+                        + $"ceiling={ac.Targets.SpeedCeiling?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"}"
+                );
                 Assert.Null(ac.Targets.SpeedCeiling);
                 break;
             }

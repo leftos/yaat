@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -1924,9 +1925,10 @@ public class SameRunwayArrivalProtectionEngineTests(ITestOutputHelper output)
                 + $"{RunwayOccupancy.DistanceToAssignedThresholdNm(pair.Follower, pair.Runway, layout):F2} nm / "
                 + $"{RunwayOccupancy.SecondsToAssignedThreshold(pair.Follower, pair.Runway, layout):F0}s @ {pair.Follower.IndicatedAirspeed:F0} kt, "
                 + $"required {pair.RequiredIntervalSeconds():F0}s, "
-                + $"ceiling {pair.Follower.Targets.SpeedCeiling?.ToString("F0") ?? "(none)"}, "
-                + $"protection {pair.Follower.Approach.SameRunwayProtectionCeilingKts?.ToString("F0") ?? "(off)"}, "
-                + $"displaced {pair.Follower.Approach.SameRunwayProtectionDisplacedCeilingKts?.ToString("F0") ?? "(none)"}"
+                + $"ceiling {pair.Follower.Targets.SpeedCeiling?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}, "
+                + $"protection {pair.Follower.Approach.SameRunwayProtectionCeilingKts?.ToString("F0", CultureInfo.InvariantCulture) ?? "(off)"}, "
+                + "displaced "
+                + $"{pair.Follower.Approach.SameRunwayProtectionDisplacedCeilingKts?.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"}"
         );
     }
 

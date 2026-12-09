@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -414,8 +415,8 @@ public class MultiBoundDescentScanTests
 
             if ((t == 0) || (ac.Targets.TargetAltitude != lastTarget))
             {
-                string rate = ac.Targets.PlannedVerticalRate is { } r ? r.ToString("F0") : "null";
-                events.Add($"{t} target {ac.Targets.TargetAltitude?.ToString() ?? "null"} rate {rate}");
+                string rate = ac.Targets.PlannedVerticalRate is { } r ? r.ToString("F0", CultureInfo.InvariantCulture) : "null";
+                events.Add($"{t} target {ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null"} rate {rate}");
             }
 
             lastTarget = ac.Targets.TargetAltitude;

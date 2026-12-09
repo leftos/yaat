@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using System.Globalization;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -1431,7 +1432,7 @@ public class GroundConflictDetectorTests
             Assert.True(
                 (liningUp.Ground.SpeedLimit is { } limit) && (limit == 0),
                 $"sub-tick {k}: the lining-up aircraft must stay pinned behind the LUAW occupant 80 ft ahead, "
-                    + $"got limit={liningUp.Ground.SpeedLimit?.ToString("F1") ?? "none"} gs={liningUp.GroundSpeed:F2}"
+                    + $"got limit={liningUp.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"} gs={liningUp.GroundSpeed:F2}"
             );
 
             FlightPhysics.Update(liningUp, 0.25, null, null, simTimeSeconds: k * 0.25);
@@ -4268,7 +4269,7 @@ public class GroundConflictDetectorTests
         // assertion is on the mover: lateral clearance bypass must open.
         Assert.True(
             mover.Ground.SpeedLimit is null || mover.Ground.SpeedLimit > 0,
-            $"Mover got SpeedLimit={mover.Ground.SpeedLimit?.ToString("F1") ?? "null"}; expected null or >0 because "
+            $"Mover got SpeedLimit={mover.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}; expected null or >0 because "
                 + "the held aircraft is laterally offset by ~200ft (> combined half-wingspans + buffer)."
         );
     }
@@ -4456,7 +4457,7 @@ public class GroundConflictDetectorTests
 
         Assert.True(
             exiting.Ground.SpeedLimit is null || exiting.Ground.SpeedLimit > 0,
-            $"Runway-exit aircraft should proceed, got limit={exiting.Ground.SpeedLimit?.ToString("F1") ?? "null"}"
+            $"Runway-exit aircraft should proceed, got limit={exiting.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
         );
         Assert.Equal(0.0, crosser.Ground.SpeedLimit);
     }
@@ -4731,7 +4732,8 @@ public class GroundConflictDetectorTests
 
         double tailClearFt = Assert.IsType<double>(pair.Crossing.TailClearRemainingFt(pair.Crosser.Position));
         _output.WriteLine(
-            $"room {roomFt:F1} ft, {tailClearFt:F1} ft to tail-clear: limit {pair.Crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+            $"room {roomFt:F1} ft, {tailClearFt:F1} ft to tail-clear: limit "
+                + $"{pair.Crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
         Assert.True(tailClearFt > 0.0, "the crosser's tail is already clear");
         Assert.Equal(0.0, pair.Crosser.Ground.SpeedLimit);
@@ -4892,7 +4894,10 @@ public class GroundConflictDetectorTests
 
         GroundConflictDetector.ApplySpeedLimits([crosser, traffic], layout);
 
-        _output.WriteLine($"carried crosser {LapseRoomFt:F0} ft short of the stop ring: limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}");
+        _output.WriteLine(
+            $"carried crosser {LapseRoomFt:F0} ft short of the stop ring: limit "
+                + $"{crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
+        );
         Assert.False(crosser.Ground.CrossingStopCurveCarry, "the carry did not lapse with no curve binding");
     }
 
@@ -4918,7 +4923,8 @@ public class GroundConflictDetectorTests
         double taxiStopFt = CurveClosingStopFt(closingKts: 0.0, CategoryPerformance.TaxiDecelRate(AircraftCategory.Piston));
         double expectedKts = CurveClosedFormKts(distFt, closingKts: 0.0, obstacleStopFt: null);
         _output.WriteLine(
-            $"room {roomFt:F2} ft, taxi-rate stop {taxiStopFt:F2} ft: limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"} "
+            $"room {roomFt:F2} ft, taxi-rate stop {taxiStopFt:F2} ft: limit "
+                + $"{crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"} "
                 + $"(closed form {expectedKts:F3})"
         );
         Assert.True(taxiStopFt > roomFt, $"the taxi-rate stop {taxiStopFt:F2} ft fits the {roomFt:F2} ft room");
@@ -4955,7 +4961,7 @@ public class GroundConflictDetectorTests
         double expectedKts = CurveClosedFormKts(distFt, closingKts, obstacleStopFt: null);
         _output.WriteLine(
             $"room {roomFt:F2} ft, closing {closingKts:F2} kt: taxi-rate stop {taxiStopFt:F2} ft, firm-rate stop {firmStopFt:F2} ft; "
-                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"} (closed form {expectedKts:F3})"
+                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"} (closed form {expectedKts:F3})"
         );
         Assert.True(taxiStopFt > roomFt, $"the taxi-rate stop and closure, {taxiStopFt:F2} ft, fit the {roomFt:F2} ft room");
         Assert.True(firmStopFt <= roomFt, $"the firm-rate stop and closure, {firmStopFt:F2} ft, overrun the {roomFt:F2} ft room");
@@ -4988,7 +4994,7 @@ public class GroundConflictDetectorTests
 
         _output.WriteLine(
             $"taxi-rate closing stop {taxiStopFt:F2} ft; room {firstRoomFt:F2} ft: limit {firstKts:F3} kt; next pass room {secondRoomFt:F2} ft: "
-                + $"limit {pair.Crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+                + $"limit {pair.Crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
         Assert.True(taxiStopFt <= firstRoomFt, $"the taxi-rate closing stop {taxiStopFt:F2} ft overruns the first pass's {firstRoomFt:F2} ft room");
         Assert.True(taxiStopFt > secondRoomFt, $"the taxi-rate closing stop {taxiStopFt:F2} ft still fits the next pass's {secondRoomFt:F2} ft room");
@@ -5016,7 +5022,7 @@ public class GroundConflictDetectorTests
 
         _output.WriteLine(
             $"limit {firstKts:F3} kt with the traffic closing; room {TailClearRoomFt(pair):F2} ft with it at rest: "
-                + $"limit {pair.Crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+                + $"limit {pair.Crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
         double limitKts = Assert.IsType<double>(pair.Crosser.Ground.SpeedLimit);
         double firmPassKts = CategoryPerformance.ExpediteExitDecelRate(AircraftCategory.Piston) / SimulationEngine.PhysicsSubTickRate;
@@ -5066,7 +5072,8 @@ public class GroundConflictDetectorTests
         List<string> crosserLimits = [.. lines.Where(line => line.Contains("[ApplyMinLimit] CROSS:", StringComparison.Ordinal))];
         double expectedKts = CurveClosedFormKts(CentreDistanceFt(crosser, leader), closingKts: 0.0, obstacleStopFt: null);
         _output.WriteLine(
-            $"limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"} (closed form {expectedKts:F3}): {string.Join(" | ", crosserLimits)}"
+            $"limit {crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"} (closed form {expectedKts:F3}): "
+                + $"{string.Join(" | ", crosserLimits)}"
         );
         double limitKts = Assert.IsType<double>(crosser.Ground.SpeedLimit);
         Assert.True(limitKts > 0.0, "the carried crosser was stopped in one pass by the trail match");
@@ -5087,7 +5094,8 @@ public class GroundConflictDetectorTests
         (double? crosserLastKts, _) = ClosureOrderLimit(crosserFirst: false);
 
         _output.WriteLine(
-            $"crosser's pair first: {crosserFirstKts?.ToString("R") ?? "none"}; last: {crosserLastKts?.ToString("R") ?? "none"} "
+            $"crosser's pair first: {crosserFirstKts?.ToString("R", CultureInfo.InvariantCulture) ?? "none"}; last: "
+                + $"{crosserLastKts?.ToString("R", CultureInfo.InvariantCulture) ?? "none"} "
                 + $"(closed form {expectedKts:F3})"
         );
         double firstKts = Assert.IsType<double>(crosserFirstKts);
@@ -5158,11 +5166,15 @@ public class GroundConflictDetectorTests
         GroundConflictDetector.ApplySpeedLimits([crosser, traffic], layout, diagnosticLog: _output.WriteLine);
 
         _output.WriteLine(
-            $"first pass: limit {firstKts?.ToString("F3") ?? "none"}, flown at {crosser.GroundSpeed:F3} kt; next pass room "
+            $"first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}, flown at {crosser.GroundSpeed:F3} kt; next pass "
+                + "room "
                 + $"{secondDistFt - StopRingFt(CurveType, CurveType):F2} ft with the traffic at rest, curve {secondCurveKts:F3} kt: "
-                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
-        Assert.True(firstKts < CurveCrosserKts, $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3") ?? "none"}");
+        Assert.True(
+            firstKts < CurveCrosserKts,
+            $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
+        );
         Assert.True(
             secondCurveKts >= crosser.GroundSpeed,
             $"the curve onto the traffic at rest still binds on the next pass: {secondCurveKts:F3} kt"
@@ -5204,12 +5216,16 @@ public class GroundConflictDetectorTests
         GroundConflictDetector.ApplySpeedLimits([crosser, traffic], layout, diagnosticLog: _output.WriteLine);
 
         _output.WriteLine(
-            $"first pass: limit {firstKts?.ToString("F3") ?? "none"}, bound with {boundClosingKts:F3} kt of closure; flown at {gsKts:F3} kt, "
+            $"first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}, bound with {boundClosingKts:F3} kt of closure; "
+                + $"flown at {gsKts:F3} kt, "
                 + $"traffic moving away, room {roomFt:F2} ft, closing {currentClosingKts:F3} kt: taxi-rate curve with that closure "
                 + $"{currentCurveKts:F3} kt, with the bound closure {boundCurveKts:F3} kt; "
-                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
-        Assert.True(firstKts < CurveCrosserKts, $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3") ?? "none"}");
+        Assert.True(
+            firstKts < CurveCrosserKts,
+            $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
+        );
         Assert.True(currentCurveKts >= gsKts, $"the taxi-rate curve with the current closure still binds: {currentCurveKts:F3} kt");
         Assert.True(boundCurveKts < gsKts, $"the taxi-rate curve with the bound closure no longer binds: {boundCurveKts:F3} kt");
         Assert.Null(crosser.Ground.SpeedLimit);
@@ -5249,11 +5265,15 @@ public class GroundConflictDetectorTests
 
         double? heldKts = crosser.Ground.SpeedLimit;
         _output.WriteLine(
-            $"first pass: limit {firstKts?.ToString("F3") ?? "none"}, bound with {boundClosingKts:F3} kt of closure; flown at "
+            $"first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}, bound with {boundClosingKts:F3} kt of closure; "
+                + "flown at "
                 + $"{heldGsKts:F3} kt, traffic at rest, room {heldRoomFt:F2} ft: taxi-rate curve with no closure {heldRestCurveKts:F3} kt, "
-                + $"with the bound closure {heldBoundCurveKts:F3} kt; limit {heldKts?.ToString("F3") ?? "none"}"
+                + $"with the bound closure {heldBoundCurveKts:F3} kt; limit {heldKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
-        Assert.True(firstKts < CurveCrosserKts, $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3") ?? "none"}");
+        Assert.True(
+            firstKts < CurveCrosserKts,
+            $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
+        );
         Assert.True(heldRestCurveKts >= heldGsKts, $"the taxi-rate curve onto the traffic at rest still binds: {heldRestCurveKts:F3} kt");
         Assert.True(heldBoundCurveKts < heldGsKts, $"the taxi-rate curve with the bound closure no longer binds: {heldBoundCurveKts:F3} kt");
         Assert.Equal(heldGsKts, Assert.IsType<double>(heldKts));
@@ -5268,7 +5288,7 @@ public class GroundConflictDetectorTests
 
         _output.WriteLine(
             $"next pass at {crosser.GroundSpeed:F3} kt, traffic at rest, room {clearRoomFt:F2} ft: taxi-rate curve with the bound closure "
-                + $"{clearBoundCurveKts:F3} kt; limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+                + $"{clearBoundCurveKts:F3} kt; limit {crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
         Assert.True(clearBoundCurveKts >= crosser.GroundSpeed, $"the taxi-rate curve with the bound closure still binds: {clearBoundCurveKts:F3} kt");
         Assert.Null(crosser.Ground.SpeedLimit);
@@ -5312,13 +5332,17 @@ public class GroundConflictDetectorTests
         GroundConflictDetector.ApplySpeedLimits([crosser, traffic], layout, diagnosticLog: _output.WriteLine);
 
         _output.WriteLine(
-            $"first pass: limit {firstKts?.ToString("F3") ?? "none"} (capped closed form {cappedKts:F3}), closing {closingKts:F3} kt "
+            $"first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"} (capped closed form {cappedKts:F3}), closing "
+                + $"{closingKts:F3} kt "
                 + $"capped at the traffic's {trafficStopFt:F2} ft stop; flown at {gsKts:F3} kt, traffic at rest, room {roomFt:F2} ft: "
                 + $"taxi-rate stop {taxiStopFt:F2} ft + capped travel {trafficStopFt:F2} ft + one pass {passFt:F2} ft = "
                 + $"{releaseRoomFt:F2} ft, taxi-rate curve with the closure uncapped {uncappedCurveKts:F3} kt; "
-                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3") ?? "none"}"
+                + $"limit {crosser.Ground.SpeedLimit?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
         );
-        Assert.True(firstKts < CurveCrosserKts, $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3") ?? "none"}");
+        Assert.True(
+            firstKts < CurveCrosserKts,
+            $"the curve did not bind on the first pass: limit {firstKts?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"}"
+        );
         Assert.Equal(cappedKts, Assert.IsType<double>(firstKts), 6);
         Assert.True(roomFt > releaseRoomFt, $"the {roomFt:F2} ft room is short of the {releaseRoomFt:F2} ft release room");
         Assert.True(uncappedCurveKts < gsKts, $"the taxi-rate curve with the closure uncapped no longer binds: {uncappedCurveKts:F3} kt");
@@ -5709,7 +5733,7 @@ public class GroundConflictDetectorTests
         Assert.Equal(0.0, zzz.Ground.SpeedLimit);
         Assert.True(
             aaa.Ground.SpeedLimit is null || aaa.Ground.SpeedLimit > 0,
-            $"AAA should proceed, got limit={aaa.Ground.SpeedLimit?.ToString("F1") ?? "null"}"
+            $"AAA should proceed, got limit={aaa.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
         );
     }
 
@@ -5804,7 +5828,8 @@ public class GroundConflictDetectorTests
         // The merge-order leader (nearer node 17) must proceed, not deadlock at zero.
         Assert.True(
             winner.Ground.SpeedLimit is null || winner.Ground.SpeedLimit > 0,
-            $"Merge-order leader (nearer node 17) must proceed, got limit={winner.Ground.SpeedLimit?.ToString("F1") ?? "null"}"
+            "Merge-order leader (nearer node 17) must proceed, got "
+                + $"limit={winner.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
         );
     }
 
@@ -5863,7 +5888,8 @@ public class GroundConflictDetectorTests
         Assert.Equal(0.0, swa1182.Ground.SpeedLimit);
         Assert.True(
             swa863.Ground.SpeedLimit is null || swa863.Ground.SpeedLimit > 0,
-            $"Lead SWA863 should proceed (SWA1182 is ~71° off its nose), got limit={swa863.Ground.SpeedLimit?.ToString("F1") ?? "null"}"
+            "Lead SWA863 should proceed (SWA1182 is ~71° off its nose), got "
+                + $"limit={swa863.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
         );
     }
 
@@ -6630,7 +6656,7 @@ public class GroundConflictDetectorTests
         Assert.Equal(0.0, south.Ground.SpeedLimit);
         Assert.True(
             north.Ground.SpeedLimit is null || north.Ground.SpeedLimit > 0,
-            $"NORTH should proceed, got limit={north.Ground.SpeedLimit?.ToString("F1") ?? "null"}"
+            $"NORTH should proceed, got limit={north.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "null"}"
         );
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -2763,9 +2764,10 @@ public class LandingExitDecelTests
         public int? CommittedHoldShortId { get; set; }
 
         public string Summary(double stopPointFt) =>
-            $"stop {StopAlongFt?.ToString("F0") ?? "none"} ft at t={StopT?.ToString() ?? "-"}, max along {MaxAlongFt:F0} ft, stop point "
+            $"stop {StopAlongFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"} ft at "
+            + $"t={StopT?.ToString(CultureInfo.InvariantCulture) ?? "-"}, max along {MaxAlongFt:F0} ft, stop point "
             + $"{stopPointFt:F0} ft, max braking {MaxBrakingRate:F2} kt/s, calls at [{string.Join(",", CallTimes)}], "
-            + $"left at {LeftAt?.ToString() ?? "-"}";
+            + $"left at {LeftAt?.ToString(CultureInfo.InvariantCulture) ?? "-"}";
     }
 
     /// <summary>

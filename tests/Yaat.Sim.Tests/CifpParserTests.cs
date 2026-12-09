@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
@@ -916,7 +917,7 @@ public class CifpParserTests
         procedureId.PadRight(6).CopyTo(0, line, 13, 6);
         line[19] = ' ';
         transition.PadRight(5).CopyTo(0, line, 20, 5);
-        sequence.ToString("D3").CopyTo(0, line, 26, 3);
+        sequence.ToString("D3", CultureInfo.InvariantCulture).CopyTo(0, line, 26, 3);
         fixId.PadRight(5).CopyTo(0, line, 29, 5);
         "TF".CopyTo(0, line, 47, 2);
         return new string(line);
@@ -1010,7 +1011,7 @@ public class CifpParserTests
             transition.PadRight(5).CopyTo(0, line, 20, 5);
         }
 
-        sequence.ToString("D3").CopyTo(0, line, 26, 3);
+        sequence.ToString("D3", CultureInfo.InvariantCulture).CopyTo(0, line, 26, 3);
         fixId.PadRight(5).CopyTo(0, line, 29, 5);
 
         // Waypoint description code at position 42 (fix role)

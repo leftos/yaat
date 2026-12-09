@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -176,7 +177,10 @@ public class FollowGroundAtRunwayBarWaitTests(ITestOutputHelper output) : Follow
         FollowingPhaseDto second = Assert.IsType<FollowingPhaseDto>(FollowingPhase.FromSnapshot(first, staged.Ground.Layout).ToSnapshot());
         Output.WriteLine($"verdicts {string.Join(", ", first.LeadWaitVerdicts ?? [])} at second {first.LeadWaitSecond}");
         Assert.Equal(follow.LeadWaitVerdicts, Assert.IsType<Dictionary<int, bool>>(first.LeadWaitVerdicts));
-        Assert.True(first.LeadWaitSecond is > 0, $"the snapshot's verdict second is {first.LeadWaitSecond?.ToString() ?? "null"}");
+        Assert.True(
+            first.LeadWaitSecond is > 0,
+            $"the snapshot's verdict second is {first.LeadWaitSecond?.ToString(CultureInfo.InvariantCulture) ?? "null"}"
+        );
         Assert.Equal(first.LeadWaitVerdicts, second.LeadWaitVerdicts);
         Assert.Equal(first.LeadWaitSecond, second.LeadWaitSecond);
     }

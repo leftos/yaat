@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -279,11 +280,15 @@ public sealed class GroundExpediteTaxiTests
             }
 
             ticksInCrossing++;
-            _output.WriteLine($"t+{second}s: {aircraft.GroundSpeed:F2} kt, target {aircraft.Targets.TargetSpeed?.ToString("F2") ?? "none"}");
+            _output.WriteLine(
+                $"t+{second}s: {aircraft.GroundSpeed:F2} kt, target "
+                    + $"{aircraft.Targets.TargetSpeed?.ToString("F2", CultureInfo.InvariantCulture) ?? "none"}"
+            );
             Assert.True(aircraft.GroundSpeed <= commandedKts + 0.5, $"t+{second}s: {aircraft.GroundSpeed:F2} kt crossing under SPD {commandedKts}");
             Assert.True(
                 (crossing.NavMinSpeedKts ?? double.MaxValue) <= commandedKts,
-                $"t+{second}s: floor {crossing.NavMinSpeedKts?.ToString("F2") ?? "none"} kt on a crossing under SPD {commandedKts}"
+                $"t+{second}s: floor {crossing.NavMinSpeedKts?.ToString("F2", CultureInfo.InvariantCulture) ?? "none"} kt on a crossing under SPD "
+                    + $"{commandedKts}"
             );
         }
 

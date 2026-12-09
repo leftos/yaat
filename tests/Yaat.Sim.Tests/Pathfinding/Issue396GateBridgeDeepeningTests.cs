@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -66,7 +67,7 @@ public partial class Issue396GateBridgeDeepeningTests
         Assert.True(line is not null, "expected a [bridge] diagnostic line");
         Match match = BridgeEdgeCountRegex().Match(line);
         Assert.True(match.Success, $"unparseable bridge line: {line}");
-        return int.Parse(match.Groups[1].Value);
+        return int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
     }
 
     [Fact]

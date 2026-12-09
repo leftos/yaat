@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -31,7 +32,7 @@ public class FilletDegenerateEdgeDiagnosticTests(ITestOutputHelper output)
         _ = new FilletArcGenerator().Apply(layout, CornerFilletOverrides.None);
 
         var sb = new StringBuilder();
-        sb.AppendLine($"=== {shortId} degenerate / near-degenerate edges ===");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"=== {shortId} degenerate / near-degenerate edges ===");
         foreach (GroundEdge edge in layout.Edges)
         {
             int id0 = edge.Nodes[0].Id;
@@ -42,7 +43,7 @@ public class FilletDegenerateEdgeDiagnosticTests(ITestOutputHelper output)
                 continue;
             }
 
-            sb.AppendLine($"twy={edge.TaxiwayName} {id0}->{id1} dist={distFt:F2}ft origin={edge.Origin ?? "(null)"}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"twy={edge.TaxiwayName} {id0}->{id1} dist={distFt:F2}ft origin={edge.Origin ?? "(null)"}");
         }
 
         _output.WriteLine(sb.ToString());
@@ -69,10 +70,10 @@ public class FilletDegenerateEdgeDiagnosticTests(ITestOutputHelper output)
 
         const int nodeId = 753;
         var sb = new StringBuilder();
-        sb.AppendLine($"=== OAK edges touching node {nodeId} ===");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"=== OAK edges touching node {nodeId} ===");
         if (layout.Nodes.TryGetValue(nodeId, out GroundNode? node))
         {
-            sb.AppendLine($"node type={node.Type} origin={node.Origin ?? "(null)"} pos={node.Position}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"node type={node.Type} origin={node.Origin ?? "(null)"} pos={node.Position}");
         }
         else
         {
@@ -83,7 +84,7 @@ public class FilletDegenerateEdgeDiagnosticTests(ITestOutputHelper output)
         {
             int other = edge.Nodes[0].Id == nodeId ? edge.Nodes[1].Id : edge.Nodes[0].Id;
             double distFt = edge.DistanceNm * GeoMath.FeetPerNm;
-            sb.AppendLine($"  -> {other} twy={edge.TaxiwayName} dist={distFt:F2}ft origin={edge.Origin ?? "(null)"}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  -> {other} twy={edge.TaxiwayName} dist={distFt:F2}ft origin={edge.Origin ?? "(null)"}");
         }
 
         _output.WriteLine(sb.ToString());

@@ -1,4 +1,5 @@
-﻿using Xunit;
+﻿using System.Globalization;
+using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 
@@ -85,7 +86,7 @@ public class AtFixLookaheadTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"t={tick, 4}: lat={ac.Position.Lat:F4} alt={ac.Altitude:F0} "
-                        + $"tgtAlt={ac.Targets.TargetAltitude?.ToString() ?? "null"} "
+                        + $"tgtAlt={ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null"} "
                         + $"route=[{string.Join(", ", ac.Targets.NavigationRoute.Select(r => r.Name))}] "
                         + $"queueIdx={ac.Queue.CurrentBlockIndex} blk1Applied={ac.Queue.Blocks[1].IsApplied}"
                 );

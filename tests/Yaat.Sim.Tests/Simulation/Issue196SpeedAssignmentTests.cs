@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -75,7 +76,10 @@ public class Issue196SpeedAssignmentTests(ITestOutputHelper output)
 
         // Confirm the bug's preconditions: airborne departure, within 5 nm of 35R.
         double? dist = DistanceToAssignedRunwayNm(aircraft);
-        output.WriteLine($"setup: phase={aircraft.Phases?.CurrentPhase?.Name} dist={dist?.ToString("F2") ?? "n/a"} " + $"alt={aircraft.Altitude:F0}");
+        output.WriteLine(
+            $"setup: phase={aircraft.Phases?.CurrentPhase?.Name} dist={dist?.ToString("F2", CultureInfo.InvariantCulture) ?? "n/a"} "
+                + $"alt={aircraft.Altitude:F0}"
+        );
         Assert.False(aircraft.IsOnGround);
         Assert.NotNull(dist);
         Assert.True(dist <= 5.0, $"Expected N50CD within 5 nm of 35R; was {dist:F2}");

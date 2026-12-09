@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Pilot;
@@ -65,7 +66,7 @@ public class IssueSaltAfterCtoAltitudeTests(ITestOutputHelper output)
         output.WriteLine(
             $"{Callsign} at t={SaltTime}: alt={aircraft.Altitude:F0} "
                 + $"tgtAlt={aircraft.Targets.TargetAltitude} "
-                + $"assignedAlt={aircraft.Targets.AssignedAltitude?.ToString() ?? "null"}"
+                + $"assignedAlt={aircraft.Targets.AssignedAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null"}"
         );
 
         Assert.Equal(ExpectedAssignedAltitude, aircraft.Targets.AssignedAltitude);

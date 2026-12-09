@@ -591,8 +591,8 @@ public static class EvalRunner
         var report = new StringBuilder();
         report.AppendLine("# Speech pipeline eval report");
         report.AppendLine();
-        report.AppendLine($"- Corpus: `{Path.GetFullPath(corpusDir)}`");
-        report.AppendLine($"- STT: `{pipeline.SttLabel}`  LLM: `{pipeline.LlmModelPath}`  Trials per case: {trials}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- Corpus: `{Path.GetFullPath(corpusDir)}`");
+        report.AppendLine(CultureInfo.InvariantCulture, $"- STT: `{pipeline.SttLabel}`  LLM: `{pipeline.LlmModelPath}`  Trials per case: {trials}");
         foreach (string line in runLines)
         {
             report.AppendLine(line);
@@ -601,7 +601,7 @@ public static class EvalRunner
         report.Append(table);
         report.AppendLine();
         report.Append(details);
-        report.AppendLine($"**Summary:** {summary}");
+        report.AppendLine(CultureInfo.InvariantCulture, $"**Summary:** {summary}");
         string reportPath = Path.Combine(outDir, "report.md");
         await File.WriteAllTextAsync(reportPath, report.ToString()).ConfigureAwait(false);
 
@@ -714,12 +714,13 @@ public static class EvalRunner
             }
             string expected = expectation.Canonical;
             report.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"| {result.CaseName} | {verdictText} | `{expected}` | `{lastCanonical}` | {werText} | {score.LastCallsign} | {sttMsAvg} |"
             );
-            details.AppendLine($"#### {result.CaseName}");
-            details.AppendLine($"- Expected transcript: `{expectation.Transcript ?? "(none)"}`");
-            details.AppendLine($"- Last STT transcript: `{score.LastTranscript}`");
-            details.AppendLine($"- STT avg: {sttMsAvg} ms/trial (total incl. mapping: {score.TotalMs} ms)");
+            details.AppendLine(CultureInfo.InvariantCulture, $"#### {result.CaseName}");
+            details.AppendLine(CultureInfo.InvariantCulture, $"- Expected transcript: `{expectation.Transcript ?? "(none)"}`");
+            details.AppendLine(CultureInfo.InvariantCulture, $"- Last STT transcript: `{score.LastTranscript}`");
+            details.AppendLine(CultureInfo.InvariantCulture, $"- STT avg: {sttMsAvg} ms/trial (total incl. mapping: {score.TotalMs} ms)");
             details.AppendLine();
         }
     }

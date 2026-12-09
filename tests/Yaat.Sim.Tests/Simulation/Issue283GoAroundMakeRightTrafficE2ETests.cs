@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -128,7 +129,7 @@ public class Issue283GoAroundMakeRightTrafficE2ETests(ITestOutputHelper output)
             GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(ac.Phases?.CurrentPhase);
             output.WriteLine(
                 $"t={AfterMrtTime}: GoAroundPhase ReenterPattern={goAround.ReenterPattern} "
-                    + $"TargetAltitude={goAround.TargetAltitude?.ToString() ?? "none"} alt={ac.Altitude:F0}"
+                    + $"TargetAltitude={goAround.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "none"} alt={ac.Altitude:F0}"
             );
 
             Assert.True(goAround.ReenterPattern, "A VFR go-around followed by MRT must re-enter the traffic pattern");

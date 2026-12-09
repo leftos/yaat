@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -83,7 +84,8 @@ public class HoldingPatternMagneticCourseTests
         double outboundTrack = outboundTracks[outboundTracks.Count / 2];
         _output.WriteLine(
             $"{fixName}: declination {declination:F2}, expected inbound {expectedInbound:F2}, heading targets "
-                + $"[{string.Join(", ", headingTargets.Select(h => h.ToString("F1")))}], settled outbound track {outboundTrack:F2}"
+                + $"[{string.Join(", ", headingTargets.Select(h => h.ToString("F1", CultureInfo.InvariantCulture)))}], settled outbound track "
+                + $"{outboundTrack:F2}"
         );
 
         Assert.True(

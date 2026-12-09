@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -174,7 +175,7 @@ public class SimulationWorldTests
         for (int i = 0; i < 100; i++)
         {
             uint code = SimulationWorld.GenerateBeaconCode(Random.Shared);
-            string digits = code.ToString();
+            string digits = code.ToString(CultureInfo.InvariantCulture);
             foreach (char digit in digits)
             {
                 Assert.True(digit >= '0' && digit <= '7', $"Non-octal digit '{digit}' in beacon code {code}");

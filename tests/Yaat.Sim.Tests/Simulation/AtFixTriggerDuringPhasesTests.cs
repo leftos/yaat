@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data;
@@ -82,7 +83,7 @@ public class AtFixTriggerDuringPhasesTests(ITestOutputHelper output)
                 cepinSequencedAt = 50 + t;
                 output.WriteLine(
                     $"CEPIN sequenced at t={cepinSequencedAt}: ias={aircraft.IndicatedAirspeed:F0} "
-                        + $"tgtSpd={aircraft.Targets.TargetSpeed?.ToString() ?? "null"}"
+                        + $"tgtSpd={aircraft.Targets.TargetSpeed?.ToString(CultureInfo.InvariantCulture) ?? "null"}"
                 );
             }
 
@@ -104,7 +105,7 @@ public class AtFixTriggerDuringPhasesTests(ITestOutputHelper output)
             {
                 Assert.Fail(
                     $"AT CEPIN SPD 180 trigger did not fire within 10s of CEPIN being sequenced at t={cepinSequencedAt}. "
-                        + $"Current tgtSpd={aircraft.Targets.TargetSpeed?.ToString() ?? "null"}"
+                        + $"Current tgtSpd={aircraft.Targets.TargetSpeed?.ToString(CultureInfo.InvariantCulture) ?? "null"}"
                 );
             }
         }

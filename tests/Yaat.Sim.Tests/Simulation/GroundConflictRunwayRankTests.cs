@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
@@ -142,7 +143,7 @@ public class GroundConflictRunwayRankTests
 
         Assert.True(
             exiting.Ground.SpeedLimit is <= 10.0,
-            $"the vacating exit was limited to {exiting.Ground.SpeedLimit?.ToString("F1") ?? "nothing"}"
+            $"the vacating exit was limited to {exiting.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "nothing"}"
         );
     }
 

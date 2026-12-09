@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data;
@@ -145,7 +146,7 @@ public class OakPreferLaterOnsideExitTests(ITestOutputHelper output)
             if (t % 10 == 0)
             {
                 output.WriteLine(
-                    $"t+{t}: alt={ac.Altitude:F0} gs={ac.GroundSpeed:F0} onGround={ac.IsOnGround} phase={phaseName} planner=HS{plannerCandidateHs?.ToString() ?? "?"}({plannerCandidateTaxiway ?? "?"})"
+                    $"t+{t}: alt={ac.Altitude:F0} gs={ac.GroundSpeed:F0} onGround={ac.IsOnGround} phase={phaseName} planner=HS{plannerCandidateHs?.ToString(CultureInfo.InvariantCulture) ?? "?"}({plannerCandidateTaxiway ?? "?"})"
                 );
             }
         }

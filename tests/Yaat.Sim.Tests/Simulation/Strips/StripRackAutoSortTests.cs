@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation;
@@ -125,7 +126,8 @@ public class StripRackAutoSortTests
 
     private string GroundBayId() => _zoa!.GetAllAccessibleStripBays("OAK_TWR").Single(b => b.Bay.Name == "Ground 1").Bay.Id;
 
-    private List<string> Rack(SimulationEngine engine, int rack) => [.. engine.Strips.Bays[GroundBayId()][rack.ToString()][0]];
+    private List<string> Rack(SimulationEngine engine, int rack) =>
+        [.. engine.Strips.Bays[GroundBayId()][rack.ToString(CultureInfo.InvariantCulture)][0]];
 
     private static string Id(string callsign) => $"STRIP_{callsign}";
 

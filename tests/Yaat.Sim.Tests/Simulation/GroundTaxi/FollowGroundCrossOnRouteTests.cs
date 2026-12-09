@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -1093,7 +1094,9 @@ public class FollowGroundCrossOnRouteTests(ITestOutputHelper output) : FollowGro
 
         CrossingRunwayPhase rebuilt = Assert.IsType<CrossingRunwayPhase>(follower.Phases?.CurrentPhase);
         CrossingRunwayPhaseDto after = Assert.IsType<CrossingRunwayPhaseDto>(rebuilt.ToSnapshot());
-        Output.WriteLine($"restored with no bar and rebuilt: held-short bar #{after.HeldShortBarNodeId?.ToString() ?? "none"}");
+        Output.WriteLine(
+            $"restored with no bar and rebuilt: held-short bar #{after.HeldShortBarNodeId?.ToString(CultureInfo.InvariantCulture) ?? "none"}"
+        );
         Assert.NotNull(rebuilt.CrossingRoute);
         Assert.Null(after.HeldShortBarNodeId);
     }

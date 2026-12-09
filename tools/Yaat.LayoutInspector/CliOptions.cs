@@ -203,7 +203,7 @@ public sealed record CliOptions
 
         // First arg is the positional <geojson-path> unless it's a flag. When the user
         // invokes with --airport <CODE>, the path is resolved later from the cache.
-        string? geoJsonPath = args[0].StartsWith("--") ? null : args[0];
+        string? geoJsonPath = args[0].StartsWith("--", StringComparison.Ordinal) ? null : args[0];
         int startIndex = (geoJsonPath is null) ? 0 : 1;
 
         // Mutable scratch state used while walking the arg list. Copied into the
@@ -292,7 +292,7 @@ public sealed record CliOptions
                 case "--node" when i + 1 < args.Length:
                     foreach (string nodeToken in SplitCsv(args[++i]))
                     {
-                        nodeIds.Add(int.Parse(nodeToken));
+                        nodeIds.Add(int.Parse(nodeToken, CultureInfo.InvariantCulture));
                     }
 
                     break;
@@ -316,11 +316,11 @@ public sealed record CliOptions
 
                     break;
                 case "--bfs" when i + 2 < args.Length:
-                    pathNodeId = int.Parse(args[++i]);
+                    pathNodeId = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     pathTaxiway = args[++i].ToUpperInvariant();
                     break;
                 case "--walk-trace" when i + 2 < args.Length:
-                    walkTraceNodeId = int.Parse(args[++i]);
+                    walkTraceNodeId = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     walkTraceTaxiway = args[++i].ToUpperInvariant();
                     break;
                 case "--parking":
@@ -402,7 +402,7 @@ public sealed record CliOptions
                     string qRwy = args[++i].ToUpperInvariant();
                     string qTwy = args[++i].ToUpperInvariant();
                     string? qSide = null;
-                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--"))
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
                     {
                         qSide = args[++i];
                     }
@@ -434,23 +434,23 @@ public sealed record CliOptions
                 case "--html-node" when i + 1 < args.Length:
                     foreach (string hn in SplitCsv(args[++i]))
                     {
-                        htmlHighlightNodes.Add(int.Parse(hn));
+                        htmlHighlightNodes.Add(int.Parse(hn, CultureInfo.InvariantCulture));
                     }
 
                     break;
                 case "--html-annotate" when i + 2 < args.Length:
-                    htmlAnnotations.Add((int.Parse(args[++i]), args[++i]));
+                    htmlAnnotations.Add((int.Parse(args[++i], CultureInfo.InvariantCulture), args[++i]));
                     break;
                 case "--html-route" when i + 1 < args.Length:
                     foreach (string nid in SplitCsv(args[++i]))
                     {
-                        htmlRouteNodes.Add(int.Parse(nid));
+                        htmlRouteNodes.Add(int.Parse(nid, CultureInfo.InvariantCulture));
                     }
 
                     break;
                 case "--pathfinder" when i + 2 < args.Length:
-                    pfNodeId = int.Parse(args[++i]);
-                    while (i + 1 < args.Length && !args[i + 1].StartsWith("--"))
+                    pfNodeId = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                    while (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
                     {
                         pfTaxiways.Add(args[++i].ToUpperInvariant());
                     }

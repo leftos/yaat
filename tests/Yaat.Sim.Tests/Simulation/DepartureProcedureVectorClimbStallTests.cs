@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -73,7 +74,9 @@ public class DepartureProcedureVectorClimbStallTests
         // After the vector the SID restriction is gone: the aircraft must resume its climb well clear of the
         // 2000 ft window ceiling, not stall at it.
         FlightResult flight = FlyFor(departure, 180);
-        _output.WriteLine($"maxAltAfterVector={flight.MaxAltitude:F0} finalTgtAlt={ac.Targets.TargetAltitude?.ToString() ?? "-"}");
+        _output.WriteLine(
+            $"maxAltAfterVector={flight.MaxAltitude:F0} finalTgtAlt={ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "-"}"
+        );
 
         Assert.True(
             flight.MaxAltitude > WindowCeilingFt + 1000,
@@ -376,7 +379,7 @@ public class DepartureProcedureVectorClimbStallTests
         ac.Phases.Phases[index] = allLegsFlown;
 
         PhaseRunner.Tick(ac, departure.Context);
-        _output.WriteLine($"targetAfterFinish={ac.Targets.TargetAltitude?.ToString() ?? "-"} alt={ac.Altitude:F0}");
+        _output.WriteLine($"targetAfterFinish={ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "-"} alt={ac.Altitude:F0}");
 
         Assert.False(ReferenceEquals(allLegsFlown, ac.Phases.CurrentPhase), "the phase must complete through Finish");
         Assert.InRange(Assert.NotNull(ac.Targets.TargetAltitude), sidInitial - 100, sidInitial + 100);

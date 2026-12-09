@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
@@ -31,7 +32,7 @@ public class LandableRunwayTests
         RunwayInfo? runway = _navDb.GetRunway(airport, designator);
         Assert.NotNull(runway);
         double lda = RunwayLandability.LandingDistanceAvailableFt(_navDb, runway);
-        string declared = _navDb.DeclaredLandingDistanceFt(airport, designator)?.ToString("F0") ?? "none";
+        string declared = _navDb.DeclaredLandingDistanceFt(airport, designator)?.ToString("F0", CultureInfo.InvariantCulture) ?? "none";
         _output.WriteLine($"{airport} {designator}: LDA={lda:F0}ft (declared {declared}), pavement={runway.PavementLengthFt:F0}ft");
         return lda;
     }

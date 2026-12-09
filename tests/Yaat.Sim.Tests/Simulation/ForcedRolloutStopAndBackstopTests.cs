@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -714,8 +715,9 @@ public class ForcedRolloutStopAndBackstopTests(ITestOutputHelper output)
         }
 
         string summary =
-            $"landing stop {landingStopAlongFt?.ToString("F0") ?? "none"} ft, max along {maxAlongFt:F0} ft of {rwy.LandingDistanceFt:F0} ft, "
-            + $"max landing |xte| {maxLandingCrossTrackFt:F0} ft, exit hold-short {exitHoldShortAlongFt?.ToString("F0") ?? "none"} ft, left runway t={leftAt}";
+            $"landing stop {landingStopAlongFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"} ft, max along {maxAlongFt:F0} ft of "
+            + $"{rwy.LandingDistanceFt:F0} ft, "
+            + $"max landing |xte| {maxLandingCrossTrackFt:F0} ft, exit hold-short {exitHoldShortAlongFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"} ft, left runway t={leftAt}";
         output.WriteLine(summary);
 
         Assert.True(landingStopAlongFt is not null, $"the landing never stopped on the runway (it made an exit instead): {summary}");
@@ -814,7 +816,8 @@ public class ForcedRolloutStopAndBackstopTests(ITestOutputHelper output)
         }
 
         string summary =
-            $"stop {stopAlongFt?.ToString("F0") ?? "none"} ft, max along {maxAlongFt:F0} ft of {rwy.LandingDistanceFt:F0} ft, "
+            $"stop {stopAlongFt?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"} ft, max along {maxAlongFt:F0} ft of "
+            + $"{rwy.LandingDistanceFt:F0} ft, "
             + $"max |xte| {maxCrossTrackFt:F0} ft, in {aircraft.Phases?.CurrentPhase?.Name}";
         output.WriteLine(summary);
 

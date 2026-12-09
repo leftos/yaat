@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -88,7 +89,8 @@ public class ChainAbortAndCompletionTests
     private void DumpQueue(AircraftState ac)
     {
         _output.WriteLine(
-            $"phase={ac.Phases?.CurrentPhase?.GetType().Name ?? "null"} tgtAlt={ac.Targets.TargetAltitude?.ToString() ?? "null"} "
+            $"phase={ac.Phases?.CurrentPhase?.GetType().Name ?? "null"} "
+                + $"tgtAlt={ac.Targets.TargetAltitude?.ToString(CultureInfo.InvariantCulture) ?? "null"} "
                 + $"queue=[{string.Join(", ", ac.Queue.Blocks.Select(b => $"{b.Description}(applied={b.IsApplied})"))}]"
         );
     }
@@ -198,7 +200,8 @@ public class ChainAbortAndCompletionTests
         DumpQueue(ac);
         Assert.True(
             altitudeAtDirect is < 6000,
-            $"DCT SUNOL ran at {altitudeAtDirect?.ToString("F0") ?? "never"} ft: the chain waited for the separate CM 7000"
+            $"DCT SUNOL ran at {altitudeAtDirect?.ToString("F0", CultureInfo.InvariantCulture) ?? "never"} ft: the chain waited for the separate CM "
+                + "7000"
         );
         Assert.Equal(7000, ac.Targets.TargetAltitude); // the pre-issued climb is still armed
     }

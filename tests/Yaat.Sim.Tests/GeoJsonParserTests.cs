@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data;
@@ -888,7 +889,7 @@ public class GeoJsonParserTests(ITestOutputHelper output)
 
         for (int stand = 1; stand <= 9; stand++)
         {
-            Assert.NotNull(layout.FindParkingByName(stand.ToString()));
+            Assert.NotNull(layout.FindParkingByName(stand.ToString(CultureInfo.InvariantCulture)));
         }
     }
 

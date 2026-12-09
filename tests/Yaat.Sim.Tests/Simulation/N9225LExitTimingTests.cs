@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -85,7 +86,8 @@ public class N9225LExitTimingTests(ITestOutputHelper output)
         }
 
         output.WriteLine(
-            $"N9225L exit taxiway={exitTaxiway ?? "(none)"} stopped@={stopSecond?.ToString() ?? "n/a"} maxPinnedRun={maxPinnedRun} sub-ticks"
+            $"N9225L exit taxiway={exitTaxiway ?? "(none)"} stopped@={stopSecond?.ToString(CultureInfo.InvariantCulture) ?? "n/a"} "
+                + $"maxPinnedRun={maxPinnedRun} sub-ticks"
         );
 
         Assert.Equal("G", exitTaxiway);

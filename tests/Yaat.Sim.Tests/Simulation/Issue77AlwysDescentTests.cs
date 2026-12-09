@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Data;
@@ -131,7 +132,7 @@ public class Issue77AlwysDescentTests(ITestOutputHelper output)
             {
                 string nextFix = aircraft.Targets.NavigationRoute.Count > 0 ? aircraft.Targets.NavigationRoute[0].Name : "(none)";
                 output.WriteLine(
-                    $"  t={t, 4} alt={aircraft.Altitude, 7:F0} tgtAlt={aircraft.Targets.TargetAltitude?.ToString("F0") ?? "null", 7} VS={aircraft.VerticalSpeed, 6:F0} next={nextFix}"
+                    $"  t={t, 4} alt={aircraft.Altitude, 7:F0} tgtAlt={aircraft.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 7} VS={aircraft.VerticalSpeed, 6:F0} next={nextFix}"
                 );
             }
 
@@ -206,7 +207,7 @@ public class Issue77AlwysDescentTests(ITestOutputHelper output)
             {
                 string nextFix = aircraft.Targets.NavigationRoute.Count > 0 ? aircraft.Targets.NavigationRoute[0].Name : "(none)";
                 output.WriteLine(
-                    $"  t={t, 4} alt={aircraft.Altitude, 7:F0} tgtAlt={aircraft.Targets.TargetAltitude?.ToString("F0") ?? "null", 7} VS={aircraft.VerticalSpeed, 6:F0} next={nextFix}"
+                    $"  t={t, 4} alt={aircraft.Altitude, 7:F0} tgtAlt={aircraft.Targets.TargetAltitude?.ToString("F0", CultureInfo.InvariantCulture) ?? "null", 7} VS={aircraft.VerticalSpeed, 6:F0} next={nextFix}"
                 );
             }
 

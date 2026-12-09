@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -509,7 +510,7 @@ public class SfoDepartureFunnelTests(ITestOutputHelper output)
 
     private static string Describe(Funnel funnel, AircraftState aircraft) =>
         $"{aircraft.Callsign} {aircraft.Phases?.CurrentPhase?.Name ?? "no-phase"} gs={aircraft.GroundSpeed:F1} "
-        + $"lim={aircraft.Ground.SpeedLimit?.ToString("F0") ?? "-"} yield={aircraft.Ground.AutoYieldTarget ?? "-"} "
+        + $"lim={aircraft.Ground.SpeedLimit?.ToString("F0", CultureInfo.InvariantCulture) ?? "-"} yield={aircraft.Ground.AutoYieldTarget ?? "-"} "
         + $"d28L={GeoMath.DistanceNm(aircraft.Position, funnel.DestinationPosition):F3}nm q#{aircraft.Ground.RunwayQueuePosition}";
 
     // ---------------------------------------------------------------------------------------------

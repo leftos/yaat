@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -653,7 +654,8 @@ public class LineUpPhaseRestoreTests(ITestOutputHelper output)
             ticks++;
             Assert.True(
                 (ac.Targets.TurnRateOverride is { } rate) && (rate == run.Rate),
-                $"+{run.Second + second}s: the ground yaw rate became {ac.Targets.TurnRateOverride?.ToString("F3") ?? "none"} "
+                $"+{run.Second + second}s: the ground yaw rate became "
+                    + $"{ac.Targets.TurnRateOverride?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"} "
                     + $"during LineUpPhase (was {run.Rate:F3}°/s)"
             );
         }
@@ -696,7 +698,8 @@ public class LineUpPhaseRestoreTests(ITestOutputHelper output)
         Assert.NotNull(cleared);
         Assert.True(
             (cleared.Targets.TurnRateOverride is { } keptRate) && (keptRate == run.Rate),
-            $"CTO changed the resumed rollout's ground yaw rate to {cleared.Targets.TurnRateOverride?.ToString("F3") ?? "none"} "
+            "CTO changed the resumed rollout's ground yaw rate to "
+                + $"{cleared.Targets.TurnRateOverride?.ToString("F3", CultureInfo.InvariantCulture) ?? "none"} "
                 + $"(was {run.Rate:F3}°/s)"
         );
 

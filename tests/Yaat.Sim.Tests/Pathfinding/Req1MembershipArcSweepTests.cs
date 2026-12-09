@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Xunit;
 using Yaat.Sim.Data.Airport;
@@ -47,7 +48,7 @@ public class Req1MembershipArcSweepTests
             AirportGroundLayout? layout = new TestAirportGroundData(FilletMode.Standard).GetLayout(airport);
             if (layout is null)
             {
-                report.AppendLine($"## {airport}: unavailable");
+                report.AppendLine(CultureInfo.InvariantCulture, $"## {airport}: unavailable");
                 continue;
             }
 
@@ -123,14 +124,14 @@ public class Req1MembershipArcSweepTests
                     if (diversion is not null)
                     {
                         flagged++;
-                        report.AppendLine($"  [{airport}] [{x},{y}] from #{startId}: {diversion}");
+                        report.AppendLine(CultureInfo.InvariantCulture, $"  [{airport}] [{x},{y}] from #{startId}: {diversion}");
                     }
                 }
             }
 
             grandPairs += pairs;
             grandFlagged += flagged;
-            report.AppendLine($"## {airport}: pairs={pairs}  flagged={flagged}");
+            report.AppendLine(CultureInfo.InvariantCulture, $"## {airport}: pairs={pairs}  flagged={flagged}");
             _output.WriteLine($"{airport}: pairs={pairs} flagged={flagged}");
         }
 

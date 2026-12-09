@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Simulation;
@@ -48,11 +49,11 @@ public class Issue1401PresetChainAfterLvHeadingTests(ITestOutputHelper output)
 
         output.WriteLine($"JRADO at t={jradoAt}, APT SJC at t={aptAt}, alt={ac.Altitude:F0}");
         // Heading 329 is held from t=210 and WAIT 10 follows it; the separate CM 7000 is still climbing (6865 ft at t=379).
-        Assert.True(jradoAt is <= 230, $"JRADO SNS264 applied at t={jradoAt?.ToString() ?? "never"}");
+        Assert.True(jradoAt is <= 230, $"JRADO SNS264 applied at t={jradoAt?.ToString(CultureInfo.InvariantCulture) ?? "never"}");
         Assert.NotNull(aptAt); // the AT 5000 preset fires once the aircraft passes 5000 ft (about t=288)
         Assert.True(
             shoeyAt is null || (interceptAt is not null && interceptAt <= shoeyAt),
-            $"DCT SHOEY applied at t={shoeyAt}, before the SNS 264 intercept (t={interceptAt?.ToString() ?? "never"})"
+            $"DCT SHOEY applied at t={shoeyAt}, before the SNS 264 intercept (t={interceptAt?.ToString(CultureInfo.InvariantCulture) ?? "never"})"
         );
     }
 }

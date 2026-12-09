@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -674,7 +675,10 @@ public class NavigationQueuedBlockRestoreTests
         Assert.Equal(CommandDimension.Lateral, QueuedFollowUpBlock(restoredAircraft).Dimensions);
         int? restoredHeading = TicksToHeading180(restored, restoredAircraft);
 
-        Assert.True(liveHeading is > 1, $"FH 180 applied {liveHeading?.ToString() ?? "never"} s after the snapshot, not held by the intercept");
+        Assert.True(
+            liveHeading is > 1,
+            $"FH 180 applied {liveHeading?.ToString(CultureInfo.InvariantCulture) ?? "never"} s after the snapshot, not held by the intercept"
+        );
         Assert.Equal(liveHeading, restoredHeading + 1);
     }
 

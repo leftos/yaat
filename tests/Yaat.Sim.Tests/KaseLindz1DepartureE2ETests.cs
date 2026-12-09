@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -104,7 +105,7 @@ public class KaseLindz1DepartureE2ETests
         _output.WriteLine($"CTO success={result.Success}: {result.Message}");
 
         InitialClimbPhase? climb = ac.Phases.Phases.OfType<InitialClimbPhase>().FirstOrDefault();
-        _output.WriteLine($"InitialClimb procedureLegs={climb?.DepartureProcedureLegs?.Count.ToString() ?? "null"}");
+        _output.WriteLine($"InitialClimb procedureLegs={climb?.DepartureProcedureLegs?.Count.ToString(CultureInfo.InvariantCulture) ?? "null"}");
         if (climb?.DepartureProcedureLegs is { } legs)
         {
             foreach (ProcedureLeg l in legs)

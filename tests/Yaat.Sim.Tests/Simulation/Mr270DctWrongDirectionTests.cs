@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport.Precompute;
@@ -126,7 +127,7 @@ public class Mr270DctWrongDirectionTests(ITestOutputHelper output)
             rolloutSecond = t;
             output.WriteLine(
                 $"InitialClimb exited at t={t}: rolloutHdg={rolloutHeading:F2} "
-                    + $"tgtHdg={ac.Targets.TargetTrueHeading?.Degrees.ToString("F2") ?? "(none)"} "
+                    + $"tgtHdg={ac.Targets.TargetTrueHeading?.Degrees.ToString("F2", CultureInfo.InvariantCulture) ?? "(none)"} "
                     + $"preferred={ac.Targets.PreferredTurnDirection?.ToString() ?? "(none)"} "
                     + $"route=[{string.Join(",", ac.Targets.NavigationRoute.Select(n => n.Name))}]"
             );
@@ -158,7 +159,7 @@ public class Mr270DctWrongDirectionTests(ITestOutputHelper output)
             {
                 output.WriteLine(
                     $"t={t} (+{t - rolloutSecond}): hdg={ac.TrueHeading.Degrees, 7:F2} "
-                        + $"tgtHdg={ac.Targets.TargetTrueHeading?.Degrees.ToString("F2") ?? "(none)"} "
+                        + $"tgtHdg={ac.Targets.TargetTrueHeading?.Degrees.ToString("F2", CultureInfo.InvariantCulture) ?? "(none)"} "
                         + $"preferred={ac.Targets.PreferredTurnDirection?.ToString() ?? "(none)"} "
                         + $"bank={ac.BankAngle, 6:F2}"
                 );

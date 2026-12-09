@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Commands;
@@ -287,7 +288,7 @@ public class LahsoRolloutTests(ITestOutputHelper output)
 
         output.WriteLine(
             $"[{label}] final={run.FinalPhase} nose={run.FinalNoseAlongFt:F0}ft stoppedForLahso={run.StoppedForLahso} "
-                + $"candidate={run.CandidateExit ?? "(none)"}/node={run.CandidateHoldShort?.Id.ToString() ?? "(none)"} "
+                + $"candidate={run.CandidateExit ?? "(none)"}/node={run.CandidateHoldShort?.Id.ToString(CultureInfo.InvariantCulture) ?? "(none)"} "
                 + $"taxiway={run.CurrentTaxiway ?? "(none)"} lahsoCleared={run.LahsoTargetClearedAtEnd}"
         );
     }
