@@ -72,21 +72,13 @@
 
 ## YAAT Scope
 
-### Fixes and polish (1/35 done)
-- [ ] YAAT-2445 Start a SID's VM/FM coded-leg vector at the aircraft, not where the leg began · release vNext
-- [ ] YAAT-2444 Draw the present heading when a route ends with no next instruction (straight-on branch) · release vNext
-- [ ] YAAT-2429 Keep the YAAT Scope's entry focused after a dock card's close or dock button · release vNext
+### Fixes and polish (11/37 done)
+- [/] YAAT-2445 Start a SID's VM/FM coded-leg vector at the aircraft, not where the leg began · release vNext
+- [/] YAAT-2444 Draw the present heading when a route ends with no next instruction (straight-on branch) · release vNext
 - [ ] YAAT-2428 Send per-sector pilot contact to the client so the Scope's check-in lens marks handed-off tracks right
-- [ ] YAAT-2399 YAAT Scope: close an open aircraft or field menu when the view detaches or its aircraft goes away · release vNext
-- [ ] YAAT-2395 YAAT Scope entry: Up, Backspace, Up, Down brings back the older half-typed text, not the edit · release vNext
-- [ ] YAAT-2392 YAAT Scope shows a .scope or .view usage error as plain text, not red · release vNext
 - [ ] YAAT-2391 YAAT Scope bar pans under a touch or pen drag during a tear-off · release vNext
-- [ ] YAAT-2278 YAAT Scope: bring ScopeCanvas.OnPropertyChanged under the complexity limit · release vNext
 - [ ] YAAT-2325 Decide whether the settings bundle carries the YAAT Scope's pref sets and saved state · release vNext
 - [ ] YAAT-2326 Back up a YAAT Scope pref-set file whenever its read drops data · release vNext
-- [ ] YAAT-2419 Redraw the Scope entry label when the selected track changes owner kind · release vNext
-- [ ] YAAT-2422 Test that the Scope PILOT LENS button goes dark when the lens is off and its tray closed · release vNext
-- [ ] YAAT-2661 Scope wheel zoom-out stores a range past 256 NM · release vNext
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
 - [ ] YAAT-3599 MF Y with a beacon code or list number and nothing slewed answers NO TRK; a FLID can be either
 - [ ] YAAT-3609 Mixed profile: the classic bar CRR toggle stays lit while declutter hides CRR
@@ -104,9 +96,9 @@
 - [ ] YAAT-2533 Scope automation gate: a late viewer change can overwrite a take framing, and no-ARTCC loads never open it
 - [ ] YAAT-2839 Opening an extra Scope with no scenario applies the facility state twice
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
-- [ ] YAAT-2433 Keep latent restrictions readable on the pilot lens at low LENS brightness · release vNext
-- [ ] YAAT-2432 Size the pilot lens's route-end tail by what it shows instead of a fixed 5 NM · release vNext
 - [ ] YAAT-2431 Turn the pilot lens's heading arrow through the aircraft's turn instead of pointing straight at the new heading · release vNext
+- [ ] YAAT-3653 ScopeView: watch the traffic list only while attached, and test the detach release
+- [ ] YAAT-3658 Show .scope/.view errors red on the command line; pin the Scope error classifier
 
 ### CRC parity (0/11 done)
 - [ ] YAAT-2412 Show long ERAM readouts on the YAAT Scope without cutting them to five lines
@@ -159,6 +151,7 @@
 
 ### No milestone
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
+- [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
 
 ## Controller-AI coaching
 
@@ -643,6 +636,7 @@
 - [ ] YAAT-3621 Re-send the ERAM data block flash after an inter-facility handoff of a conflicting aircraft
 - [ ] YAAT-3622 Stop the ungated CRC periodic pass from reading conflict sets that gated paths mutate
 - [ ] YAAT-3623 Use CRC's radar facility for an ATCT position's OpenPositionDto.RadarFacilityId
+- [ ] YAAT-3656 CRC strip DTO: add vNAS StripItemDto key 6 (Annotations) as null
 
 ## Server: coordination, auto-accept and auto-track
 
@@ -1253,7 +1247,8 @@
 
 ## Bug reports and feature requests
 
-- [/] YAAT-3633 Make the vStrips and vTDLS web apps usable on a touch tablet (long-press menus, touch drag threshold) · release vNext
+- [ ] YAAT-3655 vStrips web: write on a strip with a pen (ink annotations) · release vNext
+- [ ] YAAT-3657 vStrips web: two-finger pan and pinch zoom anywhere, strips included · release vNext
 
 ## Taxi append
 
@@ -1556,7 +1551,8 @@
 - [ ] YAAT-3624 Stop logging the SWIM queue name on connect
 - [ ] YAAT-3630 Plan-less TAIS records move a STARS view and address to the track number's previous holder
 - [ ] YAAT-3631 Bring SwimTrackCorrelator.Entry's ApplyTaisFlightPlan, AbsorbFrom and FillFromFlightPlan under the complexity limit
-- [ ] YAAT-3647 Keep a TAIS flight-rules signal that arrives without other plan data · release vNext
+- [/] YAAT-3647 Keep a TAIS flight-rules signal that arrives without other plan data · release vNext
+- [ ] YAAT-3654 Dim a coasting unlinked live shadow on the Scope like other coasting shadows
 
 ## Weather and winds
 
@@ -1578,7 +1574,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (12/39 done)
+### 1 Defects (12/41 done)
 - [ ] YAAT-3119 Rewind leaves the client's RPO assignment map stale
 - [ ] YAAT-2369 Clear every view's per-track state when a recording loads, as an unload or restart does
 - [ ] YAAT-298 Server admin settings are stored but nothing reads them: wire them up or remove them
@@ -1606,6 +1602,8 @@
 - [ ] YAAT-3478 Settings shows and exports a stale TDLS theme after a Facility Menu toggle made while it is open
 - [ ] YAAT-3534 Seed the IFR arrival latch for an aircraft spawned in a hold
 - [ ] YAAT-3535 Reset the situation latch when the flight plan's destination changes
+- [ ] YAAT-3648 Move a blank strip dropped into another vStrips rack instead of creating a copy
+- [ ] YAAT-3650 vStrips touch: a second finger during a strip drag breaks the drag; moves from another pointer clear or start a press
 
 ### 2 Refinements and rulings (25/41 done)
 - [ ] YAAT-23 Track the local user's accepted commands per scenario and airport
@@ -1732,11 +1730,10 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (6/36 done)
+### 2 Refinements and rulings (7/36 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
   - [/] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers · release vNext
-    - [/] YAAT-3644 Client-driver app locks: lock module and keeper release (YAAT-3629 part a) · release vNext
     - [ ] YAAT-3645 Client-driver app locks: enforce at every launch, attach and stop site (YAAT-3629 part b) · release vNext
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
@@ -1763,7 +1760,7 @@
 - [ ] YAAT-383 Require an explicit client pid instead of the remembered last pipe target
 - [ ] YAAT-382 Count client-driver timeouts in load-adjusted time with a wall-time backstop
 
-### 3 Hygiene and tests (1/8 done)
+### 3 Hygiene and tests (1/9 done)
 - [ ] YAAT-1239 launch_yaat: move its waits onto an injected clock
 - [ ] YAAT-530 Close the client driver's recorded test gaps (discovery cleanup, :enabled argument, scaled screenshot, dropped pipe lines)
 - [ ] YAAT-379 Client-driver smoke test misses the record and app-tool tools
@@ -1771,6 +1768,7 @@
 - [ ] YAAT-1636 Trim client-driver recordings to the frames drawn during tool calls
 - [ ] YAAT-997 Move BatchToolsTests' remaining wall-clock races onto HeldClock
 - [ ] YAAT-998 Move the WaitForAndFilePick and ZOrder wall-clock bounds onto HeldClock
+- [ ] YAAT-3649 Harden the client-driver app-lock module: closer exceptions, null lock fields, the busy mapping
 
 ### No milestone
 - [ ] YAAT-3634 Scroll the Radar and Ground views through an automation pipe verb
@@ -1780,6 +1778,7 @@
 - [ ] YAAT-3638 Capture CRC screenshots with Windows.Graphics.Capture, not a screen copy
 - [ ] YAAT-3639 Keep an app stop_process could not kill in the session record
 - [ ] YAAT-3641 Prune old client-driver keeper logs
+- [ ] YAAT-3651 Client-driver keeper: keep the app lock and record of a launched app that survives the close · release vNext
 
 ## Test fixtures and harness
 
