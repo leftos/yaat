@@ -8,7 +8,9 @@
 // scroll or zoom under a drag, a leftwards pan from a strip (its body or its
 // annotation box) drags the strip while a pan from empty rack space scrolls the
 // racks, a tap in an annotation box focuses it for typing, a cancelled touch
-// does not make the next pan drag a strip, vTDLS rows and buttons answer taps,
+// does not make the next pan drag a strip, a second finger landing mid-drag
+// returns the strip, two fingers pan the racks and pinch the zoom (saved in
+// localStorage), vTDLS rows and buttons answer taps,
 // and (in desktop Chromium) the landing form text is selectable with a mouse.
 //
 // Avalonia.Browser renders to a canvas, so every check is a pointer sequence
@@ -156,24 +158,46 @@ const PAGE_PROBE = () => {
     }
 };
 
-// Dispatches a PointerEvent of pointerType 'touch' at a viewport point.
-async function touchPtr(page, type, x, y) {
+// Dispatches a PointerEvent of pointerType 'touch' at a viewport point. Each
+// finger has its own pointerId; only the first (id 1) is primary.
+async function touchPtr(page, type, x, y, pointerId = 1) {
     await page.evaluate(
-        ({ type, x, y }) => {
+        ({ type, x, y, pointerId }) => {
             const target = document.elementFromPoint(x, y);
             const down = type === 'pointerdown' || type === 'pointermove';
             target.dispatchEvent(
                 new PointerEvent(type, {
                     bubbles: true, cancelable: true, composed: true,
-                    pointerId: 1, pointerType: 'touch', isPrimary: true,
+                    pointerId, pointerType: 'touch', isPrimary: pointerId === 1,
                     clientX: x, clientY: y, screenX: x, screenY: y,
                     button: type === 'pointermove' ? -1 : 0, buttons: down ? 1 : 0,
                     width: 20, height: 20, pressure: down ? 0.5 : 0,
                 }),
             );
         },
-        { type, x, y },
+        { type, x, y, pointerId },
     );
+}
+
+// Two fingers (pointerIds 1 and 2) down at a0 and b0, then moved to a1 and b1
+// in equal steps a frame apart, each step moving finger 1 then finger 2; both
+// stay down (liftTwo lifts them).
+async function twoFingerSlide(page, a0, b0, a1, b1, steps) {
+    await touchPtr(page, 'pointerdown', a0.x, a0.y, 1);
+    await touchPtr(page, 'pointerdown', b0.x, b0.y, 2);
+    const at = (p0, p1, i) => ({ x: p0.x + ((p1.x - p0.x) * i) / steps, y: p0.y + ((p1.y - p0.y) * i) / steps });
+    for (let i = 1; i <= steps; i++) {
+        const a = at(a0, a1, i);
+        const b = at(b0, b1, i);
+        await touchPtr(page, 'pointermove', a.x, a.y, 1);
+        await touchPtr(page, 'pointermove', b.x, b.y, 2);
+        await sleep(16);
+    }
+}
+
+async function liftTwo(page, a, b) {
+    await touchPtr(page, 'pointerup', b.x, b.y, 2);
+    await touchPtr(page, 'pointerup', a.x, a.y, 1);
 }
 
 async function touchHold(page, x, y, ms) {
@@ -610,6 +634,115 @@ async function cancelledTouchCheck(page) {
     record('vstrips: a cancelled touch does not make the next pan drag the strip', untouched, cancelEv);
 }
 
+const ZOOM_KEY = 'yaat.vstrips.zoomPercent';
+const savedZoom = (page) => page.evaluate((key) => localStorage.getItem(key), ZOOM_KEY);
+
+// Two-finger checks on Ground 1 with the strip in rack 1: a second finger
+// landing mid-drag returns the strip to its slot and drops nothing, a two-finger
+// pan scrolls the racks, and a pinch sets and saves the zoom (clamped at 150%).
+// The saved zoom is removed afterwards so the next run starts at the default.
+async function twoFingerChecks(page) {
+    try {
+        await secondFingerCancelCheck(page);
+        await twoFingerPanCheck(page);
+        await scrollThenPinchCheck(page);
+        await pinchCheck(page);
+    } finally {
+        await page.evaluate((key) => localStorage.removeItem(key), ZOOM_KEY);
+    }
+}
+
+async function secondFingerCancelCheck(page) {
+    const bare = dominant(await region(page, RACK1_BARE));
+    const bareAt = async (clip) => isBare(dominant(await region(page, clip)), bare);
+    const present = !(await bareAt(RACK1_SLOT));
+    const leg = { x: RACK1_BODY.x - 30, y: RACK1_BODY.y };
+    await touchDrag(page, RACK1_BODY, leg, 10);
+    await touchSlide(page, leg, DROP_RACK2, 12);
+    await sleep(300);
+    const lifted = await bareAt(RACK1_SLOT);
+    await touchPtr(page, 'pointerdown', GROUND_EMPTY.x, GROUND_EMPTY.y, 2);
+    await sleep(400);
+    const p1 = await shot(page, '50-second-finger-cancel');
+    const back = !(await bareAt(RACK1_SLOT));
+    await liftTwo(page, DROP_RACK2, GROUND_EMPTY);
+    await sleep(1500);
+    const p2 = await shot(page, '51-second-finger-lifted');
+    const stays = !(await bareAt(RACK1_SLOT)) && (await bareAt(RACK2_SLOT));
+    const ev = `strip ${say(present, 'in', 'not in')} rack 1, ${say(lifted, 'lifted', 'not lifted')} mid-drag; second finger at (${GROUND_EMPTY.x},${GROUND_EMPTY.y}): slot ${say(back, 'refilled', 'bare')}; after both lift ${say(stays, 'still in rack 1, rack 2 bare', 'moved')}; ${p1}; ${p2}`;
+    record('vstrips: a second finger landing mid-drag returns the strip to its slot and drops nothing', present && lifted && back && stays, ev);
+}
+
+async function twoFingerPanCheck(page) {
+    const seam0 = await region(page, RACKS_SEAM);
+    const a0 = { x: GROUND_EMPTY.x + 60, y: GROUND_EMPTY.y };
+    const b0 = { x: GROUND_EMPTY.x + 60, y: GROUND_EMPTY.y + 120 };
+    const a1 = { x: a0.x - 60, y: a0.y };
+    const b1 = { x: b0.x - 60, y: b0.y };
+    await twoFingerSlide(page, a0, b0, a1, b1, 10);
+    await liftTwo(page, a1, b1);
+    await sleep(800);
+    const p = await shot(page, '52-two-finger-pan');
+    const moved = !same(seam0, await region(page, RACKS_SEAM));
+    record('vstrips: a two-finger pan scrolls the racks', moved, `fingers 120 px apart moved 60 px left; seam ${say(moved, 'moved', 'still')}; ${p}`);
+}
+
+// A finger that is already scrolling the racks (past the scroll gesture's ~5 px
+// start) still forms the gesture with a second finger: spreading the second
+// finger pinches the zoom out to its 150% clamp, saved when the fingers lift.
+async function scrollThenPinchCheck(page) {
+    const seam0 = await region(page, RACKS_SEAM);
+    const a0 = { x: GROUND_EMPTY.x + 60, y: GROUND_EMPTY.y };
+    // Left 30 px, then right 60 px, finger down throughout: whichever end
+    // the racks sit at after the checks before, one of the legs scrolls them.
+    const aL = { x: a0.x - 30, y: a0.y };
+    const a1 = { x: a0.x + 30, y: a0.y };
+    await touchDrag(page, a0, aL, 10);
+    const seamL = await region(page, RACKS_SEAM);
+    await touchSlide(page, aL, a1, 20);
+    const scrolled = !same(seam0, seamL) || !same(seamL, await region(page, RACKS_SEAM));
+    const b0 = { x: a0.x, y: a0.y + 150 };
+    const b1 = { x: a0.x, y: a0.y + 300 };
+    await touchPtr(page, 'pointerdown', b0.x, b0.y, 2);
+    await touchSlide2(page, b0, b1, 10);
+    const during = await savedZoom(page);
+    await liftTwo(page, a1, b1);
+    await sleep(800);
+    const p = await shot(page, '55-scroll-then-pinch');
+    const after = await savedZoom(page);
+    const ev = `finger 1 panned 30 px left then 60 px right (racks ${say(scrolled, 'scrolled', 'still')}), finger 2 spread 150 -> 300 px: saved zoom while down ${during ?? '(none)'}, after the lift ${after ?? '(none)'}; ${p}`;
+    record('vstrips: a finger already scrolling the racks pinches with a second finger', scrolled && (after === '150') && (during !== '150'), ev);
+}
+
+// Moves finger 2 (pointerId 2) in equal steps a frame apart.
+async function touchSlide2(page, from, to, steps) {
+    for (let i = 1; i <= steps; i++) {
+        await touchPtr(page, 'pointermove', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps, 2);
+        await sleep(16);
+    }
+}
+
+async function pinchCheck(page) {
+    const before = await savedZoom(page);
+    const centre = { x: 400, y: 600 };
+    const near = (d) => [{ x: centre.x - d, y: centre.y }, { x: centre.x + d, y: centre.y }];
+    const [a0, b0] = near(100);
+    const [a1, b1] = near(200);
+    await twoFingerSlide(page, a0, b0, a1, b1, 10);
+    await liftTwo(page, a1, b1);
+    await sleep(800);
+    const p1 = await shot(page, '53-pinch-out');
+    const out = await savedZoom(page);
+    const [c1, d1] = near(Math.round((200 * 80) / 150));
+    await twoFingerSlide(page, a1, b1, c1, d1, 10);
+    await liftTwo(page, c1, d1);
+    await sleep(800);
+    const p2 = await shot(page, '54-pinch-in');
+    const back = await savedZoom(page);
+    const ev = `saved zoom ${before ?? '(none)'} -> pinch 200 px to 400 px: ${out} -> pinch back: ${back}; ${p1}; ${p2}`;
+    record('vstrips: a pinch sets the zoom, clamped at 150%, and saves it', (out === '150') && (back === '80'), ev);
+}
+
 // A sideways pan from empty rack space scrolls the racks.
 async function emptyPanScrollCheck(page, before) {
     const seam2 = await region(page, RACKS_SEAM);
@@ -701,6 +834,7 @@ async function main() {
         await vstripsChecks(page);
         await vstripsCancelChecks(page);
         await vstripsScrollChecks(page);
+        await twoFingerChecks(page);
         const t = await openApp(browser, `/vtdls/?cid=${CID}&initials=${INITIALS}&artcc=${ARTCC}&room=${roomId}`, []);
         console.log('vtdls loaded: ' + (await shot(t.page, '00-vtdls-loaded')));
         await vtdlsChecks(t.page);

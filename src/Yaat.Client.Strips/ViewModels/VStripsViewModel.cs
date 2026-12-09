@@ -152,15 +152,28 @@ public partial class VStripsViewModel : ObservableObject
     [ObservableProperty]
     private double _zoomScale = 0.8;
 
+    /// <summary>The smallest zoom the zoom buttons and the two-finger pinch reach.</summary>
+    public const double MinZoomScale = 0.5;
+
+    /// <summary>The largest zoom the zoom buttons and the two-finger pinch reach.</summary>
+    public const double MaxZoomScale = 1.5;
+
+    /// <summary>
+    /// True while a two-finger pinch or pan holds the zoom: <see cref="ZoomScale"/> changes on every
+    /// finger move, so whoever saves the zoom waits for this to turn false and saves the final value once.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isZoomGestureActive;
+
     public string ZoomLabel => $"{(int)Math.Round(ZoomScale * 100)}%";
 
     partial void OnZoomScaleChanged(double value) => OnPropertyChanged(nameof(ZoomLabel));
 
     [RelayCommand]
-    private void ZoomIn() => ZoomScale = Math.Min(1.5, Math.Round(ZoomScale + 0.1, 2));
+    private void ZoomIn() => ZoomScale = Math.Min(MaxZoomScale, Math.Round(ZoomScale + 0.1, 2));
 
     [RelayCommand]
-    private void ZoomOut() => ZoomScale = Math.Max(0.5, Math.Round(ZoomScale - 0.1, 2));
+    private void ZoomOut() => ZoomScale = Math.Max(MinZoomScale, Math.Round(ZoomScale - 0.1, 2));
 
     /// <summary>
     /// When true, this VM auto-applies <see cref="IStripsTransport.StripsConfigChanged"/>

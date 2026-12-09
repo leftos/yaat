@@ -4,6 +4,7 @@
 
 ### Added
 
+- In vStrips on a touch tablet, two fingers pan the racks and pinch the bay zoom anywhere, strips included; the browser remembers the zoom.
 - The browser vStrips and vTDLS apps work on a touch tablet: press and hold opens menus, and a strip drags after a short move.
 - The Aircraft List has an Age column, and a live-traffic aircraft's right-click menu shows when it last updated, e.g. "Last update 25 s ago (ASDE-X)".
 
@@ -17,6 +18,7 @@
 
 ### Fixed
 
+- In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.
 - A mistyped `.scope` or `.view` command shows its usage or refusal in red on the Scope entry.
 - The Scope entry's dialect label updates as soon as the selected track's owner changes between STARS and ERAM, without a keystroke.

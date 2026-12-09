@@ -251,10 +251,24 @@ public partial class MainViewModel
             RecomputeStripsDuplicateOrdinals();
             return;
         }
-        if (e.PropertyName != nameof(VStripsViewModel.ZoomScale))
+        if (e.PropertyName == nameof(VStripsViewModel.IsZoomGestureActive))
         {
+            // A pinch changes the zoom on every finger move: it is saved once,
+            // when the gesture ends.
+            if (!vm.IsZoomGestureActive)
+            {
+                SaveStripsZoom(vm);
+            }
             return;
         }
+        if ((e.PropertyName == nameof(VStripsViewModel.ZoomScale)) && !vm.IsZoomGestureActive)
+        {
+            SaveStripsZoom(vm);
+        }
+    }
+
+    private void SaveStripsZoom(VStripsViewModel vm)
+    {
         if (IsSettingsPreviewActive)
         {
             return;

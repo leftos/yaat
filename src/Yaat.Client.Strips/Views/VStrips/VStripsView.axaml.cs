@@ -195,6 +195,9 @@ public partial class VStripsView : UserControl, IFlightStripHost
         AddHandler(PointerPressedEvent, OnStripPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnStripPointerMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnStripPointerReleased, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnPointerMoveDispatched, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(ScrollGestureEndedEvent, OnRacksScrollGestureOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(ScrollGestureInertiaStartingEvent, OnRacksScrollGestureOver, RoutingStrategies.Bubble, handledEventsToo: true);
 
         // While `this` holds pointer capture during a drag, wheel events
         // route along the capture target's ancestor chain — the racks
@@ -742,8 +745,30 @@ public partial class VStripsView : UserControl, IFlightStripHost
     // capture-lost for this pointer is what clears that press.
     private int? _pressPointerId;
 
+    // The touch contacts of the two-finger pan and pinch; the lone finger's
+    // pointer, captured onto the view when a second finger lands; the zoom at
+    // that second contact; and a guard that keeps the capture release of the
+    // press or drag the second contact cancels from counting as a lift.
+    private readonly TwoFingerGesture _twoFinger = new();
+    private IPointer? _soloTouch;
+    private double _pinchBaseZoom;
+    private const double ZoomEpsilon = 1e-9;
+    private bool _takingOverTouch;
+
+    // The touch the racks' scroll gesture holds (it began on empty rack space
+    // and is scrolling: the gesture took its capture, so its moves and its
+    // lift reach the gesture alone), and the touch whose move is being
+    // dispatched: the scroll gesture takes a capture inside a move dispatch,
+    // a platform cancel never does.
+    private int? _scrollHeldTouchId;
+    private int? _movingTouchId;
+
     private async void OnStripPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (TryTwoFingerPress(e))
+        {
+            return;
+        }
         if (!TryGetPressTarget(e, out Visual? hit, out VStripsViewModel? vm))
         {
             return;
@@ -791,7 +816,8 @@ public partial class VStripsView : UserControl, IFlightStripHost
 
     /// <summary>
     /// The press's source and view model, or false when the press is not ours to
-    /// handle: no visual source, no view model, disconnected, or a completed
+    /// handle: no visual source, no view model, disconnected, another pointer's
+    /// drag live (a press cannot stomp it), or a completed
     /// drop's ghost still settling into its slot (presses are ignored for that
     /// ~130ms window so a second drag can't stomp the in-flight ghost or
     /// drop-preview state).
@@ -800,7 +826,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
     {
         hit = e.Source as Visual;
         vm = DataContext as VStripsViewModel;
-        return (hit is not null) && (vm is not null) && !_isSettling && vm.IsConnected;
+        return (hit is not null) && (vm is not null) && !_isSettling && !IsOtherPointerDuringDrag(e.Pointer) && vm.IsConnected;
     }
 
     /// <summary>
@@ -855,21 +881,49 @@ public partial class VStripsView : UserControl, IFlightStripHost
 
     private void OnStripPointerMoved(object? sender, PointerEventArgs e)
     {
+        _movingTouchId = (e.Pointer.Type == PointerType.Touch) ? e.Pointer.Id : null;
+        if (TryTwoFingerMove(e))
+        {
+            return;
+        }
         _pressGesture.Move(e.Pointer, e.GetPosition(this));
         if (_dragState == DragState.Dragging)
         {
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                // Release swallowed elsewhere (e.g. by another window) —
-                // treat as cancel rather than dropping at a stale position.
-                CancelDrag();
-                return;
-            }
-            UpdateDrag(e);
+            MoveDrag(e);
             return;
         }
+        MovePress(e);
+    }
 
-        if ((_pressedStripView is null) || (_dragState != DragState.Pressed) || (_draggingStrip is not { } strip))
+    /// <summary>Drives the live drag from its own pointer's moves; other pointers' moves are ignored.</summary>
+    private void MoveDrag(PointerEventArgs e)
+    {
+        if (!IsDragOwner(e.Pointer))
+        {
+            return;
+        }
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            // Release swallowed elsewhere (e.g. by another window) —
+            // treat as cancel rather than dropping at a stale position.
+            CancelDrag();
+            return;
+        }
+        UpdateDrag(e);
+    }
+
+    /// <summary>
+    /// Promotes the recorded press to a drag once its own pointer passes the
+    /// drag threshold; moves from any other pointer leave the press alone.
+    /// </summary>
+    private void MovePress(PointerEventArgs e)
+    {
+        if (
+            (_dragState != DragState.Pressed)
+            || (_pressPointerId != e.Pointer.Id)
+            || (_pressedStripView is null)
+            || (_draggingStrip is not { } strip)
+        )
         {
             return;
         }
@@ -1070,9 +1124,21 @@ public partial class VStripsView : UserControl, IFlightStripHost
     private void OnStripPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _pressGesture.Release(e.Pointer);
+        if (TryTwoFingerRelease(e))
+        {
+            return;
+        }
         if (_dragState == DragState.Dragging)
         {
-            CompleteDrag(e);
+            if (IsDragOwner(e.Pointer))
+            {
+                CompleteDrag(e);
+            }
+            return;
+        }
+        if ((_pressPointerId is { } pressId) && (pressId != e.Pointer.Id))
+        {
+            // Another pointer's lift leaves the press to the pointer that made it.
             return;
         }
 
@@ -1376,6 +1442,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // here, as on a release. A lift's own capture release lands after the
         // release has already cancelled it.
         _pressGesture.Release(e.Pointer);
+        OnTouchCaptureLost(e.Pointer);
         // The same cancel ends the press state that pointer left behind: a
         // cancelled touch raises no PointerReleased, so a move from a pointer
         // that never pressed would otherwise drag the cancelled press's strip.
@@ -1385,7 +1452,217 @@ public partial class VStripsView : UserControl, IFlightStripHost
         }
         // Window deactivation, a popup stealing capture, or the echo of our
         // own Capture(null) — the latter is a no-op via CancelDrag's guard.
-        CancelDrag();
+        // Only the drag's own pointer cancels it: another finger's lift or
+        // cancel leaves the drag alone.
+        if (IsDragOwner(e.Pointer))
+        {
+            CancelDrag();
+        }
+    }
+
+    /// <summary>
+    /// A touch's capture went: a platform cancel ends the contact for the
+    /// two-finger tracker, while the racks' scroll gesture taking a finger that
+    /// pans empty rack space (it captures inside that finger's move dispatch)
+    /// leaves it tracked, so a second finger still forms the gesture with it.
+    /// </summary>
+    private void OnTouchCaptureLost(IPointer pointer)
+    {
+        if (_takingOverTouch || (pointer.Type != PointerType.Touch))
+        {
+            return;
+        }
+        if (IsScrollGestureTakeover(pointer))
+        {
+            _scrollHeldTouchId = pointer.Id;
+            return;
+        }
+        _twoFinger.Up(pointer.Id);
+        EndZoomGestureWhenOver();
+    }
+
+    private bool IsScrollGestureTakeover(IPointer pointer) =>
+        (_movingTouchId == pointer.Id) && !_twoFinger.Owns(pointer.Id) && (pointer is not Pointer { IsGestureRecognitionSkipped: true });
+
+    private void OnPointerMoveDispatched(object? sender, PointerEventArgs e) => _movingTouchId = null;
+
+    /// <summary>
+    /// The racks' scroll gesture ended or coasts on: the finger it held has
+    /// lifted (the lift went to the gesture, not to this view) or was
+    /// cancelled, so the tracker forgets it. Not while the two-finger gesture
+    /// holds: taking the finger back onto this view ends the scroll gesture too.
+    /// </summary>
+    private void OnRacksScrollGestureOver(object? sender, RoutedEventArgs e)
+    {
+        if ((_scrollHeldTouchId is not { } held) || _twoFinger.IsEngaged)
+        {
+            return;
+        }
+        _scrollHeldTouchId = null;
+        _twoFinger.Up(held);
+    }
+
+    /// <summary>The pen or mouse owns the press or drag: touches neither cancel it nor form the two-finger gesture.</summary>
+    private bool NonTouchOwnsPress() =>
+        ((_dragState == DragState.Dragging) && (_dragPointer is { Type: not PointerType.Touch }))
+        || ((_dragState == DragState.Pressed) && (_pressPointerType != PointerType.Touch));
+
+    /// <summary>Clears the zoom-gesture flag once the two fingers no longer pinch, so the zoom is saved once.</summary>
+    private void EndZoomGestureWhenOver()
+    {
+        if (!_twoFinger.IsActive && (DataContext is VStripsViewModel { IsZoomGestureActive: true } vm))
+        {
+            vm.IsZoomGestureActive = false;
+        }
+    }
+
+    private static void ConsumeTouchPress(PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+        e.PreventGestureRecognition();
+    }
+
+    private bool IsDragOwner(IPointer pointer) => (_dragPointer is not null) && (_dragPointer.Id == pointer.Id);
+
+    /// <summary>A press by any pointer but the one dragging: ignored, so it cannot stomp the live drag.</summary>
+    private bool IsOtherPointerDuringDrag(IPointer pointer) => (_dragState == DragState.Dragging) && !IsDragOwner(pointer);
+
+    /// <summary>
+    /// Feeds a touch press to the two-finger tracker. The second contact
+    /// cancels the first finger's press or drag and starts the pan and pinch;
+    /// it, and any finger landing while the gesture holds, is consumed here:
+    /// handled (so a text box under it does not focus) and kept from the racks'
+    /// scroll gesture. While a pen or mouse owns the press or drag, every touch
+    /// is ignored by the press and drag and the press goes on. During a drop's settle a touch is
+    /// left to the settle guard, which ignores every press. True when the press
+    /// is the gesture's.
+    /// </summary>
+    private bool TryTwoFingerPress(PointerPressedEventArgs e)
+    {
+        if ((e.Pointer.Type != PointerType.Touch) || _isSettling)
+        {
+            return false;
+        }
+        if (NonTouchOwnsPress())
+        {
+            // Left unhandled: a touch on empty rack space still pans the racks.
+            return true;
+        }
+        TwoFingerContact contact = _twoFinger.Down(e.Pointer.Id, TwoFingerPoint(e));
+        if (contact == TwoFingerContact.Solo)
+        {
+            _soloTouch = e.Pointer;
+            return false;
+        }
+        ConsumeTouchPress(e);
+        if (contact == TwoFingerContact.Engaged)
+        {
+            EngageTwoFinger();
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The second finger landed: the first finger's drag is cancelled (the
+    /// strip back in its slot, nothing sent), its press and long-press dropped,
+    /// and the first finger captured onto this view. A finger that began on
+    /// empty rack space may be tracked, or already held, by the racks' scroll
+    /// gesture; an explicit capture ends that (Pointer.Capture releases the
+    /// gesture's capture), so its moves reach this view and the racks are not
+    /// scrolled twice. A held finger's position is stale (its moves went to
+    /// the scroll gesture): its next move rebases the pinch.
+    /// </summary>
+    private void EngageTwoFinger()
+    {
+        _takingOverTouch = true;
+        try
+        {
+            CancelDrag();
+            CancelPendingPress();
+            _pressGesture.Cancel();
+            (_longPressStripView, _longPressStrip, _longPressRack) = (null, null, null);
+            _soloTouch?.Capture(this);
+        }
+        finally
+        {
+            _takingOverTouch = false;
+        }
+        if (_scrollHeldTouchId is { } held)
+        {
+            _twoFinger.MarkStale(held);
+            _scrollHeldTouchId = null;
+        }
+        _soloTouch = null;
+        _pinchBaseZoom = 1.0;
+        if (DataContext is VStripsViewModel vm)
+        {
+            _pinchBaseZoom = vm.ZoomScale;
+            vm.IsZoomGestureActive = true;
+        }
+    }
+
+    /// <summary>Feeds a touch move to the tracker and applies its pan and pinch; true when the gesture owns the pointer.</summary>
+    private bool TryTwoFingerMove(PointerEventArgs e)
+    {
+        if (e.Pointer.Type != PointerType.Touch)
+        {
+            return false;
+        }
+        if (_twoFinger.Move(e.Pointer.Id, TwoFingerPoint(e)) is { } step)
+        {
+            ApplyTwoFingerStep(step);
+        }
+        return _twoFinger.Owns(e.Pointer.Id);
+    }
+
+    /// <summary>
+    /// Feeds a touch lift to the tracker; true when the gesture owned the
+    /// pointer, so the lift does nothing else. The owned lift is handled: a
+    /// touch focuses on its release (FocusManager's tunnel class handler at the
+    /// source, skipped for a handled event), so a finger of the gesture lifting
+    /// off a text box does not focus it.
+    /// </summary>
+    private bool TryTwoFingerRelease(PointerReleasedEventArgs e)
+    {
+        if (e.Pointer.Type != PointerType.Touch)
+        {
+            return false;
+        }
+        bool owned = _twoFinger.Owns(e.Pointer.Id);
+        _twoFinger.Up(e.Pointer.Id);
+        EndZoomGestureWhenOver();
+        e.Handled |= owned;
+        return owned;
+    }
+
+    /// <summary>A pointer position in the racks viewport, where the pinch anchors.</summary>
+    private Point TwoFingerPoint(PointerEventArgs e) => e.GetPosition((Visual?)_racksScrollViewer ?? this);
+
+    /// <summary>
+    /// Sets the zoom to the pinch scale times the zoom at the second contact,
+    /// clamped to the zoom buttons' range, and scrolls the racks so the content
+    /// under the fingers' previous midpoint lands under the new one: the pinch
+    /// zooms about the fingers and their shared travel pans both axes.
+    /// </summary>
+    private void ApplyTwoFingerStep(TwoFingerStep step)
+    {
+        if ((_racksScrollViewer is not { } racks) || (DataContext is not VStripsViewModel vm))
+        {
+            return;
+        }
+        double from = vm.ZoomScale;
+        double to = Math.Clamp(_pinchBaseZoom * step.Scale, VStripsViewModel.MinZoomScale, VStripsViewModel.MaxZoomScale);
+        if (Math.Abs(to - from) > ZoomEpsilon)
+        {
+            vm.ZoomScale = to;
+            // The new extent must be laid out before the offset is set, or the
+            // ScrollViewer clamps the offset to the old one.
+            racks.UpdateLayout();
+        }
+        double ratio = (from > 0) ? to / from : 1.0;
+        double x = ((racks.Offset.X + step.PreviousMidpoint.X) * ratio) - step.Midpoint.X;
+        double y = ((racks.Offset.Y + step.PreviousMidpoint.Y) * ratio) - step.Midpoint.Y;
+        racks.Offset = new Vector(x, y);
     }
 
     /// <summary>
@@ -1869,6 +2146,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _pressGesture.Cancel();
+        _twoFinger.Reset();
+        _soloTouch = null;
+        _scrollHeldTouchId = null;
+        EndZoomGestureWhenOver();
         base.OnDetachedFromVisualTree(e);
     }
 

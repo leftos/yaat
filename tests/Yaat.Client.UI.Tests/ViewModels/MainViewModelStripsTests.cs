@@ -112,6 +112,26 @@ public class MainViewModelStripsTests
         Assert.False(added.IsPoppedOut);
     }
 
+    // A two-finger pinch changes the zoom on every finger move; the preference
+    // is written once, when the gesture ends, with the final percent.
+    [AvaloniaFact]
+    public void ZoomGesture_SavesTheZoomOnceItEnds_WithTheFinalPercent()
+    {
+        MainViewModel vm = NewVm();
+        VStripsViewModel strips = vm.StripsEntries[0].Vm;
+        strips.ZoomScale = 0.9;
+        Assert.Equal(90, vm.Preferences.StripsZoomPercent);
+
+        strips.IsZoomGestureActive = true;
+        strips.ZoomScale = 1.1;
+        strips.ZoomScale = 1.234;
+        strips.ZoomScale = 1.37;
+        Assert.Equal(90, vm.Preferences.StripsZoomPercent);
+
+        strips.IsZoomGestureActive = false;
+        Assert.Equal(137, vm.Preferences.StripsZoomPercent);
+    }
+
     [AvaloniaFact]
     public async Task SplitStripsEntry_CreatesSecondaryVm_AndUnsplitDiscardsIt()
     {

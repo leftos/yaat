@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices.JavaScript;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -18,6 +19,11 @@ internal static partial class BrowserTitleInterop
 public partial class MainView : UserControl
 {
     private static readonly ILogger Log = SimLog.CreateLogger("Yaat.VStrips.Web.MainView");
+
+    // The bay zoom as an integer percent, the unit the desktop saves it in.
+    private const string ZoomStorageKey = "yaat.vstrips.zoomPercent";
+
+    private static bool s_zoomSaveFailureLogged;
 
     private readonly BrowserStripsTransport _connection = new();
     private readonly Dictionary<string, string> _queryParams;
@@ -45,11 +51,24 @@ public partial class MainView : UserControl
                 RefreshPageTitle(vm);
             }
         };
+        // The bay zoom (zoom buttons and two-finger pinch) is saved in the
+        // browser's localStorage and restored at start, as the desktop saves it
+        // in its preferences.
+        RestoreZoom(vm);
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(VStripsViewModel.FacilityId))
             {
                 RefreshPageTitle(vm);
+            }
+            else if ((e.PropertyName == nameof(VStripsViewModel.ZoomScale)) && !vm.IsZoomGestureActive)
+            {
+                SaveZoom(vm.ZoomScale);
+            }
+            else if ((e.PropertyName == nameof(VStripsViewModel.IsZoomGestureActive)) && !vm.IsZoomGestureActive)
+            {
+                // A pinch changes the zoom on every finger move: saved once, when it ends.
+                SaveZoom(vm.ZoomScale);
             }
         };
 
@@ -80,6 +99,40 @@ public partial class MainView : UserControl
         {
             // A missing/renamed JS hook must never take the strips UI down with it.
             Log.LogWarning(ex, "Setting document.title failed");
+        }
+    }
+
+    /// <summary>Sets the zoom from the saved percent, clamped to the zoom range; a missing or unreadable value leaves the default.</summary>
+    private static void RestoreZoom(VStripsViewModel vm)
+    {
+        try
+        {
+            if (int.TryParse(BrowserStorage.GetItem(ZoomStorageKey), NumberStyles.Integer, CultureInfo.InvariantCulture, out int percent))
+            {
+                vm.ZoomScale = Math.Clamp(percent / 100.0, VStripsViewModel.MinZoomScale, VStripsViewModel.MaxZoomScale);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Storage disabled (private mode, quota) must never take the strips UI down.
+            Log.LogWarning(ex, "Reading the saved zoom failed");
+        }
+    }
+
+    private static void SaveZoom(double zoomScale)
+    {
+        try
+        {
+            BrowserStorage.SetItem(ZoomStorageKey, ((int)Math.Round(zoomScale * 100)).ToString(CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex)
+        {
+            // Logged once: storage that refuses one write refuses them all.
+            if (!s_zoomSaveFailureLogged)
+            {
+                s_zoomSaveFailureLogged = true;
+                Log.LogWarning(ex, "Saving the zoom failed");
+            }
         }
     }
 

@@ -471,9 +471,10 @@ public class StripPressGestureViewTests
         }
     }
 
-    // The capture-lost of the pressing pointer is what ends a cancelled touch's
-    // press (it raises no release): a later move from a pointer that never
-    // pressed must not drag the cancelled press's strip.
+    // A move from a pointer that never pressed (the mouse) does not drag a
+    // cancelled touch's strip: the press is the cancelled finger's alone. The
+    // capture-lost clear itself is pinned by the cancelled pointer's own move
+    // (CancelledTouch_ThenMoveFromTheCancelledPointer_DragsNothing).
     [AvaloniaFact]
     public void CancelledTouch_ThenMoveFromPointerThatNeverPressed_DragsNothing()
     {
@@ -532,6 +533,608 @@ public class StripPressGestureViewTests
         }
     }
 
+    // A second finger landing on a strip being dragged by the first cancels the
+    // drag: the strip returns to its slot, the ghost goes, and nothing is sent,
+    // not even by the second finger's release.
+    [AvaloniaFact]
+    public void DraggingFinger_SecondFingerLands_CancelsTheDragAndDropsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Canvas ghosts = rig.View.FindControl<Canvas>("DragGhostCanvas")!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y + 30));
+            Assert.False(source.IsVisible, "the first finger's pan did not start a drag");
+            Assert.NotEmpty(ghosts.Children);
+
+            Pointer second = Touch(2);
+            Point secondAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s2), second, secondAt);
+
+            Assert.True(source.IsVisible, "the second finger left the dragged strip out of its slot");
+            Assert.Empty(ghosts.Children);
+            rig.Move(StripHitTarget(s2), second, new Point(secondAt.X + 20, secondAt.Y + 40));
+            rig.Release(StripHitTarget(s2), second, new Point(secondAt.X + 20, secondAt.Y + 40));
+            rig.Release(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y + 30));
+            Assert.True(source.IsVisible);
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "the second finger dragged its strip");
+            Assert.Empty(rig.Captured);
+            Assert.Equal(["S1", "S2"], [.. rig.Vm.Bays[0].Racks[0].Strips.Select(s => s.Id)]);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A second finger landing while the first holds a press (long-press armed)
+    // cancels the press: no menu, no drag by either finger, no selection change.
+    [AvaloniaFact]
+    public void PressedFinger_SecondFingerLands_NoLongPressAndNoDrag()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Point secondAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Press(StripHitTarget(s2), second, secondAt);
+
+            rig.Scheduler.Fire();
+            Assert.Null(rig.View.LongPressMenu);
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 20, at.Y));
+            rig.Move(StripHitTarget(s2), second, new Point(secondAt.X + 40, secondAt.Y));
+
+            Assert.True(s1.FindAncestorOfType<ContentPresenter>()!.IsVisible, "the first finger dragged after the second landed");
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "the second finger dragged its strip");
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // Moves from a pointer that does not own the press leave it alone: a pen
+    // hovering with no button does not clear it, and a left-button move from a
+    // pointer that never pressed does not drag; the pressing finger still drags.
+    [AvaloniaFact]
+    public void MovesFromAnotherPointer_LeaveTheFingersPress()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+
+            rig.Hover(StripHitTarget(s1), new Pointer(5, PointerType.Pen, false), new Point(at.X + 3, at.Y));
+            rig.Move(StripHitTarget(s1), new Pointer(0, PointerType.Mouse, true), new Point(at.X + 20, at.Y));
+            Assert.True(source.IsVisible, "a move from a pointer that never pressed dragged the strip");
+
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y));
+            Assert.False(source.IsVisible, "another pointer's move dropped the finger's press: its pan did not drag");
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A capture-lost for a pointer that does not own the drag (no second
+    // contact reached the view) leaves the drag live.
+    [AvaloniaFact]
+    public void CaptureLostForAnotherPointer_DuringDrag_KeepsTheDrag()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y));
+            Assert.False(source.IsVisible, "the finger's pan did not start a drag");
+
+            Pointer other = Touch(2);
+            other.Capture(EmptyRack(rig));
+            other.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(source.IsVisible, "another pointer's capture-lost cancelled the finger's drag");
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // The cancelled pointer's own later move (its capture-lost ended the press)
+    // drags nothing: the capture-lost clear, driven by the pointer that pressed.
+    [AvaloniaFact]
+    public void CancelledTouch_ThenMoveFromTheCancelledPointer_DragsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Border target = StripHitTarget(s1);
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer cancelled = Touch(1);
+            cancelled.Capture(target);
+            rig.Press(target, cancelled, at);
+            cancelled.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+
+            rig.Move(target, cancelled, new Point(at.X + 20, at.Y));
+
+            Assert.True(source.IsVisible, "a move of the cancelled touch dragged its strip");
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // Two fingers pinch the bay's zoom from the scale at the second contact,
+    // clamped to 0.5..1.5; neither finger opens a menu or drags.
+    [AvaloniaFact]
+    public void TwoFingerPinch_SetsZoomScale_ClampedToHalfAndOneAndAHalf()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(rack1, rig.Window);
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
+            rig.Press(rack1, finger, new Point(centre.X - 20, centre.Y));
+            rig.Press(rack1, second, new Point(centre.X + 20, centre.Y));
+            Assert.True(rig.Vm.IsZoomGestureActive);
+
+            rig.Move(rack1, second, new Point(centre.X + 30, centre.Y));
+            Assert.Equal(1.0, rig.Vm.ZoomScale, 3);
+            rig.Move(rack1, second, new Point(centre.X + 80, centre.Y));
+            Assert.Equal(1.5, rig.Vm.ZoomScale, 3);
+            rig.Move(rack1, second, new Point(centre.X - 15, centre.Y));
+            Assert.Equal(0.5, rig.Vm.ZoomScale, 3);
+
+            rig.Release(rack1, second, new Point(centre.X - 15, centre.Y));
+            rig.Release(rack1, finger, new Point(centre.X - 20, centre.Y));
+            rig.Scheduler.Fire();
+            Assert.Null(rig.View.LongPressMenu);
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // The mouse is not a touch contact: its press past 2px drags as before.
+    [AvaloniaFact]
+    public void MousePressOnStrip_ThreePixels_StillDrags()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Press(StripHitTarget(s1), mouse, at);
+            rig.Move(StripHitTarget(s1), mouse, new Point(at.X + 3, at.Y));
+
+            Assert.False(source.IsVisible, "a 3px mouse move did not start a drag");
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A pen owns its press: a finger landing is absorbed, and the pen still drags.
+    [AvaloniaFact]
+    public void PenPress_ThenFinger_FingerIsAbsorbed_PenStillDrags()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            var pen = new Pointer(7, PointerType.Pen, true);
+            rig.Press(StripHitTarget(s1), pen, at);
+            rig.Press(StripHitTarget(s2), Touch(1), s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
+            Assert.False(source.IsVisible, "a finger landing cancelled the pen's press");
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible);
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // Two fingers landing during a pen's drag are absorbed: the drag goes on
+    // and drops where the pen lifts.
+    [AvaloniaFact]
+    public void PenDrag_ThenTwoFingers_DragContinuesAndDrops()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Canvas ghosts = rig.View.FindControl<Canvas>("DragGhostCanvas")!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            var pen = new Pointer(7, PointerType.Pen, true);
+            rig.Press(StripHitTarget(s1), pen, at);
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
+            Assert.False(source.IsVisible, "the pen's pan did not start a drag");
+
+            Border rack1 = EmptyRack(rig);
+            rig.Press(StripHitTarget(s2), Touch(1), s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Press(rack1, Touch(2), Centre(rack1, rig.Window));
+
+            Assert.False(source.IsVisible, "two fingers cancelled the pen's drag");
+            Assert.NotEmpty(ghosts.Children);
+            Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
+            Point drop = Centre(rack1, rig.Window);
+            rig.Move(rack1, pen, drop);
+            rig.Release(rack1, pen, drop);
+            WaitForCaptured(rig.Captured, 1);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A mouse owns its press: fingers landing are absorbed, and the mouse drags as before.
+    [AvaloniaFact]
+    public void MousePress_ThenTwoFingers_AreAbsorbed_MouseStillDrags()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Press(StripHitTarget(s1), mouse, at);
+            rig.Press(StripHitTarget(s2), Touch(1), s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Press(EmptyRack(rig), Touch(2), Centre(EmptyRack(rig), rig.Window));
+
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+            rig.Move(StripHitTarget(s1), mouse, new Point(at.X + 3, at.Y));
+            Assert.False(source.IsVisible, "fingers landing cancelled the mouse press");
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible);
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A finger already scrolling the racks (the racks' scroll gesture took its
+    // capture) still forms the gesture with a second finger on a strip: the
+    // strip is neither selected nor dragged, the first finger is taken back
+    // onto the view, and the two pinch.
+    [AvaloniaFact]
+    public void FingerScrollingTheRacks_SecondFingerOnStrip_PinchesAndTouchesNoStrip()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            Border rack1 = EmptyRack(rig);
+            Point at = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            finger.Capture(rack1);
+            rig.Press(rack1, finger, at);
+            for (int dx = 4; dx <= 24; dx += 4)
+            {
+                rig.Move(rack1, finger, new Point(at.X - dx, at.Y));
+            }
+            Assert.True(racks.Offset.X > 0, "precondition: the finger's pan did not scroll the racks");
+            Assert.Null(finger.Captured);
+
+            Pointer second = Touch(2);
+            Point secondAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            rig.Press(StripHitTarget(s2), second, secondAt);
+            Assert.Same(rig.View, finger.Captured);
+            Assert.NotEqual("S2", rig.Vm.SelectedStrip?.Id);
+            Assert.True(rig.Vm.IsZoomGestureActive);
+
+            var mid = new Point((at.X - 24 + secondAt.X) / 2, (at.Y + secondAt.Y) / 2);
+            rig.Move(StripHitTarget(s2), second, mid);
+            Assert.True(rig.Vm.ZoomScale < 1.5, "the two fingers did not pinch");
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "the second finger dragged its strip");
+            rig.Release(StripHitTarget(s2), second, mid);
+            rig.Release(rack1, finger, new Point(at.X - 24, at.Y));
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A finger already scrolling the racks, then a second finger held on empty
+    // rack space: no empty-rack menu, the two form the gesture and pinch.
+    [AvaloniaFact]
+    public void FingerScrollingTheRacks_SecondFingerHeldOnEmptyRack_PinchesWithoutAMenu()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            Border rack1 = EmptyRack(rig);
+            Point at = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            finger.Capture(rack1);
+            rig.Press(rack1, finger, at);
+            for (int dx = 4; dx <= 24; dx += 4)
+            {
+                rig.Move(rack1, finger, new Point(at.X - dx, at.Y));
+            }
+            Assert.True(racks.Offset.X > 0, "precondition: the finger's pan did not scroll the racks");
+
+            Pointer second = Touch(2);
+            var secondAt = new Point(at.X - 24, at.Y - 100);
+            rig.Press(rack1, second, secondAt);
+            rig.Scheduler.Fire();
+
+            Assert.Null(rig.View.LongPressMenu);
+            Assert.True(rig.Vm.IsZoomGestureActive);
+            rig.Move(rack1, second, new Point(secondAt.X, secondAt.Y + 50));
+            Assert.True(rig.Vm.ZoomScale < 1.5, "the two fingers did not pinch");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A second finger during a drop's settle animation is ignored, as any press is then.
+    [AvaloniaFact]
+    public void TwoFingersDuringDropSettle_AreIgnored()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Canvas ghosts = rig.View.FindControl<Canvas>("DragGhostCanvas")!;
+            Border rack1 = EmptyRack(rig);
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Press(StripHitTarget(s1), mouse, at);
+            Point drop = Centre(rack1, rig.Window);
+            rig.Move(rack1, mouse, drop);
+            rig.Release(rack1, mouse, drop);
+            Assert.NotEmpty(ghosts.Children);
+
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(rack1, finger, new Point(drop.X - 20, drop.Y));
+            rig.Press(rack1, second, new Point(drop.X + 20, drop.Y));
+            rig.Move(rack1, second, new Point(drop.X + 60, drop.Y));
+
+            Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
+            Assert.False(rig.Vm.IsZoomGestureActive);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A two-finger pan scrolls the racks by the midpoint's travel: fingers
+    // moving left by 40 px move the content left by 40 px.
+    [AvaloniaFact]
+    public void TwoFingerPan_ScrollsTheRacksByTheMidpointsTravel()
+    {
+        Rig rig = Boot();
+        try
+        {
+            ScrollViewer racks = Racks(rig, zoom: 1.5);
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(StripControl(rig.View, "S1"), rig.Window);
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            double before = racks.Offset.X;
+            rig.Press(rack1, finger, new Point(centre.X, centre.Y - 30));
+            rig.Press(rack1, second, new Point(centre.X, centre.Y + 30));
+            // The view captured the first finger at the second contact, so its
+            // moves are raised there, as TouchDevice routes a captured pointer's.
+            Assert.Same(rig.View, finger.Captured);
+            for (int dx = 10; dx <= 40; dx += 10)
+            {
+                rig.Move(rig.View, finger, new Point(centre.X - dx, centre.Y - 30));
+                rig.Move(rack1, second, new Point(centre.X - dx, centre.Y + 30));
+            }
+
+            Assert.Equal(before + 40, racks.Offset.X, 1.0);
+            Assert.Equal(1.5, rig.Vm.ZoomScale, 3);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A pinch zooms about the fingers: the content under their midpoint before
+    // a move is under the new midpoint after it.
+    [AvaloniaFact]
+    public void Pinch_KeepsTheContentUnderTheMidpoint()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Border rack1 = EmptyRack(rig);
+            Point centre = Centre(s1, rig.Window);
+            Point local = rig.Window.TranslatePoint(centre, s1)!.Value;
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(rack1, finger, new Point(centre.X - 20, centre.Y));
+            rig.Press(rack1, second, new Point(centre.X + 20, centre.Y));
+
+            rig.Move(rack1, second, new Point(centre.X + 30, centre.Y));
+            rig.Window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(1.0, rig.Vm.ZoomScale, 3);
+            Point after = s1.TranslatePoint(local, rig.Window)!.Value;
+            Assert.Equal(centre.X + 5, after.X, 1.0);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A second finger landing on an annotation box joins the gesture and does
+    // not focus the box (no soft keyboard).
+    [AvaloniaFact]
+    public void SecondFingerOnAnnotationBox_DoesNotFocusIt()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            TextBox box = AnnotationBox(s1);
+            TextPresenter text = AnnotationText(s1);
+            Border rack1 = EmptyRack(rig);
+            rig.Press(rack1, Touch(1), Centre(rack1, rig.Window));
+            Point at = Centre(text, rig.Window);
+            Pointer second = Touch(2);
+            rig.Press(text, second, at);
+            rig.Release(text, second, at);
+
+            Assert.False(box.IsFocused, "a second finger on the annotation box focused it");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // After one of the two fingers lifts, every finger does nothing until all
+    // have lifted: the remaining one does not drag, and a new one landing on a
+    // strip neither selects nor drags it.
+    [AvaloniaFact]
+    public void AfterOneFingerLifts_TheOtherFingersMoveOverAStripDoesNotDrag()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Border rack1 = EmptyRack(rig);
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Press(rack1, second, Centre(rack1, rig.Window));
+            rig.Release(rack1, second, Centre(rack1, rig.Window));
+            Assert.False(rig.Vm.IsZoomGestureActive);
+
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 20, at.Y));
+            Assert.True(source.IsVisible, "the remaining finger dragged the strip");
+
+            // A finger landing now is absorbed too: it neither selects nor drags its strip.
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            Point thirdAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer third = Touch(3);
+            rig.Press(StripHitTarget(s2), third, thirdAt);
+            rig.Move(StripHitTarget(s2), third, new Point(thirdAt.X + 20, thirdAt.Y));
+            Assert.NotEqual("S2", rig.Vm.SelectedStrip?.Id);
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "a finger landing before all lifted dragged its strip");
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A capture-lost of one of the two engaged fingers (a platform cancel) ends
+    // the gesture; the survivor does not pinch, and a new finger landing before
+    // all have lifted neither selects nor drags its strip.
+    [AvaloniaFact]
+    public void CaptureLostOfAnEngagedFinger_EndsTheGesture_SurvivorStaysAbsorbed()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Border rack1 = EmptyRack(rig);
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            Pointer second = Touch(2);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Press(rack1, second, Centre(rack1, rig.Window));
+            second.Capture(rack1);
+            second.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(rig.Vm.IsZoomGestureActive);
+
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 40, at.Y));
+            Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
+            Assert.True(source.IsVisible);
+
+            // A finger landing now is absorbed too: it neither selects nor drags its strip.
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            Point thirdAt = s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer third = Touch(3);
+            rig.Press(StripHitTarget(s2), third, thirdAt);
+            rig.Move(StripHitTarget(s2), third, new Point(thirdAt.X + 20, thirdAt.Y));
+            Assert.NotEqual("S2", rig.Vm.SelectedStrip?.Id);
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "a finger landing before all lifted dragged its strip");
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
     // ── helpers ─────────────────────────────────────────────────
 
     private sealed record Rig(
@@ -552,6 +1155,13 @@ public class StripPressGestureViewTests
         public void Move(Interactive target, Pointer pointer, Point inWindow)
         {
             var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
+            target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, Window, inWindow, 0, props, KeyModifiers.None));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Hover(Interactive target, Pointer pointer, Point inWindow)
+        {
+            var props = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other);
             target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, Window, inWindow, 0, props, KeyModifiers.None));
             Dispatcher.UIThread.RunJobs();
         }
@@ -590,6 +1200,17 @@ public class StripPressGestureViewTests
     }
 
     private static Pointer Touch(int id) => new(id, PointerType.Touch, id == 1);
+
+    /// <summary>The racks ScrollViewer at <paramref name="zoom"/>, laid out (1.5 overflows the rig window sideways).</summary>
+    private static ScrollViewer Racks(Rig rig, double zoom)
+    {
+        rig.Vm.ZoomScale = zoom;
+        rig.Window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        ScrollViewer racks = rig.View.FindControl<ScrollViewer>("RacksScrollViewer")!;
+        Assert.True(racks.Extent.Width > racks.Viewport.Width + 100, "precondition: the racks do not overflow sideways");
+        return racks;
+    }
 
     /// <summary>The second rack of the seeded bay: empty space the rack menu belongs to.</summary>
     private static Border EmptyRack(Rig rig) =>
