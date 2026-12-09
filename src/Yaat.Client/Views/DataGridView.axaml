@@ -152,7 +152,7 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="Name" Binding="{Binding AircraftTypeName}" Width="Auto" />
-          <DataGridTextColumn x:DataType="models:AircraftModel" Header="Rules" Binding="{Binding FlightRules}" Width="Auto" />
+          <DataGridTextColumn x:DataType="models:AircraftModel" Header="Rules" Binding="{Binding FlightRulesDisplay}" Width="Auto" />
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="Dep" Binding="{Binding Departure}" Width="Auto" />
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="Dest" Binding="{Binding Destination}" Width="Auto" />
           <DataGridTextColumn x:DataType="models:AircraftModel" Header="Fix" Binding="{Binding AsdexFix}" Width="Auto" />

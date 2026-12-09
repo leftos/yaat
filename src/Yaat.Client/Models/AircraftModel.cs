@@ -327,6 +327,8 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FlightPlanDisplay))]
     [NotifyPropertyChangedFor(nameof(CruiseAltitudeDisplay))]
+    [NotifyPropertyChangedFor(nameof(FlightRulesDisplay))]
+    [NotifyPropertyChangedFor(nameof(IsUnlinkedShadow))]
     private string _flightRules = "IFR";
 
     [ObservableProperty]
@@ -364,6 +366,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     /// Assume, track/handoff and Delete (hide). Flips to false in the same update that makes it a simulated aircraft.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnlinkedShadow))]
     private bool _isLiveTraffic;
 
     /// <summary>True while the shadow's feed has missed its sweeps and the position is dead-reckoned (coasting).</summary>
@@ -830,6 +833,21 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
 
     public bool HasFlightPlan => !string.IsNullOrEmpty(Route) || !string.IsNullOrEmpty(Departure) || !string.IsNullOrEmpty(Destination);
 
+    /// <summary>
+    /// The flight rules as the aircraft list and info label show them: <c>UNK</c> for Unknown (SWIM) rules
+    /// (<see cref="AircraftFlightPlan.UnknownRules"/>), else <see cref="FlightRules"/> as it is. The plan string stays
+    /// <c>UNKNOWN</c>.
+    /// </summary>
+    public string FlightRulesDisplay => IsUnknownRules ? "UNK" : FlightRules;
+
+    /// <summary>
+    /// True for an unlinked live-traffic shadow: a shadow with Unknown (SWIM) flight rules and no owner. The scope draws it as an
+    /// unlinked track, beacon code and Mode C with no VFR/IFR marker (docs/live-traffic.md); an owned one draws as an owned track.
+    /// </summary>
+    public bool IsUnlinkedShadow => IsLiveTraffic && IsUnknownRules && string.IsNullOrEmpty(Owner);
+
+    private bool IsUnknownRules => FlightRules.Equals(AircraftFlightPlan.UnknownRules, StringComparison.OrdinalIgnoreCase);
+
     public string FlightPlanDisplay
     {
         get
@@ -838,7 +856,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
 
             if (!string.IsNullOrEmpty(FlightRules) || !string.IsNullOrEmpty(FiledAircraftType))
             {
-                string rulesLabel = IsVfrOnTop ? "OTP" : FlightRules;
+                string rulesLabel = IsVfrOnTop ? "OTP" : FlightRulesDisplay;
                 parts.Add($"{rulesLabel} {FiledAircraftType}".Trim());
             }
 
@@ -1094,6 +1112,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OwnerDisplay))]
+    [NotifyPropertyChangedFor(nameof(IsUnlinkedShadow))]
     private string? _owner;
 
     [ObservableProperty]

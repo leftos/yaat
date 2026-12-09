@@ -623,6 +623,17 @@ public static class TrackPresenter
     {
         AircraftModel ac = input.Aircraft;
         string spc = EramStatusLine.SpcText(ac) ?? "";
+        List<ScopeField> fields = ac.IsUnlinkedShadow ? EramBeaconLdbFields(ac) : EramPairedLdbFields(input);
+        fields.Add(Steady(ScopeFieldSlot.StatusLine3, spc, ScopeColorToken.Default));
+        bool blankPhase = (spc.Length > 0) && !input.FlashOn;
+        return blankPhase ? fields.ConvertAll(f => f with { Text = "" }) : fields;
+    }
+
+    // The paired LDB's lines 1 and 2: the aircraft id, then the padded altitude at Limited or Field B and Field C with the
+    // mismatch cell at Partial.
+    private static List<ScopeField> EramPairedLdbFields(TrackPresenterInput input)
+    {
+        AircraftModel ac = input.Aircraft;
         var altitude = EramAltitudeInput.From(ac);
         ScopeField line2 =
             input.Level == ScopeBlockLevel.Limited
@@ -633,9 +644,22 @@ public static class TrackPresenter
         {
             fields.Add(MismatchField(altitude));
         }
-        fields.Add(Steady(ScopeFieldSlot.StatusLine3, spc, ScopeColorToken.Default));
-        bool blankPhase = (spc.Length > 0) && !input.FlashOn;
-        return blankPhase ? fields.ConvertAll(f => f with { Text = "" }) : fields;
+        return fields;
+    }
+
+    /// <summary>
+    /// An unlinked live-traffic shadow's LDB lines 1 and 2 (<see cref="AircraftModel.IsUnlinkedShadow"/>, docs/live-traffic.md): its
+    /// beacon code in the callsign slot (empty when none) and its padded Mode C altitude (empty when it reports none), with no plan
+    /// field; <see cref="EramLdbFields"/> adds the special-purpose-code label and its blink.
+    /// </summary>
+    private static List<ScopeField> EramBeaconLdbFields(AircraftModel ac)
+    {
+        int? modeC = EramAltitudeInput.From(ac).ReportedAltitude;
+        return
+        [
+            Steady(ScopeFieldSlot.Callsign, BeaconText(ac), ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.Altitude, (modeC is int altitude) ? PaddedAltitude(altitude) : "", ScopeColorToken.Default),
+        ];
     }
 
     // CRC FormatAltitude with pad = true: three digits (two below zero), a CERA marked '#'; empty with neither altitude.
@@ -968,8 +992,11 @@ public static class TrackPresenter
         && (input.TemplateId == ScopeTemplates.EramId)
         && (input.Level != ScopeBlockLevel.Ground);
 
+    // The reported-versus-assigned code line; none for an unlinked shadow, whose assigned code is plan data.
     private static string SquawkText(AircraftModel ac) =>
-        AircraftCommandApplicability.TryGetSquawkMismatch(ac, out string reported, out string assigned) ? $"{reported} {assigned}" : "";
+        (!ac.IsUnlinkedShadow && AircraftCommandApplicability.TryGetSquawkMismatch(ac, out string reported, out string assigned))
+            ? $"{reported} {assigned}"
+            : "";
 
     private static string AltitudeHundreds(AircraftModel ac) => ((int)ac.Altitude / 100).ToString("D3");
 

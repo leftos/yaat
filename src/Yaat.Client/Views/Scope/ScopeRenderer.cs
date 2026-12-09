@@ -416,9 +416,10 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
 
     /// <summary>
     /// The one place a track's block level is chosen: <see cref="ScopeBlockLevel.Ground"/> for a ground target
-    /// (<see cref="IsGroundTarget"/>), dwelled or not; else <see cref="ScopeBlockLevel.Dwell"/> while it is
-    /// <paramref name="dwelled"/> (hovered, or <see cref="IsDwellLockedTrack"/>); else Full for the viewer's own track and for every
-    /// track when there is no viewer, and for a track a conflict pair forces Full (<see cref="IsForcedFullForConflict"/>) or, on a
+    /// (<see cref="IsGroundTarget"/>), dwelled or not; else Limited for an unlinked live-traffic shadow (<see cref="IsUnlinkedBlock"/>),
+    /// dwelled or in a conflict or not; else <see cref="ScopeBlockLevel.Dwell"/> while it is <paramref name="dwelled"/> (hovered, or
+    /// <see cref="IsDwellLockedTrack"/>); else Full for the viewer's own track and for every track when there is no viewer, and for a
+    /// track a conflict pair forces Full (<see cref="IsForcedFullForConflict"/>) or, on a
     /// STARS-template block, a pending point-out does (<see cref="IsForcedFullForPointout"/>), so its <c>PO</c> always shows; else
     /// the others' level for the track's template (<see cref="OthersLevelFor"/>), drawn Full for an associated STARS track while
     /// the beacon code readout is held (<see cref="BeaconReadoutLevel"/>).
@@ -428,6 +429,11 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
         if (IsGroundTarget(ac, templateId, input))
         {
             return ScopeBlockLevel.Ground;
+        }
+
+        if (IsUnlinkedBlock(ac, templateId))
+        {
+            return ScopeBlockLevel.Limited;
         }
 
         if (dwelled)
@@ -451,6 +457,14 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
     /// </summary>
     private static ScopeBlockLevel BeaconReadoutLevel(AircraftModel ac, string templateId, ScopeDisplayOptions display, ScopeBlockLevel others) =>
         (display.BeaconReadout && (templateId == ScopeTemplates.StarsId) && ac.HasFlightPlan) ? ScopeBlockLevel.Full : others;
+
+    /// <summary>
+    /// Whether <paramref name="ac"/> draws as an unlinked track (<see cref="AircraftModel.IsUnlinkedShadow"/>, docs/live-traffic.md):
+    /// on a STARS-template block the Limited block (beacon code, Mode C, ident), on an ERAM-template block the beacon LDB. A
+    /// EuroScope tag keeps its level.
+    /// </summary>
+    private static bool IsUnlinkedBlock(AircraftModel ac, string templateId) =>
+        ac.IsUnlinkedShadow && (templateId is ScopeTemplates.StarsId or ScopeTemplates.EramId);
 
     /// <summary>
     /// Whether a pending point-out (<see cref="AircraftCommandApplicability.HasPendingPointout"/>) draws <paramref name="ac"/>'s
@@ -776,18 +790,23 @@ public sealed partial record ScopeFrame(string TemplateId, IReadOnlyList<ScopeTr
 
     /// <summary>
     /// The altitude's relation to the MVA floor at <paramref name="ac"/>'s position, or null when the tint does not apply:
-    /// it is off, the aircraft is on the ground, established on an approach, or VFR (MSAW-inhibited).
+    /// it is off, the aircraft is on the ground, established on an approach, or VFR or Unknown rules (MSAW-inhibited).
     /// Where MVA charts overlap, <paramref name="mvaFacilityId"/>'s chart wins; null for none.
     /// </summary>
     internal static MvaRelation? MvaRelationFor(AircraftModel ac, bool showTint, string? mvaFacilityId)
     {
-        if (!showTint || ac.IsOnGround || ac.IsEstablishedOnApproach || ac.FlightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase))
+        if (!showTint || ac.IsOnGround || ac.IsEstablishedOnApproach || IsMsawInhibitedRules(ac.FlightRules))
         {
             return null;
         }
 
         return MvaDatabase.Default.Classify(ac.Position, ac.Altitude, MvaAtBandFt, mvaFacilityId).Relation;
     }
+
+    // VFR and Unknown (SWIM) flight rules take no MVA tint.
+    private static bool IsMsawInhibitedRules(string flightRules) =>
+        flightRules.Equals("VFR", StringComparison.OrdinalIgnoreCase)
+        || flightRules.Equals(AircraftFlightPlan.UnknownRules, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The topmost field under (<paramref name="x"/>, <paramref name="y"/>), or null. A flashing field keeps its reserved rect
