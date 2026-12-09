@@ -1733,13 +1733,12 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (5/36 done)
+### 2 Refinements and rulings (6/36 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
   - [/] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers · release vNext
     - [/] YAAT-3644 Client-driver app locks: lock module and keeper release (YAAT-3629 part a) · release vNext
     - [ ] YAAT-3645 Client-driver app locks: enforce at every launch, attach and stop site (YAAT-3629 part b) · release vNext
-    - [ ] YAAT-3646 Client-driver front restarts on an install: yaat .mcp.json watches current.txt (YAAT-3629 part c) · release vNext
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
