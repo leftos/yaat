@@ -19,7 +19,7 @@ namespace Yaat.Client.Tests.Views.Scope;
 [Collection(MapBlinkClockCollection.Name)]
 public class ScopeUnknownRulesShadowTests
 {
-    private static readonly ScopeViewer OtherViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44");
+    private static readonly ScopeViewer OtherViewer = new(new ActingPosition("OAK_44_CTR", "ZOA", "C44"), "ZOA", "44", null);
 
     /// <summary>KOAK, inside a 2,000 ft MVA sector.</summary>
     private static readonly LatLon Koak = new(37.7213, -122.2208);
@@ -303,6 +303,7 @@ public class ScopeUnknownRulesShadowTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
+            StarsConflicts: [],
             SymbolTemplateId: templateId,
             RdbOffset: ScopeRdbOffset.D180
         );
