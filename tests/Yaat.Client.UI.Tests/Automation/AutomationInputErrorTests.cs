@@ -112,6 +112,34 @@ public sealed class AutomationInputErrorTests : AutomationHostFixture
         Assert.Equal("old", box.Text);
     }
 
+    // The box upper-cases whatever is written into it, as a coercing binding would, so an old text in lower case cannot be put back.
+    [AvaloniaTheory]
+    [InlineData("OLD", "")]
+    [InlineData("old", "; restore failed, holds 'OLD'")]
+    public async Task SetText_BoxRewritesTheText_RestoresTheOldTextAndNamesSentAndReadBack(string old, string restoreTail)
+    {
+        var box = new TextBox { Name = "Box", Text = old };
+        box.PropertyChanged += (_, e) =>
+        {
+            if (
+                (e.Property == TextBox.TextProperty)
+                && (box.Text is { } text)
+                && !string.Equals(text, text.ToUpperInvariant(), StringComparison.Ordinal)
+            )
+            {
+                box.Text = text.ToUpperInvariant();
+            }
+        };
+        ShowWindow("ErrorWindow", box, null);
+
+        JsonElement error = Error(await SendOne(ProtocolMethods.SetText, new { selector = "#Box", text = "new" }), AutomationErrorCodes.InvalidParam);
+
+        string message = error.GetProperty("message").GetString()!;
+        Assert.Matches(@"^set_text on '\d+': sent 'new', read back 'NEW'; restored '", message);
+        Assert.EndsWith($": sent 'new', read back 'NEW'; restored '{old}'{restoreTail}", message, StringComparison.Ordinal);
+        Assert.Equal("OLD", box.Text);
+    }
+
     [AvaloniaFact]
     public async Task SendKeys_DisabledTarget_ReturnsElementDisabled()
     {
