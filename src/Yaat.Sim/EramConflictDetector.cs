@@ -74,7 +74,7 @@ public static class EramConflictDetector
             {
                 AircraftState a = eligible[i];
                 AircraftState b = eligible[j];
-                if (!ConflictAlertDetector.IsPairEligible(a, b, []))
+                if (!ConflictAlertDetector.IsPairEligible(a, b, [], ConflictAlertPath.Eram))
                 {
                     continue;
                 }

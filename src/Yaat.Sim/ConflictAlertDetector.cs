@@ -20,6 +20,16 @@ public record RunwayCorridor(LatLon Threshold, TrueHeading OutboundCourse, doubl
 /// </summary>
 public record ConflictAlertContext(HashSet<string> ExistingConflictIds, IReadOnlyList<RunwayCorridor> ApproachCorridors);
 
+/// <summary>Which display's conflict pass is asking <see cref="ConflictAlertDetector.IsPairEligible"/>.</summary>
+public enum ConflictAlertPath
+{
+    /// <summary>The STARS conflict alert pass and its <c>CASUP</c> latch.</summary>
+    Stars,
+
+    /// <summary>The ERAM Short-Term Conflict Alert pass, which also raises Mode C intruder alerts.</summary>
+    Eram,
+}
+
 /// <summary>
 /// STARS-style Conflict Alert (CA) detection.
 /// Called once per tick after physics. Predicts each aircraft's position 5 seconds
@@ -65,7 +75,7 @@ public static class ConflictAlertDetector
                 AircraftState a = eligible[i];
                 AircraftState b = eligible[j];
 
-                if (!IsPairEligible(a, b, context.ApproachCorridors))
+                if (!IsPairEligible(a, b, context.ApproachCorridors, ConflictAlertPath.Stars))
                 {
                     continue;
                 }
@@ -206,9 +216,11 @@ public static class ConflictAlertDetector
     /// Pair policy on top of <see cref="IsEligible"/>, shared with <see cref="EramConflictDetector"/>. Live-traffic
     /// shadows: never shadow↔shadow (real pairs are separated by things the sim cannot see — visual, dependent approaches,
     /// MARSA — and inter-source offsets would manufacture continuous alerts); shadow↔simulated only when the shadow is IFR,
-    /// not coasting, and not inside an approach corridor.
+    /// not coasting, and not inside an approach corridor. An Unknown-rules shadow never pairs on
+    /// <see cref="ConflictAlertPath.Stars"/>; on <see cref="ConflictAlertPath.Eram"/> it pairs only while unowned, so the ERAM
+    /// pass can make it a Mode C intruder against a tracked simulated aircraft; an owned one never pairs.
     /// </summary>
-    public static bool IsPairEligible(AircraftState a, AircraftState b, IReadOnlyList<RunwayCorridor> corridors)
+    public static bool IsPairEligible(AircraftState a, AircraftState b, IReadOnlyList<RunwayCorridor> corridors, ConflictAlertPath path)
     {
         if (a.IsShadow && b.IsShadow)
         {
@@ -224,12 +236,32 @@ public static class ConflictAlertDetector
             return true;
         }
 
-        bool ifr = shadow.FlightPlan.HasFlightPlan && !shadow.FlightPlan.IsVfr;
-        return ifr
+        return IsShadowPairEligible(shadow, corridors, path);
+    }
+
+    /// <summary>
+    /// The shadow↔simulated half of <see cref="IsPairEligible"/>: the shadow's flight rules admit it on this path, it is not
+    /// coasting, its observation is at most <see cref="ShadowCaMaxSampleAgeSeconds"/> old, and it is outside every corridor.
+    /// </summary>
+    private static bool IsShadowPairEligible(AircraftState shadow, IReadOnlyList<RunwayCorridor> corridors, ConflictAlertPath path)
+    {
+        bool rulesAdmit =
+            (shadow.FlightPlan.IsUnknownRules)
+                ? IsUnknownShadowAdmitted(shadow, path)
+                : (shadow.FlightPlan.HasFlightPlan && !shadow.FlightPlan.IsVfr);
+        return rulesAdmit
             && !shadow.LiveTraffic!.IsCoasting
             && (shadow.LiveTraffic.SecondsSinceSample <= ShadowCaMaxSampleAgeSeconds)
             && !IsInAnyApproachCorridor(shadow, corridors);
     }
+
+    /// <summary>
+    /// An Unknown-rules shadow is a Mode C intruder candidate on ERAM only, while unowned. The other side is a simulated
+    /// aircraft: <see cref="IsPairEligible"/> already refuses every shadow↔shadow pair. Its rules decide, not its plan, so a
+    /// plan-less one counts. STARS keeps it out of conflict alerts.
+    /// </summary>
+    private static bool IsUnknownShadowAdmitted(AircraftState shadow, ConflictAlertPath path) =>
+        (path == ConflictAlertPath.Eram) && (shadow.Track.Owner is null);
 
     /// <summary>
     /// Oldest observation a shadow may run CA on. Beyond this the dead-reckoned position error rivals the standard
@@ -360,7 +392,7 @@ public static class ConflictAlertDetector
     public static bool IsSuppressionLatchHeld(AircraftState a, AircraftState b, IReadOnlyList<RunwayCorridor> corridors) =>
         IsEligible(a)
         && IsEligible(b)
-        && IsPairEligible(a, b, corridors)
+        && IsPairEligible(a, b, corridors, ConflictAlertPath.Stars)
         && (GeoMath.DistanceNm(a.Position, b.Position) < HysteresisHorizontalNm)
         && (Math.Abs(a.Altitude - b.Altitude) < HysteresisVerticalFt);
 
