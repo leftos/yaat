@@ -23,7 +23,7 @@ public partial class ScopeView
     {
         if (DataContext is ScopeViewModel vm)
         {
-            ShowContextMenu(BuildMapContextMenu(vm, position, screenPos));
+            ShowContextMenu(BuildMapContextMenu(vm, position, screenPos), null);
         }
     }
 

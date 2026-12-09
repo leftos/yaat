@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SkiaSharp;
@@ -35,9 +37,37 @@ public class ScopeAircraftMenuTests
 
     private static async Task<Shown> ShowScopeAsync(Action<AircraftModel> setUp)
     {
-        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowWindowAsync();
         AircraftModel ac = AddAircraft(main, Callsign, 5000);
         setUp(ac);
+        var shown = new Shown(main, scope, view, window, ac);
+        scope.SendPilotCommand = (callsign, command, initials) =>
+        {
+            shown.Sent.Add((callsign, command, initials));
+            return Task.CompletedTask;
+        };
+        return shown;
+    }
+
+    /// <summary>
+    /// The Scope with <see cref="Callsign"/> drawn at the canvas point <paramref name="target"/>, and the aircraft menu a right
+    /// click there opens.
+    /// </summary>
+    private static async Task<Shown> ShowOpenMenuAsync(Point target)
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowWindowAsync();
+        AircraftModel ac = AddAircraftAt(main, view.Canvas, Callsign, target);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        RightClick(window, view.Canvas, target);
+        Assert.NotNull(view.ActiveContextMenu);
+        return new Shown(main, scope, view, window, ac);
+    }
+
+    // The Scope in a shown 900 x 600 window of its own, laid out and rendered once.
+    private static async Task<(MainViewModel Main, ScopeViewModel Scope, ScopeView View, Window Window)> ShowWindowAsync()
+    {
+        (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         var view = new ScopeView { DataContext = scope };
         var window = new Window
         {
@@ -55,13 +85,35 @@ public class ScopeAircraftMenuTests
 
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
-        var shown = new Shown(main, scope, view, window, ac);
-        scope.SendPilotCommand = (callsign, command, initials) =>
+        return (main, scope, view, window);
+    }
+
+    private static AircraftModel AddAircraftAt(MainViewModel main, ScopeCanvas canvas, string callsign, Point at)
+    {
+        (double lat, double lon) = canvas.Viewport.ScreenToLatLon((float)at.X, (float)at.Y);
+        var ac = new AircraftModel
         {
-            shown.Sent.Add((callsign, command, initials));
-            return Task.CompletedTask;
+            Callsign = callsign,
+            AircraftType = "B738",
+            FiledAircraftType = "B738",
+            FlightRules = "IFR",
+            TransponderMode = "C",
+            Altitude = 5000,
+            GroundSpeed = 250,
+            Position = new LatLon(lat, lon),
         };
-        return shown;
+        main.Aircraft.Add(ac);
+        Dispatcher.UIThread.RunJobs();
+        return ac;
+    }
+
+    private static void RightClick(Window window, ScopeCanvas canvas, Point canvasPoint)
+    {
+        Point? at = canvas.TranslatePoint(canvasPoint, window);
+        Assert.NotNull(at);
+        window.MouseDown(at.Value, MouseButton.Right);
+        window.MouseUp(at.Value, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void CloseWindow(Shown s)
@@ -486,6 +538,118 @@ public class ScopeAircraftMenuTests
         {
             List<string> all = Headers(AllCommands(s.Menu()));
             Assert.Equal(["Display", "Draw route"], all[^2..]);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    // A menu opened over one view model belongs to it: the Scope's next view model opens with no surface of the last one's.
+    [AvaloniaFact]
+    public async Task SwappingTheDataContext_ClosesTheOpenMenu()
+    {
+        Shown s = await ShowOpenMenuAsync(new Point(450, 300));
+        try
+        {
+            ContextMenu menu = Assert.IsType<ContextMenu>(s.View.ActiveContextMenu);
+
+            s.View.DataContext = null;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(menu.IsOpen);
+            Assert.Null(s.View.ActiveContextMenu);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    // A Scope out of the tree lets the room's traffic go, and one put back follows it again.
+    [AvaloniaFact]
+    public async Task DetachedScope_StopsWatchingTheAircraft()
+    {
+        Shown s = await ShowOpenMenuAsync(new Point(450, 300));
+        try
+        {
+            s.Window.Content = null;
+            Dispatcher.UIThread.RunJobs();
+            s.Main.Aircraft.Remove(s.Aircraft);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(s.Main.Aircraft);
+
+            s.Window.Content = s.View;
+            Dispatcher.UIThread.RunJobs();
+            AircraftModel again = AddAircraftAt(s.Main, s.View.Canvas, Callsign, new Point(450, 300));
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            RightClick(s.Window, s.View.Canvas, new Point(450, 300));
+            ContextMenu menu = Assert.IsType<ContextMenu>(s.View.ActiveContextMenu);
+
+            s.Main.Aircraft.Remove(again);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(menu.IsOpen);
+            Assert.Null(s.View.ActiveContextMenu);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    // The menu belongs to the aircraft it was opened for: that aircraft leaving the traffic closes it, so no row sends for a
+    // callsign the room no longer has.
+    [AvaloniaFact]
+    public async Task RemovingTheMenusAircraft_ClosesTheMenu()
+    {
+        Shown s = await ShowOpenMenuAsync(new Point(450, 300));
+        try
+        {
+            ContextMenu menu = Assert.IsType<ContextMenu>(s.View.ActiveContextMenu);
+
+            s.Main.Aircraft.Remove(s.Aircraft);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(menu.IsOpen);
+            Assert.Null(s.View.ActiveContextMenu);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingAnotherAircraft_LeavesTheMenuOpen()
+    {
+        Shown s = await ShowOpenMenuAsync(new Point(450, 300));
+        try
+        {
+            AircraftModel other = AddAircraftAt(s.Main, s.View.Canvas, "SWA12", new Point(150, 450));
+
+            s.Main.Aircraft.Remove(other);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.NotNull(s.View.ActiveContextMenu);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ClearingTheAircraft_ClosesTheMenu()
+    {
+        Shown s = await ShowOpenMenuAsync(new Point(450, 300));
+        try
+        {
+            s.Main.Aircraft.Clear();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Null(s.View.ActiveContextMenu);
         }
         finally
         {

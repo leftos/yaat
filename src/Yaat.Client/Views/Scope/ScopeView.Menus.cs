@@ -52,7 +52,8 @@ public partial class ScopeView
                 RundownEntryMenu.Items(list, item),
                 command => _ = SendRundownCommand(vm, item.Callsign, command),
                 (placeholder, initialText) => RundownTextPrompt.AskAsync(Canvas, at, placeholder, initialText)
-            )
+            ),
+            null
         );
     }
 

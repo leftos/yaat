@@ -179,7 +179,7 @@ public partial class ScopeView
                 _routeWaypointMenu = null;
             }
         };
-        ShowContextMenu(menu);
+        ShowContextMenu(menu, null);
         _routeWaypointMenu = menu;
     }
 

@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -69,6 +71,15 @@ public partial class ScopeView : UserControl
 
     private ContextMenu? _activeContextMenu;
     private IScopeFieldSurface? _activeFieldPopup;
+
+    // The callsigns the open menu, field popup and entry popup were opened for, so each closes when its aircraft leaves the
+    // traffic. Null while the surface is closed, or when it was opened for no aircraft.
+    private string? _activeContextMenuCallsign;
+    private string? _activeFieldPopupCallsign;
+    private string? _activeEntryPopupCallsign;
+
+    // The traffic the open surfaces watch for their aircraft going away.
+    private ObservableCollection<AircraftModel>? _watchedTraffic;
 
     // The EuroScope scratchpad or handoff entry popup a field click opened, while it is open.
     private Popup? _activeEntryPopup;
@@ -145,6 +156,8 @@ public partial class ScopeView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        // The open surfaces belong to the view model that is leaving.
+        CloseSurfaces();
         _vm?.PropertyChanged -= OnViewModelPropertyChanged;
         if (_vm is not null)
         {
@@ -152,6 +165,7 @@ public partial class ScopeView : UserControl
         }
 
         _vm = DataContext as ScopeViewModel;
+        WatchAircraft(_vm?.Main.Aircraft);
         if (_vm is null)
         {
             _watchedPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
@@ -166,6 +180,68 @@ public partial class ScopeView : UserControl
         Canvas.DataBlockState = _vm.DataBlockState;
         PushMaps(_vm);
         AttachFeatures(_vm);
+    }
+
+    // The traffic the open surfaces follow: a right click's menu, a field's popup and a EuroScope entry popup close when the
+    // aircraft they were opened for leaves it, and on a clear or a scenario unload that empties it.
+    private void WatchAircraft(ObservableCollection<AircraftModel>? traffic)
+    {
+        if (_watchedTraffic is { } previous)
+        {
+            previous.CollectionChanged -= OnAircraftCollectionChanged;
+        }
+
+        _watchedTraffic = traffic;
+        traffic?.CollectionChanged += OnAircraftCollectionChanged;
+    }
+
+    private void OnAircraftCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            CloseSurfaces();
+            return;
+        }
+
+        if ((e.Action is not (NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Replace)) || (e.OldItems is not { } gone))
+        {
+            return;
+        }
+
+        foreach (object? item in gone)
+        {
+            if (item is AircraftModel ac)
+            {
+                CloseSurfacesFor(ac.Callsign);
+            }
+        }
+    }
+
+    // Closes the menu and the popups when they were opened for callsign, which has left the traffic.
+    private void CloseSurfacesFor(string callsign)
+    {
+        if (string.Equals(_activeContextMenuCallsign, callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            _activeContextMenu?.Close();
+        }
+
+        if (string.Equals(_activeFieldPopupCallsign, callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            _activeFieldPopup?.Close();
+        }
+
+        if (string.Equals(_activeEntryPopupCallsign, callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            _activeEntryPopup?.Close();
+        }
+    }
+
+    // Closes every surface a click opened: the aircraft menu, the field popup and the EuroScope entry popup.
+    private void CloseSurfaces()
+    {
+        _activeContextMenu?.Close();
+        _activeFieldPopup?.Close();
+        _activeEntryPopup?.Close();
     }
 
     // Watches the preferences this Scope draws from: the EuroScope tag flyouts take the "Radar Tag Flyouts" font size now and at
@@ -219,6 +295,7 @@ public partial class ScopeView : UserControl
         if (_vm is not null)
         {
             WatchPreferences(_vm.Preferences);
+            WatchAircraft(_vm.Main.Aircraft);
         }
     }
 
@@ -229,9 +306,8 @@ public partial class ScopeView : UserControl
         _watchedPrefs?.FontSizesChanged -= ApplyFlyoutFontSize;
         _watchedPrefs?.ScopeTextChanged -= OnScopeTextChanged;
         _watchedPrefs = null;
-        _activeFieldPopup?.Close();
-        _activeEntryPopup?.Close();
-        _activeContextMenu?.Close();
+        WatchAircraft(null);
+        CloseSurfaces();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -578,7 +654,7 @@ public partial class ScopeView : UserControl
         if (ScopeFieldMenus.Build(action, ac, FieldMenuHost(vm, ac)) is { } menu)
         {
             ScopeFieldMenus.RecordShift(menu, shift => _fieldMenuShift = shift);
-            ShowContextMenu(menu);
+            ShowContextMenu(menu, ac.Callsign);
         }
     }
 
@@ -591,13 +667,13 @@ public partial class ScopeView : UserControl
         if (EuroScopeMenu(action, ac, host) is { } menu)
         {
             ScopeFieldMenus.RecordShift(menu, shift => _fieldMenuShift = shift);
-            ShowContextMenu(menu);
+            ShowContextMenu(menu, ac.Callsign);
             return true;
         }
 
         if (EuroScopePopup(action, ac, host, pos) is { } popup)
         {
-            ShowEntryPopup(popup);
+            ShowEntryPopup(popup, ac.Callsign);
             return true;
         }
 
@@ -628,7 +704,7 @@ public partial class ScopeView : UserControl
 
     // Closes any open menu or popup, then opens the entry popup on the canvas's overlay layer as the one open, until it closes.
     // Shift held at a press or key inside it is recorded, so a button or Enter stages through the field menu's host.
-    private void ShowEntryPopup(Popup popup)
+    private void ShowEntryPopup(Popup popup, string callsign)
     {
         _activeContextMenu?.Close();
         _activeFieldPopup?.Close();
@@ -646,12 +722,14 @@ public partial class ScopeView : UserControl
 
         overlay.Children.Add(popup);
         _activeEntryPopup = popup;
+        _activeEntryPopupCallsign = callsign;
         popup.Closed += (_, _) =>
         {
             overlay.Children.Remove(popup);
             if (_activeEntryPopup == popup)
             {
                 _activeEntryPopup = null;
+                _activeEntryPopupCallsign = null;
             }
         };
         popup.IsOpen = true;
@@ -975,11 +1053,13 @@ public partial class ScopeView : UserControl
         }
 
         _activeFieldPopup = popup;
+        _activeFieldPopupCallsign = callsign;
         popup.Closed += (_, _) =>
         {
             if (_activeFieldPopup == popup)
             {
                 _activeFieldPopup = null;
+                _activeFieldPopupCallsign = null;
             }
         };
     }
@@ -1113,21 +1193,24 @@ public partial class ScopeView : UserControl
             vm.SelectedAircraft = ac;
         }
 
-        ShowContextMenu(BuildAircraftMenu(vm, ac, prevSelected, callsign));
+        ShowContextMenu(BuildAircraftMenu(vm, ac, prevSelected, callsign), callsign);
     }
 
-    // One menu or popup at a time: opening one closes the other.
-    private void ShowContextMenu(ContextMenu menu)
+    // One menu or popup at a time: opening one closes the other. A menu opened for callsign closes when that aircraft leaves
+    // the traffic; one opened for no aircraft passes null.
+    private void ShowContextMenu(ContextMenu menu, string? callsign)
     {
         _activeFieldPopup?.Close();
         _activeEntryPopup?.Close();
         _activeContextMenu?.Close();
         _activeContextMenu = menu;
+        _activeContextMenuCallsign = callsign;
         menu.Closed += (_, _) =>
         {
             if (_activeContextMenu == menu)
             {
                 _activeContextMenu = null;
+                _activeContextMenuCallsign = null;
             }
         };
         menu.PlacementTarget = Canvas;

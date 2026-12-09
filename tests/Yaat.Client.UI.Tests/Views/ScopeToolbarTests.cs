@@ -715,6 +715,30 @@ public class ScopeToolbarTests
         }
     }
 
+    // The button lights while the lens is on or its tray is open, and goes dark once both are off.
+    [AvaloniaFact]
+    public async Task LensButton_GoesDark_WhenTheLensIsOffAndItsTrayClosed()
+    {
+        (_, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            Click(ButtonOf(window, ScopeButtonId.Lens));
+            Click(ButtonOf(window, ScopeButtonId.LensOn));
+            Click(ButtonOf(window, ScopeButtonId.LensOn));
+            Assert.False(scope.Lens.Enabled);
+            Assert.Contains("active", ButtonOf(window, ScopeButtonId.Lens).Classes);
+
+            Click(ButtonOf(window, ScopeButtonId.Lens));
+
+            Assert.Null(scope.OpenMenu);
+            Assert.DoesNotContain("active", ButtonOf(window, ScopeButtonId.Lens).Classes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task LensTray_QueueTogglesTheLensQueue()
     {

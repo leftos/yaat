@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -164,6 +165,48 @@ public class ScopeDockTests
             Assert.False(scope.IsViewOpen(ScopeToolbarButtons.ViewCaName));
             Assert.Equal(".view ca off", main.StatusText);
             Assert.Equal([ScopeToolbarButtons.ViewSsaName], Cards(window).Select(c => c.ViewName));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A card's Close button takes no focus, so the canvas the entry types into keeps it through the click.
+    [AvaloniaFact]
+    public async Task CardButtonClick_KeepsTheEntryFocused()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeWindow window) = await OpenAsync();
+        try
+        {
+            main.RunViewCommand(".view ssa dock");
+            Settle(window);
+            main.RunViewCommand(".view ca on");
+            Settle(window);
+            ScopeCanvas canvas = CanvasOf(window);
+            Point? canvasCentre = canvas.TranslatePoint(new Point(canvas.Bounds.Width / 2, canvas.Bounds.Height / 2), window);
+            Assert.NotNull(canvasCentre);
+            window.MouseDown(canvasCentre.Value, MouseButton.Left);
+            window.MouseUp(canvasCentre.Value, MouseButton.Left);
+            Settle(window);
+            Assert.True(canvas.IsFocused);
+
+            Button close = CardOf(window, ScopeToolbarButtons.ViewCaName)
+                .GetVisualDescendants()
+                .OfType<Button>()
+                .Single(b => AutomationProperties.GetName(b) == "Close");
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Point? onClose = close.TranslatePoint(new Point(close.Bounds.Width / 2, close.Bounds.Height / 2), window);
+            Assert.NotNull(onClose);
+            window.MouseDown(onClose.Value, MouseButton.Left);
+            window.MouseUp(onClose.Value, MouseButton.Left);
+            Settle(window);
+            Assert.False(scope.IsViewOpen(ScopeToolbarButtons.ViewCaName));
+
+            window.KeyTextInput("A");
+            Settle(window);
+
+            Assert.Equal("A", scope.EntryText);
         }
         finally
         {

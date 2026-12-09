@@ -551,6 +551,27 @@ public partial class ScopeFieldMenuTests
         }
     }
 
+    // The popup belongs to the aircraft it was opened for: that aircraft leaving the traffic closes it.
+    [AvaloniaFact]
+    public async Task RemovingTheFieldPopupsAircraft_ClosesThePopup()
+    {
+        (MainViewModel main, _, ScopeView view, Window window, AircraftModel ac) = await OpenEramAltitudeAsync(_ => { });
+        try
+        {
+            ScopeDataAltitudePopup popup = OpenPopup(view);
+
+            main.Aircraft.Remove(ac);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(popup.IsOpen);
+            Assert.Null(view.ActiveFieldPopup);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
     [AvaloniaFact]
     public async Task EscInsideTheEramAltitudePopup_WithTextInThePreview_ClosesIt_AndKeepsTheText()
     {
@@ -2493,6 +2514,54 @@ public partial class ScopeFieldMenuTests
             Assert.Equal(ScopeDatablockKind.EuroScope, scope.DatablockKind);
             Assert.Equal("Altitude — UAL238", EuroScopeHeaders(OpenEuroScopeMenu(view, "Altitude — UAL238"))[0]);
             Assert.Null(view.ActiveFieldPopup);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    // The EuroScope flyout belongs to the aircraft it was opened for: that aircraft leaving the traffic closes it.
+    [AvaloniaFact]
+    public async Task RemovingTheAircraft_ClosesItsEuroScopeAltitudeFlyout()
+    {
+        (MainViewModel main, _, ScopeView view, Window window, AircraftModel ac) = await ClickFieldAsync(
+            ScopeTemplates.EuroScopeId,
+            ScopeFieldSlot.Altitude,
+            _ => { },
+            _ => { }
+        );
+        try
+        {
+            ContextMenu menu = OpenEuroScopeMenu(view, "Altitude — UAL238");
+
+            main.Aircraft.Remove(ac);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(menu.IsOpen);
+            Assert.Null(view.ActiveContextMenu);
+        }
+        finally
+        {
+            CloseWindow(window, view);
+        }
+    }
+
+    // The scratchpad entry popup belongs to the aircraft too.
+    [AvaloniaFact]
+    public async Task RemovingTheAircraft_ClosesItsEuroScopeEntryPopup()
+    {
+        (MainViewModel main, _, ScopeView view, Window window) = await OpenEuroScopeAsync(ScopeFieldAction.OpenScratchpadMenu, _ => { });
+        try
+        {
+            Popup popup = Assert.IsType<Popup>(view.ActiveEntryPopup);
+            Assert.True(popup.IsOpen);
+
+            main.Aircraft.Remove(Assert.Single(main.Aircraft));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(popup.IsOpen);
+            Assert.Null(view.ActiveEntryPopup);
         }
         finally
         {
