@@ -270,7 +270,8 @@ internal static class StripCommandHandler
 
             // Deep-copy FieldValues — StripItemRecord stores it as string[] (mutable),
             // so a shared reference would let later annotations on either strip leak
-            // into the other.
+            // into the other. The ink is carried as is: it is immutable, and a later
+            // stroke on either strip builds a new value for that strip alone.
             copyRecord = new StripItemRecord(
                 copyId,
                 callsign,
@@ -280,7 +281,8 @@ internal static class StripCommandHandler
                 facilityId,
                 bay.Id,
                 rack,
-                index
+                index,
+                source.Ink
             );
             state.Items[copyId] = copyRecord;
         }

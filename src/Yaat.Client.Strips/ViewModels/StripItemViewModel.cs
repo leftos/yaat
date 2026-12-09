@@ -50,6 +50,9 @@ public partial class StripItemViewModel(StripItemDto dto) : ObservableObject, IF
     public bool IsDisconnected => Dto.IsDisconnected;
     public string[] FieldValues => Dto.FieldValues;
 
+    /// <summary>The strip's pen ink as the vNAS Annotations bytes, or null when it has none.</summary>
+    public byte[]? Annotations => Dto.Annotations;
+
     public bool IsFullStrip => Type is StripItemType.DepartureStrip or StripItemType.ArrivalStrip or StripItemType.BlankStrip;
     public bool IsHalfStrip => Type is StripItemType.HalfStripLeft or StripItemType.HalfStripRight;
     public bool IsHalfStripRight => Type == StripItemType.HalfStripRight;
@@ -168,6 +171,7 @@ public partial class StripItemViewModel(StripItemDto dto) : ObservableObject, IF
         OnPropertyChanged(nameof(IsOffset));
         OnPropertyChanged(nameof(IsDisconnected));
         OnPropertyChanged(nameof(FieldValues));
+        OnPropertyChanged(nameof(Annotations));
         OnPropertyChanged(nameof(IsFullStrip));
         OnPropertyChanged(nameof(IsHalfStrip));
         OnPropertyChanged(nameof(IsHalfStripRight));

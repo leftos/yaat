@@ -29,6 +29,8 @@ namespace Yaat.Client.Services;
 [JsonSerializable(typeof(AccessibleFacilityDto))]
 [JsonSerializable(typeof(List<AccessibleFacilityDto>))]
 [JsonSerializable(typeof(CommandResultDto))]
+// SendStripInk's stroke argument: the reflection-disabled WASM resolver needs its type info to write it as base64.
+[JsonSerializable(typeof(byte[]))]
 [JsonSerializable(typeof(StripsWeatherDto))]
 // Browser-side method/event payload subsets. Server still sends the
 // broader DTOs (RoomStateDto, TrainingRoomInfoDto, ScenarioLoadedDto);

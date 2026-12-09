@@ -45,4 +45,10 @@ public interface IStripsTransport
     Task<List<AccessibleFacilityDto>> GetAccessibleFacilitiesAsync();
     Task<FlightStripsConfigDto?> GetFlightStripsConfigForFacilityAsync(string facilityId);
     Task<CommandResultDto> RequestFlightStripForAircraftAsync(string callsign);
+
+    /// <summary>
+    /// Draws one pen stroke on a strip: <paramref name="stroke"/> is a vNAS Annotations payload holding exactly that
+    /// stroke (Yaat.Sim's StripInkCodec writes it). The result carries the server's refusal text when it is refused.
+    /// </summary>
+    Task<CommandResultDto> SendStripInkAsync(string stripId, byte[] stroke);
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Simulation.Strips;
 
 namespace Yaat.Sim.Simulation.Snapshots;
@@ -10,6 +11,8 @@ namespace Yaat.Sim.Simulation.Snapshots;
 /// </summary>
 public static class FlightStripSnapshotMapper
 {
+    private static readonly ILogger Log = SimLog.CreateLogger("FlightStripSnapshotMapper");
+
     public static FlightStripSnapshotDto Capture(FlightStripState strips)
     {
         lock (strips.Gate)
@@ -28,6 +31,7 @@ public static class FlightStripSnapshotMapper
                     BayId = i.BayId,
                     Rack = i.Rack,
                     Index = i.Index,
+                    Annotations = i.Ink is null ? null : StripInkCodec.Encode(i.Ink),
                 })
                 .ToList();
 
@@ -80,7 +84,8 @@ public static class FlightStripSnapshotMapper
                     item.FacilityId,
                     item.BayId,
                     item.Rack,
-                    item.Index
+                    item.Index,
+                    RestoreInk(item)
                 );
             }
 
@@ -103,6 +108,26 @@ public static class FlightStripSnapshotMapper
             strips.ArrivalPrinterQueue.AddRange(dto.ArrivalPrinterQueue);
             strips.NextBlankId = dto.NextBlankId;
         }
+    }
+
+    /// <summary>
+    /// The strip's ink from its snapshot Annotations bytes, or none. Bytes that do not decode restore no ink and log a
+    /// warning: the snapshot is the server's own, so an unreadable payload there is a defect, not client noise.
+    /// </summary>
+    private static StripInk? RestoreInk(StripItemSnapshotDto item)
+    {
+        if (item.Annotations is null)
+        {
+            return null;
+        }
+
+        StripInkDecodeResult decoded = StripInkCodec.Decode(item.Annotations);
+        if (decoded.Ink is null)
+        {
+            Log.LogWarning("Snapshot strip {StripId} has unreadable ink ({Reason}); restoring it without ink", item.Id, decoded.Error);
+        }
+
+        return decoded.Ink;
     }
 
     /// <summary>A rack key is its 0-based rack index written out ("0", "1", …), the form <c>EnsureRack</c> creates.</summary>

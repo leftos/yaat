@@ -143,6 +143,9 @@ public sealed class BrowserStripsTransport : IStripsTransport, IAsyncDisposable
     public Task<CommandResultDto> RequestFlightStripForAircraftAsync(string callsign) =>
         RequireConnection().InvokeAsync<CommandResultDto>("RequestFlightStripForAircraft", callsign);
 
+    public Task<CommandResultDto> SendStripInkAsync(string stripId, byte[] stroke) =>
+        RequireConnection().InvokeAsync<CommandResultDto>("SendStripInk", stripId, stroke);
+
     /// <summary>
     /// Looks up the room currently associated with a CID. Returns
     /// <c>null</c> when no room is active — pair with

@@ -838,6 +838,13 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         return await _connection!.InvokeAsync<CommandResultDto>("RequestFlightStripForAircraft", callsign);
     }
 
+    /// <summary>One pen stroke on a strip (the vNAS Annotations bytes of that stroke); the server answers its refusal text.</summary>
+    public async Task<CommandResultDto> SendStripInkAsync(string stripId, byte[] stroke)
+    {
+        EnsureConnected();
+        return await _connection!.InvokeAsync<CommandResultDto>("SendStripInk", stripId, stroke);
+    }
+
     public async Task<UnloadScenarioResultDto> UnloadScenarioAircraftAsync()
     {
         EnsureConnected();

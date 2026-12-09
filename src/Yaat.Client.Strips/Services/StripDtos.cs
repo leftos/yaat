@@ -35,7 +35,10 @@ public record StripItemDto(
     // MessagePack path where they aren't serialized. Used by
     // VStripsViewModel to filter broadcasts to its own facility scope.
     string FacilityId = "",
-    string BayId = ""
+    string BayId = "",
+    // The strip's pen ink: the vNAS Annotations bytes (raw DEFLATE, base64 in the JSON), null when it has none.
+    // Decoded with Yaat.Sim's StripInkCodec.
+    byte[]? Annotations = null
 );
 
 public record StripBayContentsDto(string BayId, string[][] ItemIds);

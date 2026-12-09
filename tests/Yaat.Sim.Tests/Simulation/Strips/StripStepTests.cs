@@ -8,6 +8,7 @@ using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Actions;
+using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Simulation.Strips;
 using Yaat.Sim.Tests.ControllerAi;
 
@@ -916,6 +917,380 @@ public class StripStepTests
 
         Assert.True(deleted.Result.Success, deleted.Result.Message);
         Assert.DoesNotContain(engine.Strips.Items.Values, i => string.Equals(i.Id, separator.ToRecord!.StripId, StringComparison.Ordinal));
+    }
+
+    // ── Pen ink ──────────────────────────────────────────────────
+
+    private static StripInkStroke InkStroke(int points = 3, int colour = 0) =>
+        new(colour, 20, false, [.. Enumerable.Range(0, points).Select(i => new StripInkPoint(8 + i, 16))], []);
+
+    private static StripInk OneStroke(int points = 3, int colour = 0) => new([InkStroke(points, colour)]);
+
+    private static CommandResult AppendInk(SimulationEngine engine, string stripId, StripInk stroke) =>
+        StripMutations.AppendInk(engine.Strips, stripId, stroke);
+
+    private static void AssertInked(SimulationEngine engine, string stripId, StripInk expected)
+    {
+        Assert.True(engine.Strips.Items.TryGetValue(stripId, out StripItemRecord? record), $"{stripId} should still exist");
+        Assert.Equal(expected, record.Ink);
+    }
+
+    private static void AssertSucceeded(ActionOutcome outcome) => Assert.True(outcome.Result.Success, outcome.Result.Message);
+
+    /// <summary>
+    /// Every strip kind takes pen ink: a printed strip, a half strip, a blank, each separator style and a handwritten
+    /// separator. The first stroke on a strip with none becomes its ink, and the strip is marked changed so the host
+    /// pushes it.
+    /// </summary>
+    [Fact]
+    public void Ink_FirstStroke_LandsOnEveryStripKind()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        AssertSucceeded(Issue(engine, host, "", @"HSC OAK/Ground 1/1 a\b"));
+        AssertSucceeded(Issue(engine, host, "", "BLANK OAK/Ground 1/1"));
+        AssertSucceeded(Issue(engine, host, "", "SEP W OAK/Ground 1/1/1 White"));
+        AssertSucceeded(Issue(engine, host, "", "SEP R OAK/Ground 1/1/1 Red"));
+        AssertSucceeded(Issue(engine, host, "", "SEP G OAK/Ground 1/1/1 Green"));
+        AssertSucceeded(Issue(engine, host, "", "SEP H OAK/Ground 1/1/1 Hand"));
+        engine.Strips.Changes.Drain();
+
+        List<StripItemRecord> items = [.. engine.Strips.Items.Values.OrderBy(i => i.Id, StringComparer.Ordinal)];
+        Assert.Equal(
+            [
+                StripItemType.DepartureStrip,
+                StripItemType.HandwrittenSeparator,
+                StripItemType.WhiteSeparator,
+                StripItemType.RedSeparator,
+                StripItemType.GreenSeparator,
+                StripItemType.HalfStripLeft,
+                StripItemType.BlankStrip,
+            ],
+            items.Select(i => (StripItemType)i.Type).Distinct().Order()
+        );
+        foreach (StripItemRecord item in items)
+        {
+            Assert.Null(item.Ink);
+            CommandResult result = AppendInk(engine, item.Id, OneStroke());
+
+            Assert.True(result.Success, result.Message);
+            AssertInked(engine, item.Id, OneStroke());
+        }
+
+        Assert.Equal(items.Select(i => i.Id), engine.Strips.Changes.Drain().ChangedItemIds);
+    }
+
+    [Fact]
+    public void Ink_AppendKeepsTheEarlierStrokesAndTheTypedBoxes()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+        AssertSucceeded(Issue(engine, host, Callsign, "AN 3 RV"));
+        string[] boxes = engine.Strips.Items[stripId].FieldValues;
+
+        Assert.True(AppendInk(engine, stripId, OneStroke(colour: 1)).Success);
+        Assert.True(AppendInk(engine, stripId, OneStroke(points: 5, colour: 3)).Success);
+
+        AssertInked(engine, stripId, new StripInk([InkStroke(colour: 1), InkStroke(points: 5, colour: 3)]));
+        Assert.Equal(boxes, engine.Strips.Items[stripId].FieldValues);
+    }
+
+    [Fact]
+    public void Ink_The64thStrokeIsAccepted_The65thRefused()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+        for (int i = 0; i < StripInk.MaxStrokes; i++)
+        {
+            CommandResult accepted = AppendInk(engine, stripId, OneStroke(colour: i % 4));
+            Assert.True(accepted.Success, $"stroke {i + 1}: {accepted.Message}");
+        }
+
+        engine.Strips.Changes.Drain();
+        CommandResult refused = AppendInk(engine, stripId, OneStroke());
+
+        Assert.False(refused.Success);
+        Assert.Equal("Strip ink is full (64 strokes)", refused.Message);
+        Assert.Equal(StripInk.MaxStrokes, engine.Strips.Items[stripId].Ink!.Strokes.Count);
+        Assert.False(engine.Strips.Changes.HasAny);
+    }
+
+    [Fact]
+    public void Ink_A512PointStrokeIsAccepted_513Refused()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+
+        Assert.True(AppendInk(engine, stripId, OneStroke(points: StripInk.MaxPointsPerStroke)).Success);
+        CommandResult refused = AppendInk(engine, stripId, OneStroke(points: StripInk.MaxPointsPerStroke + 1));
+
+        Assert.False(refused.Success);
+        Assert.Equal("Ink stroke too long (512 points max)", refused.Message);
+        AssertInked(engine, stripId, OneStroke(points: StripInk.MaxPointsPerStroke));
+    }
+
+    [Fact]
+    public void Ink_APayloadThatIsNotExactlyOneStroke_IsUnreadable()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+
+        CommandResult two = AppendInk(engine, stripId, new StripInk([InkStroke(), InkStroke()]));
+        CommandResult none = AppendInk(engine, stripId, new StripInk([]));
+        CommandResult bytes = StripMutations.AppendInk(engine.Strips, stripId, [0xFF, 0xFF, 0xFF, 0xFF]);
+
+        // A payload that decodes to one stroke with no points (raw 1, 1, 0, 10, 0), and a colour outside the palette.
+        byte[] zeroPoints = StripInkCodec.Encode(new StripInk([new StripInkStroke(0, 10, false, [], [])]));
+        CommandResult empty = StripMutations.AppendInk(engine.Strips, stripId, zeroPoints);
+        CommandResult colour = AppendInk(engine, stripId, new StripInk([InkStroke(colour: 5)]));
+
+        Assert.Equal((false, "Unreadable ink stroke"), (two.Success, two.Message));
+        Assert.Equal((false, "Unreadable ink stroke"), (none.Success, none.Message));
+        Assert.Equal((false, "Unreadable ink stroke"), (bytes.Success, bytes.Message));
+        Assert.Equal((false, "Unreadable ink stroke"), (empty.Success, empty.Message));
+        Assert.Equal((false, "Unreadable ink stroke"), (colour.Success, colour.Message));
+        Assert.Null(engine.Strips.Items[stripId].Ink);
+    }
+
+    [Fact]
+    public void Ink_OnAnUnknownStrip_IsRefused()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        CommandResult result = AppendInk(engine, "STRIP_NOPE", OneStroke());
+
+        Assert.Equal((false, "No such strip"), (result.Success, result.Message));
+    }
+
+    /// <summary>
+    /// A SCAN copy carries the original's ink (owner ruling); from then on the two are separate strips, so a stroke on
+    /// one never appears on the other, and deleting the original leaves the copy's ink.
+    /// </summary>
+    [Fact]
+    public void Ink_ScanCopyCarriesTheInk_AndThenTheTwoDiverge()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.StudentPosition = TrackOwner.CreateStars("OAK_TWR", "NCT", 3, "O");
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string sourceId = Assert.Single(engine.Strips.Items.Values).Id;
+        Assert.True(AppendInk(engine, sourceId, OneStroke(colour: 1)).Success);
+
+        AssertSucceeded(Issue(engine, host, Callsign, "SCAN NCT/NCT"));
+        string copyId = Assert.Single(engine.Strips.Items.Keys, id => !string.Equals(id, sourceId, StringComparison.Ordinal));
+        AssertInked(engine, copyId, OneStroke(colour: 1));
+
+        Assert.True(AppendInk(engine, copyId, OneStroke(colour: 2)).Success);
+        Assert.True(AppendInk(engine, sourceId, OneStroke(colour: 3)).Success);
+
+        AssertInked(engine, copyId, new StripInk([InkStroke(colour: 1), InkStroke(colour: 2)]));
+        AssertInked(engine, sourceId, new StripInk([InkStroke(colour: 1), InkStroke(colour: 3)]));
+
+        Assert.True(StripMutations.DeleteStrip(engine.Strips, sourceId));
+        AssertInked(engine, copyId, new StripInk([InkStroke(colour: 1), InkStroke(colour: 2)]));
+    }
+
+    /// <summary>An amendment reprint is a new strip and starts clean; the inked strip already in the bay keeps its ink.</summary>
+    [Fact]
+    public void Ink_AmendmentReprintStartsClean_TheBayStripKeepsItsInk()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string bayStripId = Assert.Single(engine.Strips.Items.Values).Id;
+        Assert.True(AppendInk(engine, bayStripId, OneStroke()).Success);
+
+        AssertSucceeded(Issue(engine, host, Callsign, "FP B738/L 350 OAK LAX"));
+
+        string reprinted = Assert.Single(engine.Strips.DeparturePrinterQueue);
+        Assert.Null(engine.Strips.Items[reprinted].Ink);
+        AssertInked(engine, bayStripId, OneStroke());
+    }
+
+    /// <summary>
+    /// What rewrites a strip's record without replacing the strip keeps its ink: a move, an offset, an annotation box
+    /// edit, an auto-sort, a half strip's slide and line edit, a separator's label edit.
+    /// </summary>
+    [Fact]
+    public void Ink_SurvivesMoveOffsetAnnotateAutoSortSlideAndLabelEdits()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+        AssertSucceeded(Issue(engine, host, "", @"HSC OAK/Ground 1/1 a\b"));
+        string halfId = Assert.Single(engine.Strips.Items.Values, i => i.Id.StartsWith("HSTRIP_", StringComparison.Ordinal)).Id;
+        AssertSucceeded(Issue(engine, host, "", "SEP W OAK/Ground 1/1/1 Foo"));
+        string sepId = Assert.Single(engine.Strips.Items.Values, i => i.Id.StartsWith("SEP_", StringComparison.Ordinal)).Id;
+        foreach (string id in new[] { stripId, halfId, sepId })
+        {
+            Assert.True(AppendInk(engine, id, OneStroke()).Success);
+        }
+
+        AssertSucceeded(Issue(engine, host, Callsign, "STRIP OAK/Local 1/1/1"));
+        AssertSucceeded(Issue(engine, host, Callsign, "STRIPO"));
+        AssertSucceeded(Issue(engine, host, Callsign, "AN 3 RV"));
+        AssertSucceeded(Issue(engine, host, "", "RACKSORT OAK/Ground 1/1 ON"));
+        AssertSucceeded(Issue(engine, host, "", $"HSS {halfId}"));
+        AssertSucceeded(Issue(engine, host, "", $@"HSA {halfId} c\d"));
+        AssertSucceeded(Issue(engine, host, "", $"SEPE {sepId} Bar"));
+
+        Assert.Equal(Bay("OAK_TWR", "Local 1").Bay.Id, engine.Strips.Items[stripId].BayId);
+        Assert.True(engine.Strips.Items[stripId].IsOffset);
+        Assert.Equal(["Bar"], engine.Strips.Items[sepId].FieldValues);
+        foreach (string id in new[] { stripId, halfId, sepId })
+        {
+            AssertInked(engine, id, OneStroke());
+        }
+    }
+
+    /// <summary>A push to another facility's bay keeps the ink.</summary>
+    [Fact]
+    public void Ink_SurvivesAPushToAnotherFacility()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        engine.Scenario!.StudentPosition = TrackOwner.CreateStars("OAK_TWR", "NCT", 3, "O");
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+        Assert.True(AppendInk(engine, stripId, OneStroke()).Success);
+
+        AssertSucceeded(Issue(engine, host, Callsign, "STRIP NCT/NCT"));
+
+        Assert.Equal("NCT", engine.Strips.Items[stripId].FacilityId);
+        AssertInked(engine, stripId, OneStroke());
+    }
+
+    /// <summary>Deleting an inked strip drops the ink with it: a later stroke for the id finds no strip.</summary>
+    [Fact]
+    public void Ink_DeleteDropsIt()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+        Assert.True(AppendInk(engine, stripId, OneStroke()).Success);
+
+        AssertSucceeded(Issue(engine, host, Callsign, "STRIPD"));
+
+        Assert.Empty(engine.Strips.Items);
+        Assert.Equal("No such strip", AppendInk(engine, stripId, OneStroke()).Message);
+    }
+
+    private static RecordedStripInk InkRecord(SimulationEngine engine, string stripId, StripInk stroke) =>
+        new(engine.Scenario!.ElapsedSeconds, stripId, StripInkCodec.Encode(stroke));
+
+    /// <summary>
+    /// A refused stroke is the live verdict and never reaches the tape: an unknown strip, an unreadable payload and a
+    /// stroke past the cap all answer false through the router's derived path and leave no record. The unknown strip
+    /// also pins that the record has its own case — one with none would answer success.
+    /// </summary>
+    [Fact]
+    public void Ink_ARefusedStrokeIsNotRecorded()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+
+        CommandResult unknown = engine.Actions.IssueDerived(InkRecord(engine, "STRIP_NOPE", OneStroke()));
+        CommandResult unreadable = engine.Actions.IssueDerived(new RecordedStripInk(0, stripId, [0xFF, 0xFF, 0xFF, 0xFF]));
+        CommandResult tooLong = engine.Actions.IssueDerived(InkRecord(engine, stripId, OneStroke(points: StripInk.MaxPointsPerStroke + 1)));
+
+        Assert.Equal((false, "No such strip"), (unknown.Success, unknown.Message));
+        Assert.Equal((false, "Unreadable ink stroke"), (unreadable.Success, unreadable.Message));
+        Assert.Equal((false, "Ink stroke too long (512 points max)"), (tooLong.Success, tooLong.Message));
+        Assert.Empty(engine.Scenario!.ActionLog.OfType<RecordedStripInk>());
+        Assert.Null(engine.Strips.Items[stripId].Ink);
+    }
+
+    /// <summary>
+    /// The tape holds each stroke as the client sent it, and the strip's ink is re-derived from it: a replay from t=0 and
+    /// a snapshot restore followed by the tape's tail both reach the ink the live run drew.
+    /// </summary>
+    [Fact]
+    public void Ink_ReplayFromStartAndSnapshotPlusTail_ReachTheLiveInk()
+    {
+        if (Engine(DepartureAtOak, "OAK_TWR", "TWR") is not { } engine)
+        {
+            return;
+        }
+
+        var host = new AttendanceActionHost();
+        engine.AfterAircraftSpawned(Departure(engine, Callsign));
+        string stripId = Assert.Single(engine.Strips.Items.Values).Id;
+        var varying = new StripInk([new StripInkStroke(2, 12, true, [new StripInkPoint(100, 40), new StripInkPoint(90, 60)], [1, -3])]);
+
+        Assert.True(engine.Actions.IssueDerived(InkRecord(engine, stripId, OneStroke(colour: 1)), host).Success);
+        string snapshotJson = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        RecordedStripInk tail = InkRecord(engine, stripId, varying);
+        Assert.True(engine.Actions.IssueDerived(tail, host).Success);
+
+        var live = new StripInk([InkStroke(colour: 1), varying.Strokes[0]]);
+        AssertInked(engine, stripId, live);
+        Assert.Equal(2, engine.Scenario!.ActionLog.OfType<RecordedStripInk>().Count());
+
+        var replayed = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        replayed.Replay(Recording(engine, DepartureAtOak), engine.Scenario.ElapsedSeconds);
+        AssertInked(replayed, stripId, live);
+
+        SimulationEngine restored = Engine(DepartureAtOak, "OAK_TWR", "TWR")!;
+        restored.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(snapshotJson)!);
+        AssertInked(restored, stripId, OneStroke(colour: 1));
+        Assert.True(restored.Actions.ApplyRecorded(tail, host).Success);
+        AssertInked(restored, stripId, live);
     }
 
     private static void AssertRowRecordsNameTheirSlots(SimulationEngine engine, string bayId, int rack)

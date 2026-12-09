@@ -59,6 +59,8 @@ but scenario/actions/terminal-log/snapshots/layouts/airport-geojson need brotli 
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import io
 import json
 import re
@@ -1354,6 +1356,9 @@ def _filter_actions_for_callsign(
     out: list[dict[str, Any]] = []
     for a in actions:
         cs = a.get("Callsign")
+        if cs is None and a.get("$type") == "StripInk":
+            # A pen stroke names only its strip; a departure or arrival strip's id carries the call sign.
+            cs = _strip_id_callsign(a.get("StripId"))
         if cs is None:
             if include_global:
                 out.append(a)
@@ -1457,10 +1462,32 @@ def _format_action_detail(a: dict[str, Any]) -> str:
     if live is not None:
         return live
     kind = a.get("$type") or "?"
+    if kind == "StripInk":
+        return _format_strip_ink(a)
     extras = {k: v for k, v in a.items() if k not in {"ElapsedSeconds", "$type", "Callsign", "Command", "Initials", "ConnectionId"}}
     if extras:
         return f"{kind} {json.dumps(extras, separators=(',', ':'))}"
     return kind
+
+
+def _format_strip_ink(a: dict[str, Any]) -> str:
+    """A pen stroke on a strip: the strip id and the size of the stroke payload (vNAS Annotations bytes), not the bytes."""
+    stroke = a.get("Stroke") or ""
+    try:
+        size = len(base64.b64decode(stroke, validate=True))
+    except (binascii.Error, ValueError):
+        return f"StripInk {a.get('StripId')} (unreadable stroke payload)"
+    return f"StripInk {a.get('StripId')} ({size} stroke bytes)"
+
+
+def _strip_id_callsign(strip_id: str | None) -> str | None:
+    """The call sign a departure or arrival strip id embeds (STRIP_{cs}[_{hex}], ARRIVAL_{cs}), else None."""
+    if not strip_id:
+        return None
+    for prefix in ("STRIP_", "ARRIVAL_"):
+        if strip_id.startswith(prefix):
+            return strip_id[len(prefix) :].split("_", 1)[0] or None
+    return None
 
 
 _ACTION_TAGS = {
@@ -1475,6 +1502,7 @@ _ACTION_TAGS = {
     "EramCrrGroup": "CRR",
     "EramRoomEntry": "ERAMRM",
     "StripRequest": "STRIP",
+    "StripInk": "INK",
     "AsdexSafetyLogicChange": "ASDXSL",
     "AttendanceChange": "ATTEND",
     "AutoTrackChange": "AUTOTRK",

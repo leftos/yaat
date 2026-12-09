@@ -283,7 +283,8 @@ public record StripItemRecord(
     string FacilityId,         // bay's owning facility (ATCT for tower, not parent TRACON)
     string BayId,              // vNAS bay ULID
     int Rack,
-    int Index
+    int Index,
+    StripInk? Ink = null       // pen ink: the decoded strokes, null when the strip has none (see Strip ink)
 );
 ```
 
@@ -319,6 +320,38 @@ A facility's `flightStripsConfiguration` has:
   pairs linking bays from other facilities so they appear in this
   facility's strip bay menu. Typically used to bridge an ATCT with its
   parent TRACON.
+
+## Strip ink
+
+Every strip kind (full, half, blank, every separator style) takes freeform pen ink: strokes drawn anywhere over the strip, the annotation boxes included, never transcribed to text. The ink is independent of the typed annotation boxes (`FieldValues`).
+
+**One home: the decoded stroke list.** `StripItemRecord.Ink` is a `StripInk` (`Simulation/Strips/StripInk.cs`): an immutable list of `StripInkStroke` (palette colour 0-3 — black, red, green, blue — base width in tenths, a varying-width flag, points in 1/8 strip-pixel units on the 540x66 strip, one width delta per point when the width varies). Equality compares the strokes element by element. A null `Ink` means no ink.
+
+**Bytes only at the edges.** The vNAS `Annotations` format (raw DEFLATE over version 1, a stroke count and the strokes; see `docs/plans/pen-ink/vnas-annotations-format.md`) is written and read by `StripInkCodec` alone, and appears only where the ink crosses a boundary: the `SendStripInk` hub argument, the recorded action, the snapshot, the YAAT hub's `StripItemDto.Annotations` and the CRC `StripItemDto` key 6.
+
+The record keeps the decoded strokes rather than the bytes because re-DEFLATEing merged ink is not guaranteed byte-identical across zlib builds, and replay must reproduce state exactly.
+
+`StripInkCodec.Decode` never throws: it caps the inflated size at 1 MiB, reads varints of at most five bytes, and refuses a version other than 1, truncated data, more than 64 strokes, a point count the data cannot hold and trailing bytes. A client payload's refusal logs at Debug; a snapshot whose bytes fail to decode restores the strip without ink and logs a warning (`FlightStripSnapshotMapper`).
+
+**Drawing a stroke.** A strips client calls the training hub's `SendStripInk(stripId, stroke)` with a payload holding exactly one stroke. `RoomEngine.AddStripInk` records a `RecordedStripInk(ElapsedSeconds, StripId, Stroke)` through `ApplyAndRecord`, so a stroke during tape playback takes control and cuts the tape like every derived write.
+
+The router's apply case calls `StripMutations.AppendInk`, the one body live, replay and reconstruction share; the tape holds each stroke as sent, and a replay re-derives the merged ink stroke by stroke. A refused stroke is neither recorded nor broadcast. Any strip the client can see may take ink, printer-queue strips included.
+
+Caps and refusals, in the order they are checked:
+
+| Refusal | When |
+|---|---|
+| `Unreadable ink stroke` | the payload does not decode |
+| `No such strip` | the strip id is not in the room (deleted, or never existed) |
+| `Unreadable ink stroke` | the payload holds no stroke or more than one, a stroke with no points, a negative first point, or width deltas that do not match its varying flag |
+| `Ink stroke too long (512 points max)` | the stroke has more than 512 points |
+| `Strip ink is full (64 strokes)` | the strip already holds 64 strokes |
+
+A stroke that lands answers `Ink stroke N added to {stripId}` and marks the strip changed, so it goes out on `StripItemsChanged` with the whole merged ink. No way to remove ink ships: no undo, clear or eraser.
+
+**What keeps and drops ink.** Every `with` on the record keeps it: a move or push (`STRIP`), an offset (`STRIPO` / `HSO`), a slide (`HSS`), `AN`, `HSA`, `SEPE`, an auto-sort re-sort, the slot rewrite after a neighbour's delete. A `SCAN` copy carries the original's ink.
+
+Every create starts clean: prints, the amendment reprint (a new strip; an inked strip already in a bay keeps its ink), `HSC`, `SEP`, `BLANK` and a CRC create. A delete, `ClearSession` and a snapshot restore's clear drop it. A CRC client's inbound `Annotations` on a create or update is ignored.
 
 ## Bay resolution
 
@@ -550,15 +583,9 @@ real-paper-strip "scan to receiving controller" workflow. The destination
 **must** be marked `IsExternal=true` on the resolved `AccessibleBay`;
 internal-bay SCAN errors out (use `STRIP` for in-facility moves).
 
-Aircraft-scoped: requires a selected callsign and an existing
-`STRIP_{callsign}` record. The copy is a brand-new strip with id
-`STRIP_{callsign}_{shortGuid}` — keeping the `STRIP_` prefix means CRC
-vStrips renders it as a regular departure/arrival, and the GUID suffix
-prevents collision with the canonical `STRIP_{callsign}` record so
-multiple scans to the same bay stack as separate copies. `FieldValues`
-is deep-copied at scan time; subsequent `AN` / `STRIPO` on the originator
-do **not** propagate to the copy (and vice-versa — each facility owns its
-working copy after a scan).
+Aircraft-scoped: requires a selected callsign and an existing `STRIP_{callsign}` record. The copy is a brand-new strip with id `STRIP_{callsign}_{shortGuid}` — keeping the `STRIP_` prefix means CRC vStrips renders it as a regular departure/arrival, and the GUID suffix prevents collision with the canonical `STRIP_{callsign}` record so multiple scans to the same bay stack as separate copies.
+
+`FieldValues` is deep-copied at scan time, and the copy carries the original's pen ink (`Ink`, immutable, so the two share it safely). Subsequent `AN` / `STRIPO` or pen strokes on the originator do **not** propagate to the copy (and vice-versa — each facility owns its working copy after a scan).
 
 The destination-facility check from `HandleStripMove` carries over:
 if no attended position (`SimulationEngine.Attendance`, the recorded
@@ -921,7 +948,9 @@ topic. Two payload kinds:
 
 `StripBroadcaster.BuildState` builds that DTO for both the CRC topic and the training hub, and sends one `ItemIds` row per rack from 0 up to the highest rack the bay holds, an empty row for a rack the bay does not: both CRC and the YAAT client place rows by position, so a row's index is its rack number.
 
-The DTO also carries `AutoSortedRacks` (bay id to the rack numbers that are auto-sorted, which are row positions in that bay's `ItemIds`). It is marked `[IgnoreMember]`: the training hub's JSON carries it, the MessagePack layout real CRC reads stays at vNAS's six keys.
+Each `StripItemDto` carries the strip's pen ink at a trailing MessagePack key 6, `Annotations` from the newer vNAS messaging package (the installed CRC 3.4.1 knows keys 0-5 only and skips it): the raw-DEFLATE bytes `StripInkCodec` writes from the record's strokes, nil when the strip has none (see Strip ink). The training hub's JSON carries the same bytes as base64. A CRC client's inbound value is ignored.
+
+The DTO also carries `AutoSortedRacks` (bay id to the rack numbers that are auto-sorted, which are row positions in that bay's `ItemIds`). It is marked `[IgnoreMember]`: the training hub's JSON carries it, and the `FlightStripsStateDto` MessagePack layout real CRC reads stays at its six keys.
 
 Both broadcasts are routed through `_crcBroadcast.BroadcastToTopicSubscribersAsync`
 with topic `"FlightStrips"` and no sub-id.
@@ -1238,7 +1267,7 @@ FlightStripState.cs            # The strips, the bay/rack layout and the two pri
                                # snapshot's server section carries it across a rewind, a restore or a reconstruction, so every run kind has the
                                # same strips at the same second. Mutations funnel through StripMutations under the single Gate lock
                                # (moves touch Items + source rack + dest rack together); Items/Bays are concurrent collections for read-only
-                               # enumeration only. StripItemRecord: one strip (id, aircraft id, type, offset, field values, facility/bay/rack/index).
+                               # enumeration only. StripItemRecord: one strip (id, aircraft id, type, offset, field values, facility/bay/rack/index, pen ink).
                                # Changes (StripChangeTracker) records what StripMutations touched since the host's last drain — transient, not
                                # snapshotted, cleared by ClearSession alongside the session state. AutoSortedRacks (bay id + 0-based rack): the racks
                                # kept sorted by RACKSORT — bay layout, so ClearSession keeps it and Reset clears it.
@@ -1247,6 +1276,10 @@ StripRackSort.cs               # Pure rack order for an auto-sorted rack (StripR
 StripItemType.cs               # What a strip item is: a printed departure/arrival strip, one of the four separator styles, half of a split strip, or a
                                # blank — the vStrips wire numbering; StripItemRecord.Type stores it as an int so the schema doesn't move when this enum
                                # gains a member
+StripInk.cs                    # A strip's pen ink: StripInk (immutable stroke list, MaxStrokes 64, MaxPointsPerStroke 512), StripInkStroke, StripInkPoint;
+                               # value equality over the lists. The one home of the ink; bytes exist only at the edges (StripInkCodec)
+StripInkCodec.cs               # StripInk <-> the vNAS Annotations bytes (raw DEFLATE): Encode, and a Decode that never throws on hostile input
+                               # (1 MiB inflate cap, bounded varints, version/count/truncation checks) and returns StripInkDecodeResult(Ink, Error)
 StripChangeTracker.cs          # The broadcast seam for FlightStripState: StripChangeSet (ChangedItemIds, FullState — what the host broadcasts from) and
                                # StripChangeTracker itself (MarkChanged/MarkFullState; Drain takes everything accumulated and resets).
                                # IStateChangeConsumer.OnStripsChanged (Spine/IStateChangeConsumer.cs) is the interface both IActionHost and IHostConsumers
@@ -1257,7 +1290,8 @@ StripMutations.cs              # Stateless strip mutation helpers (create/move/a
                                # engine's auto-print hooks (SimulationEngine.Strips.cs) and StripRequests. MintStripId draws a manual request's id
                                # (ARRIVAL_{callsign} fixed; STRIP_{callsign} when free, else a hex-suffixed duplicate); NewScanStripId draws a SCAN copy's
                                # id; IsSeparatorType is the shared predicate for the four separator styles. SetRackAutoSort / ResortRackIfAuto: the
-                               # RACKSORT flag and the one re-sort every row-writing mutation ends in; MoveStripToBayRack returns the slot it inserted at
+                               # RACKSORT flag and the one re-sort every row-writing mutation ends in; MoveStripToBayRack returns the slot it inserted at.
+                               # AppendInk: one pen stroke onto a strip (caps and refusals, see Strip ink), the RecordedStripInk applier
 StripCommandHandler.cs         # Single dispatch point for every canonical strip verb (STRIP, SCAN, STRIPD, STRIPO, AN, HSC, HSA, HSD, HSM, HSO, HSS, SEP,
                                # SEPD, SEPE, SEPM, RACKSORT, BLANK, BLANKD) against the engine's Strips, on every run kind. StripApplyResult(Result, StripId): the verdict, and
                                # for a creating verb (SEP/HSC/SCAN/BLANK) the id it minted or reused — the ArmTable strip arm bakes a non-null one onto the

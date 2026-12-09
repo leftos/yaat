@@ -436,6 +436,8 @@ Strips are **item-based** (bay/rack/index), not aircraft-owned. Mutations replay
 
 `BuildFlightStripsData` emits the full `FlightStripsStateDto` on subscribe — bay/printer layout, one `ItemIds` row per rack from 0 to the bay's highest (an empty row for a rack it does not hold), built by the same `StripBroadcaster.BuildState` as the training hub's; the YAAT-only `AutoSortedRacks` property is `[IgnoreMember]` and never reaches CRC — so mid-session subscribers don't see a pile of unparented strip items.
 
+A `StripItemDto` is the six keys the installed CRC (3.4.1) reads plus a trailing key 6, `Annotations`: the newer vNAS messaging package's pen-ink field, which that CRC does not have and skips. It carries the strip's pen ink as raw-DEFLATE bytes (MessagePack bin), nil when the strip has none; `DtoConverter.ToStripItem` writes it from the record's decoded strokes with `StripInkCodec`. CRC cannot write ink: `StripCommandTranslator` ignores an inbound `Annotations` on a create or update, and a six-key array from an older peer still reads.
+
 See [flight-strips.md](flight-strips.md) for the full strip architecture.
 
 ## `TrackOwner` & how ownership broadcasts

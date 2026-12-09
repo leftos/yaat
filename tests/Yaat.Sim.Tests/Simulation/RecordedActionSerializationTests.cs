@@ -7,6 +7,7 @@ using Yaat.Sim.Asdex;
 using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Simulation.Strips;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -312,6 +313,7 @@ public class RecordedActionSerializationTests
             new RecordedEramCrrGroup(105.0, "ALPHA", "Green", 37.7213, -122.2208, EramEntrySource.Crc),
             new RecordedEramRoomEntry(107.0, "ZOA", "CA MCI DISPLAY 44 45 OFF", EramEntrySource.Crc),
             new RecordedStripRequest(110.0, "AAL100", "OAK", "STRIP_11"),
+            new RecordedStripInk(112.0, "STRIP_AAL100", SampleInkStroke()),
             new RecordedAsdexSafetyLogicChange(
                 115.0,
                 "OAK",
@@ -329,6 +331,22 @@ public class RecordedActionSerializationTests
         };
 
         return samples.ToDictionary(s => s.GetType());
+    }
+
+    private static byte[] SampleInkStroke() =>
+        StripInkCodec.Encode(new StripInk([new StripInkStroke(1, 20, false, [new StripInkPoint(16, 8), new StripInkPoint(24, 4)], [])]));
+
+    /// <summary>A strip-ink record keeps the stroke bytes the client sent, byte for byte, through the action log.</summary>
+    [Fact]
+    public void RecordedStripInk_RoundTripsItsStrokeBytes()
+    {
+        var ink = new RecordedStripInk(112.0, "STRIP_AAL100", SampleInkStroke());
+
+        string json = JsonSerializer.Serialize<RecordedAction>(ink, RecordingJsonOptions.Default);
+        RecordedStripInk read = Assert.IsType<RecordedStripInk>(JsonSerializer.Deserialize<RecordedAction>(json, RecordingJsonOptions.Default));
+
+        Assert.Equal((ink.ElapsedSeconds, ink.StripId), (read.ElapsedSeconds, read.StripId));
+        Assert.Equal(ink.Stroke, read.Stroke);
     }
 
     private static AircraftSnapshotDto SampleAircraft(string callsign, string aircraftType) =>

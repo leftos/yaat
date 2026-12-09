@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
 
@@ -25,6 +26,8 @@ public readonly record struct StripPlacement(string StripId, string FacilityId);
 /// </summary>
 public static class StripMutations
 {
+    private static readonly ILogger Log = SimLog.CreateLogger("StripMutations");
+
     public const int DepartureStripType = 0;
     public const int ArrivalStripType = 1;
 
@@ -210,6 +213,81 @@ public static class StripMutations
             return true;
         }
     }
+
+    /// <summary>
+    /// The mutation behind a <see cref="Yaat.Sim.Simulation.RecordedStripInk"/>: decodes the one-stroke vNAS payload and
+    /// appends it as <see cref="AppendInk(FlightStripState, string, StripInk)"/> does. A payload that does not decode is
+    /// refused as "Unreadable ink stroke".
+    /// </summary>
+    public static CommandResult AppendInk(FlightStripState state, string stripId, byte[] stroke) =>
+        StripInkCodec.Decode(stroke).Ink is { } ink ? AppendInk(state, stripId, ink) : new CommandResult(false, UnreadableInkStroke);
+
+    /// <summary>
+    /// Draws one pen stroke on a strip: <paramref name="stroke"/> must hold exactly one well-formed stroke of at most
+    /// <see cref="StripInk.MaxPointsPerStroke"/> points, and the strip fewer than <see cref="StripInk.MaxStrokes"/>
+    /// strokes. On success the strip's ink becomes its earlier strokes plus this one and the strip is marked changed;
+    /// a refusal leaves the strip untouched.
+    /// </summary>
+    public static CommandResult AppendInk(FlightStripState state, string stripId, StripInk stroke)
+    {
+        lock (state.Gate)
+        {
+            if (!state.Items.TryGetValue(stripId, out StripItemRecord? existing))
+            {
+                return InkRefused(stripId, "No such strip");
+            }
+
+            if (InkRefusal(existing, stroke) is { } refusal)
+            {
+                return InkRefused(stripId, refusal);
+            }
+
+            StripInk ink = existing.Ink?.Append(stroke.Strokes[0]) ?? stroke;
+            state.Items[stripId] = existing with { Ink = ink };
+            state.Changes.MarkChanged(stripId);
+            return new CommandResult(true, $"Ink stroke {ink.Strokes.Count} added to {stripId}");
+        }
+    }
+
+    private const string UnreadableInkStroke = "Unreadable ink stroke";
+
+    private static CommandResult InkRefused(string stripId, string refusal)
+    {
+        // Debug, not Warning: the stroke comes from a client, which could otherwise flood the log.
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Ink stroke on {StripId} refused: {Refusal}", stripId, refusal);
+        }
+
+        return new CommandResult(false, refusal);
+    }
+
+    private static string? InkRefusal(StripItemRecord existing, StripInk stroke)
+    {
+        if ((stroke.Strokes.Count != 1) || !IsWellFormed(stroke.Strokes[0]))
+        {
+            return UnreadableInkStroke;
+        }
+
+        if (stroke.Strokes[0].Points.Count > StripInk.MaxPointsPerStroke)
+        {
+            return $"Ink stroke too long ({StripInk.MaxPointsPerStroke} points max)";
+        }
+
+        return ((existing.Ink?.Strokes.Count ?? 0) >= StripInk.MaxStrokes) ? $"Strip ink is full ({StripInk.MaxStrokes} strokes)" : null;
+    }
+
+    /// <summary>
+    /// A stroke the codec can write back unchanged: a palette colour (0-3; the format would read any other as black), at
+    /// least one point, a first point the format's unsigned varints can hold, and one width delta per point exactly when
+    /// the width varies.
+    /// </summary>
+    private static bool IsWellFormed(StripInkStroke stroke) =>
+        (stroke.ColourIndex is >= 0 and < StripInkCodec.PaletteSize)
+        && (stroke.Points.Count > 0)
+        && (stroke.Points[0].X >= 0)
+        && (stroke.Points[0].Y >= 0)
+        && (stroke.WidthDeltas.Count == (stroke.VaryingWidth ? stroke.Points.Count : 0));
 
     /// <summary>Toggles the offset flag on an existing strip; returns the new value or null if missing.</summary>
     public static bool? ToggleOffset(FlightStripState state, string stripId)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Simulation.Snapshots;
 using Yaat.Sim.Simulation.Strips;
@@ -53,6 +54,47 @@ public class FlightStripSnapshotMapperTests
             Assert.Empty(restored.ArrivalPrinterQueue);
             Assert.Equal(["s1"], restored.Bays["bay1"]["0"][0]);
         }
+    }
+
+    /// <summary>
+    /// The strip's ink rides the snapshot as the vNAS Annotations bytes and restores to equal strokes; a capture of the
+    /// restored state carries ink that decodes to the same strokes.
+    /// </summary>
+    [Fact]
+    public void RoundTrip_CarriesTheInk()
+    {
+        FlightStripState strips = Seeded();
+        var stroke = new StripInk([new StripInkStroke(3, 18, true, [new StripInkPoint(40, 30), new StripInkPoint(48, 26)], [0, 4])]);
+        Assert.True(StripMutations.AppendInk(strips, "s1", stroke).Success);
+
+        string json = JsonSerializer.Serialize(FlightStripSnapshotMapper.Capture(strips));
+        Assert.NotNull(Assert.Single(JsonSerializer.Deserialize<FlightStripSnapshotDto>(json)!.Items).Annotations);
+
+        var restored = new FlightStripState();
+        FlightStripSnapshotMapper.Restore(restored, JsonSerializer.Deserialize<FlightStripSnapshotDto>(json)!);
+
+        Assert.Equal(stroke, restored.Items["s1"].Ink);
+
+        // The bytes are re-DEFLATEd on capture, which need not be byte-identical across zlib builds: compare the ink they
+        // decode to.
+        FlightStripSnapshotDto recaptured = FlightStripSnapshotMapper.Capture(restored);
+        Assert.Equal(stroke, StripInkCodec.Decode(Assert.Single(recaptured.Items).Annotations).Ink);
+    }
+
+    /// <summary>
+    /// An ink-free strip writes no Annotations member, so a snapshot without ink is byte-identical to one written before
+    /// the field existed, and such a snapshot restores with no ink.
+    /// </summary>
+    [Fact]
+    public void InkFreeSnapshot_WritesNoAnnotationsMember_AndRestoresWithoutInk()
+    {
+        string json = JsonSerializer.Serialize(FlightStripSnapshotMapper.Capture(Seeded()));
+
+        Assert.DoesNotContain("Annotations", json, StringComparison.Ordinal);
+
+        var restored = new FlightStripState();
+        FlightStripSnapshotMapper.Restore(restored, JsonSerializer.Deserialize<FlightStripSnapshotDto>(json)!);
+        Assert.Null(restored.Items["s1"].Ink);
     }
 
     [Fact]

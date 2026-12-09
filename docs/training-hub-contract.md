@@ -125,6 +125,7 @@ both the wrapper name and the hub method's own semantics** — grep for the stri
 | `AmendFlightPlanAsync(callsign, dto)` | `AmendFlightPlan` | `AmendFlightPlan(...)` `:1900` |
 | `RequestNewBeaconCodeAsync(callsign)` | `RequestNewBeaconCode` | `RequestNewBeaconCode(callsign)` `:1922` |
 | `RequestFlightStripForAircraftAsync(callsign)` | `RequestFlightStripForAircraft` | `RequestFlightStripForAircraft(callsign)` `:1942` |
+| `SendStripInkAsync(stripId, stroke)` (`IStripsTransport`: desktop `ServerConnection`, `BrowserStripsTransport`) | `SendStripInk` | `SendStripInk(string stripId, byte[] stroke)` → `CommandResultDto` — one pen stroke on a strip; `stroke` is the vNAS Annotations bytes holding exactly one stroke (base64 over JSON). `RoomEngine.AddStripInk` records a `RecordedStripInk` and appends it (`StripMutations.AppendInk`); a stroke during playback takes control. Refusals: `Not in a room`, `No active scenario`, `Unreadable ink stroke`, `No such strip`, `Ink stroke too long (512 points max)`, `Strip ink is full (64 strokes)`; a refused stroke is not recorded or broadcast. Success: `Ink stroke N added to {stripId}`, and the strip goes out on `StripItemsChanged` |
 | `SetAutoAcceptDelayAsync(seconds)` | `SetAutoAcceptDelay` | `SetAutoAcceptDelay(seconds)` `:1225` |
 | `SetAutoDeleteModeAsync(mode)` | `SetAutoDeleteMode` | `SetAutoDeleteMode(mode)` `:1268` |
 | `SetDepartureAutoDeleteDistanceAsync(distanceNm)` | `SetDepartureAutoDeleteDistance` | `SetDepartureAutoDeleteDistance(distanceNm)` — returns `CommandResultDto`; null turns it off, a value outside 1–500 nm is refused with the reason and no broadcast |
@@ -280,7 +281,7 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 | `RewindStarted` | `(long jumpId, double targetSeconds, string byName, bool isOwn)` — `jumpId` is the room's rising id for this jump, shared by its start and progress; `byName` is the caller's room initials ("Unknown" for a connection outside the room's member list); `isOwn` is true to the caller and false to the rest of the room | `RewindStarted` — sent by `RewindTo` / `RewindFromSnapshot` once the rewind has taken its jump id under the tick gate: `isOwn: true` to the caller, `isOwn: false` to the rest of the room group. Both sends are fire-and-forget, so a start can arrive after its own final `RewindProgress`. `RewindFromSnapshot` reports its replay-to second as the target |
 | `RewindProgress` | `(long jumpId, int doneSeconds, int totalSeconds)` | `RewindProgress` — sent to the **room group** by `RewindProgressNotifier` every 30 re-ticked seconds, then once more with `doneSeconds == totalSeconds` when the rewind ends, **always, even when it fails or is refused**: clients take the final one as the jump's end. Fire-and-forget like `ExportRecordingProgress`. The client shows both as a centred overlay and disables the timeline while a jump is in flight |
 | `FlightStripsStateChanged` | `FlightStripsStateDto` | `FlightStripsStateChanged` |
-| `StripItemsChanged` | `List<StripItemDto>` | `StripItemsChanged` |
+| `StripItemsChanged` | `List<StripItemDto>` (each item's `Annotations`: the strip's whole pen ink as vNAS bytes, base64; null when it has none) | `StripItemsChanged` |
 | `TdlsItemChanged` / `TdlsItemRemoved` / `TdlsStateChanged` | `TdlsItemDto` / `TdlsItemRemovedDto` / `TdlsStateDto` | matching events |
 | `RoomAvailableForCid` | `string` roomId | `RoomAvailableForCid` |
 | `ServerRestarting` | `(DateTime, string, int)` | `ServerRestarting` |
@@ -450,7 +451,7 @@ at chain positions **0 / 1 / 2**:
 | Position | Context | Assembly | Owns |
 |---|---|---|---|
 | 0 | `YaatHubJsonContext` | `Yaat.Client.Core` | room state, aircraft, scenario, weather, CRC, session-settings, reports (`YaatHubJsonContext.cs`) |
-| 1 | `YaatStripsHubJsonContext` | `Yaat.Client.Strips` | `FlightStripsStateDto`, `StripItemDto`, `FlightStripsConfigDto`, `AccessibleFacilityDto`, `CommandResultDto` (`YaatStripsHubJsonContext.cs`) |
+| 1 | `YaatStripsHubJsonContext` | `Yaat.Client.Strips` | `FlightStripsStateDto`, `StripItemDto`, `FlightStripsConfigDto`, `AccessibleFacilityDto`, `CommandResultDto`, `byte[]` (the `SendStripInk` argument) (`YaatStripsHubJsonContext.cs`) |
 | 2 | `YaatTdlsHubJsonContext` | `Yaat.Client.Tdls` | `TdlsItemDto`, `TdlsStateDto`, `TdlsConfigDto`, … (`YaatTdlsHubJsonContext.cs`) |
 
 The three contexts own **disjoint** DTO sets, split by assembly so the WASM client can ship the Strips/Tdls views

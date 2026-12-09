@@ -26,6 +26,11 @@ public sealed class StripItemSnapshotDto
     public required string BayId { get; init; }
     public required int Rack { get; init; }
     public required int Index { get; init; }
+
+    // The strip's pen ink as the vNAS Annotations bytes (base64 in the JSON), written by StripInkCodec. Optional: an
+    // ink-free strip leaves it out, so a snapshot with no ink stays byte-identical and an older one reads no ink.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public byte[]? Annotations { get; init; }
 }
 
 /// <summary>One rack of one bay: the columns of strip ids it holds, in order.</summary>

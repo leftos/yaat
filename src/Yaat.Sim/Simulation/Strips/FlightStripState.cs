@@ -115,5 +115,6 @@ public record StripItemRecord(
     string FacilityId,
     string BayId,
     int Rack,
-    int Index
+    int Index,
+    StripInk? Ink = null
 );

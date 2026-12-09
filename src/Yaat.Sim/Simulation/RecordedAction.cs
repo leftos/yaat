@@ -25,6 +25,7 @@ namespace Yaat.Sim.Simulation;
 [JsonDerivedType(typeof(RecordedEramCrrGroup), "EramCrrGroup")]
 [JsonDerivedType(typeof(RecordedEramRoomEntry), "EramRoomEntry")]
 [JsonDerivedType(typeof(RecordedStripRequest), "StripRequest")]
+[JsonDerivedType(typeof(RecordedStripInk), "StripInk")]
 [JsonDerivedType(typeof(RecordedAsdexSafetyLogicChange), "AsdexSafetyLogicChange")]
 [JsonDerivedType(typeof(RecordedAttendanceChange), "AttendanceChange")]
 [JsonDerivedType(typeof(RecordedAutoTrackChange), "AutoTrackChange")]
@@ -296,6 +297,14 @@ public sealed record RecordedEramRoomEntry(double ElapsedSeconds, string Facilit
 /// </summary>
 public sealed record RecordedStripRequest(double ElapsedSeconds, string Callsign, string? FacilityId, string StripId)
     : RecordedAction(ElapsedSeconds);
+
+/// <summary>
+/// One pen stroke drawn on a strip, from the strip-ink hub method. <see cref="Stroke"/> is the payload the client
+/// sent — the vNAS <c>Annotations</c> bytes holding exactly one stroke — not the strip's merged ink: the apply
+/// decodes it and appends it through <c>StripMutations.AppendInk</c>, so a replay re-derives the merged ink stroke by
+/// stroke. Recorded only when the live append succeeded; nothing is baked, since a stroke mints no id.
+/// </summary>
+public sealed record RecordedStripInk(double ElapsedSeconds, string StripId, byte[] Stroke) : RecordedAction(ElapsedSeconds);
 
 /// <summary>
 /// A CRC ASDE-X safety-logic configuration push (<c>UpdateAsdexSafetyLogicConfiguration</c>) for one facility: the

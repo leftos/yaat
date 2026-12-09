@@ -154,6 +154,28 @@ public class VStripsViewModelTests
         Assert.Equal("RV", original.Annotation10);
     }
 
+    /// <summary>
+    /// A strip's pen ink arrives as the vNAS Annotations bytes on the item DTO; an update that carries new ink reaches
+    /// the same item view model and raises its change, so the overlay redraws.
+    /// </summary>
+    [Fact]
+    public void ReconcileItems_CarriesTheInk_AndRaisesItsChange()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        vm.ReconcileItems([FullStrip("S1", "UAL100")]);
+        StripItemViewModel item = vm.ItemsByIdForTests["S1"];
+        Assert.Null(item.Annotations);
+        var raised = new List<string?>();
+        item.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        byte[] ink = [1, 2, 3];
+
+        vm.ReconcileItems([FullStrip("S1", "UAL100") with { Annotations = ink }]);
+
+        Assert.Same(item, vm.ItemsByIdForTests["S1"]);
+        Assert.Equal(ink, item.Annotations);
+        Assert.Contains(nameof(StripItemViewModel.Annotations), raised);
+    }
+
     // ── ReconcileFullState ───────────────────────────────────────
 
     [Fact]
