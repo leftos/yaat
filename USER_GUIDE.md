@@ -1336,7 +1336,7 @@ It does not hold your dwell locks, the MVA tint, the selection or an open menu. 
 
 Loading a set replaces the Radar's state: the profile switches to the set's and the views open exactly as saved. A saved value that is out of range keeps the current one. A map the Radar does not have is skipped, and the echo names how many (`(2 maps not on this Radar)`). A load made while the Radar waits for the facility's maps applies its maps, range and centre once they arrive.
 
-Sets belong to a facility, the one of your active position's track or listing, and are kept in `%LOCALAPPDATA%/yaat/scope/prefsets/<facility>.json`. Without an active position every PREF action says `No facility: pref sets need an active position`. Pref sets are not part of the settings bundle export.
+Sets belong to a facility, the one of your active position's track or listing, and are kept in `%LOCALAPPDATA%/yaat/scope/prefsets/<facility>.json`. Without an active position every PREF action says `No facility: pref sets need an active position`. Pref sets travel in the settings bundle's Scope item (see [Importing and exporting settings](#importing-and-exporting-settings)).
 
 The Radar saves its own state per student position (per scenario with none), not per facility, so changing your active position's facility does not save or restore the view; the active set's name stays only if the new facility has a set of that name.
 
@@ -3726,21 +3726,23 @@ While the window is open, the aircraft list, terminal and interface font sizes, 
 
 #### Importing and exporting settings
 
-![The Import / Export window on its Export tab with nothing ticked, listing the six items, what each holds and the file type each exports as](docs/user-guide/img/import-export-hub.png)
+![The Import / Export window on its Export tab with nothing ticked, listing the items, what each holds and the file type each exports as](docs/user-guide/img/import-export-hub.png)
 
-The **Import / Export** window saves your settings to a file, to back them up or share them, and loads them from one. It covers six items: **Preferences** (every Settings section), **Macros**, **Command verbs**, **Favorites**, **Aircraft list columns** and **Layouts**.
+The **Import / Export** window saves your settings to a file, to back them up or share them, and loads them from one. It covers seven items: **Preferences** (every Settings section), **Macros**, **Command verbs**, **Favorites**, **Aircraft list columns**, **Layouts** and **Scope pref sets and state**. The last is listed on the Export tab only while the Radar has a saved file, and an older YAAT version skips it.
 
 Open it from **Tools > Import / Export...** or **Settings › General › Import / Export...**, which open it on the Export tab with nothing ticked, or from a feature's own buttons, which tick that item: **Import…** / **Export…** in Settings › Command verbs, **Import…** / **Export…** / **Export Selected…** in Settings › Macros, **Import** / **Export** in the Favorites Panel header, and **Import...** / **Export...** in the Aircraft List's Column Chooser.
 
 - **Export:** tick the items and press **Export…**. Two or more go into one `.yaat-settings.zip`. Exported alone, macros (`.yaat-macros.json`), command verbs (`.yaat-verbs.json`), favorites (`.yaat-favlibrary.zip`) and the column layout (`.yaat-grid-layout.json`) keep their own file type, so older YAAT versions can import them; preferences and layouts always go in a `.yaat-settings.zip`.
 
   Favorites offer **All sets** (the whole library) or one set by name, which exports as a `.yaat-favset.zip`. **Export Selected…** in Settings › Macros exports only the macro rows you selected.
-- **Import:** choose a file and the window lists what it holds, with the item you opened it for ticked (every item when you opened it with none). Macros, favorites and layouts can **Merge** or **Replace**; preferences, command verbs and the column layout always replace, so their rows have no Merge/Replace choice.
+- **Import:** choose a file and the window lists what it holds, with the item you opened it for ticked (every item when you opened it with none). Macros, favorites, layouts and the Scope pref sets and state can **Merge** or **Replace**; preferences, command verbs and the column layout always replace, so their rows have no Merge/Replace choice.
 
   A line under each item says what the import will do to yours, for example *Adds the file's 6 macros to yours; 2 names clash, listed below.*, *Deletes your 14 macros, then adds the file's 6.*, *Changes only the 3 commands the file lists; every other command keeps its verbs.* or *Sets the 40 settings the file carries; every other setting stays as it is.*
 
   Under Merge, an entry that clashes with one of yours (a macro or layout of the same name, a favorite set of the same name or id) is listed with **Skip**, **Overwrite** or **Rename**. A command-verbs file changes the verbs of each command it lists and skips any command this version doesn't know. Nothing changes until you press **Import**, and a summary then says what each item did.
-- **Back up all settings first:** this checkbox beside **Import** is ticked by default and YAAT remembers your choice. While it is ticked, every import, Merge or Replace, first saves all six items as they stand to `backups/settings-backup-<date>-<time>.yaat-settings.zip` in the YAAT data folder (`%LOCALAPPDATA%\yaat`), with `-2`, `-3` added when two backups land in the same second; opened from inside Settings, the backup holds what Settings shows, unapplied edits included.
+
+  The Scope item carries the Radar's pref sets and its saved views, per student position and per scenario. Under Merge, pref sets join yours per facility by name, a clash listed with Skip, Overwrite or Rename, and a saved view replaces your file for that position or scenario; under Replace each file in the bundle replaces your own and the others stay. The summary reads *Scope pref sets and state: 2 added, 1 overwritten, 0 renamed, 0 skipped* (or *replaced with 3*). A file the Radar cannot keep is skipped with its reason, for example *it is not a JSON object* or *it was written by a newer YAAT (version 2)*. If a file cannot be written the import stops there, naming it (*; stopped: '…' could not be written: …*), and the files before it stay imported. After an import an open Radar reloads its own saved view at once; the others only refresh their pref-set list. Opened from inside Settings, it waits for **Apply**, and a refused write then shows *Scope import: …* on the status bar.
+- **Back up all settings first:** this checkbox beside **Import** is ticked by default and YAAT remembers your choice. While it is ticked, every import, Merge or Replace, first saves every item (the Scope's files too) as they stand to `backups/settings-backup-<date>-<time>.yaat-settings.zip` in the YAAT data folder (`%LOCALAPPDATA%\yaat`), with `-2`, `-3` added when two backups land in the same second; opened from inside Settings, the backup holds what Settings shows, unapplied edits included.
 
   There is no file picker. If the backup cannot be made or written, nothing is imported and the window says why. Afterwards the window shows **Backed up all settings to** *file name* with an **Open Folder** button that opens the backups folder.
 

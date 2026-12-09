@@ -25,7 +25,7 @@ public class UserPreferencesExportSourceTests : IDisposable
             new MacroDefinition { Name = "DEP", Expansion = "CTO" },
             new MacroDefinition { Name = "PAT &rwy", Expansion = "ERD &rwy" },
         ]);
-        var source = new UserPreferencesExportSource(preferences, NewStore());
+        var source = new UserPreferencesExportSource(preferences, NewStore(), scopeFiles: null);
 
         SettingsBundleEntry entry = source.Export(SettingsItemType.Macros);
         using var buffer = new MemoryStream();
@@ -43,7 +43,7 @@ public class UserPreferencesExportSourceTests : IDisposable
     public void ExportVerbs_AfterTheSchemeChanges_HasTheNewAliases()
     {
         var preferences = new UserPreferences();
-        var source = new UserPreferencesExportSource(preferences, NewStore());
+        var source = new UserPreferencesExportSource(preferences, NewStore(), scopeFiles: null);
 
         var scheme = CommandScheme.Default();
         scheme.Patterns[CanonicalCommandType.Timer].Aliases = ["TMRX"];

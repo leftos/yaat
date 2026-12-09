@@ -74,4 +74,6 @@ internal sealed class InMemorySettingsImportTarget(FavoriteStore favorites) : IS
     }
 
     public void ShowImportedGlobalFavoriteSet(bool shown) => ShowGlobalFavoriteSet = shown;
+
+    public IScopeSettingsFiles? ScopeFiles => null;
 }

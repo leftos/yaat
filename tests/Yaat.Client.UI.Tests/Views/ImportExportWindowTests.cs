@@ -162,8 +162,8 @@ public class ImportExportWindowTests : IDisposable
         var favorites = new FavoriteStore(Path.Combine(_root, "favorites"));
         var window = new ImportExportWindow(
             preferences,
-            new FailingMacrosTarget(new UserPreferencesImportTarget(preferences, favorites)),
-            new UserPreferencesExportSource(preferences, favorites),
+            new FailingMacrosTarget(new UserPreferencesImportTarget(preferences, favorites, scopeFiles: null)),
+            new UserPreferencesExportSource(preferences, favorites, scopeFiles: null),
             new HashSet<SettingsItemType>(),
             ImportExportTab.Import
         );
@@ -293,6 +293,8 @@ public class ImportExportWindowTests : IDisposable
             inner.LoadImportedFavoriteSets(setIds, setOrder, replace);
 
         public void ShowImportedGlobalFavoriteSet(bool shown) => inner.ShowImportedGlobalFavoriteSet(shown);
+
+        public IScopeSettingsFiles? ScopeFiles => inner.ScopeFiles;
     }
 
     private ImportExportWindow Open(SettingsItemType[] preselected, ImportExportTab tab)
@@ -301,8 +303,8 @@ public class ImportExportWindowTests : IDisposable
         var favorites = new FavoriteStore(Path.Combine(_root, "favorites"));
         var window = new ImportExportWindow(
             preferences,
-            new UserPreferencesImportTarget(preferences, favorites),
-            new UserPreferencesExportSource(preferences, favorites),
+            new UserPreferencesImportTarget(preferences, favorites, scopeFiles: null),
+            new UserPreferencesExportSource(preferences, favorites, scopeFiles: null),
             new HashSet<SettingsItemType>(preselected),
             tab
         );

@@ -37,6 +37,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
     private readonly SettingsViewModel _settings;
     private readonly FavoriteStore _favorites;
     private FavoriteStore? _stagedFavorites;
+    private StagedScopeFiles? _stagedScope;
     private string? _stagedFavoritesRoot;
     private bool _sweptLeftovers;
 
@@ -68,6 +69,12 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
 
     /// <summary>The store a favorites export from this window reads: the staged copy once an import has made one, else the user's.</summary>
     public FavoriteStore FavoritesToExport => _stagedFavorites ?? _favorites;
+
+    /// <summary>
+    /// The Scope's files as Apply would leave them: a Scope import stages here, as a favorites import stages in its copy,
+    /// and Apply writes each staged file to the Scope's own; null while the window has no Scope files.
+    /// </summary>
+    public IScopeSettingsFiles? ScopeFiles => (_settings.ScopeFiles is { } live) ? (_stagedScope ??= new StagedScopeFiles(live, _settings)) : null;
 
     public FavoriteImportResult? ImportFavoritesFile(string fileName, byte[] content, FavoriteImportMode mode)
     {
@@ -101,7 +108,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         List<string> order = [.. setOrder];
         _stagedLoads.Add((ids, order, replace));
         _settings.StageFavoritesWrite(preferences =>
-            new UserPreferencesImportTarget(preferences, _favorites).LoadImportedFavoriteSets(ids, order, replace)
+            new UserPreferencesImportTarget(preferences, _favorites, scopeFiles: null).LoadImportedFavoriteSets(ids, order, replace)
         );
     }
 
@@ -297,6 +304,7 @@ public sealed class SettingsViewModelImportTarget : ISettingsImportTarget, IDisp
         _stagedLoads.Clear();
         _stagedGlobalShown = null;
         _stagedFavorites = null;
+        _stagedScope = null;
         if (_stagedFavoritesRoot is { } root)
         {
             DeleteFolder(root);

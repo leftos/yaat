@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
+using Yaat.Client.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.Tests;
@@ -223,6 +225,239 @@ public class SettingsBundleTests : IDisposable
         Assert.Contains("nomanifest.yaat-settings.zip", ex.Message);
         Assert.Contains("manifest.json", ex.Message);
     }
+
+    [Fact]
+    public void ScopeExport_CarriesTheSetsPositionAndScenarioFiles_ButNotTheBak()
+    {
+        ScopePrefSetStore store = SeededScopeStore("scope-source");
+
+        SettingsBundleEntry entry = new UserPreferencesExportSource(new UserPreferences(), NewStore("favorites"), store).Export(
+            SettingsItemType.Scope
+        );
+        SettingsBundle bundle = WriteAndRead([entry], "YAAT 1.2.3");
+
+        SettingsBundleEntry read = Assert.Single(bundle.Entries);
+        Assert.Equal(SettingsItemType.Scope, read.ItemType);
+        Assert.Equal(SettingsBundleFormats.ScopeFilesZip, read.Format);
+        Assert.Equal(
+            ["current-position/OAK_TWR#2.json", "current-position/OAK_TWR.json", $"current-scenario/{ScenarioId}.json", "prefsets/ZOA.json"],
+            ZipEntries(read.Content).Keys.Order(StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void ScopeImport_IntoAnEmptyStore_RecreatesEveryFileByteEqual()
+    {
+        ScopePrefSetStore source = SeededScopeStore("scope-source");
+        ScopePrefSetStore target = ScopeStore("scope-target");
+
+        SettingsImportResult result = ImportScope(source, target, SettingsImportMode.Merge);
+
+        Assert.Equal(source.ListFiles(), target.ListFiles());
+        Assert.All(source.ListFiles(), path => Assert.Equal(ScopeFileBytes("scope-source", path), ScopeFileBytes("scope-target", path)));
+        Assert.Equal(4, result.Added);
+    }
+
+    [Fact]
+    public void ScopeImport_ReplacesASavedState_AndLeavesAnUnrelatedOne()
+    {
+        ScopePrefSetStore source = SeededScopeStore("scope-source");
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        target.SavePositionCurrent("OAK_TWR", ScopePrefSetStore.PrimarySlot, ScopeSet(null, 99));
+        target.SavePositionCurrent("SFO_TWR", ScopePrefSetStore.PrimarySlot, ScopeSet(null, 12));
+
+        ImportScope(source, target, SettingsImportMode.Merge);
+
+        Assert.Equal(25, target.LoadPositionCurrent("OAK_TWR", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+        Assert.Equal(12, target.LoadPositionCurrent("SFO_TWR", ScopePrefSetStore.PrimarySlot)!.RangeNm);
+    }
+
+    [Fact]
+    public void ScopeImport_SkipsATraversalAndAnAbsoluteEntry_WithAReason()
+    {
+        byte[] sets = Encoding.UTF8.GetBytes("""{"version":1,"sets":[]}""");
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntry(zip, "../x.json", sets);
+            WriteZipEntry(zip, "/abs.json", sets);
+            WriteZipEntry(zip, "prefsets/ZOA.json", sets);
+        }
+
+        var entry = new SettingsBundleEntry(SettingsItemType.Scope, SettingsBundleFormats.ScopeFilesZip, "scope.zip", buffer.ToArray());
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        var importTarget = new UserPreferencesImportTarget(new UserPreferences(), NewStore("favorites"), target);
+
+        SettingsImportPlan plan = SettingsImportPlanner.Plan(entry, SettingsImportMode.Replace, importTarget);
+        SettingsImportResult result = SettingsImportPlanner.Apply(plan, importTarget);
+
+        Assert.Equal(["prefsets/ZOA.json"], plan.IncomingNames);
+        (string Path, string Reason)[] expected =
+        [
+            ("../x.json", "it climbs out of the Scope folder with '..'"),
+            ("/abs.json", "it is an absolute path"),
+        ];
+        Assert.Equal(expected, plan.Scope!.Skipped.Select(s => (s.Path, s.Reason)));
+        Assert.Equal(2, result.Skipped);
+        Assert.Equal(["prefsets/ZOA.json"], target.ListFiles());
+        Assert.False(File.Exists(Path.Combine(_root, "x.json")));
+    }
+
+    [Fact]
+    public void OlderBundleWithoutTheScopeItem_ImportsUnchanged()
+    {
+        SettingsBundle bundle = WriteAndRead([SettingsBundleItems.Macros(SampleMacros())], "YAAT 1.0.0");
+        var target = new InMemorySettingsImportTarget(NewStore("target"));
+
+        SettingsBundleEntry entry = Assert.Single(bundle.Entries);
+        SettingsImportPlanner.Apply(SettingsImportPlanner.Plan(entry, SettingsImportMode.Replace, target), target);
+
+        Assert.Empty(bundle.Skipped);
+        Assert.Null(bundle.Find(SettingsItemType.Scope));
+        Assert.Equal(Json(SampleMacros()), Json(target.MacroList));
+    }
+
+    [Theory]
+    [InlineData("prefsets/a/ZOA.json", ValidSets, "it is not directly under prefsets/, current-position/ or current-scenario/")]
+    [InlineData("prefsets/ZOA.txt", ValidSets, "it is not a .json file")]
+    [InlineData("prefsets\\ZOA.json", ValidSets, "it is not directly under prefsets/, current-position/ or current-scenario/")]
+    [InlineData("C:/ZOA.json", ValidSets, "it is an absolute path")]
+    [InlineData("prefsets/CON.json", ValidSets, "the Scope keeps no file of that name")]
+    [InlineData("current-position/OAK_TWR.json", "[]", "it is not a JSON object")]
+    [InlineData("current-position/OAK_TWR.json", "{\"a\":1,\"a\":2}", "it is not a JSON object")]
+    [InlineData("prefsets/ZOA.json", "{\"a\":1,\"a\":2}", "it is not a JSON object")]
+    [InlineData("current-position/oak_twr.json", ValidSets, "the Scope keeps no file of that name")]
+    [InlineData("prefsets/ZOA.json", "{\"version\":2,\"sets\":[]}", "it was written by a newer YAAT (version 2)")]
+    [InlineData("prefsets/ZOA.json", "{\"version\":1,\"sets\":{}}", "its sets are not a JSON array")]
+    public void ScopeImport_SkipsAnEntryItCannotWrite_WithTheReason(string path, string content, string reason)
+    {
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        var importTarget = new UserPreferencesImportTarget(new UserPreferences(), NewStore("favorites"), target);
+        SettingsBundleEntry entry = ScopeEntry((path, Encoding.UTF8.GetBytes(content)), ("prefsets/NCT.json", Encoding.UTF8.GetBytes(ValidSets)));
+
+        SettingsImportPlan plan = SettingsImportPlanner.Plan(entry, SettingsImportMode.Merge, importTarget);
+        SettingsImportPlanner.Apply(plan, importTarget);
+
+        SkippedScopeFile skipped = Assert.Single(plan.Scope!.Skipped);
+        Assert.Equal((path, reason), (skipped.Path, skipped.Reason));
+        Assert.Equal(["prefsets/NCT.json"], plan.IncomingNames);
+        Assert.Equal(["prefsets/NCT.json"], target.ListFiles());
+    }
+
+    [Fact]
+    public void ScopeImport_SkipsADuplicateEntry_AndWritesTheFirst()
+    {
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        var importTarget = new UserPreferencesImportTarget(new UserPreferences(), NewStore("favorites"), target);
+        byte[] first = Encoding.UTF8.GetBytes(ValidSets);
+        SettingsBundleEntry entry = ScopeEntry(
+            ("prefsets/ZOA.json", first),
+            ("prefsets/ZOA.json", Encoding.UTF8.GetBytes("""{"version":1,"sets":[],"x":1}"""))
+        );
+
+        SettingsImportPlan plan = SettingsImportPlanner.Plan(entry, SettingsImportMode.Replace, importTarget);
+        SettingsImportPlanner.Apply(plan, importTarget);
+
+        Assert.Equal("the entry holds it twice; the first is imported", Assert.Single(plan.Scope!.Skipped).Reason);
+        Assert.Equal(first, target.ReadFile("prefsets/ZOA.json"));
+    }
+
+    [Fact]
+    public void ScopeMerge_KeepsTheLocalEnvelopeAndAnUnreadableLocalEntry()
+    {
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        target.SaveSet("ZOA", ScopeSet("OLD", 30));
+        string localPath = Path.Combine(_root, "scope-target", "prefsets", "ZOA.json");
+        JsonObject local = JsonNode.Parse(File.ReadAllText(localPath))!.AsObject();
+        local["custom"] = "keep";
+        local["sets"]!.AsArray().Add(42);
+        File.WriteAllText(localPath, local.ToJsonString());
+        ScopePrefSetStore source = ScopeStore("scope-source");
+        source.SaveSet("ZOA", ScopeSet("NEW", 70));
+
+        ImportScope(source, target, SettingsImportMode.Merge);
+
+        JsonObject merged = JsonNode.Parse(File.ReadAllText(localPath))!.AsObject();
+        Assert.Equal(1, merged["version"]!.GetValue<int>());
+        Assert.Equal("keep", merged["custom"]!.GetValue<string>());
+        JsonArray sets = merged["sets"]!.AsArray();
+        Assert.Equal(3, sets.Count);
+        Assert.Equal("OLD", sets[0]!["name"]!.GetValue<string>());
+        Assert.Equal(42, sets[1]!.GetValue<int>());
+        Assert.Equal("NEW", sets[2]!["name"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ScopeMerge_ReplacesAnUnreadableLocalSetsFile_AfterBackingItUp()
+    {
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        string localPath = Path.Combine(_root, "scope-target", "prefsets", "ZOA.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
+        File.WriteAllText(localPath, "not json{");
+        ScopePrefSetStore source = ScopeStore("scope-source");
+        source.SaveSet("ZOA", ScopeSet("NEW", 70));
+
+        ImportScope(source, target, SettingsImportMode.Merge);
+
+        Assert.Equal("not json{", File.ReadAllText(localPath + ".bak"));
+        Assert.Equal(["NEW"], target.LoadSets("ZOA").Select(s => s.Name));
+    }
+
+    private const string ValidSets = """{"version":1,"sets":[]}""";
+
+    // A Scope entry holding exactly these files, in order.
+    private static SettingsBundleEntry ScopeEntry(params (string Path, byte[] Content)[] files)
+    {
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach ((string path, byte[] content) in files)
+            {
+                WriteZipEntry(zip, path, content);
+            }
+        }
+
+        return new SettingsBundleEntry(SettingsItemType.Scope, SettingsBundleFormats.ScopeFilesZip, ScopeBundleFiles.EntryFileName, buffer.ToArray());
+    }
+
+    private const string ScenarioId = "01JABCDEF0123456789ABCDEFG";
+
+    private ScopePrefSetStore ScopeStore(string name) => new(Path.Combine(_root, name), AppLog.CreateLogger<ScopePrefSetStore>());
+
+    private byte[] ScopeFileBytes(string storeName, string relativePath) => File.ReadAllBytes(Path.Combine(_root, storeName, relativePath));
+
+    // ZOA's sets, OAK_TWR's primary and extra window #2 state, a scenario's state, and a backup beside ZOA's sets.
+    private ScopePrefSetStore SeededScopeStore(string name)
+    {
+        ScopePrefSetStore store = ScopeStore(name);
+        store.SaveSet("ZOA", ScopeSet("SR-DAY", 30));
+        store.SaveSet("ZOA", ScopeSet("SR-NIGHT", 60));
+        store.SavePositionCurrent("OAK_TWR", ScopePrefSetStore.PrimarySlot, ScopeSet(null, 25));
+        store.SavePositionCurrent("OAK_TWR", 2, ScopeSet(null, 80));
+        store.SaveScenarioCurrent(ScenarioId, ScopePrefSetStore.PrimarySlot, ScopeSet("SR-DAY", 45));
+        File.WriteAllText(Path.Combine(_root, name, "prefsets", "ZOA.json.bak"), "{}");
+        return store;
+    }
+
+    private SettingsImportResult ImportScope(ScopePrefSetStore source, ScopePrefSetStore target, SettingsImportMode mode)
+    {
+        SettingsBundleEntry entry = Assert.Single(WriteAndRead([ScopeBundleFiles.Pack(source)], "YAAT 1.2.3").Entries);
+        var importTarget = new UserPreferencesImportTarget(new UserPreferences(), NewStore("favorites-" + Guid.NewGuid().ToString("N")), target);
+        return SettingsImportPlanner.Apply(SettingsImportPlanner.Plan(entry, mode, importTarget), importTarget);
+    }
+
+    private static ScopePrefSet ScopeSet(string? name, double rangeNm) =>
+        new()
+        {
+            Name = name,
+            RangeNm = rangeNm,
+            CenterLat = 37.5,
+            CenterLon = -122.5,
+            Db = new ScopePrefDb(true, false, true, true, true, true, 14),
+            Kind = "stars",
+            Lens = new ScopePrefLens(false, false, false, false),
+            MapTools = new ScopePrefMapTools(false, false, null, null, null),
+        };
 
     private static SettingsImportMode DefaultMode(SettingsItemType type) =>
         SettingsBundleFormats.SupportsMerge(type) ? SettingsImportMode.Merge : SettingsImportMode.Replace;

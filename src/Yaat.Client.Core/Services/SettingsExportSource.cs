@@ -21,6 +21,12 @@ public interface ISettingsExportSource
     /// macro. <see cref="Export"/> always holds every macro, as a backup before a Replace must.
     /// </summary>
     IReadOnlyList<SavedMacro>? SelectedMacros { get; }
+
+    /// <summary>
+    /// The Scope's pref sets and saved states the Scope item is exported from; null where the host has none. The hub lists
+    /// the Scope item only while it holds a file (<see cref="ScopeBundleFiles.HasFiles"/>).
+    /// </summary>
+    IScopeSettingsFiles? ScopeFiles { get; }
 }
 
 /// <summary>An export source that reads the user's preferences and favorites store as they are at each export.</summary>
@@ -28,8 +34,12 @@ public interface ISettingsExportSource
 /// The preferences every item but favorites is read from, plus the loaded favorite set ids recorded in the favorites library.
 /// </param>
 /// <param name="favorites">The favorites store exported as the whole library.</param>
-public sealed class UserPreferencesExportSource(UserPreferences preferences, FavoriteStore favorites) : ISettingsExportSource
+/// <param name="scopeFiles">The Scope's files the Scope item is exported from; null leaves the Scope out.</param>
+public sealed class UserPreferencesExportSource(UserPreferences preferences, FavoriteStore favorites, IScopeSettingsFiles? scopeFiles)
+    : ISettingsExportSource
 {
+    public IScopeSettingsFiles? ScopeFiles => scopeFiles;
+
     /// <summary>The entry for the item; a grid layout never saved exports as an empty layout (every field unset).</summary>
     public SettingsBundleEntry Export(SettingsItemType itemType) =>
         itemType switch
@@ -47,6 +57,7 @@ public sealed class UserPreferencesExportSource(UserPreferences preferences, Fav
             ),
             SettingsItemType.GridLayout => SettingsBundleItems.GridLayout(preferences.GridLayout ?? new SavedGridLayout()),
             SettingsItemType.Layouts => SettingsBundleItems.Layouts(preferences.Layouts),
+            SettingsItemType.Scope => ScopeBundleFiles.Pack(scopeFiles ?? throw new InvalidOperationException("There are no Scope files to export.")),
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 

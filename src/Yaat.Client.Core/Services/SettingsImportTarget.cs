@@ -59,13 +59,23 @@ public interface ISettingsImportTarget
     /// </summary>
     /// <param name="shown">Whether Global shows on the favorites bar.</param>
     void ShowImportedGlobalFavoriteSet(bool shown);
+
+    /// <summary>
+    /// The Scope's pref sets and saved states a Scope import reads clashes from and writes to; null where the host has none,
+    /// and then a Scope entry cannot be imported.
+    /// </summary>
+    IScopeSettingsFiles? ScopeFiles { get; }
 }
 
-/// <summary>An import target that writes straight to the user's preferences and favorites store.</summary>
+/// <summary>An import target that writes straight to the user's preferences, favorites store and Scope files.</summary>
 /// <param name="preferences">The preferences an import changes; each write saves the file.</param>
 /// <param name="favorites">The favorites store an import changes.</param>
-public sealed class UserPreferencesImportTarget(UserPreferences preferences, FavoriteStore favorites) : ISettingsImportTarget
+/// <param name="scopeFiles">The Scope's files a Scope import writes; null leaves the Scope out.</param>
+public sealed class UserPreferencesImportTarget(UserPreferences preferences, FavoriteStore favorites, IScopeSettingsFiles? scopeFiles)
+    : ISettingsImportTarget
 {
+    public IScopeSettingsFiles? ScopeFiles => scopeFiles;
+
     public IReadOnlyList<SavedMacro> Macros => [.. preferences.Macros.Select(m => new SavedMacro { Name = m.Name, Expansion = m.Expansion })];
 
     public IReadOnlyList<SavedLayout> Layouts => preferences.Layouts;

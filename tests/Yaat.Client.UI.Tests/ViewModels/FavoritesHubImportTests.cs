@@ -440,13 +440,13 @@ public class FavoritesHubImportTests : IDisposable
             : [];
 
     private static void ImportThroughLiveHub(MainViewModel vm, string path, SettingsImportMode mode) =>
-        ImportThroughHub(new UserPreferencesImportTarget(vm.Preferences, vm.FavoriteStore), vm, path, mode);
+        ImportThroughHub(new UserPreferencesImportTarget(vm.Preferences, vm.FavoriteStore, scopeFiles: null), vm, path, mode);
 
     private static void ImportThroughHub(ISettingsImportTarget target, MainViewModel vm, string path, SettingsImportMode mode)
     {
         var hub = new ImportExportViewModel(
             target,
-            new UserPreferencesExportSource(vm.Preferences, vm.FavoriteStore),
+            new UserPreferencesExportSource(vm.Preferences, vm.FavoriteStore, scopeFiles: null),
             new ImportExportOpening(new HashSet<SettingsItemType>(), ImportExportTab.Import),
             new ImportExportFiles(
                 "test-version",

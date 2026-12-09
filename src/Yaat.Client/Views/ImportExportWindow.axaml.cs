@@ -96,12 +96,26 @@ public partial class ImportExportWindow : Window
     {
         var hub = new ImportExportWindow(
             vm.Preferences,
-            new UserPreferencesImportTarget(vm.Preferences, vm.FavoriteStore),
-            new UserPreferencesExportSource(vm.Preferences, vm.FavoriteStore),
+            new UserPreferencesImportTarget(vm.Preferences, vm.FavoriteStore, vm.ScopeSettingsFiles),
+            new UserPreferencesExportSource(vm.Preferences, vm.FavoriteStore, vm.ScopeSettingsFiles),
             preselected,
             initialTab
         );
-        vm.NotifySettingsImported(await hub.ShowOverAsync(owner));
+        // The open Scopes re-read imported Scope files as soon as an import writes them, not only when the hub closes.
+        if (hub._viewModel is not { } hubViewModel)
+        {
+            throw new InvalidOperationException("The hub was built without a view model");
+        }
+
+        hubViewModel.ScopeFilesImported += vm.ReapplyScopesAfterImport;
+        try
+        {
+            vm.NotifySettingsImported(await hub.ShowOverAsync(owner));
+        }
+        finally
+        {
+            hubViewModel.ScopeFilesImported -= vm.ReapplyScopesAfterImport;
+        }
     }
 
     /// <summary>Shows the hub modally over <paramref name="owner"/>.</summary>

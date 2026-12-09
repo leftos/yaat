@@ -225,8 +225,8 @@ public partial class ColumnChooserWindow : Window
                 _favorites ?? throw new InvalidOperationException("The column chooser's designer window has no favorites store to import or export");
             var hub = new ImportExportWindow(
                 _preferences,
-                new StagingImportTarget(this, new UserPreferencesImportTarget(_preferences, favorites)),
-                new StagingExportSource(this, new UserPreferencesExportSource(_preferences, favorites)),
+                new StagingImportTarget(this, new UserPreferencesImportTarget(_preferences, favorites, scopeFiles: null)),
+                new StagingExportSource(this, new UserPreferencesExportSource(_preferences, favorites, scopeFiles: null)),
                 new HashSet<SettingsItemType> { SettingsItemType.GridLayout },
                 initialTab
             );
@@ -410,6 +410,9 @@ public partial class ColumnChooserWindow : Window
             live.LoadImportedFavoriteSets(setIds, setOrder, replace);
 
         public void ShowImportedGlobalFavoriteSet(bool shown) => live.ShowImportedGlobalFavoriteSet(shown);
+
+        // The chooser's hub carries no Scope files.
+        public IScopeSettingsFiles? ScopeFiles => null;
     }
 
     /// <summary>Exports the column layout the chooser shows; every other item as the preferences hold it.</summary>
@@ -423,6 +426,9 @@ public partial class ColumnChooserWindow : Window
         public SettingsBundleEntry ExportFavoriteSet(string setId) => live.ExportFavoriteSet(setId);
 
         public IReadOnlyList<SavedMacro>? SelectedMacros => live.SelectedMacros;
+
+        // The chooser's hub carries no Scope files.
+        public IScopeSettingsFiles? ScopeFiles => null;
     }
 }
 

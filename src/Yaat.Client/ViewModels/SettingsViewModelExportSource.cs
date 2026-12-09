@@ -34,6 +34,7 @@ public sealed class SettingsViewModelExportSource(
             ),
             SettingsItemType.GridLayout => SettingsBundleItems.GridLayout(settings.StagedGridLayout ?? new SavedGridLayout()),
             SettingsItemType.Layouts => SettingsBundleItems.Layouts(settings.StagedLayouts),
+            SettingsItemType.Scope => ScopeBundleFiles.Pack(ScopeFiles ?? throw new InvalidOperationException("There are no Scope files to export.")),
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -42,4 +43,7 @@ public sealed class SettingsViewModelExportSource(
     public SettingsBundleEntry ExportFavoriteSet(string setId) => SettingsBundleItems.FavoriteSet(importTarget.FavoritesToExport, setId);
 
     public IReadOnlyList<SavedMacro>? SelectedMacros => selectedMacros;
+
+    /// <summary>The Scope's files as the window would leave them, staged imports included.</summary>
+    public IScopeSettingsFiles? ScopeFiles => importTarget.ScopeFiles;
 }

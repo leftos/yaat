@@ -133,6 +133,26 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// The Scope's pref sets and saved states a settings bundle carries: the primary Scope's store, which every Scope's store
+    /// shares the folder of; null when the Scope runs without files.
+    /// </summary>
+    public IScopeSettingsFiles? ScopeSettingsFiles => PrimaryScope.PrefStore;
+
+    /// <summary>
+    /// Brings every open Scope up to the Scope files an import just wrote: each redraws its pref-set list, and a Scope whose
+    /// own saved-state file (its key and window slot) is among them restores it, so its next save does not write over the
+    /// import; every other Scope keeps its view.
+    /// </summary>
+    /// <param name="writtenPaths">The relative paths of the Scope files the import wrote.</param>
+    public void ReapplyScopesAfterImport(IReadOnlyCollection<string> writtenPaths)
+    {
+        foreach (ScopeViewModel scope in AllScopeViews)
+        {
+            scope.ReloadAfterImport(writtenPaths);
+        }
+    }
+
     /// <summary>Disposes every Scope, saving each one's state, as the app exits.</summary>
     public void DisposeScopes()
     {

@@ -128,7 +128,7 @@ public partial class ImportExportViewModel : ObservableObject
         _backUpFirst = preferences.BackUpSettingsBeforeImport;
         _selectedTabIndex = (int)opening.InitialTab;
 
-        foreach (SettingsItemType itemType in Enum.GetValues<SettingsItemType>())
+        foreach (SettingsItemType itemType in ExportableItemTypes(source))
         {
             var row = new ExportItemRow(itemType, _preselected.Contains(itemType), DescribeExport(itemType, source));
             row.PropertyChanged += (_, _) => RefreshExport();
@@ -279,6 +279,7 @@ public partial class ImportExportViewModel : ObservableObject
         }
 
         List<SettingsImportPlan> plans = [.. ImportItems.Where(r => r.IsSelected && (r.Plan is not null)).Select(r => r.Plan!)];
+        List<string> scopeFilesWritten = [];
         try
         {
             // Each finished item is listed as it lands, so a later failure still shows what was applied.
@@ -288,6 +289,7 @@ public partial class ImportExportViewModel : ObservableObject
                 result =>
                 {
                     _appliedItemTypes.Add(result.ItemType);
+                    scopeFilesWritten.AddRange(result.ScopeFilesWritten);
                     ImportResults.Add(new ImportSummaryRow(result, Summarize(result, plans.Single(p => p.ItemType == result.ItemType).Mode)));
                 }
             );
@@ -308,7 +310,19 @@ public partial class ImportExportViewModel : ObservableObject
 
         // An import can add favorite sets, or make the staged copy an export from Settings reads.
         RefreshFavoritesChoices();
+
+        // The open Scopes re-read what landed at once, even when a later write failed.
+        if (scopeFilesWritten.Count > 0)
+        {
+            ScopeFilesImported?.Invoke(scopeFilesWritten);
+        }
     }
+
+    /// <summary>
+    /// Raised after an import wrote Scope files, with their relative paths, so the host brings the open Scopes up to them
+    /// before the window closes (<see cref="MainViewModel.ReapplyScopesAfterImport"/>).
+    /// </summary>
+    public event Action<IReadOnlyCollection<string>>? ScopeFilesImported;
 
     /// <summary>Opens the backups folder in the system's file manager, creating it when missing.</summary>
     [RelayCommand]
@@ -422,7 +436,7 @@ public partial class ImportExportViewModel : ObservableObject
     {
         try
         {
-            List<SettingsBundleEntry> entries = [.. Enum.GetValues<SettingsItemType>().Select(_source.Export)];
+            List<SettingsBundleEntry> entries = [.. ExportableItemTypes(_source).Select(_source.Export)];
             return new SettingsExportPlan(entries, SettingsBundleFile.Extension, fileName);
         }
         catch (Exception ex)
@@ -435,6 +449,12 @@ public partial class ImportExportViewModel : ObservableObject
 
     /// <summary>The summary line for one item's import under the mode it was imported by.</summary>
     public static string Summarize(SettingsImportResult result, SettingsImportMode mode)
+    {
+        string line = SummaryLine(result, mode);
+        return (result.Error is { } error) ? $"{line}; stopped: {error}" : line;
+    }
+
+    private static string SummaryLine(SettingsImportResult result, SettingsImportMode mode)
     {
         string title = ImportExportItemText.Title(result.ItemType);
         return result.ItemType switch
@@ -494,6 +514,10 @@ public partial class ImportExportViewModel : ObservableObject
             _ => _source.Export(row.ItemType),
         };
 
+    // Every item type, the Scope only while the source holds a Scope file.
+    private static IEnumerable<SettingsItemType> ExportableItemTypes(ISettingsExportSource source) =>
+        Enum.GetValues<SettingsItemType>().Where(t => (t != SettingsItemType.Scope) || ScopeBundleFiles.HasFiles(source.ScopeFiles));
+
     private static string DescribeExport(SettingsItemType itemType, ISettingsExportSource source) =>
         ((itemType == SettingsItemType.Macros) && (source.SelectedMacros is { } selected))
             ? ((selected.Count == 1) ? "The 1 selected macro" : $"The {selected.Count} selected macros")
@@ -538,6 +562,7 @@ public static class ImportExportItemText
             SettingsItemType.Favorites => "Favorites",
             SettingsItemType.GridLayout => "Aircraft list columns",
             SettingsItemType.Layouts => "Layouts",
+            SettingsItemType.Scope => "Scope pref sets and state",
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -551,6 +576,7 @@ public static class ImportExportItemText
             SettingsItemType.Favorites => "Every favorite set and favorite",
             SettingsItemType.GridLayout => "Order, widths, sort, hidden columns",
             SettingsItemType.Layouts => "Every saved layout",
+            SettingsItemType.Scope => "Every Scope pref set and saved Scope state",
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -564,6 +590,7 @@ public static class ImportExportItemText
             SettingsItemType.Favorites => FavoriteExport.LibraryExportExtension,
             SettingsItemType.GridLayout => SettingsBundleFormats.GridLayoutExtension,
             SettingsItemType.Layouts => "in " + SettingsBundleFile.Extension,
+            SettingsItemType.Scope => "in " + SettingsBundleFile.Extension,
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -572,6 +599,7 @@ public static class ImportExportItemText
         itemType switch
         {
             SettingsItemType.Favorites => "Favorite sets that clash",
+            SettingsItemType.Scope => "Scope pref sets that clash",
             _ => $"{Title(itemType)} that clash",
         };
 }
@@ -805,6 +833,7 @@ public partial class ImportItemRow : ObservableObject
         EffectText =
             (Plan is { } planned)
                 ? Effect(entry.ItemType, Mode, planned.IncomingNames.Count, CurrentCount(entry.ItemType, target), planned.Clashes.Count)
+                    + SkippedScopeText(planned)
                 : "";
         OnPropertyChanged(nameof(IsSelectable));
         OnPropertyChanged(nameof(CanChooseMode));
@@ -838,6 +867,7 @@ public partial class ImportItemRow : ObservableObject
         {
             SettingsItemType.Verbs => $"Changes only the {incoming} the file lists; every other command keeps its verbs.",
             SettingsItemType.Preferences => $"Sets the {incoming} the file carries; every other setting stays as it is.",
+            SettingsItemType.Scope => ScopeEffect(incoming, replace, clashCount),
             _ when replace && (currentCount > 0) => $"Deletes your {Counted(currentCount, itemType)}, then adds the file's {files}.",
             _ when replace => $"Adds the file's {incoming}; you have none to delete.",
             _ when clashCount == 0 => $"Adds the file's {incoming} to yours.",
@@ -845,6 +875,29 @@ public partial class ImportItemRow : ObservableObject
             _ => $"Adds the file's {incoming} to yours; {clashes} names clash, listed below.",
         };
     }
+
+    // The Scope's line: under Replace each carried file replaces yours; under Merge the pref sets merge by name.
+    private static string ScopeEffect(string incoming, bool replace, int clashCount)
+    {
+        if (replace)
+        {
+            return $"Writes the file's {incoming} over yours of the same name; your other Scope files stay.";
+        }
+
+        string merge = $"Adds the file's {incoming}: pref sets merge into yours by name, saved states replace yours";
+        return clashCount switch
+        {
+            0 => merge + ".",
+            1 => merge + "; 1 name clashes, listed below.",
+            _ => $"{merge}; {clashCount.ToString(CultureInfo.InvariantCulture)} names clash, listed below.",
+        };
+    }
+
+    // The Scope files the row leaves out, each with its reason, e.g. " Skipped: '../x.json' (it climbs out of …)."
+    private static string SkippedScopeText(SettingsImportPlan plan) =>
+        (plan.Scope is { Skipped.Count: > 0 } scope)
+            ? " Skipped: " + string.Join("; ", scope.Skipped.Select(s => $"'{s.Path}' ({s.Reason})")) + "."
+            : "";
 
     // "1 macro", "6 macros": the count with the item's noun, singular for one.
     private static string Counted(int count, SettingsItemType itemType)
@@ -856,6 +909,7 @@ public partial class ImportItemRow : ObservableObject
             SettingsItemType.Favorites => ("favorite set", "favorite sets"),
             SettingsItemType.Verbs => ("command", "commands"),
             SettingsItemType.Preferences => ("setting", "settings"),
+            SettingsItemType.Scope => ("Scope file", "Scope files"),
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "The item type has no counted noun"),
         };
         return $"{count.ToString(CultureInfo.InvariantCulture)} {((count == 1) ? one : many)}";
@@ -872,9 +926,12 @@ public partial class ImportItemRow : ObservableObject
         };
 
     private static string Count(SettingsImportPlan plan) =>
-        (plan.ItemType == SettingsItemType.Favorites)
-            ? ((plan.IncomingNames.Count == 1) ? "1 set" : $"{plan.IncomingNames.Count} sets")
-            : plan.IncomingNames.Count.ToString(CultureInfo.InvariantCulture);
+        plan.ItemType switch
+        {
+            SettingsItemType.Favorites => (plan.IncomingNames.Count == 1) ? "1 set" : $"{plan.IncomingNames.Count} sets",
+            SettingsItemType.Scope => (plan.IncomingNames.Count == 1) ? "1 file" : $"{plan.IncomingNames.Count} files",
+            _ => plan.IncomingNames.Count.ToString(CultureInfo.InvariantCulture),
+        };
 
     private string Describe(SettingsImportPlan? plan)
     {

@@ -20,6 +20,12 @@ public enum SettingsItemType
 
     /// <summary>The saved window layouts.</summary>
     Layouts,
+
+    /// <summary>
+    /// The YAAT Scope's pref sets and every saved Scope state (per student position and per scenario), as the files under
+    /// the Scope's folder (<see cref="ScopeBundleFiles"/>).
+    /// </summary>
+    Scope,
 }
 
 /// <summary>How an imported item lands on what the user has now.</summary>
@@ -92,6 +98,7 @@ public static class SettingsBundleFormats
     public const string FavoritesJson = "favorites-json";
     public const string GridLayoutJson = "grid-layout-json";
     public const string LayoutsJson = "layouts-json";
+    public const string ScopeFilesZip = "scope-files-zip";
 
     /// <summary>The extension of an exported macros file.</summary>
     public const string MacrosExtension = ".yaat-macros.json";
@@ -124,6 +131,7 @@ public static class SettingsBundleFormats
             SettingsItemType.Favorites => "favorites",
             SettingsItemType.GridLayout => "gridLayout",
             SettingsItemType.Layouts => "layouts",
+            SettingsItemType.Scope => "scope",
             _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "Unknown settings item type"),
         };
 
@@ -151,6 +159,7 @@ public static class SettingsBundleFormats
             SettingsItemType.Favorites => format is FavoritesLibraryZip or FavoritesSetZip or FavoritesJson,
             SettingsItemType.GridLayout => format == GridLayoutJson,
             SettingsItemType.Layouts => format == LayoutsJson,
+            SettingsItemType.Scope => format == ScopeFilesZip,
             _ => false,
         };
 
@@ -161,9 +170,12 @@ public static class SettingsBundleFormats
     public static string? SingleItemExtension(SettingsItemType itemType, string format) =>
         SingleItemExtensions.Where(e => (e.ItemType == itemType) && (e.Format == format)).Select(e => e.Extension).FirstOrDefault();
 
-    /// <summary>Merge is offered for macros, favorites and layouts; preferences, verbs and the grid layout import by Replace only.</summary>
+    /// <summary>
+    /// Merge is offered for macros, favorites, layouts and the Scope's files; preferences, verbs and the grid layout import
+    /// by Replace only.
+    /// </summary>
     public static bool SupportsMerge(SettingsItemType itemType) =>
-        itemType is SettingsItemType.Macros or SettingsItemType.Favorites or SettingsItemType.Layouts;
+        itemType is SettingsItemType.Macros or SettingsItemType.Favorites or SettingsItemType.Layouts or SettingsItemType.Scope;
 
     /// <summary>The item type and format of a single-item file with a typed extension; null for anything else.</summary>
     internal static (SettingsItemType ItemType, string Format)? SingleItemFormat(string fileName)

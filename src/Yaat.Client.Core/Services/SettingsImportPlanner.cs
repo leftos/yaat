@@ -18,8 +18,9 @@ public enum ClashChoice
 /// <summary>One incoming named entry (a macro, a favorite set, a layout) that clashes with an existing entry.</summary>
 public sealed class ImportClash
 {
-    internal ImportClash(string incomingName, string existingName, string suggestedName, int incomingIndex)
+    internal ImportClash(string incomingName, string existingName, string suggestedName, int incomingIndex, string? group)
     {
+        Group = group;
         IncomingName = incomingName;
         ExistingName = existingName;
         SuggestedName = suggestedName;
@@ -45,8 +46,14 @@ public sealed class ImportClash
     /// <summary>The name used when <see cref="Choice"/> is Rename; starts as <see cref="SuggestedName"/>. A macro's parameters carry over.</summary>
     public string RenameTo { get; set; }
 
-    /// <summary>Position of the entry in the item's incoming list (the entity index for favorites).</summary>
+    /// <summary>
+    /// Position of the entry in the item's incoming list (the entity index for favorites, the set index in its file for the
+    /// Scope).
+    /// </summary>
     internal int IncomingIndex { get; }
+
+    /// <summary>The file a Scope pref set clashes in (its names are per facility file); null for every other item.</summary>
+    internal string? Group { get; }
 }
 
 /// <summary>A clash whose rename cannot be used, with the reason in words.</summary>
@@ -99,6 +106,8 @@ public sealed class SettingsImportPlan
     internal JsonObject? Preferences { get; set; }
 
     internal FavoritesBundleImport? Favorites { get; set; }
+
+    internal ScopeBundleImport? Scope { get; set; }
 }
 
 /// <summary>What one item's import changed.</summary>
@@ -129,6 +138,12 @@ public sealed class SettingsImportResult
     public IReadOnlyDictionary<string, string?> FavoriteSetIdMap { get; init; } = new Dictionary<string, string?>();
 
     public PreferencesImportResult? Preferences { get; init; }
+
+    /// <summary>For a Scope import, the relative paths of the Scope files it wrote, in order; empty for other items.</summary>
+    public IReadOnlyList<string> ScopeFilesWritten { get; init; } = [];
+
+    /// <summary>Why the item stopped partway, its earlier writes kept; null when it finished.</summary>
+    public string? Error { get; init; }
 }
 
 /// <summary>
@@ -160,6 +175,9 @@ public static class SettingsImportPlanner
             case SettingsItemType.Favorites:
                 PlanFavorites(plan, target);
                 break;
+            case SettingsItemType.Scope:
+                PlanScope(plan, target);
+                break;
             default:
                 PlanReplaceOnly(plan);
                 break;
@@ -173,7 +191,7 @@ public static class SettingsImportPlanner
     {
         List<(ImportClash Clash, string Key)> renames =
         [
-            .. plan.Clashes.Where(c => c.Choice == ClashChoice.Rename).Select(c => (c, NameKey(plan.ItemType, c.RenameTo.Trim()))),
+            .. plan.Clashes.Where(c => c.Choice == ClashChoice.Rename).Select(c => (c, NameKey(plan, c, c.RenameTo.Trim()))),
         ];
 
         var errors = new List<RenameError>();
@@ -203,6 +221,7 @@ public static class SettingsImportPlanner
             SettingsItemType.Favorites => ApplyFavorites(plan, target),
             SettingsItemType.Verbs => ApplyVerbs(plan, target),
             SettingsItemType.GridLayout => ApplyGridLayout(plan, target),
+            SettingsItemType.Scope => (plan.Scope ?? throw new InvalidOperationException("The Scope plan was not read")).Apply(plan),
             _ => ApplyPreferences(plan, target),
         };
     }
@@ -365,6 +384,19 @@ public static class SettingsImportPlanner
         );
     }
 
+    private static void PlanScope(SettingsImportPlan plan, ISettingsImportTarget target)
+    {
+        IScopeSettingsFiles files =
+            target.ScopeFiles ?? throw new InvalidOperationException("this window cannot import the Scope's pref sets and saved state");
+        var scope = ScopeBundleImport.Read(plan.Entry, files);
+        plan.Scope = scope;
+        plan.IncomingNames = [.. scope.Files.Select(f => f.Path)];
+        if (plan.Mode == SettingsImportMode.Merge)
+        {
+            scope.PlanClashes(plan);
+        }
+    }
+
     private static void PlanReplaceOnly(SettingsImportPlan plan)
     {
         switch (plan.ItemType)
@@ -415,7 +447,7 @@ public static class SettingsImportPlanner
 
             string suggestion = suggest(key, avoid);
             avoid.Add(suggestion);
-            clashes.Add(new ImportClash(name, existingName, suggestion, index));
+            clashes.Add(new ImportClash(name, existingName, suggestion, index, group: null));
         }
 
         plan.Clashes = clashes;
@@ -460,10 +492,21 @@ public static class SettingsImportPlanner
             return "Invalid macro name";
         }
 
+        if ((plan.Scope is { } scope) && !scope.Store.TryNormalizeSetName(name, out _))
+        {
+            return "Invalid pref set name";
+        }
+
         return plan.TakenNames.Contains(key) ? "Name already exists" : null;
     }
 
-    private static string NameKey(SettingsItemType itemType, string name) => (itemType == SettingsItemType.Macros) ? MacroKey(name) : name;
+    private static string NameKey(SettingsImportPlan plan, ImportClash clash, string name) =>
+        plan.ItemType switch
+        {
+            SettingsItemType.Macros => MacroKey(name),
+            SettingsItemType.Scope when plan.Scope is { } scope => scope.RenameKey(clash, name),
+            _ => name,
+        };
 
     private static string MacroKey(string name) => string.IsNullOrWhiteSpace(name) ? "" : MacroDefinition.ExtractBaseName(name);
 
@@ -566,7 +609,7 @@ public static class SettingsImportPlanner
     /// Merges incoming named entries into the current list: a non-clashing entry is appended (a second entry with the same
     /// name in the file is skipped), and a clashing one is overwritten in place, skipped, or appended under its new name.
     /// </summary>
-    private sealed class NamedMerge<T>(List<T> items, Func<T, string> key)
+    internal sealed class NamedMerge<T>(List<T> items, Func<T, string> key)
     {
         private int _added;
         private int _overwritten;

@@ -3368,6 +3368,7 @@ public partial class MainWindow : Window
         dialog.SelectSection(section ?? SettingsSectionId.General);
 
         SettingsViewModel settingsVm = dialog.ViewModel;
+        settingsVm.ScopeFiles = vm.ScopeSettingsFiles;
         settingsVm.VisualSettingsChanged += OnPreview;
         settingsVm.Applied += OnApplied;
         dialog.BenchmarkRequested += ShowSpeechBenchmark;
@@ -3403,6 +3404,15 @@ public partial class MainWindow : Window
             if (settingsVm.LastApplyCommittedGridLayout)
             {
                 ApplyGridLayoutToLiveGrids(vm);
+            }
+            ScopeImportApplied scopeImport = settingsVm.TakeAppliedScopeImport();
+            if (scopeImport.Written.Count > 0)
+            {
+                vm.ReapplyScopesAfterImport(scopeImport.Written);
+            }
+            if (scopeImport.Failures.Count > 0)
+            {
+                vm.StatusText = "Scope import: " + string.Join("; ", scopeImport.Failures);
             }
             if (settingsVm.LastApplyChangedSttEngineOrMode)
             {

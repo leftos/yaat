@@ -32,6 +32,43 @@ public partial class SettingsViewModel
     /// <summary>The favorites writes imports staged, in the order staged; Apply runs them and drops them.</summary>
     private readonly List<Action<UserPreferences>> _stagedFavoritesWrites = [];
 
+    /// <summary>The Scope files an Apply wrote since the host last asked (<see cref="TakeAppliedScopeImport"/>).</summary>
+    private readonly List<string> _appliedScopeFiles = [];
+
+    /// <summary>The Scope writes an Apply could not make since the host last asked, each naming its file and reason.</summary>
+    private readonly List<string> _failedScopeFiles = [];
+
+    /// <summary>
+    /// The Scope's pref sets and saved states the Import / Export hub opened from this window imports into, staged like the
+    /// favorites until Apply; null leaves the Scope out of its imports and exports.
+    /// </summary>
+    public IScopeSettingsFiles? ScopeFiles { get; set; }
+
+    /// <summary>
+    /// The Scope files Apply wrote since the last call, which the host re-applies to the open Scopes, and the writes it
+    /// could not make, which the host reports; reading it clears both.
+    /// </summary>
+    public ScopeImportApplied TakeAppliedScopeImport()
+    {
+        var applied = new ScopeImportApplied([.. _appliedScopeFiles], [.. _failedScopeFiles]);
+        _appliedScopeFiles.Clear();
+        _failedScopeFiles.Clear();
+        return applied;
+    }
+
+    /// <summary>Records a staged Scope file Apply wrote, or the reason it could not (<see cref="StagedScopeFiles"/>).</summary>
+    internal void NoteScopeImportApplied(string relativePath, string? failure)
+    {
+        if (failure is null)
+        {
+            _appliedScopeFiles.Add(relativePath);
+        }
+        else
+        {
+            _failedScopeFiles.Add(failure);
+        }
+    }
+
     /// <summary>The macros the grid shows, without the rows lacking a name or an expansion.</summary>
     public IReadOnlyList<SavedMacro> StagedMacros => ExportMacros();
 

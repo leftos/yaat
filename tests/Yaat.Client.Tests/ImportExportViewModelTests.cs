@@ -1,8 +1,10 @@
 using System.IO.Compression;
 using System.Text;
 using Xunit;
+using Yaat.Client.Logging;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
+using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.Tests;
@@ -528,7 +530,11 @@ public class ImportExportViewModelTests : IDisposable
         Assert.Equal(BackupName + SettingsBundleFile.Extension, Path.GetFileName(backup));
         SettingsBundle saved = ReadBundle(backup);
         Assert.False(saved.IsSingleItemFile);
-        Assert.Equal(Enum.GetValues<SettingsItemType>().Order(), saved.Entries.Select(e => e.ItemType).Order());
+        // The test's export source holds no Scope file, and the Scope item is saved only while one exists.
+        Assert.Equal(
+            Enum.GetValues<SettingsItemType>().Where(t => t != SettingsItemType.Scope).Order(),
+            saved.Entries.Select(e => e.ItemType).Order()
+        );
         Assert.Empty(saved.Skipped);
         Assert.Equal(["IMP"], target.MacroList.Select(m => m.Name));
         Assert.Equal(["OLDLAYOUT", "NEWLAYOUT"], target.LayoutList.Select(l => l.Name));
@@ -818,6 +824,54 @@ public class ImportExportViewModelTests : IDisposable
         return set;
     }
 
+    [Fact]
+    public void Export_ListsTheScopeItem_OnlyWhileTheScopeHasAFile()
+    {
+        ScopePrefSetStore scope = new(Path.Combine(_root, "scope"), AppLog.CreateLogger<ScopePrefSetStore>());
+        FavoriteStore favorites = new(Path.Combine(_root, "favorites-export"));
+
+        ImportExportViewModel empty = NewHub(
+            NewTarget(),
+            new UserPreferencesExportSource(_preferences, favorites, scope),
+            [],
+            ImportExportTab.Export,
+            CreateFile
+        );
+        scope.WriteFile("prefsets/ZOA.json", Encoding.UTF8.GetBytes("""{"version":1,"sets":[]}"""));
+        ImportExportViewModel withFile = NewHub(
+            NewTarget(),
+            new UserPreferencesExportSource(_preferences, favorites, scope),
+            [],
+            ImportExportTab.Export,
+            CreateFile
+        );
+
+        Assert.DoesNotContain(empty.ExportItems, r => r.ItemType == SettingsItemType.Scope);
+        ExportItemRow row = Assert.Single(withFile.ExportItems, r => r.ItemType == SettingsItemType.Scope);
+        Assert.Equal("Scope pref sets and state", row.Title);
+    }
+
+    [Fact]
+    public void Backup_BeforeImport_HoldsTheScopeItem()
+    {
+        ScopePrefSetStore scope = new(Path.Combine(_root, "scope"), AppLog.CreateLogger<ScopePrefSetStore>());
+        byte[] sets = Encoding.UTF8.GetBytes("""{"version":1,"sets":[]}""");
+        scope.WriteFile("prefsets/ZOA.json", sets);
+        var source = new UserPreferencesExportSource(_preferences, new FavoriteStore(Path.Combine(_root, "favorites-export")), scope);
+        ImportExportViewModel vm = NewHub(NewTarget(), source, [], ImportExportTab.Import, CreateFile);
+        vm.BackUpFirst = true;
+        vm.OpenImportFile(WriteBundle("macros.yaat-settings.zip", [SettingsBundleItems.Macros([Macro("DEP", "CTO")])]));
+
+        vm.Import();
+
+        Assert.Null(vm.ImportError);
+        SettingsBundle backup = ReadBundle(Assert.Single(Directory.GetFiles(BackupsFolder)));
+        SettingsBundleEntry scopeEntry = Assert.IsType<SettingsBundleEntry>(backup.Find(SettingsItemType.Scope));
+        using var zip = new ZipArchive(new MemoryStream(scopeEntry.Content), ZipArchiveMode.Read);
+        ZipArchiveEntry file = Assert.Single(zip.Entries);
+        Assert.Equal("prefsets/ZOA.json", file.FullName);
+    }
+
     private InMemorySettingsImportTarget ImportFavorites(string path, SettingsImportMode mode)
     {
         InMemorySettingsImportTarget other = NewTarget();
@@ -913,6 +967,8 @@ public class ImportExportViewModelTests : IDisposable
 
         public SettingsBundleEntry ExportFavoriteSet(string setId) =>
             SettingsBundleItems.FavoriteSet(favorites ?? throw new NotSupportedException("The test export source has no favorites."), setId);
+
+        public IScopeSettingsFiles? ScopeFiles => null;
     }
 
     // A clock stopped at one instant, in a UTC local time zone, so the backup's name is the same on every machine.
@@ -1003,5 +1059,7 @@ public class ImportExportViewModelTests : IDisposable
             inner.LoadImportedFavoriteSets(setIds, setOrder, replace);
 
         public void ShowImportedGlobalFavoriteSet(bool shown) => inner.ShowImportedGlobalFavoriteSet(shown);
+
+        public IScopeSettingsFiles? ScopeFiles => inner.ScopeFiles;
     }
 }

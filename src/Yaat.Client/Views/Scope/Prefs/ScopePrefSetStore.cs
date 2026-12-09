@@ -25,7 +25,7 @@ namespace Yaat.Client.Views.Scope.Prefs;
 /// The folder holding the <c>prefsets</c>, <c>current-position</c> and <c>current-scenario</c> directories, created on write.
 /// </param>
 /// <param name="log">The logger unreadable and unwritable files are reported to.</param>
-public sealed class ScopePrefSetStore(string rootDir, ILogger log)
+public sealed partial class ScopePrefSetStore(string rootDir, ILogger log) : IScopeSettingsFiles
 {
     /// <summary>The file format version this build writes.</summary>
     public const int CurrentVersion = 1;
@@ -447,6 +447,9 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
 
     private string SetsPath(string facility) => Path.Combine(rootDir, "prefsets", $"{facility}.json");
 
+    // The root folder, for the other parts of the class.
+    private string RootDir => rootDir;
+
     // The primary Scope's slot keeps the file name it always had; extra window #n's is "{key}#n.json".
     private string CurrentPath(string dir, string key, int slot)
     {
@@ -673,11 +676,14 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     }
 
     /// <summary>The file's bytes are replaced by <paramref name="envelope"/>; a failed write is logged as an error and rethrown.</summary>
-    private void WriteLogged<T>(string path, T envelope)
+    private void WriteLogged<T>(string path, T envelope) => WriteTextLogged(path, JsonSerializer.Serialize(envelope, ScopePrefSet.JsonOptions));
+
+    /// <summary>The file's bytes are replaced by <paramref name="text"/>; a failed write is logged as an error and rethrown.</summary>
+    private void WriteTextLogged(string path, string text)
     {
         try
         {
-            WriteCore(path, envelope);
+            WriteCore(path, text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -686,10 +692,10 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         }
     }
 
-    private static void WriteCore<T>(string path, T envelope)
+    private static void WriteCore(string path, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(envelope, ScopePrefSet.JsonOptions));
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new InvalidOperationException($"'{path}' names no folder"));
+        AtomicFile.WriteAllText(path, text);
     }
 
     /// <summary>

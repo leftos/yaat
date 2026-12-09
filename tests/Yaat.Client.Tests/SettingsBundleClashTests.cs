@@ -1,5 +1,7 @@
 using Xunit;
+using Yaat.Client.Logging;
 using Yaat.Client.Services;
+using Yaat.Client.Views.Scope.Prefs;
 
 namespace Yaat.Client.Tests;
 
@@ -191,7 +193,7 @@ public class SettingsBundleClashTests : IDisposable
     {
         var preferences = new UserPreferences();
         preferences.SaveLayout(new SavedLayout { Name = "BundleTest-Old" });
-        var target = new UserPreferencesImportTarget(preferences, NewStore("favorites"));
+        var target = new UserPreferencesImportTarget(preferences, NewStore("favorites"), scopeFiles: null);
         SettingsBundleEntry entry = SettingsBundleItems.Layouts([new SavedLayout { Name = "BundleTest-New", IsMetarPoppedOut = true }]);
 
         SettingsImportPlanner.Apply(SettingsImportPlanner.Plan(entry, SettingsImportMode.Replace, target), target);
@@ -207,7 +209,7 @@ public class SettingsBundleClashTests : IDisposable
     {
         var preferences = new UserPreferences();
         preferences.SaveLayout(new SavedLayout { Name = "BundleTest-Kept" });
-        var target = new UserPreferencesImportTarget(preferences, NewStore("favorites"));
+        var target = new UserPreferencesImportTarget(preferences, NewStore("favorites"), scopeFiles: null);
         SettingsBundleEntry entry = SettingsBundleItems.Layouts([new SavedLayout { Name = "BundleTest-Added" }]);
 
         SettingsImportPlanner.Apply(SettingsImportPlanner.Plan(entry, SettingsImportMode.Merge, target), target);
@@ -245,4 +247,58 @@ public class SettingsBundleClashTests : IDisposable
         store.AddToSet(set.Id, favorite.Id);
         return store;
     }
+
+    [Fact]
+    public void ScopePrefSetClash_SkipOverwriteAndRename_LandAsForMacros()
+    {
+        ScopePrefSetStore target = ScopeStore("scope-target");
+        target.SaveSet("ZOA", ScopeSet("SR-DAY", 30));
+        target.SaveSet("ZOA", ScopeSet("SR-NIGHT", 60));
+        target.SaveSet("ZOA", ScopeSet("WX", 10));
+        target.SaveSet("NCT", ScopeSet("SR-DAY", 5));
+        ScopePrefSetStore source = ScopeStore("scope-source");
+        source.SaveSet("ZOA", ScopeSet("sr-day", 31));
+        source.SaveSet("ZOA", ScopeSet("SR-NIGHT", 61));
+        source.SaveSet("ZOA", ScopeSet("WX", 11));
+        source.SaveSet("ZOA", ScopeSet("NEW", 70));
+        var importTarget = new UserPreferencesImportTarget(new UserPreferences(), NewStore("favorites"), target);
+
+        SettingsImportPlan plan = SettingsImportPlanner.Plan(ScopeBundleFiles.Pack(source), SettingsImportMode.Merge, importTarget);
+
+        Assert.Equal(["SR-DAY (ZOA)", "SR-NIGHT (ZOA)", "WX (ZOA)"], plan.Clashes.Select(c => c.IncomingName));
+        Assert.Equal(["SR-DAY", "SR-NIGHT", "WX"], plan.Clashes.Select(c => c.ExistingName));
+        Assert.Equal(["SR-DAY_2", "SR-NIGHT_2", "WX_2"], plan.Clashes.Select(c => c.SuggestedName));
+        plan.Clashes[0].Choice = ClashChoice.Overwrite;
+        plan.Clashes[1].Choice = ClashChoice.Skip;
+        plan.Clashes[2].Choice = ClashChoice.Rename;
+        plan.Clashes[2].RenameTo = "BAD NAME";
+        Assert.Equal("Invalid pref set name", Assert.Single(SettingsImportPlanner.ValidateRenames(plan)).Message);
+        plan.Clashes[2].RenameTo = "sr-night";
+        Assert.Equal("Name already exists", Assert.Single(SettingsImportPlanner.ValidateRenames(plan)).Message);
+        plan.Clashes[2].RenameTo = "wx-new";
+        Assert.Empty(SettingsImportPlanner.ValidateRenames(plan));
+
+        SettingsImportResult result = SettingsImportPlanner.Apply(plan, importTarget);
+
+        IReadOnlyList<ScopePrefSet> zoa = target.LoadSets("ZOA");
+        Assert.Equal(["SR-DAY", "SR-NIGHT", "WX", "WX-NEW", "NEW"], zoa.Select(s => s.Name));
+        Assert.Equal([31.0, 60, 10, 11, 70], zoa.Select(s => s.RangeNm));
+        Assert.Equal(5, Assert.Single(target.LoadSets("NCT")).RangeNm);
+        Assert.Equal((1, 1, 1, 1), (result.Added, result.Overwritten, result.Renamed, result.Skipped));
+    }
+
+    private ScopePrefSetStore ScopeStore(string name) => new(Path.Combine(_root, name), AppLog.CreateLogger<ScopePrefSetStore>());
+
+    private static ScopePrefSet ScopeSet(string name, double rangeNm) =>
+        new()
+        {
+            Name = name,
+            RangeNm = rangeNm,
+            CenterLat = 37.5,
+            CenterLon = -122.5,
+            Db = new ScopePrefDb(true, false, true, true, true, true, 14),
+            Kind = "stars",
+            Lens = new ScopePrefLens(false, false, false, false),
+            MapTools = new ScopePrefMapTools(false, false, null, null, null),
+        };
 }

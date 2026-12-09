@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Logging;
+using Yaat.Client.Services;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Profiles;
@@ -234,6 +236,35 @@ public sealed partial class ScopeViewModel
         }
 
         ResetToDefaults();
+    }
+
+    /// <summary>
+    /// Brings the scope up to Scope files an import just wrote: the pref-set list redraws, and the saved state its Radar
+    /// settings key holds now is restored, so the next <see cref="SaveState"/> writes the imported state rather than the
+    /// view shown before the import. A scope whose own file the import did not write keeps its view, and drops an active
+    /// set the import removed, as a deleted set does.
+    /// </summary>
+    /// <param name="writtenPaths">The relative paths of the Scope files the import wrote.</param>
+    internal void ReloadAfterImport(IReadOnlyCollection<string> writtenPaths)
+    {
+        if ((_stateKey is { } key) && writtenPaths.Contains(OwnStateFile(key), StringComparer.OrdinalIgnoreCase))
+        {
+            SetSettingsKey(key);
+        }
+        else if ((ActivePrefSet is { } name) && !FacilityHasSet(Viewer.EramFacilityId, name))
+        {
+            ActivePrefSet = null;
+        }
+
+        NotifyPrefSetsChanged();
+    }
+
+    // The relative path this scope's state is saved at: its key's folder and file, "#n" for extra window n.
+    private string OwnStateFile(RadarSettingsKey key)
+    {
+        string folder = key.IsPosition ? ScopeBundleFiles.PositionFolder : ScopeBundleFiles.ScenarioFolder;
+        string slot = (Ordinal == ScopePrefSetStore.PrimarySlot) ? "" : "#" + Ordinal.ToString(CultureInfo.InvariantCulture);
+        return $"{folder}/{key.Value}{slot}.json";
     }
 
     /// <summary>

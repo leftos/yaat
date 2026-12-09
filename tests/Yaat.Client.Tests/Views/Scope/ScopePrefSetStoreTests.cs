@@ -1198,6 +1198,48 @@ public class ScopePrefSetStoreTests : IDisposable
         }
         """;
 
+    [Fact]
+    public void ListFiles_ListsTheThreeFolders_WithoutBackupsOrStrayFiles()
+    {
+        ScopePrefSetStore store = NewStore();
+        store.SaveSet("ZOA", Set("SR-DAY"));
+        store.SavePositionCurrent("OAK_TWR", 2, Set(null));
+        store.SaveScenarioCurrent("SA", ScopePrefSetStore.PrimarySlot, Set(null));
+        WriteFile(SetsPath("ZOA") + ".bak", "{}");
+        WriteFile(Path.Combine(_root, "current", "ZOA.json"), "{}");
+        WriteFile(Path.Combine(_root, "prefsets", "notes.txt"), "x");
+
+        Assert.Equal(["current-position/OAK_TWR#2.json", "current-scenario/SA.json", "prefsets/ZOA.json"], store.ListFiles());
+    }
+
+    [Fact]
+    public void WriteFile_BacksUpALossyFileOnce_AndRefusesAnythingButAJsonObjectUnderTheFolders()
+    {
+        ScopePrefSetStore store = NewStore();
+        WriteFile(SetsPath("ZOA"), """{"sets":[]}""");
+        byte[] incoming = System.Text.Encoding.UTF8.GetBytes("""{"version":1,"sets":[]}""");
+
+        store.WriteFile("prefsets/ZOA.json", incoming);
+
+        Assert.Equal("""{"sets":[]}""", File.ReadAllText(SetsPath("ZOA") + ".bak"));
+        Assert.Equal(incoming, File.ReadAllBytes(SetsPath("ZOA")));
+        Assert.Throws<ArgumentException>(() => store.WriteFile("../ZOA.json", incoming));
+        Assert.Throws<ArgumentException>(() => store.WriteFile("prefsets/ZOA.json.bak", incoming));
+        Assert.Throws<InvalidDataException>(() => store.WriteFile("prefsets/NCT.json", System.Text.Encoding.UTF8.GetBytes("[]")));
+        Assert.False(File.Exists(SetsPath("NCT")));
+    }
+
+    [Theory]
+    [InlineData("current-position/OAK_TWR#2.json", true)]
+    [InlineData("current-scenario/SA#10.json", true)]
+    [InlineData("current-position/OAK_TWR#02.json", false)]
+    [InlineData("current-position/OAK_TWR#1.json", false)]
+    [InlineData("current-position/OAK_TWR#.json", false)]
+    [InlineData("current-position/oak_twr.json", false)]
+    [InlineData("current-position/oak_twr#2.json", false)]
+    [InlineData("current-scenario/01jabc.json", true)]
+    public void AcceptsPath_TakesOnlyTheSlotFormASaveWrites(string path, bool accepted) => Assert.Equal(accepted, NewStore().AcceptsPath(path));
+
     private ScopePrefSetStore NewStore() => new(_root, _log);
 
     private string SetsPath(string facility) => Path.Combine(_root, "prefsets", $"{facility}.json");
