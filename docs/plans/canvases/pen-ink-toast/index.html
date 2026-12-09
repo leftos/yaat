@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAAT-3660 where the vStrips "strip is full" ink toast shows</title>
+<style>
+  :root { --bg:#1C1D20; --surface:#252629; --raised:#2D2F33; --border:#3A3C41; --divider:#34363B; --text:#ECEDEF; --subtle:#9DA3AD; --accent:#8EB8FF; --warn:#FFC062;
+    --mono:"JetBrains Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace; --cycle:6s; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#151618; color:var(--text); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { width:1740px; margin:0 auto; padding:28px 24px 40px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  .intro { color:var(--subtle); margin:0 0 6px; max-width:1400px; }
+  .notes { color:var(--subtle); margin:0 0 22px; padding-left:18px; }
+  .lane { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px 18px 18px; margin:0 0 22px; }
+  .lane h2 { font-size:16px; margin:0 0 2px; }
+  .lane h2 .tag { display:inline-block; min-width:22px; color:var(--accent); }
+  .caption { color:var(--subtle); margin:0 0 12px; }
+
+  /* The vStrips view: a 56 px header row over the racks area. */
+  .view { width:1643px; background:var(--bg); border:1px solid var(--border); }
+  .header { height:56px; display:flex; align-items:stretch; background:var(--surface); border-bottom:1px solid var(--divider); }
+  .btn { font-family:var(--mono); font-size:15px; color:var(--text); background:#3A3C41; border:1px solid #3A3C41; border-radius:3px; display:flex; align-items:center; justify-content:center; }
+  .fac { margin:10px 4px; padding:0 12px; }
+  .bays { flex:1; display:flex; }
+  .bay { margin:4px 3px; padding:0 20px; min-width:110px; }
+  .bay.ext { background:transparent; border-color:#808080; }
+  .bay.sel { border:2px solid var(--text); }
+  .zoom { display:flex; align-items:center; gap:2px; margin:0 4px 0 8px; }
+  .zoom .btn { font-size:13px; min-width:32px; height:30px; }
+  .zoom span { min-width:42px; text-align:center; font-family:var(--mono); font-size:12px; color:var(--subtle); }
+  .trash { width:48px; margin:5px 4px; background:#3A1A1A; border:1px solid #8A3A3A; border-radius:2px; display:flex; align-items:center; justify-content:center; }
+  .printer { width:48px; margin:5px 6px 5px 4px; }
+
+  .racksArea { position:relative; height:470px; overflow:hidden; display:flex; }
+  .rack { width:547px; padding:4px; border-right:1px solid var(--border); display:flex; flex-direction:column; justify-content:flex-end; }
+  .rack:last-child { border-right:none; width:547px; }
+  .strip { width:535px; height:74px; display:block; flex:none; }
+  .strip + .strip { margin-top:1px; }
+
+  /* Toast timing: one 6 s loop shared by every lane. The refused stroke is tried at 0.5 s,
+     the toast fades in over 150 ms at 1.0 s, holds 3 s, and fades out over 150 ms (gone at 4.3 s). */
+  @keyframes toast { 0%, 16.667% { opacity:0; } 19.167%, 69.167% { opacity:1; } 71.667%, 100% { opacity:0; } }
+  @keyframes tryStroke { 0%, 8.333% { stroke-dashoffset:100; opacity:.9; } 15% { stroke-dashoffset:0; opacity:.9; } 16.667% { stroke-dashoffset:0; opacity:0; } 100% { stroke-dashoffset:0; opacity:0; } }
+  @keyframes penTip { 0%, 8.333% { offset-distance:0%; opacity:1; } 15% { offset-distance:100%; opacity:1; } 16.667%, 100% { offset-distance:100%; opacity:0; } }
+  @keyframes playhead { from { left:0%; } to { left:100%; } }
+  .toast { opacity:0; animation:toast var(--cycle) linear infinite; pointer-events:none; position:absolute; z-index:5;
+    font-family:var(--mono); font-size:12px; font-weight:700; color:var(--text); white-space:nowrap; }
+
+  /* A: DisconnectedBanner's shape (full width, top of the racks area, 1 px bottom rule, bold 12 px mono, 8,4 padding), in warning amber. */
+  .toast.banner { top:0; left:0; right:0; background:#7A5410; border-bottom:1px solid #C9962E; color:#FFFFFF; text-align:center; padding:4px 8px; }
+  /* B: pill at the bottom centre of the racks area. */
+  .toast.pill { bottom:18px; left:50%; transform:translateX(-50%); background:var(--raised); border:1px solid #4A4D53; border-radius:14px; padding:5px 14px 5px 12px; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  /* C: callout anchored above the strip that refused the stroke; its tail points at the stroke. */
+  .toast.callout { background:var(--raised); border:1px solid #4A4D53; border-radius:4px; padding:5px 10px 5px 9px; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  .toast.callout::after { content:""; position:absolute; left:var(--tail, 50%); bottom:-6px; width:10px; height:10px; margin-left:-5px; background:var(--raised);
+    border-right:1px solid #4A4D53; border-bottom:1px solid #4A4D53; transform:rotate(45deg); }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--warn); margin-right:7px; vertical-align:1px; }
+
+  .tried { fill:none; stroke:#4A4D55; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:100; animation:tryStroke var(--cycle) linear infinite; }
+  .pen { position:absolute; z-index:4; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; border:2px solid #FFFFFF; background:rgba(0,0,0,.35); box-shadow:0 0 0 1px #000;
+    offset-rotate:0deg; offset-anchor:center; animation:penTip var(--cycle) linear infinite; pointer-events:none; }
+
+  .timeline { width:1643px; margin-top:8px; position:relative; height:26px; font-size:11px; color:var(--subtle); }
+  .track { position:absolute; left:0; right:0; top:4px; height:6px; background:#34363B; border-radius:3px; }
+  .seg { position:absolute; top:4px; height:6px; border-radius:3px; }
+  .seg.stroke { left:8.333%; width:6.667%; background:#6B6F78; }
+  .seg.fadein, .seg.fadeout { background:#B08A3E; }
+  .seg.fadein { left:16.667%; width:2.5%; }
+  .seg.hold { left:19.167%; width:50%; background:var(--warn); }
+  .seg.fadeout { left:69.167%; width:2.5%; }
+  .ph { position:absolute; top:0; width:2px; height:14px; margin-left:-1px; background:#FFFFFF; animation:playhead var(--cycle) linear infinite; }
+  .tl { position:absolute; top:12px; white-space:nowrap; }
+  .tl.end { transform:translateX(-100%); }
+  footer { color:var(--subtle); font-size:12px; margin-top:8px; }
+  code { font-family:var(--mono); font-size:12px; color:var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>YAAT-3660: where the vStrips "strip is full" ink toast shows</h1>
+  <p class="intro">A pen stroke on a strip that already holds 64 strokes is ignored, and a short notice says so. Every lane is the same vStrips view at real size (1x zoom): the same bay, the same racks, the same full strip (UAL1176, centre rack) and the same refused stroke. Only where the notice shows changes.</p>
+  <ul class="notes">
+    <li>The loop is 6 s and every lane runs on the same clock: at 0.5 s the pen tries a stroke on UAL1176 (grey, then gone, since it is ignored); at 1.0 s the notice fades in over 150 ms, holds 3 s, then fades out over 150 ms. The bar under each lane marks the timing, with the white playhead.</li>
+    <li>UAL1176 carries 64 pen strokes in the four vNAS colours, the limit; every other strip is clean.</li>
+  </ul>
+  <div id="lanes"></div>
+  <footer>Mock only: the header and racks are likenesses of <code>VStripsView</code> (56 px header, 547 px racks, strips docked bottom-up) and the strips of <code>FlightStripControl</code> (535 x 74, cream #EEEBE0, rows 28/23/23, columns 118/46/90/*/32/32/33). The ink is hand-made, not recorded pen input. Add <code>?t=2000</code> to the URL to freeze every lane at 2.0 s.</footer>
+</main>
+<script>
+"use strict";
+const INK = { black: "#000000", red: "#D90000", green: "#008C00", blue: "#004DE6" };
+const PAPER = "#EEEBE0", LINE = "#BFBBAE", PRINT = "#111111", FIELDNO = "#A02020";
+const MONO = "'JetBrains Mono', Consolas, Menlo, monospace";
+const SVGNS = "http://www.w3.org/2000/svg";
+const W = 535, H = 74;
+const COLS = [0, 118, 164, 254, 438, 470, 502, 535];
+const ROWS = [0, 28, 51, 74];
+const STROKE_LIMIT = 64;
+
+function seeded(seed) {
+  return function () {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = seeded(3660);
+
+function resample(points, step, jitter) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, j = ((i === points.length - 1) && (k === n)) ? 0 : jitter;
+      out.push([ax + (bx - ax) * t + (rand() - 0.5) * j, ay + (by - ay) * t + (rand() - 0.5) * j]);
+    }
+  }
+  return out;
+}
+
+function ellipse(cx, cy, rx, ry, startDeg, sweepDeg, tiltDeg, grow) {
+  const pts = [], n = Math.ceil(Math.abs(sweepDeg) / 10), tilt = tiltDeg * Math.PI / 180;
+  for (let i = 0; i <= n; i++) {
+    const fr = i / n, a = (startDeg + sweepDeg * fr) * Math.PI / 180, g = 1 + grow * fr;
+    const x = Math.cos(a) * rx * g, y = Math.sin(a) * ry * g;
+    pts.push([cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)]);
+  }
+  return pts;
+}
+
+// Single-stroke handwriting glyphs in a unit cell: x 0..0.8, y 0 (top) .. 1 (baseline).
+const GLYPHS = {
+  F: [[[0.62, 0.02], [0.12, 0.05], [0.1, 0.5], [0.08, 1.0]], [[0.1, 0.5], [0.5, 0.47]]],
+  L: [[[0.12, 0.0], [0.1, 0.5], [0.09, 1.0], [0.4, 0.98], [0.7, 0.95]]],
+  H: [[[0.1, 0.0], [0.09, 1.0]], [[0.62, 0.0], [0.6, 1.0]], [[0.1, 0.5], [0.6, 0.48]]],
+  X: [[[0.05, 0.0], [0.7, 1.0]], [[0.68, 0.0], [0.04, 1.0]]],
+  R: [[[0.1, 1.0], [0.1, 0.5], [0.12, 0.03], [0.35, 0.0], [0.55, 0.05], [0.65, 0.2], [0.59, 0.37], [0.41, 0.48], [0.13, 0.5], [0.36, 0.7], [0.7, 1.0]]],
+  V: [[[0.0, 0.0], [0.17, 0.5], [0.33, 1.0], [0.5, 0.5], [0.72, -0.02]]],
+  0: [ellipse(0.38, 0.5, 0.29, 0.5, -95, 385, 6, 0.06)],
+  1: [[[0.18, 0.2], [0.4, 0.0], [0.38, 0.5], [0.37, 1.0]]],
+  2: [[[0.07, 0.27], [0.15, 0.09], [0.32, 0.0], [0.52, 0.03], [0.64, 0.18], [0.6, 0.38], [0.45, 0.58], [0.25, 0.78], [0.05, 0.98], [0.38, 0.97], [0.74, 0.94]]],
+  3: [[[0.08, 0.1], [0.3, 0.0], [0.55, 0.05], [0.6, 0.25], [0.32, 0.47], [0.6, 0.6], [0.64, 0.85], [0.4, 1.0], [0.06, 0.92]]],
+  4: [[[0.47, 0.0], [0.25, 0.34], [0.04, 0.66], [0.4, 0.66], [0.78, 0.64]], [[0.56, 0.3], [0.55, 0.65], [0.54, 1.02]]],
+  5: [[[0.62, 0.02], [0.14, 0.04]], [[0.14, 0.04], [0.1, 0.45], [0.4, 0.4], [0.62, 0.55], [0.62, 0.85], [0.38, 1.0], [0.06, 0.9]]],
+  7: [[[0.05, 0.03], [0.7, 0.02], [0.42, 0.5], [0.26, 1.0]]],
+};
+
+function word(text, x0, baseline, size, slant, rotDeg) {
+  const strokes = [], rot = rotDeg * Math.PI / 180;
+  let x = x0;
+  for (const ch of text) {
+    for (const stroke of GLYPHS[ch]) {
+      strokes.push(stroke.map(([u, v]) => {
+        const px = x + (u + (1 - v) * slant) * size, py = baseline - size + v * size;
+        const dx = px - x0, dy = py - baseline;
+        return [x0 + dx * Math.cos(rot) - dy * Math.sin(rot), baseline + dx * Math.sin(rot) + dy * Math.cos(rot)];
+      }));
+    }
+    x += size * (ch === "1" ? 0.6 : 0.82);
+  }
+  return strokes;
+}
+
+// Diagonal shading across one box, the way a controller greys a box out.
+function hatch(x0, y0, x1, y1, n) {
+  const out = [], span = (x1 - x0) + (y1 - y0);
+  for (let i = 1; i <= n; i++) {
+    const d = span * i / (n + 1);
+    const a = [x0 + Math.min(d, x1 - x0), y0 + Math.max(0, d - (x1 - x0))];
+    const b = [x0 + Math.max(0, d - (y1 - y0)), y0 + Math.min(d, y1 - y0)];
+    out.push([[a[0] - 1, a[1] + 1], [b[0] + 1, b[1] - 1]]);
+  }
+  return out;
+}
+
+// The full strip's 64 strokes: handwriting first, then shaded boxes until the limit is reached.
+function fullStripInk() {
+  const notes = [
+    { c: INK.black, s: [[[4, 19.5], [24, 19.2], [44, 19.0], [62, 18.5], [68, 17.6]]] },
+    { c: INK.red, s: word("FL240", 170, 47, 15, 0.22, -4) },
+    { c: INK.blue, s: word("H270", 172, 70, 14, 0.2, -2) },
+    { c: INK.blue, s: [ellipse(342, 38, 17, 10, 200, 395, -5, 0.1)] },
+    { c: INK.black, s: [[[260, 63], [300, 62], [330, 62.5]]] },
+    { c: INK.red, s: word("RV", 507, 70, 14, 0.18, -3) },
+    { c: INK.green, s: [[[443, 14], [447, 19], [450, 24], [456, 12], [465, 4]]] },
+    { c: INK.green, s: [[[475, 38], [479, 43], [482, 47], [488, 36], [497, 29]]] },
+    { c: INK.black, s: word("X", 507, 24, 15, 0.05, 0) },
+    { c: INK.green, s: word("135", 122, 70, 12, 0.15, -2) },
+    { c: INK.red, s: [[[121, 62], [160, 55]]] },
+    { c: INK.blue, s: [[[392, 20], [420, 20]], [[413, 15], [421, 20], [413, 25]]] },
+  ];
+  let count = notes.reduce((n, g) => n + g.s.length, 0);
+  const boxes = [[438, 28, 470, 51, INK.black], [470, 51, 502, 74, INK.blue], [438, 51, 470, 74, INK.red], [470, 0, 502, 28, INK.black]];
+  for (const [x0, y0, x1, y1, c] of boxes) {
+    const n = Math.min(9, STROKE_LIMIT - count);
+    if (n <= 0) break;
+    notes.push({ c, s: hatch(x0 + 2, y0 + 2, x1 - 2, y1 - 2, n) });
+    count += n;
+  }
+  if (count !== STROKE_LIMIT) throw new Error("full strip holds " + count + " strokes, expected " + STROKE_LIMIT);
+  return notes.map((n) => ({ c: n.c, s: n.s.map((p) => resample(p, 1.6, 0.35)) }));
+}
+
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const fmt = (p) => p[0].toFixed(2) + " " + p[1].toFixed(2);
+function smoothPath(p) {
+  if (p.length < 3) return "M" + fmt(p[0]) + " L" + fmt(p[p.length - 1]);
+  let d = "M" + fmt(p[0]) + " L" + fmt(mid(p[0], p[1]));
+  for (let i = 1; i < p.length - 1; i++) d += " Q" + fmt(p[i]) + " " + fmt(mid(p[i], p[i + 1]));
+  return d + " L" + fmt(p[p.length - 1]);
+}
+
+function barcode(seed) {
+  const r = seeded(seed);
+  let x = 40, out = "";
+  while (x < 112) {
+    const w = r() < 0.5 ? 1 : 2;
+    out += '<rect x="' + x + '" y="57" width="' + w + '" height="13" fill="' + PRINT + '"/>';
+    x += w + (r() < 0.6 ? 1 : 2);
+  }
+  return out;
+}
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/ /g, "\u00a0"); }
+
+function stripSvg(f, i, ink) {
+  const t = (x, y, s, txt, extra) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" ' + (extra || "") + ">" + esc(txt) + "</text>";
+  let s = '<svg xmlns="' + SVGNS + '" class="strip" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '"' + ">";
+  s += '<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" fill="' + PAPER + '" stroke="' + LINE + '"/>';
+  for (const x of COLS.slice(1, -1)) s += '<line x1="' + (x + 0.5) + '" y1="0" x2="' + (x + 0.5) + '" y2="' + H + '" stroke="' + LINE + '"/>';
+  for (const y of ROWS.slice(1, -1)) s += '<line x1="438" y1="' + (y + 0.5) + '" x2="' + W + '" y2="' + (y + 0.5) + '" stroke="' + LINE + '"/>';
+  s += '<g font-family="' + MONO.replace(/'/g, "&#39;") + '" font-weight="700" fill="' + PRINT + '">';
+  s += t(5, 18, 13, f.cs) + t(5, 43, 13, f.type) + t(5, 67, 13, f.cid);
+  s += t(122, 18, 13, f.code) + t(122, 43, 13, f.time) + t(122, 67, 13, f.alt);
+  s += t(168, 18, 13, f.dep + " " + f.arr);
+  f.route.forEach((line, k) => { s += t(260, [18, 43, 67][k], 12, line); });
+  s += "</g>";
+  s += '<text x="' + (W - 4) + '" y="9" font-size="7" text-anchor="end" font-family="Consolas, monospace" fill="' + FIELDNO + '">' + (i + 1) + "</text>";
+  s += barcode(1000 + i);
+  if (ink) {
+    s += '<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">';
+    for (const n of ink) for (const p of n.s) s += '<path d="' + smoothPath(p) + '" stroke="' + n.c + '"/>';
+    s += "</g>";
+    s += '<path class="tried" pathLength="100" d="' + TRIED_D + '"/>';
+  }
+  return s + "</svg>";
+}
+
+// The refused stroke: a tick the controller tries to add in the one clear box left (last column, middle row).
+const TRIED = [[506, 39], [510, 43], [513, 47], [519, 37], [528, 30]];
+const TRIED_D = "M" + TRIED.map((p) => p.join(" ")).join(" L");
+
+const F = (cs, type, cid, code, time, alt, dep, arr, route) => ({ cs, type, cid, code, time, alt, dep, arr, route });
+const RACKS = [
+  [
+    F("SWA1923", "B38M/L", "318", "4401", "P1505", "350", "KOAK", "KLAS", ["KOAK OAK3 OAK", "J58 OAL Q114", "BLAID KEPEC3 KLAS"]),
+    F("ASA621", "B739/L", "552", "4417", "P1510", "340", "KOAK", "KPDX", ["KOAK CNDEL5 PYE", "J501 FMG J5 LKV", "KPDX"]),
+    F("N512RG", "C172/G", "074", "0360", "P1515", "045", "KOAK", "KMRY", ["KOAK OSI V25", "SNS KMRY", ""]),
+    F("JBU1488", "A320/L", "209", "4426", "P1520", "360", "KOAK", "KBOS", ["KOAK OAK3 OAK", "J80 MVA J80", "..BOS"]),
+    F("FDX1171", "B763/L", "843", "4433", "P1525", "370", "KOAK", "KMEM", ["KOAK CNDEL5 PYE", "Q120 ... MEM", ""]),
+  ],
+  [
+    F("SKW5402", "E75L/L", "671", "4442", "P1530", "330", "KOAK", "KSLC", ["KOAK OAK3 OAK", "J32 BAM", "KSLC"]),
+    F("DAL2297", "A321/L", "406", "4455", "P1535", "350", "KOAK", "KATL", ["KOAK OAK3 OAK", "J80 MVA ...", "KATL"]),
+    F("AAL1904", "A21N/L", "129", "4460", "P1540", "360", "KOAK", "KDFW", ["KOAK SAHEY3", "AVE J65 ...", "KDFW"]),
+    F("UAL1176", "B39M/L", "487", "4621", "P1450", "350", "KOAK", "KSEA", ["KOAK CNDEL5 PYE", "J501 FMG LKV", "HAWKZ7 KSEA"]),
+    F("SWA3310", "B737/L", "233", "4473", "P1545", "320", "KOAK", "KPHX", ["KOAK OAK3 OAK", "J58 OAL ...", "KPHX"]),
+  ],
+  [
+    F("N8314K", "PA28/G", "590", "0361", "P1550", "055", "KOAK", "KSTS", ["KOAK OAK V108", "STS", ""]),
+    F("HAL31", "A332/L", "712", "4484", "P1555", "380", "KOAK", "PHNL", ["KOAK OAK3 OAK", "CINNY R465", "PHNL"]),
+    F("SWA742", "B38M/L", "355", "4491", "P1600", "360", "KOAK", "KDEN", ["KOAK OAK3 OAK", "J80 MVA ...", "KDEN"]),
+    F("VOI920", "A20N/L", "848", "4505", "P1605", "370", "KOAK", "MMGL", ["KOAK SAHEY3", "SNS ...", "MMGL"]),
+  ],
+];
+
+const TRASH = '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M4.7 6.3 L17.3 6.3 M3.1 6.3 L18.9 6.3 L17.8 20.4 L4.2 20.4 Z M7.9 9.4 L7.9 17.3 M11 9.4 L11 17.3 M14.1 9.4 L14.1 17.3 M7.9 6.3 L7.9 3.9 L14.1 3.9 L14.1 6.3" fill="none" stroke="#E0C0C0" stroke-width="1.6"/></svg>';
+const PRINTER = '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M7 6.5 L7 2.5 L15 2.5 L15 6.5 M3.5 6.5 L18.5 6.5 L18.5 14.5 L15 14.5 M3.5 6.5 L3.5 14.5 L7 14.5 M7 11 L15 11 L15 19.5 L7 19.5 Z M15.8 8.8 L16.4 8.8" fill="none" stroke="#ECEDEF" stroke-width="1.6"/></svg>';
+const HEADER = '<div class="header"><div class="btn fac">OAK</div><div class="bays">' +
+  '<div class="btn bay">CD</div><div class="btn bay sel">GC</div><div class="btn bay">LC</div><div class="btn bay ext">NCT</div></div>' +
+  '<div class="zoom"><div class="btn">&minus;</div><span>100%</span><div class="btn">+</div></div>' +
+  '<div class="trash">' + TRASH + '</div><div class="btn printer">' + PRINTER + "</div></div>";
+
+const MSG = "Strip full: 64 pen strokes is the limit";
+const LANES = [
+  { tag: "A", kind: "banner", title: "Top banner across the racks", caption: "A full-width banner pinned to the top of the racks area, shaped like DisconnectedBanner (bold 12 px mono, 1 px bottom rule) but in warning amber so it never reads as a disconnect; 3 s.", text: MSG },
+  { tag: "B", kind: "pill", title: "Pill at the bottom centre", caption: "A small rounded pill floating at the bottom centre of the racks area, over whatever strips sit there; 3 s.", text: MSG },
+  { tag: "C", kind: "callout", title: "Callout above the full strip", caption: "A small callout just above the strip that refused the stroke, its tail pointing at the spot the pen touched; it covers part of the strip above; 3 s.", text: MSG },
+];
+
+const ink = fullStripInk();
+function racksHtml() {
+  let i = 0;
+  return RACKS.map((rack) => '<div class="rack">' + rack.map((f) => stripSvg(f, i++, f.cs === "UAL1176" ? ink : null)).join("") + "</div>").join("");
+}
+function timeline() {
+  const lbl = (pct, txt, cls) => '<span class="tl' + (cls ? " " + cls : "") + '" style="left:' + pct + '%">' + txt + "</span>";
+  return '<div class="timeline"><div class="track"></div><div class="seg stroke"></div><div class="seg fadein"></div><div class="seg hold"></div><div class="seg fadeout"></div><div class="ph"></div>' +
+    lbl(0, "0 s") + lbl(8.333, "0.5 s stroke, ignored") + lbl(16.667, "1.0 s fade in 150 ms, then the toast holds 3 s") + lbl(69.167, "4.15 s fade out 150 ms") + lbl(100, "6 s", "end") + "</div>";
+}
+
+document.getElementById("lanes").innerHTML = LANES.map((lane) =>
+  '<section class="lane" id="lane-' + lane.tag + '"><h2><span class="tag">' + lane.tag + ".</span> " + lane.title + "</h2>" +
+  '<p class="caption">' + lane.caption + "</p>" +
+  '<div class="view">' + HEADER + '<div class="racksArea" data-kind="' + lane.kind + '">' + racksHtml() +
+  '<div class="pen"></div><div class="toast ' + lane.kind + '">' + (lane.kind === "banner" ? "" : '<span class="dot"></span>') + lane.text + "</div></div></div>" +
+  timeline() + "</section>"
+).join("");
+
+// Place each lane's pen path and the callout against the full strip's real position.
+for (const area of document.querySelectorAll(".racksArea")) {
+  const strip = area.querySelector("svg.strip path.tried").ownerSVGElement;
+  const a = area.getBoundingClientRect(), s = strip.getBoundingClientRect();
+  const ox = s.left - a.left, oy = s.top - a.top;
+  area.querySelector(".pen").style.offsetPath = "path('M" + TRIED.map(([x, y]) => (x + ox) + " " + (y + oy)).join(" L") + "')";
+  if (area.dataset.kind === "callout") {
+    const c = area.querySelector(".toast"), cw = c.offsetWidth, ch = c.offsetHeight;
+    const anchorX = ox + TRIED[2][0];
+    const left = Math.max(4, Math.min(a.width - cw - 4, anchorX - 40));
+    c.style.left = left + "px";
+    c.style.top = (oy - ch - 8) + "px";
+    c.style.setProperty("--tail", (anchorX - left) + "px");
+  }
+}
+
+// ?t=<ms> freezes every animation at that point of the loop, for stills.
+const freeze = new URLSearchParams(location.search).get("t");
+if (freeze !== null) {
+  const ms = Number(freeze);
+  if (!Number.isFinite(ms)) throw new Error("?t= wants milliseconds, got " + freeze);
+  for (const anim of document.getAnimations()) { anim.pause(); anim.currentTime = ms; }
+}
+</script>
+</body>
+</html>
