@@ -6,4 +6,4 @@ A pen now writes on any strip in the vStrips bays: full, half, blank and separat
 
 A pen no longer drags a strip in the bays; a finger or the mouse does. Hold the pen still for half a second to open the strip menu, tap for a dot, and use Shift with the pen to offset a strip or Alt to delete it. A strip holds 64 strokes, and the desktop Strips tab and the browser vStrips work the same.
 
-_Screenshot pending: a strip with red and blue pen ink and the strip menu's PEN INK row open._
+![A vStrips strip with red and blue pen ink and the strip menu open on its PEN INK colour row](img/whats-new-pen-ink.png)

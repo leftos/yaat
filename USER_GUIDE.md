@@ -1960,6 +1960,8 @@ Separators keep the slot you put them in and split the rack into runs that sort 
 
 A pen writes on a strip in the bays (full, half, blank and separator strips) in the colour picked on the strip menu's **PEN INK** row: black, red, green or blue, black each time the view starts, kept per view. The ink is drawn smoothly, thicker where you press harder. The stroke is sent when the pen lifts, and every YAAT client showing the strip draws it. The ink stays with the strip through moves, offsets and scans, and is not read as text.
 
+![A vStrips strip with red and blue pen ink and the strip menu open on its PEN INK colour row](docs/user-guide/img/whats-new-pen-ink.png)
+
 - A pen tap draws a dot. A pen held still for about half a second opens the strip menu instead (also over an annotation box) and drops the stroke. A stroke over an annotation box does not focus it.
 - **Shift** with the pen offsets the strip and **Alt** deletes it, drawing nothing. The pen's eraser end and the mouse draw nothing, and the grey half of a half strip takes no ink. A finger or the mouse drags a strip; a pen never does in the bays.
 - Fingers are ignored while a pen stroke is being written.
