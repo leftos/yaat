@@ -21,7 +21,7 @@ Messages (`Refusal`, AppLocks.cs ~582-593): PID(S,M) "YAAT is in use by the clie
 - I5. The keeper releases only what is already free: it deletes `locks/X` only if the lock names its session, TakingOver is empty, no launch marker is running, and the record lists no live launched X; it deletes the record only if no launched entry of any app is live, independent of whether Release succeeded.
 - I6. "Dead holder + surviving app" has one representation: owner = the ended session, the rest in TakingOver, Launching = null.
 - I7. A close that throws is judged by re-checking identity, not by the throw (Kill(true) throws AggregateException when only a descendant resisted; CloseMainWindow throws InvalidOperationException on an exited process; AppCloser.CloseAsync calls CloseMainWindow without an exit check, ~52).
-- I8. Every guarded write after an await re-reads the lock and writes only if it still names this session.
+- I8. Every guarded write after an await re-reads the lock and writes only if it is still this driver's own claim: it names this session and is still a takeover in progress (a same-session driver may have finished the takeover meanwhile).
 - I9. Attached entries (Launched=false) never keep a lock or record alive after their session ends.
 
 ## Decisions (orchestrator, not owner rulings; settled on YAAT-3651 and YAAT-3645)
@@ -41,7 +41,7 @@ Messages (`Refusal`, AppLocks.cs ~582-593): PID(S,M) "YAAT is in use by the clie
 | EvaluateLiveHolder (~301-314), EvaluateDeadHolder (~316-333), BlockedCheck (~487-506) | obey |
 | TakeOverAsync (~432-454) | hand the lock back before throwing (decision 1) |
 | CloseLeftoverAsync (~459-483) | catch process failures, re-check identity (I7) |
-| CompleteTakeOver (~508-549) | write the marker at ~536-537 for a launch acquire |
+| CompleteTakeOver (~508-549) | write the marker at ~536-537 for a launch acquire, never replacing a running marker of the same session (RunningLaunching(ours) ?? driver) |
 | Release / ReleaseOne (~188-219) | I5 predicate (YAAT-3651) |
 | SessionKeeper.RunAsync (~95-123) | keep a survivor's lock and the record (YAAT-3651); delete the record only when no launched entry is live, independent of Release's result |
 | ProcessTools LaunchYaatAsync, StopProcessAsync; CrcSession.LaunchAsync; SessionAdoption/CrcAdoption; PipeDirectory; UIA sites | not reached until YAAT-3645 wires them (acquire-for-launch right before Start, clear the marker on any throw before RecordLaunch and inside RecordApp's guard run; adoption takes plainly) |
@@ -58,6 +58,7 @@ Messages (`Refusal`, AppLocks.cs ~582-593): PID(S,M) "YAAT is in use by the clie
 | 5 | AppLocksTests.ALeftoversCloseThatThrows_IsJudgedByItsIdentity | gone: B holds; alive: as 4 | success or PID(A,M) |
 | 6 | AppLocksTests.AnAcquireForLaunch_RefusesASecondSessionAtOnce; ATakeoverForLaunch_WritesItsMarkerOnCompletion; ARefusedTakeoverForLaunch_HandsBackNoMarker | {owner K, Launching D} from the take | second: LAUNCHING(K) |
 | 7 | AppLocksTests.AKeepersSurvivorThatExits_FreesTheLock_AndTheNextAcquireDeletesTheEndedRecord | {owner C}; A.json deleted; no close attempted | C: success |
+| 8b | AppLocksTests.AHandBackAfterASameSessionDriverTookTheLock_WritesNothing | {owner B, TakingOver [], Launching d2}; A.json deleted | d1 (the session's old driver) gets the PID refusal and writes nothing |
 | 8 | AppLocksTests.AClaimerWhoseFrontDiesMidClose_LeavesTheTakeoverToTheNextSession | all closed: C holds, records deleted; M survives: {owner B, TakingOver [A]} | CLOSING(B) before B dies; then C succeeds or gets PID(A,M); B's late driver writes nothing |
 
 ## At-risk tests

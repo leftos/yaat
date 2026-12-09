@@ -4,6 +4,7 @@
 
 ## Do first
 
+- [ ] YAAT-3665 Flaky (0.03%): StubCrcHook's next pipe instance fails with All pipe instances are busy after DisconnectCurrent · release vNext — Urgent · Client-driver MCP and automation pipe
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
 
 ## YAATEdit in YAAT
@@ -72,7 +73,7 @@
 
 ## YAAT Scope
 
-### Fixes and polish (13/37 done)
+### Fixes and polish (14/37 done)
 - [ ] YAAT-2428 Send per-sector pilot contact to the client so the Scope's check-in lens marks handed-off tracks right
 - [ ] YAAT-2391 YAAT Scope bar pans under a touch or pen drag during a tear-off · release vNext
 - [ ] YAAT-2325 Decide whether the settings bundle carries the YAAT Scope's pref sets and saved state · release vNext
@@ -94,7 +95,6 @@
 - [ ] YAAT-2533 Scope automation gate: a late viewer change can overwrite a take framing, and no-ARTCC loads never open it
 - [ ] YAAT-2839 Opening an extra Scope with no scenario applies the facility state twice
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
-- [/] YAAT-2431 Turn the pilot lens's heading arrow through the aircraft's turn instead of pointing straight at the new heading · release vNext
 - [ ] YAAT-3653 ScopeView: watch the traffic list only while attached, and test the detach release
 - [ ] YAAT-3658 Show .scope/.view errors red on the command line; pin the Scope error classifier
 
@@ -1246,9 +1246,10 @@
 ## Bug reports and feature requests
 
 - [ ] YAAT-3655 vStrips web: write on a strip with a pen (ink annotations) · release vNext
-  - [ ] YAAT-3659 Store, sync and record vStrips pen ink in the vNAS Annotations format (YAAT-3655 part a) · release vNext
+  - [/] YAAT-3659 Store, sync and record vStrips pen ink in the vNAS Annotations format (YAAT-3655 part a) · release vNext
   - [ ] YAAT-3660 Write pen ink on vStrips strips with pressure width and a four-colour picker (YAAT-3655 part b) · release vNext
 - [/] YAAT-3657 vStrips web: two-finger pan and pinch zoom anywhere, strips included · release vNext
+- [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 
 ## Taxi append
 
@@ -1777,8 +1778,9 @@
 - [ ] YAAT-3638 Capture CRC screenshots with Windows.Graphics.Capture, not a screen copy
 - [ ] YAAT-3639 Keep an app stop_process could not kill in the session record
 - [ ] YAAT-3641 Prune old client-driver keeper logs
-- [ ] YAAT-3651 Client-driver keeper: keep the app lock and record of a launched app that survives the close · release vNext
 - [ ] YAAT-3661 Client-driver lock: a claim whose driver died mid-takeover still reads as closing
+- [ ] YAAT-3666 Client-driver keeper: check and delete an ended session's record in one guard run
+- [ ] YAAT-3667 Client-driver lock: protect two launches in flight from one session (a launch marker per driver)
 
 ## Test fixtures and harness
 
@@ -1888,6 +1890,7 @@
 - [ ] YAAT-2330 Fix malformed XML doc comments (CS1573, CS1574, CS0419, CS1734, CS1570) and drop them from NoWarn
 - [ ] YAAT-3106 Probe-run guidance: route .tmp probes through the gate instead of --local
 - [ ] YAAT-3225 Suspend-rig recipe: route the test build to the Windows builder, keep --local only on the rig run
+- [ ] YAAT-3668 Audit UI tests that assert navdata not loaded right after new MainViewModel (startup load race)
 
 ## Docs, agent tooling and repo hygiene
 
@@ -2004,6 +2007,8 @@
 - [ ] YAAT-3617 Move the five nested test capturing loggers onto the shared CapturingLogger
 - [ ] YAAT-3640 Group FlightPlanEditorAmendmentBuilder.Build's box texts into one record
 - [ ] YAAT-3642 Adding a blank strip from a touch menu pops the iPad soft keyboard
+- [ ] YAAT-3669 Route the four phase turn-rate expressions through FlightPhysics.TurnRateFor
+- [ ] YAAT-3670 Scope heading-vector overlay ignores a TRATE override; read AircraftModel.TurnRateDegPerSec
 
 ## Design files
 
@@ -2011,7 +2016,7 @@
 - [asdex-safety-logic-parity.md](asdex-safety-logic-parity.md) — YAAT-3436, YAAT-3446
 - [canvases/tts-benchmark/RECIPE.md](canvases/tts-benchmark/RECIPE.md) — YAAT-1617
 - [class-b-in-phase-hold.md](class-b-in-phase-hold.md) — YAAT-2791
-- [client-driver-locks/invariant-pass.md](client-driver-locks/invariant-pass.md) — YAAT-3651, YAAT-3661
+- [client-driver-locks/invariant-pass.md](client-driver-locks/invariant-pass.md) — YAAT-3661
 - [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329
 - [controller-ai/02-positions-and-handoffs.md](controller-ai/02-positions-and-handoffs.md) — YAAT-804, YAAT-1539
 - [controller-ai/04-ground-brain.md](controller-ai/04-ground-brain.md) — YAAT-1182, YAAT-1246, Controller-AI coaching
