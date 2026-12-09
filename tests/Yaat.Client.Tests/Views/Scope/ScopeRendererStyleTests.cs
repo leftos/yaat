@@ -583,11 +583,33 @@ public class ScopeRendererStyleTests
 
         using SKBitmap bitmap = RenderRestrictionTokens();
 
-        Assert.Equal(lens, Brightest(bitmap, Glyphs(latentLeft, latentWidth, baseline)));
-        Assert.Equal(lens, Brightest(bitmap, Glyphs(activeLeft, activeWidth, baseline)));
+        AssertNearlyEqualColour(lens, Brightest(bitmap, Glyphs(latentLeft, latentWidth, baseline)));
+        AssertNearlyEqualColour(lens, Brightest(bitmap, Glyphs(activeLeft, activeWidth, baseline)));
+        Assert.False(IsNearlyColour(lens, DimmedOverBlack(lens)), "the tolerance accepts the dimmed token colour it must reject");
         Assert.True(MostRunsInARow(bitmap, BelowBaseline(latentLeft, latentWidth, baseline)) >= 2, "no dashed underline under the latent token");
         Assert.False(AnyLensTint(bitmap, BelowBaseline(activeLeft, activeWidth, baseline)), "an underline under the active token");
     }
+
+    // How far a token's brightest glyph pixel may sit from its colour, per channel: the text rasteriser never fully covers a
+    // pixel of a 10 px token on some platforms (Linux drew #fffd00fd for #ffff00ff), while a dimmed token lands far outside.
+    private const int ColourTolerance = 3;
+
+    // The alpha the pilot lens drew a latent token with before it underlined it instead.
+    private const byte DimmedTokenAlpha = 115;
+
+    /// <summary>Fails unless <paramref name="actual"/> is within <see cref="ColourTolerance"/> of <paramref name="expected"/> on every channel.</summary>
+    private static void AssertNearlyEqualColour(SKColor expected, SKColor actual) =>
+        Assert.True(IsNearlyColour(expected, actual), $"expected {expected} within {ColourTolerance} per channel, got {actual}");
+
+    private static bool IsNearlyColour(SKColor expected, SKColor actual) =>
+        (Math.Abs(expected.Red - actual.Red) <= ColourTolerance)
+        && (Math.Abs(expected.Green - actual.Green) <= ColourTolerance)
+        && (Math.Abs(expected.Blue - actual.Blue) <= ColourTolerance)
+        && (Math.Abs(expected.Alpha - actual.Alpha) <= ColourTolerance);
+
+    /// <summary>The pixel a token drawn in <paramref name="color"/> at the old dimmed alpha leaves on the black scope.</summary>
+    private static SKColor DimmedOverBlack(SKColor color) =>
+        new((byte)(color.Red * DimmedTokenAlpha / 255), (byte)(color.Green * DimmedTokenAlpha / 255), (byte)(color.Blue * DimmedTokenAlpha / 255));
 
     /// <summary>The band a token's glyphs fill: from ten pixels above its baseline up to the baseline.</summary>
     private static SKRectI Glyphs(float left, float width, float baseline) =>

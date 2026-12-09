@@ -4,12 +4,15 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Xunit;
+using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Sim;
 using Yaat.Sim.Data;
+using Yaat.Sim.Testing;
 using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
 
 namespace Yaat.Client.UI.Tests.Views;
@@ -118,9 +121,36 @@ public class ScopeMarkerTests
     }
 
     [AvaloniaFact]
-    public async Task AMarkerRestoredBeforeTheNavData_ResolvesOnceItLoads()
+    public Task AMarkerRestoredBeforeTheNavData_ResolvesOnceItLoads() => RestoreAMarkerBeforeTheNavDataThenLoadAsync();
+
+    /// <summary>
+    /// The same scenario after the navigation data has loaded earlier in the process, and with view models whose startup load
+    /// is already over when the constructor awaits it (what a cached database racing the constructor gives): the scenario holds
+    /// its own load, so neither changes what it sees.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task AMarkerRestoredBeforeTheNavData_ResolvesOnceItLoads_WhenTheNavDataLoadedEarlier()
     {
-        var main = new MainViewModel(new FakeFilePickerService());
+        Assert.NotNull(NavigationDatabase.Instance);
+        IMainViewModelStartupLoads previous = MainViewModel.StartupLoads;
+        MainViewModel.StartupLoads = new AlreadyLoadedStartupLoads();
+        try
+        {
+            await RestoreAMarkerBeforeTheNavDataThenLoadAsync();
+        }
+        finally
+        {
+            MainViewModel.StartupLoads = previous;
+        }
+    }
+
+    /// <summary>
+    /// Restores a marker from a pref set while the view model's navigation-data load is held, then lets the load finish and
+    /// fire as the app's does: the held load, not the process's earlier loads, is what keeps the fixes unset at the restore.
+    /// </summary>
+    private static async Task RestoreAMarkerBeforeTheNavDataThenLoadAsync()
+    {
+        (MainViewModel main, GatedStartupLoads loads) = GatedStartupLoads.Create();
         Assert.Null(main.ScopeMaps.Fixes);
         using var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
         main.OpenScope = scope;
@@ -130,7 +160,8 @@ public class ScopeMarkerTests
         Assert.Equal(["SUNOL"], scope.MarkerTokens);
         Assert.Empty(scope.Markers);
 
-        await main.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        loads.Gate.SetResult();
+        await HangGuard.AwaitOrHangAsync(main.NavDataInitialization, "the navigation-data load");
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["SUNOL"], scope.Markers.Select(m => m.Name));
@@ -268,6 +299,20 @@ public class ScopeMarkerTests
         {
             Close(window, view);
         }
+    }
+
+    /// <summary>The committed navigation data, its load already over when a view model's constructor awaits it.</summary>
+    private sealed class AlreadyLoadedStartupLoads : IMainViewModelStartupLoads
+    {
+        public Task<bool> EnsureNavigationDatabaseAsync()
+        {
+            TestVnasData.EnsureInitialized();
+            return Task.FromResult(TestVnasData.NavigationDb is not null);
+        }
+
+        public Task InitializeVnasConfigAsync(VnasConfigService service) => Task.CompletedTask;
+
+        public bool RunsStartupUpdateCheck => false;
     }
 
     private static ScopePrefSet SetWith(ScopePrefMapTools tools) =>
