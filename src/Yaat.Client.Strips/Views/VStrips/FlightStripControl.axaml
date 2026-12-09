@@ -2,6 +2,7 @@
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Yaat.Client.ViewModels"
+  xmlns:views="using:Yaat.Client.Views.VStrips"
   x:Class="Yaat.Client.Views.VStrips.FlightStripControl"
   x:DataType="vm:StripItemViewModel"
   x:CompileBindings="True"
@@ -768,6 +769,17 @@
       <!-- Disconnected overlay: diagonal red stroke drawn in code-behind
                  so it tracks the rendered bounds. -->
       <Canvas x:Name="DisconnectedOverlay" IsVisible="{Binding IsDisconnected}" IsHitTestVisible="False" />
+
+      <!-- Pen ink: the strip's vNAS Annotations bytes, decoded by the view model, drawn over every strip kind.
+                 Hit testing is off in the control, so pen and fingers still reach the strip. -->
+      <views:StripInkLayer
+        x:Name="InkLayer"
+        Width="535"
+        Height="74"
+        VerticalAlignment="Top"
+        Ink="{Binding Ink}"
+        HalfStripRight="{Binding IsHalfStripRight}"
+      />
 
       <!-- Selection highlight: yellow outline when this strip is the
                  VStripsViewModel.SelectedStrip. Driven by IsSelected on the

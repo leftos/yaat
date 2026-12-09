@@ -1,6 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Yaat.Client.Find;
 using Yaat.Client.Services;
+// Aliased: the Sim strips namespace carries its own StripItemType, which would collide with the DTO's.
+using StripInk = Yaat.Sim.Simulation.Strips.StripInk;
+using StripInkCodec = Yaat.Sim.Simulation.Strips.StripInkCodec;
 
 namespace Yaat.Client.ViewModels;
 
@@ -25,6 +28,11 @@ public partial class StripItemViewModel(StripItemDto dto) : ObservableObject, IF
 
     [ObservableProperty]
     private bool _isCurrentFindMatch;
+
+    // Ink decode cache: the byte array the Ink property last decoded, and its result.
+    private byte[]? _inkSource;
+    private StripInk? _ink;
+    private bool _inkDecoded;
 
     // Selection is a purely client-side flag — not broadcast to the server.
     // Flipped by <see cref="VStripsViewModel.SelectedStrip"/> whenever a strip
@@ -52,6 +60,26 @@ public partial class StripItemViewModel(StripItemDto dto) : ObservableObject, IF
 
     /// <summary>The strip's pen ink as the vNAS Annotations bytes, or null when it has none.</summary>
     public byte[]? Annotations => Dto.Annotations;
+
+    /// <summary>
+    /// The strip's pen ink decoded from <see cref="Annotations"/>, or null when it has none or the bytes cannot be read.
+    /// Decoded once per byte array and cached, so an update carrying the same ink instance does not decode it again.
+    /// </summary>
+    public StripInk? Ink
+    {
+        get
+        {
+            byte[]? annotations = Annotations;
+            if ((!_inkDecoded) || (!ReferenceEquals(_inkSource, annotations)))
+            {
+                _inkSource = annotations;
+                _ink = (annotations is null) ? null : StripInkCodec.Decode(annotations).Ink;
+                _inkDecoded = true;
+            }
+
+            return _ink;
+        }
+    }
 
     public bool IsFullStrip => Type is StripItemType.DepartureStrip or StripItemType.ArrivalStrip or StripItemType.BlankStrip;
     public bool IsHalfStrip => Type is StripItemType.HalfStripLeft or StripItemType.HalfStripRight;
@@ -172,6 +200,7 @@ public partial class StripItemViewModel(StripItemDto dto) : ObservableObject, IF
         OnPropertyChanged(nameof(IsDisconnected));
         OnPropertyChanged(nameof(FieldValues));
         OnPropertyChanged(nameof(Annotations));
+        OnPropertyChanged(nameof(Ink));
         OnPropertyChanged(nameof(IsFullStrip));
         OnPropertyChanged(nameof(IsHalfStrip));
         OnPropertyChanged(nameof(IsHalfStripRight));
