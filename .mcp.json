@@ -11,7 +11,7 @@
         "-m",
         "mcp_front",
         "--watch",
-        "../yaat-server/tools/Yaat.ClientDriver.Mcp/bin/Debug/net10.0-windows",
+        "${LOCALAPPDATA}/yaat/client-driver-mcp/current.txt",
         "--",
         "pwsh",
         "-NoProfile",
