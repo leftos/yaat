@@ -52,6 +52,7 @@ public partial class ScopeEntryLayer : UserControl
                 or nameof(ScopeViewModel.IsEntryInsert)
                 or nameof(ScopeViewModel.ProfileKind)
                 or nameof(ScopeViewModel.SelectedAircraft)
+                or nameof(ScopeViewModel.SelectedOwnerTemplateId)
                 or nameof(ScopeViewModel.Brightness)
                 or nameof(ScopeViewModel.EffectiveBand)
                 or nameof(ScopeViewModel.TemplateId)

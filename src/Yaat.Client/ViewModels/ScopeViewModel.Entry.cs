@@ -245,7 +245,7 @@ public sealed partial class ScopeViewModel
     /// The owner kind of the selected track (<see cref="ScopeOwnerKind.TemplateIdFor"/>), which picks an entry's dialect on a
     /// Mixed or EuroScope profile; null with no track selected.
     /// </summary>
-    private string? SelectedOwnerTemplateId => (SelectedAircraft is { } ac) ? EntryOwnerTemplateId(ac) : null;
+    internal string? SelectedOwnerTemplateId => (SelectedAircraft is { } ac) ? EntryOwnerTemplateId(ac) : null;
 
     /// <summary>
     /// The owner kind an entry reads <paramref name="ac"/>'s dialect from (<see cref="ScopeOwnerKind.TemplateIdFor"/>): an

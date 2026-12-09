@@ -31,6 +31,9 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
 
     private bool _isSyncingSelection;
 
+    // The aircraft whose PropertyChanged feeds SelectedOwnerTemplateId: the selected track, while one is selected.
+    private AircraftModel? _ownerTrack;
+
     /// <summary>Whether <see cref="Dispose"/> has run; a second call changes nothing and saves nothing.</summary>
     private bool _disposed;
 
@@ -107,6 +110,7 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         PrefStore = prefStore;
         ProfileStore = profileStore;
         _selectedAircraft = main.SelectedAircraft;
+        WatchOwnerTrack(_selectedAircraft);
         _dbSettings = ScopeDbSettings.FromPreferences(main.Preferences);
         _deconflictMode = main.Preferences.RadarDeconflictMode;
         _viewer = BuildViewer(main);
@@ -197,6 +201,8 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         SaveState();
         Main.PropertyChanged -= OnMainPropertyChanged;
         Main.Measure.PropertyChanged -= OnMeasurePropertyChanged;
+        WatchOwnerTrack(null);
+
         ClearMinSep();
         Main.ScopeMaps.Loaded -= OnMapSourceLoaded;
         Main.ScopeMaps.Cleared -= OnMapSourceCleared;
@@ -204,11 +210,36 @@ public sealed partial class ScopeViewModel : ObservableObject, IDisposable
         StopViews();
     }
 
+    // Watches one track's owner kind, which picks a Mixed or EuroScope entry's dialect and label (SelectedOwnerTemplateId): a
+    // track the server hands to another kind of owner redraws them at once, without a keystroke.
+    private void WatchOwnerTrack(AircraftModel? ac)
+    {
+        if (_ownerTrack is { } previous)
+        {
+            previous.PropertyChanged -= OnSelectedOwnerTrackPropertyChanged;
+        }
+
+        _ownerTrack = ac;
+        ac?.PropertyChanged += OnSelectedOwnerTrackPropertyChanged;
+    }
+
     partial void OnSelectedAircraftChanged(AircraftModel? value)
     {
+        WatchOwnerTrack(value);
+        OnPropertyChanged(nameof(SelectedOwnerTemplateId));
+
         if (!_isSyncingSelection)
         {
             Main.SelectedAircraft = value;
+        }
+    }
+
+    // The selected track's owner changed: its owner kind redraws the entry's dialect and label.
+    private void OnSelectedOwnerTrackPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AircraftModel.Owner) or nameof(AircraftModel.OwnerSectorCode))
+        {
+            OnPropertyChanged(nameof(SelectedOwnerTemplateId));
         }
     }
 

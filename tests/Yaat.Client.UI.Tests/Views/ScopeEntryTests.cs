@@ -18,6 +18,7 @@ using Yaat.Client.Views;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Dock;
 using Yaat.Client.Views.Scope.Entries;
+using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Sim;
@@ -1809,6 +1810,72 @@ public class ScopeEntryTests
             Assert.Null(scope.LastSentEntryText);
             Assert.Equal(ScopeViewModel.FormatMessage, scope.EntryResponse?.Message);
             Assert.Empty(eramSends);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // The selected track comes under an ERAM owner with no keystroke after it: the entry's label follows the track's new owner.
+    [AvaloniaFact]
+    public async Task SelectedTracksOwnerKindChange_RedrawsTheEntryLabel()
+    {
+        (MainViewModel main, _, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
+        try
+        {
+            AircraftModel stars = AddAircraft(main, "UAL238", 5000);
+            stars.OwnerSectorCode = "1A";
+            FocusCanvas(window, view);
+            main.SelectedAircraft = stars;
+            Type(window, "QQ 250");
+            Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
+
+            stars.Owner = "OAK_36_CTR";
+            stars.OwnerSectorCode = "C36";
+            Settle(window);
+
+            Assert.StartsWith("ERAM QQ", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A track already selected when the Scope opens: the entry's label still follows its owner's new kind, with no keystroke.
+    [AvaloniaFact]
+    public async Task ScopeOpenedWithATrackSelected_RedrawsTheEntryLabelOnItsOwnerChange()
+    {
+        MainViewModel main = await MainAsync();
+        AircraftModel stars = AddAircraft(main, "UAL238", 5000);
+        stars.OwnerSectorCode = "1A";
+        main.SelectedAircraft = stars;
+        var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
+        main.OpenScope = scope;
+        scope.ProfileKind = ScopeProfileKind.Mixed;
+        var view = new ScopeView { DataContext = scope };
+        var window = new Window
+        {
+            Width = 800,
+            Height = 600,
+            Content = view,
+        };
+        window.Closed += (_, _) => scope.Dispose();
+        window.Show();
+        Settle(window);
+        try
+        {
+            Assert.Same(stars, scope.SelectedAircraft);
+            scope.TypeEntryText("QQ 250");
+            Settle(window);
+            Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
+
+            stars.Owner = "OAK_36_CTR";
+            stars.OwnerSectorCode = "C36";
+            Settle(window);
+
+            Assert.StartsWith("ERAM QQ", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
         }
         finally
         {
@@ -3979,6 +4046,31 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.Up);
             window.DispatchKey(Key.Back);
+            window.DispatchKey(Key.Down);
+
+            Assert.Equal("QQ ", scope.EntryText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // The second Up saves what the Backspace left, so Down past the newest line returns that edit, not the text the first Up kept.
+    [AvaloniaFact]
+    public async Task UpBackspaceUpDown_ReturnsTheEdit()
+    {
+        (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
+        try
+        {
+            FocusCanvas(window, view);
+            Type(window, "QQ 1");
+            await EnterAsync(window, scope);
+            Type(window, "AB");
+
+            window.DispatchKey(Key.Up);
+            window.DispatchKey(Key.Back);
+            window.DispatchKey(Key.Up);
             window.DispatchKey(Key.Down);
 
             Assert.Equal("QQ ", scope.EntryText);
