@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- The ERAM clear-weather mark in Scope entries and popups draws as a circle, not a lowercase o; mono text now uses its intended JetBrains Mono.
 - A live-traffic surface target that ASDE-X labels with another flight's callsign takes the radar's callsign when the two positions agree, instead of becoming a phantom.
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
 

@@ -375,7 +375,7 @@ public class ScopeHostBarScaleTests
             _ => new ScopeBarScales(others, others, percent),
         };
 
-    /// <summary>A shown tile of the bar <paramref name="profile"/> shows whose centre is in the middle half of the window.</summary>
+    /// <summary>A shown tile that takes the pointer, whose centre is in the middle half of the window.</summary>
     private static Control MidBarTile(ScopeHost host, Window window, string profile)
     {
         IEnumerable<Control> tiles = profile switch
@@ -385,7 +385,10 @@ public class ScopeHostBarScaleTests
             _ => host.GetVisualDescendants().OfType<ScopeButtonControl>(),
         };
         return tiles.First(t =>
-            t.IsEffectivelyVisible && (Centre(t, window).X > window.Bounds.Width / 4) && (Centre(t, window).X < window.Bounds.Width * 3 / 4)
+            t.IsHitTestVisible
+            && (t.IsEffectivelyVisible)
+            && (Centre(t, window).X > window.Bounds.Width / 4)
+            && (Centre(t, window).X < window.Bounds.Width * 3 / 4)
         );
     }
 

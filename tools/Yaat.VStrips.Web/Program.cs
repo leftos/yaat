@@ -33,7 +33,7 @@ internal static class Program
         SimLog.Initialize(factory);
         App.LocationSearch = args.Length > 0 ? args[0] : "";
         App.LocationOrigin = args.Length > 1 ? args[1] : "";
-        return BuildAvaloniaApp().WithInterFont().WithJetBrainsMonoFont().StartBrowserAppAsync("out");
+        return BuildAvaloniaApp().WithYaatFonts().StartBrowserAppAsync("out");
     }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>();

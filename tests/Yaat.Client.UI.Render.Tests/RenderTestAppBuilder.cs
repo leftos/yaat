@@ -29,7 +29,7 @@ public static class RenderTestAppBuilder
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .UseSkia()
             .UseHarfBuzz()
-            .WithInterFont()
+            .WithYaatFonts()
             // App.axaml pins no variant, so the baseline would follow the host OS; renders start Dark.
             .AfterSetup(_ => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark);
     }

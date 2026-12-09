@@ -681,13 +681,13 @@ When a heading, speed, or free text value is defined, the heading/speed/free tex
 
 ##### QS Command
 
-The QS Command is used to enter HSF data as follows. Note that the clear weather symbol (ⵔ︎) is entered with the `` ` `` key.
+The QS Command is used to enter HSF data as follows. Note that the clear weather symbol (○) is entered with the `` ` `` key.
 
 Table 5 - The `QS` command
 
 | Command | Description |
 | --- | --- |
-| `QS ⵔ︎<text> <FLID>` | Sets free text |
+| `QS ○<text> <FLID>` | Sets free text |
 | `QS <heading> <FLID>` | Sets heading |
 | `QS /<speed> <FLID>` | Sets speed |
 | `QS */ <FLID>` | Deletes heading |
@@ -1537,7 +1537,7 @@ Table 18 - Keyboard shortcuts
 
 | Keyboard Shortcut | Function |
 | --- | --- |
-| `` ` `` | Inserts a clear weather symbol (ⵔ︎) |
+| `` ` `` | Inserts a clear weather symbol (○) |
 | `~` | Inserts an overcast weather symbol (⊕︎) |
 | `[` | Inserts an up arrow (↑) |
 | `]` | Inserts a down arrow (↓) |

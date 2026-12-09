@@ -32,7 +32,7 @@ public static class TestAppBuilder
         return AppBuilder
             .Configure<App>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
-            .WithInterFont()
+            .WithYaatFonts()
             // App.axaml pins no variant, so the baseline would follow the host OS; tests start Dark.
             .AfterSetup(_ => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark);
     }

@@ -366,7 +366,7 @@ public static class Program
             builder = builder.With(new Win32PlatformOptions { OverlayPopups = true });
         }
 
-        return builder.WithInterFont().LogToTrace();
+        return builder.WithYaatFonts().LogToTrace();
     }
 
     private static IReadOnlyList<AvaloniaNativeRenderingMode> ResolveMacRenderingModes(RendererMode mode) =>

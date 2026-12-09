@@ -1184,6 +1184,7 @@ Views/VStrips/
 Resources/Fonts/                # JetBrainsMono-Regular.ttf, JetBrainsMono-Bold.ttf, JetBrainsMono-Italic.ttf, JetBrainsMono-BoldItalic.ttf, OFL.txt — embedded for cross-platform monospace consistency (Inter doesn't column-align); italic variants are needed so annotation cells (FontStyle=Italic + FontWeight=Bold) render real bold on WASM where Segoe Script / Lucida Handwriting aren't available
 
 AppBuilderExtensions.cs         # WithJetBrainsMonoFont() — registers the embedded font collection at avares://Yaat.Client.Strips/Resources/Fonts. Called by tools/Yaat.VStrips.Web/Program.cs.
+AppBuilderExtensions.cs         # WithYaatFonts() — Inter plus WithJetBrainsMonoFont(), the one call every host makes: Yaat.Client `Program`, both `.Web` front-ends and the UI and render test hosts. A host that skips it leaves `MonoFont` falling through to the system fallback, or to the headless stub font in tests.
 ```
 
 ### Yaat.VStrips.Web — Browser strip client (`tools/Yaat.VStrips.Web/`)

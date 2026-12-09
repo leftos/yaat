@@ -5000,6 +5000,17 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
+    public void TheMonoFont_ResolvesToTheEmbeddedJetBrainsMono_WhichHasTheClearWeatherMark()
+    {
+        Assert.True(Application.Current!.TryFindResource("MonoFont", out object? value));
+        FontFamily mono = Assert.IsType<FontFamily>(value);
+
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(mono), out GlyphTypeface? glyphs));
+        Assert.Equal("JetBrains Mono", glyphs!.FamilyName);
+        Assert.NotEqual(0, glyphs.CharacterToGlyphMap['○']);
+    }
+
+    [AvaloniaFact]
     public async Task AMidStringEdit_OnMixedWithAStarsOwnedTrack_SeedsTheRp_AndBackspacingOutOfItDropsIt()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);

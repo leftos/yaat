@@ -30,4 +30,9 @@ public static class AppBuilderExtensions
                 )
             );
         });
+
+    /// <summary>
+    /// Registers Inter and the embedded JetBrains Mono, the fonts App.axaml's resources name.
+    /// </summary>
+    public static AppBuilder WithYaatFonts(this AppBuilder appBuilder) => appBuilder.WithInterFont().WithJetBrainsMonoFont();
 }
