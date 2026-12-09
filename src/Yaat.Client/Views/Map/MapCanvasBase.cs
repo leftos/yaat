@@ -225,6 +225,12 @@ public abstract class MapCanvasBase : Control
             _ => false,
         };
 
+    /// <summary>
+    /// The least zoom a wheel-out reaches, or 0 when the wheel is not limited. A canvas whose view has a greatest range
+    /// overrides it, so a wheel-out stops at that range instead of zooming about the wheel point past it.
+    /// </summary>
+    protected virtual double MinWheelZoom => 0;
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
@@ -239,6 +245,12 @@ public abstract class MapCanvasBase : Control
         if (factor is null)
         {
             return;
+        }
+
+        if (MinWheelZoom > 0)
+        {
+            // At the floor the factor is 1, so neither the zoom nor the centre moves.
+            factor = Math.Max(factor.Value, MinWheelZoom / _viewport.Zoom);
         }
 
         Point pos = e.GetPosition(this);

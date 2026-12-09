@@ -308,7 +308,7 @@ These keys reach the Radar only while keyboard focus is in it when it is docked 
 | Ctrl+Click | Open the flight-plan editor for an aircraft |
 | Shift+Click | Hide or show an aircraft's datablock |
 | Alt+Drag | Measure between two points or aircraft |
-| Scroll | Zoom in / out (and step a toolbar spinner under the pointer) |
+| Scroll | Zoom in / out (and step a toolbar spinner under the pointer); the Radar stops zooming out at 256 NM |
 
 Route drawing and the heading vector start from the aircraft right-click menu or a EuroScope tag field.
 
@@ -1252,7 +1252,7 @@ A profile file written before the field existed gets it from the shipped band it
 
 Middle click and the field menus on an unowned track follow the look it is drawn in, and the entry you type for it reads in that look's dialect. Until the room has a profile the Radar runs the STARS profile (the STARS bar, blocks, order and bands, with PROFILE reading STARS).
 
-The **RANGE** button shows the range in nautical miles (**RANGE 40**). Roll the mouse wheel over it to change the range by 1 NM per step, wheel up to zoom in, between 1 and 256 NM, at the scroll sensitivity set under **Settings › Radar**; a click on it does nothing.
+The **RANGE** button shows the range in nautical miles (**RANGE 40**). Roll the mouse wheel over it to change the range by 1 NM per step, wheel up to zoom in, between 1 and 256 NM (the mouse wheel over the Radar stops zooming out there too), at the scroll sensitivity set under **Settings › Radar**; a click on it does nothing.
 
 **OTHERS** reads **OTHERS FULL** or **OTHERS PARTIAL**: the level that tracks you do not own draw at, which the profile's band for the current range sets (ERAM Partial, STARS Limited, EuroScope tags unchanged). With no viewer position every track is Full, and your own tracks and the one under the cursor stay Full. A click flips the level and pins it, and the button is lit while pinned. **AUTO** is lit while any value is pinned; a click clears every pin, so the bands apply again. Pins survive a profile change and are saved in pref sets and the Radar's saved state.
 

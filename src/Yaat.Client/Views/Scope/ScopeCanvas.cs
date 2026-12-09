@@ -817,89 +817,114 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// The properties whose change drops the kept frame: the selection, the MVA tint, and every template and layer the frame
+    /// lays out (the vector, history, ring, PTL, pilot lens, CRR, RUNDOWN or top-down layer, its TDM-only maps among them).
+    /// </summary>
+    private static readonly HashSet<AvaloniaProperty> FrameInvalidatingProperties =
+    [
+        SelectedAircraftProperty,
+        ShowMvaAltitudeTintProperty,
+        MvaFacilityIdProperty,
+        TemplateIdProperty,
+        ViewerProperty,
+        OthersLevelProperty,
+        UnownedTemplateIdProperty,
+        SymbolTemplateIdProperty,
+        VectorMinutesProperty,
+        CrrGroupsProperty,
+        CoordinationListsProperty,
+        ScenarioElapsedSecondsProperty,
+        RundownOriginProperty,
+        EramConflictsProperty,
+        StarsConflictsProperty,
+        VectorOwnershipProperty,
+        RdbOffsetProperty,
+        HistoryCountProperty,
+        LocalRingsProperty,
+        LocalPtlCallsignsProperty,
+        LensProperty,
+        LensPathCallsignsProperty,
+        ShowTopDownProperty,
+        TdmOnlyMapIdsProperty,
+    ];
+
+    /// <summary>
+    /// The properties that draw over the kept frame without changing its layout: brightness, and the measuring tool's and the
+    /// min-sep pair's state.
+    /// </summary>
+    private static readonly HashSet<AvaloniaProperty> FrameOverlayProperties =
+    [
+        BrightnessProperty,
+        IsMeasuringProperty,
+        RangeBearingLinesProperty,
+        MeasureAnchorProperty,
+        MinSepProperty,
+    ];
+
+    /// <summary>The properties that move the scope's centre.</summary>
+    private static readonly HashSet<AvaloniaProperty> CenterProperties = [CenterLatProperty, CenterLonProperty];
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == AircraftProperty)
+        AvaloniaProperty property = change.Property;
+        if (property == AircraftProperty)
         {
             OnAircraftChanged();
         }
-        else if (
-            (change.Property == SelectedAircraftProperty)
-            || (change.Property == ShowMvaAltitudeTintProperty)
-            || (change.Property == MvaFacilityIdProperty)
-            || (change.Property == TemplateIdProperty)
-            || (change.Property == ViewerProperty)
-            || (change.Property == OthersLevelProperty)
-            || (change.Property == UnownedTemplateIdProperty)
-            || IsLayerProperty(change.Property)
-        )
+        else if (FrameInvalidatingProperties.Contains(property))
         {
             _lastFrame = null;
             MarkDirty();
         }
-        else if (change.Property == RoomActiveRunwaysProperty)
+        else if (property == RoomActiveRunwaysProperty)
         {
             // Only the Ctrl-hover label reads the flows, so the kept frame's layout still holds.
             ApplyRoomActiveRunways();
             MarkDirty();
         }
-        else if (change.Property == DbSettingsProperty)
+        else if (property == DbSettingsProperty)
         {
-            if (DbSettings is { HoverDwell: false })
-            {
-                // Hover dwell off releases the hovered block; a locked block holds at Dwell through the frame.
-                _hoveredCallsign = null;
-            }
-
-            _lastFrame = null;
-            MarkDirty();
+            OnDbSettingsChanged();
         }
-        else if ((change.Property == BrightnessProperty) || IsMeasureProperty(change.Property))
+        else if (FrameOverlayProperties.Contains(property))
         {
             // Colours or measure lines only: the kept frame's layout still holds, so hit-testing keeps it.
             MarkDirty();
         }
-        else if ((change.Property == CenterLatProperty) || (change.Property == CenterLonProperty))
+        else if (CenterProperties.Contains(property))
         {
             SyncCenterIntoViewport();
         }
-        else if ((change.Property == RangeNmProperty) && _initialFitDone && !_suppressRangeFit)
+        else if (property == RangeNmProperty)
+        {
+            ZoomToRangeIfReady();
+        }
+    }
+
+    /// <summary>Applies a device-state change, releasing the hovered block when hover dwell is off.</summary>
+    private void OnDbSettingsChanged()
+    {
+        if (DbSettings is { HoverDwell: false })
+        {
+            // Hover dwell off releases the hovered block; a locked block holds at Dwell through the frame.
+            _hoveredCallsign = null;
+        }
+
+        _lastFrame = null;
+        MarkDirty();
+    }
+
+    /// <summary>Fits the view to the stored range once the initial fit has run and nothing is mid-fit.</summary>
+    private void ZoomToRangeIfReady()
+    {
+        if (_initialFitDone && !_suppressRangeFit)
         {
             ZoomToRange();
         }
     }
-
-    /// <summary>
-    /// Whether <paramref name="property"/> sets the target symbols' template or the vector, history, ring, PTL, pilot lens, CRR,
-    /// RUNDOWN or top-down layer (its TDM-only maps among them), which the frame lays out.
-    /// </summary>
-    private static bool IsLayerProperty(AvaloniaProperty property) =>
-        (property == SymbolTemplateIdProperty)
-        || (property == VectorMinutesProperty)
-        || (property == CrrGroupsProperty)
-        || (property == CoordinationListsProperty)
-        || (property == ScenarioElapsedSecondsProperty)
-        || (property == RundownOriginProperty)
-        || (property == EramConflictsProperty)
-        || (property == StarsConflictsProperty)
-        || (property == VectorOwnershipProperty)
-        || (property == RdbOffsetProperty)
-        || (property == HistoryCountProperty)
-        || (property == LocalRingsProperty)
-        || (property == LocalPtlCallsignsProperty)
-        || (property == LensProperty)
-        || (property == LensPathCallsignsProperty)
-        || (property == ShowTopDownProperty)
-        || (property == TdmOnlyMapIdsProperty);
-
-    /// <summary>Whether <paramref name="property"/> sets the measuring tool's or the min-sep pair's state, which draws over the frame.</summary>
-    private static bool IsMeasureProperty(AvaloniaProperty property) =>
-        (property == IsMeasuringProperty)
-        || (property == RangeBearingLinesProperty)
-        || (property == MeasureAnchorProperty)
-        || (property == MinSepProperty);
 
     /// <summary>
     /// Watches the traffic list only while in the visual tree, so a closed scope never stays rooted by the main view
@@ -933,13 +958,15 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     }
 
     /// <summary>
-    /// The range the view of <paramref name="viewNm"/> syncs the stored <paramref name="storedNm"/> to: the view's range, whole NM
-    /// from 1 up and eighths below (never under <see cref="ScopeViewModel.MinRangeNm"/>), when it differs from the stored one by
-    /// at least the step of the smaller of the two (1 NM from 1 up, an eighth below); else the stored range, a decimal one kept.
+    /// The range the view of <paramref name="viewNm"/> syncs the stored <paramref name="storedNm"/> to: the view's range capped
+    /// at <see cref="ScopeViewModel.MaxRangeNm"/>, whole NM from 1 up and eighths below (never under
+    /// <see cref="ScopeViewModel.MinRangeNm"/>), when it differs from the stored one by at least the step of the smaller of the
+    /// two (1 NM from 1 up, an eighth below); else the stored range, a decimal one kept.
     /// </summary>
     internal static double SyncedRangeNm(double viewNm, double storedNm)
     {
-        double synced = (viewNm >= 1) ? Math.Round(viewNm) : Math.Max(ScopeViewModel.MinRangeNm, Math.Round(viewNm * 8) / 8);
+        double capped = Math.Min(viewNm, ScopeViewModel.MaxRangeNm);
+        double synced = (capped >= 1) ? Math.Round(capped) : Math.Max(ScopeViewModel.MinRangeNm, Math.Round(capped * 8) / 8);
         double step = (Math.Min(synced, storedNm) >= 1) ? 1 : ScopeViewModel.MinRangeNm;
         return (Math.Abs(synced - storedNm) >= step) ? synced : storedNm;
     }
@@ -953,7 +980,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         }
 
         float maxPixels = Math.Max(Viewport.PixelWidth, Viewport.PixelHeight);
-        double synced = SyncedRangeNm(maxPixels * 60.0 / (DefaultPixelsPerDeg * Viewport.Zoom), RangeNm);
+        double synced = SyncedRangeNm(ClampViewRangeNm(maxPixels), RangeNm);
         if (synced != RangeNm)
         {
             _suppressRangeFit = true;
@@ -968,6 +995,35 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             CenterLon = Viewport.CenterLon;
             _suppressCenterSync = false;
         }
+    }
+
+    /// <summary>
+    /// The zoom at which the view shows <see cref="ScopeViewModel.MaxRangeNm"/> NM, the least a wheel zoom-out reaches so the
+    /// wheel neither shows more than the range cap nor walks the centre about the wheel point; 0 before the canvas has a size.
+    /// </summary>
+    protected override double MinWheelZoom
+    {
+        get
+        {
+            float maxPixels = Math.Max(Viewport.PixelWidth, Viewport.PixelHeight);
+            return (maxPixels < 1) ? 0 : maxPixels * 60.0 / (DefaultPixelsPerDeg * ScopeViewModel.MaxRangeNm);
+        }
+    }
+
+    /// <summary>
+    /// The view's range in NM at <paramref name="maxPixels"/>, with the viewport zoomed in to <see cref="ScopeViewModel.MaxRangeNm"/>
+    /// when it has zoomed out past it (a resize can), so the picture and the stored range agree.
+    /// </summary>
+    private double ClampViewRangeNm(float maxPixels)
+    {
+        double viewNm = maxPixels * 60.0 / (DefaultPixelsPerDeg * Viewport.Zoom);
+        if (viewNm <= ScopeViewModel.MaxRangeNm)
+        {
+            return viewNm;
+        }
+
+        Viewport.Zoom = MinWheelZoom;
+        return ScopeViewModel.MaxRangeNm;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

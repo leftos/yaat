@@ -100,6 +100,72 @@ public class ScopePanZoomLockTests
         }
     }
 
+    /// <summary>
+    /// A wheel zoom-out stops where the view shows 256 NM, the greatest range CRC STARS shows, stores that range, and at that
+    /// floor a further tick moves neither the zoom nor the stored centre.
+    /// </summary>
+    [AvaloniaFact]
+    public void WheelingOutPast256Nm_StopsAt256()
+    {
+        (MainViewModel main, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            var scope = (ScopeViewModel)view.DataContext!;
+            main.RunScopeCommand(".scope range 200");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(200, scope.RangeNm);
+
+            // Off the canvas centre, where a zoom about the wheel point moves the stored centre.
+            var wheelPoint = new Point(700, 150);
+            WheelOutToTheFloor(view, window, wheelPoint);
+
+            float maxPixels = Math.Max(view.Canvas.Viewport.PixelWidth, view.Canvas.Viewport.PixelHeight);
+            Assert.Equal(256, scope.RangeNm);
+            Assert.Equal(256, maxPixels * 60.0 / (5000.0 * view.Canvas.Viewport.Zoom), 0.5);
+
+            double centerLat = scope.CenterLat;
+            double centerLon = scope.CenterLon;
+            for (int i = 0; i < 3; i++)
+            {
+                window.MouseWheel(wheelPoint, new Vector(0, -1));
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal(centerLat, scope.CenterLat, 6);
+            Assert.Equal(centerLon, scope.CenterLon, 6);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>From the 256 NM floor one wheel-in tick zooms in again.</summary>
+    [AvaloniaFact]
+    public void WheelingInFrom256Nm_ZoomsIn()
+    {
+        (MainViewModel main, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            var scope = (ScopeViewModel)view.DataContext!;
+            main.RunScopeCommand(".scope range 200");
+            Dispatcher.UIThread.RunJobs();
+            WheelOutToTheFloor(view, window, new Point(700, 150));
+            Assert.Equal(256, scope.RangeNm);
+
+            window.MouseWheel(new Point(700, 150), new Vector(0, 1));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(scope.RangeNm < 256);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaFact]
     public void Locked_TheRangeSpinnerAndScopeRange_StillChangeTheRange()
     {
@@ -164,6 +230,24 @@ public class ScopePanZoomLockTests
 
         Assert.False(scope.IsPanZoomLocked);
         Assert.True(scope.ShowMvaHints);
+    }
+
+    /// <summary>Wheels out at <paramref name="point"/> until the zoom stops changing.</summary>
+    private static void WheelOutToTheFloor(ScopeView view, Window window, Point point)
+    {
+        double lastZoom = view.Canvas.Viewport.Zoom;
+        for (int i = 0; i < 50; i++)
+        {
+            window.MouseWheel(point, new Vector(0, -1));
+            Dispatcher.UIThread.RunJobs();
+            double zoom = view.Canvas.Viewport.Zoom;
+            if (zoom == lastZoom)
+            {
+                return;
+            }
+
+            lastZoom = zoom;
+        }
     }
 
     private static void RightDrag(Window window, Point from, Vector by)

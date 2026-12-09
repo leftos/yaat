@@ -15,6 +15,7 @@
 ### Fixed
 
 - The Scope entry's dialect label updates as soon as the selected track's owner changes between STARS and ERAM, without a keystroke.
+- Zooming the Scope out with the mouse wheel stops at 256 NM without sliding the map, and the range readout matches the picture.
 - The ERAM clear-weather mark in Scope entries and popups draws as a circle, not a lowercase o; mono text now uses its intended JetBrains Mono.
 - A live-traffic surface target that ASDE-X labels with another flight's callsign takes the radar's callsign when the two positions agree, instead of becoming a phantom.
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
