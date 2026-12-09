@@ -23,7 +23,7 @@ Taken in issue #150, then revised by an adversarial review, whose decisions are 
 - **A shadow climbs to a pilot-side filed altitude.** The feed's filed altitude is captured at spawn into `AircraftState.FiledCruiseAltitudeFt` (`ClearToFiledAltitude`) and kept as is at assume (a shadow whose feed filed none keeps none, so a controller `CRUISE`/`QZ`/`++` before the assume never becomes its climb), and an assumed shadow with no cleared altitude climbs to that, never to `FlightPlan.Altitude.CruiseFeet`, which STARS `CRUISE`, ERAM `QZ`/`AM ALT` and CRC's editor can change on a shadow not yet assumed (the scope-entries rule: what a scope entry changes is the controller's copy, never the pilot's).
 
   `LiveTrafficAssumer.SeedVertical` seeds its climb from `FiledCruiseAltitudeFt`. The same pilot-side cleared-copy pattern supplies the destination for the direct-to-destination leg ([flight-physics.md](flight-physics.md#lateral-navigation--turn-anticipation-updatenavigation)).
-- **Conflict alerts are gated**, never shadow↔shadow (real pairs are separated by things the sim cannot see), shadow↔simulated only for an IFR shadow off the approach corridors, with per-alert STARS `CASUP` (*Shadows as runway and ground participants* below).
+- **Conflict alerts are gated**, never shadow↔shadow (real pairs are separated by things the sim cannot see), shadow↔simulated only for an IFR shadow off the approach corridors (an unowned Unknown-rules shadow also, on ERAM only), with per-alert STARS `CASUP` (*Shadows as runway and ground participants* below).
 
 ## File map
 
@@ -154,10 +154,10 @@ squawk note (7700/7600) → coasting note → `SeedState`:
    The amber note "Flight rules were unknown from the feed; seeded VFR" (or "…; seeded IFR (Class A)") goes to `PendingWarnings`; this applies whichever seed branch runs, and a rollback of a refused auto-assume puts `"UNKNOWN"`, the filed altitude, its fix-passage flags and the ERAM assigned altitude back.
 
    Then: heading hold (feed cleared heading first); level → altitude to the 100 ft, climbing/descending → keep the rate to the next §91.159 VFR cruising altitude (`NextVfrCruisingAltitude`, odd/even thousands + 500 by magnetic course; a descent that would end below 3 500 ft MSL levels instead). Done.
-4. **Hold**: the feed's own flag (`LiveTrafficSample.AirborneHold`, ERAM `airborneHold`, with `HoldFix` named in the
+3. **Hold**: the feed's own flag (`LiveTrafficSample.AirborneHold`, ERAM `airborneHold`, with `HoldFix` named in the
    warning), else a `HOLD` token in `ClearanceText` or the filed route, or ≥ 270° of accumulated turn over ≤ 90 s of
    history within 3 nm → heading + altitude hold and a "reissue holding or a rejoin" warning (§4-6-1). Done.
-5. **Lateral**, first match wins: established on a final (inside the approach gate = `ApproachGateDatabase`
+4. **Lateral**, first match wins: established on a final (inside the approach gate = `ApproachGateDatabase`
    min-intercept − `InterceptPaddingNm`, displaced threshold honoured; ≤ 10° off the final, ≤ 0.3 nm cross-track, not
    climbing) → `ApproachCommandHandler.TryClearedApproach` with the runway as the `DestinationRunway` hint (no landing
    clearance implied); else inside the gate, ≤ 30°/≤ 1 nm, field VMC (≥ 1 000 ft / 3 sm from the room METAR, VMC assumed
@@ -169,15 +169,15 @@ squawk note (7700/7600) → coasting note → `SeedState`:
    ≥ max(2 nm, 30 s)) installs `NavigationRoute` from that fix; `ArrivalRouteResolver.ApplyAltitudeProfile` within 30 nm
    of the destination, `TryActivateFiledSid` within 30 nm of the departure. Else heading hold with an "assumed on vectors"
    warning.
-6. **Speed** (after lateral, so a STAR speed restriction cannot clobber it): below 10 000 ft the seed is clamped between
+5. **Speed** (after lateral, so a STAR speed restriction cannot clobber it): below 10 000 ft the seed is clamped between
    the type's approach speed and 250 KIAS (§5-7-1.b.4 — an arrival slowed for the approach is never sped back up;
    §91.117); above, 0.75–1.25× the type's default (the seed itself applies no Vmo/Mmo; once assumed, physics holds the aircraft to them like any other). Feed `ClearedSpeedKts` overrides; `TargetMach` from the
    air vector at/above FL240.
-7. **Vertical** (skipped when an approach was installed — the approach owns the vertical path): level when the last 3 samples span ≤ 200 ft and |VS| ≤ 400 fpm (Mode C is 100-ft quantised), or while coasting → altitude to the 100 ft (never a hemispheric snap).
+6. **Vertical** (skipped when an approach was installed — the approach owns the vertical path): level when the last 3 samples span ≤ 200 ft and |VS| ≤ 400 fpm (Mode C is 100-ft quantised), or while coasting → altitude to the 100 ft (never a hemispheric snap).
 
    A feed controller altitude is taken as the assigned and target altitude even when the aircraft is observed level or above it. A departure observed level with no feed altitude keeps the level altitude as assigned and gets no climb via.
 
-   A climb via in force (step 5) lets the published altitudes drive the climb, capped by the feed interim when there is one. With no interim, its top is `NavigationCommandHandler.PublishedClimbViaTopFt`, the highest ceiling on the SID's published legs, else FL190, never below present altitude.
+   A climb via in force (step 4) lets the published altitudes drive the climb, capped by the feed interim when there is one. With no interim, its top is `NavigationCommandHandler.PublishedClimbViaTopFt`, the highest ceiling on the SID's published legs, else FL190, never below present altitude.
 
    Climbing → keep the rate to interim/assigned/filed, else the next 1 000 ft up. Descending → keep the rate to interim/assigned, else the first at/at-or-below restriction on the installed route below the aircraft, else `max(MVA floor, destination elevation + 2 000 ft rounded up)`; when none of those exist (no MVA coverage, no destination) the aircraft is **levelled off** with a warning rather than seeded an unbounded descent (§5-6-1.a.3).
 
@@ -225,7 +225,10 @@ Nothing is transmitted at assume. The `CommandResult` message summarises the see
   offsets would manufacture continuous alerts); shadow↔simulated only when the shadow is IFR (filed, not VFR), not
   coasting, its observation is at most `ShadowCaMaxSampleAgeSeconds` (30 s) old — past that the dead-reckoned position
   error rivals the separation standard, which sidelines ERAM shadows (SFDPS delivers ≈ 35–70 s behind) — and not inside
-  an internal-airport approach corridor. `CASUP <other>` (a track command, so it works on a shadow) toggles the suppression of the pair's active STARS alert from either side (`ActiveConflict.Suppressed`, replayed as an ordinary recorded track command); it no longer silences ERAM STCA for the pair, which is `CO`'s job. Tests: `LiveTrafficConflictAlertTests`.
+  an internal-airport approach corridor.
+  A shadow with Unknown rules never pairs on the STARS pass; on the ERAM pass (`ConflictAlertPath.Eram`) it pairs only while unowned, which makes it a Mode C intruder against a tracked simulated aircraft, and an owned one never pairs
+  (`IsPairEligible` takes the `ConflictAlertPath`, and the same 30 s, coasting and corridor gates apply).
+  `CASUP <other>` (a track command, so it works on a shadow) toggles the suppression of the pair's active STARS alert from either side (`ActiveConflict.Suppressed`, replayed as an ordinary recorded track command); it no longer silences ERAM STCA for the pair, which is `CO`'s job. Tests: `LiveTrafficConflictAlertTests`.
 - **Roll start** (`RunwayOccupancy.IsRolling`): a surface shadow aligned on the pavement is `Departing` past 35 kt, or past
   20 kt while accelerating ≥ 2.5 kt/s over the last 4 s of feed samples (`LiveTrafficKinematics.GroundAcceleration`, a
   least-squares slope of the reported ground speeds — positions are too noisy; `History` now carries `GroundSpeedKts`).
@@ -344,7 +347,7 @@ bundle's sim seconds back to the real-world feed window (see *Reproducing a repo
 
   The radius part **replaces the lateral scope** (`RoomLiveTrafficScope.Build` swaps in a single circle at `ResolveFilterCenter` — airport, fix, or FRD — keeping the ceiling; the surface airport survives only if the primary airport lies inside the radius, so distant ground targets aren't stamped with the wrong field), letting a room watch a fix outside its facility's footprint — the set-filter terminal line warns that the home field is no longer covered.
 
-  Aviation-reviewed; the deferred findings (three-state flight-rules on the shadow's datablock, gating CA to the facility volume) are tracked as YAAT-3615 (Unknown flight rules on the datablock), YAAT-108 (STARS CA ownership gate) and YAAT-3616 (SFDPS census).
+  Aviation-reviewed; the deferred findings (gating CA to the facility volume) are tracked as YAAT-108 (STARS CA ownership gate) and YAAT-3616 (SFDPS census).
 - **The sync** — the last pre-physics step, so a sample lands at second *t*, is recorded at *t*, and replays pre-tick at *t*.
   It is split at a feed port (tick-path 04e): `SimulationEngine.TickLiveTrafficSync` (Sim) runs the per-track gates, spawn vs
   refresh and the removal tiers below; the room's port, `ShadowTrafficSync.FeedFor(room)` (server), owns everything that needs
@@ -545,6 +548,11 @@ harness shows is what the server did.
   The server picks candidates (`ShadowAssumeSelector`): every shadow for All, those within `RadiusNm` of a resolved airport/fix/FRD for WithinRadius, both narrowed by the Both / VFR / IFR rules (`RulesOf(AircraftState)`, the store's three-state reading: a plan's VFR or IFR rules answer; an Unknown plan, or no plan, reads VFR on a VFR conspicuity code and otherwise Unknown, which only Both takes), or the listed callsigns for Selected.
 
   It skips on-ground shadows always and stale ones for All / WithinRadius (an unattended bulk action does not take a coasting track; a hand-picked one does), then issues one recorded `ASSUME` per aircraft under a single room gate. The client prints `Assumed X of Y live aircraft (n on the ground, n stale, n refused)`.
+- **Unlinked shadow** — `AircraftModel.IsUnlinkedShadow` is a live-traffic shadow with Unknown rules and no owner; it draws as an unlinked track, not a linked one with a flight plan. The Aircraft List Rules column and the info label read it as `UNK` (`AircraftModel.FlightRulesDisplay`; the plan string stays `UNKNOWN`).
+
+  On a STARS template it takes the Limited block (beacon code, Mode C, ident) even when dwelled or in a conflict; on an ERAM template it takes the beacon LDB (beacon in the callsign slot, Mode C, the special-purpose-code label), likewise dwelled or not.
+
+  A EuroScope tag keeps its level. It shows no reported/assigned squawk line, and neither the MVA tint nor STARS MSAW applies to Unknown rules (`StarsTrackDto.IsMsawInhibited` is true for them, owned or not); an owned shadow draws as an owned track, and `ASSUME` seeds its rules (step 2).
 - **Rendering** — `ScopeRenderer` draws a shadow's symbol as a dashed outline circle;
   `TargetColors.StaleAlpha` (128) applies to symbol and datablock when `LiveTrafficStale`. `GroundRenderer.DrawAircraft`
   uses the stroke `_shadowAircraftPaint` for shadows with the same stale alpha. Datablock content is untouched (`Status` = `LIVE` /

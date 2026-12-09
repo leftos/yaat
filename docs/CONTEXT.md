@@ -832,7 +832,10 @@ _Avoid_: live aircraft (ambiguous with a simulated aircraft in a live session), 
 A direct CRC-hub connection (vEDST, no negotiate id) that has called `JoinSession` on a same-CID CRC session, its **primary**: it reads the primary's room, position and ERAM sector, registers no position of its own, and may call only an allowlist of hub methods (docs/crc-display-state.md).
 
 **Unknown rules**:
-The flight-rules reading (`LiveTrackRules.Unknown`) of a live track whose plan states none and whose beacon is no VFR conspicuity code, or that has no plan: a rules filter passes it only on "both", and the shadow still best-guesses it VFR (docs/live-traffic.md).
+The flight-rules reading (`LiveTrackRules.Unknown`) of a live track whose plan states none and whose beacon is no VFR conspicuity code, or that has no plan: a rules filter passes it only on "both", and the shadow keeps it as `UNKNOWN` until `ASSUME` seeds it VFR or IFR (docs/live-traffic.md).
+
+**Unlinked shadow**:
+An unowned live shadow whose rules are Unknown: ERAM never correlates it and the Radar draws it as an unlinked track (STARS Limited block, ERAM beacon LDB, `UNK` in the Rules column) (docs/live-traffic.md).
 
 ## ERAM commands
 

@@ -1636,7 +1636,7 @@ YAAT knows the FAA-charted Minimum Vectoring Altitude (MVA) for every facility t
 
 - **Datablock altitude tint** — an airborne IFR aircraft's datablock altitude is drawn **red** when it is below the MVA for its position and **amber** when within 100 ft of it (both the STARS datablock and the EuroScope tag).
 
-  VFR aircraft (MSAW-inhibited by default) and positions outside charted coverage show no tint. Toggle live with the **MVA** tile on the toolbar; the per-scenario default follows the student's position type (Approach/Center on, Ground/Tower off) and is configurable in **Settings › Radar › Overlays**.
+  VFR and unknown-rules aircraft (MSAW-inhibited by default) and positions outside charted coverage show no tint. Toggle live with the **MVA** tile on the toolbar; the per-scenario default follows the student's position type (Approach/Center on, Ground/Tower off) and is configurable in **Settings › Radar › Overlays**.
 - **Ctrl + hover** — hold **Ctrl** while moving the cursor to read the MVA floor and sector under the pointer and the sector slices over it; over an airborne aircraft's target, the slice holding its altitude is highlighted.
 - **Right-click the map** — the empty-map menu lists the MVA and its sector at that point, where one is charted.
 
@@ -3290,7 +3290,11 @@ On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙)
 
   **Start Live Session...** also takes a *Start at (UTC)* time to open a session in the past straight away. At most two rooms can be behind real time at once. **Go Live** from anywhere drops back to now: every shadow is re-acquired where the aircraft really are and the terminal says how far real traffic moved on. On a server without a feed log, resuming rejoins real time the same way.
 
-- **How they look** — on the radar a shadow's position symbol is drawn **dashed** instead of solid; on the Ground View its silhouette is an outline instead of a filled shape. The datablock is a normal datablock, and the Info column reads `LIVE`. When the feed misses its sweeps the shadow **coasts**: it keeps moving on its last vector at half brightness and the Info column reads `LIVE CST`; a shadow that stays stale, leaves the airspace, or is dropped by the feed disappears.
+- **How they look** — on the radar a shadow's position symbol is drawn **dashed** instead of solid; on the Ground View its silhouette is an outline instead of a filled shape. The datablock is a normal datablock, and the Info column reads `LIVE`.
+
+  When the feed has not said whether a shadow is VFR or IFR, its Rules column reads `UNK`. Until someone takes it, that shadow is drawn **unlinked**: a STARS Limited block (beacon code, altitude, ident) or an ERAM beacon block, with no flight-plan fields, no VFR or IFR marker, no reported-versus-assigned code line and no MVA tint.
+
+  It raises no MSAW and no STARS conflict alert; on an ERAM scope it can still alert against a tracked simulated aircraft as a Mode C intruder while nobody owns it. Once you own it, it draws like any owned track. When the feed misses its sweeps the shadow **coasts**: it keeps moving on its last vector at half brightness and the Info column reads `LIVE CST`; a shadow that stays stale, leaves the airspace, or is dropped by the feed disappears.
 - **Real-world controllers** — shadows show up *tracked by the real world*: the datablock carries the actual controlling sector from the feed (TRACON positions, center sectors), pending handoffs play out as the real controllers pass the aircraft, and the controller list fills with the facility's positions marked "Real World".
 
   Your own **track actions win silently**: TRACK takes the target from the feed (DROP gives it back), ASSUME takes the whole aircraft — you're one controller among many, the rest just happen to be real.
@@ -3305,7 +3309,11 @@ On servers that carry a live-traffic (FAA SWIM) feed, the session-settings (⚙)
   Track and coordination commands work as on any target without assuming; `DEL` hides that shadow for the rest of the session. The right-click menus work the same way: an airborne shadow's menu offers **Assume control** and **Assume and track** at the top, then the same headings, altitudes, speeds, clearances, squawk, track, coordination and **Warp** items a simulated aircraft gets, and picking one assumes the shadow before applying it.
 
   The pilot-query items (**Ask pilot**) and **Edit flight plan** are left out until you assume it. A surface shadow's menu keeps only the Track submenu, Coordination, display items and **Delete**.
-- **Assume control** — right-click an *airborne* shadow and pick **Assume control** (or type `ASSUME UAL123`) to turn it into a simulated aircraft in place: it keeps its position, altitude, speed, heading, squawk and flight plan, and from then on flies its route and takes every command. **Assume and track** does the same and then tracks it. Surface shadows (ASDE-X targets on the ground) cannot be assumed. Assumed by mistake?
+- **Assume control** — right-click an *airborne* shadow and pick **Assume control** (or type `ASSUME UAL123`) to turn it into a simulated aircraft in place: it keeps its position, altitude, speed, heading, squawk and flight plan, and from then on flies its route and takes every command. **Assume and track** does the same and then tracks it. Surface shadows (ASDE-X targets on the ground) cannot be assumed.
+
+  An aircraft whose rules were unknown is seeded VFR below FL180 and IFR at or above it (Class A), and the terminal shows an amber note, "Flight rules were unknown from the feed; seeded VFR" (or "seeded IFR (Class A)").
+
+  Assumed by mistake?
 
   Right-click the aircraft and pick **Release to live feed** (directly above **Delete**; on the radar it is under **Sim Control**), or type `UNASSUME UAL123`: it removes the simulated aircraft and releases the callsign to the feed — if the feed still tracks the real aircraft, its shadow reappears on the next update where the aircraft really is (if the feed has since dropped it, nothing comes back: the aircraft is simply gone).
 
