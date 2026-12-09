@@ -1861,6 +1861,8 @@ Strip state is owned by the server and broadcast to every client in the room —
 
 The same view is also available in any browser at `/vstrips/` on the server (no install required), backed by the WASM [`Yaat.VStrips.Web`](tools/Yaat.VStrips.Web/) bundle. The browser strips (and TDLS) apps support the usual page-refresh shortcuts — **F5** and **Ctrl+R** (**Cmd+R** on macOS) — to reconnect after a hiccup.
 
+On a touch tablet such as an iPad, the browser strips and vTDLS apps work by touch. **Press and hold** (about half a second) on a strip or an empty rack to open the right-click menu; lifting your finger after the menu opens picks nothing. A **tap** selects a strip, and a **drag** starts after about 10 px of movement, so a small wobble does nothing. A pan that starts on a strip drags it, even where the racks scroll and even from its annotation text box (a tap in the box still focuses it for typing; the box has no long-press menu). A pan from empty rack space scrolls the racks, and the page itself never scrolls or zooms under a drag. With a pen, hold **Shift** or **Alt** to skip the long press. The mouse works as before.
+
 #### Opening the tab
 
 The Strips tab appears next to Aircraft List / Ground View / Radar as soon as the server tells the client which strip bays the student position can access. There is one **student entry** for the position you connected as, plus optional extra entries for any other facility your position can see.
@@ -2043,7 +2045,7 @@ Pop-out state for the student strips entry is saved in `preferences.json` under 
 
 The **vTDLS** tab is YAAT's emulation of vNAS's [Tower Data Link Services](https://tdls.virtualnas.net/) web app — the Pre-Departure Clearance (PDC) console real controllers use to issue clearances over data-link. It opens next to **Strips** under **View → Windows → vTDLS** as soon as the server tells the client which TDLS facilities the student position can access (typically the position's own ATCT, plus any consolidated child facilities when working a parent TRACON).
 
-vTDLS state lives on the server and broadcasts over SignalR — there is no CRC topic counterpart, so trainees do not see a vTDLS view in their CRC. The same display is also available in any browser at `/vtdls/` on the server (no install), backed by the WASM `Yaat.VTdls.Web` bundle.
+vTDLS state lives on the server and broadcasts over SignalR — there is no CRC topic counterpart, so trainees do not see a vTDLS view in their CRC. The same display is also available in any browser at `/vtdls/` on the server (no install), backed by the WASM `Yaat.VTdls.Web` bundle. On a touch tablet it works by touch as the browser strips app does (see Flight Strips).
 
 The browser page survives a dropped connection: after the automatic reconnect it rejoins the last room (even when the drop came during the first join), keeps its facility page when it is still accessible, and lists the items again; the status line reads "Reconnected — rejoining room <id>...". When a scenario is loaded or unloaded it refreshes the accessible facilities and loads a page, even if it joined before any scenario was loaded, or empties the page when none is accessible ("Scenario loaded — TDLS facility <name>", "Scenario unloaded — TDLS facility <name>", or "… — no TDLS facility accessible"). In the desktop client, choosing the facility already shown asks the server for the full vTDLS state again.
 

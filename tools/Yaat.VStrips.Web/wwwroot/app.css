@@ -122,3 +122,22 @@ html, body {
     color: #777;
     text-align: center;
 }
+
+/* Touch tablets: the app handles its own touches (long-press menus, strip
+   drags), so the browser must not pan, zoom, bounce, show its long-press
+   callout or select text over it. */
+html, body, #out {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+}
+
+/* The landing form stays selectable (with a mouse too), and every text field
+   (the form's and the app's hidden text-input element) keeps text selection:
+   iOS Safari will not type into an input that inherits user-select: none. */
+.landing-form, #out input, #out textarea {
+    -webkit-user-select: text;
+    user-select: text;
+}

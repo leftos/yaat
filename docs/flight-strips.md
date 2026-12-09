@@ -1176,6 +1176,7 @@ Views/Find/
 
 Views/VStrips/
   VStripsView.axaml(.cs)        # Embedded vStrips UserControl. Pointer-capture strip drag (no OS DnD): display-rate ghost + animated drop-preview gap with index hysteresis, Esc cancel, wheel scroll + edge autoscroll mid-drag, drop-settle animation. Also hosts the FindBar overlay (Ctrl+F, scoped to the shown bay), sticky-bottom rack scroll, the "Auto-sort this rack" menu item and the pinned top "auto-sort on" rack banner (PinAutoSortBanners).
+  StripPressGesture.cs          # The pointer-type decisions of a strip press, free of Avalonia pointer events so they unit-test without a touch device: drag threshold per pointer type (2 px mouse, 10 px touch and pen) and the touch/pen long-press (500 ms) that opens the same menu a right-press opens (skipped with Shift or Alt, and inside an annotation TextBox). ILongPressScheduler is the timer seam (DispatcherLongPressScheduler in production). Used by VStripsView.
   StickyScroll.cs               # Pure decision for the racks ScrollViewer sticky-bottom behavior — re-pin to bottom when content grows while the user was already at the bottom. Unit-tested.
   FlightStripControl.axaml(.cs) # Custom control rendering CRC-matching strip visuals (cream cells, barcode, handwriting, offset, disconnected ✗, selection ring, cyan find-match highlight); commits edited cells to its IFlightStripHost ancestor; IsAuthoring is the Flight Strip Editor mode
   IFlightStripHost.cs           # What FlightStripControl commits annotations, half-strip cells and separator labels to; VStripsView and the Scenario Editor's FlightStripEditorWindow implement it
@@ -1197,10 +1198,11 @@ App.axaml(.cs)                   # XAML app root. Holds LocationSearch/LocationO
 MainView.axaml(.cs)              # Root view. Hosts VStripsView, handles auto-join via BrowserStripsTransport, surfaces the missing-identity landing form.
 wwwroot/index.html               # WASM host page; loaded by yaat-server's static-file middleware at /vstrips/.
 wwwroot/main.js                  # Boot script — passes window.location.search + origin into the WASM Main args.
-wwwroot/app.css                  # Page chrome (status footer, landing form).
+wwwroot/app.css                  # Page chrome (status footer, landing form) and the touch rule (touch-action none, no long-press callout, no text selection, no overscroll) that keeps the browser from scrolling or zooming the page under a drag (vTDLS's app.css carries the same rule).
 runtimeconfig.template.json      # net10.0-browser runtime config (JsonSerializerIsReflectionEnabledByDefault=true so SignalR JoinRoom works in WASM).
 test/smoke.mjs                   # Headless WASM smoke test (Playwright).
 test/live.mjs                    # Live-server smoke test against a running yaat-server instance.
+test/touch-webkit.mjs            # Headless WebKit touch check (Playwright, iPad Pro 11 profile) of the vStrips and vTDLS apps: tap, 10 px touch drag, long-press menus, no page scroll or zoom under a drag, pan from a strip or its annotation box, rack scroll from empty space. Screenshots under .tmp/wk/. Run it against a yaat-server started from source with ASPNETCORE_URLS=http://localhost:5131, ASPNETCORE_ENVIRONMENT=Development and Yaat__Auth__RequireVatsimAuth=false (the web bundles published into its wwwroot): node tools/Yaat.VStrips.Web/test/touch-webkit.mjs http://localhost:5131 (--explore stops after the first screenshots).
 ```
 
 ### Yaat.Sim (`src/Yaat.Sim/`)

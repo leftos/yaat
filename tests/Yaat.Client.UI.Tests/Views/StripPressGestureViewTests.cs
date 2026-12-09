@@ -1,0 +1,633 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Xunit;
+using Yaat.Client.UI.Tests.Helpers;
+using Yaat.Client.ViewModels;
+using Yaat.Client.Views.VStrips;
+
+namespace Yaat.Client.UI.Tests.Views;
+
+// The touch long-press wiring in VStripsView, driven by hand-raised touch
+// pointer events and a hand-fired long-press scheduler: the menu belongs to
+// the press target, one contact arms, Shift/Alt never arm, a fired press is
+// cancelled (no drag), and the touch drag threshold is 10px.
+public class StripPressGestureViewTests
+{
+    [AvaloniaFact]
+    public void TouchLongPress_OverStrip_OpensThatStripsMenuAtPressPoint()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Point pressInView = s1.TranslatePoint(new Point(30, 20), rig.View)!.Value;
+            rig.Press(StripHitTarget(s1), Touch(1), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+
+            rig.Scheduler.Fire();
+
+            MenuFlyout? menu = rig.View.LongPressMenu;
+            Assert.NotNull(menu);
+            Assert.True(menu.IsOpen);
+            Assert.Equal(pressInView.X, menu.HorizontalOffset);
+            Assert.Equal(pressInView.Y, menu.VerticalOffset);
+            // The menu acts on the pressed strip: its Delete deletes S1.
+            MenuItem delete = menu.Items.OfType<MenuItem>().Single(i => (i.Header as string) == "Delete");
+            menu.Hide();
+            delete.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            WaitForCaptured(rig.Captured, 1);
+            Assert.Equal("STRIPD S1", Assert.Single(rig.Captured).Command);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchLongPress_OverEmptyRack_OpensEmptyRackMenu()
+    {
+        Rig rig = Boot();
+        try
+        {
+            Border rack1 = rig.View.GetVisualDescendants().OfType<Border>().Single(b => b.Tag is StripRackViewModel { RackIndex: 1 });
+            rig.Press(rack1, Touch(1), rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value);
+
+            rig.Scheduler.Fire();
+
+            MenuFlyout? menu = rig.View.LongPressMenu;
+            Assert.NotNull(menu);
+            Assert.True(menu.IsOpen);
+            Assert.Contains("Add half-strip", Headers(menu));
+            Assert.DoesNotContain("Offset", Headers(menu));
+            menu.Hide();
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchReleasedBeforeFire_OpensNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+            rig.Release(StripHitTarget(s1), finger, at);
+            Assert.True(rig.Scheduler.Disposed);
+
+            rig.Scheduler.Fire();
+
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchCancelledBeforeFire_OpensNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Border target = StripHitTarget(s1);
+            Pointer finger = Touch(1);
+            // Touch-down captures the contact to its hit element (TouchDevice's
+            // implicit capture); a platform cancel (DOM pointercancel ->
+            // RawPointerEventType.TouchCancel) drops that capture, which raises
+            // PointerCaptureLost on the element and every ancestor.
+            finger.Capture(target);
+            rig.Press(target, finger, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            finger.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(rig.Scheduler.Disposed, "the cancelled touch left the long-press armed");
+
+            rig.Scheduler.Fire();
+
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchLongPress_PressedStripRemovedBeforeFire_OpensNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            rig.Press(StripHitTarget(s1), Touch(1), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            StripRackViewModel rack0 = rig.Vm.Bays[0].Racks[0];
+            rack0.Strips.Remove(rack0.Strips.Single(s => s.Id == "S1"));
+            Dispatcher.UIThread.RunJobs();
+
+            rig.Scheduler.Fire();
+
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SecondTouchWhileArmed_Cancels()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            FlightStripControl s2 = StripControl(rig.View, "S2");
+            rig.Press(StripHitTarget(s1), Touch(1), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Press(StripHitTarget(s2), Touch(2), s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+
+            Assert.True(rig.Scheduler.Disposed);
+            Assert.Equal(1, rig.Scheduler.ScheduleCount);
+            rig.Scheduler.Fire();
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchMove_NinePixelsKeepsPress_ElevenPixelsStartsDrag()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 9, at.Y));
+            Assert.True(source.IsVisible, "a 9px touch move started a drag");
+            Assert.False(rig.Scheduler.Disposed, "a 9px touch move cancelled the long-press");
+
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y));
+            Assert.False(source.IsVisible, "an 11px touch move did not start a drag");
+            Assert.True(rig.Scheduler.Disposed, "the drag left the long-press armed");
+
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ShiftTouchPress_NeverArms()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            rig.Press(StripHitTarget(s1), Touch(1), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value, KeyModifiers.Shift);
+
+            Assert.Equal(0, rig.Scheduler.ScheduleCount);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchLongPress_CancelsPendingPress_ReleaseStartsNoDragOrReorder()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+
+            rig.Scheduler.Fire();
+            MenuFlyout? menu = rig.View.LongPressMenu;
+            Assert.NotNull(menu);
+            menu.Hide();
+
+            // A move far past the touch threshold would start a drag on a
+            // live press; after the long-press it is inert, and so is the
+            // release.
+            var away = new Point(at.X + 20, at.Y - 20);
+            rig.Move(StripHitTarget(s1), finger, away);
+            Assert.True(source.IsVisible, "the long-press left the press live: the move started a drag");
+            rig.Release(StripHitTarget(s1), finger, away);
+
+            // The press's selection stands; nothing was emitted or reordered.
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+            Assert.Empty(rig.Captured);
+            Assert.Equal(["S1", "S2"], [.. rig.Vm.Bays[0].Racks[0].Strips.Select(s => s.Id)]);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchLongPress_Disconnected_OpensNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            rig.Press(StripHitTarget(s1), Touch(1), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            rig.Vm.SetConnected(false);
+            Dispatcher.UIThread.RunJobs();
+
+            rig.Scheduler.Fire();
+
+            Assert.Null(rig.View.LongPressMenu);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ViewDetached_CancelsPendingLongPress()
+    {
+        Rig rig = Boot();
+        FlightStripControl s1 = StripControl(rig.View, "S1");
+        rig.Press(StripHitTarget(s1), Touch(1), s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+
+        rig.Close();
+
+        Assert.True(rig.Scheduler.Disposed);
+    }
+
+    // A platform-cancelled touch (DOM pointercancel -> TouchCancel) raises
+    // PointerCaptureLost and no release: the press it made must not survive
+    // into the next gesture, which starts off a strip and returns early.
+    [AvaloniaFact]
+    public void CancelledTouch_ThenTouchPressOffStrip_DragsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Border target = StripHitTarget(s1);
+            Pointer cancelled = Touch(1);
+            cancelled.Capture(target);
+            rig.Press(target, cancelled, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            cancelled.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Border rack1 = EmptyRack(rig);
+            Pointer finger = Touch(2);
+            Point at = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            rig.Press(rack1, finger, at);
+            rig.Move(rack1, finger, new Point(at.X + 20, at.Y));
+
+            Assert.True(source.IsVisible, "a press after a cancelled touch dragged the cancelled press's strip");
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CancelledTouch_ThenMousePressOffStrip_DragsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Border target = StripHitTarget(s1);
+            Pointer cancelled = Touch(1);
+            cancelled.Capture(target);
+            rig.Press(target, cancelled, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            cancelled.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Border rack1 = EmptyRack(rig);
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            Point at = rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value;
+            rig.Press(rack1, mouse, at);
+            rig.Move(rack1, mouse, new Point(at.X + 20, at.Y));
+
+            Assert.True(source.IsVisible, "a mouse press after a cancelled touch dragged the cancelled press's strip");
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A touch or pen pan that starts on a strip drags the strip, so the racks'
+    // scroll gesture (5px on touch) must not take that contact; empty rack
+    // space, the bay bar and the scrollbars keep panning. Mouse is unchanged.
+    [AvaloniaFact]
+    public void TouchPressOnStrip_PreventsScrollGestureRecognition()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+
+            Assert.True(finger.IsGestureRecognitionSkipped, "a touch press on a strip left the racks' scroll gesture live");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MousePressOnStrip_AndTouchPressOnEmptyRack_LeaveScrollGestureRecognition()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Press(StripHitTarget(s1), mouse, s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
+            Assert.False(mouse.IsGestureRecognitionSkipped, "a mouse press on a strip prevented the racks' scroll gesture");
+
+            Border rack1 = EmptyRack(rig);
+            Pointer finger = Touch(2);
+            rig.Press(rack1, finger, rack1.TranslatePoint(new Point(50, rack1.Bounds.Height - 20), rig.Window)!.Value);
+            Assert.False(finger.IsGestureRecognitionSkipped, "a touch press on empty rack space stopped the racks panning");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A touch or pen pan that starts in a strip's annotation text box drags the
+    // strip too, so the racks' scroll gesture must not take that contact either;
+    // the long-press stays off inside the box. Mouse is unchanged there.
+    [AvaloniaFact]
+    public void TouchPressInStripTextBox_PreventsScrollGestureRecognition_WithoutArming()
+    {
+        Rig rig = Boot();
+        try
+        {
+            TextPresenter text = AnnotationText(StripControl(rig.View, "S1"));
+            Point at = Centre(text, rig.Window);
+            Pointer finger = Touch(1);
+            rig.Press(text, finger, at);
+
+            Assert.True(finger.IsGestureRecognitionSkipped, "a touch press in a strip's text box left the racks' scroll gesture live");
+            Assert.Equal(0, rig.Scheduler.ScheduleCount);
+
+            rig.Release(text, finger, at);
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Press(text, mouse, at);
+            Assert.False(mouse.IsGestureRecognitionSkipped, "a mouse press in a strip's text box prevented the racks' scroll gesture");
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchPanFromStripTextBox_NinePixelsKeepsPress_ElevenPixelsDragsTheStrip()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            TextPresenter text = AnnotationText(s1);
+            Point at = Centre(text, rig.Window);
+            Pointer finger = Touch(1);
+            rig.Press(text, finger, at);
+
+            rig.Move(text, finger, new Point(at.X - 9, at.Y));
+            Assert.True(source.IsVisible, "a 9px touch move in the text box started a drag");
+
+            rig.Move(text, finger, new Point(at.X - 11, at.Y));
+            Assert.False(source.IsVisible, "an 11px touch pan from the text box did not drag the strip");
+
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TouchTapInStripTextBox_FocusesTheBox()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            TextBox box = AnnotationBox(s1);
+            TextPresenter text = AnnotationText(s1);
+            Point at = Centre(text, rig.Window);
+            Pointer finger = Touch(1);
+
+            rig.Press(text, finger, at);
+            rig.Release(text, finger, at);
+
+            Assert.True(box.IsFocused, "a touch tap in a strip's text box did not focus it for typing");
+            Assert.True(s1.FindAncestorOfType<ContentPresenter>()!.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // The capture-lost of the pressing pointer is what ends a cancelled touch's
+    // press (it raises no release): a later move from a pointer that never
+    // pressed must not drag the cancelled press's strip.
+    [AvaloniaFact]
+    public void CancelledTouch_ThenMoveFromPointerThatNeverPressed_DragsNothing()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Border target = StripHitTarget(s1);
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer cancelled = Touch(1);
+            cancelled.Capture(target);
+            rig.Press(target, cancelled, at);
+            cancelled.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+
+            var mouse = new Pointer(0, PointerType.Mouse, true);
+            rig.Move(target, mouse, new Point(at.X + 20, at.Y));
+
+            Assert.True(source.IsVisible, "a move after a cancelled touch dragged the cancelled press's strip");
+            Assert.Empty(rig.Captured);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // A capture-lost for another pointer (a second finger, the mouse) leaves
+    // the press alone: the pressing finger's pan still drags its strip.
+    [AvaloniaFact]
+    public void CaptureLostForAnotherPointer_KeepsThePress_ElevenPixelsStartsDrag()
+    {
+        Rig rig = Boot();
+        try
+        {
+            FlightStripControl s1 = StripControl(rig.View, "S1");
+            ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
+            Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
+            Pointer finger = Touch(1);
+            rig.Press(StripHitTarget(s1), finger, at);
+            Pointer other = Touch(2);
+            other.Capture(EmptyRack(rig));
+            other.Capture(null);
+            Dispatcher.UIThread.RunJobs();
+
+            rig.Move(StripHitTarget(s1), finger, new Point(at.X + 11, at.Y));
+
+            Assert.False(source.IsVisible, "a capture-lost for another pointer dropped the press: the pan did not drag");
+            rig.Window.DispatchKey(Key.Escape);
+            Assert.True(source.IsVisible);
+        }
+        finally
+        {
+            rig.Close();
+        }
+    }
+
+    // ── helpers ─────────────────────────────────────────────────
+
+    private sealed record Rig(
+        VStripsViewModel Vm,
+        VStripsView View,
+        Window Window,
+        FakeLongPressScheduler Scheduler,
+        List<(string Callsign, string Command)> Captured
+    )
+    {
+        public void Press(Interactive target, Pointer pointer, Point inWindow, KeyModifiers modifiers = KeyModifiers.None)
+        {
+            var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+            target.RaiseEvent(new PointerPressedEventArgs(target, pointer, Window, inWindow, 0, props, modifiers));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Move(Interactive target, Pointer pointer, Point inWindow)
+        {
+            var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
+            target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, Window, inWindow, 0, props, KeyModifiers.None));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Release(Interactive target, Pointer pointer, Point inWindow)
+        {
+            var props = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased);
+            target.RaiseEvent(new PointerReleasedEventArgs(target, pointer, Window, inWindow, 0, props, KeyModifiers.None, MouseButton.Left));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Close()
+        {
+            Window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static Rig Boot()
+    {
+        (VStripsViewModel vm, List<(string Callsign, string Command)> captured) = VStripsViewInteractionTests.MakeVm();
+        VStripsViewInteractionTests.SeedBays(vm, VStripsViewInteractionTests.SimpleConfig());
+        VStripsViewInteractionTests.SeedStripsInBay(
+            vm,
+            "bay-gnd",
+            [
+                ["S1", "S2"],
+                [],
+            ]
+        );
+        vm.SetConnected(true);
+        (Window window, VStripsView view) = VStripsViewInteractionTests.BootView(vm);
+        var scheduler = new FakeLongPressScheduler();
+        view.UseLongPressScheduler(scheduler);
+        return new Rig(vm, view, window, scheduler, captured);
+    }
+
+    private static Pointer Touch(int id) => new(id, PointerType.Touch, id == 1);
+
+    /// <summary>The second rack of the seeded bay: empty space the rack menu belongs to.</summary>
+    private static Border EmptyRack(Rig rig) =>
+        rig.View.GetVisualDescendants().OfType<Border>().Single(b => b.Tag is StripRackViewModel { RackIndex: 1 });
+
+    /// <summary>A visual inside the strip (not in a text box), as a fingertip on the strip body would hit.</summary>
+    private static Border StripHitTarget(FlightStripControl strip) =>
+        strip.GetVisualDescendants().OfType<Border>().First(b => !StripPressGesture.IsInsideTextBox(b));
+
+    /// <summary>The strip's first visible annotation text box.</summary>
+    private static TextBox AnnotationBox(FlightStripControl strip) =>
+        strip.GetVisualDescendants().OfType<TextBox>().First(t => t.Classes.Contains("annotation") && t.IsEffectivelyVisible);
+
+    /// <summary>The text presenter inside the strip's annotation box: where a fingertip on the box's text lands.</summary>
+    private static TextPresenter AnnotationText(FlightStripControl strip) =>
+        AnnotationBox(strip).GetVisualDescendants().OfType<TextPresenter>().First();
+
+    private static Point Centre(Visual visual, Window window) =>
+        visual.TranslatePoint(new Point(visual.Bounds.Width / 2, visual.Bounds.Height / 2), window)!.Value;
+
+    private static void WaitForCaptured(List<(string Callsign, string Command)> captured, int count)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        while (captured.Count < count)
+        {
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromMinutes(2), $"dispatched {captured.Count} of {count} command(s)");
+            System.Threading.Thread.Sleep(25);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static List<string?> Headers(MenuFlyout menu) => [.. menu.Items.OfType<MenuItem>().Select(i => i.Header as string)];
+
+    private static FlightStripControl StripControl(VStripsView view, string stripId) =>
+        view.GetVisualDescendants()
+            .OfType<FlightStripControl>()
+            .Single(c =>
+                ((c.DataContext as StripItemViewModel)?.Id == stripId)
+                && c.GetVisualAncestors().OfType<Border>().Any(b => b.Tag is StripRackViewModel)
+            );
+}

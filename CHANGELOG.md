@@ -4,6 +4,7 @@
 
 ### Added
 
+- The browser vStrips and vTDLS apps work on a touch tablet: press and hold opens menus, and a strip drags after a short move.
 - The Aircraft List has an Age column, and a live-traffic aircraft's right-click menu shows when it last updated, e.g. "Last update 25 s ago (ASDE-X)".
 
 ### Changed

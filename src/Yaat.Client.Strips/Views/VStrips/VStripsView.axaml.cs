@@ -1,6 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -176,6 +178,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // own wheel handling (which would ignore a vertical wheel on a
         // horizontal-only scroller).
         _bayBarScroller?.AddHandler(PointerWheelChangedEvent, OnBayBarWheel, RoutingStrategies.Tunnel);
+
+        // Touch and pen presses held still open the strip / empty-rack menu
+        // (the right-press menus); StripPressGesture owns the timer.
+        _pressGesture = CreatePressGesture(DispatcherLongPressScheduler.Instance);
 
         // Drag-source wiring at the UserControl level (Tunnel) so pointer
         // presses on any strip — rack or printer — can participate in the
@@ -716,82 +722,59 @@ public partial class VStripsView : UserControl, IFlightStripHost
         Dragging,
     }
 
-    // 2px: a drag engages almost immediately (Windows' system drag threshold
-    // is 4px — user feedback drove this tighter twice), while a steady
-    // click-to-edit still stays a click. Any lower and ordinary clicks with
-    // slight hand movement start promoting to accidental micro-drags.
-    private const double DragThresholdSq = 2.0 * 2.0;
+    // The drag threshold depends on the pointer type the press recorded:
+    // mouse 2px, touch and pen 10px (StripPressGesture.DragThresholdSq).
     private Point _pressPos;
+    private PointerType _pressPointerType;
+    private StripPressGesture _pressGesture;
+
+    // The long-press target recorded at the press: the strip (and its control)
+    // or the empty rack. The fire path opens the menu for it, never for
+    // whatever lies under the point by then.
+    private FlightStripControl? _longPressStripView;
+    private StripItemViewModel? _longPressStrip;
+    private Border? _longPressRack;
     private FlightStripControl? _pressedStripView;
     private DragState _dragState;
 
+    // The pointer that recorded the Pressed state above. A platform-cancelled
+    // touch drops its implicit capture without a PointerReleased, so the
+    // capture-lost for this pointer is what clears that press.
+    private int? _pressPointerId;
+
     private async void OnStripPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        PointerPointProperties props = e.GetCurrentPoint(this).Properties;
-
-        if (e.Source is not Visual hit || DataContext is not VStripsViewModel vm)
+        if (!TryGetPressTarget(e, out Visual? hit, out VStripsViewModel? vm))
         {
             return;
         }
-
-        // A completed drop's ghost is still settling into its slot — ignore
-        // new strip presses for the ~130ms window so a second drag can't
-        // stomp the in-flight ghost or drop-preview state.
-        if (_isSettling)
-        {
-            return;
-        }
-
-        if (!vm.IsConnected)
-        {
-            return;
-        }
-
-        FlightStripControl? stripView = hit.FindAncestorOfType<FlightStripControl>();
 
         // Right-click: strip → strip context menu; empty rack space → empty-rack
         // menu (add half-strip / separator / blank). Matches CRC's docs/crc/
         // vstrips.md:186 (add separator) and :180 (add half-strip).
+        PointerPointProperties props = e.GetCurrentPoint(this).Properties;
         if (props.IsRightButtonPressed)
         {
-            if (stripView?.Tag is StripItemViewModel rcStrip)
-            {
-                ShowStripContextMenu(stripView, rcStrip, vm);
-                e.Handled = true;
-                return;
-            }
-            Border? rackBorder = FindRackBorder(hit);
-            if (rackBorder?.Tag is StripRackViewModel rack)
-            {
-                ShowEmptyRackMenu(rackBorder, rack, vm);
-                e.Handled = true;
-                return;
-            }
+            e.Handled |= TryShowContextMenu(hit, vm, at: null, out _);
             return;
         }
 
-        if (stripView?.Tag is not StripItemViewModel strip)
-        {
-            return;
-        }
+        // A press that is not a right-press starts a fresh gesture: drop any
+        // press state a cancelled contact left behind, so the next move cannot
+        // drag that earlier strip.
+        CancelPendingPress();
+        FlightStripControl? stripView = hit.FindAncestorOfType<FlightStripControl>();
+        ArmLongPress(e, hit, stripView);
 
-        if (!props.IsLeftButtonPressed)
+        if ((stripView?.Tag is not StripItemViewModel strip) || !props.IsLeftButtonPressed)
         {
             return;
         }
 
         vm.SelectedStrip = strip;
 
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        if (await TryModifierShortcutAsync(e, vm, strip))
         {
-            await vm.ToggleOffsetAsync(strip);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
-        {
-            await vm.DeleteStripAsync(strip);
             e.Handled = true;
             return;
         }
@@ -803,10 +786,76 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _pressedStripView = stripView;
         _dragState = DragState.Pressed;
         _draggingStrip = strip;
+        _pressPointerId = e.Pointer.Id;
+    }
+
+    /// <summary>
+    /// The press's source and view model, or false when the press is not ours to
+    /// handle: no visual source, no view model, disconnected, or a completed
+    /// drop's ghost still settling into its slot (presses are ignored for that
+    /// ~130ms window so a second drag can't stomp the in-flight ghost or
+    /// drop-preview state).
+    /// </summary>
+    private bool TryGetPressTarget(PointerPressedEventArgs e, [NotNullWhen(true)] out Visual? hit, [NotNullWhen(true)] out VStripsViewModel? vm)
+    {
+        hit = e.Source as Visual;
+        vm = DataContext as VStripsViewModel;
+        return (hit is not null) && (vm is not null) && !_isSettling && vm.IsConnected;
+    }
+
+    /// <summary>
+    /// Records the press target (the strip, or else the empty rack) and the
+    /// pointer type, and arms the long-press that opens the same menus a
+    /// right-press opens. Only touch and pen presses with neither Shift nor
+    /// Alt held arm; armed before the strip check so a hold on empty rack
+    /// space reaches the empty-rack menu. A touch or pen press on a strip also
+    /// stops the racks' scroll gesture, even one that does not arm (a press in
+    /// the annotation box), so a pan drags the strip.
+    /// </summary>
+    private void ArmLongPress(PointerPressedEventArgs e, Visual hit, FlightStripControl? stripView)
+    {
+        _pressPointerType = e.Pointer.Type;
+        _longPressStrip = stripView?.Tag as StripItemViewModel;
+        _longPressStripView = (_longPressStrip is null) ? null : stripView;
+        _longPressRack = (_longPressStrip is null) ? FindRackBorder(hit) : null;
+        _pressGesture.Press(e.Pointer, e.GetPosition(this), e.Source, e.KeyModifiers);
+
+        // A touch or pen pan that starts on a strip, its annotation text box
+        // included, drags the strip even where the racks can scroll that way.
+        // This is a Tunnel handler, so it runs before the bubble-phase class
+        // handler that feeds Avalonia's gesture recognizers (the racks'
+        // ScrollViewer, inside this view): the skip flag is set before any
+        // recognizer sees the press, and it lives on the pointer, so the scroll
+        // gesture never tracks this contact. The source is left out of the
+        // test (CanArm's text-box exclusion is the long-press's alone), and the
+        // press is not handled, so a tap in the text box still focuses it.
+        // Empty rack space, the bay bar and the scrollbars keep scrolling by
+        // pan (no press there has a strip to prevent it for).
+        if ((stripView is not null) && StripPressGesture.CanArm(e.Pointer.Type, source: null, e.KeyModifiers))
+        {
+            e.PreventGestureRecognition();
+        }
+    }
+
+    /// <summary>Shift+click offsets the strip, Alt+click deletes it; true when one ran.</summary>
+    private static async Task<bool> TryModifierShortcutAsync(PointerPressedEventArgs e, VStripsViewModel vm, StripItemViewModel strip)
+    {
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            await vm.ToggleOffsetAsync(strip);
+            return true;
+        }
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            await vm.DeleteStripAsync(strip);
+            return true;
+        }
+        return false;
     }
 
     private void OnStripPointerMoved(object? sender, PointerEventArgs e)
     {
+        _pressGesture.Move(e.Pointer, e.GetPosition(this));
         if (_dragState == DragState.Dragging)
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -820,7 +869,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
             return;
         }
 
-        if (_pressedStripView is null || _dragState != DragState.Pressed || _draggingStrip is not { } strip)
+        if ((_pressedStripView is null) || (_dragState != DragState.Pressed) || (_draggingStrip is not { } strip))
         {
             return;
         }
@@ -829,16 +878,14 @@ public partial class VStripsView : UserControl, IFlightStripHost
         {
             // Button released without our PointerReleased firing (rare, e.g.
             // capture lost to another window). Treat as click-end: clear state.
-            _pressedStripView = null;
-            _draggingStrip = null;
-            _dragState = DragState.Idle;
+            CancelPendingPress();
             return;
         }
 
         Point pos = e.GetPosition(this);
         double dx = pos.X - _pressPos.X;
         double dy = pos.Y - _pressPos.Y;
-        if (dx * dx + dy * dy < DragThresholdSq)
+        if (((dx * dx) + (dy * dy)) < StripPressGesture.DragThresholdSq(_pressPointerType))
         {
             return;
         }
@@ -855,9 +902,11 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// </summary>
     private void StartPointerDrag(PointerEventArgs e, StripItemViewModel strip)
     {
+        _pressGesture.Cancel();
         _dragState = DragState.Dragging;
         FlightStripControl stripView = _pressedStripView!;
         _pressedStripView = null;
+        _pressPointerId = null;
 
         if (DataContext is not VStripsViewModel)
         {
@@ -1020,6 +1069,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
 
     private void OnStripPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        _pressGesture.Release(e.Pointer);
         if (_dragState == DragState.Dragging)
         {
             CompleteDrag(e);
@@ -1030,12 +1080,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // edit via its own KeyDown / LostFocus path, so there's nothing to
         // do here when the press never promoted to a drag. Just clear state
         // so the next gesture starts fresh.
-        if (_dragState == DragState.Pressed)
-        {
-            _pressedStripView = null;
-            _draggingStrip = null;
-            _dragState = DragState.Idle;
-        }
+        CancelPendingPress();
     }
 
     /// <summary>
@@ -1325,6 +1370,19 @@ public partial class VStripsView : UserControl, IFlightStripHost
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        // A platform-cancelled touch (DOM pointercancel -> TouchCancel) drops
+        // the contact's implicit capture, raising this on every ancestor of
+        // the pressed element: the pending long-press of that pointer ends
+        // here, as on a release. A lift's own capture release lands after the
+        // release has already cancelled it.
+        _pressGesture.Release(e.Pointer);
+        // The same cancel ends the press state that pointer left behind: a
+        // cancelled touch raises no PointerReleased, so a move from a pointer
+        // that never pressed would otherwise drag the cancelled press's strip.
+        if (_pressPointerId == e.Pointer.Id)
+        {
+            CancelPendingPress();
+        }
         // Window deactivation, a popup stealing capture, or the echo of our
         // own Capture(null) — the latter is a no-op via CancelDrag's guard.
         CancelDrag();
@@ -1765,14 +1823,139 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// docs/crc/vstrips.md:197 (Offset), :221 (Push), :180 (half-strip slide),
     /// :193 (separator edit).
     /// </summary>
-    private void ShowStripContextMenu(Control anchor, StripItemViewModel strip, VStripsViewModel vm)
+    private MenuFlyout ShowStripContextMenu(Control anchor, StripItemViewModel strip, VStripsViewModel vm, Point? at)
     {
         MenuFlyout menu = BuildStripContextMenu(strip, vm, anchor);
-        // showAtPointer: true anchors the flyout at the current cursor
-        // position rather than the anchor control's top-left, which for
-        // a full-width rack Border would land far from where the user
-        // right-clicked.
-        menu.ShowAt(anchor, showAtPointer: true);
+        ShowMenu(menu, anchor, at);
+        return menu;
+    }
+
+    /// <summary>
+    /// Opens the menu a right-press opens over <paramref name="hit"/>: the strip
+    /// menu over a strip, the empty-rack menu over a rack. Returns false when
+    /// <paramref name="hit"/> is neither; <paramref name="shown"/> is the menu
+    /// opened (null when the empty-rack menu has no bay to add to).
+    /// </summary>
+    private bool TryShowContextMenu(Visual hit, VStripsViewModel vm, Point? at, out MenuFlyout? shown)
+    {
+        FlightStripControl? stripView = hit.FindAncestorOfType<FlightStripControl>();
+        if (stripView?.Tag is StripItemViewModel strip)
+        {
+            shown = ShowStripContextMenu(stripView, strip, vm, at);
+            return true;
+        }
+        Border? rackBorder = FindRackBorder(hit);
+        if (rackBorder?.Tag is StripRackViewModel rack)
+        {
+            shown = ShowEmptyRackMenu(rackBorder, rack, vm, at);
+            return true;
+        }
+        shown = null;
+        return false;
+    }
+
+    /// <summary>The menu the last long-press opened, or null when it opened none (for tests).</summary>
+    internal MenuFlyout? LongPressMenu { get; private set; }
+
+    /// <summary>Replaces the long-press timer (tests fire it by hand); cancels any pending long-press.</summary>
+    internal void UseLongPressScheduler(ILongPressScheduler scheduler)
+    {
+        _pressGesture.Cancel();
+        _pressGesture = CreatePressGesture(scheduler);
+    }
+
+    private StripPressGesture CreatePressGesture(ILongPressScheduler scheduler) => new(scheduler, OnLongPress);
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _pressGesture.Cancel();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnLongPress(Point pressPoint) => LongPressMenu = OpenLongPressMenu(pressPoint);
+
+    /// <summary>
+    /// The long-press fire path: cancels the press it fired on, so lifting the
+    /// finger neither drags nor clicks, then opens the menu a right-press opens
+    /// for the target the press recorded, anchored at
+    /// <paramref name="pressPoint"/> (view coordinates). Opens nothing when that
+    /// strip has left the tree or its rack, or the rack has left the tree.
+    /// </summary>
+    private MenuFlyout? OpenLongPressMenu(Point pressPoint)
+    {
+        CancelPendingPress();
+        (FlightStripControl? stripView, StripItemViewModel? strip, Border? rackBorder) = (_longPressStripView, _longPressStrip, _longPressRack);
+        (_longPressStripView, _longPressStrip, _longPressRack) = (null, null, null);
+        if (DataContext is not VStripsViewModel { IsConnected: true } vm)
+        {
+            return null;
+        }
+        if ((stripView is not null) && (strip is not null))
+        {
+            return IsLiveStrip(stripView, strip) ? ShowStripContextMenu(stripView, strip, vm, pressPoint) : null;
+        }
+        if ((rackBorder?.Tag is StripRackViewModel rack) && (TopLevel.GetTopLevel(rackBorder) is not null))
+        {
+            return ShowEmptyRackMenu(rackBorder, rack, vm, pressPoint);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// True when the pressed strip control is still in the tree, still shows
+    /// <paramref name="strip"/>, and (for a rack-mounted strip) its rack still
+    /// holds it.
+    /// </summary>
+    private static bool IsLiveStrip(FlightStripControl stripView, StripItemViewModel strip)
+    {
+        if ((TopLevel.GetTopLevel(stripView) is null) || !ReferenceEquals(stripView.Tag, strip))
+        {
+            return false;
+        }
+        return (FindRackBorder(stripView)?.Tag is not StripRackViewModel rack) || rack.Strips.Contains(strip);
+    }
+
+    /// <summary>
+    /// Drops the recorded press state when the press has not become a drag:
+    /// its strip, its pointer, and its Pressed state. A long-press fire, the
+    /// capture-lost of the pressing pointer (a platform-cancelled touch), a
+    /// release, a stale move with no button held and the start of every press
+    /// all reset through here.
+    /// </summary>
+    private void CancelPendingPress()
+    {
+        _pressPointerId = null;
+        if (_dragState != DragState.Pressed)
+        {
+            return;
+        }
+        _pressedStripView = null;
+        _draggingStrip = null;
+        _dragState = DragState.Idle;
+    }
+
+    /// <summary>
+    /// Shows a context menu: at the cursor for a right-press (<paramref name="at"/>
+    /// null), or with its top-left at <paramref name="at"/> (view coordinates)
+    /// for a long-press, which has no cursor to anchor to.
+    /// </summary>
+    private void ShowMenu(MenuFlyout menu, Control anchor, Point? at)
+    {
+        if (at is not { } point)
+        {
+            // showAtPointer: true anchors the flyout at the current cursor
+            // position rather than the anchor control's top-left, which for
+            // a full-width rack Border would land far from where the user
+            // right-clicked.
+            menu.ShowAt(anchor, showAtPointer: true);
+            return;
+        }
+        menu.Placement = PlacementMode.AnchorAndGravity;
+        menu.PlacementAnchor = PopupAnchor.TopLeft;
+        menu.PlacementGravity = PopupGravity.BottomRight;
+        menu.HorizontalOffset = point.X;
+        menu.VerticalOffset = point.Y;
+        menu.ShowAt(this);
     }
 
     /// <summary>
@@ -1922,17 +2105,18 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// when <see cref="VStripsViewModel.SeparatorsLocked"/> is true per the
     /// ARTCC config (docs/crc/vstrips.md:195).
     /// </summary>
-    private static void ShowEmptyRackMenu(Control anchor, StripRackViewModel rack, VStripsViewModel vm)
+    private MenuFlyout? ShowEmptyRackMenu(Control anchor, StripRackViewModel rack, VStripsViewModel vm, Point? at)
     {
         MenuFlyout? menu = BuildEmptyRackMenu(rack, vm);
         if (menu is null)
         {
-            return;
+            return null;
         }
         // The anchor is the rack Border, which is 547 px wide — ShowAt without
         // showAtPointer lands the menu at the Border's top-left, often at the
         // opposite end of the window from where the user right-clicked.
-        menu.ShowAt(anchor, showAtPointer: true);
+        ShowMenu(menu, anchor, at);
+        return menu;
     }
 
     /// <summary>
