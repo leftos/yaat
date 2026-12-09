@@ -10,7 +10,8 @@
 ### Changed
 
 - STARS conflict alerts show only to the facility owning one of the aircraft and its child facilities, follow handoffs, and unowned pairs show to nobody.
-- Live-traffic aircraft with unknown flight rules show "UNK", draw unlinked and get no MSAW or STARS CA; ASSUME seeds them VFR, or IFR from FL180.
+- Live-traffic aircraft with unknown flight rules show "UNK" and get no MSAW or STARS CA; ASSUME seeds them VFR, or IFR from FL180.
+- Live-traffic aircraft with unknown rules, or no flight plan, draw unlinked and stay ERAM Mode C intruders; feed flight rules show even without other plan data.
 - Live-traffic aircraft that stop updating stay in landing and line-up warnings, marked coasting; ASDE-X targets now coast after 45 seconds.
 
 ### Fixed

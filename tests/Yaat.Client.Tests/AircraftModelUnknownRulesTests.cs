@@ -24,14 +24,21 @@ public class AircraftModelUnknownRulesTests
         };
     }
 
+    /// <summary>A shadow squawking <paramref name="code"/>, with a flight-plan record when <paramref name="withPlan"/>.</summary>
+    private static AircraftModel ShadowOn(string rules, string? owner, uint code, bool withPlan)
+    {
+        AircraftModel ac = Shadow(rules, owner);
+        ac.BeaconCode = code;
+        ac.HasFlightPlanRecord = withPlan;
+        return ac;
+    }
+
     [Theory]
     [InlineData("UNKNOWN", null, true, true)]
     [InlineData("unknown", "", true, true)]
     [InlineData("UNKNOWN", "OAK_12_CTR", true, false)]
-    [InlineData("VFR", null, true, false)]
-    [InlineData("IFR", null, true, false)]
     [InlineData("UNKNOWN", null, false, false)]
-    public void IsUnlinkedShadow_OnlyForAnUnownedUnknownRulesShadow(string rules, string? owner, bool liveTraffic, bool expected)
+    public void IsUnlinkedShadow_UnknownRulesShadow_ByOwnerAndLiveness(string rules, string? owner, bool liveTraffic, bool expected)
     {
         AircraftModel ac = Shadow(rules, owner);
         ac.IsLiveTraffic = liveTraffic;
@@ -39,13 +46,45 @@ public class AircraftModelUnknownRulesTests
         Assert.Equal(expected, ac.IsUnlinkedShadow);
     }
 
+    /// <summary>
+    /// An unowned shadow's correlation decides whether it draws unlinked, not its rules: a plan-less VFR conspicuity shadow and a
+    /// correlated IFR one are linked; a plan-less one on a discrete code is unlinked whether the feed called it IFR or VFR.
+    /// </summary>
+    [Theory]
+    [InlineData("VFR", null, 1200u, false, false)]
+    [InlineData("IFR", null, 4521u, true, false)]
+    [InlineData("VFR", null, 4521u, false, true)]
+    [InlineData("IFR", "OAK_12_CTR", 4521u, false, false)]
+    public void IsUnlinkedShadow_FollowsTheCorrelation_NotTheRules(string rules, string? owner, uint code, bool withPlan, bool expected) =>
+        Assert.Equal(expected, ShadowOn(rules, owner, code, withPlan).IsUnlinkedShadow);
+
+    [Fact]
+    public void PlanlessIfrShadowOnADiscreteCode_IsUnlinked() => Assert.True(ShadowOn("IFR", null, 4521, withPlan: false).IsUnlinkedShadow);
+
+    [Fact]
+    public void TaisEnRoutePlanShadow_WithAPlanRecordButNoAirports_IsNotUnlinked()
+    {
+        AircraftModel ac = ShadowOn("IFR", null, 4521, withPlan: true);
+
+        Assert.False(ac.HasFlightPlan);
+        Assert.False(ac.IsUnlinkedShadow);
+    }
+
+    [Fact]
+    public void PlanlessVfrShadowOnAConspicuityCode_IsNotUnlinked() => Assert.False(ShadowOn("VFR", null, 1200, withPlan: false).IsUnlinkedShadow);
+
     [Theory]
     [InlineData(nameof(AircraftModel.Owner))]
     [InlineData(nameof(AircraftModel.FlightRules))]
     [InlineData(nameof(AircraftModel.IsLiveTraffic))]
+    [InlineData(nameof(AircraftModel.BeaconCode))]
+    [InlineData(nameof(AircraftModel.HasFlightPlanRecord))]
     public void IsUnlinkedShadow_IsRaised_WhenAnInputChanges(string input)
     {
-        AircraftModel ac = Shadow("UNKNOWN", null);
+        // The code and plan cases start from a plan-less IFR shadow on a discrete code (unlinked by its correlation); the
+        // others from an Unknown one on a VFR conspicuity code, so the plan-less VFR shadow the rules case makes stays linked.
+        bool correlationInput = input is nameof(AircraftModel.BeaconCode) or nameof(AircraftModel.HasFlightPlanRecord);
+        AircraftModel ac = correlationInput ? ShadowOn("IFR", null, 4521, withPlan: false) : ShadowOn("UNKNOWN", null, 1200, withPlan: false);
         var raised = new List<string?>();
         ac.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
@@ -56,6 +95,12 @@ public class AircraftModelUnknownRulesTests
                 break;
             case nameof(AircraftModel.FlightRules):
                 ac.FlightRules = "VFR";
+                break;
+            case nameof(AircraftModel.BeaconCode):
+                ac.BeaconCode = 1200;
+                break;
+            case nameof(AircraftModel.HasFlightPlanRecord):
+                ac.HasFlightPlanRecord = true;
                 break;
             default:
                 ac.IsLiveTraffic = false;

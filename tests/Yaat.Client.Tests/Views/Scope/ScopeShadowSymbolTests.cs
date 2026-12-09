@@ -62,7 +62,10 @@ public class ScopeShadowSymbolTests
     [Fact]
     public void CoastingShadow_KeepsTheStaleHalfAlpha()
     {
-        ScopeFrame shadowFrame = FrameOf(LiveTraffic(stale: true));
+        // A flight-plan record keeps it a correlated shadow: a plan-less one on a discrete code draws as an unlinked track.
+        AircraftModel coasting = LiveTraffic(stale: true);
+        coasting.HasFlightPlanRecord = true;
+        ScopeFrame shadowFrame = FrameOf(coasting);
         ScopeFrame plainFrame = FrameOf(PlainAircraft());
 
         using SKBitmap shadow = Render(shadowFrame);

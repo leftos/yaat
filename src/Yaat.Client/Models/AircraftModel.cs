@@ -10,6 +10,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
+using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Situation;
 
 namespace Yaat.Client.Models;
@@ -262,6 +263,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     private double? _targetSpeedKts;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnlinkedShadow))]
     private uint _beaconCode;
 
     [ObservableProperty]
@@ -391,6 +393,14 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     /// </summary>
     [ObservableProperty]
     private bool _assumedFromLiveTraffic;
+
+    /// <summary>
+    /// True when the sim aircraft has a flight-plan record (the server's <c>AircraftFlightPlan.HasFlightPlan</c>), whatever its
+    /// fields. Unlike <see cref="HasFlightPlan"/> it holds for a live shadow's TAIS en-route plan with no airports or route.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnlinkedShadow))]
+    private bool _hasFlightPlanRecord;
 
     /// <summary>
     /// True while the displayed altitude rounds to 000 — the aircraft is below the acquisition
@@ -841,10 +851,14 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     public string FlightRulesDisplay => IsUnknownRules ? "UNK" : FlightRules;
 
     /// <summary>
-    /// True for an unlinked live-traffic shadow: a shadow with Unknown (SWIM) flight rules and no owner. The scope draws it as an
-    /// unlinked track, beacon code and Mode C with no VFR/IFR marker (docs/live-traffic.md); an owned one draws as an owned track.
+    /// True for an unlinked live-traffic shadow: an uncorrelated shadow (<see cref="LiveShadowCorrelation.IsUncorrelated"/>:
+    /// Unknown rules, or no flight-plan record (<see cref="HasFlightPlanRecord"/>) on a code that is not a VFR conspicuity code,
+    /// whatever rules the feed carried) with no owner.
+    /// The scope draws it as an unlinked track, beacon code and Mode C with no VFR/IFR marker (docs/live-traffic.md); an owned
+    /// one draws as an owned track.
     /// </summary>
-    public bool IsUnlinkedShadow => IsLiveTraffic && IsUnknownRules && string.IsNullOrEmpty(Owner);
+    public bool IsUnlinkedShadow =>
+        IsLiveTraffic && LiveShadowCorrelation.IsUncorrelated(IsUnknownRules, HasFlightPlanRecord, BeaconCode) && string.IsNullOrEmpty(Owner);
 
     private bool IsUnknownRules => FlightRules.Equals(AircraftFlightPlan.UnknownRules, StringComparison.OrdinalIgnoreCase);
 
@@ -1720,6 +1734,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             LiveTrafficSource = dto.LiveTrafficSource,
             LiveTrafficAgeSeconds = dto.LiveTrafficAgeSeconds,
             AssumedFromLiveTraffic = dto.AssumedFromLiveTraffic,
+            HasFlightPlanRecord = dto.HasFlightPlanRecord,
             BelowDisplayFloor = dto.BelowDisplayFloor,
             IsEstablishedOnApproach = dto.IsEstablishedOnApproach,
             NavRouteFixes = dto.NavigationRoute ?? [],
@@ -1911,6 +1926,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         LiveTrafficSource = dto.LiveTrafficSource;
         LiveTrafficAgeSeconds = dto.LiveTrafficAgeSeconds;
         AssumedFromLiveTraffic = dto.AssumedFromLiveTraffic;
+        HasFlightPlanRecord = dto.HasFlightPlanRecord;
         BelowDisplayFloor = dto.BelowDisplayFloor;
         IsEstablishedOnApproach = dto.IsEstablishedOnApproach;
         DistanceFromFix = computeDistance?.Invoke(this);

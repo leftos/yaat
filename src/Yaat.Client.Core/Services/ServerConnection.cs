@@ -1620,6 +1620,10 @@ public record AircraftDto
     public int? LiveTrafficAgeSeconds { get; init; } = null;
     public bool AssumedFromLiveTraffic { get; init; } = false;
 
+    // HasFlightPlanRecord = the sim aircraft has a flight-plan record (AircraftFlightPlan.HasFlightPlan), whatever its
+    // fields; a live shadow's TAIS en-route plan can have one with no airports or route. The unlinked-shadow test reads it.
+    public bool HasFlightPlanRecord { get; init; } = false;
+
     // The tug's pose while the aircraft is under tow: the direction from the nose gear out along the towbar to
     // the tug, degrees true, null when no tug is attached. Kept name-for-name in sync with the server's
     // AircraftStateDto; the ground view draws the tug from it.

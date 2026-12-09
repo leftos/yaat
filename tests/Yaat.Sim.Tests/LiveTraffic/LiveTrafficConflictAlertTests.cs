@@ -116,6 +116,29 @@ public class LiveTrafficConflictAlertTests
         return (engine, shadow);
     }
 
+    /// <summary>A plan-less, unowned shadow with <paramref name="rules"/> squawking <paramref name="code"/>.</summary>
+    private static AircraftState PlanlessShadow(string callsign, LatLon pos, string rules, uint code) =>
+        LiveTrafficKinematics.CreateShadow(
+            callsign,
+            "B738",
+            new LiveTrafficSample(0, pos.Lat, pos.Lon, 4_500, 240, 0, 0, LiveTrafficSource.Stars, code),
+            new AircraftFlightPlan { HasFlightPlan = false, FlightRules = rules }
+        );
+
+    /// <summary>An engine holding AAL100 tracked by an ERAM sector at 20,000 ft and <paramref name="shadow"/> alongside it.</summary>
+    private static SimulationEngine LoadEramWith(AircraftState shadow)
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        List<string> warnings = engine.LoadScenario(EramScenarioJson, 42, SessionStart);
+        Assert.DoesNotContain(warnings, w => w.Contains("error", StringComparison.OrdinalIgnoreCase));
+        AircraftState sim = engine.FindAircraft("AAL100")!;
+        sim.Track.Owner = Sector44;
+        sim.Altitude = 20_000;
+        shadow.Altitude = 20_000;
+        engine.World.AddAircraft(shadow);
+        return engine;
+    }
+
     private static List<ConflictAlertDetector.ConflictPair> Detect(params AircraftState[] aircraft) =>
         ConflictAlertDetector.Detect([.. aircraft], new ConflictAlertContext([], []));
 
@@ -322,5 +345,24 @@ public class LiveTrafficConflictAlertTests
         tracked.Altitude = 20_000;
 
         Assert.Empty(EramConflictDetector.Detect([unknown, tracked], new HashSet<string>()));
+    }
+
+    [Theory]
+    [InlineData("IFR")]
+    [InlineData("VFR")]
+    public void PlanlessShadowOnADiscreteCode_PairsAsAnIntruderWhateverItsRules(string rules)
+    {
+        SimulationEngine engine = LoadEramWith(PlanlessShadow("LIVE1", new LatLon(37.80, -122.29), rules, 4521));
+
+        Assert.Equal("LIVE1", Assert.Single(engine.TickEramConflictAlerts().New).IntruderCallsign);
+        Assert.Empty(Detect(PlanlessShadow("LIVE2", B, rules, 4521), Simulated("SIM1", A)));
+    }
+
+    [Fact]
+    public void PlanlessVfrShadowOnAConspicuityCode_NeverPairs()
+    {
+        SimulationEngine engine = LoadEramWith(PlanlessShadow("LIVE1", new LatLon(37.80, -122.29), "VFR", 1200));
+
+        Assert.Empty(engine.TickEramConflictAlerts().New);
     }
 }

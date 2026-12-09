@@ -34,6 +34,7 @@ public class ScopeUnknownRulesShadowTests
         ac.Departure = "KSFO";
         ac.Destination = "KLAX";
         ac.Route = "SFO SSTIK";
+        ac.HasFlightPlanRecord = true;
         if (owned)
         {
             ac.Owner = "OAK_12_CTR";

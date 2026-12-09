@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using Yaat.Sim.Data;
+using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
 
 namespace Yaat.Sim;
@@ -245,10 +246,12 @@ public static class ConflictAlertDetector
     /// </summary>
     private static bool IsShadowPairEligible(AircraftState shadow, IReadOnlyList<RunwayCorridor> corridors, ConflictAlertPath path)
     {
-        bool rulesAdmit =
-            (shadow.FlightPlan.IsUnknownRules)
-                ? IsUnknownShadowAdmitted(shadow, path)
-                : (shadow.FlightPlan.HasFlightPlan && !shadow.FlightPlan.IsVfr);
+        bool uncorrelated = LiveShadowCorrelation.IsUncorrelated(
+            shadow.FlightPlan.IsUnknownRules,
+            shadow.FlightPlan.HasFlightPlan,
+            shadow.Transponder.Code
+        );
+        bool rulesAdmit = uncorrelated ? IsUncorrelatedShadowAdmitted(shadow, path) : (shadow.FlightPlan.HasFlightPlan && !shadow.FlightPlan.IsVfr);
         return rulesAdmit
             && !shadow.LiveTraffic!.IsCoasting
             && (shadow.LiveTraffic.SecondsSinceSample <= ShadowCaMaxSampleAgeSeconds)
@@ -256,11 +259,12 @@ public static class ConflictAlertDetector
     }
 
     /// <summary>
-    /// An Unknown-rules shadow is a Mode C intruder candidate on ERAM only, while unowned. The other side is a simulated
-    /// aircraft: <see cref="IsPairEligible"/> already refuses every shadow↔shadow pair. Its rules decide, not its plan, so a
-    /// plan-less one counts. STARS keeps it out of conflict alerts.
+    /// An uncorrelated shadow (<see cref="LiveShadowCorrelation.IsUncorrelated"/>) is a Mode C intruder candidate on ERAM only,
+    /// while unowned. The other side is a simulated aircraft: <see cref="IsPairEligible"/> already refuses every shadow↔shadow
+    /// pair. Its correlation decides, not its rules, so a plan-less one on a discrete code counts whether the feed called it
+    /// IFR or VFR. STARS keeps it out of conflict alerts.
     /// </summary>
-    private static bool IsUnknownShadowAdmitted(AircraftState shadow, ConflictAlertPath path) =>
+    private static bool IsUncorrelatedShadowAdmitted(AircraftState shadow, ConflictAlertPath path) =>
         (path == ConflictAlertPath.Eram) && (shadow.Track.Owner is null);
 
     /// <summary>
