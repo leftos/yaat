@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.GestureRecognizers;
 using Avalonia.Media;
 
 namespace Yaat.Client.Views.Scope.Toolbar.Dcb;
@@ -10,7 +11,8 @@ namespace Yaat.Client.Views.Scope.Toolbar.Dcb;
 /// <summary>
 /// A bar's sideways scroller that leaves every key alone: a plain <see cref="ScrollViewer"/> takes PageUp and PageDown
 /// while a tile inside it has focus and marks them handled, so the window's own key bindings (push to talk, bookmarks)
-/// never see them. The bar moves it by code instead (its wheel, a chevron, a tile scrolled into view).
+/// never see them. A touch or pen drag does not pan it either: the template's scroll gesture recognizer is removed. The
+/// bar moves it by code instead (its wheel, a chevron, a tile scrolled into view).
 /// </summary>
 public class KeyIgnoringScrollViewer : ScrollViewer
 {
@@ -36,12 +38,32 @@ public class KeyIgnoringScrollViewer : ScrollViewer
     {
         base.OnApplyTemplate(e);
         _presenter?.SizeChanged -= OnPresenterSizeChanged;
-        _presenter = ClipsVertically ? null : e.NameScope.Find<ScrollContentPresenter>("PART_ContentPresenter");
+        ScrollContentPresenter? content = e.NameScope.Find<ScrollContentPresenter>("PART_ContentPresenter");
+        RemoveScrollGestures(content);
+        _presenter = ClipsVertically ? null : content;
         if (_presenter is { } presenter)
         {
             presenter.ClipToBounds = false;
             presenter.SizeChanged += OnPresenterSizeChanged;
             ClipSideways(presenter);
+        }
+    }
+
+    /// <summary>
+    /// Takes the template's scroll gesture recognizer off <paramref name="presenter"/>, so no touch or pen drag pans the
+    /// bar. The presenter's own CanHorizontallyScroll is left alone: set false, it would measure the content at the
+    /// viewport's width and lose the bar's overflow.
+    /// </summary>
+    private static void RemoveScrollGestures(ScrollContentPresenter? presenter)
+    {
+        if (presenter is null)
+        {
+            return;
+        }
+
+        foreach (ScrollGestureRecognizer gesture in presenter.GestureRecognizers.OfType<ScrollGestureRecognizer>().ToList())
+        {
+            presenter.GestureRecognizers.Remove(gesture);
         }
     }
 

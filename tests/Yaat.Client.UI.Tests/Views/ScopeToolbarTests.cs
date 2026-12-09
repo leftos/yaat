@@ -209,6 +209,30 @@ public class ScopeToolbarTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Presses <paramref name="pointer"/> (a touch or pen) on <paramref name="target"/> at <paramref name="point"/>.</summary>
+    private static void PointerPressedAt(Window window, Interactive target, Pointer pointer, Point point)
+    {
+        var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        target.RaiseEvent(new PointerPressedEventArgs(target, pointer, window, point, 0, props, KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Moves <paramref name="pointer"/> to <paramref name="point"/>, as a drag in progress.</summary>
+    private static void PointerMovedAt(Window window, Interactive target, Pointer pointer, Point point)
+    {
+        var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other);
+        target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, window, point, 0, props, KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Releases <paramref name="pointer"/> at <paramref name="point"/>.</summary>
+    private static void PointerReleasedAt(Window window, Interactive target, Pointer pointer, Point point)
+    {
+        var props = new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased);
+        target.RaiseEvent(new PointerReleasedEventArgs(target, pointer, window, point, 0, props, KeyModifiers.None, MouseButton.Left));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     [AvaloniaFact]
     public async Task TheBar_ReplacesTheMenu_AndShowsRange()
     {
@@ -1258,6 +1282,51 @@ public class ScopeToolbarTests
             Assert.Equal(offset, scroller.Offset.X);
             WheelAt(window, inPair, new Vector(1, 0), RawInputModifiers.None);
             Assert.Equal(offset, scroller.Offset.X);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>
+    /// A touch or pen drag that starts on a part-hidden tile never pans the bar: its scroll gesture recognizer is gone, so
+    /// the bar moves only by its chevrons and a keyboard-focused tile, as its wheel is blocked too.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(PointerType.Touch)]
+    [InlineData(PointerType.Pen)]
+    public async Task ATouchOrPenDrag_AcrossAPartHiddenTile_DoesNotScrollTheBar(PointerType type)
+    {
+        (_, _, ScopeWindow window) = await OpenAsync(new Size(500, 800));
+        try
+        {
+            ScrollViewer scroller = Scroller(window);
+            Button maps = ButtonOf(window, ScopeButtonId.Maps);
+            Settle(window);
+
+            // Size the window so the bar's right edge cuts MAPS in half.
+            double mapsLeft = maps.TranslatePoint(default, scroller)!.Value.X;
+            window.Width += mapsLeft + (maps.Bounds.Width / 2) - scroller.Viewport.Width;
+            Settle(window);
+            mapsLeft = maps.TranslatePoint(default, scroller)!.Value.X;
+            double edge = scroller.Viewport.Width;
+            Assert.True((mapsLeft < edge) && (mapsLeft + maps.Bounds.Width > edge), "MAPS starts part-hidden past the bar's right edge");
+            Assert.Equal(0d, scroller.Offset.X);
+
+            Point press = maps.TranslatePoint(new Point((edge - mapsLeft) / 2, maps.Bounds.Height / 2), window)!.Value;
+            var pointer = new Pointer(Pointer.GetNextFreeId(), type, true);
+            PointerPressedAt(window, maps, pointer, press);
+            for (int step = 1; step <= 4; step++)
+            {
+                PointerMovedAt(window, maps, pointer, press.WithX(press.X - (10 * step)));
+            }
+
+            Settle(window);
+            PointerReleasedAt(window, maps, pointer, press.WithX(press.X - 40));
+            Settle(window);
+
+            Assert.Equal(0d, scroller.Offset.X);
         }
         finally
         {

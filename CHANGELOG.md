@@ -25,6 +25,7 @@
 - The Scope entry's dialect label updates as soon as the selected track's owner changes between STARS and ERAM, without a keystroke.
 - Zooming the Scope out with the mouse wheel stops at 256 NM without sliding the map, and the range readout matches the picture.
 - Clicking a Scope view card's close or dock button no longer takes typing away from the Scope entry.
+- A touch or pen drag on a Scope, ERAM or DCB bar tile no longer pans the bar or drops the tile's press; the bars scroll by their chevrons.
 - A Scope aircraft menu, tag field menu or flyout closes when its aircraft is deleted or the traffic is cleared.
 - Show nav route draws a SID's heading-to-manual leg from the aircraft and nothing past it, and the present heading once a route ends.
 - The ERAM clear-weather mark in Scope entries and popups draws as a circle, not a lowercase o; mono text now uses its intended JetBrains Mono.
