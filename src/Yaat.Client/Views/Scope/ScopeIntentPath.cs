@@ -35,10 +35,20 @@ public sealed record ScopeIntentSegment(
 /// <param name="Restrictions">Its crossing-restriction lines, each its tokens left to right; null when unrestricted.</param>
 public sealed record ScopeIntentFix(SKPoint At, string Name, IReadOnlyList<IReadOnlyList<NavRouteRestrictionToken>>? Restrictions);
 
-/// <summary>A vector tail: a dashed line with an arrowhead at <paramref name="To"/>.</summary>
-/// <param name="From">Where the tail starts.</param>
+/// <summary>
+/// A vector tail: the aircraft's turn onto its heading as a dashed arc from the symbol, then a dashed line with an arrowhead at
+/// <paramref name="To"/>.
+/// </summary>
+/// <param name="From">Where the arrow starts: the arc's end, or the symbol when there is no arc.</param>
 /// <param name="To">Where its arrowhead points.</param>
-public sealed record ScopeIntentTail(SKPoint From, SKPoint To);
+/// <param name="Arc">The turn arc's points from the symbol to <paramref name="From"/>; empty for none.</param>
+public sealed record ScopeIntentTail(SKPoint From, SKPoint To, IReadOnlyList<SKPoint> Arc);
+
+/// <summary>A vector tail in latitudes and longitudes: the turn arc (empty for none), then the arrow.</summary>
+/// <param name="Arc">The turn arc's points from the aircraft, densified; empty when the tail draws no arc.</param>
+/// <param name="ArrowFrom">Where the arrow starts: the arc's end, or the aircraft.</param>
+/// <param name="ArrowTo">Where the arrow ends, its length along the assigned heading.</param>
+internal readonly record struct ScopeIntentTailGeometry(IReadOnlyList<LatLon> Arc, LatLon ArrowFrom, LatLon ArrowTo);
 
 /// <summary>One active-procedure shape of an intent path.</summary>
 /// <param name="Points">The shape's points, drawn as one path.</param>
@@ -64,12 +74,16 @@ internal sealed record ScopeIntentRoute(IReadOnlyList<DrawnWaypoint> Waypoints, 
 
 /// <summary>
 /// Pure: one track's intent path for the pilot lens, from the nav route and the heading tail as
-/// <see cref="ShownRouteBuilder"/> builds them and the shapes the server sends: straight legs, no predicted turn arcs, and
+/// <see cref="ShownRouteBuilder"/> builds them and the shapes the server sends: straight legs between fixes, a heading tail
+/// that draws the aircraft's predicted turn arc onto its assigned heading (the side and rate the server reports), and
 /// nothing re-derived from CIFP. <see cref="Routes"/> builds its route in latitudes and longitudes and
 /// <see cref="Project"/> puts it and the shapes on screen.
 /// </summary>
 internal static class ScopeIntentPaths
 {
+    /// <summary>Degrees of turn between two points of a drawn turn arc.</summary>
+    private const double ArcStepDeg = 5.0;
+
     /// <summary>
     /// The intent path's route for <paramref name="ac"/> in latitudes and longitudes: the flown route (with a leader from
     /// the symbol), or the heading tail of a vectored aircraft; empty when there is neither or no <paramref name="navDb"/>
@@ -106,10 +120,17 @@ internal static class ScopeIntentPaths
     }
 
     /// <summary>
-    /// The scalar inputs <see cref="ShownRouteBuilder"/> reads, as the Scope's intent-path cache keys them;
+    /// The scalar inputs <see cref="ShownRouteBuilder"/> reads, as the Scope's intent-path cache keys them: the assigned
+    /// heading, and with a turn side also the side, ground speed, present heading and turn rate the turn arc is built from;
     /// the cache keys the fix list by identity beside them.
     /// </summary>
-    internal static string RouteScalars(AircraftModel ac) => ac.AssignedHeading?.Degrees.ToString("F1", CultureInfo.InvariantCulture) ?? "";
+    internal static string RouteScalars(AircraftModel ac)
+    {
+        string assigned = ac.AssignedHeading?.Degrees.ToString("F1", CultureInfo.InvariantCulture) ?? "";
+        return ac.AssignedTurnSide is { } side
+            ? string.Create(CultureInfo.InvariantCulture, $"{assigned}|{side}|{ac.GroundSpeed:F0}|{ac.Heading.Degrees:F1}|{ac.TurnRateDegPerSec:F2}")
+            : assigned;
+    }
 
     private static ScopeIntentSegment SegmentOf(ScopeIntentRoute route, AircraftModel ac, SKPoint aircraft, MapViewport vp)
     {
@@ -134,12 +155,84 @@ internal static class ScopeIntentPaths
         return fixes;
     }
 
-    /// <summary>The tail's screen line: its magnetic heading turned true at its start, projected its length.</summary>
+    /// <summary>The tail in screen points: its turn arc and its arrow (<see cref="TailGeometry"/>).</summary>
     private static ScopeIntentTail TailOf(VectorTail tail, MapViewport vp)
     {
-        double trueHeadingDeg = MagneticDeclination.MagneticToTrue(tail.HeadingMag, tail.FromLat, tail.FromLon);
-        (double endLat, double endLon) = GeoMath.ProjectPoint(tail.FromLat, tail.FromLon, new TrueHeading(trueHeadingDeg), tail.LengthNm);
-        return new ScopeIntentTail(Screen(vp, tail.FromLat, tail.FromLon), Screen(vp, endLat, endLon));
+        ScopeIntentTailGeometry geometry = TailGeometry(tail);
+        return new ScopeIntentTail(
+            Screen(vp, geometry.ArrowFrom.Lat, geometry.ArrowFrom.Lon),
+            Screen(vp, geometry.ArrowTo.Lat, geometry.ArrowTo.Lon),
+            [.. geometry.Arc.Select(p => Screen(vp, p.Lat, p.Lon))]
+        );
+    }
+
+    /// <summary>
+    /// The tail in latitudes and longitudes: the turn arc onto the assigned heading (its magnetic heading turned true at the
+    /// tail's start) when the tail carries a turn, then the arrow its length along that heading from the arc's end.
+    /// </summary>
+    internal static ScopeIntentTailGeometry TailGeometry(VectorTail tail)
+    {
+        var from = new LatLon(tail.FromLat, tail.FromLon);
+        double assignedTrue = MagneticDeclination.MagneticToTrue(tail.HeadingMag, tail.FromLat, tail.FromLon);
+        List<LatLon> arc = TurnArc(from, tail.Turn, assignedTrue);
+        LatLon arrowFrom = (arc.Count > 0) ? arc[^1] : from;
+        LatLon arrowTo = GeoMath.ProjectPoint(arrowFrom, new TrueHeading(assignedTrue), tail.LengthNm);
+        return new ScopeIntentTailGeometry(arc, arrowFrom, arrowTo);
+    }
+
+    /// <summary>
+    /// The aircraft's turn from <paramref name="from"/> onto <paramref name="assignedTrue"/>: a pure arc (no roll-in lead)
+    /// leaving on the present heading, turning to the reported side by the change measured that way (a commanded long-way turn
+    /// draws the long way), at the radius of its ground speed and turn rate, one point every <see cref="ArcStepDeg"/>; empty
+    /// when <see cref="DrawsArc"/> says the straight arrow alone draws.
+    /// </summary>
+    private static List<LatLon> TurnArc(LatLon from, VectorTailTurn? turn, double assignedTrue)
+    {
+        if (turn is null)
+        {
+            return [];
+        }
+
+        double changeDeg = ChangeOnSide(turn.HeadingTrue, assignedTrue, turn.Side);
+        if (!DrawsArc(turn, changeDeg))
+        {
+            return [];
+        }
+
+        double radiusNm = TurnShape.RadiusNm(turn.GroundSpeedKts, turn.RateDegPerSec);
+        LatLon center = GeoMath.ProjectPoint(from, new TrueHeading(turn.HeadingTrue + (90.0 * turn.Side)), radiusNm);
+        double startRadial = turn.HeadingTrue - (90.0 * turn.Side);
+        int steps = Math.Max(2, (int)Math.Ceiling(changeDeg / ArcStepDeg));
+        var points = new List<LatLon>(steps + 1) { from };
+        for (int i = 1; i <= steps; i++)
+        {
+            double radial = startRadial + (turn.Side * changeDeg * i / steps);
+            points.Add(GeoMath.ProjectPoint(center, new TrueHeading(radial), radiusNm));
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    /// Whether the turn draws an arc: a side of +1 or -1, a change of at least <see cref="ScopeHeadingVectorState.MinArcChangeDeg"/>
+    /// either way round (so a heading a hair past its target on the reported side never draws a full circle), over
+    /// <see cref="ScopeHeadingVectorState.MinArcGroundSpeedKts"/>, and a positive turn rate.
+    /// </summary>
+    internal static bool DrawsArc(VectorTailTurn turn, double changeDeg) =>
+        (Math.Abs(turn.Side) == 1)
+        && (changeDeg >= ScopeHeadingVectorState.MinArcChangeDeg)
+        && (changeDeg < (360.0 - ScopeHeadingVectorState.MinArcChangeDeg))
+        && (turn.GroundSpeedKts > ScopeHeadingVectorState.MinArcGroundSpeedKts)
+        && (turn.RateDegPerSec > 0);
+
+    /// <summary>
+    /// The heading change from <paramref name="headingTrue"/> to <paramref name="assignedTrue"/> turning to
+    /// <paramref name="side"/>, in [0, 360).
+    /// </summary>
+    private static double ChangeOnSide(double headingTrue, double assignedTrue, int side)
+    {
+        double change = ((side > 0) ? (assignedTrue - headingTrue) : (headingTrue - assignedTrue)) % 360.0;
+        return (change < 0) ? change + 360.0 : change;
     }
 
     private static ScopeIntentShape ShapeOf(NavRouteShapeDto shape, MapViewport vp)
@@ -162,7 +255,9 @@ internal static class ScopeIntentPaths
 /// The Scope canvas's intent-path routes per drawn track, so a frame whose inputs are unchanged only projects them. An
 /// entry is keyed by the identity of the aircraft's fix list (<c>AircraftModel</c> replaces the list on every update), the
 /// route scalars (<see cref="ScopeIntentPaths.RouteScalars"/>) and the navigation database it was built with; a new list
-/// with the same fixes rebuilds. UI thread only.
+/// with the same fixes rebuilds. A turning track's arc inputs (side, ground speed, present heading, rate) are route scalars,
+/// so its entry rebuilds as it turns and its arc is projected each frame; only the selected and toggled tracks ask for a
+/// path. UI thread only.
 /// </summary>
 public sealed class ScopeIntentPathCache
 {

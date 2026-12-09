@@ -17,7 +17,14 @@ public record DrawnWaypoint(
 );
 
 /// <summary>
-/// A heading-vector arrow segment drawn from <see cref="FromLat"/>/<see cref="FromLon"/> on
-/// <see cref="HeadingMag"/> (magnetic) for <see cref="LengthNm"/> nautical miles.
+/// The aircraft's own turn onto a <see cref="VectorTail"/>'s heading, as the server reports it: the present true heading the
+/// turn starts from, the ground speed and turn rate that size its radius, and the side the sim turns (+1 right, -1 left).
 /// </summary>
-public record VectorTail(double FromLat, double FromLon, double HeadingMag, double LengthNm);
+public record VectorTailTurn(double HeadingTrue, double GroundSpeedKts, int Side, double RateDegPerSec);
+
+/// <summary>
+/// A heading-vector arrow segment drawn from <see cref="FromLat"/>/<see cref="FromLon"/> on
+/// <see cref="HeadingMag"/> (magnetic) for <see cref="LengthNm"/> nautical miles, after the aircraft's turn onto it when
+/// <see cref="Turn"/> is set (null: the arrow alone).
+/// </summary>
+public record VectorTail(double FromLat, double FromLon, double HeadingMag, double LengthNm, VectorTailTurn? Turn);

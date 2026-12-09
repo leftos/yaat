@@ -18,17 +18,21 @@ internal static class ShownRouteBuilder
     /// <summary>
     /// The current <see cref="AircraftModel.NavRouteFixes"/> as the server sent them (positions and crossing-restriction
     /// labels), and a heading tail from the aircraft along its assigned heading when it is being vectored with no route
-    /// fixes; the server sends no shape for an assigned heading.
+    /// fixes, carrying the aircraft's turn onto it when the server reports one; the server sends no shape for an assigned heading.
     /// </summary>
     public static (List<DrawnWaypoint> Waypoints, VectorTail? Tail) BuildPrimary(AircraftModel ac)
     {
         List<DrawnWaypoint> waypoints = ResolveNavigationRouteWaypoints(ac);
         VectorTail? tail =
             (waypoints.Count == 0) && (ac.AssignedHeading is { } hdg)
-                ? new VectorTail(ac.Position.Lat, ac.Position.Lon, hdg.Degrees, TailLengthNm)
+                ? new VectorTail(ac.Position.Lat, ac.Position.Lon, hdg.Degrees, TailLengthNm, TurnOf(ac))
                 : null;
         return (waypoints, tail);
     }
+
+    /// <summary>The turn the server reports onto the assigned heading: present heading, ground speed, side and rate; null for none.</summary>
+    private static VectorTailTurn? TurnOf(AircraftModel ac) =>
+        ac.AssignedTurnSide is { } side ? new VectorTailTurn(ac.Heading.Degrees, ac.GroundSpeed, side, ac.TurnRateDegPerSec) : null;
 
     private static List<DrawnWaypoint> ResolveNavigationRouteWaypoints(AircraftModel ac)
     {

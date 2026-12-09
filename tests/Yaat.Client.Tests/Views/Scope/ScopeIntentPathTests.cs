@@ -1,6 +1,8 @@
 using SkiaSharp;
 using Xunit;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
+using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 using Yaat.Sim;
@@ -276,6 +278,133 @@ public class ScopeIntentPathTests
         ScopeIntentSegment segment = Assert.Single(path.Segments);
         Assert.Equal([Screen(37.05, -122.0)], segment.Points);
         Assert.Empty(path.Shapes);
+    }
+
+    /// <summary>A vectored aircraft at the test point on <paramref name="headingTrue"/>, assigned <paramref name="assignedTrue"/> (true).</summary>
+    private static AircraftModel Turning(double headingTrue, double assignedTrue, int? side, double groundSpeed, double rate)
+    {
+        AircraftModel ac = Aircraft();
+        ac.Heading = new TrueHeading(headingTrue);
+        ac.GroundSpeed = groundSpeed;
+        ac.AssignedHeading = new MagneticHeading(MagneticDeclination.TrueToMagnetic(assignedTrue, 37.0, -122.0));
+        ac.AssignedTurnSide = side;
+        ac.TurnRateDegPerSec = rate;
+        return ac;
+    }
+
+    private static ScopeIntentTailGeometry GeometryOf(AircraftModel ac) =>
+        ScopeIntentPaths.TailGeometry(Assert.IsType<VectorTail>(ShownRouteBuilder.BuildPrimary(ac).Tail));
+
+    /// <summary>A chord of the arc runs within half a five-degree step of the tangent at its end.</summary>
+    private static void AssertBearing(double expected, LatLon from, LatLon to) =>
+        Assert.InRange(Math.Abs(GeoMath.SignedBearingDifference(expected, GeoMath.BearingTo(from, to))), 0, 3.0);
+
+    [Fact]
+    public void TurningAircraft_DrawsItsTurnArcFromItsSymbol_ThenTheArrowFromTheArcsEnd()
+    {
+        ScopeIntentPath path = Assert.IsType<ScopeIntentPath>(PathOf(Turning(0, 90, 1, 250, 2.5), NavDb));
+
+        ScopeIntentTail tail = Assert.IsType<ScopeIntentTail>(Assert.Single(path.Segments).Tail);
+        Assert.True(tail.Arc.Count > 2, "no turn arc");
+        Assert.Equal(Screen(37.0, -122.0), tail.Arc[0]);
+        Assert.Equal(tail.Arc[^1], tail.From);
+        Assert.True(tail.To.X > tail.From.X + 20, "the arrow does not run east");
+    }
+
+    [Fact]
+    public void RightTurn_LeavesOnThePresentHeading_EndsOnTheAssignedOne_AtTheRatesRadius()
+    {
+        ScopeIntentTailGeometry g = GeometryOf(Turning(0, 90, 1, 250, 2.5));
+        double radiusNm = TurnShape.RadiusNm(250, 2.5);
+
+        Assert.Equal(new LatLon(37.0, -122.0), g.Arc[0]);
+        AssertBearing(0, g.Arc[0], g.Arc[1]);
+        AssertBearing(90, g.Arc[^2], g.Arc[^1]);
+        // A quarter circle's chord is the radius times the square root of two.
+        Assert.Equal(radiusNm * Math.Sqrt(2), GeoMath.DistanceNm(g.Arc[0], g.Arc[^1]), radiusNm * Math.Sqrt(2) * 0.01);
+        Assert.True(g.Arc[^1].Lon > g.Arc[0].Lon, "a right turn from north does not end east of the aircraft");
+        Assert.Equal(g.Arc[^1], g.ArrowFrom);
+        AssertBearing(90, g.ArrowFrom, g.ArrowTo);
+        Assert.Equal(ShownRouteBuilder.TailLengthNm, GeoMath.DistanceNm(g.ArrowFrom, g.ArrowTo), 0.01);
+    }
+
+    [Fact]
+    public void CommandedLeftTurnOf270_DrawsLeftTheLongWay()
+    {
+        ScopeIntentTailGeometry g = GeometryOf(Turning(0, 90, -1, 250, 2.5));
+        double radiusNm = TurnShape.RadiusNm(250, 2.5);
+
+        AssertBearing(0, g.Arc[0], g.Arc[1]);
+        Assert.True(g.Arc[1].Lon < g.Arc[0].Lon, "the turn does not start to the left");
+        AssertBearing(90, g.Arc[^2], g.Arc[^1]);
+        // Round the long way the arc reaches the far side of its circle, a diameter from the aircraft.
+        Assert.Equal(2 * radiusNm, g.Arc.Max(p => GeoMath.DistanceNm(g.Arc[0], p)), 2 * radiusNm * 0.01);
+        // Three quarters of a left turn from north end a radius west and a radius south of the aircraft.
+        Assert.True((g.Arc[^1].Lat < g.Arc[0].Lat) && (g.Arc[^1].Lon < g.Arc[0].Lon), "the long way left does not end south-west");
+    }
+
+    [Theory]
+    [InlineData(null, 90.0, 250.0, 2.5)]
+    [InlineData(1, 2.0, 250.0, 2.5)]
+    [InlineData(1, 90.0, 25.0, 2.5)]
+    [InlineData(1, 90.0, 250.0, 0.0)]
+    [InlineData(1, 90.0, 30.0, 2.5)]
+    [InlineData(1, 358.0, 250.0, 2.5)]
+    public void NoSide_ASmallChange_ASlowAircraft_NoRate_OrANearFullCircle_DrawsTheStraightArrow(
+        int? side,
+        double assignedTrue,
+        double groundSpeed,
+        double rate
+    )
+    {
+        ScopeIntentPath path = Assert.IsType<ScopeIntentPath>(PathOf(Turning(0, assignedTrue, side, groundSpeed, rate), NavDb));
+
+        ScopeIntentTail tail = Assert.IsType<ScopeIntentTail>(Assert.Single(path.Segments).Tail);
+        Assert.Empty(tail.Arc);
+        Assert.Equal(Screen(37.0, -122.0), tail.From);
+    }
+
+    /// <summary>
+    /// The arc's change bounds: exactly three degrees draws it, a change within three degrees of a full circle does not; the
+    /// boundary is pinned on the turn itself, since a heading through the magnetic round trip never lands on it exactly.
+    /// </summary>
+    [Fact]
+    public void ArcBoundaries_ExactlyThreeDegreesDraws_ThreeShortOfACircleDoesNot()
+    {
+        var turn = new VectorTailTurn(0, 250, 1, 2.5);
+
+        Assert.True(ScopeIntentPaths.DrawsArc(turn, 3.0));
+        Assert.True(ScopeIntentPaths.DrawsArc(turn, 356.9));
+        Assert.False(ScopeIntentPaths.DrawsArc(turn, 357.0));
+    }
+
+    [Fact]
+    public void Cache_RebuildsTheTurnWhenTheGroundSpeedHeadingSideOrRateChanges()
+    {
+        AircraftModel ac = Turning(0, 90, 1, 250, 2.5);
+        var builds = new Dictionary<string, int>();
+        ScopeIntentPathCache cache = CountingCache(builds);
+
+        cache.PathFor(ac, NavDb, Viewport());
+        cache.PathFor(ac, NavDb, Viewport());
+        Assert.Equal(1, builds[ac.Callsign]);
+
+        ac.GroundSpeed = 260;
+        cache.PathFor(ac, NavDb, Viewport());
+        Assert.Equal(2, builds[ac.Callsign]);
+
+        ac.Heading = new TrueHeading(10);
+        cache.PathFor(ac, NavDb, Viewport());
+        Assert.Equal(3, builds[ac.Callsign]);
+
+        ac.AssignedTurnSide = -1;
+        cache.PathFor(ac, NavDb, Viewport());
+        Assert.Equal(4, builds[ac.Callsign]);
+
+        ac.TurnRateDegPerSec = 3.0;
+        ScopeIntentPath rebuilt = Assert.IsType<ScopeIntentPath>(cache.PathFor(ac, NavDb, Viewport()));
+        Assert.Equal(5, builds[ac.Callsign]);
+        Assert.NotEmpty(Assert.IsType<ScopeIntentTail>(rebuilt.Segments[0].Tail).Arc);
     }
 
     [Fact]

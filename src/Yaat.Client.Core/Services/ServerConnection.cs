@@ -1620,6 +1620,11 @@ public record AircraftDto
     public int? LiveTrafficAgeSeconds { get; init; } = null;
     public bool AssumedFromLiveTraffic { get; init; } = false;
 
+    // The pilot lens's turn preview onto AssignedHeading: AssignedTurnSide is the side the sim turns now (+1 right, -1 left;
+    // null with no assigned heading or when already on it) and TurnRateDegPerSec the aircraft's turn rate in degrees per second.
+    public int? AssignedTurnSide { get; init; } = null;
+    public double TurnRateDegPerSec { get; init; } = 0;
+
     // HasFlightPlanRecord = the sim aircraft has a flight-plan record (AircraftFlightPlan.HasFlightPlan), whatever its
     // fields; a live shadow's TAIS en-route plan can have one with no airports or route. The unlinked-shadow test reads it.
     public bool HasFlightPlanRecord { get; init; } = false;

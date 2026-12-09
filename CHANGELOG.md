@@ -9,6 +9,7 @@
 
 ### Changed
 
+- The pilot lens heading arrow follows the aircraft's own turn as an arc, at the rate it actually turns, then points along the new heading.
 - STARS conflict alerts show only to the facility owning one of the aircraft and its child facilities, follow handoffs, and unowned pairs show to nobody.
 - Live-traffic aircraft with unknown flight rules show "UNK" and get no MSAW or STARS CA; ASSUME seeds them VFR, or IFR from FL180.
 - Live-traffic aircraft with unknown rules, or no flight plan, draw unlinked and stay ERAM Mode C intruders; feed flight rules show even without other plan data.

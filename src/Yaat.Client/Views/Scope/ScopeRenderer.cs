@@ -1763,10 +1763,21 @@ public sealed partial class ScopeRenderer : IDisposable
         }
     }
 
-    /// <summary>Draws a vector tail: a dashed line with a filled arrowhead at its tip, turned to the line's screen direction.</summary>
+    /// <summary>
+    /// Draws a vector tail: the turn arc and the arrow as one dashed path from the symbol, and a filled arrowhead at its tip,
+    /// turned to the arrow's screen direction.
+    /// </summary>
     private void DrawIntentTail(SKCanvas canvas, ScopeIntentTail tail)
     {
-        canvas.DrawLine(tail.From, tail.To, _lensDashPaint);
+        _lensPath.Reset();
+        _lensPath.MoveTo((tail.Arc.Count > 0) ? tail.Arc[0] : tail.From);
+        for (int i = 1; i < tail.Arc.Count; i++)
+        {
+            _lensPath.LineTo(tail.Arc[i]);
+        }
+
+        _lensPath.LineTo(tail.To);
+        canvas.DrawPath(_lensPath, _lensDashPaint);
         DrawIntentArrowhead(canvas, tail.From, tail.To);
     }
 

@@ -54,7 +54,7 @@ public static class FlightPhysics
 {
     private static readonly ILogger Log = SimLog.CreateLogger("FlightPhysics");
 
-    private const double HeadingSnapDeg = 0.5;
+    internal const double HeadingSnapDeg = 0.5;
 
     /// <summary>Altitude capture tolerance in feet — inside this band the aircraft is "at" its goal.</summary>
     internal const double AltitudeSnapFt = 10.0;
@@ -2235,7 +2235,7 @@ public static class FlightPhysics
     internal static FlyByTurn FlyByTurnFor(AircraftState aircraft, double currentLegBearing, double nextLegBearing, TurnModel turnModel)
     {
         AircraftCategory cat = AircraftCategorization.Categorize(aircraft.AircraftType);
-        double turnRate = aircraft.Targets.TurnRateOverride ?? AircraftPerformance.TurnRate(aircraft.AircraftType, cat);
+        double turnRate = TurnRateFor(aircraft, cat);
         double courseChange = NormalizeAngle(nextLegBearing - currentLegBearing);
         // Only the roll-in still to come: an aircraft already turning into the arc has spent part of its lag.
         double leadNm = TurnShape.LeadNm(TurnLeadInput.Of(aircraft, courseChange, turnRate, cat, turnModel));
@@ -3364,12 +3364,19 @@ public static class FlightPhysics
         (turnModel == TurnModel.Ramp) && aircraft.IsOnGround && (cat != AircraftCategory.Helicopter);
 
     /// <summary>
+    /// The full rate (degrees per second) an airborne turn of <paramref name="aircraft"/> flies now: the controller's or the
+    /// phase's override (<see cref="ControlTargets.TurnRateOverride"/>), else its type's standard rate.
+    /// </summary>
+    internal static double TurnRateFor(AircraftState aircraft, AircraftCategory cat) =>
+        aircraft.Targets.TurnRateOverride ?? AircraftPerformance.TurnRate(aircraft.AircraftType, cat);
+
+    /// <summary>
     /// The turn limits of every turn but a ramped ground steer: the full rate is the phase's override or the type's
     /// standard rate, and the roll acceleration reaches it in the category's roll-in time.
     /// </summary>
     private static TurnLimits DefaultTurnLimits(AircraftState aircraft, AircraftCategory cat)
     {
-        double turnRate = aircraft.Targets.TurnRateOverride ?? AircraftPerformance.TurnRate(aircraft.AircraftType, cat);
+        double turnRate = TurnRateFor(aircraft, cat);
         return new TurnLimits(turnRate, turnRate / CategoryPerformance.RollInSeconds(cat));
     }
 
@@ -7367,7 +7374,7 @@ public static class FlightPhysics
 
     // --- Math helpers ---
 
-    private static double ResolveDirection(double diff, TurnDirection? preferred)
+    internal static double ResolveDirection(double diff, TurnDirection? preferred)
     {
         if (preferred == TurnDirection.Left)
         {
@@ -7382,7 +7389,7 @@ public static class FlightPhysics
         return diff > 0 ? 1.0 : -1.0;
     }
 
-    private static double NormalizeAngle(double angle)
+    internal static double NormalizeAngle(double angle)
     {
         angle %= 360.0;
         if (angle > 180.0)

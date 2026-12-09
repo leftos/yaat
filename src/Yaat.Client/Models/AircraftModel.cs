@@ -289,6 +289,17 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     [NotifyPropertyChangedFor(nameof(AssignedHeadingDisplay))]
     private MagneticHeading? _assignedHeading;
 
+    /// <summary>
+    /// The side the sim turns now onto <see cref="AssignedHeading"/>: +1 right, -1 left, by the commanded direction or the
+    /// short way; null with no assigned heading or when already on it. The pilot lens draws the turn on this side.
+    /// </summary>
+    [ObservableProperty]
+    private int? _assignedTurnSide;
+
+    /// <summary>The aircraft's turn rate in degrees per second, as the sim flies it; 0 when the server sent none.</summary>
+    [ObservableProperty]
+    private double _turnRateDegPerSec;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AssignedHeadingDisplay))]
     private string _navigatingTo = "";
@@ -1599,6 +1610,8 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             IsIdenting = dto.IsIdenting,
             VerticalSpeed = dto.VerticalSpeed,
             AssignedHeading = dto.AssignedHeading.HasValue ? new MagneticHeading(dto.AssignedHeading.Value) : null,
+            AssignedTurnSide = dto.AssignedTurnSide,
+            TurnRateDegPerSec = dto.TurnRateDegPerSec,
             NavigatingTo = dto.NavigatingTo,
             AssignedAltitude = dto.AssignedAltitude,
             AssignedSpeed = dto.AssignedSpeed,
@@ -1784,6 +1797,8 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         IsIdenting = dto.IsIdenting;
         VerticalSpeed = dto.VerticalSpeed;
         AssignedHeading = dto.AssignedHeading.HasValue ? new MagneticHeading(dto.AssignedHeading.Value) : null;
+        AssignedTurnSide = dto.AssignedTurnSide;
+        TurnRateDegPerSec = dto.TurnRateDegPerSec;
         NavigatingTo = dto.NavigatingTo;
         AssignedAltitude = dto.AssignedAltitude;
         AssignedSpeed = dto.AssignedSpeed;
