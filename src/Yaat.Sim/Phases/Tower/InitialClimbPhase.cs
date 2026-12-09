@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation.Snapshots;
@@ -391,7 +392,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
                 Log.LogDebug(
                     "[InitialClimb] {Callsign}: phase complete (hdg={Hdg}, alt={Alt:F0}ft, IAS={Ias:F0}kts)",
                     ctx.Aircraft.Callsign,
-                    _departureHeading?.Degrees.ToString("F0") ?? "n/a",
+                    _departureHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "n/a",
                     ctx.Aircraft.Altitude,
                     ctx.Aircraft.IndicatedAirspeed
                 );
@@ -661,7 +662,7 @@ public sealed class InitialClimbPhase : Phase, IPendingDepartureRoute
                 "[InitialClimb] {Callsign}: departure turn applied (alt={Alt:F0}ft, hdg={Hdg}, vfr={IsVfr})",
                 ctx.Aircraft.Callsign,
                 ctx.Aircraft.Altitude,
-                _departureHeading?.Degrees.ToString("F0") ?? "nav",
+                _departureHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "nav",
                 IsVfr
             );
         }

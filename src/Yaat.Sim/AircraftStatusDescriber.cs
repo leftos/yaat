@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
@@ -776,7 +777,7 @@ public static class AircraftStatusDescriber
         {
             return $"FL{altitude / 100:F0}";
         }
-        return altitude.ToString("N0");
+        return altitude.ToString("N0", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Uppercases the first character if it is a lowercase letter, so the Info column reads like a sentence.</summary>

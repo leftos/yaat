@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 
@@ -386,14 +387,14 @@ public static class SpawnParser
             {
                 descendVia = false;
             }
-            else if (upper.StartsWith("SP") && upper.Length > 2 && upper[2..].All(char.IsDigit))
+            else if (upper.StartsWith("SP", StringComparison.Ordinal) && upper.Length > 2 && upper[2..].All(char.IsDigit))
             {
                 if (speed is not null)
                 {
                     return (null, $"Duplicate speed override '{token}'");
                 }
 
-                speed = int.Parse(upper[2..]);
+                speed = int.Parse(upper[2..], CultureInfo.InvariantCulture);
             }
             else if (token.StartsWith('*') && token.Length > 1)
             {

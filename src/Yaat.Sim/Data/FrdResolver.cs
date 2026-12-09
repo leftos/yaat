@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Sim.Data;
@@ -56,8 +57,8 @@ public static class FrdResolver
                 string fixName = s[..^6];
                 if (fixName.Length >= 2)
                 {
-                    int radial = int.Parse(suffix[..3]);
-                    int distance = int.Parse(suffix[3..]);
+                    int radial = int.Parse(suffix[..3], CultureInfo.InvariantCulture);
+                    int distance = int.Parse(suffix[3..], CultureInfo.InvariantCulture);
                     return (fixName, radial, distance);
                 }
             }
@@ -72,7 +73,7 @@ public static class FrdResolver
                 string fixName = s[..^3];
                 if (fixName.Length >= 2)
                 {
-                    int radial = int.Parse(suffix);
+                    int radial = int.Parse(suffix, CultureInfo.InvariantCulture);
                     return (fixName, radial, null);
                 }
             }

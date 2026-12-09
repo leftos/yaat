@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Yaat.Sim.Data;
 
@@ -354,9 +355,9 @@ public static partial class MetarParser
         }
 
         bool variable = match.Groups[1].Value == "VRB";
-        int? direction = variable ? null : int.Parse(match.Groups[1].Value);
-        int speed = int.Parse(match.Groups[2].Value);
-        int? gust = match.Groups[4].Success ? int.Parse(match.Groups[4].Value) : null;
+        int? direction = variable ? null : int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        int speed = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        int? gust = match.Groups[4].Success ? int.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) : null;
 
         // The dddVddd group follows the wind group; only accept a match after it so a
         // stray dddVddd-shaped token elsewhere in remarks can't bind to the wind.
@@ -365,8 +366,8 @@ public static partial class MetarParser
         Match varMatch = WindVariabilityRegex().Match(metar, match.Index + match.Length);
         if (varMatch.Success)
         {
-            varFrom = int.Parse(varMatch.Groups[1].Value);
-            varTo = int.Parse(varMatch.Groups[2].Value);
+            varFrom = int.Parse(varMatch.Groups[1].Value, CultureInfo.InvariantCulture);
+            varTo = int.Parse(varMatch.Groups[2].Value, CultureInfo.InvariantCulture);
         }
 
         return (direction, speed, gust, variable, varFrom, varTo);
@@ -380,6 +381,6 @@ public static partial class MetarParser
             return null;
         }
 
-        return int.Parse(match.Groups[1].Value) / 100.0;
+        return int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0;
     }
 }

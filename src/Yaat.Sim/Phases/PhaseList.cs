@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -1028,7 +1029,7 @@ public sealed class PhaseList
             Log.LogWarning(
                 "[Restore] A pre-#233 spot pushback names destination node {NodeId}, which this ground layout does not have; the "
                     + "restored push stops at its current segment's end ({Lat:F6},{Lon:F6}) instead of the spot",
-                spotNodeId?.ToString() ?? "none",
+                spotNodeId?.ToString(CultureInfo.InvariantCulture) ?? "none",
                 target.Lat,
                 target.Lon
             );

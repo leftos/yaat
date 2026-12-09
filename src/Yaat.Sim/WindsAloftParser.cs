@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Yaat.Sim;
 
 /// <summary>Wind data at a specific altitude from an FD report.</summary>
@@ -123,7 +125,7 @@ public static class WindsAloftParser
         var columns = new List<(int Altitude, int Center)>();
         foreach (int level in StandardLevels)
         {
-            string levelStr = level.ToString();
+            string levelStr = level.ToString(CultureInfo.InvariantCulture);
             int idx = headerLine.IndexOf(levelStr, StringComparison.Ordinal);
             if (idx >= 0)
             {

@@ -46,16 +46,23 @@ public static partial class CommandSchemeParser
         if (!isCompound)
         {
             isCompound =
-                upper.StartsWith("LV ")
-                || upper.StartsWith("AT ")
-                || upper.StartsWith("ATFN ")
-                || upper.StartsWith("ONHO ")
-                || upper.StartsWith("ONH ")
-                || upper.StartsWith("ONHS ")
-                || upper.StartsWith("OTG ");
+                upper.StartsWith("LV ", StringComparison.Ordinal)
+                || upper.StartsWith("AT ", StringComparison.Ordinal)
+                || upper.StartsWith("ATFN ", StringComparison.Ordinal)
+                || upper.StartsWith("ONHO ", StringComparison.Ordinal)
+                || upper.StartsWith("ONH ", StringComparison.Ordinal)
+                || upper.StartsWith("ONHS ", StringComparison.Ordinal)
+                || upper.StartsWith("OTG ", StringComparison.Ordinal);
 
             // GIVEWAY/BEHIND/GW are compound only if they have 3+ tokens (condition form)
-            if (!isCompound && (upper.StartsWith("GIVEWAY ") || upper.StartsWith("BEHIND ") || upper.StartsWith("GW ")))
+            if (
+                !isCompound
+                && (
+                    upper.StartsWith("GIVEWAY ", StringComparison.Ordinal)
+                    || upper.StartsWith("BEHIND ", StringComparison.Ordinal)
+                    || upper.StartsWith("GW ", StringComparison.Ordinal)
+                )
+            )
             {
                 string[] tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 isCompound = tokens.Length >= 3;
@@ -173,7 +180,13 @@ public static partial class CommandSchemeParser
     private static bool IsGiveWayConditionBlock(string block)
     {
         string upper = block.ToUpperInvariant();
-        if (!(upper.StartsWith("GIVEWAY ") || upper.StartsWith("BEHIND ") || upper.StartsWith("GW ")))
+        if (
+            !(
+                upper.StartsWith("GIVEWAY ", StringComparison.Ordinal)
+                || upper.StartsWith("BEHIND ", StringComparison.Ordinal)
+                || upper.StartsWith("GW ", StringComparison.Ordinal)
+            )
+        )
         {
             return false;
         }
@@ -213,13 +226,13 @@ public static partial class CommandSchemeParser
         }
 
         string upper = canonicalBlock.ToUpperInvariant();
-        return upper.StartsWith("LV ")
-            || upper.StartsWith("AT ")
-            || upper.StartsWith("ATFN ")
+        return upper.StartsWith("LV ", StringComparison.Ordinal)
+            || upper.StartsWith("AT ", StringComparison.Ordinal)
+            || upper.StartsWith("ATFN ", StringComparison.Ordinal)
             || upper is "ONHO" or "ONHS" or "OTG"
-            || upper.StartsWith("ONHO ")
-            || upper.StartsWith("ONHS ")
-            || upper.StartsWith("OTG ")
+            || upper.StartsWith("ONHO ", StringComparison.Ordinal)
+            || upper.StartsWith("ONHS ", StringComparison.Ordinal)
+            || upper.StartsWith("OTG ", StringComparison.Ordinal)
             || IsGiveWayConditionBlock(canonicalBlock);
     }
 
@@ -406,7 +419,7 @@ public static partial class CommandSchemeParser
 
         // Check for LV or AT prefix
         string upper = remaining.ToUpperInvariant();
-        if (upper.StartsWith("LV "))
+        if (upper.StartsWith("LV ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 3)
@@ -424,7 +437,7 @@ public static partial class CommandSchemeParser
             parts.Add($"LV {tokens[1]}");
             remaining = tokens[2];
         }
-        else if (upper.StartsWith("AT "))
+        else if (upper.StartsWith("AT ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -443,7 +456,7 @@ public static partial class CommandSchemeParser
             parts.Add($"AT {token}");
             remaining = tokens.Length >= 3 ? tokens[2] : "";
         }
-        else if (upper.StartsWith("ATFN "))
+        else if (upper.StartsWith("ATFN ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 3)
@@ -472,7 +485,7 @@ public static partial class CommandSchemeParser
         // ONH is the documented short alias of ONHO (COMMANDS.md), and the server's CommandParser
         // accepts both. ONHS is a different verb and does not match here — the trailing space is
         // part of the prefix.
-        else if (upper.StartsWith("ONHO ") || upper.StartsWith("ONH "))
+        else if (upper.StartsWith("ONHO ", StringComparison.Ordinal) || upper.StartsWith("ONH ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -486,7 +499,11 @@ public static partial class CommandSchemeParser
 
             // ONHO followed by another condition → emit ONHO as a standalone block,
             // then recursively parse the remainder as a separate block
-            if (remainderUpper.StartsWith("AT ") || remainderUpper.StartsWith("LV ") || remainderUpper.StartsWith("ATFN "))
+            if (
+                remainderUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remainderUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remainderUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 string? innerCanonical = ParseNestedBlockToCanonical(remaining, scheme, ctx, out failure);
                 if (innerCanonical is null)
@@ -499,7 +516,7 @@ public static partial class CommandSchemeParser
 
             parts.Add("ONHO");
         }
-        else if (upper.StartsWith("ONHS "))
+        else if (upper.StartsWith("ONHS ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -511,7 +528,11 @@ public static partial class CommandSchemeParser
             remaining = tokens[1];
             string remainderUpper = remaining.ToUpperInvariant();
 
-            if (remainderUpper.StartsWith("AT ") || remainderUpper.StartsWith("LV ") || remainderUpper.StartsWith("ATFN "))
+            if (
+                remainderUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remainderUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remainderUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 string? innerCanonical = ParseNestedBlockToCanonical(remaining, scheme, ctx, out failure);
                 if (innerCanonical is null)
@@ -524,7 +545,7 @@ public static partial class CommandSchemeParser
 
             parts.Add("ONHS");
         }
-        else if (upper.StartsWith("OTG "))
+        else if (upper.StartsWith("OTG ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -536,7 +557,11 @@ public static partial class CommandSchemeParser
             remaining = tokens[1];
             string remainderUpper = remaining.ToUpperInvariant();
 
-            if (remainderUpper.StartsWith("AT ") || remainderUpper.StartsWith("LV ") || remainderUpper.StartsWith("ATFN "))
+            if (
+                remainderUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remainderUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remainderUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 string? innerCanonical = ParseNestedBlockToCanonical(remaining, scheme, ctx, out failure);
                 if (innerCanonical is null)
@@ -1663,7 +1688,7 @@ public static partial class CommandSchemeParser
 
         if (int.TryParse(arg, out int secs) && secs >= 0)
         {
-            return secs.ToString();
+            return secs.ToString(CultureInfo.InvariantCulture);
         }
 
         int colonIdx = arg.IndexOf(':');
@@ -1677,7 +1702,7 @@ public static partial class CommandSchemeParser
             && seconds < 60
         )
         {
-            return (minutes * 60 + seconds).ToString();
+            return (minutes * 60 + seconds).ToString(CultureInfo.InvariantCulture);
         }
 
         return null;

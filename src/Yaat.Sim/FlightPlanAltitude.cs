@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Data;
 
 namespace Yaat.Sim;
@@ -109,7 +110,7 @@ public static class FlightPlanAltitude
             return $"{altitude.BlockFloorFeet!.Value / 100:D3}B{altitude.CruiseFeet!.Value / 100:D3}";
         }
 
-        string altStr = altitude.CruiseFeet is { } feet and > 0 ? (feet / 100).ToString("D3") : "";
+        string altStr = altitude.CruiseFeet is { } feet and > 0 ? (feet / 100).ToString("D3", CultureInfo.InvariantCulture) : "";
 
         if (altitude is { AltitudeFix: { } fix, AfterFixFeet: { } afterFixFeet })
         {

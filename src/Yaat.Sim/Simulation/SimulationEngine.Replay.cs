@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Yaat.Sim.Simulation.Replay;
 
@@ -96,7 +97,7 @@ public sealed partial class SimulationEngine
         foreach (KeyValuePair<string, (int Count, double Ms)> kvp in timings.OrderByDescending(k => k.Value.Ms))
         {
             double avg = kvp.Value.Ms / Math.Max(1, kvp.Value.Count);
-            sb.AppendLine($"  {kvp.Key}: n={kvp.Value.Count}, total={kvp.Value.Ms:F1}ms, avg={avg:F3}ms");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  {kvp.Key}: n={kvp.Value.Count}, total={kvp.Value.Ms:F1}ms, avg={avg:F3}ms");
         }
         return sb.ToString();
     }

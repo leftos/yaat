@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
@@ -6840,8 +6841,8 @@ public static class FlightPhysics
         {
             block.TriggerMissed = true;
             string fixName = block.Trigger.FixName ?? "?";
-            string radial = block.Trigger.IssuedRadial?.ToString("D3") ?? "???";
-            string distNm = block.Trigger.DistanceNm?.ToString("D3") ?? "???";
+            string radial = block.Trigger.IssuedRadial?.ToString("D3", CultureInfo.InvariantCulture) ?? "???";
+            string distNm = block.Trigger.DistanceNm?.ToString("D3", CultureInfo.InvariantCulture) ?? "???";
             aircraft.PendingWarnings.Add($"Missed condition at {fixName} R{radial} D{distNm} " + $"(closest: {block.TriggerClosestApproach:F1} NM)");
         }
     }

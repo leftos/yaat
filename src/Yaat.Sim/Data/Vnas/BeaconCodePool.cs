@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Yaat.Sim.Data.Vnas;
 
 public sealed class BeaconCodePool
@@ -45,7 +47,7 @@ public sealed class BeaconCodePool
     /// </summary>
     public static bool IsAssignableCode(uint code)
     {
-        if (code.ToString("D4").EndsWith("00", StringComparison.Ordinal))
+        if (code.ToString("D4", CultureInfo.InvariantCulture).EndsWith("00", StringComparison.Ordinal))
         {
             return false;
         }

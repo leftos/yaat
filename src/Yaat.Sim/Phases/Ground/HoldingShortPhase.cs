@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -506,7 +507,7 @@ public sealed class HoldingShortPhase(HoldShortPoint holdShort, HoldShortArrival
             return false;
         }
 
-        if (int.Parse(end[..digits]) is < 1 or > 36)
+        if (int.Parse(end[..digits], CultureInfo.InvariantCulture) is < 1 or > 36)
         {
             return false;
         }

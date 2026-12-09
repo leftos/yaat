@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -150,14 +151,16 @@ public sealed record TickOracleComparison(
     public string Describe(string comparison, string rebaselineVariable)
     {
         var message = new StringBuilder();
-        message.AppendLine($"The {comparison} run kinds no longer diverge exactly as recorded in the oracle baseline.");
+        message.AppendLine(CultureInfo.InvariantCulture, $"The {comparison} run kinds no longer diverge exactly as recorded in the oracle baseline.");
 
         if (Added.Count > 0)
         {
-            message.AppendLine().AppendLine($"{Added.Count} NEW divergence path(s) — a step was added to one path and not the other:");
+            message
+                .AppendLine()
+                .AppendLine(CultureInfo.InvariantCulture, $"{Added.Count} NEW divergence path(s) — a step was added to one path and not the other:");
             foreach (string path in Added)
             {
-                message.AppendLine($"  + {path}");
+                message.AppendLine(CultureInfo.InvariantCulture, $"  + {path}");
             }
         }
 
@@ -172,7 +175,7 @@ public sealed record TickOracleComparison(
                 );
             foreach (string path in Removed)
             {
-                message.AppendLine($"  - {path}");
+                message.AppendLine(CultureInfo.InvariantCulture, $"  - {path}");
             }
         }
 
@@ -181,8 +184,9 @@ public sealed record TickOracleComparison(
             message
                 .AppendLine()
                 .AppendLine(
+                    CultureInfo.InvariantCulture,
                     $"First divergence moved earlier: second {ObservedFirstDivergentSecond} versus the accepted "
-                        + $"{AcceptedFirstDivergentSecond?.ToString() ?? "never"}."
+                        + $"{AcceptedFirstDivergentSecond?.ToString(CultureInfo.InvariantCulture) ?? "never"}."
                 );
         }
 
@@ -192,6 +196,7 @@ public sealed record TickOracleComparison(
             message
                 .AppendLine()
                 .AppendLine(
+                    CultureInfo.InvariantCulture,
                     $"Once every path above is attributed to a named cause, re-baseline deliberately with "
                         + $"{rebaselineVariable}=1, then review the file diff before committing it."
                 );

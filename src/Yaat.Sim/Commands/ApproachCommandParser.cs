@@ -912,7 +912,7 @@ internal static partial class ApproachCommandParser
             return PR.Fail(refusal);
         }
 
-        int radial = int.Parse(radialStr);
+        int radial = int.Parse(radialStr, CultureInfo.InvariantCulture);
         if (radial < 0 || radial > 360)
         {
             return PR.Fail($"invalid radial {radial} (expected 0-360)");

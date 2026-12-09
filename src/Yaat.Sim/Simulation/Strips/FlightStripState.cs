@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Sim.Simulation.Strips;
@@ -60,7 +61,7 @@ public sealed class FlightStripState
                 int rackCount = bay.NumberOfRacks > 0 ? bay.NumberOfRacks : 3;
                 for (int i = 0; i < rackCount; i++)
                 {
-                    string key = i.ToString();
+                    string key = i.ToString(CultureInfo.InvariantCulture);
                     if (!racks.ContainsKey(key))
                     {
                         racks[key] =

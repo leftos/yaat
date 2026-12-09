@@ -62,6 +62,7 @@
 //   - DebugSink, WingspanLateralCheckEnabled, WingspanLateralCheckRequireStationary
 // =============================================================================
 
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
@@ -507,7 +508,8 @@ public static class GroundConflictDetector
         TaxiRoute? driven = FollowingPhase.DrivenRouteOf(ac);
         string lead = ac.Phases?.CurrentPhase is FollowingPhase follow ? $", lead={follow.TargetCallsign}" : string.Empty;
         diagnosticLog(
-            $"[Classify] {ac.Callsign}: {state}{holdReason}, dir={dir?.ToString("F0") ?? "null"}, gs={ac.GroundSpeed:F1}, "
+            $"[Classify] {ac.Callsign}: {state}{holdReason}, dir={dir?.ToString("F0", CultureInfo.InvariantCulture) ?? "null"}, "
+                + $"gs={ac.GroundSpeed:F1}, "
                 + $"phase={ac.Phases?.CurrentPhase?.Name ?? "null"}, "
                 + $"route={(driven is null ? "null/null" : $"{driven.CurrentSegmentIndex}/{driven.Segments.Count}")}{lead}"
         );
@@ -1382,7 +1384,7 @@ public static class GroundConflictDetector
             double? curveKts = CrossingStopCurveKts(yielder, closure, roomFt);
             diagnosticLog?.Invoke(
                 $"  [Convergence] shared node={sharedNodeId.Value}: {yielder.Callsign} yields to {winner.Callsign} crossing a runway, "
-                    + $"stop curve={curveKts?.ToString("F1") ?? "none"}"
+                    + $"stop curve={curveKts?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"}"
             );
             if (curveKts is { } crossingKts)
             {
@@ -2161,7 +2163,7 @@ public static class GroundConflictDetector
             double? curveKts = CrossingStopCurveKts(pair.Mover, closure, roomFt);
             diagnosticLog?.Invoke(
                 $"    [Closing] {route}: {pair.DistFt:F0}ft, {roomFt:F0}ft to the stop ring, crossing a runway, "
-                    + $"stop curve={curveKts?.ToString("F1") ?? "none"}"
+                    + $"stop curve={curveKts?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"}"
             );
             return curveKts is { } crossingKts ? (crossingKts, CrossingStopCurveReason, roomFt, closure) : null;
         }
@@ -2779,10 +2781,10 @@ public static class GroundConflictDetector
         (double Limit, string Reason, double? RoomFt, StopClosure Closure)? limitForB = ClosingLimitFor(sideB, sideA, distFt, diagnosticLog);
 
         diagnosticLog?.Invoke(
-            $"  [Crossing] {a.Callsign}(dir={closeDirA?.ToString("F0") ?? "none"},gs={a.GroundSpeed:F1})"
-                + $"→limit={limitForA?.Limit.ToString("F1") ?? "null"} "
-                + $"{b.Callsign}(dir={closeDirB?.ToString("F0") ?? "none"},gs={b.GroundSpeed:F1})"
-                + $"→limit={limitForB?.Limit.ToString("F1") ?? "null"} dist={distFt:F0}ft"
+            $"  [Crossing] {a.Callsign}(dir={closeDirA?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"},gs={a.GroundSpeed:F1})"
+                + $"→limit={limitForA?.Limit.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} "
+                + $"{b.Callsign}(dir={closeDirB?.ToString("F0", CultureInfo.InvariantCulture) ?? "none"},gs={b.GroundSpeed:F1})"
+                + $"→limit={limitForB?.Limit.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} dist={distFt:F0}ft"
         );
 
         if (limitForA is { Limit: <= 0 } && limitForB is { Limit: <= 0 })
@@ -3411,7 +3413,8 @@ public static class GroundConflictDetector
                 );
             }
             DebugSink?.Invoke(
-                $"    [ApplyMinLimit] {aircraft.Callsign}: limit={maxSpeed:F1} (was {existing?.ToString("F1") ?? "none"}) "
+                $"    [ApplyMinLimit] {aircraft.Callsign}: limit={maxSpeed:F1} "
+                    + $"(was {existing?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"}) "
                     + $"reason={cause.Reason} other={cause.Other.Callsign} dist={cause.DistFt:F0}ft"
             );
         }

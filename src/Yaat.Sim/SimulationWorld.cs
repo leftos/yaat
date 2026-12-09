@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -687,7 +688,7 @@ public sealed class SimulationWorld
         SerializableRandom rng = Rng;
         for (int attempt = 0; attempt < 1000; attempt++)
         {
-            string cid = rng.Next(100, 1000).ToString();
+            string cid = rng.Next(100, 1000).ToString(CultureInfo.InvariantCulture);
             if (!usedCids.Contains(cid))
             {
                 return cid;
@@ -696,7 +697,7 @@ public sealed class SimulationWorld
 
         for (int i = 100; i < 1000; i++)
         {
-            string cid = i.ToString();
+            string cid = i.ToString(CultureInfo.InvariantCulture);
             if (!usedCids.Contains(cid))
             {
                 return cid;

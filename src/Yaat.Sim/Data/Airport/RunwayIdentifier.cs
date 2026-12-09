@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -76,7 +77,7 @@ public readonly partial struct RunwayIdentifier : IEquatable<RunwayIdentifier>
             return designator;
         }
 
-        int number = int.Parse(designator[..numLen]);
+        int number = int.Parse(designator[..numLen], CultureInfo.InvariantCulture);
         string suffix = designator[numLen..];
 
         // Opposite number: add/subtract 18 (mod 36, with 0→36)

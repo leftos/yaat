@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- On a computer set to a language that writes decimals with a comma, pilot readbacks and command responses use a decimal point.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.
 - A mistyped `.scope` or `.view` command shows its usage or refusal in red on the Scope entry.

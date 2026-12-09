@@ -821,7 +821,7 @@ public static class PhraseologyMapper
             // that next token MUST be a required literal (no captures, no optional) — the matcher
             // walks forward to the first occurrence of that literal and captures up to but not
             // including it. Minimum consumed tokens: 1. A variadic must match at least one token.
-            if (p.StartsWith('{') && p.EndsWith("...}"))
+            if (p.StartsWith('{') && p.EndsWith("...}", StringComparison.Ordinal))
             {
                 string name = p[1..^4];
                 if (tokenIdx >= tokens.Count)

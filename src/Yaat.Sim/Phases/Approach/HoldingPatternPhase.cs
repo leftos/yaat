@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Simulation.Snapshots;
@@ -194,7 +195,7 @@ public sealed class HoldingPatternPhase : Phase
                 InboundCourse,
                 Direction,
                 _entry,
-                MaxCircuits?.ToString() ?? "unlimited"
+                MaxCircuits?.ToString(CultureInfo.InvariantCulture) ?? "unlimited"
             );
         }
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
@@ -425,8 +426,9 @@ public static class TdlsCommandHandler
         string dest = string.IsNullOrEmpty(fp?.Destination) ? "????" : fp.Destination;
         string route = fp?.Route ?? "";
         int cruiseFeet = fp?.Altitude.CruiseFeet ?? 0;
-        string altHundreds = cruiseFeet > 0 ? (cruiseFeet / 100).ToString() : "";
-        string squawk = ac is not null && ac.Transponder.AssignedCode > 0 ? ac.Transponder.AssignedCode.ToString("D4") : "0000";
+        string altHundreds = cruiseFeet > 0 ? (cruiseFeet / 100).ToString(CultureInfo.InvariantCulture) : "";
+        string squawk =
+            ac is not null && ac.Transponder.AssignedCode > 0 ? ac.Transponder.AssignedCode.ToString("D4", CultureInfo.InvariantCulture) : "0000";
 
         string remarks = FormatPdcRemarks(cfg, payload, altHundreds);
 

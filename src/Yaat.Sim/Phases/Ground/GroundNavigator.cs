@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Fillet;
@@ -5209,11 +5210,11 @@ public sealed class GroundNavigator
                 targetSpeed,
                 crossTrackOffsetFt,
                 lineOffsetFt,
-                ctx.Aircraft.Ground.SpeedLimit?.ToString("F1") ?? "(none)",
+                ctx.Aircraft.Ground.SpeedLimit?.ToString("F1", CultureInfo.InvariantCulture) ?? "(none)",
                 arrivalThresholdNm,
                 LastPreTurnBlendDeg,
                 stalledAtThreshold,
-                _nextSegmentBearing?.ToString("F1") ?? "(none)"
+                _nextSegmentBearing?.ToString("F1", CultureInfo.InvariantCulture) ?? "(none)"
             );
         }
 
@@ -6491,8 +6492,8 @@ public sealed class GroundNavigator
             Log.LogDebug(
                 "[Nav] seg={SegIdx}: lone bend ahead R={AheadR} ft, behind R={BehindR} ft",
                 route.CurrentSegmentIndex,
-                _loneBendAhead?.RadiusFt.ToString("F0") ?? "(none)",
-                _loneBendBehind?.RadiusFt.ToString("F0") ?? "(none)"
+                _loneBendAhead?.RadiusFt.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)",
+                _loneBendBehind?.RadiusFt.ToString("F0", CultureInfo.InvariantCulture) ?? "(none)"
             );
         }
     }

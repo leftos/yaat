@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Yaat.Sim.Speech;
 
 /// <summary>
@@ -347,7 +349,7 @@ public static class CallsignParser
         var parts = new List<string>();
         if (digits.Length > 0)
         {
-            parts.Add(AtcNumberParser.FlightNumberToPairedWords(int.Parse(digits)));
+            parts.Add(AtcNumberParser.FlightNumberToPairedWords(int.Parse(digits, CultureInfo.InvariantCulture)));
         }
         if (tail.Length > 0)
         {

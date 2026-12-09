@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands.Arguments;
@@ -6896,7 +6897,7 @@ public static partial class GroundCommandHandler
                     aircraft.Callsign,
                     hint.ToDisplayInt(),
                     hintTrueDeg,
-                    edgeDeg?.ToString("F1") ?? "no edge, the hint itself",
+                    edgeDeg?.ToString("F1", CultureInfo.InvariantCulture) ?? "no edge, the hint itself",
                     taxiway
                 );
             }
@@ -6926,7 +6927,7 @@ public static partial class GroundCommandHandler
                 "[Pushback] {Callsign}: facing {FTwy} → {Facing} along {PTwy} (bearingToFacing={Brg:F0})",
                 aircraft.Callsign,
                 push.FacingTaxiway,
-                edgeBearing?.ToString("F1") ?? "no edge, the bearing itself",
+                edgeBearing?.ToString("F1", CultureInfo.InvariantCulture) ?? "no edge, the bearing itself",
                 taxiway,
                 bearingToFacing
             );
@@ -6999,7 +7000,7 @@ public static partial class GroundCommandHandler
                 push.FacingTaxiway,
                 taxiway,
                 exitNode.Id,
-                string.Join("/", leads.Select(l => l.ToString("F1"))),
+                string.Join("/", leads.Select(l => l.ToString("F1", CultureInfo.InvariantCulture))),
                 nose,
                 leastSwing
             );
@@ -7171,7 +7172,7 @@ public static partial class GroundCommandHandler
                 "[Pushback] {Callsign}: to spot {Label}, explicit facing {Facing}",
                 aircraft.Callsign,
                 label,
-                resolved.FinalFacingTrueDeg?.ToString("F1") ?? "none"
+                resolved.FinalFacingTrueDeg?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"
             );
         }
 
@@ -7221,7 +7222,7 @@ public static partial class GroundCommandHandler
                 aircraft.Callsign,
                 nodeId,
                 goal.Kind,
-                facingTrueDeg?.ToString("F1") ?? "none"
+                facingTrueDeg?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"
             );
         }
 

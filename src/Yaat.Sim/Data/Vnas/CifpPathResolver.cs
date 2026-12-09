@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -277,7 +278,7 @@ public static class CifpPathResolver
         Directory.CreateDirectory(cacheDir);
 
         DateOnly cycleDate = AiracCycle.GetCycleDate(cycleId);
-        string dateStr = cycleDate.ToString("yyMMdd");
+        string dateStr = cycleDate.ToString("yyMMdd", CultureInfo.InvariantCulture);
         string url = $"{CifpBaseUrl}CIFP_{dateStr}.zip";
 
         try

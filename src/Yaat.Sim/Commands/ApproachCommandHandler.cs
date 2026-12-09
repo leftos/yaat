@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data;
@@ -465,7 +466,7 @@ public static class ApproachCommandHandler
                 cmd.AtFix,
                 string.Join(",", aircraft.Targets.NavigationRoute.Select(n => n.Name)),
                 aircraft.TrueHeading.Degrees,
-                aircraft.Targets.AssignedMagneticHeading?.Degrees.ToString("F0") ?? "null"
+                aircraft.Targets.AssignedMagneticHeading?.Degrees.ToString("F0", CultureInfo.InvariantCulture) ?? "null"
             );
         }
 

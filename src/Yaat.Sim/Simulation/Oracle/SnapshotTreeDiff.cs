@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -188,7 +189,7 @@ public static class SnapshotTreeDiff
         var byCallsign = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
         for (int i = 0; i < array.Count; i++)
         {
-            string callsign = (array[i] as JsonObject)?[CallsignProperty]?.ToString() ?? i.ToString();
+            string callsign = (array[i] as JsonObject)?[CallsignProperty]?.ToString() ?? i.ToString(CultureInfo.InvariantCulture);
 
             // Two aircraft sharing a callsign in one snapshot is itself the class of state bug this tool exists to
             // catch — SimulationWorld holds aircraft in a list and AddAircraft de-duplicates defensively because an

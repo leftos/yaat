@@ -43,15 +43,22 @@ public static class CommandParser
             // Check for standalone LV/AT conditions (makes it compound even without ; or ,)
             string upperCheck = trimmed.ToUpperInvariant();
             isCompound =
-                upperCheck.StartsWith("LV ")
-                || upperCheck.StartsWith("AT ")
-                || upperCheck.StartsWith("ATFN ")
-                || upperCheck.StartsWith("ONHO ")
-                || upperCheck.StartsWith("ONHS ")
-                || upperCheck.StartsWith("OTG ");
+                upperCheck.StartsWith("LV ", StringComparison.Ordinal)
+                || upperCheck.StartsWith("AT ", StringComparison.Ordinal)
+                || upperCheck.StartsWith("ATFN ", StringComparison.Ordinal)
+                || upperCheck.StartsWith("ONHO ", StringComparison.Ordinal)
+                || upperCheck.StartsWith("ONHS ", StringComparison.Ordinal)
+                || upperCheck.StartsWith("OTG ", StringComparison.Ordinal);
 
             // GIVEWAY/BEHIND/GW are compound only when followed by callsign + a known ground command verb
-            if (!isCompound && (upperCheck.StartsWith("GIVEWAY ") || upperCheck.StartsWith("BEHIND ") || upperCheck.StartsWith("GW ")))
+            if (
+                !isCompound
+                && (
+                    upperCheck.StartsWith("GIVEWAY ", StringComparison.Ordinal)
+                    || upperCheck.StartsWith("BEHIND ", StringComparison.Ordinal)
+                    || upperCheck.StartsWith("GW ", StringComparison.Ordinal)
+                )
+            )
             {
                 string[] tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 isCompound = tokens.Length >= 4 && IsGiveWayConditionVerb(tokens[2]);
@@ -230,7 +237,7 @@ public static class CommandParser
 
         // Check for LV or AT condition prefix
         string upper = remaining.ToUpperInvariant();
-        if (upper.StartsWith("LV "))
+        if (upper.StartsWith("LV ", StringComparison.Ordinal))
         {
             (BlockCondition Condition, string Remainder)? condResult = ParseLvCondition(remaining);
             if (condResult is null)
@@ -242,7 +249,7 @@ public static class CommandParser
             condition = condResult.Value.Condition;
             remaining = condResult.Value.Remainder;
         }
-        else if (upper.StartsWith("AT "))
+        else if (upper.StartsWith("AT ", StringComparison.Ordinal))
         {
             (BlockCondition Condition, string Remainder)? condResult = ParseAtCondition(remaining, ctx);
             if (condResult is null)
@@ -254,7 +261,7 @@ public static class CommandParser
             condition = condResult.Value.Condition;
             remaining = condResult.Value.Remainder;
         }
-        else if (upper.StartsWith("ATFN "))
+        else if (upper.StartsWith("ATFN ", StringComparison.Ordinal))
         {
             (BlockCondition Condition, string Remainder)? condResult = ParseAtfnCondition(remaining);
             if (condResult is null)
@@ -266,7 +273,11 @@ public static class CommandParser
             condition = condResult.Value.Condition;
             remaining = condResult.Value.Remainder;
         }
-        else if (upper.StartsWith("GIVEWAY ") || upper.StartsWith("BEHIND ") || upper.StartsWith("GW "))
+        else if (
+            upper.StartsWith("GIVEWAY ", StringComparison.Ordinal)
+            || upper.StartsWith("BEHIND ", StringComparison.Ordinal)
+            || upper.StartsWith("GW ", StringComparison.Ordinal)
+        )
         {
             // GW is a condition only when followed by callsign + a known ground command verb.
             // "GW JBU987 TAXI T U" → condition. "GW JBU987 N" → standalone command with location.
@@ -292,7 +303,7 @@ public static class CommandParser
                 );
             }
         }
-        else if (upper.StartsWith("ONHO ") || upper.StartsWith("ONH "))
+        else if (upper.StartsWith("ONHO ", StringComparison.Ordinal) || upper.StartsWith("ONH ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -306,7 +317,11 @@ public static class CommandParser
 
             // ONHO followed by another condition (AT/LV/ATFN) → two sequential blocks:
             // block 1 = ONHO (no commands), block 2 = inner condition + commands
-            if (remainingUpper.StartsWith("AT ") || remainingUpper.StartsWith("LV ") || remainingUpper.StartsWith("ATFN "))
+            if (
+                remainingUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remainingUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remainingUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 List<ParsedBlock>? innerBlocks = ParseBlock(remaining, aircraftRoute, ctx, debugLog);
                 if (innerBlocks is null)
@@ -320,7 +335,7 @@ public static class CommandParser
 
             condition = new OnHandoffCondition();
         }
-        else if (upper.StartsWith("ONHS "))
+        else if (upper.StartsWith("ONHS ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -333,7 +348,11 @@ public static class CommandParser
             string remainingUpper = remaining.ToUpperInvariant();
 
             // ONHS followed by another condition (AT/LV/ATFN) → two sequential blocks
-            if (remainingUpper.StartsWith("AT ") || remainingUpper.StartsWith("LV ") || remainingUpper.StartsWith("ATFN "))
+            if (
+                remainingUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remainingUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remainingUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 List<ParsedBlock>? innerBlocks = ParseBlock(remaining, aircraftRoute, ctx, debugLog);
                 if (innerBlocks is null)
@@ -347,7 +366,7 @@ public static class CommandParser
 
             condition = new OnHoldShortCondition();
         }
-        else if (upper.StartsWith("OTG "))
+        else if (upper.StartsWith("OTG ", StringComparison.Ordinal))
         {
             string[] tokens = remaining.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length < 2)
@@ -360,7 +379,11 @@ public static class CommandParser
             string remainingUpper = remaining.ToUpperInvariant();
 
             // OTG followed by another condition (AT/LV/ATFN) → two sequential blocks
-            if (remainingUpper.StartsWith("AT ") || remainingUpper.StartsWith("LV ") || remainingUpper.StartsWith("ATFN "))
+            if (
+                remainingUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remainingUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remainingUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 List<ParsedBlock>? innerBlocks = ParseBlock(remaining, aircraftRoute, ctx, debugLog);
                 if (innerBlocks is null)
@@ -381,7 +404,11 @@ public static class CommandParser
 
             // Chained conditions: remainder starts with another AT/LV/ATFN → split into sequential blocks
             string remUpper = remaining.ToUpperInvariant();
-            if (remUpper.StartsWith("AT ") || remUpper.StartsWith("LV ") || remUpper.StartsWith("ATFN "))
+            if (
+                remUpper.StartsWith("AT ", StringComparison.Ordinal)
+                || remUpper.StartsWith("LV ", StringComparison.Ordinal)
+                || remUpper.StartsWith("ATFN ", StringComparison.Ordinal)
+            )
             {
                 List<ParsedBlock>? innerBlocks = ParseBlock(remaining, aircraftRoute, ctx, debugLog);
                 if (innerBlocks is null)

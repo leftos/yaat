@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Yaat.Sim.Speech;
@@ -194,7 +195,7 @@ public static class AtcNumberParser
             // "flight level N N N" → NNN00 (e.g. "flight level three five zero" → "35000")
             if (TryReadFlightLevel(tokens, i, out int flValue, out int flConsumed))
             {
-                output.Add(flValue.ToString());
+                output.Add(flValue.ToString(CultureInfo.InvariantCulture));
                 i += flConsumed;
                 continue;
             }
@@ -313,7 +314,7 @@ public static class AtcNumberParser
         {
             return "";
         }
-        string digits = flightNumber.ToString();
+        string digits = flightNumber.ToString(CultureInfo.InvariantCulture);
         return string.Join(' ', digits.Select(c => DigitToWord[c - '0']));
     }
 
@@ -336,7 +337,7 @@ public static class AtcNumberParser
         {
             return "";
         }
-        string digits = flightNumber.ToString();
+        string digits = flightNumber.ToString(CultureInfo.InvariantCulture);
         var parts = new List<string>();
         int i = 0;
         if (digits.Length % 2 == 1)
@@ -417,7 +418,7 @@ public static class AtcNumberParser
         if (IsFlightLevel(altitudeFeet))
         {
             int fl = altitudeFeet / 100;
-            string digits = fl.ToString("D3");
+            string digits = fl.ToString("D3", CultureInfo.InvariantCulture);
             return "flight level " + string.Join(' ', digits.Select(c => DigitToWord[c - '0']));
         }
 
@@ -438,7 +439,8 @@ public static class AtcNumberParser
         return parts.Count == 0 ? "" : string.Join(' ', parts);
     }
 
-    private static string DigitsToSpokenDigits(int value) => string.Join(' ', value.ToString().Select(c => DigitToWord[c - '0']));
+    private static string DigitsToSpokenDigits(int value) =>
+        string.Join(' ', value.ToString(CultureInfo.InvariantCulture).Select(c => DigitToWord[c - '0']));
 
     /// <summary>
     /// Cardinal word for a small non-negative integer: 5 → "five", 21 → "twenty one".
@@ -547,7 +549,7 @@ public static class AtcNumberParser
 
         // A flight level is at most three digits; any further digit words start a number of their own.
         int levelDigits = Math.Min(digits.Length, MaxFlightLevelDigits);
-        value = int.Parse(digits[..levelDigits]) * 100;
+        value = int.Parse(digits[..levelDigits], CultureInfo.InvariantCulture) * 100;
         consumed = prefixLen + levelDigits;
         return true;
     }
@@ -574,7 +576,7 @@ public static class AtcNumberParser
 
         int i = start + leadConsumed;
         long total = leadNumber;
-        var pairedDigits = new StringBuilder(leadNumber.ToString());
+        var pairedDigits = new StringBuilder(leadNumber.ToString(CultureInfo.InvariantCulture));
         int used = leadConsumed;
         bool hasMultiplier = false;
         bool thousandApplied = false;
@@ -641,7 +643,7 @@ public static class AtcNumberParser
                     // Pair-spoken flight number: append the pair as two digits. 12 + 34 →
                     // "1234", 2 + 34 → "234", 1 + 23 + 45 (two iterations) → "12345". Kept as
                     // text so a long chain from a garbled transmission cannot overflow.
-                    pairedDigits.Append(pairValue.ToString("00"));
+                    pairedDigits.Append(pairValue.ToString("00", CultureInfo.InvariantCulture));
                 }
 
                 int advance = pairStart - i + pairConsumed;
@@ -672,7 +674,7 @@ public static class AtcNumberParser
 
         if (hasMultiplier)
         {
-            result = total.ToString();
+            result = total.ToString(CultureInfo.InvariantCulture);
         }
         else
         {
@@ -776,7 +778,7 @@ public static class AtcNumberParser
 
         if (TeenWords.TryGetValue(first, out int teen))
         {
-            result = new CompoundValue(teen, IsPureDigitSequence: false, DigitString: teen.ToString());
+            result = new CompoundValue(teen, IsPureDigitSequence: false, DigitString: teen.ToString(CultureInfo.InvariantCulture));
             consumed = 1;
             return true;
         }
@@ -787,11 +789,11 @@ public static class AtcNumberParser
             if (start + 1 < tokens.Count && DigitWords.TryGetValue(tokens[start + 1], out int d) && d < 10)
             {
                 int v = tens + d;
-                result = new CompoundValue(v, IsPureDigitSequence: false, DigitString: v.ToString());
+                result = new CompoundValue(v, IsPureDigitSequence: false, DigitString: v.ToString(CultureInfo.InvariantCulture));
                 consumed = 2;
                 return true;
             }
-            result = new CompoundValue(tens, IsPureDigitSequence: false, DigitString: tens.ToString());
+            result = new CompoundValue(tens, IsPureDigitSequence: false, DigitString: tens.ToString(CultureInfo.InvariantCulture));
             consumed = 1;
             return true;
         }
@@ -800,7 +802,7 @@ public static class AtcNumberParser
         {
             // A run too long for an int (a garbled or stepped-on transmission) has no numeric value;
             // it stays a literal digit string.
-            int? value = digits.Length <= MaxNumericDigits ? int.Parse(digits) : null;
+            int? value = digits.Length <= MaxNumericDigits ? int.Parse(digits, CultureInfo.InvariantCulture) : null;
             result = new CompoundValue(value, IsPureDigitSequence: true, DigitString: digits);
             consumed = digitsConsumed;
             return digitsConsumed > 0;

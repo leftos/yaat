@@ -1194,7 +1194,7 @@ public static partial class EramEntryEngine
         if (t[^1] is 'L' or 'R')
         {
             string turn = t[..^1];
-            return (turn.Length is 1 or 2) && turn.All(char.IsDigit) && (int.Parse(turn) >= 1) ? t : null;
+            return (turn.Length is 1 or 2) && turn.All(char.IsDigit) && (int.Parse(turn, CultureInfo.InvariantCulture) >= 1) ? t : null;
         }
 
         string digits = t.StartsWith('H') ? t[1..] : t;

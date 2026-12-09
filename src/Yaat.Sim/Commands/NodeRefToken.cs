@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Yaat.Sim.Commands;
 
 /// <summary>
@@ -19,5 +21,5 @@ public static class NodeRefToken
     /// Parses the numeric node ID from a node reference token (e.g., "#42" → 42).
     /// Caller must verify <see cref="IsNodeReference"/> first.
     /// </summary>
-    public static int ParseNodeId(string token) => int.Parse(token.AsSpan(1));
+    public static int ParseNodeId(string token) => int.Parse(token.AsSpan(1), CultureInfo.InvariantCulture);
 }

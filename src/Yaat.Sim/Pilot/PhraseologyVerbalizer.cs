@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
@@ -84,7 +85,7 @@ public static class PhraseologyVerbalizer
                 }
                 captureCount++;
                 string name = t[1..^1];
-                if (name.EndsWith("..."))
+                if (name.EndsWith("...", StringComparison.Ordinal))
                 {
                     name = name[..^3];
                 }
@@ -1237,17 +1238,17 @@ public static class PhraseologyVerbalizer
 
         if (crossesAtBar && (route.Length > 0))
         {
-            body.Append($", {continueTaxi}");
+            body.Append(CultureInfo.InvariantCulture, $", {continueTaxi}");
         }
 
         if (clauses.Crossings.Count > 0)
         {
-            body.Append($", cross {string.Join(" and ", clauses.Crossings.Select(c => c.Runway))}");
+            body.Append(CultureInfo.InvariantCulture, $", cross {string.Join(" and ", clauses.Crossings.Select(c => c.Runway))}");
         }
 
         if (clauses.HoldShort is { } holdShort)
         {
-            body.Append($", hold short of {holdShort}");
+            body.Append(CultureInfo.InvariantCulture, $", hold short of {holdShort}");
         }
 
         return body.ToString();
@@ -1479,12 +1480,15 @@ public static class PhraseologyVerbalizer
 
         if (resume.CrossRunways is { Count: > 0 } cross)
         {
-            body.Append($", cross runway {string.Join(" and ", cross.Select(fmt.Runway))}");
+            body.Append(CultureInfo.InvariantCulture, $", cross runway {string.Join(" and ", cross.Select(fmt.Runway))}");
         }
 
         if (resume.HoldShorts is { Count: > 0 } holdShorts)
         {
-            body.Append($", hold short of {string.Join(" and ", holdShorts.Select(h => RenderHoldShortTarget(h, fmt)))}");
+            body.Append(
+                CultureInfo.InvariantCulture,
+                $", hold short of {string.Join(" and ", holdShorts.Select(h => RenderHoldShortTarget(h, fmt)))}"
+            );
         }
 
         return body.ToString();
@@ -1507,7 +1511,7 @@ public static class PhraseologyVerbalizer
 
         if (runways.Count > 0)
         {
-            body.Append($"cross runway {string.Join(" and ", runways.Select(fmt.Runway))}");
+            body.Append(CultureInfo.InvariantCulture, $"cross runway {string.Join(" and ", runways.Select(fmt.Runway))}");
         }
 
         if (releasesTaxiwayHold)
@@ -1531,7 +1535,7 @@ public static class PhraseologyVerbalizer
             {
                 body.Append(", ");
             }
-            body.Append($"hold short of {string.Join(" and ", holdShorts.Select(h => RenderHoldShortTarget(h, fmt)))}");
+            body.Append(CultureInfo.InvariantCulture, $"hold short of {string.Join(" and ", holdShorts.Select(h => RenderHoldShortTarget(h, fmt)))}");
         }
 
         return body.ToString();
@@ -1723,7 +1727,7 @@ public static class PhraseologyVerbalizer
             if (t.StartsWith('{') && t.EndsWith('}'))
             {
                 string name = t[1..^1];
-                if (name.EndsWith("..."))
+                if (name.EndsWith("...", StringComparison.Ordinal))
                 {
                     name = name[..^3];
                 }
@@ -1762,7 +1766,7 @@ public static class PhraseologyVerbalizer
     public static string HeadingDigits(MagneticHeading h)
     {
         int deg = ((int)Math.Round(h.Degrees) % 360 + 360) % 360;
-        return string.Join(' ', deg.ToString("D3").Select(SpellDigit));
+        return string.Join(' ', deg.ToString("D3", CultureInfo.InvariantCulture).Select(SpellDigit));
     }
 
     /// <summary>Relative-turn degrees: 45 → "forty five", 270 → "two seventy".</summary>
@@ -1850,10 +1854,10 @@ public static class PhraseologyVerbalizer
     {
         if (value < 0)
         {
-            return value.ToString();
+            return value.ToString(CultureInfo.InvariantCulture);
         }
 
-        string s = minWidth > 0 ? value.ToString($"D{minWidth}") : value.ToString();
+        string s = minWidth > 0 ? value.ToString($"D{minWidth}", CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
         return string.Join(' ', s.Select(SpellDigit));
     }
 
@@ -1885,7 +1889,7 @@ public static class PhraseologyVerbalizer
         // 0.78 → "point seven eight"; 1.5 → "one point five".
         int integerPart = (int)Math.Floor(mach);
         double fractional = mach - integerPart;
-        string fractionalDigits = ((int)Math.Round(fractional * 100)).ToString("D2");
+        string fractionalDigits = ((int)Math.Round(fractional * 100)).ToString("D2", CultureInfo.InvariantCulture);
         var sb = new StringBuilder();
         if (integerPart > 0)
         {
@@ -1916,7 +1920,7 @@ public static class PhraseologyVerbalizer
         // 119.6 reads "point six" instead of "point five nine".
         int hundredths = (int)Math.Floor(fractional * 100 + 1e-9);
         var sb = new StringBuilder();
-        sb.Append(string.Join(' ', integerPart.ToString().Select(SpellDigit)));
+        sb.Append(string.Join(' ', integerPart.ToString(CultureInfo.InvariantCulture).Select(SpellDigit)));
         sb.Append(" point ");
         if (hundredths == 0)
         {
@@ -1929,7 +1933,7 @@ public static class PhraseologyVerbalizer
         }
         else
         {
-            sb.Append(string.Join(' ', hundredths.ToString("D2").Select(SpellDigit)));
+            sb.Append(string.Join(' ', hundredths.ToString("D2", CultureInfo.InvariantCulture).Select(SpellDigit)));
         }
 
         return sb.ToString();

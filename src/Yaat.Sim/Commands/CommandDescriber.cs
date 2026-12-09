@@ -1830,7 +1830,7 @@ public static class CommandDescriber
         StringBuilder sb = new StringBuilder("WARP ").Append(cmd.PositionLabel);
         if (cmd.MagneticHeading is { } h)
         {
-            sb.Append(' ').Append($"{h.Degrees:000}");
+            sb.Append(' ').Append(CultureInfo.InvariantCulture, $"{h.Degrees:000}");
         }
         if (cmd.Altitude is { } a)
         {
@@ -2324,7 +2324,7 @@ public static class CommandDescriber
 
         if (distNm is not null)
         {
-            parts.Add(distNm.Value.ToString("G"));
+            parts.Add(distNm.Value.ToString("G", CultureInfo.InvariantCulture));
         }
 
         return string.Join(' ', parts);
@@ -3124,7 +3124,12 @@ public static class CommandDescriber
 
     private static string FormatSafetyAlertCanonical(SafetyAlertCommand cmd)
     {
-        var parts = new List<string> { "SAFAL", cmd.Details.Clock.ToString(), cmd.Details.Miles.ToString() };
+        var parts = new List<string>
+        {
+            "SAFAL",
+            cmd.Details.Clock.ToString(CultureInfo.InvariantCulture),
+            cmd.Details.Miles.ToString(CultureInfo.InvariantCulture),
+        };
         if (cmd.Details.Turn is { } turn)
         {
             parts.Add(turn == SafetyAlertTurn.Left ? "L" : "R");

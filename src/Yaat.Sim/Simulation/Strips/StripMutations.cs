@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
@@ -1199,7 +1200,7 @@ public static class StripMutations
         // integer whose digits are each in 0..7 (e.g. 3447). The strip label is the
         // digit pattern as assigned, zero-padded to 4 chars — NOT a base conversion
         // to octal (which would turn 3447 into 6567 and mislabel every strip).
-        return beacon.ToString("D4");
+        return beacon.ToString("D4", CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -1343,7 +1344,7 @@ public static class StripMutations
             state.Bays[bayId] = racks;
         }
 
-        string key = rack.ToString();
+        string key = rack.ToString(CultureInfo.InvariantCulture);
         if (!racks.TryGetValue(key, out List<string>[]? rackRows))
         {
             rackRows =

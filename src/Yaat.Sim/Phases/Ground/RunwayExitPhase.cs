@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -344,7 +345,7 @@ public sealed class RunwayExitPhase : Phase
                 ctx.Aircraft.Callsign,
                 _runwayId ?? "?",
                 _runwayHeading.Degrees,
-                _holdShortNode?.Id.ToString() ?? "searching"
+                _holdShortNode?.Id.ToString(CultureInfo.InvariantCulture) ?? "searching"
             );
         }
     }

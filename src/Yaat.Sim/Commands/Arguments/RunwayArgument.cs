@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Sim.Commands.Arguments;
@@ -52,7 +53,7 @@ public static class RunwayArgument
             }
         }
 
-        int number = int.Parse(upper[..digitCount]);
+        int number = int.Parse(upper[..digitCount], CultureInfo.InvariantCulture);
         if (number is < MinRunwayNumber or > MaxRunwayNumber)
         {
             return null;
