@@ -1221,6 +1221,15 @@ public sealed partial class ScopeRenderer : IDisposable
         PathEffect = SKPathEffect.CreateDash([10, 5], 0),
     };
 
+    // A latent restriction token's underline: a short dash in the token's own colour, just below its glyphs.
+    private readonly SKPaint _lensUnderlinePaint = new()
+    {
+        StrokeWidth = 1,
+        Style = SKPaintStyle.Stroke,
+        IsAntialias = false,
+        PathEffect = SKPathEffect.CreateDash([2, 2], 0),
+    };
+
     private readonly SKPaint _lensFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
     // The STARS CA-inhibited triangle after the callsign, filled in the block's colour each draw.
@@ -1528,6 +1537,7 @@ public sealed partial class ScopeRenderer : IDisposable
         _lensLinePaint.Dispose();
         _lensLeaderPaint.Dispose();
         _lensDashPaint.Dispose();
+        _lensUnderlinePaint.Dispose();
         _lensFillPaint.Dispose();
         _markFillPaint.Dispose();
         _lensTextPaint.Dispose();
@@ -1671,7 +1681,7 @@ public sealed partial class ScopeRenderer : IDisposable
 
     /// <summary>
     /// Draws a fix's diamond and name, its crossing-restriction lines stacked under the name, each line's tokens left to
-    /// right two spaces apart, a latent token (published, not in force now) dimmed.
+    /// right two spaces apart, a latent token (published, not in force now) underlined with a short dash.
     /// </summary>
     private void DrawIntentFix(SKCanvas canvas, ScopeIntentFix fix, SKColor color)
     {
@@ -1695,13 +1705,29 @@ public sealed partial class ScopeRenderer : IDisposable
             float tx = x + 8;
             foreach (NavRouteRestrictionToken token in line)
             {
-                _lensTextPaint.Color = token.Latent ? color.WithAlpha(115) : color;
-                canvas.DrawText(token.Text, tx, ly, SKTextAlign.Left, _lensRestrictionFont, _lensTextPaint);
-                tx += _lensRestrictionFont.MeasureText(token.Text) + _lensRestrictionTokenGap;
+                tx += DrawRestrictionToken(canvas, token, tx, ly, color);
             }
 
             ly += IntentLabelLineHeight;
         }
+    }
+
+    /// <summary>
+    /// Draws one crossing-restriction token at <paramref name="tx"/>, <paramref name="ly"/>, its latent state marked by a
+    /// dashed underline two pixels under the baseline; returns the advance to the next token.
+    /// </summary>
+    private float DrawRestrictionToken(SKCanvas canvas, NavRouteRestrictionToken token, float tx, float ly, SKColor color)
+    {
+        _lensTextPaint.Color = color;
+        canvas.DrawText(token.Text, tx, ly, SKTextAlign.Left, _lensRestrictionFont, _lensTextPaint);
+        float width = _lensRestrictionFont.MeasureText(token.Text);
+        if (token.Latent)
+        {
+            _lensUnderlinePaint.Color = color;
+            canvas.DrawLine(tx, ly + 2, tx + width, ly + 2, _lensUnderlinePaint);
+        }
+
+        return width + _lensRestrictionTokenGap;
     }
 
     /// <summary>Draws a shape as one path, dashed or solid as it says, its arrowhead when it has one, and its label lines.</summary>

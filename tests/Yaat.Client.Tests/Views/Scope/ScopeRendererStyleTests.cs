@@ -546,6 +546,97 @@ public class ScopeRendererStyleTests
         Assert.False(AnyLensTint(bitmap, AboveTheLineNearTheTip), "an arrowhead pixel beside the final approach course's tip");
     }
 
+    // A named fix clear of the track's symbol and block, where its restriction tokens draw.
+    private static readonly SKPoint RestrictionFixAt = new(100f, 700f);
+
+    private const float RestrictionFontSize = 10f;
+
+    private const string LatentText = "8000";
+
+    private const string ActiveText = "210";
+
+    private static SKBitmap RenderRestrictionTokens()
+    {
+        ScopeTrack track = Assert.Single(Frame(ScopeTestAircraft.CreateModel()).Tracks);
+        var fix = new ScopeIntentFix(
+            RestrictionFixAt,
+            "FAITH",
+            [
+                [new NavRouteRestrictionToken(LatentText, Latent: true), new NavRouteRestrictionToken(ActiveText, Latent: false)],
+            ]
+        );
+        var path = new ScopeIntentPath([new ScopeIntentSegment(null, [], [fix], null)], []);
+        return Render(new ScopeFrame(ScopeTemplates.StarsId, [track with { IntentPath = path }]) { SymbolTemplateId = ScopeTemplates.StarsId });
+    }
+
+    [Fact]
+    public void LatentRestrictionToken_DrawsAtFullBrightnessWithADashedUnderline()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        using SKFont font = PlatformHelper.MonospaceFont(RestrictionFontSize);
+        float latentLeft = RestrictionFixAt.X + 8f;
+        float latentWidth = font.MeasureText(LatentText);
+        float activeLeft = latentLeft + latentWidth + font.MeasureText("  ");
+        float activeWidth = font.MeasureText(ActiveText);
+        float baseline = RestrictionFixAt.Y + 8f;
+        SKColor lens = ScopeBrightness.Apply(LensMagenta, ScopeBrightness.Default.Lens);
+
+        using SKBitmap bitmap = RenderRestrictionTokens();
+
+        Assert.Equal(lens, Brightest(bitmap, Glyphs(latentLeft, latentWidth, baseline)));
+        Assert.Equal(lens, Brightest(bitmap, Glyphs(activeLeft, activeWidth, baseline)));
+        Assert.True(MostRunsInARow(bitmap, BelowBaseline(latentLeft, latentWidth, baseline)) >= 2, "no dashed underline under the latent token");
+        Assert.False(AnyLensTint(bitmap, BelowBaseline(activeLeft, activeWidth, baseline)), "an underline under the active token");
+    }
+
+    /// <summary>The band a token's glyphs fill: from ten pixels above its baseline up to the baseline.</summary>
+    private static SKRectI Glyphs(float left, float width, float baseline) =>
+        new((int)MathF.Floor(left), (int)MathF.Floor(baseline - 10f), (int)MathF.Ceiling(left + width), (int)MathF.Floor(baseline));
+
+    /// <summary>The rows just below a token's baseline, where an underline two pixels down lands whatever it rounds to.</summary>
+    private static SKRectI BelowBaseline(float left, float width, float baseline) =>
+        new((int)MathF.Floor(left), (int)MathF.Floor(baseline + 1f), (int)MathF.Ceiling(left + width), (int)MathF.Floor(baseline + 4f));
+
+    /// <summary>The brightest pixel in <paramref name="area"/>: the one a token's own colour reaches at full strength.</summary>
+    private static SKColor Brightest(SKBitmap bitmap, SKRectI area)
+    {
+        SKColor brightest = SKColors.Black;
+        for (int y = area.Top; y < area.Bottom; y++)
+        {
+            for (int x = area.Left; x < area.Right; x++)
+            {
+                SKColor c = bitmap.GetPixel(x, y);
+                if (Brightness(c) > Brightness(brightest))
+                {
+                    brightest = c;
+                }
+            }
+        }
+        return brightest;
+    }
+
+    /// <summary>The most separate runs of lens-tinted pixels any one row of <paramref name="area"/> holds.</summary>
+    private static int MostRunsInARow(SKBitmap bitmap, SKRectI area)
+    {
+        int most = 0;
+        for (int y = area.Top; y < area.Bottom; y++)
+        {
+            int runs = 0;
+            bool litBefore = false;
+            for (int x = area.Left; x < area.Right; x++)
+            {
+                bool lit = LensTint(bitmap.GetPixel(x, y));
+                if (lit && !litBefore)
+                {
+                    runs++;
+                }
+                litBefore = lit;
+            }
+            most = Math.Max(most, runs);
+        }
+        return most;
+    }
+
     // Any pixel the lens colour reached, even at the faint edge of an antialiased stroke: red and blue both lit.
     private static bool AnyLensTint(SKBitmap bitmap, SKRectI area)
     {
@@ -553,8 +644,7 @@ public class ScopeRendererStyleTests
         {
             for (int x = area.Left; x < area.Right; x++)
             {
-                SKColor c = bitmap.GetPixel(x, y);
-                if ((c.Red > 20) && (c.Blue > 20))
+                if (LensTint(bitmap.GetPixel(x, y)))
                 {
                     return true;
                 }
@@ -562,6 +652,8 @@ public class ScopeRendererStyleTests
         }
         return false;
     }
+
+    private static bool LensTint(SKColor c) => (c.Red > 20) && (c.Blue > 20);
 
     private static bool AnyLit(SKBitmap bitmap, SKRectI area)
     {

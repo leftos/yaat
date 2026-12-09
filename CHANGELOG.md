@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.
 - The Scope entry's dialect label updates as soon as the selected track's owner changes between STARS and ERAM, without a keystroke.
 - Zooming the Scope out with the mouse wheel stops at 256 NM without sliding the map, and the range readout matches the picture.
 - Clicking a Scope view card's close or dock button no longer takes typing away from the Scope entry.
