@@ -72,9 +72,7 @@
 
 ## YAAT Scope
 
-### Fixes and polish (11/37 done)
-- [/] YAAT-2445 Start a SID's VM/FM coded-leg vector at the aircraft, not where the leg began · release vNext
-- [/] YAAT-2444 Draw the present heading when a route ends with no next instruction (straight-on branch) · release vNext
+### Fixes and polish (13/37 done)
 - [ ] YAAT-2428 Send per-sector pilot contact to the client so the Scope's check-in lens marks handed-off tracks right
 - [ ] YAAT-2391 YAAT Scope bar pans under a touch or pen drag during a tear-off · release vNext
 - [ ] YAAT-2325 Decide whether the settings bundle carries the YAAT Scope's pref sets and saved state · release vNext
@@ -96,7 +94,7 @@
 - [ ] YAAT-2533 Scope automation gate: a late viewer change can overwrite a take framing, and no-ARTCC loads never open it
 - [ ] YAAT-2839 Opening an extra Scope with no scenario applies the facility state twice
 - [ ] YAAT-3362 STARS MAP LIST popup clips its footer hint and draws the caret over the search text
-- [ ] YAAT-2431 Turn the pilot lens's heading arrow through the aircraft's turn instead of pointing straight at the new heading · release vNext
+- [/] YAAT-2431 Turn the pilot lens's heading arrow through the aircraft's turn instead of pointing straight at the new heading · release vNext
 - [ ] YAAT-3653 ScopeView: watch the traffic list only while attached, and test the detach release
 - [ ] YAAT-3658 Show .scope/.view errors red on the command line; pin the Scope error classifier
 
@@ -636,7 +634,7 @@
 - [ ] YAAT-3621 Re-send the ERAM data block flash after an inter-facility handoff of a conflicting aircraft
 - [ ] YAAT-3622 Stop the ungated CRC periodic pass from reading conflict sets that gated paths mutate
 - [ ] YAAT-3623 Use CRC's radar facility for an ATCT position's OpenPositionDto.RadarFacilityId
-- [ ] YAAT-3656 CRC strip DTO: add vNAS StripItemDto key 6 (Annotations) as null
+- [ ] YAAT-3656 CRC strip DTO: add vNAS StripItemDto key 6 (Annotations) as null · release vNext
 
 ## Server: coordination, auto-accept and auto-track
 
@@ -1248,7 +1246,9 @@
 ## Bug reports and feature requests
 
 - [ ] YAAT-3655 vStrips web: write on a strip with a pen (ink annotations) · release vNext
-- [ ] YAAT-3657 vStrips web: two-finger pan and pinch zoom anywhere, strips included · release vNext
+  - [ ] YAAT-3659 Store, sync and record vStrips pen ink in the vNAS Annotations format (YAAT-3655 part a) · release vNext
+  - [ ] YAAT-3660 Write pen ink on vStrips strips with pressure width and a four-colour picker (YAAT-3655 part b) · release vNext
+- [/] YAAT-3657 vStrips web: two-finger pan and pinch zoom anywhere, strips included · release vNext
 
 ## Taxi append
 
@@ -1551,7 +1551,6 @@
 - [ ] YAAT-3624 Stop logging the SWIM queue name on connect
 - [ ] YAAT-3630 Plan-less TAIS records move a STARS view and address to the track number's previous holder
 - [ ] YAAT-3631 Bring SwimTrackCorrelator.Entry's ApplyTaisFlightPlan, AbsorbFrom and FillFromFlightPlan under the complexity limit
-- [/] YAAT-3647 Keep a TAIS flight-rules signal that arrives without other plan data · release vNext
 - [ ] YAAT-3654 Dim a coasting unlinked live shadow on the Scope like other coasting shadows
 
 ## Weather and winds
@@ -1603,7 +1602,7 @@
 - [ ] YAAT-3534 Seed the IFR arrival latch for an aircraft spawned in a hold
 - [ ] YAAT-3535 Reset the situation latch when the flight plan's destination changes
 - [ ] YAAT-3648 Move a blank strip dropped into another vStrips rack instead of creating a copy
-- [ ] YAAT-3650 vStrips touch: a second finger during a strip drag breaks the drag; moves from another pointer clear or start a press
+- [/] YAAT-3650 vStrips touch: a second finger during a strip drag breaks the drag; moves from another pointer clear or start a press · release vNext
 
 ### 2 Refinements and rulings (25/41 done)
 - [ ] YAAT-23 Track the local user's accepted commands per scenario and airport
@@ -1779,6 +1778,7 @@
 - [ ] YAAT-3639 Keep an app stop_process could not kill in the session record
 - [ ] YAAT-3641 Prune old client-driver keeper logs
 - [ ] YAAT-3651 Client-driver keeper: keep the app lock and record of a launched app that survives the close · release vNext
+- [ ] YAAT-3661 Client-driver lock: a claim whose driver died mid-takeover still reads as closing
 
 ## Test fixtures and harness
 
@@ -2011,6 +2011,7 @@
 - [asdex-safety-logic-parity.md](asdex-safety-logic-parity.md) — YAAT-3436, YAAT-3446
 - [canvases/tts-benchmark/RECIPE.md](canvases/tts-benchmark/RECIPE.md) — YAAT-1617
 - [class-b-in-phase-hold.md](class-b-in-phase-hold.md) — YAAT-2791
+- [client-driver-locks/invariant-pass.md](client-driver-locks/invariant-pass.md) — YAAT-3651, YAAT-3661
 - [context-menu-quick-commands.md](context-menu-quick-commands.md) — YAAT-329
 - [controller-ai/02-positions-and-handoffs.md](controller-ai/02-positions-and-handoffs.md) — YAAT-804, YAAT-1539
 - [controller-ai/04-ground-brain.md](controller-ai/04-ground-brain.md) — YAAT-1182, YAAT-1246, Controller-AI coaching
@@ -2024,8 +2025,9 @@
   YAAT-3059, YAAT-3060, YAAT-3061, YAAT-3062, YAAT-3063, YAAT-3064, YAAT-3065, YAAT-3066, YAAT-3067, YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080, YAAT-3081
 - [first-use-tutorial.md](first-use-tutorial.md) — YAAT-1253
 - [ground-expedite.md](ground-expedite.md) — YAAT-660, YAAT-859, YAAT-866, YAAT-869
-- [pen-ink/map.md](pen-ink/map.md) — YAAT-3656, YAAT-3657
-- [pen-ink/vnas-annotations-format.md](pen-ink/vnas-annotations-format.md) — YAAT-3655
+- [pen-ink/map.md](pen-ink/map.md) — YAAT-3656, YAAT-3657, YAAT-3659
+- [pen-ink/two-finger-map.md](pen-ink/two-finger-map.md) — YAAT-3657
+- [pen-ink/vnas-annotations-format.md](pen-ink/vnas-annotations-format.md) — YAAT-3655, YAAT-3659
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1149
