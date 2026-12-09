@@ -144,24 +144,26 @@ public class ScopePrefSetStoreTests : IDisposable
     }
 
     [Fact]
-    public void CorruptFile_LoadsEmpty_LogsAndKeepsABackup_AndTheNextSaveWritesAgain()
+    public void CorruptFile_LoadsEmpty_LogsAndKeepsTheExistingBackup_AndTheNextSaveWritesAgain()
     {
         string path = SetsPath("ZOA");
         byte[] corrupt = "{not json"u8.ToArray();
-        WriteFile(path + ".bak", "an older backup");
+        byte[] older = "an older backup"u8.ToArray();
+        WriteFile(path + ".bak", older);
         WriteFile(path, corrupt);
 
         ScopePrefSetStore store = NewStore();
         Assert.Empty(store.LoadSets("ZOA"));
         Assert.Contains(_log.Warnings, warning => warning.Contains("not valid JSON"));
-        Assert.Contains(_log.Warnings, warning => warning.Contains("Kept the corrupt"));
-        Assert.Equal(corrupt, File.ReadAllBytes(path + ".bak"));
+        Assert.Contains(_log.Warnings, warning => warning.Contains("Kept the earlier backup"));
+        Assert.Equal(older, File.ReadAllBytes(path + ".bak"));
 
         store.SaveSet("ZOA", Set("SR-DAY"));
 
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
         Assert.Equal("SR-DAY", Assert.Single(store.LoadSets("ZOA")).Name);
+        Assert.Equal(older, File.ReadAllBytes(path + ".bak"));
     }
 
     [Fact]
@@ -735,12 +737,12 @@ public class ScopePrefSetStoreTests : IDisposable
     }
 
     /// <summary>
-    /// An unreadable current-state file is not refused the way an unreadable sets file is: the save is attempted. The
-    /// replacing move needs delete sharing on Windows, which the held handle denies, so there it fails with the write's own
-    /// error; elsewhere the state lands.
+    /// An unreadable current-state file is not refused because of the read alone: the save copies it to <c>.bak</c> first,
+    /// and when that copy fails, as a handle held with no sharing denies every open, the write is refused so the only copy
+    /// is not lost.
     /// </summary>
     [Fact]
-    public void UnreadableCurrentFile_IsNotRefused_AndTheWriteIsAttempted()
+    public void UnreadableCurrentFile_WhoseBackupCannotBeWritten_RefusesTheWrite_AndKeepsTheOriginal()
     {
         string path = CurrentPath("ZOA");
         WriteFile(
@@ -754,6 +756,7 @@ public class ScopePrefSetStoreTests : IDisposable
             } }
             """
         );
+        byte[] before = File.ReadAllBytes(path);
 
         Exception? failure;
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -761,13 +764,12 @@ public class ScopePrefSetStoreTests : IDisposable
             failure = Record.Exception(() => NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33)));
         }
 
-        Assert.True((failure is null) || (failure is IOException) || (failure is UnauthorizedAccessException), failure?.ToString());
+        Assert.IsType<IOException>(failure);
         Assert.Contains(_log.Warnings, warning => warning.Contains("Could not read"));
-        Assert.DoesNotContain(_log.Warnings, warning => warning.Contains("Refusing to write"));
-        if (failure is null)
-        {
-            Assert.Equal("SR-NIGHT", NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.Name);
-        }
+        Assert.Contains(_log.Warnings, warning => warning.Contains("Refusing to write"));
+        Assert.False(File.Exists(path + ".bak"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal("SR-DAY", NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot)!.Name);
     }
 
     [Fact]
@@ -894,6 +896,293 @@ public class ScopePrefSetStoreTests : IDisposable
         ScopePrefSet loaded = Assert.Single(NewStore().LoadSets("ZOA"));
 
         Assert.Equal(new ScopePrefRangeRing(false, 10, null, null), loaded.MapTools.RangeRing);
+    }
+
+    [Fact]
+    public void CorruptFileWithoutABackup_IsBackedUpAtRead_AndTheSaveKeepsIt()
+    {
+        string path = SetsPath("ZOA");
+        byte[] corrupt = "{not json"u8.ToArray();
+        WriteFile(path, corrupt);
+
+        ScopePrefSetStore store = NewStore();
+        Assert.Empty(store.LoadSets("ZOA"));
+        Assert.Contains(_log.Warnings, warning => warning.Contains("Kept the corrupt"));
+        Assert.Equal(corrupt, File.ReadAllBytes(path + ".bak"));
+
+        store.SaveSet("ZOA", Set("SR-DAY"));
+
+        Assert.Equal(corrupt, File.ReadAllBytes(path + ".bak"));
+        Assert.Equal("SR-DAY", Assert.Single(store.LoadSets("ZOA")).Name);
+    }
+
+    [Fact]
+    public void NewerCurrentFileWithUnknownEnvelopeFields_GetsABackupBeforeTheRewrite()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, $$"""{ "version": 9, "state": {{GoodEntry}}, "futureEnvelope": true }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(9, document.RootElement.GetProperty("version").GetInt32());
+        Assert.False(document.RootElement.TryGetProperty("futureEnvelope", out _));
+    }
+
+    [Fact]
+    public void VersionlessSetsFile_GetsABackupBeforeTheFirstRewrite_AndTheSecondWriteKeepsIt()
+    {
+        string path = SetsPath("ZOA");
+        WriteFile(path, $$"""{ "sets": [ {{GoodEntry}} ] }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        ScopePrefSetStore store = NewStore();
+        store.SaveSet("ZOA", Set("SR-NIGHT"));
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+
+        store.SaveSet("ZOA", Set("SR-NIGHT"));
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void Version0SetsFile_GetsABackupBeforeTheFirstRewrite()
+    {
+        string path = SetsPath("ZOA");
+        WriteFile(path, $$"""{ "version": 0, "sets": [ {{GoodEntry}} ] }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        NewStore().SaveSet("ZOA", Set("SR-NIGHT"));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+    }
+
+    [Fact]
+    public void SetsNotAnArray_GetsABackupBeforeTheRewrite()
+    {
+        string path = SetsPath("ZOA");
+        WriteFile(path, """{ "version": 1, "sets": {} }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Empty(NewStore().LoadSets("ZOA"));
+        NewStore().SaveSet("ZOA", Set("SR-DAY"));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void NullSetEntry_GetsABackupBeforeTheRewrite()
+    {
+        string path = SetsPath("ZOA");
+        WriteFile(path, $$"""{ "version": 1, "sets": [ null, {{GoodEntry}} ] }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Equal(["SR-DAY"], NewStore().LoadSets("ZOA").Select(set => set.Name));
+        NewStore().SaveSet("ZOA", Set("SR-NIGHT"));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void UnreadableSetEntry_GetsABackupBeforeTheRewrite()
+    {
+        string path = SetsPath("ZOA");
+        WriteFile(path, $$"""{ "version": 1, "sets": [ { "name": "SR-BAD", "rangeNm": "x" }, {{GoodEntry}} ] }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Equal(["SR-DAY"], NewStore().LoadSets("ZOA").Select(set => set.Name));
+        NewStore().SaveSet("ZOA", Set("SR-NIGHT"));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void SetWithARetiredTearoff_GetsNoBackup()
+    {
+        JsonObject entry = JsonNode.Parse(GoodEntry)!.AsObject();
+        entry["tearoffs"] = new JsonArray(
+            new JsonObject
+            {
+                ["corner"] = "tl",
+                ["dx"] = 1,
+                ["dy"] = 2,
+            }
+        );
+        string path = SetsPath("ZOA");
+        WriteFile(path, $$"""{ "version": 1, "sets": [ {{entry.ToJsonString()}} ] }""");
+
+        Assert.Equal(["SR-DAY"], NewStore().LoadSets("ZOA").Select(set => set.Name));
+        NewStore().SaveSet("ZOA", Set("SR-NIGHT"));
+
+        Assert.False(File.Exists(path + ".bak"));
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        JsonElement day = document.RootElement.GetProperty("sets")[0];
+        Assert.False(day.TryGetProperty("tearoffs", out _));
+    }
+
+    [Fact]
+    public void CleanFile_IsWritten_WithNoBackup()
+    {
+        string path = SetsPath("ZOA");
+        ScopePrefSetStore store = NewStore();
+        store.SaveSet("ZOA", Set("SR-DAY"));
+        store.SaveSet("ZOA", Set("SR-NIGHT"));
+
+        Assert.False(File.Exists(path + ".bak"));
+        Assert.Equal(["SR-DAY", "SR-NIGHT"], store.LoadSets("ZOA").Select(set => set.Name));
+    }
+
+    [Fact]
+    public void CurrentFileWithAnUnreadableState_GetsABackupBeforeTheRewrite()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, """{ "version": 1, "state": { "name": "SR-DAY", "rangeNm": "x" } }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Null(NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void CurrentFileWithUnknownEnvelopeFields_GetsABackupBeforeTheRewrite()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, $$"""{ "version": 1, "state": {{GoodEntry}}, "futureEnvelope": true }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.False(document.RootElement.TryGetProperty("futureEnvelope", out _));
+    }
+
+    [Fact]
+    public void LossySetsWrite_DoesNotOverwriteAnExistingBackup()
+    {
+        string path = SetsPath("ZOA");
+        byte[] earlier = "an earlier backup"u8.ToArray();
+        WriteFile(path + ".bak", earlier);
+        WriteFile(path, $$"""{ "sets": [ {{GoodEntry}} ] }""");
+
+        NewStore().SaveSet("ZOA", Set("SR-NIGHT"));
+
+        Assert.Equal(earlier, File.ReadAllBytes(path + ".bak"));
+        Assert.Contains(_log.Warnings, warning => warning.Contains("not backed up"));
+    }
+
+    [Fact]
+    public void LossyCurrentWrite_DoesNotOverwriteAnExistingBackup()
+    {
+        string path = CurrentPath("ZOA");
+        byte[] earlier = "an earlier backup"u8.ToArray();
+        WriteFile(path + ".bak", earlier);
+        WriteFile(path, $$"""{ "version": 1, "state": {{GoodEntry}}, "futureEnvelope": true }""");
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33));
+
+        Assert.Equal(earlier, File.ReadAllBytes(path + ".bak"));
+        Assert.Contains(_log.Warnings, warning => warning.Contains("not backed up"));
+    }
+
+    [Theory]
+    [InlineData("SaveSet")]
+    [InlineData("RenameSet")]
+    [InlineData("DeleteSet")]
+    public void EverySetsWrite_BacksUpALossyFileBeforeWriting(string call)
+    {
+        string path = SetsPath("ZOA");
+        WriteFile(path, $$"""{ "version": 1, "sets": [ null, {{GoodEntry}} ] }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        ScopePrefSetStore store = NewStore();
+        switch (call)
+        {
+            case "SaveSet":
+                store.SaveSet("ZOA", Set("SR-NIGHT"));
+                break;
+            case "RenameSet":
+                Assert.True(store.RenameSet("ZOA", "SR-DAY", "SR-EVENING"));
+                break;
+            case "DeleteSet":
+                Assert.True(store.DeleteSet("ZOA", "SR-DAY"));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(call), call, "unknown call");
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void Version0CurrentFile_GetsABackupBeforeTheRewrite()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, $$"""{ "version": 0, "state": {{GoodEntry}} }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+    }
+
+    [Fact]
+    public void VersionlessCurrentFile_GetsABackupBeforeTheRewrite()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, $$"""{ "state": {{GoodEntry}} }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void CurrentFileWithANullState_GetsABackup()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, """{ "version": 1, "state": null }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Null(NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 40));
+
+        Assert.Equal(before, File.ReadAllBytes(path + ".bak"));
+    }
+
+    [Fact]
+    public void CurrentFileWithNoStateKey_GetsNoBackup()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, """{ "version": 1 }""");
+
+        Assert.Null(NewStore().LoadPositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot));
+
+        NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-DAY", 40));
+
+        Assert.False(File.Exists(path + ".bak"));
+    }
+
+    [Fact]
+    public void UnknownVersionCurrentFile_IsRefused_AndLeavesNoBackup()
+    {
+        string path = CurrentPath("ZOA");
+        WriteFile(path, $$"""{ "version": "x", "state": {{GoodEntry}}, "futureEnvelope": true }""");
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Throws<IOException>(() => NewStore().SavePositionCurrent("ZOA", ScopePrefSetStore.PrimarySlot, Set("SR-NIGHT", 33)));
+
+        Assert.False(File.Exists(path + ".bak"));
+        Assert.Equal(before, File.ReadAllBytes(path));
     }
 
     /// <summary>An entry every key this build requires; the drop tests remove one key at a time from it.</summary>

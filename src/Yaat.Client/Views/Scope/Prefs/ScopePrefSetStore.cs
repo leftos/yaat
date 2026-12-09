@@ -16,9 +16,10 @@ namespace Yaat.Client.Views.Scope.Prefs;
 /// <c>&lt;root&gt;/current-scenario/&lt;scenario&gt;.json</c>. Each file is an envelope carrying a <c>version</c> beside its
 /// <c>sets</c> or <c>state</c>; a file with no version, or version 0, is read as the current version, and a newer or
 /// unrecognised version is read for the fields this build knows, with one warning and no rewrite. Every entry is read on
-/// its own, so one malformed set is dropped with a warning while the rest load, and a file that is not valid JSON is copied
-/// to <c>.bak</c>. A file whose contents a save cannot read is never written over, so a failed read cannot lose the
-/// other sets.
+/// its own, so one malformed set is dropped with a warning while the rest load. Whatever a read drops or rewrites, the next
+/// write first copies the file to <c>.bak</c>: a file that is not valid JSON at read time, and a lossy read's file before the
+/// write that would lose it, and never over a backup already kept. A failed copy refuses the write, and a sets file whose
+/// contents a save cannot read is never written over, so no read or write can lose data silently.
 /// </summary>
 /// <param name="rootDir">
 /// The folder holding the <c>prefsets</c>, <c>current-position</c> and <c>current-scenario</c> directories, created on write.
@@ -146,7 +147,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
                 return [];
             }
 
-            return ReadSets(path, root);
+            return ReadSets(path, root, read);
         }
     }
 
@@ -163,7 +164,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// <param name="facility">The facility to save the set for.</param>
     /// <param name="set">The set to save; its <see cref="ScopePrefSet.Name"/> must be a usable name.</param>
     /// <exception cref="ArgumentException"><paramref name="facility"/> is not a safe facility id, or the set has no usable name.</exception>
-    /// <exception cref="IOException">The file cannot be read or its version is unknown, so writing would lose its contents.</exception>
+    /// <exception cref="IOException">The file cannot be read or backed up, or its version is unknown, so writing would lose its contents.</exception>
     public void SaveSet(string facility, ScopePrefSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
@@ -177,8 +178,8 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         string path = SetsPath(facility);
         lock (FileLock)
         {
-            (JsonObject root, int writeVersion) = ReadForWrite(path);
-            List<ScopePrefSet> sets = ReadSets(path, root);
+            (RootRead read, JsonObject root, int writeVersion) = ReadForWrite(path);
+            List<ScopePrefSet> sets = ReadSets(path, root, read);
             int index = sets.FindIndex(existing => NameEquals(existing.Name, normalized));
             if (index < 0)
             {
@@ -187,6 +188,11 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
             else
             {
                 sets[index] = stored;
+            }
+
+            if (read.Lossy)
+            {
+                BackUpOnce(path);
             }
 
             WriteLogged(
@@ -209,7 +215,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// <param name="oldName">The set's current name, compared without case.</param>
     /// <param name="newName">The name to give it; an unusable name is refused.</param>
     /// <exception cref="ArgumentException"><paramref name="facility"/> is not a safe facility id.</exception>
-    /// <exception cref="IOException">The file cannot be read or its version is unknown, so writing would lose its contents.</exception>
+    /// <exception cref="IOException">The file cannot be read or backed up, or its version is unknown, so writing would lose its contents.</exception>
     public bool RenameSet(string facility, string oldName, string newName)
     {
         EnsureSafeFacility(facility);
@@ -221,8 +227,8 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         string path = SetsPath(facility);
         lock (FileLock)
         {
-            (JsonObject root, int writeVersion) = ReadForWrite(path);
-            List<ScopePrefSet> sets = ReadSets(path, root);
+            (RootRead read, JsonObject root, int writeVersion) = ReadForWrite(path);
+            List<ScopePrefSet> sets = ReadSets(path, root, read);
             int index = sets.FindIndex(set => NameEquals(set.Name, oldName));
             if (index < 0)
             {
@@ -236,6 +242,11 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
             }
 
             sets[index] = sets[index] with { Name = normalized };
+            if (read.Lossy)
+            {
+                BackUpOnce(path);
+            }
+
             WriteLogged(
                 path,
                 new SetsFile
@@ -253,15 +264,15 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// <param name="facility">The facility whose set to delete.</param>
     /// <param name="name">The set name, compared without case.</param>
     /// <exception cref="ArgumentException"><paramref name="facility"/> is not a safe facility id.</exception>
-    /// <exception cref="IOException">The file cannot be read or its version is unknown, so writing would lose its contents.</exception>
+    /// <exception cref="IOException">The file cannot be read or backed up, or its version is unknown, so writing would lose its contents.</exception>
     public bool DeleteSet(string facility, string name)
     {
         EnsureSafeFacility(facility);
         string path = SetsPath(facility);
         lock (FileLock)
         {
-            (JsonObject root, int writeVersion) = ReadForWrite(path);
-            List<ScopePrefSet> sets = ReadSets(path, root);
+            (RootRead read, JsonObject root, int writeVersion) = ReadForWrite(path);
+            List<ScopePrefSet> sets = ReadSets(path, root, read);
             int index = sets.FindIndex(set => NameEquals(set.Name, name));
             if (index < 0)
             {
@@ -269,6 +280,11 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
             }
 
             sets.RemoveAt(index);
+            if (read.Lossy)
+            {
+                BackUpOnce(path);
+            }
+
             WriteLogged(
                 path,
                 new SetsFile
@@ -293,7 +309,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
                 return null;
             }
 
-            return ReadCurrent(root, path);
+            return ReadCurrent(root, path, read);
         }
     }
 
@@ -314,7 +330,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// <param name="state">The Scope's state; its name is the active set's, or null.</param>
     /// <exception cref="ArgumentException"><paramref name="scenarioId"/> is not a safe scenario id.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="slot"/> is below <see cref="PrimarySlot"/>.</exception>
-    /// <exception cref="IOException">The file is corrupt with no backup, or its version is unknown, so writing would lose its contents.</exception>
+    /// <exception cref="IOException">Corrupt or lossy with no backup possible, or an unknown version; a write would lose its contents.</exception>
     public void SaveScenarioCurrent(string scenarioId, int slot, ScopePrefSet state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -339,7 +355,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     /// <param name="state">The Scope's state; its name is the active set's, or null.</param>
     /// <exception cref="ArgumentException"><paramref name="positionId"/> is not a safe position id.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="slot"/> is below <see cref="PrimarySlot"/>.</exception>
-    /// <exception cref="IOException">The file is corrupt with no backup, or its version is unknown, so writing would lose its contents.</exception>
+    /// <exception cref="IOException">Corrupt or lossy with no backup possible, or an unknown version; a write would lose its contents.</exception>
     public void SavePositionCurrent(string positionId, int slot, ScopePrefSet state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -369,17 +385,37 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
                 throw RefuseWrite(path, "it is not valid JSON and its backup could not be written");
             }
 
+            // The version is computed first: an unknown one refuses the write before any backup is made for it.
+            int version = CurrentWriteVersion(read, path);
+
+            // The state is read as a load reads it, so a state this build cannot keep is known before the rewrite drops it.
+            if (read.Root is { } root)
+            {
+                _ = ReadCurrent(root, path, read);
+            }
+
+            if (IsLossyCurrentWrite(read))
+            {
+                BackUpOnce(path);
+            }
+
             WriteLogged(
                 path,
                 new CurrentFile
                 {
-                    Version = CurrentWriteVersion(read, path),
+                    Version = version,
                     State = state,
                     Extra = null,
                 }
             );
         }
     }
+
+    /// <summary>
+    /// Whether rewriting a current-state file would lose what its read dropped or rewrote: a lossy read (a version 0 or
+    /// unreadable file, or an entry or state it dropped), or envelope fields this build does not write.
+    /// </summary>
+    private static bool IsLossyCurrentWrite(RootRead read) => read.Lossy || ((read.Root is { } root) && (ReadExtra(root, "state") is not null));
 
     private static bool IsSafeToken([NotNullWhen(true)] string? token, int maxLength) =>
         (token is not null)
@@ -420,17 +456,17 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
     }
 
     /// <summary>
-    /// The root a mutating call rewrites, and the version number it writes: a fresh object for a missing or backed-up
-    /// file, and the file's own version when that is newer.
+    /// The root a mutating call rewrites, the read that produced it, and the version number it writes: a fresh object for a
+    /// missing or backed-up file, and the file's own version when that is newer.
     /// </summary>
-    private (JsonObject Root, int WriteVersion) ReadForWrite(string path)
+    private (RootRead Read, JsonObject Root, int WriteVersion) ReadForWrite(string path)
     {
         RootRead read = ReadRoot(path);
         switch (read.Outcome)
         {
             case ReadOutcome.Missing:
             case ReadOutcome.Corrupt:
-                return (new JsonObject(), CurrentVersion);
+                return (read, new JsonObject(), CurrentVersion);
             case ReadOutcome.Unreadable:
                 throw RefuseWrite(path, "it could not be read");
             case ReadOutcome.CorruptUnbacked:
@@ -439,13 +475,14 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
                 break;
         }
 
-        JsonObject? root = read.Root ?? throw RefuseWrite(path, "it could not be read");
-        return read.Version switch
+        JsonObject root = read.Root ?? throw RefuseWrite(path, "it could not be read");
+        int writeVersion = read.Version switch
         {
-            VersionRead.Current => (root, CurrentVersion),
-            VersionRead.Newer => (root, read.VersionNumber),
+            VersionRead.Current => CurrentVersion,
+            VersionRead.Newer => read.VersionNumber,
             _ => throw RefuseWrite(path, "its version is not one this build knows"),
         };
+        return (read, root, writeVersion);
     }
 
     /// <summary>
@@ -467,7 +504,10 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         };
     }
 
-    /// <summary>The file's root object, its version, and what reading it produced.</summary>
+    /// <summary>
+    /// The file's root object, its version, what reading it produced, and whether a write would lose what the read dropped
+    /// or rewrote.
+    /// </summary>
     private RootRead ReadRoot(string path)
     {
         string json;
@@ -483,7 +523,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             log.LogWarning(ex, "Could not read scope pref file {Path}", path);
-            return NoFile(ReadOutcome.Unreadable);
+            return new RootRead(ReadOutcome.Unreadable, null, VersionRead.Current, CurrentVersion) { Lossy = true };
         }
 
         JsonObject? root;
@@ -510,7 +550,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
             return NoFile(MarkCorrupt(path, "its root is not a JSON object"));
         }
 
-        return new RootRead(ReadOutcome.Ok, root, ReadAtVersion(version, path), version ?? CurrentVersion);
+        return new RootRead(ReadOutcome.Ok, root, ReadAtVersion(version, path), version ?? CurrentVersion) { Lossy = version is 0 };
     }
 
     private static RootRead NoFile(ReadOutcome outcome) => new(outcome, null, VersionRead.Current, CurrentVersion);
@@ -557,7 +597,7 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         return null;
     }
 
-    private List<ScopePrefSet> ReadSets(string path, JsonObject root)
+    private List<ScopePrefSet> ReadSets(string path, JsonObject root, RootRead read)
     {
         List<ScopePrefSet> sets = [];
         if (!root.TryGetPropertyValue("sets", out JsonNode? node))
@@ -568,12 +608,13 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         if (node is not JsonArray array)
         {
             log.LogWarning("The sets of scope pref file {Path} are not a JSON array; reading none", path);
+            read.Lossy = true;
             return sets;
         }
 
         foreach (JsonNode? entry in array)
         {
-            ScopePrefSet? set = ReadSet(path, entry);
+            ScopePrefSet? set = ReadSet(path, entry, read);
             if (set is not null)
             {
                 sets.Add(set);
@@ -583,14 +624,15 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         return sets;
     }
 
-    private ScopePrefSet? ReadCurrent(JsonObject root, string path) =>
-        root.TryGetPropertyValue("state", out JsonNode? node) ? ReadSet(path, node) : null;
+    private ScopePrefSet? ReadCurrent(JsonObject root, string path, RootRead read) =>
+        root.TryGetPropertyValue("state", out JsonNode? node) ? ReadSet(path, node, read) : null;
 
-    private ScopePrefSet? ReadSet(string path, JsonNode? node)
+    private ScopePrefSet? ReadSet(string path, JsonNode? node, RootRead read)
     {
         if (node is null)
         {
             log.LogWarning("Skipping an empty entry in scope pref file {Path}", path);
+            read.Lossy = true;
             return null;
         }
 
@@ -602,12 +644,14 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         catch (JsonException ex)
         {
             log.LogWarning(ex, "Skipping an unreadable entry in scope pref file {Path}", path);
+            read.Lossy = true;
             return null;
         }
 
         if (set is null)
         {
             log.LogWarning("Skipping an unreadable entry in scope pref file {Path}", path);
+            read.Lossy = true;
         }
 
         return set;
@@ -648,13 +692,23 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         AtomicFile.WriteAllText(path, JsonSerializer.Serialize(envelope, ScopePrefSet.JsonOptions));
     }
 
-    /// <summary>Copies a corrupt file to <c>.bak</c> and says what reading it produced.</summary>
+    /// <summary>
+    /// Backs up a corrupt file to <c>.bak</c> once, unless an earlier backup is already kept, and says what reading it
+    /// produced.
+    /// </summary>
     private ReadOutcome MarkCorrupt(string path, string reason)
     {
         log.LogWarning("Scope pref file {Path} is not valid JSON ({Reason}); starting empty", path, reason);
+        string backup = path + ".bak";
+        if (File.Exists(backup))
+        {
+            log.LogWarning("Kept the earlier backup of scope pref file {Path} at {Backup}; the corrupt content is not backed up", path, backup);
+            return ReadOutcome.Corrupt;
+        }
+
         try
         {
-            File.Copy(path, path + ".bak", overwrite: true);
+            File.Copy(path, backup, overwrite: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -662,8 +716,40 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
             return ReadOutcome.CorruptUnbacked;
         }
 
-        log.LogWarning("Kept the corrupt scope pref file {Path} at {Backup}", path, path + ".bak");
+        log.LogWarning("Kept the corrupt scope pref file {Path} at {Backup}", path, backup);
         return ReadOutcome.Corrupt;
+    }
+
+    /// <summary>
+    /// Copies <paramref name="path"/> to <c>{path}.bak</c> unless a backup is already kept, so the write that follows loses
+    /// nothing the read dropped or rewrote; a failed copy refuses the write.
+    /// </summary>
+    /// <param name="path">The file about to be rewritten.</param>
+    /// <exception cref="IOException">The backup could not be written.</exception>
+    private void BackUpOnce(string path)
+    {
+        string backup = path + ".bak";
+        if (File.Exists(backup))
+        {
+            log.LogWarning(
+                "Kept the earlier backup of scope pref file {Path} at {Backup}; this write's dropped content is not backed up",
+                path,
+                backup
+            );
+            return;
+        }
+
+        try
+        {
+            File.Copy(path, backup, overwrite: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogError(ex, "Could not back up scope pref file {Path} before a write that would lose what reading it dropped", path);
+            throw RefuseWrite(path, "its contents could not be backed up before the write");
+        }
+
+        log.LogWarning("Kept scope pref file {Path} at {Backup} before a write that would lose what reading it dropped", path, backup);
     }
 
     private IOException RefuseWrite(string path, string why)
@@ -704,8 +790,12 @@ public sealed class ScopePrefSetStore(string rootDir, ILogger log)
         Unknown,
     }
 
-    /// <summary>One file read: what it produced, its root when it parsed, and the version it carries.</summary>
-    private sealed record RootRead(ReadOutcome Outcome, JsonObject? Root, VersionRead Version, int VersionNumber);
+    /// <summary>One file read: what it produced, its root, the version it carries, and whether a write would lose what it dropped.</summary>
+    private sealed record RootRead(ReadOutcome Outcome, JsonObject? Root, VersionRead Version, int VersionNumber)
+    {
+        /// <summary>Whether reading the file dropped or rewrote anything, so a write must keep its bytes at <c>.bak</c> first.</summary>
+        public bool Lossy { get; set; }
+    }
 
     /// <summary>The pref-sets file: a version and the named sets in file order.</summary>
     private sealed record SetsFile
