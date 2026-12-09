@@ -4,10 +4,7 @@
 
 ## Do first
 
-- [/] YAAT-3665 Flaky (0.03%): StubCrcHook's next pipe instance fails with All pipe instances are busy after DisconnectCurrent · release vNext — Urgent · Client-driver MCP and automation pipe
-- [ ] YAAT-3672 Flaky: CrcToolsTests.Adoption_PipeBrokenBeforeHelloOnce_RetriedAndReattached misses the retry after a broken hello · release vNext — Urgent · Client-driver MCP and automation pipe
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
-- [ ] YAAT-3674 Flaky: DtoConverterAssignedBeaconCodeTests.DetectChanges_FlagsTrainingDto_WhenOnlyAssignedCodeChanges in the full server suite · release vNext — Urgent · Gate, test-all and CI runs
 
 ## YAATEdit in YAAT
 
@@ -1246,10 +1243,11 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3655 vStrips web: write on a strip with a pen (ink annotations) · release vNext
-  - [ ] YAAT-3660 Write pen ink on vStrips strips with pressure width and a four-colour picker (YAAT-3655 part b) · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
+- [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
+- [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
+- [ ] YAAT-3686 Capture the pen ink showcase screenshot for whats-new-next and the user guide · release vNext
 
 ## Taxi append
 
@@ -1729,11 +1727,9 @@
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 
-### 2 Refinements and rulings (7/36 done)
+### 2 Refinements and rulings (11/38 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
-  - [/] YAAT-3629 Client-driver per-app lock: refuse a second session, free when no live instance, close a dead session's leftovers · release vNext
-    - [ ] YAAT-3645 Client-driver app locks: enforce at every launch, attach and stop site (YAAT-3629 part b) · release vNext
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
@@ -1780,6 +1776,12 @@
 - [ ] YAAT-3661 Client-driver lock: a claim whose driver died mid-takeover still reads as closing
 - [ ] YAAT-3666 Client-driver keeper: check and delete an ended session's record in one guard run
 - [ ] YAAT-3667 Client-driver lock: protect two launches in flight from one session (a launch marker per driver)
+- [ ] YAAT-3678 Keep a CRC whose failed launch script's kill throws in the session record
+- [ ] YAAT-3679 Route a CRC pipe owned by another user out of CrcAdoption's error catch-all
+- [ ] YAAT-3680 Client-driver launch and stop: wrap the stop handle open, say a killed client in launch_yaat's record error, skip the clear after a busy acquire
+- [ ] YAAT-3681 Guard SessionAdoption's gone-branch unrecord and pin that gone and Unknown entries take no lock
+- [ ] YAAT-3682 Client-driver adoption: keep or drop an entry on blocked, unknown-liveness and malformed-key refusals; one lock wait per run
+- [ ] YAAT-3683 Client-driver attach gate: per-operation launch marker, pid-reuse-safe admission, and tests for its clears
 
 ## Test fixtures and harness
 
@@ -1890,6 +1892,7 @@
 - [ ] YAAT-3106 Probe-run guidance: route .tmp probes through the gate instead of --local
 - [ ] YAAT-3225 Suspend-rig recipe: route the test build to the Windows builder, keep --local only on the rig run
 - [ ] YAAT-3668 Audit UI tests that assert navdata not loaded right after new MainViewModel (startup load race)
+- [ ] YAAT-3677 Drop the redundant per-class EnsureRealAircraftData calls in Yaat.Server.Tests now that ModuleInit loads the tables
 
 ## Docs, agent tooling and repo hygiene
 
@@ -2029,7 +2032,6 @@
   YAAT-3059, YAAT-3060, YAAT-3061, YAAT-3062, YAAT-3063, YAAT-3064, YAAT-3065, YAAT-3066, YAAT-3067, YAAT-3068, YAAT-3069, YAAT-3070, YAAT-3071, YAAT-3072, YAAT-3073, YAAT-3074, YAAT-3075, YAAT-3076, YAAT-3077, YAAT-3078, YAAT-3079, YAAT-3080, YAAT-3081
 - [first-use-tutorial.md](first-use-tutorial.md) — YAAT-1253
 - [ground-expedite.md](ground-expedite.md) — YAAT-660, YAAT-859, YAAT-866, YAAT-869
-- [pen-ink/vnas-annotations-format.md](pen-ink/vnas-annotations-format.md) — YAAT-3655
 - [phraseology-implementation.md](phraseology-implementation.md) — YAAT-1759
 - [pilot-phraseology-variants/pilot-calls.md](pilot-phraseology-variants/pilot-calls.md) — YAAT-1094
 - [pilot-phraseology-variants/readbacks.md](pilot-phraseology-variants/readbacks.md) — YAAT-1091, YAAT-1092, YAAT-1149
