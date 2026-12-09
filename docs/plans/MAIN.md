@@ -72,11 +72,8 @@
 
 ## YAAT Scope
 
-### Fixes and polish (14/37 done)
+### Fixes and polish (17/37 done)
 - [ ] YAAT-2428 Send per-sector pilot contact to the client so the Scope's check-in lens marks handed-off tracks right
-- [ ] YAAT-2391 YAAT Scope bar pans under a touch or pen drag during a tear-off · release vNext
-- [ ] YAAT-2325 Decide whether the settings bundle carries the YAAT Scope's pref sets and saved state · release vNext
-- [ ] YAAT-2326 Back up a YAAT Scope pref-set file whenever its read drops data · release vNext
 - [ ] YAAT-2926 Bring a focused off-screen STARS DCB tile into view
 - [ ] YAAT-3599 MF Y with a beacon code or list number and nothing slewed answers NO TRK; a FLID can be either
 - [ ] YAAT-3609 Mixed profile: the classic bar CRR toggle stays lit while declutter hides CRR
@@ -1247,7 +1244,6 @@
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
-- [ ] YAAT-3686 Capture the pen ink showcase screenshot for whats-new-next and the user guide · release vNext
 
 ## Taxi append
 
@@ -1704,7 +1700,7 @@
 
 ## Client-driver MCP and automation pipe
 
-### 1 Defects (1/22 done)
+### 1 Defects (1/23 done)
 - [ ] YAAT-1232 crc_launch: stop pwsh inheriting the MCP's JSON-RPC stdin
 - [ ] YAAT-1233 Client-driver MCP: keep its stdout handle out of every child it starts
 - [ ] YAAT-1234 crc_launch: a cancel after the script named CRC leaves CRC orphaned
@@ -1726,11 +1722,14 @@
 - [ ] YAAT-2572 Recording kill reports a false unreachable child for an elevated older process listed under cmd's pid
 - [ ] YAAT-3337 Client driver: the MCP hover tool fails with an empty error where batch_drive's hover works
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
+- [ ] YAAT-3694 Client-driver: read back set_text after virtual and real typing, not only through ValuePattern
 
-### 2 Refinements and rulings (11/38 done)
+### 2 Refinements and rulings (17/45 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
-- [ ] YAAT-172 Enforce the client-driver MCP session lock and process cleanup in the server · release vNext
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
+  - [ ] YAAT-3690 Client-driver: select_item for WPF and Avalonia combo boxes (frictions #3, #14) · release vNext
+  - [ ] YAAT-3691 Client-driver screenshots: outDir, covered-window warning, popups and dialogs in the shot, ListItem text hint (frictions #5, #9, #13, #18, #19) · release vNext
+  - [ ] YAAT-3693 Client-driver: real-mode input safety on a CRC not started by crc_launch (frictions #8, #10, #16) · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
 - [ ] YAAT-991 Client driver: server-side wait on the client log, from a point before the call
@@ -1745,7 +1744,6 @@
 - [ ] YAAT-394 Annotate every client-driver tool and check the annotations in the smoke test
 - [ ] YAAT-393 Say whether the client is busy or stuck when a pipe request times out
 - [ ] YAAT-392 Give launch_yaat's client its own closed stdin
-- [ ] YAAT-391 Fail set_text and other writes whose read-back differs from the value sent
 - [ ] YAAT-389 Add typed get and set of the client's live state over the automation pipe
 - [ ] YAAT-388 Log a frame-timing line when the radar's frame rate drops below a floor
 - [ ] YAAT-387 Record a drive's input on the client's clock and replay it over the pipe
@@ -1857,7 +1855,7 @@
 
 ### 3 Hygiene and tests (0/3 done)
 - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
-- [ ] YAAT-2345 Pass a culture and a StringComparison (CA1305, CA1310) and raise both to warning (sub-issue of YAAT-116) · release vNext
+- [/] YAAT-2345 Pass a culture and a StringComparison (CA1305, CA1310) and raise both to warning (sub-issue of YAAT-116) · release vNext
 - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
 ### No milestone
@@ -1883,7 +1881,7 @@
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
 - [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
   - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
-  - [ ] YAAT-2345 Pass a culture and a StringComparison (CA1305, CA1310) and raise both to warning · release vNext
+  - [/] YAAT-2345 Pass a culture and a StringComparison (CA1305, CA1310) and raise both to warning · release vNext
   - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
