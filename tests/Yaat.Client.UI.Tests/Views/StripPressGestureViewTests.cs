@@ -756,9 +756,10 @@ public class StripPressGestureViewTests
         }
     }
 
-    // A pen owns its press: a finger landing is absorbed, and the pen still drags.
+    // A pen writes and never drags: a finger landing during its stroke is ignored, and the pen's 11 px move draws
+    // ink instead of dragging the strip.
     [AvaloniaFact]
-    public void PenPress_ThenFinger_FingerIsAbsorbed_PenStillDrags()
+    public void PenPress_ThenFinger_FingerIsIgnored_PenWritesAndDragsNothing()
     {
         Rig rig = Boot();
         try
@@ -773,10 +774,11 @@ public class StripPressGestureViewTests
 
             Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
             rig.Move(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
-            Assert.False(source.IsVisible, "a finger landing cancelled the pen's press");
+            Assert.True(source.IsVisible, "the pen's move dragged the strip");
             Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible);
-            rig.Window.DispatchKey(Key.Escape);
-            Assert.True(source.IsVisible);
+            StripInkLayer layer = s1.GetVisualDescendants().OfType<StripInkLayer>().Single();
+            Assert.NotNull(layer.PendingStroke);
+            Assert.True(layer.PendingStroke.Points.Count >= 2, $"the pen's stroke kept {layer.PendingStroke.Points.Count} point(s)");
         }
         finally
         {
@@ -784,10 +786,10 @@ public class StripPressGestureViewTests
         }
     }
 
-    // Two fingers landing during a pen's drag are absorbed: the drag goes on
-    // and drops where the pen lifts.
+    // Two fingers landing during a pen's stroke are ignored: nothing drags, the
+    // zoom stays, and the pen keeps writing.
     [AvaloniaFact]
-    public void PenDrag_ThenTwoFingers_DragContinuesAndDrops()
+    public void PenStroke_ThenTwoFingers_AreIgnored_PenKeepsWriting()
     {
         Rig rig = Boot();
         try
@@ -796,23 +798,27 @@ public class StripPressGestureViewTests
             FlightStripControl s2 = StripControl(rig.View, "S2");
             ContentPresenter source = s1.FindAncestorOfType<ContentPresenter>()!;
             Canvas ghosts = rig.View.FindControl<Canvas>("DragGhostCanvas")!;
+            StripInkLayer layer = s1.GetVisualDescendants().OfType<StripInkLayer>().Single();
             Point at = s1.TranslatePoint(new Point(30, 20), rig.Window)!.Value;
             var pen = new Pointer(7, PointerType.Pen, true);
             rig.Press(StripHitTarget(s1), pen, at);
             rig.Move(StripHitTarget(s1), pen, new Point(at.X + 11, at.Y));
-            Assert.False(source.IsVisible, "the pen's pan did not start a drag");
+            Assert.True(source.IsVisible, "the pen's move dragged the strip");
 
             Border rack1 = EmptyRack(rig);
             rig.Press(StripHitTarget(s2), Touch(1), s2.TranslatePoint(new Point(30, 20), rig.Window)!.Value);
             rig.Press(rack1, Touch(2), Centre(rack1, rig.Window));
 
-            Assert.False(source.IsVisible, "two fingers cancelled the pen's drag");
-            Assert.NotEmpty(ghosts.Children);
+            Assert.True(source.IsVisible);
+            Assert.True(s2.FindAncestorOfType<ContentPresenter>()!.IsVisible, "a finger dragged its strip during the pen's stroke");
+            Assert.Empty(ghosts.Children);
             Assert.Equal(0.8, rig.Vm.ZoomScale, 3);
-            Point drop = Centre(rack1, rig.Window);
-            rig.Move(rack1, pen, drop);
-            rig.Release(rack1, pen, drop);
-            WaitForCaptured(rig.Captured, 1);
+            Assert.False(rig.Vm.IsZoomGestureActive, "the fingers started a zoom gesture during the pen's stroke");
+            Assert.Equal("S1", rig.Vm.SelectedStrip?.Id);
+            int before = layer.PendingStroke!.Points.Count;
+            rig.Move(StripHitTarget(s1), pen, new Point(at.X + 30, at.Y + 15));
+            Assert.NotNull(layer.PendingStroke);
+            Assert.True(layer.PendingStroke.Points.Count > before, $"the stroke stayed at {before} point(s) after the pen moved on");
         }
         finally
         {

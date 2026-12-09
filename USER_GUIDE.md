@@ -1861,7 +1861,7 @@ Strip state is owned by the server and broadcast to every client in the room —
 
 The same view is also available in any browser at `/vstrips/` on the server (no install required), backed by the WASM [`Yaat.VStrips.Web`](tools/Yaat.VStrips.Web/) bundle. The browser strips (and TDLS) apps support the usual page-refresh shortcuts — **F5** and **Ctrl+R** (**Cmd+R** on macOS) — to reconnect after a hiccup.
 
-On a touch tablet such as an iPad, the browser strips and vTDLS apps work by touch. **Press and hold** (about half a second) on a strip or an empty rack to open the right-click menu; lifting your finger after the menu opens picks nothing. A **tap** selects a strip, and a **drag** starts after about 10 px of movement, so a small wobble does nothing. A pan that starts on a strip drags it, even where the racks scroll and even from its annotation text box (a tap in the box still focuses it for typing; the box has no long-press menu). A pan from empty rack space scrolls the racks, and the page itself never scrolls or zooms under a drag. **Two fingers** pan the racks and pinch the zoom (50% to 150%) about the point between them, wherever they land; a second finger landing on a strip you are pressing or dragging cancels it and the strip goes back to its slot, and a third finger is ignored. The zoom is remembered in the browser and in the desktop Strips zoom. A pen or mouse press or drag is never cancelled by fingers. With a pen, hold **Shift** or **Alt** to skip the long press. The mouse works as before.
+On a touch tablet such as an iPad, the browser strips and vTDLS apps work by touch. **Press and hold** (about half a second) on a strip or an empty rack to open the right-click menu; lifting your finger after the menu opens picks nothing. A **tap** selects a strip, and a **drag** starts after about 10 px of movement, so a small wobble does nothing. A pan that starts on a strip drags it, even where the racks scroll and even from its annotation text box (a tap in the box still focuses it for typing; the box has no long-press menu). A pan from empty rack space scrolls the racks, and the page itself never scrolls or zooms under a drag. **Two fingers** pan the racks and pinch the zoom (50% to 150%) about the point between them, wherever they land; a second finger landing on a strip you are pressing or dragging cancels it and the strip goes back to its slot, and a third finger is ignored. The zoom is remembered in the browser and in the desktop Strips zoom. A mouse press or drag is never cancelled by fingers, nor is a pen drag in the printer queue; in the bays a pen writes [ink](#pen-ink) instead of dragging. With a pen, hold **Shift** or **Alt** to skip the long press. The mouse works as before.
 
 #### Opening the tab
 
@@ -1932,6 +1932,7 @@ Strips follow the session: rewinding the timeline shows the strips and PDCs as t
 - **Push to {bay}** — append to rack 1 of the chosen bay (external bays show **↗**)
 - **Push all in rack to {bay}** — bulk move every strip in the source rack
 - **Auto-sort this rack** — a checkbox, shown for strips in a rack (not for a strip still in the printer); see [Auto-sorting a rack](#auto-sorting-a-rack)
+- **PEN INK** — four round swatches (black, red, green, blue) that pick the colour of the next pen strokes; see [Pen ink](#pen-ink)
 - **Delete**
 
 **Right-click on empty rack space** — opens a creation menu:
@@ -1954,6 +1955,18 @@ Separators keep the slot you put them in and split the rack into runs that sort 
 - **Tab / Shift+Tab** moves to the next / previous annotation cell
 - Typing **`?`** substitutes a checkmark **✓** live; the server normalizes any `?` on `AN` commands the same way
 - **Esc** cancels without committing
+
+#### Pen ink
+
+A pen writes on a strip in the bays (full, half, blank and separator strips) in the colour picked on the strip menu's **PEN INK** row: black, red, green or blue, black each time the view starts, kept per view. The ink is drawn smoothly, thicker where you press harder. The stroke is sent when the pen lifts, and every YAAT client showing the strip draws it. The ink stays with the strip through moves, offsets and scans, and is not read as text.
+
+- A pen tap draws a dot. A pen held still for about half a second opens the strip menu instead (also over an annotation box) and drops the stroke. A stroke over an annotation box does not focus it.
+- **Shift** with the pen offsets the strip and **Alt** deletes it, drawing nothing. The pen's eraser end and the mouse draw nothing, and the grey half of a half strip takes no ink. A finger or the mouse drags a strip; a pen never does in the bays.
+- Fingers are ignored while a pen stroke is being written.
+- A strip holds 64 strokes. Past that a callout above the strip, its tail on the pen spot, reads "Strip full: 64 pen strokes is the limit" for about 3 seconds. If the server refuses a stroke the callout shows its reason, and if it does not answer the callout reads "Ink not sent: the server did not answer".
+- Ink cannot be erased, and the printer queue and the Scenario Editor's Flight Strip Editor take none.
+
+The desktop Strips tab and the browser `/vstrips/` app work the same.
 
 #### Printer modal
 

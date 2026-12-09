@@ -353,6 +353,12 @@ A stroke that lands answers `Ink stroke N added to {stripId}` and marks the stri
 
 Every create starts clean: prints, the amendment reprint (a new strip; an inked strip already in a bay keeps its ink), `HSC`, `SEP`, `BLANK` and a CRC create. A delete, `ClearSession` and a snapshot restore's clear drop it. A CRC client's inbound `Annotations` on a create or update is ignored.
 
+**Writing and drawing it in vStrips.** `VStripsView.Ink.cs` takes a pen press on a strip in the bays (full, half, blank, separators) before the drag gesture sees it, so a pen never drags a strip there (a finger or the mouse does); the printer queue and the Flight Strip Editor take no ink and a mouse and a pen's eraser end draw nothing. Shift+pen (offset) and Alt+pen (delete) draw nothing. On a half strip only the cream half takes ink. The pen's raw samples go through `StripInkStrokeBuilder` (`StripInkSpace` picks the strip's coordinate space, `StripInkPalette` the four colours) into one vNAS stroke (quadratic curves, round caps, 1-3 px pressure width), sent on pen lift through `VStripsViewModel.SendStripInkAsync` and the transport's `SendStripInkAsync`. `StripItemViewModel.Ink` decodes `Annotations` once per byte array and `StripInkLayer`, inside `FlightStripControl`, draws it for every client.
+
+The colour is `VStripsViewModel.InkColourIndex`, picked on the strip menu's "PEN INK" row: per view, in memory, black at start. A pen tap draws a dot. A pen held still for 500 ms opens the strip menu through `StripPressGesture` (inside an annotation box too, where a pen arms the long press a finger does not) and drops the stroke; a pen stroke over an annotation box does not focus it. Fingers are ignored while a stroke is being written (`NonTouchOwnsPress`).
+
+At 64 strokes the view refuses before sending and shows a callout above the strip, its tail on the pen spot, for about 3 s ("Strip full: 64 pen strokes is the limit"); a server refusal shows its text and a failed send "Ink not sent: the server did not answer". Tests: `StripInkStrokeBuilderTests`, `StripItemInkTests`, `StripInkLayerRenderTests`, `VStripsPenInkTests`, `VStripsInkNoticeTests`.
+
 ## Bay resolution
 
 ### Gotcha: tower positions' `TrackOwner.FacilityId` is the parent TRACON
@@ -1065,7 +1071,7 @@ invariants below are load-bearing; each has a regression test in
 - **The press or drag belongs to the pointer that made it (YAAT-3650).** A
   move, lift or capture loss from any other pointer leaves the press and the
   live drag alone, and a press by another pointer during a drag is ignored.
-  A pen or mouse press or drag is never cancelled by fingers.
+  A mouse press or drag, and a pen's in the printer queue, is never cancelled by fingers; in the bays a pen never presses a drag (it inks, see Strip ink), and fingers are ignored while its stroke is written.
 - **A second finger cancels the first finger's press or drag.** The strip
   returns to its slot, nothing is dispatched, and the long-press is dropped.
   The second contact needs no travel threshold. A finger already scrolling the
@@ -1209,8 +1215,8 @@ Services/
   YaatStripsHubJsonContext.cs   # Source-generated JsonSerializerContext for the strip DTO subset. Inserted into the JsonHubProtocol resolver chain by both ServerConnection (alongside YaatHubJsonContext) and BrowserStripsTransport (alone).
 
 ViewModels/
-  VStripsViewModel.cs           # Root vStrips VM; manages strip bays, items, rack state. Ctor takes IStripsTransport + send-command delegate + Func<string>? getUserInitials.
-  StripItemViewModel.cs         # Per-strip observable model: flight data, annotations
+  VStripsViewModel.cs           # Root vStrips VM; manages strip bays, items, rack state. Ctor takes IStripsTransport + send-command delegate + Func<string>? getUserInitials. SendStripInkAsync sends one pen stroke; InkColourIndex is the picked pen colour.
+  StripItemViewModel.cs         # Per-strip observable model: flight data, annotations, Ink (the decoded pen ink, cached per byte array)
   StripBayViewModel.cs          # Per-bay container: list of strips, visibility state
   StripRackViewModel.cs         # Rack (visual height) management per bay; IsAutoSorted mirrors the server's RACKSORT flag from each full-state broadcast
   StripPrinterViewModel.cs      # Auto-print on aircraft departure/arrival
@@ -1221,15 +1227,20 @@ Find/                           # Shared in-view Find (Ctrl+F) — also reused b
   FindMatcher.cs                # Pure matcher: whitespace-tokenized, case-insensitive AND over GetFindText().
   FindController.cs             # ObservableObject driving one view's find: query/visibility, match set (tracked by reference), Next/Previous/Close/Refresh + scroll-into-view callback. No Avalonia dep — unit-tested.
 
+Ink/                            # Namespace Yaat.Client.Ink
+  StripInkStrokeBuilder.cs      # Pen samples to one vNAS ink stroke: StripInkSample, StripInkSpace (the strip's coordinate space), StripInkPalette (black, red, green, blue), StripInkStrokeBuilder. Pure, unit-tested
+
 Views/Find/
   FindBarView.axaml(.cs)        # Shared find-bar overlay (query box, match counter, ◀ ▶ ✕). DataContext is a FindController; hosted by VStripsView and VTdlsView.
 
 Views/VStrips/
   VStripsView.axaml(.cs)        # Embedded vStrips UserControl. Pointer-capture strip drag (no OS DnD): display-rate ghost + animated drop-preview gap with index hysteresis, Esc cancel, wheel scroll + edge autoscroll mid-drag, drop-settle animation. Also hosts the FindBar overlay (Ctrl+F, scoped to the shown bay), sticky-bottom rack scroll, the "Auto-sort this rack" menu item and the pinned top "auto-sort on" rack banner (PinAutoSortBanners).
   TwoFingerGesture.cs           # The touch contacts of the two-finger pan and pinch, free of Avalonia pointer events so they unit-test without a touch device: the first finger is solo, the second engages the gesture with no travel threshold, a third is ignored; each move reports the fingers' midpoint travel and the spacing ratio since the second contact. Used by VStripsView.
-  StripPressGesture.cs          # The pointer-type decisions of a strip press, free of Avalonia pointer events so they unit-test without a touch device: drag threshold per pointer type (2 px mouse, 10 px touch and pen) and the touch/pen long-press (500 ms) that opens the same menu a right-press opens (skipped with Shift or Alt, and inside an annotation TextBox). ILongPressScheduler is the timer seam (DispatcherLongPressScheduler in production). Used by VStripsView.
+  StripPressGesture.cs          # The pointer-type decisions of a strip press, free of Avalonia pointer events so they unit-test without a touch device: drag threshold per pointer type (2 px mouse, 10 px touch and pen) and the touch/pen long-press (500 ms) that opens the same menu a right-press opens (skipped with Shift or Alt, and inside an annotation TextBox for a finger; a pen arms there too, since it inks over the box). ILongPressScheduler is the timer seam (DispatcherLongPressScheduler in production). Used by VStripsView.
   StickyScroll.cs               # Pure decision for the racks ScrollViewer sticky-bottom behavior — re-pin to bottom when content grows while the user was already at the bottom. Unit-tested.
-  FlightStripControl.axaml(.cs) # Custom control rendering CRC-matching strip visuals (cream cells, barcode, handwriting, offset, disconnected ✗, selection ring, cyan find-match highlight); commits edited cells to its IFlightStripHost ancestor; IsAuthoring is the Flight Strip Editor mode
+  VStripsView.Ink.cs            # Pen ink in VStripsView: the strip menu's PEN INK colour row, the pen capture that writes and sends a stroke (a pen never drags in the bays; the eraser end, a mouse, Shift and Alt ink nothing) and the callout above a strip that refused one
+  StripInkLayer.cs              # Draws a strip's decoded ink over it (quadratic curves, round caps, pressure width); in FlightStripControl, no hit testing, the half strip's grey half takes none
+  FlightStripControl.axaml(.cs) # Custom control rendering CRC-matching strip visuals (cream cells, barcode, handwriting, offset, disconnected ✗, selection ring, cyan find-match highlight, the ink layer); commits edited cells to its IFlightStripHost ancestor; IsAuthoring is the Flight Strip Editor mode
   IFlightStripHost.cs           # What FlightStripControl commits annotations, half-strip cells and separator labels to; VStripsView and the Scenario Editor's FlightStripEditorWindow implement it
   InlineTextEditPopup.axaml(.cs) # Shared popup editor for annotations, half-strip lines, separator labels
 

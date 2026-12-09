@@ -1143,4 +1143,130 @@ public class VStripsViewModelTests
 
         Assert.False(vm.ItemsByIdForTests["HSTRIP_other"].RequestFocusFirstCell);
     }
+
+    // ── Pen ink send ─────────────────────────────────────────────
+
+    [Fact]
+    public async Task SendStripInk_Accepted_ReturnsNull_AndSendsTheStrokeForTheStrip()
+    {
+        var transport = new InkTransport((_, _) => Task.FromResult(new CommandResultDto(true, null)));
+        (VStripsViewModel vm, StripItemViewModel strip) = InkVm(transport);
+        byte[] stroke = [1, 2, 3];
+
+        string? refusal = await vm.SendStripInkAsync(strip, stroke);
+
+        Assert.Null(refusal);
+        (string stripId, byte[] sent) = Assert.Single(transport.Sent);
+        Assert.Equal("S1", stripId);
+        Assert.Same(stroke, sent);
+    }
+
+    [Fact]
+    public async Task SendStripInk_Refused_ReturnsTheServersText()
+    {
+        var transport = new InkTransport((_, _) => Task.FromResult(new CommandResultDto(false, "Strip ink is full (64 strokes)")));
+        (VStripsViewModel vm, StripItemViewModel strip) = InkVm(transport);
+
+        string? refusal = await vm.SendStripInkAsync(strip, [1, 2, 3]);
+
+        Assert.Equal("Strip ink is full (64 strokes)", refusal);
+    }
+
+    [Fact]
+    public async Task SendStripInk_TransportThrows_ReturnsAFailureTextWithoutThrowing()
+    {
+        var transport = new InkTransport((_, _) => throw new InvalidOperationException("hub down"));
+        (VStripsViewModel vm, StripItemViewModel strip) = InkVm(transport);
+
+        string? refusal = await vm.SendStripInkAsync(strip, [1, 2, 3]);
+
+        Assert.False(string.IsNullOrWhiteSpace(refusal));
+    }
+
+    [Fact]
+    public async Task SendStripInk_RefusedWithoutAMessage_ReturnsTheRefusedText()
+    {
+        var transport = new InkTransport((_, _) => Task.FromResult(new CommandResultDto(false, null)));
+        (VStripsViewModel vm, StripItemViewModel strip) = InkVm(transport);
+
+        string? refusal = await vm.SendStripInkAsync(strip, [1, 2, 3]);
+
+        Assert.Equal(VStripsViewModel.InkRefusedText, refusal);
+        Assert.Equal("Ink not sent: the server refused the stroke", refusal);
+    }
+
+    private static (VStripsViewModel Vm, StripItemViewModel Strip) InkVm(InkTransport transport)
+    {
+        var vm = new VStripsViewModel(transport, sendCommand: (_, _, _) => Task.CompletedTask, getUserInitials: null);
+        vm.ReconcileItems([FullStrip("S1", "AAL1")]);
+        return (vm, vm.ItemsByIdForTests["S1"]);
+    }
+
+    // A strips transport whose only live call is the ink send; it records each stroke and answers with the given result.
+    private sealed class InkTransport(Func<string, byte[], Task<CommandResultDto>> send) : IStripsTransport
+    {
+        public List<(string StripId, byte[] Stroke)> Sent { get; } = [];
+
+        public bool IsConnected => true;
+
+        public event Action? Connected
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<Exception?>? Closed
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<Exception?>? Reconnecting
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<string?>? Reconnected
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<FlightStripsConfigDto?>? StripsConfigChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<FlightStripsStateDto>? FlightStripsStateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<List<StripItemDto>>? StripItemsChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<IReadOnlyList<string>>? MetarsChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public Task<List<AccessibleFacilityDto>> GetAccessibleFacilitiesAsync() => Task.FromResult(new List<AccessibleFacilityDto>());
+
+        public Task<FlightStripsConfigDto?> GetFlightStripsConfigForFacilityAsync(string facilityId) => Task.FromResult<FlightStripsConfigDto?>(null);
+
+        public Task<CommandResultDto> RequestFlightStripForAircraftAsync(string callsign) => Task.FromResult(new CommandResultDto(true, null));
+
+        public Task<CommandResultDto> SendStripInkAsync(string stripId, byte[] stroke)
+        {
+            Sent.Add((stripId, stroke));
+            return send(stripId, stroke);
+        }
+    }
 }

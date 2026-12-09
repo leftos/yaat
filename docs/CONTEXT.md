@@ -1655,6 +1655,10 @@ _Avoid_: foreign step
 **Half-strip step**:
 An owned strip step of one of the six half-strip kinds (HSC, HSA, HSM, HSO, HSS, HSD); an aircraft's owned steps are of one kind, full-strip or half-strip, and the editor warns when they are mixed.
 
+**Ink**:
+A strip's freeform pen drawing, a list of strokes kept as decoded data on the strip record (`StripInk`) and as vNAS `Annotations` bytes only on the wire; never text, and separate from the typed annotation boxes.
+_Avoid_: annotation (the typed boxes are annotations)
+
 **Owned strip step**:
 A preset of a scenario aircraft whose whole command is one unconditional strip command in the editor's spelling, with its time in the preset's time offset; the strip editor reads and writes these, derived on every read and never stored.
 
@@ -1667,6 +1671,9 @@ _Avoid_: spawn placement in a sidecar (the configurations are its one home)
 
 **Strip timeline**:
 The Flight Strip Editor's list of an aircraft's owned full-strip and half-strip steps in time order, each a preset command at its T+.
+
+**Stroke**:
+One pen line of a strip's ink, from pen down to pen up: a palette colour (black, red, green, blue) and its points with pressure; sent as one unit, and a strip holds at most 64.
 
 **View at time**:
 The Flight Strip Editor's strip at a time after spawn: the owned steps at or before it folded over where the strip starts (`StripViewAtTime.Fold`, or `HalfStripViewAtTime.Fold` for the half-strip); a box typed in records its step at that time.

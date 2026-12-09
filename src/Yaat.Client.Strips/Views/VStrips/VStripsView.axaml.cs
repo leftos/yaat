@@ -188,10 +188,12 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // click-vs-drag dispatch. Pressed records state; Moved promotes to a
         // pointer-capture drag past the threshold and then drives the ghost +
         // drop preview at display rate; Released completes the drop (or
-        // clears state if no drag ran). Tunnel-phase so the handler fires
-        // before the TextBox's own bubble handler that would grab focus — we
-        // still DON'T set Handled=true, so TextBox focus on short clicks
-        // continues to work.
+        // clears state if no drag ran). A pen on a strip in the bays writes
+        // ink instead (VStripsView.Ink.cs) and never enters this drag path.
+        // Tunnel-phase so the handler fires before the TextBox's own bubble
+        // handler that would grab focus — a finger or mouse press is NOT
+        // handled, so TextBox focus on short clicks continues to work; a pen
+        // stroke is handled, so ink over an annotation box does not focus it.
         AddHandler(PointerPressedEvent, OnStripPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnStripPointerMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnStripPointerReleased, RoutingStrategies.Tunnel);
@@ -787,6 +789,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
             e.Handled |= TryShowContextMenu(hit, vm, at: null, out _);
             return;
         }
+        if (TryBeginInk(e, hit, vm, props))
+        {
+            return;
+        }
 
         // A press that is not a right-press starts a fresh gesture: drop any
         // press state a cancelled contact left behind, so the next move cannot
@@ -839,8 +845,9 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// right-press opens. Only touch and pen presses with neither Shift nor
     /// Alt held arm; armed before the strip check so a hold on empty rack
     /// space reaches the empty-rack menu. A touch or pen press on a strip also
-    /// stops the racks' scroll gesture, even one that does not arm (a press in
-    /// the annotation box), so a pan drags the strip.
+    /// stops the racks' scroll gesture, even one that does not arm (a finger in
+    /// the annotation box), so a finger pan drags the strip and a pen pan
+    /// writes ink on it.
     /// </summary>
     private void ArmLongPress(PointerPressedEventArgs e, Visual hit, FlightStripControl? stripView)
     {
@@ -850,15 +857,17 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _longPressRack = (_longPressStrip is null) ? FindRackBorder(hit) : null;
         _pressGesture.Press(e.Pointer, e.GetPosition(this), e.Source, e.KeyModifiers);
 
-        // A touch or pen pan that starts on a strip, its annotation text box
-        // included, drags the strip even where the racks can scroll that way.
+        // A touch pan that starts on a strip, its annotation text box included,
+        // drags the strip (a pen pan writes ink there) even where the racks
+        // can scroll that way.
         // This is a Tunnel handler, so it runs before the bubble-phase class
         // handler that feeds Avalonia's gesture recognizers (the racks'
         // ScrollViewer, inside this view): the skip flag is set before any
         // recognizer sees the press, and it lives on the pointer, so the scroll
         // gesture never tracks this contact. The source is left out of the
-        // test (CanArm's text-box exclusion is the long-press's alone), and the
-        // press is not handled, so a tap in the text box still focuses it.
+        // test (CanArm's text-box exclusion is the finger long-press's alone),
+        // and a finger press is not handled, so a tap in the text box still
+        // focuses it.
         // Empty rack space, the bay bar and the scrollbars keep scrolling by
         // pan (no press there has a strip to prevent it for).
         if ((stripView is not null) && StripPressGesture.CanArm(e.Pointer.Type, source: null, e.KeyModifiers))
@@ -891,6 +900,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
             return;
         }
         _pressGesture.Move(e.Pointer, e.GetPosition(this));
+        if (TryInkMove(e))
+        {
+            return;
+        }
         if (_dragState == DragState.Dragging)
         {
             MoveDrag(e);
@@ -1128,6 +1141,10 @@ public partial class VStripsView : UserControl, IFlightStripHost
     private void OnStripPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _pressGesture.Release(e.Pointer);
+        if (TryInkRelease(e))
+        {
+            return;
+        }
         if (TryTwoFingerRelease(e))
         {
             return;
@@ -1446,6 +1463,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
         // here, as on a release. A lift's own capture release lands after the
         // release has already cancelled it.
         _pressGesture.Release(e.Pointer);
+        DropInkStrokeOf(e.Pointer);
         OnTouchCaptureLost(e.Pointer);
         // The same cancel ends the press state that pointer left behind: a
         // cancelled touch raises no PointerReleased, so a move from a pointer
@@ -1506,10 +1524,14 @@ public partial class VStripsView : UserControl, IFlightStripHost
         _twoFinger.Up(held);
     }
 
-    /// <summary>The pen or mouse owns the press or drag: touches neither cancel it nor form the two-finger gesture.</summary>
+    /// <summary>
+    /// The pen or mouse owns the press or drag, or a pen stroke is being written: touches neither cancel it nor form
+    /// the two-finger gesture.
+    /// </summary>
     private bool NonTouchOwnsPress() =>
         ((_dragState == DragState.Dragging) && (_dragPointer is { Type: not PointerType.Touch }))
-        || ((_dragState == DragState.Pressed) && (_pressPointerType != PointerType.Touch));
+        || ((_dragState == DragState.Pressed) && (_pressPointerType != PointerType.Touch))
+        || IsInking;
 
     /// <summary>Clears the zoom-gesture flag once the two fingers no longer pinch, so the zoom is saved once.</summary>
     private void EndZoomGestureWhenOver()
@@ -2155,6 +2177,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _pressGesture.Cancel();
+        DropInkStroke();
         CancelInkNotice();
         _twoFinger.Reset();
         _soloTouch = null;
@@ -2174,6 +2197,7 @@ public partial class VStripsView : UserControl, IFlightStripHost
     /// </summary>
     private MenuFlyout? OpenLongPressMenu(Point pressPoint)
     {
+        DropInkStroke();
         CancelPendingPress();
         (FlightStripControl? stripView, StripItemViewModel? strip, Border? rackBorder) = (_longPressStripView, _longPressStrip, _longPressRack);
         (_longPressStripView, _longPressStrip, _longPressRack) = (null, null, null);

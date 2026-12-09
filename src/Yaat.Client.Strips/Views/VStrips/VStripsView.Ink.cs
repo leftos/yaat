@@ -1,8 +1,12 @@
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Ink;
 using Yaat.Client.Theming;
@@ -13,8 +17,10 @@ namespace Yaat.Client.Views.VStrips;
 
 /// <summary>
 /// Pen ink in the vStrips view: the strip menu's colour row, which picks the colour every new stroke carries
-/// (docs/plans/canvases/pen-ink-look, lane C), and the notice callout above a strip that refused a stroke
-/// (docs/plans/canvases/pen-ink-toast, lane C).
+/// (docs/plans/canvases/pen-ink-look, lane C), the notice callout above a strip that refused a stroke
+/// (docs/plans/canvases/pen-ink-toast, lane C), and the pen capture that writes a stroke on a strip in the bays and
+/// sends it. A pen writes and never drags a strip (a finger drags); it keeps its long-press menu, and Shift or Alt
+/// keeps the pen's offset and delete shortcuts. A mouse never inks, and a pen's eraser end writes nothing.
 /// </summary>
 public partial class VStripsView
 {
@@ -38,6 +44,264 @@ public partial class VStripsView
 
     // The strip menu the view last showed: a swatch click inside its header closes it through this.
     private MenuFlyout? _shownStripMenu;
+
+    // The pressure Avalonia reports for a pointer that has none (PointerPointProperties.Pressure: "The default value
+    // is 0.5").
+    private const float NoPressure = 0.5f;
+
+    // The stroke being written: the pen writing it, the strip it lands on, its space and colour, its raw samples, and
+    // the last pen point in the strip's own coordinates (where a notice points). No pen between strokes.
+    private readonly List<StripInkSample> _inkSamples = [];
+    private IPointer? _inkPointer;
+    private InkTarget? _inkTarget;
+    private StripInkSpace _inkSpace;
+    private int _inkColour;
+    private Point _inkLastInStrip;
+
+    // True while a pen stroke is being written: touches are ignored until it ends.
+    private bool IsInking => _inkPointer is not null;
+
+    /// <summary>
+    /// A pen press on a strip in the bays: true when the pen takes it, so the press never becomes a strip drag. It
+    /// arms the long-press, selects the strip and, for the pen tip over the strip's own (cream) area, starts a stroke;
+    /// the press is then handled, so an annotation box under the pen does not focus. False for any other press (a
+    /// finger, a mouse, Shift or Alt held, the printer queue, the Flight Strip Editor, empty rack space), which goes
+    /// on as before. A pen landing while two fingers pan or pinch is taken and ignored.
+    /// </summary>
+    private bool TryBeginInk(PointerPressedEventArgs e, Visual hit, VStripsViewModel vm, PointerPointProperties props)
+    {
+        if (!IsPenInkPress(e, props) || !TryGetInkStrip(hit, out FlightStripControl? stripView, out StripItemViewModel? strip))
+        {
+            return false;
+        }
+        if (_twoFinger.IsEngaged)
+        {
+            return true;
+        }
+
+        CancelPendingPress();
+        ArmLongPress(e, hit, stripView);
+        vm.SelectedStrip = strip;
+        StartInkStroke(e, strip, stripView, vm.InkColourIndex, props);
+        return true;
+    }
+
+    /// <summary>
+    /// Appends the pen's samples to the stroke it is writing and redraws it, or drops the stroke when the pen has lost
+    /// contact without a release reaching the view; false for any other pointer.
+    /// </summary>
+    private bool TryInkMove(PointerEventArgs e)
+    {
+        if ((_inkPointer?.Id != e.Pointer.Id) || (_inkTarget is not { } target))
+        {
+            return false;
+        }
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            DropInkStroke();
+            return true;
+        }
+
+        AppendInkSamples(e, target);
+        return true;
+    }
+
+    /// <summary>
+    /// The writing pen lifted: the stroke stays drawn while it is sent (or refused with a notice), and the lift is
+    /// handled so a box under the pen does not focus; false for any other pointer.
+    /// </summary>
+    private bool TryInkRelease(PointerReleasedEventArgs e)
+    {
+        if ((_inkPointer?.Id != e.Pointer.Id) || (_inkTarget is not { } target))
+        {
+            return false;
+        }
+
+        StripInkStroke stroke = BuildInkStroke();
+        Point at = _inkLastInStrip;
+        EndInkStroke();
+        target.Layer.PendingStroke = stroke;
+
+        // Handled as the press was: a touch-like pointer's lift would otherwise focus an annotation box under the pen.
+        e.Handled = true;
+        _ = SendInkStrokeAsync(target, stroke, at);
+        return true;
+    }
+
+    /// <summary>Drops the stroke being written, if <paramref name="pointer"/> is writing it: nothing is sent.</summary>
+    private void DropInkStrokeOf(IPointer pointer)
+    {
+        if (_inkPointer?.Id == pointer.Id)
+        {
+            DropInkStroke();
+        }
+    }
+
+    /// <summary>
+    /// Drops the stroke being written, if any: its live drawing goes and nothing is sent (capture lost, the view left
+    /// the tree, or a long-press opened the menu).
+    /// </summary>
+    private void DropInkStroke()
+    {
+        if (_inkTarget is { } target)
+        {
+            target.Layer.PendingStroke = null;
+        }
+
+        EndInkStroke();
+    }
+
+    private static bool IsPenInkPress(PointerPressedEventArgs e, PointerPointProperties props) =>
+        (e.Pointer.Type == PointerType.Pen)
+        && props.IsLeftButtonPressed
+        && ((e.KeyModifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.None);
+
+    // The strip under the press, when it is a strip mounted in a bay's rack (not the printer queue or the editor).
+    private static bool TryGetInkStrip(
+        Visual hit,
+        [NotNullWhen(true)] out FlightStripControl? stripView,
+        [NotNullWhen(true)] out StripItemViewModel? strip
+    )
+    {
+        stripView = hit.FindAncestorOfType<FlightStripControl>();
+        strip = stripView?.Tag as StripItemViewModel;
+        return (stripView is not null) && (strip is not null) && (FindRackBorder(stripView) is not null);
+    }
+
+    private static StripInkLayer? InkLayerOf(FlightStripControl stripView) => stripView.FindControl<StripInkLayer>("InkLayer");
+
+    // Starts the stroke for the pen tip over the strip's own area; the eraser end, a strip with no ink layer and a half
+    // strip's grey drop-zone half write nothing.
+    private void StartInkStroke(
+        PointerPressedEventArgs e,
+        StripItemViewModel strip,
+        FlightStripControl stripView,
+        int colour,
+        PointerPointProperties props
+    )
+    {
+        if (props.IsEraser || (InkLayerOf(stripView) is not { } layer))
+        {
+            return;
+        }
+
+        StripInkSpace space = InkSpaceOf(strip);
+        if (!IsOnStripArea(space, e.GetPosition(layer).X))
+        {
+            return;
+        }
+
+        var target = new InkTarget(strip, stripView, layer);
+
+        _inkPointer = e.Pointer;
+        _inkTarget = target;
+        _inkSpace = space;
+        _inkColour = colour;
+        _inkSamples.Clear();
+        AppendInkSamples(e, target);
+        e.Handled = true;
+    }
+
+    private static StripInkSpace InkSpaceOf(StripItemViewModel strip)
+    {
+        if (!strip.IsHalfStrip)
+        {
+            return StripInkSpace.Full;
+        }
+
+        return strip.IsHalfStripRight ? StripInkSpace.HalfRight : StripInkSpace.HalfLeft;
+    }
+
+    // A half strip's own area is its cream column: the left one for a left half, the right one for a right half.
+    private static bool IsOnStripArea(StripInkSpace space, double x) =>
+        space switch
+        {
+            StripInkSpace.HalfLeft => x < StripInkStrokeBuilder.ControlHalfWidth,
+            StripInkSpace.HalfRight => x >= StripInkStrokeBuilder.ControlHalfWidth,
+            _ => true,
+        };
+
+    // Every point the platform coalesced into this event, in the ink layer's coordinates, then the live redraw.
+    private void AppendInkSamples(PointerEventArgs e, InkTarget target)
+    {
+        foreach (PointerPoint point in e.GetIntermediatePoints(target.Layer))
+        {
+            _inkSamples.Add(new StripInkSample(point.Position.X, point.Position.Y, point.Properties.Pressure));
+        }
+
+        _inkLastInStrip = e.GetPosition(target.View);
+        target.Layer.PendingStroke = BuildInkStroke();
+    }
+
+    // A pen that reports no pressure gives every sample Avalonia's default, so the stroke is drawn at constant width.
+    private StripInkStroke BuildInkStroke()
+    {
+        bool hasPressure = _inkSamples.Exists(s => s.Pressure != NoPressure);
+        return StripInkStrokeBuilder.Build(_inkSamples, _inkColour, hasPressure, _inkSpace);
+    }
+
+    private void EndInkStroke()
+    {
+        _inkPointer = null;
+        _inkTarget = null;
+        _inkSamples.Clear();
+    }
+
+    /// <summary>
+    /// Sends the finished stroke, keeping it drawn until the strip's ink changes from the server. A strip already at
+    /// the stroke cap sends nothing and shows the full notice; a refused send drops the stroke and shows the server's
+    /// text verbatim.
+    /// </summary>
+    private async Task SendInkStrokeAsync(InkTarget target, StripInkStroke stroke, Point at)
+    {
+        StripInkLayer layer = target.Layer;
+        if (DataContext is not VStripsViewModel vm)
+        {
+            ClearPendingStroke(layer, stroke);
+            return;
+        }
+        int strokesBefore = target.Strip.Ink?.Strokes.Count ?? 0;
+        if (strokesBefore >= StripInk.MaxStrokes)
+        {
+            ClearPendingStroke(layer, stroke);
+            ShowInkNotice(target.View, at, InkFullNotice);
+            return;
+        }
+
+        // Listening before the send: the server's echo of the new ink can land before the send's own answer. Only an
+        // update that brings more strokes than the strip had is that echo; a field edit or an offset leaves the stroke.
+        void OnStripChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            if ((args.PropertyName == nameof(StripItemViewModel.Ink)) && ((target.Strip.Ink?.Strokes.Count ?? 0) > strokesBefore))
+            {
+                target.Strip.PropertyChanged -= OnStripChanged;
+                ClearPendingStroke(layer, stroke);
+            }
+        }
+
+        target.Strip.PropertyChanged += OnStripChanged;
+        string? refusal = await vm.SendStripInkAsync(target.Strip, StripInkCodec.Encode(new StripInk([stroke])));
+        if (refusal is null)
+        {
+            return;
+        }
+
+        target.Strip.PropertyChanged -= OnStripChanged;
+        ClearPendingStroke(layer, stroke);
+        ShowInkNotice(target.View, at, refusal);
+    }
+
+    // Clears the live stroke only while it is still this one: a newer stroke on the same strip keeps its drawing.
+    private static void ClearPendingStroke(StripInkLayer layer, StripInkStroke stroke)
+    {
+        if (ReferenceEquals(layer.PendingStroke, stroke))
+        {
+            layer.PendingStroke = null;
+        }
+    }
+
+    /// <summary>The strip a stroke is written on: its view model, its control and the control's ink layer.</summary>
+    private sealed record InkTarget(StripItemViewModel Strip, FlightStripControl View, StripInkLayer Layer);
 
     /// <summary>
     /// Builds the strip menu's ink row: a "PEN INK" label over the four vNAS palette colours as round swatches, the

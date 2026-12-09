@@ -1255,6 +1255,37 @@ public partial class VStripsViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Sends one pen stroke for <paramref name="strip"/>: <paramref name="stroke"/> is a vNAS Annotations payload
+    /// holding exactly that stroke. Returns null when the server took it, else the text to show the user: the server's
+    /// refusal verbatim, or a failure text when the call itself failed. Never throws.
+    /// </summary>
+    public async Task<string?> SendStripInkAsync(StripItemViewModel strip, byte[] stroke)
+    {
+        try
+        {
+            CommandResultDto result = await _transport.SendStripInkAsync(strip.Id, stroke);
+            if (result.Success)
+            {
+                return null;
+            }
+
+            _log.LogWarning("SendStripInkAsync({StripId}) refused: {Message}", strip.Id, result.Message);
+            return string.IsNullOrWhiteSpace(result.Message) ? InkRefusedText : result.Message;
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "SendStripInkAsync({StripId}) RPC threw", strip.Id);
+            return InkNoAnswerText;
+        }
+    }
+
+    /// <summary>What a stroke the server refused without giving a reason shows above the strip.</summary>
+    public const string InkRefusedText = "Ink not sent: the server refused the stroke";
+
+    /// <summary>What a stroke whose send failed or went unanswered shows above the strip.</summary>
+    public const string InkNoAnswerText = "Ink not sent: the server did not answer";
+
+    /// <summary>
     /// Moves the visible printer strip (for the given queue kind) into
     /// <see cref="SelectedBay"/>'s rack 0 index 0. Matches CRC's "Move to Bay"
     /// button in docs/crc/img/printer.png. Resolves the visible strip from
