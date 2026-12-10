@@ -567,7 +567,11 @@ public sealed partial class FlightStripEditorViewModel : ObservableObject, IDisp
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);
         StripSpawnTarget spawn = StripSpawnDefault.Resolve(_inputs, aircraft, assignment);
         _start = new StripStart(spawn, StripPrintSource.FindFilingPreset(aircraft)?.FiringTimeSeconds);
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, scenario.PrimaryAirportId);
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(
+            aircraft,
+            scenario.PrimaryAirportId,
+            StripPreconditions.CommandTargetableBays(_inputs.Config, _inputs.StudentCallsign)
+        );
         (_owned, _external) = ([.. owned], [.. external]);
         LoadTabs(aircraftChanged);
         HasAircraft = true;

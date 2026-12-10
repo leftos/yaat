@@ -785,6 +785,22 @@ public sealed class FlightStripEditorViewModelTests : IDisposable
         Assert.Equal("Half create", locked.KindText.Replace("Locked \u00b7 ", "", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A bare bay (<c>STRIP Local 1/2</c>, as vNAS scenarios write it) reads against the student's bays as the checks and
+    /// the engine read it: OAK_TWR's Local 1, rack 2.
+    /// </summary>
+    [Fact]
+    public async Task ALockedBareBayMove_ReadsAsTheStudentsOwnBay()
+    {
+        ScenarioEditorViewModel editor = await OpenOakAsync(("P-EXT", "WAIT 10 STRIP Local 1/2", 60));
+        Select(editor, Target);
+        FlightStripEditorViewModel strips = Open(editor);
+
+        FlightStripStepRowViewModel locked = Assert.Single(strips.Steps, s => s.IsLocked);
+        Assert.Equal("Locked \u00b7 Move", locked.KindText);
+        Assert.Contains("OAK / LOCAL 1, rack 2", locked.MeaningText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AnExternalCommandOfAnotherKind_IsNotATimelineRow_AndShowsNoLockedRowsHint()
     {

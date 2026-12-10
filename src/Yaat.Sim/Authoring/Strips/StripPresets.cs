@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Strips;
@@ -53,10 +54,18 @@ public static class StripPresets
     /// </summary>
     /// <param name="aircraft">The aircraft whose presets are read: its route, fix context and arrival id come from it.</param>
     /// <param name="primaryAirportId">The scenario's primary airport, which decides the arrival strip forms; null means no arrival.</param>
-    public static (IReadOnlyList<StripStep> Owned, IReadOnlyList<StripStep> External) Read(ScenarioAircraft aircraft, string? primaryAirportId)
+    /// <param name="bays">
+    /// The bays the student position can target, which a bare bay spec (<c>STRIP Local</c>) resolves against as the engine
+    /// does; with none, every spec reads as typed.
+    /// </param>
+    public static (IReadOnlyList<StripStep> Owned, IReadOnlyList<StripStep> External) Read(
+        ScenarioAircraft aircraft,
+        string? primaryAirportId,
+        IReadOnlyList<AccessibleBay> bays
+    )
     {
         (string? route, FixResolutionContext context) = Parsing(aircraft);
-        var owner = new StripOwner(StripCommandText.ArrivalStripId(aircraft, primaryAirportId), aircraft.AircraftId.Trim());
+        var owner = new StripOwner(StripCommandText.ArrivalStripId(aircraft, primaryAirportId), aircraft.AircraftId.Trim(), bays);
         bool spawnsAtLoad = SimulationEngine.SpawnsAtLoad(aircraft);
         var owned = new List<StripStep>();
         var external = new List<StripStep>();
@@ -100,7 +109,7 @@ public static class StripPresets
         ArgumentNullException.ThrowIfNull(idFactory);
         (string? route, FixResolutionContext context) = Parsing(aircraft);
         string? arrivalStripId = StripCommandText.ArrivalStripId(aircraft, primaryAirportId);
-        var owner = new StripOwner(arrivalStripId, aircraft.AircraftId.Trim());
+        var owner = new StripOwner(arrivalStripId, aircraft.AircraftId.Trim(), []);
         var ownedById = new Dictionary<string, PresetCommand>(StringComparer.Ordinal);
         int blockAt = -1;
         var kept = new List<PresetCommand>();
@@ -363,21 +372,21 @@ public static class StripPresets
             tokens = [.. tokens.Skip(1)];
         }
 
-        StripStep fields = ExternalBayStep(StripStepKind.Move, tokens) ?? new StripStep(StripStepKind.Move, 0);
+        StripStep fields = ExternalBayStep(StripStepKind.Move, tokens, owner.Bays) ?? new StripStep(StripStepKind.Move, 0);
         return fields with { AppliesHere = owner.IsOwnStrip(stripId), TargetKey = stripId, TargetsOtherStrip = owner.IsOtherStrip(stripId) };
     }
 
     /// <summary>An HSM's destination, unkeyed or keyed by this aircraft's callsign (<c>HSM SWA1 OAK/Local/1</c>).</summary>
     private static StripStep ExternalHalfMove(HalfStripMoveCommand move, StripOwner owner)
     {
-        if (ExternalBayStep(StripStepKind.HalfMove, move.Tokens) is { } unkeyed)
+        if (ExternalBayStep(StripStepKind.HalfMove, move.Tokens, owner.Bays) is { } unkeyed)
         {
             return unkeyed with { AppliesHere = true };
         }
 
         string? key = (move.Tokens.Count >= 2) ? move.Tokens[0] : null;
         bool keyed = (key is not null) && owner.IsOwnKey(key);
-        StripStep? fields = keyed ? ExternalBayStep(StripStepKind.HalfMove, [.. move.Tokens.Skip(1)]) : null;
+        StripStep? fields = keyed ? ExternalBayStep(StripStepKind.HalfMove, [.. move.Tokens.Skip(1)], owner.Bays) : null;
         return fields is null
             ? new StripStep(StripStepKind.HalfMove, 0, TargetKey: key, TargetsOtherStrip: owner.IsOtherKey(key))
             : fields with
@@ -389,12 +398,40 @@ public static class StripPresets
 
     /// <summary>
     /// A bay step as the engine reads an external command's destination: <c>FAC/Bay</c> with no rack is rack 1, the
-    /// engine's rack index 0 (<see cref="StripMutations.ResolveStripDest"/>).
+    /// engine's rack index 0 (<see cref="StripMutations.ResolveStripDest"/>). A spec whose first segment names no facility
+    /// among <paramref name="bays"/> resolves through the engine's resolver as a bare bay (<c>STRIP Local</c>); one it
+    /// does not resolve, or any spec when there are no bays, reads as typed.
     /// </summary>
-    private static StripStep? ExternalBayStep(StripStepKind kind, IReadOnlyList<string> tokens)
+    private static StripStep? ExternalBayStep(StripStepKind kind, IReadOnlyList<string> tokens, IReadOnlyList<AccessibleBay> bays)
     {
+        if ((bays.Count > 0) && (tokens.Count > 0) && (StripMutations.FacilityQualifier(tokens[0], bays) is null))
+        {
+            if (ResolvedBayStep(kind, tokens, bays) is { } resolved)
+            {
+                return resolved;
+            }
+        }
+
         string joined = string.Join(' ', tokens);
         return BayStep(kind, tokens) ?? ((joined.Split('/').Length == 2) ? BayStep(kind, [joined + "/1"]) : null);
+    }
+
+    /// <summary>A bay step from the engine's resolver, rack and slot 1-based; null when the spec does not resolve whole.</summary>
+    private static StripStep? ResolvedBayStep(StripStepKind kind, IReadOnlyList<string> tokens, IReadOnlyList<AccessibleBay> bays)
+    {
+        if ((StripMutations.ResolveStripDest(tokens, bays) is not { } dest) || (dest.TokensConsumed != tokens.Count))
+        {
+            return null;
+        }
+
+        return new StripStep(
+            kind,
+            0,
+            FacilityId: dest.FacilityId.ToUpperInvariant(),
+            BayName: dest.Bay.Name.ToUpperInvariant(),
+            Rack: dest.Rack + 1,
+            Slot: dest.Index + 1
+        );
     }
 
     /// <summary>
@@ -565,7 +602,7 @@ public static class StripPresets
     /// <summary>The strip an aircraft's strip commands target: its arrival strip id, or its departure strip by callsign.</summary>
     /// <param name="ArrivalStripId">The aircraft's <see cref="StripCommandText.ArrivalStripId"/>; null for a departure.</param>
     /// <param name="Callsign">The aircraft's callsign, trimmed: the half-strip's lookup key.</param>
-    private sealed record StripOwner(string? ArrivalStripId, string Callsign)
+    private sealed record StripOwner(string? ArrivalStripId, string Callsign, IReadOnlyList<AccessibleBay> Bays)
     {
         private string DepartureStripId => $"{StripMutations.DepartureStripIdPrefix}{Callsign}";
 

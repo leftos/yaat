@@ -22,6 +22,7 @@
 
 - A scenario route of FRDs off a VOR, such as `SFO145002`, loads as filed instead of being replaced by the SID named after the VOR.
 - On a computer set to a language that writes decimals with a comma, pilot readbacks and command responses use a decimal point.
+- Scenario presets and typed strip commands accept a bay without its facility, such as `STRIP Local`, filing the strip into the student's own bay.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.

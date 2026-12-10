@@ -736,6 +736,18 @@
     "Solo": false
   },
   {
+    "File": "issue1439-s2-sfo-1-bare-bay-strip-recording.yaat-bug-report-bundle.zip",
+    "Commands": 10,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 9
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 0,
+    "Solo": false
+  },
+  {
     "File": "issue154-vfr-cold-calls-recording.zip",
     "Commands": 37,
     "ByKind": {
@@ -2049,17 +2061,14 @@
     "File": "swa1089-spawn-taxi-spin-recording.yaat-bug-report-bundle.zip",
     "Commands": 231,
     "ByKind": {
-      "Compound": 103,
+      "Compound": 101,
       "Delete": 11,
       "FlightPlan": 7,
       "GhostTrack": 6,
-      "Strip": 62,
+      "Strip": 64,
       "TrackOwnership": 42
     },
-    "Unparsed": [
-      "SEPM SEP_27320ff6 Local 1/2/2",
-      "SEPM SEP_9faff9a4 Local 1/3/1"
-    ],
+    "Unparsed": [],
     "ReactionDelayed": 0,
     "AsPrefixed": 55,
     "Solo": false

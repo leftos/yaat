@@ -2,6 +2,7 @@ using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
@@ -92,7 +93,7 @@ public class StripPresetReadTests
                 TimeOffset = timeOffset,
             },
         ];
-        return StripPresets.Read(target, primaryAirportId);
+        return StripPresets.Read(target, primaryAirportId, []);
     }
 
     private static StripStep Owned(string command, ScenarioAircraft? aircraft = null)
@@ -455,7 +456,7 @@ public class StripPresetReadTests
         };
         ScenarioAircraft aircraft = Departure();
         aircraft.PresetCommands = [first, owned, keyed, chain];
-        (IReadOnlyList<StripStep> read, _) = StripPresets.Read(aircraft, "OAK");
+        (IReadOnlyList<StripStep> read, _) = StripPresets.Read(aircraft, "OAK", []);
 
         List<PresetCommand> result = StripPresets.Write(aircraft, "OAK", [read[0] with { Text = "Y" }], () => "NEW");
 
@@ -741,7 +742,7 @@ public class StripPresetReadTests
         ScenarioAircraft aircraft = Departure();
         aircraft.PresetCommands = [externals[0], owned, .. externals.Skip(1)];
         string before = JsonSerializer.Serialize(externals);
-        (IReadOnlyList<StripStep> read, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+        (IReadOnlyList<StripStep> read, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK", []);
 
         List<PresetCommand> result = StripPresets.Write(aircraft, "OAK", [read[0] with { Text = "Y" }], () => "NEW");
 
@@ -792,4 +793,35 @@ public class StripPresetReadTests
     [Fact]
     public void OwnCallsignKey_IsCaseInsensitive() =>
         Assert.Equal([Exact(StripStepKind.HalfDelete, 42)], Externals("HSD swa1", Aircraft("KOAK", "KSEA", Airborne, "SWA1")).Select(Shape));
+
+    /// <summary>
+    /// A bare bay (<c>STRIP Local</c>, as vNAS scenarios write it) reads against the student position's bays the way the
+    /// engine resolves it; a qualified one reads as typed.
+    /// </summary>
+    [Theory]
+    [InlineData("WAIT 10 STRIP Local", 1)]
+    [InlineData("STRIP Local/2", 2)]
+    [InlineData("STRIP SFO/Local", 1)]
+    public void BareAndQualifiedMove_ReadAsTheEngineResolvesThem(string command, int expectedRack)
+    {
+        if (TestArtccConfig.LoadZoa() is not { } zoa)
+        {
+            return;
+        }
+
+        ScenarioAircraft aircraft = Departure();
+        aircraft.PresetCommands = [new PresetCommand { Id = "P1", Command = command }];
+
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(
+            aircraft,
+            "SFO",
+            zoa.GetAllCommandTargetableStripBays("SFO_TWR")
+        );
+
+        Assert.Empty(owned);
+        StripStep step = Assert.Single(external);
+        Assert.Equal(StripStepKind.Move, step.Kind);
+        Assert.False(step.CannotPreview);
+        Assert.Equal(("SFO", "LOCAL", expectedRack), (step.FacilityId, step.BayName, step.Rack));
+    }
 }

@@ -239,7 +239,7 @@ public class StripViewAtTimeTests
         int next = 0;
         aircraft.PresetCommands = StripPresets.Write(aircraft, "OAK", written, () => $"preset-{next++}");
         var inputs = StripCheckInputs.From(scenario, _zoa);
-        IReadOnlyList<StripStep> owned = StripPresets.Read(aircraft, "OAK").Owned;
+        IReadOnlyList<StripStep> owned = StripPresets.Read(aircraft, "OAK", []).Owned;
         StripSpawnTarget spawn = StripSpawnDefault.Resolve(inputs, aircraft, StripSpawnPlacement.Get(scenario, aircraft.Id));
         IReadOnlyList<ScenarioEditIssue> issues = StripChecks.Check(scenario, aircraft, inputs);
 
@@ -422,7 +422,7 @@ public class StripViewAtTimeTests
                     }
             ),
         ];
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK", []);
         Assert.Empty(owned);
         return external;
     }
@@ -563,7 +563,7 @@ public class StripViewAtTimeTests
         }
 
         string json = WithPresets(("WAIT 5 STRIP OAK/Ground 1/1", 0)).Replace("\"spawnDelay\": 0", "\"spawnDelay\": 10", StringComparison.Ordinal);
-        int? derived = StripPresets.Read(ScenarioDocument.Read(json).Scenario.Aircraft[0], "OAK").External[0].DerivedTimeSeconds;
+        int? derived = StripPresets.Read(ScenarioDocument.Read(json).Scenario.Aircraft[0], "OAK", []).External[0].DerivedTimeSeconds;
         SimulationEngine engine = LoadedEngine(json, "OAK_GND", "GND");
         int spawned = -1;
         int moved = -1;
@@ -600,12 +600,12 @@ public class StripViewAtTimeTests
     {
         TestVnasData.EnsureInitialized();
         ScenarioAircraft aircraft = ScenarioDocument.Read(WithPresets(("AN 1 READ", 20))).Scenario.Aircraft[0];
-        StripStep read = Assert.Single(StripPresets.Read(aircraft, "OAK").Owned);
+        StripStep read = Assert.Single(StripPresets.Read(aircraft, "OAK", []).Owned);
         StripStep[] steps = [new(StripStepKind.Annotate, 20, Box: Box("1"), Text: "NEW"), read];
         string[] previewed = [.. StripViewAtTime.FiringOrder(steps).Select(s => $"{s.Kind} {s.Text}")];
         int next = 0;
         aircraft.PresetCommands = StripPresets.Write(aircraft, "OAK", steps, () => $"W{next++}");
-        string[] written = [.. StripViewAtTime.FiringOrder(StripPresets.Read(aircraft, "OAK").Owned).Select(s => $"{s.Kind} {s.Text}")];
+        string[] written = [.. StripViewAtTime.FiringOrder(StripPresets.Read(aircraft, "OAK", []).Owned).Select(s => $"{s.Kind} {s.Text}")];
 
         Assert.Equal(["Annotate READ", "Annotate NEW"], previewed);
         Assert.Equal(previewed, written);
@@ -684,7 +684,7 @@ public class StripViewAtTimeTests
     {
         TestVnasData.EnsureInitialized();
         ScenarioAircraft aircraft = ScenarioDocument.Read(WithPresets(presets)).Scenario.Aircraft[0];
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK", []);
         return StripViewAtTime.Fold(owned, external, new StripStart(GroundOne(), null), Inputs(), time).BoxText(Box("1"));
     }
 

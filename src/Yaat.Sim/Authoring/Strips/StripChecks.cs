@@ -109,7 +109,11 @@ public static class StripChecks
         ArgumentNullException.ThrowIfNull(scenario);
         ArgumentNullException.ThrowIfNull(aircraft);
         ArgumentNullException.ThrowIfNull(inputs);
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, inputs.PrimaryAirportId);
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(
+            aircraft,
+            inputs.PrimaryAirportId,
+            StripPreconditions.CommandTargetableBays(inputs.Config, inputs.StudentCallsign)
+        );
         List<StripStep> applying = [.. external.Where(s => s.AppliesHere)];
         int stepCount = owned.Count + applying.Count + external.Count(s => s.CannotPreview);
         ScenarioStripBayAssignment? assignment = StripSpawnPlacement.Get(scenario, aircraft.Id);

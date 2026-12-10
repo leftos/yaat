@@ -4214,7 +4214,7 @@ public static class CommandParser
 
     /// <summary>
     /// SEPM: move a separator to a new bay/rack/index by stripId.
-    /// Wire: <c>SEPM &lt;stripId&gt; &lt;bay&gt;/&lt;rack&gt;/&lt;index&gt;</c>.
+    /// Wire: <c>SEPM &lt;stripId&gt; [&lt;facility&gt;/]&lt;bay&gt;/&lt;rack&gt;/&lt;index&gt;</c>. The handler resolves the destination.
     /// </summary>
     private static PR ParseSeparatorMove(string arg)
     {
@@ -4234,15 +4234,7 @@ public static class CommandParser
         {
             return PR.Fail("SEPM requires a strip id");
         }
-        if (!TryParseStripDest(destSpec, out string? facilityId, out string? bayName, out int? rack, out int? index, out string? error))
-        {
-            return PR.Fail(error!);
-        }
-        if (rack is not int rackVal || index is not int indexVal)
-        {
-            return PR.Fail("SEPM destination requires facility/bay/rack/index (rack and index 1-based)");
-        }
-        return PR.Ok(new SeparatorMoveCommand(stripId, facilityId, bayName, rackVal, indexVal));
+        return PR.Ok(new SeparatorMoveCommand(stripId, SplitWhitespace(destSpec)));
     }
 
     /// <summary>
@@ -4339,10 +4331,11 @@ public static class CommandParser
     // ── Shared helpers ────────────────────────────────────────────
 
     /// <summary>
-    /// Parses the slash-compound destination spec used by every vStrips verb
-    /// (STRIP, HSC, HSM, SEP, SEPE, SEPD, BLANK, BLANKD):
-    /// <c>facility/bay[/rack[/index]]</c>. The facility segment is required —
-    /// bay names are only unique within a facility. Facility and bay are
+    /// Parses a facility-qualified slash-compound destination spec,
+    /// <c>facility/bay[/rack[/index]]</c>, as RACKSORT takes it. The facility
+    /// segment is required here — bay names are only unique within a facility.
+    /// The verbs that also accept a bare bay resolve their spec against the
+    /// position's bays instead (<see cref="Simulation.Strips.StripMutations.ResolveStripDest"/>). Facility and bay are
     /// upper-cased. Rack and index are <b>1-based</b> on the wire and converted
     /// to the 0-based internal representation returned in
     /// <paramref name="rack"/> / <paramref name="index"/>. Tokens &lt; 1 are

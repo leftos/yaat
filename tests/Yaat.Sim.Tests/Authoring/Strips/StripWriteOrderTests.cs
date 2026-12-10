@@ -132,7 +132,7 @@ public class StripWriteOrderTests
                 TimeOffset = 10,
             },
         ];
-        (IReadOnlyList<StripStep> read, IReadOnlyList<StripStep> external) = StripPresets.Read(arrival, "OAK");
+        (IReadOnlyList<StripStep> read, IReadOnlyList<StripStep> external) = StripPresets.Read(arrival, "OAK", []);
         Assert.Empty(external);
         StripStep survivor = Assert.Single(read);
 
@@ -160,7 +160,7 @@ public class StripWriteOrderTests
                 TimeOffset = 0,
             },
         ];
-        (IReadOnlyList<StripStep> read, _) = StripPresets.Read(aircraft, "OAK");
+        (IReadOnlyList<StripStep> read, _) = StripPresets.Read(aircraft, "OAK", []);
         StripStep survivor = read.Single(s => s.PresetId == "KEEP");
 
         List<PresetCommand> result = StripPresets.Write(aircraft, "OAK", [survivor with { Text = "Y" }, new(StripStepKind.Delete, 30)], Counter("N"));
