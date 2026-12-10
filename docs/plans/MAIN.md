@@ -2010,6 +2010,10 @@
 - [ ] YAAT-3669 Route the four phase turn-rate expressions through FlightPhysics.TurnRateFor
 - [ ] YAAT-3670 Scope heading-vector overlay ignores a TRATE override; read AircraftModel.TurnRateDegPerSec
 
+## No project
+
+- [ ] YAAT-3697 Local macOS release signing fails: codesign cannot build the Developer ID chain on the mac-mini
+
 ## Design files
 
 - [README.md](README.md) — YAAT-1013
@@ -2043,3 +2047,7 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
+- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1509, YAAT-1510, YAAT-1515, YAAT-1610
+- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385
+- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
+- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
