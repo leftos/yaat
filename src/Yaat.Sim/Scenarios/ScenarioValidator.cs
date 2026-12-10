@@ -121,19 +121,15 @@ public static class ScenarioValidator
             for (int i = 0; i < tokens.Length; i++)
             {
                 string rawName = tokens[i].Split('.')[0];
-                string baseName = NavigationDatabase.StripTrailingDigits(rawName);
-                if (baseName == rawName)
+
+                // SID/STAR versions are a single trailing digit (e.g., BDEGA4, COKTL3).
+                // No trailing digit, or multiple (e.g., SEA147021, an FRD) — skip those.
+                if (!NavigationDatabase.HasSingleVersionDigit(rawName))
                 {
                     continue;
                 }
 
-                // SID/STAR versions are a single trailing digit (e.g., BDEGA4, COKTL3).
-                // Multiple trailing digits (e.g., SEA147021) indicate an FRD — skip those.
-                int trailingDigits = rawName.Length - baseName.Length;
-                if (trailingDigits > 1)
-                {
-                    continue;
-                }
+                string baseName = NavigationDatabase.StripTrailingDigits(rawName);
 
                 // Token has a single trailing digit — check if it's a SID or STAR
                 string? resolvedSid = navDb.ResolveSidId(rawName);

@@ -724,6 +724,18 @@
     "Solo": false
   },
   {
+    "File": "issue1438-s2-sfo-2-frd-vfr-routes-recording.yaat-bug-report-bundle.zip",
+    "Commands": 2,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 1
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 0,
+    "Solo": false
+  },
+  {
     "File": "issue154-vfr-cold-calls-recording.zip",
     "Commands": 37,
     "ByKind": {

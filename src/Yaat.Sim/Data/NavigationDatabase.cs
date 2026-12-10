@@ -1397,7 +1397,8 @@ public sealed class NavigationDatabase
     /// <summary>
     /// Resolves a potentially outdated SID ID to the current version.
     /// Returns the input if it matches exactly, the current version if the base name matches
-    /// (e.g., "CNDEL5" → "CNDEL6"), or null if no match exists.
+    /// (e.g., "CNDEL5" → "CNDEL6"), or null if no match exists. A version is a single trailing
+    /// digit; a longer digit run (an FRD or fix-radial such as SFO145002) never resolves.
     /// </summary>
     public string? ResolveSidId(string rawId)
     {
@@ -1406,11 +1407,12 @@ public sealed class NavigationDatabase
             return rawId;
         }
 
-        string baseName = StripTrailingDigits(rawId);
-        if (baseName == rawId)
+        if (!HasSingleVersionDigit(rawId))
         {
             return null;
         }
+
+        string baseName = StripTrailingDigits(rawId);
 
         foreach (string key in _sidBodies.Keys)
         {
@@ -1438,7 +1440,8 @@ public sealed class NavigationDatabase
     /// <summary>
     /// Resolves a potentially outdated STAR ID to the current version.
     /// Returns the input if it matches exactly, the current version if the base name matches
-    /// (e.g., "BDEGA3" → "BDEGA4"), or null if no match exists.
+    /// (e.g., "BDEGA3" → "BDEGA4"), or null if no match exists. A version is a single trailing
+    /// digit; a longer digit run (an FRD or fix-radial such as SFO145002) never resolves.
     /// </summary>
     public string? ResolveStarId(string rawId)
     {
@@ -1447,11 +1450,12 @@ public sealed class NavigationDatabase
             return rawId;
         }
 
-        string baseName = StripTrailingDigits(rawId);
-        if (baseName == rawId)
+        if (!HasSingleVersionDigit(rawId))
         {
             return null;
         }
+
+        string baseName = StripTrailingDigits(rawId);
 
         foreach (string key in _starBodies.Keys)
         {
@@ -3914,6 +3918,13 @@ public sealed class NavigationDatabase
 
         return (null, s);
     }
+
+    /// <summary>
+    /// True when a token ends in exactly one digit after its base name, the form of a SID/STAR
+    /// version (e.g., "BDEGA4"). A token with no trailing digit, or with more than one
+    /// (an FRD or fix-radial such as "SFO145002"), is not a procedure version.
+    /// </summary>
+    public static bool HasSingleVersionDigit(string rawId) => StripTrailingDigits(rawId).Length == rawId.Length - 1;
 
     /// <summary>
     /// Strips trailing digits from a procedure ID to get the base name.
