@@ -173,6 +173,18 @@ internal static class StripCommandHandler
     }
 
     /// <summary>
+    /// A SCAN destination: a qualified spec resolves as STRIP's does; a bare one names a bay of an external facility,
+    /// since a scan sends a copy to another facility, and resolves to nothing when two external facilities share the name.
+    /// </summary>
+    private static (StripBayConfig Bay, string FacilityId, int Rack, int? Index, int TokensConsumed)? ResolveScanDest(
+        IReadOnlyList<string> tokens,
+        IReadOnlyList<AccessibleBay> accessible
+    ) =>
+        ((tokens.Count > 0) && (StripMutations.FacilityQualifier(tokens[0], accessible) is null))
+            ? StripMutations.ResolveBareBay(tokens, [.. accessible.Where(b => b.IsExternal)])
+            : StripMutations.ResolveStripDest(tokens, accessible);
+
+    /// <summary>
     /// SCAN — copies the aircraft's full strip into an external facility's bay
     /// while leaving the original strip in place. Differs from STRIP (which
     /// relocates) so the originating controller keeps the working copy on
@@ -200,10 +212,7 @@ internal static class StripCommandHandler
             return Verdict(new CommandResult(false, "No accessible strip bays for current position"));
         }
 
-        (StripBayConfig Bay, string FacilityId, int Rack, int? Index, int TokensConsumed)? resolved = StripMutations.ResolveStripDest(
-            cmd.Tokens,
-            accessible
-        );
+        (StripBayConfig Bay, string FacilityId, int Rack, int? Index, int TokensConsumed)? resolved = ResolveScanDest(cmd.Tokens, accessible);
         if (resolved is null)
         {
             return Verdict(new CommandResult(false, $"Unknown strip bay or invalid rack/index: {string.Join(' ', cmd.Tokens)}"));
@@ -1198,29 +1207,38 @@ internal static class StripCommandHandler
             return new CommandResult(false, $"Strip '{cmd.StripId}' is not a separator");
         }
 
-        (StripBayConfig? bay, string? _, string? err) = ResolveBayByName(engine, cmd.DestFacilityId, cmd.DestBayName);
-        if (err is not null)
+        if (ResolveSeparatorMoveDest(engine, cmd.DestTokens) is not { } target)
         {
-            return new CommandResult(false, err);
+            return new CommandResult(false, $"Unknown strip bay or invalid rack/index: {string.Join(' ', cmd.DestTokens)}");
         }
-        StripBayConfig bayCfg = bay!;
-        if (cmd.DestRack < 0 || cmd.DestRack >= bayCfg.NumberOfRacks)
+        (StripBayConfig bayCfg, int destRack, int? destIndex) = target;
+        if (destIndex is not int index)
         {
-            return new CommandResult(false, $"Rack {cmd.DestRack + 1} out of range (bay {bayCfg.Name} has {bayCfg.NumberOfRacks} racks)");
+            return new CommandResult(false, "SEPM destination requires bay/rack/index (rack and index 1-based)");
+        }
+        if (StripPreconditions.RackOutOfRange(bayCfg, destRack) is { } rackError)
+        {
+            return new CommandResult(false, rackError);
         }
 
         // The move keeps the record's BayId/Rack/Index naming the slot it landed in, so other lookups see no stale
         // facility or position.
-        int? insertedAt = StripMutations.MoveStripToBayRack(engine.Strips, cmd.StripId, bayCfg.Id, cmd.DestRack, cmd.DestIndex);
+        int? insertedAt = StripMutations.MoveStripToBayRack(engine.Strips, cmd.StripId, bayCfg.Id, destRack, index);
 
-        string dest = FormatResolvedSlot(
-            bayCfg.Name,
-            cmd.DestRack,
-            cmd.DestIndex,
-            appended: false,
-            SlotTheSortMovedTo(engine.Strips, cmd.StripId, insertedAt)
-        );
+        string dest = FormatResolvedSlot(bayCfg.Name, destRack, index, appended: false, SlotTheSortMovedTo(engine.Strips, cmd.StripId, insertedAt));
         return new CommandResult(true, $"Separator moved to {dest}");
+    }
+
+    /// <summary>The bay, 0-based rack and optional index a SEPM destination names, resolved whole; null when it does not.</summary>
+    private static (StripBayConfig Bay, int Rack, int? Index)? ResolveSeparatorMoveDest(SimulationEngine engine, IReadOnlyList<string> tokens)
+    {
+        IReadOnlyList<AccessibleBay> accessible = ResolveAccessibleBays(engine);
+        if ((StripMutations.ResolveStripDest(tokens, accessible) is not { } dest) || (dest.TokensConsumed != tokens.Count))
+        {
+            return null;
+        }
+
+        return (dest.Bay, dest.Rack, dest.Index);
     }
 
     /// <summary>
@@ -1357,12 +1375,13 @@ internal static class StripCommandHandler
             return new CommandResult(false, $"Rack {rack + 1} out of range (bay {bay.Name} has {bay.NumberOfRacks} racks)");
         }
 
-        // BLANKD bay vs bay/rack: a rack was typed iff the tokens carry two slashes or more. The mandatory
-        // FACILITY/ qualifier accounts for exactly one of them, and the bay name may share that token
-        // ("OAK/Ground" / "Sutro/1/1"), so a token count or a single slash cannot tell the two forms apart.
-        // The resolver returns rack = 0 both for "no rack" and for explicit "/1" (→ 0).
+        // BLANKD bay vs bay/rack: a rack was typed iff the tokens carry more slashes than the optional
+        // FACILITY/ qualifier accounts for (one when token 0 is qualified, none for a bare bay). The bay
+        // name may share the qualifier's token ("OAK/Ground" / "Sutro/1/1"), so a token count cannot tell
+        // the forms apart. The resolver returns rack = 0 both for "no rack" and for explicit "/1" (→ 0).
         int slashCount = tokens.Sum(tok => tok.Count(c => c == '/'));
-        bool hasRackArg = slashCount >= 2;
+        int qualifierSlashes = (StripMutations.FacilityQualifier(tokens[0], accessible) is null) ? 0 : 1;
+        bool hasRackArg = slashCount > qualifierSlashes;
         _ = indexOrNull;
 
         StripItemRecord? target = PickBlank(engine.Strips, bay.Id, hasRackArg, rack);

@@ -691,7 +691,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Command | Primary | Aliases | Concatenated |
 |---------|---------|---------|-------------|
 | Annotate strip box | `AN 3 RV` | `ANNOTATE`, `BOX` | Optional id-form: `AN STRIP_<id> 3 RV` targets a specific strip (e.g. a scanned copy) |
-| Push strip to bay | `STRIP OAK/Ground 1/1/1` | — | Slash-compound `facility/bay[/rack[/index]]`, 1-based. Optional id-form: `STRIP STRIP_<id> OAK/Ground 1/1/1` |
+| Push strip to bay | `STRIP OAK/Ground 1/1/1` | — | Slash-compound `[facility/]bay[/rack[/index]]`, 1-based (`STRIP Local` files into the student's own bay of that name). Optional id-form: `STRIP STRIP_<id> OAK/Ground 1/1/1` |
 | Scan strip to external bay | `SCAN NCT/NCT/1` | — | Copies strip to external bay; original stays put |
 | Delete strip | `STRIPD` | — | Optional id-form: `STRIPD STRIP_<id>` (required to remove a scanned copy) |
 | Toggle strip offset | `STRIPO` | — | Optional id-form: `STRIPO STRIP_<id>` |
@@ -2245,7 +2245,7 @@ Changing your active position also updates the radar display:
 | `AN 3 ?` | Writes a checkmark (✓) in strip annotation box 3. Typing `?` in the inline annotation editor substitutes live; the server also normalizes any `?` on incoming AN commands (per CRC docs/crc/vstrips.md:130). |
 | `STRIP Ground` | Push flight strip to "Ground" bay (first-available slot in rack 1) |
 | `STRIP Ground/2/3` | Push flight strip to Ground bay rack 2, slot 3 (1-based) |
-| `SCAN NCT` | Copy flight strip to external "NCT" bay; originator keeps the strip in place. External bays only — internal-bay SCAN errors. |
+| `SCAN NCT` | Copy flight strip to external "NCT" bay; originator keeps the strip in place. External bays only — internal-bay SCAN errors. A bare external bay name works without its facility (`SCAN NC1` sends to `NCT/NC1`); a bare name two external facilities both own is refused. |
 | `SCAN NCT/2/1` | Copy to external NCT bay, rack 2 slot 1. Repeat scans to the same bay stack as separate copies. |
 | `HSC Ground Hello\World` | Create half-strip in Ground bay (rack defaults to 1) with two lines (`\` separates lines, max 6) |
 | `HSC Ground/2 line2` | (with aircraft selected) Create half-strip in Ground rack 2 with callsign as line 1, "line2" as line 2 |
@@ -2284,9 +2284,9 @@ It follows the aircraft across views, reconnects, and recordings, but is **instr
 
 Lines are separated by a literal backslash `\` and capped at 6 lines total.
 
-**Every bay reference names its facility.** The wire form is `facility/bay[/rack[/index]]` — `OAK/Ground 1/2` is rack 2 of OAK's "Ground 1" bay. The facility segment is **required**, because bay names are only unique within a facility (SFO, SJC and PAO all own a bay called "Ground") and a strips tab opened for another facility has to be able to address that facility's bays.
+**A bay reference may name its facility.** The wire form is `facility/bay[/rack[/index]]` — `OAK/Ground 1/2` is rack 2 of OAK's "Ground 1" bay. The facility segment is optional: a bare bay (`Local`, `Local/2`), as vNAS/ATCTrainer scenarios write it, is read as one of the student position's own bays. Bay names are only unique within a facility (SFO, SJC and PAO all own a bay called "Ground"), so a bare name that more than one of the student's own facilities owns, or (for every verb but `SCAN`) that only an external facility owns, fails with "Unknown strip bay or invalid rack/index"; qualify it to address that bay, and to address another facility's bays from its strips tab. A first segment that names an accessible facility is always read as the facility.
 
-Bay names are matched case- and whitespace-insensitively, so `OAK/Ground 1` can be typed `OAK/Ground1`. Rack and index are 1-based; without a rack the strip lands on the first one. STRIP, SCAN, HSC, HSM, HSO, HSS, SEP, SEPE, SEPD, SEPM, RACKSORT (rack required, no index), BLANK, and BLANKD all take this same form.
+Bay names are matched case- and whitespace-insensitively, so `OAK/Ground 1` can be typed `OAK/Ground1`. Rack and index are 1-based; without a rack the strip lands on the first one. STRIP, SCAN, HSC, HSM, HSO, HSS, SEP, SEPE, SEPD, SEPM (`SEPM <id> [facility/]bay/rack/index`, all three required), RACKSORT (rack required, no index), BLANK, and BLANKD all take this same form, except that `HSC` and `RACKSORT` still require the facility. A bare name is read as one of the student's own bays on every verb but `SCAN`, whose target is an external bay: `SCAN NC1` names the external facility's bay, and a bare own bay (`SCAN Local`) is refused. `BLANKD` with a bare bay/rack searches only that rack, and with a bare bay the whole bay.
 
 `HSA` and `HSD` do **not** require a bay. They search every accessible strip bay for a half-strip whose first line matches the lookup key (case-insensitive). If exactly one half-strip matches, it is amended or deleted; if more than one matches across bays, the command fails and lists the bay/rack pairs so the user can disambiguate by adding the bay explicitly.
 

@@ -274,7 +274,7 @@ public class HalfStripViewAtTimeTests
         int next = 0;
         aircraft.PresetCommands = StripPresets.Write(aircraft, "OAK", written, () => $"preset-{next++}");
         var inputs = StripCheckInputs.From(scenario, _zoa);
-        IReadOnlyList<StripStep> owned = StripPresets.Read(aircraft, "OAK").Owned;
+        IReadOnlyList<StripStep> owned = StripPresets.Read(aircraft, "OAK", []).Owned;
         IReadOnlyList<ScenarioEditIssue> issues = StripChecks.Check(scenario, aircraft, inputs);
 
         bool[] refused = [.. owned.Select(s => issues.Any(i => (i.PresetId == s.PresetId) && (i.Severity == ScenarioEditIssueSeverity.Error)))];
@@ -363,7 +363,7 @@ public class HalfStripViewAtTimeTests
                     }
             ),
         ];
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK");
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(aircraft, "OAK", []);
         Assert.Empty(owned);
         return external;
     }

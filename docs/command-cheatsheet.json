@@ -306,7 +306,7 @@
       "name": "Data / Strips",
       "rows": [
         { "verb": "ANNOTATE", "aliases": ["an", "box"], "description": "Annotate strip box (box# text)" },
-        { "verb": "STRIP", "aliases": [], "description": "Push strip to bay (facility/bay[/rack[/index]])" },
+        { "verb": "STRIP", "aliases": [], "description": "Push strip to bay ([facility/]bay[/rack[/index]])" },
         { "verb": "SCAN", "aliases": [], "description": "Scan strip to external bay, copy (facility/bay[/rack[/index]])" },
         { "verb": "HSC", "aliases": [], "description": "Create half-strip (facility/bay[/rack] lines)" },
         { "verb": "HSA", "aliases": [], "description": "Amend half-strip ([facility/bay] key\\new...)" },

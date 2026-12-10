@@ -61,14 +61,14 @@ public class StripCallsignRenameTests
         ScenarioAircraft arrival = Arrival(ArrivalCallsign);
         arrival.PresetCommands = [Preset("P1", "AN ARRIVAL_CS 10 X")];
         var scenario = new Scenario { Aircraft = [arrival] };
-        StripStep before = Assert.Single(StripPresets.Read(arrival, "OAK").Owned);
+        StripStep before = Assert.Single(StripPresets.Read(arrival, "OAK", []).Owned);
 
         int rewritten = StripCallsignRename.Rename(scenario, ArrivalCallsign, "NEWCS");
         arrival.AircraftId = "NEWCS";
 
         Assert.Equal(1, rewritten);
         Assert.Equal("AN ARRIVAL_NEWCS 10 X", arrival.PresetCommands[0].Command);
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(arrival, "OAK");
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(arrival, "OAK", []);
         Assert.Empty(external);
         StripStep after = Assert.Single(owned);
         Assert.Equal((before.Kind, before.Box?.Canonical, before.Text), (after.Kind, after.Box?.Canonical, after.Text));

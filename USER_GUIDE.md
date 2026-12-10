@@ -2023,12 +2023,12 @@ Every strip mutation is also available as a [command](COMMANDS.md#strip--data-op
 | `HSA [facility/bay[/rack]] key\new1\…` | Amend by lookup key (auto-search across bays without a bay arg) |
 | `HSD [facility/bay] key` | Delete by lookup key |
 | `HSM` / `HSO` / `HSS` | Move / toggle offset / slide |
-| `SEP H\|W\|R\|G facility/bay[/rack[/index]] [label]` | Create separator |
-| `SEPE facility/bay/rack/index new-label` / `SEPD facility/bay[/rack] label-or-position` | Edit / delete separator |
+| `SEP H\|W\|R\|G [facility/]bay[/rack[/index]] [label]` | Create separator |
+| `SEPE [facility/]bay/rack/index new-label` / `SEPD [facility/]bay[/rack] label-or-position` | Edit / delete separator |
 | `RACKSORT facility/bay/rack ON\|OFF` | Keep a rack sorted by callsign (tails first) / stop sorting it |
-| `BLANK [facility/bay[/rack[/index]]]` / `BLANKD facility/bay[/rack]` | Create / delete blank |
+| `BLANK [[facility/]bay[/rack[/index]]]` / `BLANKD [facility/]bay[/rack]` | Create / delete blank |
 
-**Bay names always carry their facility** — `OAK/Ground 1/2` is rack 2 of Oakland tower's "Ground 1". Bay names are only unique within a facility (SFO, SJC and PAO each own a bay called "Ground"), and with several facilities' tabs open the command has to say which one it means. Names stay case- and space-insensitive, so `OAK/Ground1` works too. Clicking and dragging in the Strips tab always emits the right facility for you; only typed commands need it.
+**Bay names can carry their facility** — `OAK/Ground 1/2` is rack 2 of Oakland tower's "Ground 1". A bare name (`Local`, `Local/2`), as vNAS scenarios write it, files into one of your own position's bays. Bay names are only unique within a facility (SFO, SJC and PAO each own a bay called "Ground"), so a bare name that two of your own facilities share, or that only an external facility owns, is refused (except for `SCAN`, which sends to an external bay: `SCAN NC1` names that facility's bay, and a bare own bay is refused); add the facility, which `HSC` and `RACKSORT` always need. Names stay case- and space-insensitive, so `OAK/Ground1` works too. Clicking and dragging in the Strips tab always emits the right facility for you.
 
 Half-strip verbs run in two modes: with no aircraft selected, every line you type goes on the strip; with an aircraft selected, the callsign becomes line 1 and the lookup key automatically. See the [Half-Strips section in COMMANDS.md](COMMANDS.md#half-strips) for the full disambiguation rules.
 

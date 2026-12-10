@@ -64,7 +64,7 @@ public class StripStepRoundTripTests
         Assert.Equivalent(ParseOne(canonical), ParseOne(preset.Command), strict: true);
 
         target.PresetCommands = written;
-        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(target, "OAK");
+        (IReadOnlyList<StripStep> owned, IReadOnlyList<StripStep> external) = StripPresets.Read(target, "OAK", []);
         Assert.Empty(external);
         return Assert.Single(owned);
     }

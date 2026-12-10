@@ -855,7 +855,7 @@ public static class CommandDescriber
             SeparatorCreateCommand cmd => FormatSeparatorCreateCanonical(cmd),
             SeparatorDeleteCommand cmd => FormatTokenizedCanonical("SEPD", cmd.Tokens),
             SeparatorEditCommand cmd => FormatTokenizedCanonical("SEPE", cmd.Tokens),
-            SeparatorMoveCommand cmd => $"SEPM {cmd.StripId} {cmd.DestFacilityId}/{cmd.DestBayName}/{cmd.DestRack + 1}/{cmd.DestIndex + 1}",
+            SeparatorMoveCommand cmd => FormatTokenizedCanonical($"SEPM {cmd.StripId}", cmd.DestTokens),
             RackSortCommand cmd => $"RACKSORT {cmd.FacilityId}/{cmd.BayName}/{cmd.Rack + 1} {(cmd.On ? "ON" : "OFF")}",
             BlankCreateCommand cmd => FormatTokenizedCanonical("BLANK", cmd.Tokens),
             BlankDeleteCommand cmd => FormatTokenizedCanonical("BLANKD", cmd.Tokens),

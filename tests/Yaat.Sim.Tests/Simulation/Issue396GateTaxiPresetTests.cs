@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Strips;
@@ -151,12 +152,19 @@ public class Issue396GateTaxiPresetTests
             engine.ReplayOneSecond();
         }
 
+        // The student's own Local bay: a bare bay in a preset names one of the student facility's bays.
+        string localBayId = engine
+            .Scenario!.ArtccConfig!.GetAllCommandTargetableStripBays(engine.Scenario.StudentPosition!.Callsign)
+            .Single(b => (!b.IsExternal) && (b.Bay.Name == "Local"))
+            .Bay.Id;
+
         foreach (string? callsign in new[] { "AAL436", "ASA811" })
         {
             Assert.Empty(engine.FindAircraft(callsign)!.PendingStripDispatches);
             StripItemRecord? strip = engine.Strips.Items.Values.FirstOrDefault(i => i.AircraftId == callsign);
             Assert.True(strip is not null, $"{callsign}: deferred STRIP Local never reached the strip handler");
-            Assert.False(string.IsNullOrEmpty(strip.BayId), $"{callsign}: deferred STRIP Local never filed the strip into a bay");
+            Assert.Equal(localBayId, strip.BayId);
+            Assert.DoesNotContain(terminal, e => (e.Callsign == callsign) && (e.Kind == "Warning"));
             Assert.DoesNotContain(terminal, e => e.Callsign == callsign && e.Message.Contains("could not apply", StringComparison.OrdinalIgnoreCase));
         }
     }

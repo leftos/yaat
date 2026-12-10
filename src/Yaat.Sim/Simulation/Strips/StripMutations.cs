@@ -924,11 +924,17 @@ public static class StripMutations
     /// <summary>
     /// Resolves a slash-compound vStrips destination spec from a token sequence
     /// against the set of accessible bays. The dest-spec is
-    /// <c>bay[/rack[/index]]</c> on the wire with <b>1-based</b> rack and index;
+    /// <c>[FACILITY/]bay[/rack[/index]]</c> on the wire with <b>1-based</b> rack and index;
     /// this method returns the 0-based internal values. Bay names may contain
     /// spaces — anything before the first <c>/</c> (across all provided tokens,
     /// joined with spaces) is taken as the bay name; whitespace is stripped
     /// before comparing against accessible bay names case-insensitively.
+    ///
+    /// <para>A spec whose first segment names an accessible facility resolves
+    /// against that facility's bays only. Any other spec is a bare bay, as
+    /// vNAS ATCTrainer scenarios write it (<c>STRIP Local</c>): it resolves
+    /// against the position's own bays, never an external facility's, and
+    /// resolves to nothing when it matches a bay in more than one own facility.</para>
     ///
     /// <para><c>TokensConsumed</c> is the number of leading input tokens the
     /// dest-spec ate, so callers that have trailing arguments (SEP label,
@@ -948,23 +954,19 @@ public static class StripMutations
             return null;
         }
 
-        // Peel the required leading FACILITY/ qualifier off token 0. It has to come
+        // Peel the optional leading FACILITY/ qualifier off token 0. It has to come
         // off the raw string rather than the token list because a bay name may
         // contain spaces: "O90/BAY Sutro/1/1" tokenizes as ["O90/BAY", "Sutro/1/1"],
-        // so the qualifier and the first word of the bay share a token.
-        int qualifierSlash = tokens[0].IndexOf('/');
-        if (qualifierSlash <= 0)
+        // so the qualifier and the first word of the bay share a token. A token 0
+        // with no slash, or whose text before the first slash names no accessible
+        // facility ("Local/2"), starts a bare bay spec.
+        if (FacilityQualifier(tokens[0], accessibleBays) is not { } facilityId)
         {
-            return null;
+            return ResolveBareBay(tokens, [.. accessibleBays.Where(b => !b.IsExternal)]);
         }
-        string facilityId = tokens[0][..qualifierSlash];
         var facilityBays = accessibleBays.Where(b => b.Owner.Id.Equals(facilityId, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (facilityBays.Count == 0)
-        {
-            return null;
-        }
 
-        string remainderHead = tokens[0][(qualifierSlash + 1)..];
+        string remainderHead = tokens[0][(facilityId.Length + 1)..];
         bool droppedLeadingToken = remainderHead.Length == 0;
         List<string> inner = droppedLeadingToken ? [.. tokens.Skip(1)] : [remainderHead, .. tokens.Skip(1)];
         (AccessibleBay Bay, int Rack, int? Index, int TokensConsumed)? resolved = ResolveBayWithinFacility(inner, facilityBays);
@@ -975,6 +977,51 @@ public static class StripMutations
 
         int consumed = resolved.Value.TokensConsumed + (droppedLeadingToken ? 1 : 0);
         return (resolved.Value.Bay.Bay, resolved.Value.Bay.Owner.Id, resolved.Value.Rack, resolved.Value.Index, consumed);
+    }
+
+    /// <summary>
+    /// The facility a destination spec's first token names: the text before its
+    /// first <c>/</c> when that names a facility among <paramref name="accessibleBays"/>'
+    /// owners, else <c>null</c> (a bare bay spec).
+    /// </summary>
+    public static string? FacilityQualifier(string firstToken, IReadOnlyList<AccessibleBay> accessibleBays)
+    {
+        int qualifierSlash = firstToken.IndexOf('/');
+        if (qualifierSlash <= 0)
+        {
+            return null;
+        }
+
+        string prefix = firstToken[..qualifierSlash];
+        return accessibleBays.Any(b => b.Owner.Id.Equals(prefix, StringComparison.OrdinalIgnoreCase)) ? prefix : null;
+    }
+
+    /// <summary>
+    /// A bare <c>bay[/rack[/index]]</c> spec against <paramref name="candidateBays"/>, one owning facility at a
+    /// time: <see cref="ResolveStripDest"/> passes the position's own bays, SCAN the external ones. A name that
+    /// resolves in more than one candidate facility is ambiguous and resolves to <c>null</c>.
+    /// </summary>
+    public static (StripBayConfig Bay, string FacilityId, int Rack, int? Index, int TokensConsumed)? ResolveBareBay(
+        IReadOnlyList<string> tokens,
+        IReadOnlyList<AccessibleBay> candidateBays
+    )
+    {
+        List<string> all = [.. tokens];
+        (AccessibleBay Bay, int Rack, int? Index, int TokensConsumed)? found = null;
+        foreach (IGrouping<string, AccessibleBay> facility in candidateBays.GroupBy(b => b.Owner.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            if (ResolveBayWithinFacility(all, [.. facility]) is not { } match)
+            {
+                continue;
+            }
+            if (found is not null)
+            {
+                return null;
+            }
+            found = match;
+        }
+
+        return found is { } m ? (m.Bay.Bay, m.Bay.Owner.Id, m.Rack, m.Index, m.TokensConsumed) : null;
     }
 
     /// <summary>

@@ -1210,10 +1210,12 @@ public record SeparatorCreateCommand(SeparatorStyle Style, IReadOnlyList<string>
 // if no label matches and the token is numeric, fall back to rack/index position.
 public record SeparatorDeleteCommand(IReadOnlyList<string> Tokens) : ParsedCommand;
 
-// SEPM <stripId> <facility>/<bay>/<rack>/<index>: relocate a separator to a new
+// SEPM <stripId> [<facility>/]<bay>/<rack>/<index>: relocate a separator to a new
 // rack slot without changing its label or style. Identifies by stripId
-// so a drag-drop survives concurrent moves on other clients.
-public record SeparatorMoveCommand(string StripId, string DestFacilityId, string DestBayName, int DestRack, int DestIndex) : ParsedCommand;
+// so a drag-drop survives concurrent moves on other clients. DestTokens are
+// the destination spec as typed; the handler resolves them like STRIP's
+// (see StripMutations.ResolveStripDest), so a bare bay names an own bay.
+public record SeparatorMoveCommand(string StripId, IReadOnlyList<string> DestTokens) : ParsedCommand;
 
 // RACKSORT <facility>/<bay>/<rack> ON|OFF: keep one rack sorted by callsign (tails first), or stop sorting it.
 // Rack is 0-based here, 1-based on the wire.

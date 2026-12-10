@@ -866,6 +866,24 @@ public class StripChecksTests
         Assert.Empty(Check(scenario, aircraft, "OAK_GND", "GND"));
     }
 
+    /// <summary>
+    /// The S2-SFO-1 shape: a departure whose only strip preset is <c>WAIT 30 STRIP Local</c>, a bare bay as vNAS scenarios
+    /// write it. The checks read it the way the engine does, so it is checked rather than "Not checked".
+    /// </summary>
+    [Fact]
+    public void ExternalBareBayMove_IsChecked()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        (Scenario scenario, ScenarioAircraft aircraft) = WithSteps(OnGroundAt("SFO"));
+        aircraft.PresetCommands.Add(ExternalPreset("WAIT 30 STRIP Local"));
+
+        Assert.DoesNotContain(Check(scenario, aircraft, "SFO_TWR", "TWR"), i => i.Severity == ScenarioEditIssueSeverity.NotChecked);
+    }
+
     [Fact]
     public void ExternalTimeCertainMove_ThenAnOwnedAnnotate_HasNoError()
     {

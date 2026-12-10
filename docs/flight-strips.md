@@ -446,14 +446,28 @@ Defined in `src/Yaat.Sim/Commands/`:
 | `BlankCreate` | `BLANK` | — | `BlankCreateCommand(BayName, Rack, Index)` |
 | `BlankDelete` | `BLANKD` | — | `BlankDeleteCommand(BayName)` |
 
-Every bay reference on the wire is facility-qualified —
-`facility/bay[/rack[/index]]`, e.g. `STRIP OAK/Ground 1/2/1`. The facility
-segment is required (see [`COMMANDS.md`](../COMMANDS.md) §Half-Strips for
-the user-facing rules); `StripMutations.ResolveStripDest` peels it off the
+A bay reference on the wire is facility-qualified —
+`facility/bay[/rack[/index]]`, e.g. `STRIP OAK/Ground 1/2/1` — or bare, as
+vNAS/ATCTrainer scenarios write it (`STRIP Local`). The facility segment is
+optional (see [`COMMANDS.md`](../COMMANDS.md) §Half-Strips for the
+user-facing rules); `StripMutations.ResolveStripDest` peels it off the
 first token before the greedy multi-word bay match, which is why the peel
 works on the raw string rather than the token list — `O90/BAY Sutro/1/1`
 tokenizes as `["O90/BAY", "Sutro/1/1"]`, so the qualifier and the first
-word of the bay share a token.
+word of the bay share a token. `StripMutations.FacilityQualifier` says
+whether token 0 starts with the name of an accessible facility; when it does
+not (no slash, or `Local/2`), the spec is a bare bay and resolves against the
+position's own (non-external) bays, one owning facility at a time. A name two
+own facilities both resolve is ambiguous and resolves to nothing ("Unknown strip bay or invalid rack/index"),
+as does a bare name only an external facility owns, on every verb but SCAN.
+STRIP, BLANK, BLANKD, HSM (destination and source scope), SEP, SEPM (`SEPM <id> [facility/]bay/rack/index`; a short spec answers "SEPM destination requires bay/rack/index (rack and index 1-based)")
+and SEPE use this resolver, so they accept the bare form as an own bay.
+SCAN's target is an external bay, so its bare form is the reverse: `SCAN NC1` names
+the external facility's bay (`NCT/NC1`), a name two external facilities both own is refused,
+and a bare own bay (`SCAN Local`) answers "Unknown strip bay or invalid rack/index: Local".
+HSC and RACKSORT still require the facility. Scenario presets (`WAIT 30 STRIP Local`,
+`STRIP Local/2`) are checked by the Scenario Editor against the student's own bay
+(the Move check and the step list read the bare form like the engine), no longer "Not checked".
 
 Recordings made before the qualifier was required are migrated in place by
 `RecordingSchemaUpgrader` via `StripBayCanonicalQualifier`, which resolves
@@ -794,8 +808,10 @@ Create and delete blank strips:
 - `BLANKD bay[/rack]` deletes one blank from the specified bay/rack
   (blanks are fungible). Without a rack it searches every rack of the bay;
   either way it takes the lowest rack, then the lowest index, so a replay
-  deletes the same blank. The facility qualifier's `/` does not count as a
-  rack: a rack was given only when the reference carries a second `/`.
+  deletes the same blank. A facility qualifier's `/` does not count as a
+  rack: a rack was given only when the reference carries more `/` than the
+  qualifier (`StripMutations.FacilityQualifier`), so a bare `Local/2` is a
+  rack and a bare `Local` is not.
 - `BLANKD BLANK_<id>` deletes a blank by id, whether it is a typed `BLANK_<n>` or a deferred `BLANK_{callsign}_{second}_{seq}`. An older recording that deferred a blank and later deleted it by its counter id replays with that blank left in place.
 
 ## Strip editor model
