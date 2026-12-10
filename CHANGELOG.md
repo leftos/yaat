@@ -20,9 +20,7 @@
 
 ### Fixed
 
-- A scenario route of FRDs off a VOR, such as `SFO145002`, loads as filed instead of being replaced by the SID named after the VOR.
 - On a computer set to a language that writes decimals with a comma, pilot readbacks and command responses use a decimal point.
-- Scenario presets and typed strip commands accept a bay without its facility, such as `STRIP Local`, filing the strip into the student's own bay.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.
@@ -36,6 +34,13 @@
 - The ERAM clear-weather mark in Scope entries and popups draws as a circle, not a lowercase o; mono text now uses its intended JetBrains Mono.
 - A live-traffic surface target that ASDE-X labels with another flight's callsign takes the radar's callsign when the two positions agree, instead of becoming a phantom.
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
+
+## v0.21.3-beta [2026/12/10]
+
+### Fixed
+
+- A scenario route of FRDs off a VOR, such as `SFO145002`, loads as filed instead of being replaced by the SID named after the VOR.
+- Scenario presets and typed strip commands accept a bay without its facility, such as `STRIP Local`, filing the strip into the student's own bay.
 
 ## v0.21.2-beta [2026/12/07]
 
