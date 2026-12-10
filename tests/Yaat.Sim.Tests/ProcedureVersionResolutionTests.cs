@@ -29,6 +29,16 @@ public class ProcedureVersionResolutionTests
     public void StripTrailingDigits_ReturnsExpected(string input, string expected) =>
         Assert.Equal(expected, NavigationDatabase.StripTrailingDigits(input));
 
+    [Theory]
+    [InlineData("BDEGA4", true)]
+    [InlineData("BDEGA", false)]
+    [InlineData("SFO145002", false)]
+    [InlineData("SFO145", false)]
+    [InlineData("STAR12", false)]
+    [InlineData("A12", true)] // 2-char minimum preserved: base "A1", one version digit
+    public void HasSingleVersionDigit_ReturnsExpected(string input, bool expected) =>
+        Assert.Equal(expected, NavigationDatabase.HasSingleVersionDigit(input));
+
     // ── ResolveStarId ──
 
     [Fact]
@@ -91,6 +101,26 @@ public class ProcedureVersionResolutionTests
         );
 
         Assert.Equal("CNDEL6", navDb.ResolveSidId("CNDEL6"));
+    }
+
+    [Fact]
+    public void ResolveSidId_FrdToken_ReturnsNull()
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        Assert.Equal("SFO5", navDb.ResolveSidId("SFO5"));
+
+        // A version is a single trailing digit; an FRD or fix-radial off the SFO VOR is not the SFO5 SID.
+        Assert.Null(navDb.ResolveSidId("SFO145002"));
+        Assert.Null(navDb.ResolveSidId("SFO145"));
+    }
+
+    [Fact]
+    public void ResolveStarId_FrdToken_ReturnsNull()
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        Assert.Equal("SFO5", navDb.ResolveSidId("SFO5"));
+
+        Assert.Null(navDb.ResolveStarId("SFO145002"));
     }
 
     // ── GetStar CIFP version-agnostic fallback ──
@@ -273,6 +303,50 @@ public class ProcedureVersionResolutionTests
 
         // Should have generated a warning about the version change
         Assert.Contains(result.Warnings, w => w.Contains("BDEGA3") && w.Contains("BDEGA4"));
+    }
+
+    [Fact]
+    public void ScenarioLoader_FrdRouteNamedLikeASid_NoWarningAndRouteKept()
+    {
+        Assert.Equal("SFO5", NavigationDatabase.Instance.ResolveSidId("SFO5"));
+
+        // A VFR route of FRDs off the SFO VOR must not be read as an outdated SFO SID.
+        string scenarioJson = """
+            {
+                "id": "test",
+                "name": "Test Scenario",
+                "aircraft": [{
+                    "aircraftId": "N786RH",
+                    "aircraftType": "C172",
+                    "startingConditions": {
+                        "type": "Coordinates",
+                        "coordinates": { "lat": 37.60, "lon": -122.35 },
+                        "altitude": 1500,
+                        "speed": 100,
+                        "heading": 150,
+                        "navigationPath": "SFO145002 SFO250002"
+                    },
+                    "flightplan": {
+                        "rules": "VFR",
+                        "departure": "KSFO",
+                        "destination": "KSFO",
+                        "route": "SFO145002 SFO250002",
+                        "cruiseAltitude": 1500,
+                        "cruiseSpeed": 100
+                    },
+                    "presetCommands": []
+                }]
+            }
+            """;
+
+        ScenarioLoadResult result = ScenarioLoader.Load(scenarioJson, null, new SerializableRandom(42), MagneticDeclination.EvaluationDateUtc);
+
+        Assert.Single(result.ImmediateAircraft);
+        LoadedAircraft aircraft = result.ImmediateAircraft[0];
+
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("SFO5", StringComparison.Ordinal));
+        Assert.Equal("SFO145002 SFO250002", aircraft.State.FlightPlan.Route);
+        Assert.Null(aircraft.State.Procedure.ActiveSidId);
     }
 
     // ── ScenarioValidator procedure issues ──

@@ -2542,7 +2542,7 @@ internal static class NavigationCommandHandler
 
     /// <summary>
     /// The active SID's filed enroute transition: the filed route's token after the SID's; null when there is none. The SID
-    /// token is the active id itself, else the first token that ends in a digit and shares the id's base name without its
+    /// token is the active id itself, else the first token that ends in a single version digit and shares the id's base name without its
     /// trailing version digits (a SID renumbered by a navdata cycle and still filed under the old version); a bare fix or
     /// navaid such as OAK never matches the SID OAK7.
     /// </summary>
@@ -2556,7 +2556,9 @@ internal static class NavigationCommandHandler
             string baseName = NavigationDatabase.StripTrailingDigits(activeSidId);
             sid = Array.FindIndex(
                 tokens,
-                t => char.IsDigit(t[^1]) && NavigationDatabase.StripTrailingDigits(t).Equals(baseName, StringComparison.OrdinalIgnoreCase)
+                t =>
+                    NavigationDatabase.HasSingleVersionDigit(t)
+                    && NavigationDatabase.StripTrailingDigits(t).Equals(baseName, StringComparison.OrdinalIgnoreCase)
             );
         }
 

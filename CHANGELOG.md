@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- A scenario route of FRDs off a VOR, such as `SFO145002`, loads as filed instead of being replaced by the SID named after the VOR.
 - On a computer set to a language that writes decimals with a comma, pilot readbacks and command responses use a decimal point.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.

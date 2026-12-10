@@ -224,13 +224,14 @@ older cycle must still resolve. `StripTrailingDigits(s)` trims trailing digits d
 name **but preserves at least 2 characters** (`end > 2` guard); it returns the input unchanged if there are no trailing digits.
 
 - `ResolveSidId(rawId)` / `ResolveStarId(rawId)` (`:729` / `:773`) — return the input if it's an exact key in the SID/STAR-body
-  index; else strip the version digit and scan for a key whose base name matches (`CNDEL5` → `CNDEL6`); else `null`. **If the raw
-  id has no trailing digits and isn't an exact key, they return `null` immediately** (the `baseName == rawId` early-out) — they do
-  not fuzzy-match digit-less identifiers.
+  index; else strip the version digit and scan for a key whose base name matches (`CNDEL5` → `CNDEL6`); else `null`. **A raw id
+  that is not an exact key resolves only when it ends in exactly one version digit** (`HasSingleVersionDigit`): a digit-less
+  identifier, or one with a longer digit run such as the FRD `SFO145002` or the fix-radial `SFO145`, returns `null`, so an FRD
+  off a VOR is never read as a version of the SID named after it (`SFO5`). `ScenarioValidator` skips tokens by the same helper.
 - `FindSidInList` (`:942`) / the inline STAR equivalent in `GetStar` (`:965`) apply the same exact-then-base-name fallback against
   the parsed **CIFP** procedure list.
 
-The climb-via top altitude follows the same rule: `ArtccConfigResolver.GetSidTdlsTopAltitude` tries the exact SID name in the TDLS SID lists first and only when no entry of that name yields a value tries another version of the same SID (the name without its trailing version digits), and `NavigationCommandHandler.FiledSidTransition` finds the filed SID token by exact match first, else by the first token that ends in a digit and shares the base name (a bare fix or navaid such as `OAK` never matches `OAK7`).
+The climb-via top altitude follows the same rule: `ArtccConfigResolver.GetSidTdlsTopAltitude` tries the exact SID name in the TDLS SID lists first and only when no entry of that name yields a value tries another version of the same SID (the name without its trailing version digits), and `NavigationCommandHandler.FiledSidTransition` finds the filed SID token by exact match first, else by the first token that ends in a single version digit and shares the base name (a bare fix or navaid such as `OAK`, or an FRD such as `OAK090010`, never matches `OAK7`).
 
 An exact-ID lookup that bypasses these resolvers will silently miss the current cycle's procedure whenever the scenario filed an
 older version.
@@ -635,7 +636,7 @@ Both expand the bucket radius to cover the range cap (`ceil(maxRangeNm / 60)`).
 - **Procedure-version drift.** A scenario filed `CNDEL5` resolves to `CNDEL6` only via the `StripTrailingDigits` base-name
   fallback. An exact-id lookup that bypasses `ResolveSidId`/`FindSidInList` silently misses the current cycle's procedure. Note
   `StripTrailingDigits` preserves ≥ 2 chars and returns the input unchanged when there are no trailing digits — and
-  `ResolveSidId`/`ResolveStarId` return `null` (not the input) for a digit-less id that isn't an exact key.
+  `ResolveSidId`/`ResolveStarId` return `null` (not the input) for an id that isn't an exact key and does not end in exactly one digit.
 - **Retired procedures need the supplementary CIFP or an ARTCC fragment.** A SID dropped from the current FAA cycle resolves only
   via the fragment tier or `GetSid → GetSupplementarySids`. Without `supplementaryCifpFilePath` wired (production passes it; a bare
   `ForTesting`/`new` with no supplementary path does not) *and* without a committed fragment, the SID returns `null`.

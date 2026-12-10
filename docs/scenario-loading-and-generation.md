@@ -300,7 +300,7 @@ to true via `MagneticDeclination.MagneticToTrue`; else the heading points at the
 
 Before route population, `ResolveVersionChanges(navigationPath, state, warnings)` (`ScenarioLoader.cs:607`) walks the nav-path
 tokens and upgrades stale procedure versions in place. For each non-numeric token it calls `navDb.ResolveSidId` / `ResolveStarId`
-(which strip the version digit and match the current cycle — see [navigation-database.md](navigation-database.md)); when the
+(which strip a single version digit and match the current cycle, and never resolve an FRD such as `SFO145002` — see [navigation-database.md](navigation-database.md)); when the
 resolved id differs from the raw one, it:
 
 1. Replaces the procedure token in both the nav path and `FlightPlan.Route`.
