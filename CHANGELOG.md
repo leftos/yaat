@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.21.3-beta [2026/12/10]
+
+### Fixed
+
+- A scenario route of FRDs off a VOR, such as `SFO145002`, loads as filed instead of being replaced by the SID named after the VOR.
+- Scenario presets and typed strip commands accept a bay without its facility, such as `STRIP Local`, filing the strip into the student's own bay.
+
 ## v0.21.2-beta [2026/12/07]
 
 ### Highlights
