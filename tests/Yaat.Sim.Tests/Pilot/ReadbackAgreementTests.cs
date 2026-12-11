@@ -65,6 +65,15 @@ public partial class ReadbackAgreementTests
 
     private static AgreementFixture AirborneFiled(string route) => Fixture(NewAircraft(5000, "IFR", route));
 
+    /// <summary>An IFR B738 at 5000 whose route holds SUNOL.</summary>
+    private static AgreementFixture OnRouteToSunol()
+    {
+        AircraftState aircraft = NewAircraft(5000, "IFR", "");
+        ResolvedFix sunol = RealFix("SUNOL");
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "SUNOL", Position = new LatLon(sunol.Lat, sunol.Lon) });
+        return Fixture(aircraft);
+    }
+
     private static AgreementFixture WithPriorHeading()
     {
         AircraftState aircraft = NewAircraft(5000, "IFR", "");
@@ -277,9 +286,18 @@ public partial class ReadbackAgreementTests
     }
 
     /// <summary>An F16 at 8000 short of the IR149 entry point, pointed along the route's first leg.</summary>
-    private static AgreementFixture ShortOfIr149()
+    private static AgreementFixture ShortOfIr149() => ShortOfRoute("IR149");
+
+    /// <summary>An F16 at 8000 short of the SR900 entry point, pointed along the route's first leg.</summary>
+    private static AgreementFixture ShortOfSr900() => ShortOfRoute("SR900");
+
+    /// <summary>An F16 at 8000 short of the VR1257 entry point, pointed along the route's first leg.</summary>
+    private static AgreementFixture ShortOfVr1257() => ShortOfRoute("VR1257");
+
+    /// <summary>An F16 at 8000 short of the training route's entry point, pointed along its first leg.</summary>
+    private static AgreementFixture ShortOfRoute(string designator)
     {
-        MilitaryRoute? route = NavigationDatabase.Instance.GetMilitaryRoute("IR149");
+        MilitaryRoute? route = NavigationDatabase.Instance.GetMilitaryRoute(designator);
         Assert.NotNull(route);
         LatLon entry = route.Points[0].Position;
         AircraftState aircraft = NewAircraft(8000, "IFR", "");
@@ -311,6 +329,20 @@ public partial class ReadbackAgreementTests
         aircraft.AircraftType = "K35R";
         aircraft.Position = GeoMath.ProjectPoint(entry, new TrueHeading((bearing + 180) % 360), 10);
         aircraft.TrueHeading = new TrueHeading(bearing);
+        aircraft.TrueTrack = aircraft.TrueHeading;
+        return Fixture(aircraft);
+    }
+
+    /// <summary>A K35R at 20000 fifteen miles north of the AR601 anchor's entry point, heading south.</summary>
+    private static AgreementFixture ShortOfAr601()
+    {
+        MilitaryRoute? route = NavigationDatabase.Instance.GetMilitaryRoute("AR601");
+        Assert.NotNull(route);
+        LatLon entry = route.Variants[0].Points[0].Position;
+        AircraftState aircraft = NewAircraft(20000, "IFR", "");
+        aircraft.AircraftType = "K35R";
+        aircraft.Position = GeoMath.ProjectPoint(entry, new TrueHeading(0), 15);
+        aircraft.TrueHeading = new TrueHeading(180);
         aircraft.TrueTrack = aircraft.TrueHeading;
         return Fixture(aircraft);
     }
@@ -518,6 +550,8 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("RWY 28R ground", OnGroundAtKoak28R, () => One(new AssignRunwayCommand("28R"))),
         AgreementRow.Compared("RWY 28R airborne", OnKoakFinal, () => One(new AssignRunwayCommand("28R"))),
         AgreementRow.Compared("HOLDP SUNOL 270 L", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 L")),
+        AgreementRow.Compared("DEPART SUNOL 270", () => Airborne(5000), () => Parsed("DEPART SUNOL 270")),
+        AgreementRow.Compared("DEPART SUNOL 270 on route", OnRouteToSunol, () => Parsed("DEPART SUNOL 270")),
         AgreementRow.Compared("HOLDP SUNOL 270 R", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 R")),
         AgreementRow.Compared("HOLDP SUNOL 270 10", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 10")),
         AgreementRow.Compared("HOLDP SUNOL 270 1M R", () => Airborne(5000), () => Parsed("HOLDP SUNOL 270 1M R")),
@@ -544,13 +578,15 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared("XMTR KOAK", ClearedIntoIr149, () => Parsed("XMTR KOAK")),
         AgreementRow.Compared("XMTR KOAK 90", ClearedIntoIr149, () => Parsed("XMTR KOAK 90")),
         AgreementRow.Compared("CAR AR1", ShortOfAr1, () => Parsed("CAR AR1")),
+        AgreementRow.Compared("CAR AR601", ShortOfAr601, () => Parsed("CAR AR601")),
+        AgreementRow.Compared("CMTR VR1257", ShortOfVr1257, () => Parsed("CMTR VR1257")),
+        AgreementRow.Compared("CMTR SR900", ShortOfSr900, () => Parsed("CMTR SR900")),
         // Compared because "traffic in sight" is contained in the controller's echo; the "Looking for traffic" outcome is not compared.
         AgreementRow.Compared("RTIS N123", TrafficAhead, () => Parsed("RTIS N123")),
         // Exemptions
         AgreementRow.Exempt("TAXI", "two independent outputs (owner ruling, docs/pilot-phraseology.md TAXI bullet)"),
         AgreementRow.Exempt("solo traffic callsign", "the solo RSP names the traffic by callsign where the readback says 'the traffic'"),
         AgreementRow.Exempt("ADCT", "ADCT readback wording under review (booked)"),
-        AgreementRow.Exempt("DEPART SUNOL 270", "no instruction readback: the readback builder returns no Terminal for DEPART"),
         AgreementRow.Exempt("RFIS", "no instruction readback: the pilot reports 'field in sight' or 'negative contact, looking'"),
         AgreementRow.Exempt("RFIS 12 5", "no instruction readback: the pilot reports 'field in sight' or 'negative contact, looking'"),
         AgreementRow.Exempt("RFISF", "no instruction readback: the pilot reports 'field in sight'"),
@@ -560,9 +596,7 @@ public partial class ReadbackAgreementTests
         AgreementRow.Exempt("RTIS BASE R 2 28R C172", "no instruction readback: the pilot reports 'traffic in sight' or 'negative contact, looking'"),
         AgreementRow.Exempt("RTISF N123", "no instruction readback: the pilot reports 'traffic in sight'"),
         AgreementRow.Exempt("SAFAL 12 2", "no instruction readback: the readback builder returns no Terminal for a safety alert"),
-        AgreementRow.Exempt("CWT", "pilots do not read back the wake turbulence caution (docs/pilot-phraseology.md)"),
-        AgreementRow.Exempt("CAR anchor", "readback says 'along {X} track' for an anchor (booked)"),
-        AgreementRow.Exempt("CMTR VR route", "the readback says 'cleared into' where the RSP rightly says 'Proceeding on' (booked)"),
+        AgreementRow.Exempt("CWT", "pilots acknowledge a wake advisory with roger and callsign (AIM 4-4-1), not an echo"),
         AgreementRow.Exempt(
             "FOLLOW (airborne)",
             "the solo RSP names the traffic by callsign where the readback says 'the traffic' (orchestrator decision, YAAT-192)"
@@ -607,6 +641,11 @@ public partial class ReadbackAgreementTests
         ["MTRA"] = "the readback names the military route the aircraft is on, which the describer lacks",
         ["XMTR KOAK"] = "the readback names the military route the aircraft is leaving, which the describer lacks",
         ["XMTR KOAK 90"] = "the readback names the military route the aircraft is leaving, which the describer lacks",
+        ["DEPART SUNOL 270"] = "the describer says 'fly heading' where the readback says 'heading'",
+        ["DEPART SUNOL 270 on route"] = "the describer says 'fly heading' where the readback says 'heading'",
+        ["CAR AR601"] = "the readback names a track or an anchor by the route's kind, which the describer lacks",
+        ["CMTR VR1257"] = "the readback says 'proceeding on' for a VR or SR route by the route's type, which the describer lacks",
+        ["CMTR SR900"] = "the readback says 'proceeding on' for a VR or SR route by the route's type, which the describer lacks",
     };
 
     /// <summary>The compared rows whose compound holds exactly one command, less the describer exemptions.</summary>
@@ -765,6 +804,53 @@ public partial class ReadbackAgreementTests
         Assert.True(result.Success, result.Message);
         Assert.Equal(rsp, result.Message);
         Assert.Equal(terminal, PilotResponder.BuildReadback(compound, fixture.Aircraft, fixture.ActiveRunways)?.Terminal);
+    }
+
+    /// <summary>
+    /// A handler-built readback reads digits and idents on the Terminal and words when spoken: a DEPART names the fix twice
+    /// when it goes direct (7110.65 5-6-2.a.1 "DEPART (fix) HEADING (degrees)"), an anchor reads "in the ... anchor" and a VR
+    /// route "proceeding on".
+    /// </summary>
+    [Theory]
+    [InlineData("DEPART SUNOL 270", "proceed direct SUNOL, depart SUNOL heading 270", "proceed direct sunol, depart sunol heading two seven zero")]
+    [InlineData("DEPART SUNOL 270 on route", "depart SUNOL heading 270", "depart sunol heading two seven zero")]
+    [InlineData("CAR AR601", "cleared to conduct refueling in the AR601 anchor", "cleared to conduct refueling in the six zero one anchor")]
+    [InlineData("CMTR VR1257", "proceeding on VR-1257", "proceeding on v r twelve fifty seven")]
+    public void HandlerReadback_ReadsDigitsOnTerminalAndWordsWhenSpoken(string name, string terminal, string tts)
+    {
+        AgreementRow row = Rows.Single(r => r.Name == name);
+        AgreementFixture fixture = row.Setup!();
+        CompoundCommand compound = row.Command!();
+        CommandResult result = CommandDispatcher.DispatchCompound(compound, fixture.Aircraft, fixture.Context);
+        Assert.True(result.Success, result.Message);
+
+        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(
+            compound,
+            result,
+            fixture.Aircraft,
+            PilotSpeechContext.Canonical,
+            fixture.ActiveRunways
+        );
+
+        Assert.NotNull(readback);
+        Assert.Equal(terminal, readback.Terminal);
+        Assert.StartsWith(tts, readback.Tts, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Two handler-built readbacks in one block both read back: a DEPART or a HOLDP beside a PA keeps its own clause and PA's
+    /// altitude, which only PA's handler readback states.
+    /// </summary>
+    [Theory]
+    [InlineData("DEPART SUNOL 270, PA", "proceed direct SUNOL, depart SUNOL heading 270, maintain 5000")]
+    [InlineData("HOLDP SUNOL 270 L, PA", "hold east of SUNOL on the 270 inbound course, left turns, maintain 5000")]
+    public void TwoHandlerReadbacksInOneBlock_BothReadBack(string command, string terminal)
+    {
+        AgreementFixture fixture = Airborne(5000);
+
+        (_, string readback) = DispatchAndReadBack(fixture, Parsed(command));
+
+        Assert.Equal(terminal, readback);
     }
 
     /// <summary>

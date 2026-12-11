@@ -291,10 +291,10 @@ public class PresentAltitudeCommandTests : IDisposable
         Assert.Equal(CommandAcceptance.Allowed, phase.CanAcceptCommand(CanonicalCommandType.ClimbMaintain));
     }
 
-    // --- Readback when the handler's readback is not the one read ---
+    // --- Readback beside another handler-built readback in the same block ---
 
     [Fact]
-    public void BesideAnotherHandlerReadback_ReadsBackMaintainPresentAltitude()
+    public void BesideAnotherHandlerReadback_ReadsBackTheAltitude()
     {
         AircraftState ac = MakeIfrJet(altitudeFt: 7230);
         ac.Targets.AssignedAltitude = 5000;
@@ -307,8 +307,8 @@ public class PresentAltitudeCommandTests : IDisposable
 
         Assert.NotNull(readback);
         _output.WriteLine(readback.Terminal);
-        Assert.Contains("maintain present altitude", readback.Terminal, StringComparison.Ordinal);
-        Assert.Contains("maintain present altitude", readback.Tts, StringComparison.Ordinal);
+        Assert.Contains("maintain 7200", readback.Terminal, StringComparison.Ordinal);
+        Assert.Contains("maintain seven thousand two hundred", readback.Tts, StringComparison.Ordinal);
         Assert.Equal(7200, ac.Targets.AssignedAltitude);
     }
 

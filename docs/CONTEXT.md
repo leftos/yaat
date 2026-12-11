@@ -756,6 +756,9 @@ The share of the last 60 s in which nobody was transmitting on the solo frequenc
 **Effective band**:
 The load band a pilot speaks at: the frequency's load band shifted by the pilot's trait, terse one step busier and chatty one quieter, clamped to quiet..busy (`PilotTraits.EffectiveBand`); the speech-rate nudge still uses the raw band (docs/solo-training-pilot-speech.md).
 
+**Compared row**:
+A row of `ReadbackAgreementTests` that dispatches one transmission and requires the RSP (parentheticals stripped) to appear in the pilot's Terminal readback; a row can instead be an **exempt row**, named with its reason (TAXI, solo traffic callsigns, ADCT), and the command describer is held to the same rows (`DescriberExemptions`, docs/pilot-phraseology.md).
+
 **Group form**:
 A number said as grouped words ("eleven thousand", "two fifty") rather than as separate digits ("one one thousand", "two five zero"); a pilot readback speaks it only on a busy frequency, through a variant row's `{alt:group}` / `{spd:group}` capture, and never for a flight level (`PhraseologyVerbalizer.AltitudeGroupWords`, `SpeedGroupWords`, docs/solo-training-pilot-speech.md).
 

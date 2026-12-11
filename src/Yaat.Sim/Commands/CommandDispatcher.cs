@@ -49,6 +49,24 @@ public record CommandResult(
     public HandlerReadback? PilotReadback { get; init; }
 
     /// <summary>
+    /// The readbacks the handlers of a block's later commands built, after <see cref="PilotReadback"/> (the first one), so two
+    /// handler-built readbacks in one block ("DEPART SUNOL 270, PA") each replace their own command's clause. Empty when the
+    /// result carries one readback or none.
+    /// </summary>
+    public IReadOnlyList<HandlerReadback> MorePilotReadbacks { get; init; } = [];
+
+    /// <summary>Every handler-built readback of the result, <see cref="PilotReadback"/> first.</summary>
+    public IReadOnlyList<HandlerReadback> PilotReadbacks => PilotReadback is { } first ? [first, .. MorePilotReadbacks] : MorePilotReadbacks;
+
+    /// <summary>This result carrying <paramref name="readbacks"/>: the first as <see cref="PilotReadback"/>, the rest after it.</summary>
+    public CommandResult WithPilotReadbacks(IReadOnlyList<HandlerReadback> readbacks) =>
+        this with
+        {
+            PilotReadback = readbacks.Count > 0 ? readbacks[0] : null,
+            MorePilotReadbacks = [.. readbacks.Skip(1)],
+        };
+
+    /// <summary>
     /// The TAXI an <c>RTAXI</c> ran (<see cref="GroundCommandHandler.TryReRouteTaxi"/>): its path with the kept destination. The
     /// readback reads it in place of the issued <see cref="ReRouteTaxiCommand"/>, so an RTAXI reads back exactly as that TAXI does
     /// (<see cref="Pilot.PilotResponder.BuildReadbackAsApplied"/>). Null for any other result.
@@ -163,24 +181,57 @@ internal sealed class BlockTaxiReadback
     }
 
     /// <summary>
-    /// The block's readback: <paramref name="readback"/>, or, when commands of <paramref name="block"/> are covered on the route
-    /// the aircraft still has and <paramref name="readback"/> is null, the TAXI's own, or of a covered command's type, the
-    /// TAXI's readback read again from that route, covering those commands: the covered commands' runways read as named, an
-    /// expedited <c>CROSS</c>'s "without delay", and each bar only an uncovered command cleared read as uncleared.
+    /// The block's handler readbacks, settled: when commands of <paramref name="block"/> are covered on the route the aircraft
+    /// still has, the TAXI's readback read again from that route, covering those commands (the covered commands' runways read as
+    /// named, an expedited <c>CROSS</c>'s "without delay", and each bar only an uncovered command cleared read as uncleared),
+    /// takes the place of the TAXI's own readback wherever it sits, else of the first readback of a covered command's type, else
+    /// of none when there are no readbacks; the TAXI's original and every readback of a covered command's type leave the list, so
+    /// no later command of that type can take one. Otherwise <paramref name="readbacks"/> as they are.
     /// </summary>
-    public HandlerReadback? Readback(HandlerReadback? readback, IReadOnlyList<ParsedCommand> block, AircraftState aircraft)
+    public List<HandlerReadback> Settle(IReadOnlyList<HandlerReadback> readbacks, IReadOnlyList<ParsedCommand> block, AircraftState aircraft)
     {
         if ((_source is not { } source) || !ReferenceEquals(aircraft.Ground.AssignedTaxiRoute, source.Route))
         {
-            return readback;
+            return [.. readbacks];
         }
 
         (List<ParsedCommand> covered, List<HoldShortPoint> uncleared) = Cover(block, source.Route);
-        if ((covered.Count == 0) || !IsReplaceable(readback, covered))
+        List<CanonicalCommandType> coveredTypes = [.. covered.Select(CommandDescriber.ToCanonicalType)];
+        int slot = SlotOfRebuild(readbacks, coveredTypes);
+        if ((covered.Count == 0) || (slot < 0) || (Rebuild(source, covered, uncleared) is not { } rebuilt))
         {
-            return readback;
+            return [.. readbacks];
         }
 
+        bool Stays(HandlerReadback readback) => !ReferenceEquals(readback, _taxiReadback) && !coveredTypes.Contains(readback.Command);
+        List<HandlerReadback> settled = [.. readbacks.Where(Stays)];
+        settled.Insert(readbacks.Take(slot).Count(Stays), rebuilt);
+        return settled;
+    }
+
+    /// <summary>
+    /// Where the rebuilt readback goes in <paramref name="readbacks"/>: at the TAXI's own readback, else at the first readback of a
+    /// covered command's type, else first when there are none; -1 when the readbacks are all of other commands.
+    /// </summary>
+    private int SlotOfRebuild(IReadOnlyList<HandlerReadback> readbacks, List<CanonicalCommandType> coveredTypes)
+    {
+        List<HandlerReadback> list = [.. readbacks];
+        int taxi = list.FindIndex(readback => ReferenceEquals(readback, _taxiReadback));
+        if ((taxi >= 0) || (list.Count == 0))
+        {
+            return Math.Max(taxi, 0);
+        }
+
+        return list.FindIndex(readback => coveredTypes.Contains(readback.Command));
+    }
+
+    /// <summary>The TAXI's route readback read again from <paramref name="source"/>, covering <paramref name="covered"/>; null when it cannot be.</summary>
+    private static HandlerReadback? Rebuild(
+        GroundCommandHandler.TaxiRouteReadbackSource source,
+        List<ParsedCommand> covered,
+        List<HoldShortPoint> uncleared
+    )
+    {
         List<string> runways = [.. covered.SelectMany(command => GroundCommandHandler.CoverableRunways(command) ?? [])];
         List<string> expedited = [.. covered.SelectMany(GroundCommandHandler.ExpeditedRunways)];
         return GroundCommandHandler.RebuildRouteReadback(source, runways, expedited, uncleared) is { } rebuilt
@@ -188,7 +239,7 @@ internal sealed class BlockTaxiReadback
             {
                 Covers = covered,
             }
-            : readback;
+            : null;
     }
 
     /// <summary>
@@ -236,12 +287,6 @@ internal sealed class BlockTaxiReadback
     /// </summary>
     private static IEnumerable<HoldShortPoint> BarsNamedBy(ParsedCommand command, TaxiRoute route) =>
         (GroundCommandHandler.RunwaysNamedBy(command) ?? []).SelectMany(runway => GroundCommandHandler.BarsOf(route, runway));
-
-    /// <summary>Whether the block's <paramref name="readback"/> may give way to the rebuilt TAXI readback.</summary>
-    private bool IsReplaceable(HandlerReadback? readback, List<ParsedCommand> covered) =>
-        (readback is null)
-        || ReferenceEquals(readback, _taxiReadback)
-        || covered.Any(command => CommandDescriber.ToCanonicalType(command) == readback.Command);
 }
 
 public static class CommandDispatcher
@@ -961,9 +1006,7 @@ public static class CommandDispatcher
 
         // Apply the first NEW block immediately (if no trigger). Other transmissions' blocks may sit
         // ahead of it (applied frontiers, preserved blocks), so it is targeted by index.
-        HandlerReadback? firstBlockReadback = null;
-        TaxiCommand? firstBlockReRouteAs = null;
-        IReadOnlyList<CrossingUnable>? firstBlockCrossingUnables = null;
+        CommandResult firstBlockResult = new(true);
         if (firstNewBlockIdx < aircraft.Queue.Blocks.Count)
         {
             CommandBlock firstNewBlock = aircraft.Queue.Blocks[firstNewBlockIdx];
@@ -981,9 +1024,7 @@ public static class CommandDispatcher
                 InstallMissedHold(aircraft, missedHold);
 
                 // A handler-built readback (the pilot's runway for an airport-level CVA) rides out with the transmission's result.
-                firstBlockReadback = applyResult.PilotReadback;
-                firstBlockReRouteAs = applyResult.ReRouteAppliedAs;
-                firstBlockCrossingUnables = applyResult.CrossingUnables;
+                firstBlockResult = applyResult;
 
                 // ApplyBlock may update NaturalDescription (e.g. implied CAPP resolving approach ID). EnqueueBlocks queued one block per
                 // message, so the blocks beyond those are the follow-ons (JRADO, JRADI, JAWY, DEPART) this apply inserted behind it.
@@ -1062,9 +1103,10 @@ public static class CommandDispatcher
         string fullMessage = string.Join(" ; then ", messages);
         return new CommandResult(true, fullMessage)
         {
-            PilotReadback = firstBlockReadback,
-            ReRouteAppliedAs = firstBlockReRouteAs,
-            CrossingUnables = firstBlockCrossingUnables,
+            PilotReadback = firstBlockResult.PilotReadback,
+            MorePilotReadbacks = firstBlockResult.MorePilotReadbacks,
+            ReRouteAppliedAs = firstBlockResult.ReRouteAppliedAs,
+            CrossingUnables = firstBlockResult.CrossingUnables,
         };
     }
 
@@ -4122,9 +4164,10 @@ public static class CommandDispatcher
     {
         private readonly List<string> _messages = [];
         private readonly BlockTaxiReadback _taxiReadback = new();
+        private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _siblingReRouteAs;
 
-        /// <summary>Starts the collection with the driver's result: its message, when it has one, and its taxi readback.</summary>
+        /// <summary>Starts the collection with the driver's result: its message, when it has one, its handler readbacks and its taxi readback.</summary>
         public TowerSiblingMessages(CommandResult towerResult)
         {
             if (!string.IsNullOrEmpty(towerResult.Message))
@@ -4132,6 +4175,7 @@ public static class CommandDispatcher
                 _messages.Add(towerResult.Message);
             }
 
+            _readbacks.AddRange(towerResult.PilotReadbacks);
             _taxiReadback.Observe(towerResult);
         }
 
@@ -4161,14 +4205,15 @@ public static class CommandDispatcher
             return WithRejectedCommand(new CommandResult(false, combinedFail), sibling);
         }
 
-        /// <summary>The block's one result: the driver's, with the collected messages, readback and re-route.</summary>
+        /// <summary>The block's one result: the driver's, with the collected messages, the driver's readbacks settled, and the re-route.</summary>
         public CommandResult Build(CommandResult towerResult, ParsedBlock gateBlock, AircraftState aircraft) =>
-            towerResult with
-            {
-                Message = _messages.Count <= 1 ? towerResult.Message : string.Join(", ", _messages),
-                PilotReadback = _taxiReadback.Readback(towerResult.PilotReadback, gateBlock.Commands, aircraft),
-                ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? _siblingReRouteAs,
-            };
+            (
+                towerResult with
+                {
+                    Message = _messages.Count <= 1 ? towerResult.Message : string.Join(", ", _messages),
+                    ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? _siblingReRouteAs,
+                }
+            ).WithPilotReadbacks(_taxiReadback.Settle(_readbacks, gateBlock.Commands, aircraft));
     }
 
     /// <summary>What an altitude assignment does to the instrument approach it is given on (<see cref="ApproachAltitudeVerdict"/>).</summary>
@@ -6901,7 +6946,7 @@ public static class CommandDispatcher
         private readonly List<string> _messages = [];
         private readonly List<CrossingUnable> _crossingUnables = [];
         private readonly BlockTaxiReadback _taxiReadback = new();
-        private HandlerReadback? _readback;
+        private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _reRouteAs;
 
         /// <summary>Collects an applied command's message, readback, re-route, crossing unables and taxi readback.</summary>
@@ -6912,7 +6957,7 @@ public static class CommandDispatcher
                 _messages.Add(result.Message);
             }
 
-            _readback ??= result.PilotReadback;
+            _readbacks.AddRange(result.PilotReadbacks);
             _reRouteAs ??= result.ReRouteAppliedAs;
             _crossingUnables.AddRange(result.CrossingUnables ?? []);
             _taxiReadback.Observe(result);
@@ -6920,12 +6965,11 @@ public static class CommandDispatcher
 
         /// <summary>The block's one successful result from everything collected.</summary>
         public CommandResult Build(List<ParsedCommand> captured, AircraftState ac) =>
-            new(true, _messages.Count > 0 ? string.Join(", ", _messages) : null)
+            new CommandResult(true, _messages.Count > 0 ? string.Join(", ", _messages) : null)
             {
-                PilotReadback = _taxiReadback.Readback(_readback, captured, ac),
                 ReRouteAppliedAs = _reRouteAs,
                 CrossingUnables = _crossingUnables,
-            };
+            }.WithPilotReadbacks(_taxiReadback.Settle(_readbacks, captured, ac));
     }
 
     /// <summary>

@@ -575,6 +575,79 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
         Assert.Equal("taxi via bravo, cross runway two eight left, hold short of runway two eight right", readback.Speech.Tts);
     }
 
+    /// <summary>
+    /// The general block path with a later block: <c>TAXI B C, CROSS 28R; CROSS 28L</c> from the 28L bar. The rebuilt route
+    /// readback is the block's only readback (the covered CROSS's own is settled away), so the later CROSS reads its own runway.
+    /// </summary>
+    [Fact]
+    public void BlockApplyAction_CoveredCrossThenLaterCross_LaterCrossReadsItsOwnRunway()
+    {
+        (_, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(aircraft.Ground.Layout);
+        CompoundCommand compound = Assert.IsType<CompoundCommand>(CommandParser.ParseCompound("TAXI B C, CROSS 28R; CROSS 28L").Value);
+        List<ParsedCommand> commands = compound.Blocks[0].Commands;
+        Func<AircraftState, bool, CommandResult> apply = CommandDispatcher.BuildApplyAction(
+            commands,
+            TestDispatch.Context(new SerializableRandom(42), groundLayout: layout),
+            new CommandBlock()
+        );
+
+        CommandResult result = apply(aircraft, false);
+
+        Assert.True(result.Success, result.Message);
+        foreach (HandlerReadback each in result.PilotReadbacks)
+        {
+            output.WriteLine($"readback {each.Command}: {each.Speech.Tts}");
+        }
+
+        HandlerReadback readback = Assert.Single(result.PilotReadbacks);
+        Assert.Same(commands[1], Assert.Single(readback.Covers));
+        PilotSpeechText? spoken = PilotResponder.BuildReadbackAsApplied(
+            compound,
+            result,
+            aircraft,
+            PilotSpeechContext.Canonical,
+            ActiveRunways.Empty
+        );
+        Assert.NotNull(spoken);
+        output.WriteLine($"spoken: {spoken.Tts}");
+        Assert.Contains("then cross runway two eight left", spoken.Tts, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The general block path with an unrelated handler readback ahead of the TAXI's: <c>DEPART SUNOL 270, TAXI B C, CROSS 28R</c>
+    /// from the 28L bar still rebuilds the TAXI's route readback, covering the CROSS, and keeps the DEPART's.
+    /// </summary>
+    [Fact]
+    public void BlockApplyAction_UnrelatedReadbackBeforeTaxi_StillRebuildsTheRouteReadback()
+    {
+        (_, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(aircraft.Ground.Layout);
+        List<ParsedCommand> commands = Assert
+            .IsType<CompoundCommand>(CommandParser.ParseCompound("DEPART SUNOL 270, TAXI B C, CROSS 28R").Value)
+            .Blocks[0]
+            .Commands;
+        Func<AircraftState, bool, CommandResult> apply = CommandDispatcher.BuildApplyAction(
+            commands,
+            TestDispatch.Context(new SerializableRandom(42), groundLayout: layout),
+            new CommandBlock()
+        );
+
+        CommandResult result = apply(aircraft, false);
+
+        Assert.True(result.Success, result.Message);
+        foreach (HandlerReadback each in result.PilotReadbacks)
+        {
+            output.WriteLine($"readback {each.Command}: {each.Speech.Tts}");
+        }
+
+        Assert.Equal(2, result.PilotReadbacks.Count);
+        Assert.Contains(result.PilotReadbacks, r => r.Command == CanonicalCommandType.DepartFix);
+        HandlerReadback route = Assert.Single(result.PilotReadbacks, r => r.Command != CanonicalCommandType.DepartFix);
+        Assert.Same(commands[2], Assert.Single(route.Covers));
+        Assert.Equal("taxi via bravo, cross runway two eight left and runway two eight right, hold short of taxiway charlie", route.Speech.Tts);
+    }
+
     /// <summary>A TAXIAUTO names no taxiways of its own, so its route leaves the clearance's taxiways unknown.</summary>
     [Fact]
     public void TaxiAuto_LeavesTheClearanceTaxiwaysUnknown()

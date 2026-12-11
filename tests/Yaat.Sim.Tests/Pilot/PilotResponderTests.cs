@@ -213,6 +213,30 @@ public class PilotResponderTests
         Assert.Contains("cleared to land runway two eight right", result.Tts);
     }
 
+    /// <summary>
+    /// A standalone wake turbulence advisory (CWT) is acknowledged with "roger" and the callsign (AIM 4-4-1), never an echo of
+    /// "caution wake turbulence".
+    /// </summary>
+    [Fact]
+    public void BuildReadbackAsApplied_WakeAdvisory_AcknowledgesWithRoger()
+    {
+        AircraftState ac = MakeAircraft("AAL123");
+        CompoundCommand compound = Compound(new WakeAdvisoryCommand());
+
+        PilotSpeechText? result = PilotResponder.BuildReadbackAsApplied(
+            compound,
+            new CommandResult(true, "Caution wake turbulence"),
+            ac,
+            PilotSpeechContext.Canonical,
+            ActiveRunways.Empty
+        );
+
+        Assert.NotNull(result);
+        Assert.Equal("roger", result!.Terminal);
+        Assert.Contains("roger", result.Tts, StringComparison.Ordinal);
+        Assert.DoesNotContain("wake", result.Tts, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void BuildReadback_VariedQuietFlavor_IsDeterministicAndRare()
     {

@@ -200,9 +200,27 @@ internal static class NavigationCommandHandler
         // block of the chain waits until the fix is reached and the heading flown.
         aircraft.Queue.InsertFollowUp(BuildDepartBlock(cmd, aircraft.Queue.Applying?.TransmissionId ?? 0));
 
-        return (fixIndex >= 0)
-            ? CommandDispatcher.Ok($"Depart {FixDisplay(cmd.FixName)} heading {cmd.MagneticHeading.ToDisplayInt():000}")
-            : CommandDispatcher.Ok($"Proceed direct {FixDisplay(cmd.FixName)}, depart heading {cmd.MagneticHeading.ToDisplayInt():000}");
+        return DepartFixResult(cmd, onRoute: fixIndex >= 0);
+    }
+
+    /// <summary>
+    /// The DEPART readback and RSP: "depart SUNOL heading 270" for a fix on the route, "proceed direct SUNOL, depart SUNOL
+    /// heading 270" for one the aircraft goes direct to, the fix named twice (7110.65 5-6-2.a.1 "DEPART (fix) HEADING
+    /// (degrees)"). The DEPART RSP is the readback sentence-cased, so the two cannot drift. The readback is handler-built because after dispatch the fix is on the route either way, so the readback builder cannot tell
+    /// the two apart.
+    /// </summary>
+    private static CommandResult DepartFixResult(DepartFixCommand cmd, bool onRoute)
+    {
+        string fix = FixDisplay(cmd.FixName);
+        string heading = $"{cmd.MagneticHeading.ToDisplayInt():000}";
+        string spokenFix = PhraseologyVerbalizer.SpellFix(cmd.FixName);
+        string spokenHeading = PhraseologyVerbalizer.HeadingDigits(cmd.MagneticHeading);
+        var depart = new PilotSpeechText($"depart {fix} heading {heading}", $"depart {spokenFix} heading {spokenHeading}");
+        PilotSpeechText readback = onRoute
+            ? depart
+            : new PilotSpeechText($"proceed direct {fix}, {depart.Terminal}", $"proceed direct {spokenFix}, {depart.Tts}");
+        string message = char.ToUpperInvariant(readback.Terminal[0]) + readback.Terminal[1..];
+        return new CommandResult(true, message) { PilotReadback = new HandlerReadback(CanonicalCommandType.DepartFix, readback) };
     }
 
     /// <summary>

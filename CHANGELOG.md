@@ -38,6 +38,10 @@
 - A recording saved from a Test in Room session reloads with that scenario's own airport settings, not the bundled ones.
 - ASDE-X no longer raises RWY OCCUPIED for an aircraft lining up or crossing behind a departure or lander already past it.
 - ASDE-X alerts sound only at positions with the alerted runway end enabled, as vNAS does, not at the opposite end's positions too.
+- Pilots read back an aerial refueling clearance in an anchor, and a VR or SR route entry, in the same words as the controller's instruction.
+- Pilots read back DEPART instructions; for a fix off the route both the response and readback name it twice: "proceed direct SUNOL, depart SUNOL heading 270".
+- After a wake turbulence caution, the pilot answers "roger" with its callsign instead of repeating the caution.
+- When two instructions in one transmission each build their own readback, the pilot reads back both, so a PA beside OC states the altitude.
 
 ## v0.21.3-beta [2026/12/10]
 

@@ -1914,7 +1914,7 @@ A constrained `DCTF` (`DCTF FIX1/A040 FIX2`) and each `CFIX` in the same block a
 | `DVXM M.78 SUNOL` | Descend via STAR, except maintain Mach 0.78 until SUNOL (also `DVXM .78 SUNOL`, and `DVXM M.78` with no fix); refused below FL240 with `Unable, Mach speeds are assigned at or above FL240` (7110.65 §5-7-1.g) |
 | `CVIA` | Climb via SID — clears the assigned altitude, enables altitude/speed constraint following and climbs to the SID's top altitude, and cancels a speed assigned earlier, unless a speed in force when it fires was applied in the same transmission or later; a speed still queued or refused does not count; a minimum the aircraft crossed at a published "at or above" speed stays; self-activates the filed SID if none is active (e.g. after `CTO RH` or vectors) |
 | `CVIA 190` | Climb via SID, except maintain FL190 (the top altitude is 19000 ft) |
-| `DEPART SUNOL 270` | Depart fix SUNOL on heading 270. When SUNOL is ahead on the aircraft's route, the aircraft keeps flying the route to SUNOL, drops the fixes after it, and turns to 270 at SUNOL (readback "Depart SUNOL heading 270"); otherwise it proceeds direct to SUNOL and then turns |
+| `DEPART SUNOL 270` | Depart fix SUNOL on heading 270. When SUNOL is ahead on the aircraft's route, the aircraft keeps flying the route to SUNOL, drops the fixes after it, and turns to 270 at SUNOL (readback "Depart SUNOL heading 270"); otherwise it proceeds direct to SUNOL and then turns (readback "Proceed direct SUNOL, depart SUNOL heading 270") |
 
 #### Proceed on course (OC)
 
@@ -2038,7 +2038,7 @@ YAAT carries the DoD **AP/1B** routes: 648 IR/VR/SR training routes and 247 AR r
 | `XMTR KTCM 240` | ...and maintain 24,000 after the route |
 | `XMTR KTCM 240 VIA V495 SEA` | ...via a route of flight. The altitude goes **before** `VIA` |
 | `SAYEXIT` | "Verify your exit fix estimate and requested altitude after exit" (§9-2-6.e) |
-| `CAR AR1` | Cleared to conduct refueling along AR1 track at its published block (§9-2-13) |
+| `CAR AR1` | Cleared to conduct refueling along AR1 track at its published block (§9-2-13); an anchor reads "in the {X} anchor" |
 | `CAR AR1 240 310` | ...maintain block 24,000 through 31,000 (without a block the RPO line shows the published one in parentheses and the pilot reads back only the clearance) |
 
 **The altitude block flies itself.** A training route publishes a block per *segment*, so the aircraft works down through the published altitudes as it sequences the route with no further clearance. A refueling entry publishes one block for the whole track or anchor. `MTRA` restores the published profile after you have assigned something else.

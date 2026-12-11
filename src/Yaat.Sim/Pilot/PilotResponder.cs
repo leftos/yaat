@@ -7,6 +7,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Pathfinding;
 using Yaat.Sim.Data.Airspace;
+using Yaat.Sim.Data.MilitaryRoutes;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -187,7 +188,7 @@ public static partial class PilotResponder
     {
         CommandResult result = applied.Result;
         ActiveRunways activeRunways = applied.ActiveRunways;
-        var sources = new ClauseSources(result.PilotReadback, applied.NotClearedIntoBravo, result.CrossingUnables);
+        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables);
         CompoundCommand compound = WithReRouteAsTaxi(applied.Compound, result.ReRouteAppliedAs);
         if (
             (result.EffectiveCommand is TaxiAutoCommand effectiveAuto)
@@ -258,13 +259,17 @@ public static partial class PilotResponder
     ) => BuildReadback(compound, aircraft, speechContext, ClauseSources.None, activeRunways);
 
     /// <summary>
-    /// Where clauses come from other than the verbalizer: the handler's readback (<see cref="CommandResult.PilotReadback"/>),
+    /// Where clauses come from other than the verbalizer: the handlers' readbacks (<see cref="CommandResult.PilotReadbacks"/>),
     /// the vector or direct whose clause is the not-cleared-into-the-bravo advisory, and the crossings a kept direct's block
     /// was unable to accept (<see cref="CommandResult.CrossingUnables"/>).
     /// </summary>
-    private sealed record ClauseSources(HandlerReadback? Handler, ParsedCommand? NotClearedIntoBravo, IReadOnlyList<CrossingUnable>? CrossingUnables)
+    private sealed record ClauseSources(
+        IReadOnlyList<HandlerReadback> Handlers,
+        ParsedCommand? NotClearedIntoBravo,
+        IReadOnlyList<CrossingUnable>? CrossingUnables
+    )
     {
-        public static ClauseSources None { get; } = new(null, null, null);
+        public static ClauseSources None { get; } = new([], null, null);
     }
 
     /// <summary>Whether <paramref name="cmd"/> is a command of canonical type <paramref name="type"/>; an unsupported command is none.</summary>
@@ -273,8 +278,7 @@ public static partial class PilotResponder
 
     /// <summary>
     /// <see cref="BuildReadback(CompoundCommand, AircraftState, PilotSpeechContext, ActiveRunways)"/>, with the
-    /// clause of the compound's first command of the type that produced the handler's readback taken from it when the
-    /// handler built one, and the clause of the vector or direct into a Class B the pilot must remain outside replaced by the
+    /// clause of the compound's first unused command of each handler-built readback's type taken from that readback, and the clause of the vector or direct into a Class B the pilot must remain outside replaced by the
     /// advisory (<see cref="ClauseSources"/>).
     /// </summary>
     private static PilotSpeechText? BuildReadback(
@@ -285,15 +289,15 @@ public static partial class PilotResponder
         ActiveRunways activeRunways
     )
     {
-        HandlerReadback? handlerReadback = sources.Handler;
+        IReadOnlyList<HandlerReadback> handlerReadbacks = sources.Handlers;
         // Per-block clause lists are joined internally with ", " (parallel commands within
         // a `,`-separated block); blocks themselves are joined with ", then " to mark the
         // `;` (sequential) boundary the controller dictated. Without "then", TTS reads
         // sequential and parallel clauses identically. The terminal (compact), spoken (TTS) and
         // RPO (terminal + diagnostic) bodies are assembled in lock-step from each clause's
         // independently-built forms.
-        IReadOnlyList<ParsedCommand> covered = handlerReadback?.Covers ?? [];
-        var assembly = new ReadbackAssembly(aircraft, handlerReadback, IsSingleUnconditionedCommand(compound, covered), activeRunways)
+        IReadOnlyList<ParsedCommand> covered = [.. handlerReadbacks.SelectMany(readback => readback.Covers)];
+        var assembly = new ReadbackAssembly(aircraft, handlerReadbacks, IsSingleUnconditionedCommand(compound, covered), activeRunways)
         {
             Chained = IsChained(compound, covered),
             IssueBlock = PilotProactive.BlockAnsweredAtIssue(compound),
@@ -381,12 +385,17 @@ public static partial class PilotResponder
         (speechContext.Band == FrequencyLoadBand.Quiet) ? speechContext with { Band = FrequencyLoadBand.Normal } : speechContext;
 
     /// <summary>
-    /// The readback being assembled: the aircraft, the handler's readback until a clause takes it, whether the readback is one
+    /// The readback being assembled: the aircraft, the handler-built readbacks until clauses take them, whether the readback is one
     /// unconditioned command, whether any clause's Quiet pick offered rows beside the canonical, and whether the readback
     /// chains clauses (<see cref="IsChained"/>, or a clause that varies only its last part after a route), and the approach
     /// the last expect-approach before the clause being built names.
     /// </summary>
-    private sealed class ReadbackAssembly(AircraftState aircraft, HandlerReadback? handlerReadback, bool wholeReadback, ActiveRunways activeRunways)
+    private sealed class ReadbackAssembly(
+        AircraftState aircraft,
+        IReadOnlyList<HandlerReadback> handlerReadbacks,
+        bool wholeReadback,
+        ActiveRunways activeRunways
+    )
     {
         public string? ExpectedApproachId { get; set; }
 
@@ -402,13 +411,14 @@ public static partial class PilotResponder
         /// <summary>The room's active runways, for a runway end the pilot names itself (<see cref="RunwayCrossingEnd.Spoken"/>).</summary>
         public ActiveRunways ActiveRunways { get; } = activeRunways;
 
-        public HandlerReadback? HandlerReadback { get; set; } = handlerReadback;
+        /// <summary>The handler-built readbacks no clause has taken yet, each taken by the first command of its type.</summary>
+        public List<HandlerReadback> HandlerReadbacks { get; } = [.. handlerReadbacks];
 
         /// <summary>
-        /// The issued commands (matched by reference) whose clause the handler's readback already says, one entry per command
+        /// The issued commands (matched by reference) whose clause a handler-built readback already says, one entry per command
         /// still to drop.
         /// </summary>
-        public List<ParsedCommand> Covered { get; } = [.. handlerReadback?.Covers ?? []];
+        public List<ParsedCommand> Covered { get; } = [.. handlerReadbacks.SelectMany(readback => readback.Covers)];
 
         public bool WholeReadback { get; } = wholeReadback;
 
@@ -520,9 +530,11 @@ public static partial class PilotResponder
 
         var trace = new ClauseTrace(assembly.WholeReadback) { ReportAnswer = ReportAnswerAtIssue(cmd, assembly) };
         PilotSpeechText? clause;
-        if ((assembly.HandlerReadback is { } handler) && IsCommandOfType(cmd, handler.Command))
+        int handlerIndex = assembly.HandlerReadbacks.FindIndex(readback => IsCommandOfType(cmd, readback.Command));
+        if (handlerIndex >= 0)
         {
-            assembly.HandlerReadback = null;
+            HandlerReadback handler = assembly.HandlerReadbacks[handlerIndex];
+            assembly.HandlerReadbacks.RemoveAt(handlerIndex);
             clause =
                 ((handler.Variants is { } set) && (handler.Captures is { } captures))
                     ? VaryBuilderClause(
@@ -904,9 +916,12 @@ public static partial class PilotResponder
             or PositionTurnAltitudeClearanceCommand => BuildApproachClause(cmd, aircraft)
                 ?? VerbalizeDual(cmd, aircraft.Callsign, speechContext, trace),
             // PA's altitude is read back only by its own handler readback (FlightCommandHandler.ApplyMaintainPresentAltitude),
-            // which exists only when the PA applied; anywhere else (refused, queued, or beside another handler readback) no
-            // altitude is stated, so a refused PA never reads back an altitude assigned by something else.
+            // which exists only when the PA applied; anywhere else (refused or queued) no altitude is stated, so a refused PA
+            // never reads back an altitude assigned by something else.
             MaintainPresentAltitudeCommand => Lit("maintain present altitude"),
+            // A wake turbulence advisory is acknowledged, not echoed (AIM 4-4-1): "roger" and the callsign. A wake caution inside
+            // a takeoff or landing clearance is a flag on that command and never reaches this arm.
+            WakeAdvisoryCommand => Lit("roger"),
             _ => VerbalizeDual(cmd, aircraft.Callsign, speechContext, trace),
         };
 
@@ -1109,12 +1124,20 @@ public static partial class PilotResponder
     /// seeing the arguments — the longest pattern would win and an assigned altitude would be read
     /// back as "maintain route altitudes". And the comma before the altitude clause cannot be
     /// expressed in a pattern, whose tokens are joined with spaces.
+    ///
+    /// A VR or SR route is flown VFR and takes no clearance (§9-2-6 is IFR-only), so the pilot reads back the handler's
+    /// "Proceeding on (route)" with no altitude clause, naming the route as the RSP prints it.
     /// </summary>
     private static PilotSpeechText BuildClearedIntoMilitaryRouteClause(ClearedIntoMilitaryRouteCommand cmd)
     {
-        string designator = CanonicalMilitaryRoute(cmd.Designator);
+        (MilitaryRoute? route, string designator) = LookUpMilitaryRoute(cmd.Designator);
         string terminalRoute = designator.ToUpperInvariant();
         string spokenRoute = PhraseologyVerbalizer.SpellMilitaryRoute(designator);
+
+        if (route is { Type: MilitaryRouteType.Vr or MilitaryRouteType.Sr })
+        {
+            return new PilotSpeechText($"proceeding on {route.Printed}", $"proceeding on {spokenRoute}");
+        }
 
         if (cmd.AltitudeFt is not { } altitude)
         {
@@ -1132,19 +1155,35 @@ public static partial class PilotResponder
         );
     }
 
-    /// <summary>The route's published designator ("IR149" for a typed "IR-149"), or the typed one when the route is unknown.</summary>
-    private static string CanonicalMilitaryRoute(string typed) => NavigationDatabase.Instance.GetMilitaryRoute(typed)?.Designator ?? typed;
+    /// <summary>
+    /// The route a typed designator names, if any, and its published designator ("IR149" for a typed "IR-149"), or the
+    /// typed one when the route is unknown.
+    /// </summary>
+    private static (MilitaryRoute? Route, string Designator) LookUpMilitaryRoute(string typed)
+    {
+        MilitaryRoute? route = NavigationDatabase.Instance.GetMilitaryRoute(typed);
+        return (route, route?.Designator ?? typed);
+    }
 
     /// <summary>
     /// §9-2-13 "CLEARED TO CONDUCT REFUELING ALONG (number) TRACK" and its "MAINTAIN BLOCK
     /// (altitude) THROUGH (altitude)" clause. A builder for the same punctuation reason as
     /// <see cref="BuildClearedIntoMilitaryRouteClause"/>.
+    ///
+    /// An anchor reads back "in the (designator) anchor", the handler's RSP wording: §9-2-13 gives only the track form, so
+    /// the anchor form is YAAT's own.
     /// </summary>
     private static PilotSpeechText BuildClearedToConductRefuelingClause(ClearedToConductRefuelingCommand cmd)
     {
-        string designator = CanonicalMilitaryRoute(cmd.Designator);
-        string terminal = $"cleared to conduct refueling along {designator.ToUpperInvariant()} track";
-        string spoken = $"cleared to conduct refueling along {PhraseologyVerbalizer.SpellRefuelingTrack(designator)} track";
+        (MilitaryRoute? route, string designator) = LookUpMilitaryRoute(cmd.Designator);
+        string spokenTrack = PhraseologyVerbalizer.SpellRefuelingTrack(designator);
+        bool anchor = route?.ArKind == MilitaryRouteArKind.Anchor;
+        string terminal = anchor
+            ? $"cleared to conduct refueling in the {designator.ToUpperInvariant()} anchor"
+            : $"cleared to conduct refueling along {designator.ToUpperInvariant()} track";
+        string spoken = anchor
+            ? $"cleared to conduct refueling in the {spokenTrack} anchor"
+            : $"cleared to conduct refueling along {spokenTrack} track";
 
         if (cmd.BlockFloorFt is not { } floor || cmd.BlockCeilingFt is not { } ceiling)
         {

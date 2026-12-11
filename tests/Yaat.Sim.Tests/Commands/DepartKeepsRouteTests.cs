@@ -111,7 +111,7 @@ public sealed class DepartKeepsRouteTests
         CommandResult result = Send(aircraft, "DEPART LUYTA 140");
 
         Assert.Equal(RouteLuytaOnly, RouteNames(aircraft));
-        Assert.Contains("Proceed direct LUYTA, depart heading 140", result.Message);
+        Assert.Contains("Proceed direct LUYTA, depart LUYTA heading 140", result.Message);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class DepartKeepsRouteTests
         CommandResult result = Send(aircraft, "DEPART LUYTA 140");
 
         Assert.Equal(RouteLuytaOnly, RouteNames(aircraft));
-        Assert.Contains("Proceed direct LUYTA, depart heading 140", result.Message);
+        Assert.Contains("Proceed direct LUYTA, depart LUYTA heading 140", result.Message);
     }
 
     [Fact]
