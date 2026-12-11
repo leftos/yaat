@@ -313,6 +313,44 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
+    /// Gives each fix whose speed a crossing stamped (<see cref="ApproachFix.SpeedTransmissionId"/>) back the speed the
+    /// approach publishes there — none where it publishes none — and clears the stamp (7110.65 5-7-1.d; AIM 4-4-12.f), as
+    /// the route's own fixes are given theirs back. A crossing speed the cancelling instruction's own transmission made goes
+    /// with them: the instruction runs after its block's crossing was written, so a speed given later in the same block is
+    /// the newer instruction. Only a stamp newer than the cancelling transmission stays: one written before a deferred AT
+    /// or conditional block fires the cancelling instruction under the older id it was queued under. The route keeps a
+    /// same-block crossing instead
+    /// (<see cref="Commands.NavigationCommandHandler.RestorePublishedSpeedsOfEarlierCrossings"/>); a stamp cleared on the fix
+    /// the phase flies to takes the spacing ceiling written from it.
+    /// </summary>
+    /// <param name="transmissionId">The cancelling transmission.</param>
+    /// <param name="published">The speeds the cleared approach publishes, by fix name.</param>
+    internal void RestorePublishedSpeedsOfEarlierCrossings(int transmissionId, IReadOnlyDictionary<string, CifpSpeedRestriction> published)
+    {
+        for (int i = 0; i < _fixes.Count; i++)
+        {
+            ApproachFix fix = _fixes[i];
+            if ((fix.SpeedTransmissionId is not { } stamp) || ((transmissionId != 0) && (stamp > transmissionId)))
+            {
+                continue;
+            }
+
+            CifpSpeedRestriction? restriction = published.GetValueOrDefault(fix.Name);
+            _fixes[i] = fix with
+            {
+                SpeedKts = restriction?.SpeedKts,
+                SpeedType = restriction?.Type ?? CifpSpeedRestrictionType.AtOrBelow,
+                SpeedTransmissionId = null,
+            };
+
+            if (i == _currentFixIndex)
+            {
+                _spacingCeilingKts = null;
+            }
+        }
+    }
+
+    /// <summary>
     /// A fix sequenced: the next published segment releases a held controller's altitude. A lead-in that flies no published
     /// segment from the fix keeps the hold, or holds the assigned altitude, else the present one, from it when none is held
     /// (<see cref="ApproachAltitudeHold.HoldAssignedOrPresentAltitude"/>, AIM 5-4-7.f); one whose
@@ -370,7 +408,15 @@ public sealed class ApproachNavigationPhase : Phase
     internal void StampCrossing(int index, CifpAltitudeRestriction altitude, int? speedKts, int transmissionId)
     {
         ApproachFix stamped = _fixes[index] with { Altitude = altitude, CrossingTransmissionId = transmissionId, HoldAfterAltitudeFt = null };
-        _fixes[index] = (speedKts is { } speed) ? stamped with { SpeedKts = speed, SpeedType = CifpSpeedRestrictionType.AtOrBelow } : stamped;
+        _fixes[index] =
+            (speedKts is { } speed)
+                ? stamped with
+                {
+                    SpeedKts = speed,
+                    SpeedType = CifpSpeedRestrictionType.AtOrBelow,
+                    SpeedTransmissionId = transmissionId,
+                }
+                : stamped;
     }
 
     /// <summary>
@@ -442,7 +488,8 @@ public sealed class ApproachNavigationPhase : Phase
 
     /// <summary>
     /// Navigates again to the fix flown to after a controller's crossing was written on the chain
-    /// (<see cref="StampCrossing"/>): its speed is flown and the look-ahead reads the speeds written ahead.
+    /// (<see cref="StampCrossing"/>): its speed is flown — unless an ATC speed is in force and the speed is published — and
+    /// the look-ahead reads the speeds written ahead, a controller's crossing speed among them.
     /// </summary>
     internal void RefreshCurrentFix(PhaseContext ctx)
     {
@@ -487,7 +534,10 @@ public sealed class ApproachNavigationPhase : Phase
         // Speed restriction is applied per fix; altitude is owned by the per-tick
         // continuous-descent path (ApplyContinuousDescentTarget).
         // The capped speed is also the spacing ceiling, so the lead-landed restore returns to it, never to the raw fix speed.
-        if (fix.SpeedRestriction is { } restriction)
+        // Under an ATC speed the phase writes neither, the aircraft "will not meet any published speed restrictions" (7110.65
+        // 5-7-2.e EXAMPLE NOTE), as ApplyPreFinalSpacing and FlightPhysics.PublishedSpeedApplies already hold — unless the
+        // speed is a controller's own crossing, stamped on the fix, which stands under it.
+        if ((fix.SpeedRestriction is { } restriction) && (!ctx.Targets.HasExplicitSpeedCommand || (fix.SpeedTransmissionId is not null)))
         {
             double speed = FixSpeedFlown(ctx, restriction);
             ctx.Targets.TargetSpeed = speed;
@@ -1025,6 +1075,13 @@ public sealed record ApproachFix(
     /// </summary>
     public int? HoldAfterAltitudeFt { get; init; }
 
+    /// <summary>
+    /// The transmission of a controller's speed stamped on this fix (<see cref="ApproachNavigationPhase.StampCrossing"/>);
+    /// null for a published speed. An ATC speed in force outranks a published speed but not a controller's own crossing
+    /// speed (7110.65 5-7-2.e EXAMPLE NOTE; FlightPhysics.IsControllerSetSpeed).
+    /// </summary>
+    public int? SpeedTransmissionId { get; init; }
+
     /// <summary>The fix's speed restriction with its type, or null when it publishes no speed.</summary>
     public CifpSpeedRestriction? SpeedRestriction => SpeedKts is { } kts ? new CifpSpeedRestriction(kts, SpeedType) : null;
 
@@ -1047,6 +1104,7 @@ public sealed record ApproachFix(
             IsFlyOver = IsFlyOver,
             CrossingTransmissionId = CrossingTransmissionId,
             HoldAfterAltitudeFt = HoldAfterAltitudeFt,
+            SpeedTransmissionId = SpeedTransmissionId,
             IsFaf = Role == CifpFixRole.FAF,
             LegType = 0,
             IsArc = false,
@@ -1076,5 +1134,6 @@ public sealed record ApproachFix(
             SpeedType = dto.SpeedRestriction is { } speed ? SpeedRestrictionDto.FromTypeCode(speed.Type) : CifpSpeedRestrictionType.AtOrBelow,
             CrossingTransmissionId = dto.CrossingTransmissionId,
             HoldAfterAltitudeFt = dto.HoldAfterAltitudeFt,
+            SpeedTransmissionId = dto.SpeedTransmissionId,
         };
 }

@@ -223,6 +223,10 @@ public sealed class ApproachFixDto
     // Schema 58: the maintain given in that same transmission, held from the fix once its crossing is flown at a lead-in;
     // null in an older snapshot, and when the transmission gave none.
     public int? HoldAfterAltitudeFt { get; init; }
+
+    // Schema 60: the transmission of a controller's speed stamped on the fix; null in an older snapshot, and for a
+    // published speed.
+    public int? SpeedTransmissionId { get; init; }
     public required bool IsFaf { get; init; }
     public required int LegType { get; init; }
     public double? ArcCenterLat { get; init; }

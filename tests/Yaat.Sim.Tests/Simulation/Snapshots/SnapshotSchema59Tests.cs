@@ -20,7 +20,7 @@ public class SnapshotSchema59Tests
 
         SnapshotSchemaMigrator.Migrate(legacy);
 
-        Assert.Equal(59, SnapshotSchemaMigrator.CurrentSchemaVersion);
+        // The migration runs to the current schema, whichever it is; a later version's own test belongs in its own class.
         Assert.Equal(SnapshotSchemaMigrator.CurrentSchemaVersion, legacy.SchemaVersion);
     }
 

@@ -7028,6 +7028,13 @@ public static class CommandDispatcher
         if (speedStands)
         {
             before.Restore(aircraft);
+
+            // The chain was navigated before the speed came back, and the fix's own speed was written then; read the fix again
+            // so a crossing speed of the clearance's own transmission still stands at it (7110.65 5-7-1.c).
+            if (aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: false } nav)
+            {
+                nav.RefreshCurrentFix(BuildMinimalContext(aircraft, ActiveRunways.Empty));
+            }
         }
         else
         {

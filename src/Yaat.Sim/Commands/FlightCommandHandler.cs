@@ -833,12 +833,31 @@ internal static class FlightCommandHandler
         }
 
         NavigationCommandHandler.CancelEarlierCrossingSpeeds(aircraft, ctx.TransmissionId, kind);
+        RefreshTheFixThePhaseFliesTo(aircraft);
 
         // Clearing the fields above is the whole command in most cases, but on a final approach it can leave the
         // arrival flying exactly what it already was — and an answer of "Resume normal speed" then reads as a speed
         // change the instructor never gets. Say which of the two happened.
         bool alreadyOnProfile = RestoreFinalApproachProfileSpeed(aircraft);
         return CommandDispatcher.Ok(alreadyOnProfile ? $"{readback} — already on its final approach speed profile, no change" : readback);
+    }
+
+    /// <summary>
+    /// Re-reads the approach navigation's current fix once an ATC speed is gone: the phase writes a fix's speed when it
+    /// navigates to it, and an ATC speed held it back from a published one (NavigateToCurrentFix), so a fix the aircraft
+    /// already flies to would otherwise keep the cancelled assignment until the next fix is reached.
+    /// </summary>
+    private static void RefreshTheFixThePhaseFliesTo(AircraftState aircraft)
+    {
+        if (aircraft.Procedure.SpeedRestrictionsDeleted)
+        {
+            return;
+        }
+
+        if (aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: false } nav)
+        {
+            nav.RefreshCurrentFix(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        }
     }
 
     /// <summary>

@@ -6,6 +6,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
@@ -287,6 +288,26 @@ public class SnapshotRoundTripTests
         Assert.Equal(2, restoredStamped.SpeedTransmissionId);
         Assert.Equal(3, restoredStamped.CrossingTransmissionId);
         Assert.Null(RoundTripThroughJson(published).SpeedTransmissionId);
+    }
+
+    /// <summary>
+    /// An approach fix's controller speed stamp round-trips through the recording serializer, and a published speed comes back
+    /// unstamped.
+    /// </summary>
+    [Fact]
+    public void ApproachFix_SpeedTransmissionId_RoundTrips()
+    {
+        var stamped = new ApproachFix("BRAVO", 37.6, -121.9, null, 210) { SpeedTransmissionId = 5 };
+        var published = new ApproachFix("BRAVO", 37.6, -121.9, null, 210);
+
+        Assert.Equal(5, Restored(stamped).SpeedTransmissionId);
+        Assert.Null(Restored(published).SpeedTransmissionId);
+
+        static ApproachFix Restored(ApproachFix fix)
+        {
+            string json = JsonSerializer.Serialize(fix.ToSnapshot(), RecordingJsonOptions.Default);
+            return ApproachFix.FromSnapshot(JsonSerializer.Deserialize<ApproachFixDto>(json, RecordingJsonOptions.Default)!);
+        }
     }
 
     /// <summary>

@@ -3227,7 +3227,7 @@ public static class ApproachCommandHandler
             : fix;
         if ((transmissionId != 0) && (crossing.SpeedTransmissionId == transmissionId) && (crossing.SpeedRestriction is { } speed))
         {
-            carried = carried with { SpeedKts = speed.SpeedKts, SpeedType = speed.Type };
+            carried = carried with { SpeedKts = speed.SpeedKts, SpeedType = speed.Type, SpeedTransmissionId = transmissionId };
         }
 
         return carried;
@@ -3261,7 +3261,14 @@ public static class ApproachCommandHandler
                     HoldAfterAltitudeFt = crossing.HoldAfterAltitudeFt,
                 }
                 : fix;
-        return (crossing.SpeedKts is { } speed) ? carried with { SpeedKts = speed, SpeedType = crossing.SpeedType } : carried;
+        return (crossing.SpeedKts is { } speed)
+            ? carried with
+            {
+                SpeedKts = speed,
+                SpeedType = crossing.SpeedType,
+                SpeedTransmissionId = crossing.SpeedTransmissionId,
+            }
+            : carried;
     }
 
     /// <summary>

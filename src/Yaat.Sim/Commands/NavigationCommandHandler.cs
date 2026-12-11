@@ -3233,6 +3233,7 @@ internal static class NavigationCommandHandler
     internal static void CancelEarlierCrossingSpeeds(AircraftState aircraft, int transmissionId, SpeedResumeKind? resume)
     {
         RestorePublishedSpeedsOfEarlierCrossings(aircraft, transmissionId);
+        RestoreChainCrossingSpeeds(aircraft, transmissionId);
         DropSpeedReverts(aircraft);
         if (resume is { } resumed)
         {
@@ -3455,6 +3456,30 @@ internal static class NavigationCommandHandler
             starRestrictions ??= StarRestrictionsForSpeedRestore(aircraft);
             fix.SpeedRestriction = approachSpeeds.GetValueOrDefault(fix.Name) ?? starRestrictions.GetValueOrDefault(fix.Name)?.SpeedRestriction;
             fix.SpeedTransmissionId = null;
+        }
+    }
+
+    /// <summary>
+    /// The chain half of <see cref="RestorePublishedSpeedsOfEarlierCrossings"/>: an approach navigation phase still ahead
+    /// writes a fix's speed from its own chain (<see cref="ApproachNavigationPhase.NavigateToCurrentFix"/>), which the route
+    /// walk there cannot see, so a crossing speed stamped on it is given the approach's published speed back the same way —
+    /// or none — and its stamp cleared. The route carries its own copy of each crossing, and both are cleared.
+    /// </summary>
+    internal static void RestoreChainCrossingSpeeds(AircraftState aircraft, int transmissionId)
+    {
+        if (aircraft.Phases is not { } phases)
+        {
+            return;
+        }
+
+        Dictionary<string, CifpSpeedRestriction>? published = null;
+        foreach (Phase phase in phases.Phases.Skip(phases.CurrentIndex))
+        {
+            if (phase is ApproachNavigationPhase nav)
+            {
+                published ??= ClearedApproachSpeeds(aircraft);
+                nav.RestorePublishedSpeedsOfEarlierCrossings(transmissionId, published);
+            }
         }
     }
 

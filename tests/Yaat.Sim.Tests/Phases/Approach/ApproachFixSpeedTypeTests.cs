@@ -219,6 +219,37 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
 
     private static double? SpacingCeiling(ApproachNavigationPhase nav) => ((ApproachNavigationPhaseDto)nav.ToSnapshot()).SpacingCeilingKts;
 
+    /// <summary>
+    /// A kept direct to <paramref name="fixName"/> with a controller's crossing there — the direct and a CFIX at the same
+    /// fix carrying the speed, in one block ("DCTF &lt;fix&gt;, cross &lt;fix&gt; at ... kts") — which stamps the crossing on
+    /// the chain fix (<see cref="ApproachNavigationPhase.StampCrossing"/>).
+    /// </summary>
+    private static CommandResult DispatchCrossingDirect(
+        AircraftState jet,
+        string fixName,
+        LatLon fix,
+        int altitudeFt,
+        int speedKts,
+        int? thenSpeedKts
+    )
+    {
+        var direct = new ConstrainedForceDirectToCommand(
+            [new ResolvedFix(fixName, fix.Lat, fix.Lon)],
+            new Dictionary<int, ConstrainedFixAltitude> { [0] = new(altitudeFt, CrossFixAltitudeType.At) },
+            null,
+            null
+        );
+        var cfix = new CrossFixCommand(fixName, fix.Lat, fix.Lon, altitudeFt, CrossFixAltitudeType.At, speedKts);
+        List<ParsedCommand> block = [direct, cfix];
+        if (thenSpeedKts is { } assigned)
+        {
+            block.Add(new SpeedCommand(assigned));
+        }
+
+        var compound = new CompoundCommand([new ParsedBlock(null, block)]);
+        return CommandDispatcher.DispatchCompound(compound, jet, TestDispatch.Context(Random.Shared));
+    }
+
     /// <summary>A C172 at 110 kt reaching KOAK I28R's 200 kt fix is told its own speed, never the 200 kt above its envelope.</summary>
     [Fact]
     public void KoakI28R_C172_TargetSpeedAtTheFixSpeedFix_IsCappedAtTheTypeSpeed()
@@ -263,6 +294,291 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         Assert.True(jet.IndicatedAirspeed <= 220.0, $"crossed BRAVO at {jet.IndicatedAirspeed:F1} kt");
         Assert.NotNull(slowdownStartNm);
         Assert.True(slowdownStartNm <= (2.0 * slowdownWindowNm) + 0.5, $"slowed {slowdownStartNm:F2} nm out, window {slowdownWindowNm:F2} nm");
+    }
+
+    /// <summary>
+    /// A B738 flying 220 kt under an ATC speed into a fix publishing a 210 kt maximum keeps the assigned 220: under an ATC
+    /// speed the phase writes neither a target speed nor a spacing ceiling (7110.65 5-7-2.e EXAMPLE NOTE: an aircraft given an
+    /// ATC speed "will not meet any published speed restrictions").
+    /// </summary>
+    [Fact]
+    public void AtcSpeed220_Into210MaxFix_KeepsTheAssignedSpeed()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes = [FixOnFinal("ALPHA", 34.0, null), FixOnFinal("BRAVO", 33.0, 210), FixOnFinal("CHRLY", 25.0, null)];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        CommandResult spd = CommandDispatcher.Dispatch(new SpeedCommand(220), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(spd.Success, spd.Message);
+
+        for (int i = 0; (i < 4 * 600) && (nav.CurrentFixIndex < 1); i++)
+        {
+            engine.TickPhysics(0.25);
+        }
+
+        Assert.Equal(1, nav.CurrentFixIndex);
+        Assert.Equal(220.0, jet.Targets.AssignedSpeed);
+        Assert.True(jet.IndicatedAirspeed is >= 219.0 and <= 221.0, $"IAS {jet.IndicatedAirspeed:F1} kt");
+        Assert.Null(jet.Targets.TargetSpeed);
+        Assert.Null(SpacingCeiling(nav));
+
+        // Pointing the phase at the fix again (a re-point at the same fix) writes neither either.
+        nav.RejoinAt(1, CommandDispatcher.BuildMinimalContext(jet, ActiveRunways.Empty));
+        Assert.Null(jet.Targets.TargetSpeed);
+        Assert.Null(SpacingCeiling(nav));
+    }
+
+    /// <summary>
+    /// A controller's crossing speed stands under an ATC speed: 5-7-2.e's EXAMPLE NOTE covers a <em>published</em> restriction,
+    /// not the controller's own. A jet told to maintain 220 and then to cross a chain fix at 210 flies the 210 to that fix.
+    /// </summary>
+    [Fact]
+    public void ControllerCrossingSpeed_UnderAnAtcSpeed_IsFlownAtItsFix()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes = [FixOnFinal("ALPHA", 34.0, null), FixOnFinal("BRAVO", 33.0, 210), FixOnFinal("CHRLY", 25.0, null)];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        CommandResult spd = CommandDispatcher.Dispatch(new SpeedCommand(220), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(spd.Success, spd.Message);
+        Assert.True(jet.Targets.HasExplicitSpeedCommand);
+
+        // A kept direct with a crossing speed at CHRLY, which publishes none: only the controller's stamp can put a 210 there.
+        CommandResult dct = DispatchCrossingDirect(jet, "CHRLY", OnFinal(25.0), 5000, 210, null);
+        Assert.True(dct.Success, dct.Message);
+        engine.TickPhysics(0.25);
+
+        Assert.Equal(2, nav.CurrentFixIndex);
+        Assert.NotNull(nav.Fixes[2].SpeedTransmissionId);
+        Assert.Equal(210.0, jet.Targets.TargetSpeed);
+    }
+
+    /// <summary>
+    /// "Resume normal speed" gives an arrival on the approach its fix's published speed back: the phase writes a fix's speed
+    /// when it navigates to it, and under the ATC speed that fix's 210 maximum was never written, so the resume re-reads the
+    /// fix the aircraft already flies to.
+    /// </summary>
+    [Fact]
+    public void ResumeNormalSpeed_UnderAnAtcSpeed_BringsBackTheFixsPublishedSpeed()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes = [FixOnFinal("ALPHA", 34.0, null), FixOnFinal("BRAVO", 33.0, 210), FixOnFinal("CHRLY", 25.0, null)];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        CommandResult spd = CommandDispatcher.Dispatch(new SpeedCommand(220), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(spd.Success, spd.Message);
+
+        for (int i = 0; (i < 4 * 600) && (nav.CurrentFixIndex < 1); i++)
+        {
+            engine.TickPhysics(0.25);
+        }
+
+        Assert.Equal(1, nav.CurrentFixIndex);
+        Assert.Null(jet.Targets.TargetSpeed);
+
+        CommandResult rns = CommandDispatcher.Dispatch(new ResumeNormalSpeedCommand(), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(rns.Success, rns.Message);
+        Assert.False(jet.Targets.HasExplicitSpeedCommand);
+        Assert.Equal(210.0, jet.Targets.TargetSpeed);
+    }
+
+    /// <summary>
+    /// A later speed instruction cancels the crossing speed an earlier transmission stamped on the chain (7110.65 5-7-1.d;
+    /// AIM 4-4-12.f), as it cancels one on the route: the aircraft flies to the fix at the assigned speed, not at the crossing's.
+    /// </summary>
+    [Fact]
+    public void LaterSpeedCancelsTheChainCrossingSpeedOfAnEarlierTransmission()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes = [FixOnFinal("ALPHA", 34.0, null), FixOnFinal("BRAVO", 33.0, null), FixOnFinal("CHRLY", 25.0, null)];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        CommandResult dct = DispatchCrossingDirect(jet, "CHRLY", OnFinal(25.0), 5000, 210, null);
+        Assert.True(dct.Success, dct.Message);
+        Assert.Equal(210.0, jet.Targets.TargetSpeed);
+        Assert.NotNull(nav.Fixes[2].SpeedTransmissionId);
+
+        CommandResult spd = CommandDispatcher.Dispatch(new SpeedCommand(250), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(spd.Success, spd.Message);
+        Assert.Null(nav.Fixes[2].SpeedTransmissionId);
+
+        for (int i = 0; (i < 4 * 900) && (nav.CurrentFixIndex < 2); i++)
+        {
+            engine.TickPhysics(0.25);
+        }
+
+        Assert.Equal(2, nav.CurrentFixIndex);
+        Assert.Equal(250.0, jet.Targets.AssignedSpeed);
+        Assert.True(jet.Targets.TargetSpeed is null or >= 250.0, $"target {jet.Targets.TargetSpeed} kt: pulled to the cancelled crossing");
+    }
+
+    /// <summary>
+    /// "Resume normal speed" cancels a crossing speed an earlier transmission stamped on the chain: nothing else re-reads the
+    /// fix, and the aircraft would fly the cancelled 210 to the end of the approach. The fix publishes no speed, so none is
+    /// written there afterwards.
+    /// </summary>
+    [Fact]
+    public void ResumeNormalSpeed_CancelsTheChainCrossingSpeedOfAnEarlierTransmission()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes = [FixOnFinal("ALPHA", 34.0, null), FixOnFinal("BRAVO", 33.0, null), FixOnFinal("CHRLY", 25.0, null)];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        CommandResult dct = DispatchCrossingDirect(jet, "CHRLY", OnFinal(25.0), 5000, 210, null);
+        Assert.True(dct.Success, dct.Message);
+        Assert.Equal(210.0, jet.Targets.TargetSpeed);
+        Assert.NotNull(nav.Fixes[2].SpeedTransmissionId);
+
+        CommandResult rns = CommandDispatcher.Dispatch(new ResumeNormalSpeedCommand(), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(rns.Success, rns.Message);
+        Assert.Null(nav.Fixes[2].SpeedTransmissionId);
+        Assert.Null(jet.Targets.TargetSpeed);
+        Assert.Null(SpacingCeiling(nav));
+    }
+
+    /// <summary>
+    /// A cancelled crossing speed at the fix the aircraft flies to gives way to the speed the procedure publishes there, and
+    /// leaves no spacing ceiling behind: 7110.65 5-7-1.d ends the crossing speed, and GROVE's published 200 governs again.
+    /// </summary>
+    [Fact]
+    public void ResumeNormalSpeed_RestoresThePublishedSpeedAtTheFixFlownTo()
+    {
+        SimulationEngine engine = BuildEngine();
+        AircraftState jet = ClearedI28R("B738", 220);
+        engine.World.AddAircraft(jet);
+        ApproachNavigationPhase nav = StartApproachNav(jet);
+        int growve = nav.Fixes.ToList().FindIndex(f => f.Name == "GROVE");
+        Assert.True(growve >= 0, "fixture: GROVE is not on the cleared chain");
+
+        for (int i = 0; (i < 4 * 600) && (nav.CurrentFixIndex < growve); i++)
+        {
+            engine.TickPhysics(0.25);
+        }
+
+        Assert.Equal(growve, nav.CurrentFixIndex);
+        var crossing = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 3000) { Source = CifpAltitudeRestrictionSource.Atc };
+        nav.StampCrossing(growve, crossing, 180, 1);
+        nav.RefreshCurrentFix(CommandDispatcher.BuildMinimalContext(jet, ActiveRunways.Empty));
+        Assert.Equal(180.0, jet.Targets.TargetSpeed);
+        Assert.NotNull(nav.Fixes[growve].SpeedTransmissionId);
+
+        CommandResult rns = CommandDispatcher.Dispatch(new ResumeNormalSpeedCommand(), jet, TestDispatch.Context(Random.Shared));
+        Assert.True(rns.Success, rns.Message);
+        Assert.Null(nav.Fixes[growve].SpeedTransmissionId);
+        Assert.Equal(200.0, jet.Targets.TargetSpeed);
+
+        // The ceiling is the published speed the fix now carries, never the cancelled crossing's 180.
+        Assert.Equal(200.0, SpacingCeiling(nav));
+    }
+
+    /// <summary>
+    /// A speed given after a crossing at the fix being flown to, in one block, is the newer instruction (7110.65 5-7-1.c):
+    /// the 250 stands, the crossing's 210 is cancelled on the chain, and nothing leaves the 210 as the aircraft's assignment.
+    /// </summary>
+    [Fact]
+    public void SpeedAfterACrossingAtTheFixFlownTo_LeavesTheAssignedSpeed()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes = [FixOnFinal("ALPHA", 34.0, null), FixOnFinal("BRAVO", 33.0, null), FixOnFinal("CHRLY", 25.0, null)];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        CommandResult dct = DispatchCrossingDirect(jet, "CHRLY", OnFinal(25.0), 5000, 210, 250);
+        Assert.True(dct.Success, dct.Message);
+        Assert.Equal(250.0, jet.Targets.AssignedSpeed);
+        Assert.Equal(250.0, jet.Targets.TargetSpeed);
+        Assert.Null(nav.Fixes[2].SpeedTransmissionId);
+        Assert.Null(SpacingCeiling(nav));
+    }
+
+    /// <summary>
+    /// A crossing speed given in the approach clearance's own transmission is restated with it and stands (7110.65 5-7-1.c):
+    /// "SPD 220, CFIX VPCOL 3000 210, CAPP I28R" in one transmission flies the 210 at VPCOL even though the ATC speed is in force.
+    /// </summary>
+    [Fact]
+    public void CrossingSpeed_RestatedWithTheApproachClearance_IsFlownAtItsFix()
+    {
+        SimulationEngine engine = BuildEngine();
+        (double Lat, double Lon) vpcolPos =
+            NavigationDatabase.Instance.GetFixPosition("VPCOL") ?? throw new InvalidOperationException("VPCOL missing");
+        var vpcol = new LatLon(vpcolPos.Lat, vpcolPos.Lon);
+        LatLon position = GeoMath.ProjectPoint(vpcol, Oak28R().TrueHeading.ToReciprocal(), 10.0);
+        AircraftState jet = MakeAircraft(Subject, "B738", position, new TrueHeading(GeoMath.BearingTo(position, vpcol)), 3000, 220);
+        jet.Declination = 13.0;
+        jet.Procedure = new AircraftProcedure();
+        jet.Targets.NavigationRoute.Add(new NavigationTarget { Name = "VPCOL", Position = vpcol });
+        engine.World.AddAircraft(jet);
+
+        var capp = new ClearedApproachCommand("I28R", "KOAK", false, null, null, null, "VPCOL", vpcolPos.Lat, vpcolPos.Lon, null, null);
+        var compound = new CompoundCommand([
+            new ParsedBlock(
+                null,
+                [new SpeedCommand(220), new CrossFixCommand("VPCOL", vpcolPos.Lat, vpcolPos.Lon, 3000, CrossFixAltitudeType.At, 210), capp]
+            ),
+        ]);
+        CommandResult result = CommandDispatcher.DispatchCompound(compound, jet, TestDispatch.Context(Random.Shared));
+        Assert.True(result.Success, result.Message);
+
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(jet.Phases!.CurrentPhase);
+        engine.TickPhysics(0.25);
+        Assert.True(
+            jet.Targets.HasExplicitSpeedCommand,
+            $"explicit cleared: target={jet.Targets.TargetSpeed} assigned={jet.Targets.AssignedSpeed} stamp={nav.Fixes[0].SpeedTransmissionId} "
+                + $"dist={GeoMath.DistanceNm(jet.Position, new LatLon(Oak28R().ThresholdLatitude, Oak28R().ThresholdLongitude)):F1}"
+        );
+        Assert.NotNull(nav.Fixes[0].SpeedTransmissionId);
+
+        Assert.Equal(210.0, jet.Targets.TargetSpeed);
+    }
+
+    /// <summary>
+    /// A speed given after a crossing in the same block is the newer instruction (7110.65 5-7-1.c): the crossing's speed is
+    /// cancelled on the chain, the assigned 250 stands past CHRLY, and nothing leaves the crossing's 210 as the assignment —
+    /// the crossing is at a fix the phase still flies ahead of, which the phase's route also carries until it is reached.
+    /// </summary>
+    [Fact]
+    public void SpeedAfterACrossingInOneBlock_LeavesTheAssignedSpeed()
+    {
+        SimulationEngine engine = BuildEngine();
+        List<ApproachFix> fixes =
+        [
+            FixOnFinal("ALPHA", 34.0, null),
+            FixOnFinal("BRAVO", 33.0, null),
+            FixOnFinal("CHRLY", 25.0, null),
+            FixOnFinal("DELTA", 20.0, null),
+        ];
+        AircraftState jet = AddJetOnFinalFixes(engine, 36.0, 220, fixes);
+        var nav = (ApproachNavigationPhase)jet.Phases!.CurrentPhase!;
+
+        LatLon bravo = OnFinal(33.0);
+        LatLon chrly = OnFinal(25.0);
+        var direct = new ConstrainedForceDirectToCommand(
+            [new ResolvedFix("BRAVO", bravo.Lat, bravo.Lon)],
+            new Dictionary<int, ConstrainedFixAltitude> { [0] = new(5000, CrossFixAltitudeType.At) },
+            null,
+            null
+        );
+        var cfix = new CrossFixCommand("CHRLY", chrly.Lat, chrly.Lon, 5000, CrossFixAltitudeType.At, 210);
+        var compound = new CompoundCommand([new ParsedBlock(null, [direct, cfix, new SpeedCommand(250)])]);
+        CommandResult dct = CommandDispatcher.DispatchCompound(compound, jet, TestDispatch.Context(Random.Shared));
+        Assert.True(dct.Success, dct.Message);
+        Assert.Equal(250.0, jet.Targets.AssignedSpeed);
+        Assert.Equal(250.0, jet.Targets.TargetSpeed);
+        Assert.Null(nav.Fixes[2].SpeedTransmissionId);
+
+        for (int i = 0; (i < 4 * 900) && (nav.CurrentFixIndex < 2); i++)
+        {
+            engine.TickPhysics(0.25);
+        }
+
+        Assert.Equal(2, nav.CurrentFixIndex);
+        Assert.Equal(250.0, jet.Targets.AssignedSpeed);
+        Assert.True(jet.Targets.TargetSpeed is null or >= 250.0, $"target {jet.Targets.TargetSpeed} kt after CHRLY");
     }
 
     /// <summary>A B738 at 180 kt ahead of a 210 kt maximum keeps its own 180 kt: the limit is a ceiling, not a cue to speed up.</summary>

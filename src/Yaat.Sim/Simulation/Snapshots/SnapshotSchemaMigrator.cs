@@ -36,7 +36,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 59;
+    public const int CurrentSchemaVersion = 60;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -515,6 +515,11 @@ public static class SnapshotSchemaMigrator
         // V58→V59: GroundNavigatorDto.ReacquireGateArmed added, the establish-straight gate's decision on the current straight,
         //   so a restore resumes it instead of re-deciding it from the restored speed. No data transformation: schema 58 carried
         //   no decision, so the field reads false and a straight restored from a pre-59 snapshot starts unarmed.
+
+        // V59→V60: ApproachFixDto.SpeedTransmissionId added (nullable): the transmission of a controller's speed stamped on
+        //   the fix, told apart from a published one so an ATC speed in force outranks the published speed alone. No data
+        //   transformation: a pre-60 fix restores it null, so its speed reads as published and an ATC speed in force over it
+        //   writes nothing at that fix, as it did before.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

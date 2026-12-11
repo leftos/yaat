@@ -1104,6 +1104,7 @@ internal static class ApproachDirectTo
                     {
                         CrossingTransmissionId = onChain?.CrossingTransmissionId,
                         HoldAfterAltitudeFt = onChain?.HoldAfterAltitudeFt,
+                        SpeedTransmissionId = onChain?.SpeedTransmissionId,
                     }
                 );
             }
