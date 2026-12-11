@@ -21,6 +21,15 @@ public static class PilotSayBuilder
     public static string BuildAltitude(AircraftState aircraft)
     {
         int alt = RoundToNearest(aircraft.Altitude, 100);
+        // At or below a standing ceiling (a controller's at-or-below band, a military or refuelling block, a level-off
+        // under an airspace shelf; never the Class B cap) the pilot answers the present altitude (P/CG SAY ALTITUDE)
+        // rather than "leaving X for Y" against the ceiling, which CM stores as the assigned altitude. The comparison is
+        // the physics' own snap, so the answer agrees with what the aircraft does.
+        if ((aircraft.ControllerAltitudeCeiling is { } ceiling) && (aircraft.Altitude <= ceiling + FlightPhysics.AltitudeSnapFt))
+        {
+            return PlainAltitude(alt);
+        }
+
         double? target = aircraft.Targets.AssignedAltitude;
         if (target is null)
         {

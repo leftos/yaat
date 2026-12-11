@@ -356,7 +356,7 @@
         { "verb": "SSPD", "aliases": [], "description": "Say speed (e.g. \"two five zero knots\")" },
         { "verb": "SMACH", "aliases": [], "description": "Say Mach (e.g. \"Mach point seven eight\")" },
         { "verb": "SEAPP", "aliases": [], "description": "Say expected approach" },
-        { "verb": "SALT", "aliases": [], "description": "Say altitude (e.g. \"Leaving five thousand for eight thousand\")" },
+        { "verb": "SALT", "aliases": ["valt"], "description": "Say altitude (e.g. \"Level five thousand\", \"Leaving five thousand for eight thousand\")" },
         { "verb": "SHDG", "aliases": [], "description": "Say heading (e.g. \"Heading two seven zero, direct MENLO\")" },
         { "verb": "SPOS", "aliases": [], "description": "Say position relative to a route/DCT fix or sizeable airport (e.g. \"one two miles east of WAITZ (three zero miles east of KOAK)\")" }
       ],

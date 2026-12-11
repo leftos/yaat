@@ -116,15 +116,22 @@ public class ChainedReadbackBandTests
     }
 
     /// <summary>
-    /// A command with no readback clause (acknowledging a contact, a say-exit-fix estimate) chains nothing: the climb beside
-    /// it is the only clause and keeps its quiet rows.
+    /// A command with no readback clause (acknowledging a contact, a say-exit-fix estimate, a say altitude) chains nothing:
+    /// the climb beside it is the only clause and keeps its quiet rows.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Quiet_OneSpokenCommandBesideOneWithNoClause_KeepsItsQuietRows(bool acknowledge)
+    [InlineData("acknowledge")]
+    [InlineData("say-exit-fix")]
+    [InlineData("say-altitude")]
+    public void Quiet_OneSpokenCommandBesideOneWithNoClause_KeepsItsQuietRows(string silentKind)
     {
-        ParsedCommand silent = acknowledge ? new AcknowledgePilotContactCommand() : new SayExitFixEstimateCommand();
+        ParsedCommand silent = silentKind switch
+        {
+            "acknowledge" => new AcknowledgePilotContactCommand(),
+            "say-exit-fix" => new SayExitFixEstimateCommand(),
+            "say-altitude" => new SayAltitudeCommand(),
+            _ => throw new ArgumentOutOfRangeException(nameof(silentKind), silentKind, null),
+        };
         var compound = new CompoundCommand([new ParsedBlock(null, [new ClimbMaintainCommand(16000), silent])]);
 
         Assert.Contains(Spoken(compound, FrequencyLoadBand.Quiet), tts => tts.Contains("climbing", StringComparison.Ordinal));

@@ -1094,6 +1094,9 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
 - **Phrasing:** "SAY ALTITUDE" (validation context)
   **Canonical:** `SayAltitude`
   **Notes:** `PhraseologyRules.cs:519-520`. "Say flight level" variant uncovered — see MissingRule.
+- **Phrasing:** "VERIFY ALTITUDE"
+  **Canonical:** `SayAltitude`
+  **Notes:** the `verify your? altitude` rule in `PhraseologyRules.All` (SttOnly, so the readback keeps "say altitude"); typed alias `VALT`.
 
 ##### MissingRule
 - **Phrasing:** "SQUAWK MAYDAY ON 7700"
@@ -1125,7 +1128,7 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
 - **Phrasing:** "STOP ADS-B TRANSMISSIONS, AND IF ABLE, SQUAWK THREE/ALFA (code)"
   **Canonical:** `??`
   **Notes:** no `StopAdsB` canonical.
-- **Phrasing:** "VERIFY AT (altitude/flight level)" / "VERIFY ASSIGNED ALTITUDE (altitude)" / "VERIFY ASSIGNED FLIGHT LEVEL (flight level)" / "VERIFY ALTITUDE" / "VERIFY FLIGHT LEVEL"
+- **Phrasing:** "VERIFY AT (altitude/flight level)" / "VERIFY ASSIGNED ALTITUDE (altitude)" / "VERIFY ASSIGNED FLIGHT LEVEL (flight level)" / "VERIFY FLIGHT LEVEL"
   **Canonical:** `??`
   **Notes:** Mode-C altitude verification. `SayAltitude` semantics differ. Also at §4-5.
 - **Phrasing:** "VERIFY USING TWO NINER NINER TWO AS YOUR ALTIMETER SETTING"

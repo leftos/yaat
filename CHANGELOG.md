@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- SALT inside an at-or-below altitude band answers the present altitude after the readback, never reading back "say altitude"; VALT and "verify altitude" work too.
 - In solo sessions the pilot no longer speaks instructor hints such as "Traffic not in sight — issue RTIS first"; they show in the terminal only.
 - A student on a tower position with no STARS TCP now gets its own top row, and its facility first, in the Initiate handoff and Point out flyouts.
 - In a solo room, instructors see the traffic's callsign in pilot readbacks, such as "follow N2468K"; the student still sees "follow the traffic".

@@ -1223,6 +1223,9 @@ public static class PhraseologyRules
             new(["say", "mach"], "SMACH", SayMach),
             new(["say", "altitude"], "SALT", SayAltitude),
             new(["say", "your?", "altitude"], "SALT", SayAltitude),
+            // 7110.65 5-2-15.d "VERIFY ALTITUDE": answered the same way as SAY ALTITUDE. SttOnly, so the pilot's
+            // readback keeps the "say altitude" form and no controller-side wording speaks this one.
+            new(["verify", "your?", "altitude"], "SALT", SayAltitude, SttOnly: true),
             new(["say", "heading"], "SHDG", SayHeading),
             new(["say", "your?", "heading"], "SHDG", SayHeading),
             new(["say", "position"], "SPOS", SayPosition),

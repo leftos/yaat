@@ -782,7 +782,7 @@ These mutate ASDE-X display state only; they never change the underlying scenari
 | Say speed | `SSPD` | — | Aircraft reports current speed (includes Mach at/above FL240) |
 | Say mach | `SMACH` | — | Aircraft reports current Mach number |
 | Say expected approach | `SEAPP` | — | Aircraft reports expected approach |
-| Say altitude | `SALT` | — | Aircraft reports current and target altitude |
+| Say altitude | `SALT` | `VALT` | Aircraft reports its altitude: `Level X`, `Leaving X for Y`, or the plain present altitude inside a controller at-or-below band; never read back as a command |
 | Say heading | `SHDG` | — | Aircraft reports heading (includes direct-to fix if navigating) |
 | Say position | `SPOS` | — | Aircraft reports position relative to a route/DCT fix or sizeable airport |
 | Spawn now | `SPAWN` | — | — |
@@ -2768,7 +2768,7 @@ Make an aircraft broadcast information. Output uses spoken pilot phraseology per
 | `SSPD` | Aircraft reports current speed (e.g. `two five zero knots`; includes Mach at/above FL240) |
 | `SMACH` | Aircraft reports current Mach number (e.g. `Mach point seven eight`) |
 | `SEAPP` | Aircraft reports expected approach (e.g. `Expecting the ILS one niner left approach`) or `Negative, no approach assigned`; for an expected visual, `Expecting the visual approach runway 28R` |
-| `SALT` | Aircraft reports altitude and vertical trend (e.g. `Leaving five thousand three hundred for eight thousand`) |
+| `SALT` (alias `VALT`) | Aircraft reports altitude: `Level five thousand`, `Leaving five thousand three hundred for eight thousand`, or the plain present altitude when it is inside a controller at-or-below band. In solo training the answer is a pilot readback queued on the frequency after the readbacks of the commands before it; "say altitude" itself is never read back. Spoken "verify (your) altitude" maps to `SALT` |
 | `SHDG` | Aircraft reports heading (e.g. `Heading two seven zero, direct MENLO`) |
 | `SPOS` | Aircraft reports position relative to a fix on its filed route, DCT queue, or departure/destination airport, with a parenthetical airport reference when the anchor is a fix (e.g. `one two miles east of WAITZ (three zero miles east of KOAK)`). Falls back to the nearest sizeable airport when off-route. |
 

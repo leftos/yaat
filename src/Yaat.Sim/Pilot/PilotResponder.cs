@@ -362,11 +362,12 @@ public static partial class PilotResponder
 
     /// <summary>
     /// Whether <paramref name="cmd"/> is read back with no clause at all (acknowledging a pilot's contact, a say-exit-fix
-    /// estimate, which the pilot answers with a report of its own, a say again, which the pilot answers by repeating
-    /// itself once its own line has gone out), so it chains nothing.
+    /// estimate, which the pilot answers with a report of its own, a say altitude, which the pilot answers with the
+    /// altitude itself, a say again, which the pilot answers by repeating itself once its own line has gone out), so it
+    /// chains nothing.
     /// </summary>
     private static bool HasNoReadbackClause(ParsedCommand cmd) =>
-        cmd is AcknowledgePilotContactCommand or SayExitFixEstimateCommand or SayAgainCommand;
+        cmd is AcknowledgePilotContactCommand or SayExitFixEstimateCommand or SayAltitudeCommand or SayAgainCommand;
 
     /// <summary>The terminal form of the pilot's answer to a say again when it has said nothing (the SAY column carries the callsign).</summary>
     public const string NothingToRepeatTerminal = "I didn't say anything";

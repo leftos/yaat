@@ -1536,6 +1536,8 @@ public class PhraseologyMapperTests
     [InlineData("say speed", "SSPD")]
     [InlineData("say your speed", "SSPD")]
     [InlineData("say altitude", "SALT")]
+    [InlineData("verify altitude", "SALT")]
+    [InlineData("verify your altitude", "SALT")]
     [InlineData("say heading", "SHDG")]
     [InlineData("say position", "SPOS")]
     [InlineData("report position", "SPOS")]

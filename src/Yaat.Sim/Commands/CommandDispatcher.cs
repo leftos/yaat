@@ -2224,8 +2224,18 @@ public static class CommandDispatcher
                 ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayMach", aircraft.Callsign, PilotSayBuilder.BuildMach(aircraft)));
                 return Ok("");
             case SayAltitudeCommand:
-                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayAltitude", aircraft.Callsign, PilotSayBuilder.BuildAltitude(aircraft)));
+            {
+                string altitudeAnswer = PilotSayBuilder.BuildAltitude(aircraft);
+                if (ctx.SoloTrainingMode)
+                {
+                    // Solo queues the answer on the frequency, so it follows the readback of the commands before it.
+                    PilotResponder.QueueSoloPilotReadback(aircraft, altitudeAnswer, PilotResponder.SourceSayReadback);
+                    return Ok("");
+                }
+
+                ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayAltitude", aircraft.Callsign, altitudeAnswer));
                 return Ok("");
+            }
             case SayHeadingCommand:
                 ctx.TerminalEmitter?.Invoke(new TerminalEntry("SayHeading", aircraft.Callsign, PilotSayBuilder.BuildHeading(aircraft)));
                 return Ok("");

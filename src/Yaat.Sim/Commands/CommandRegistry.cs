@@ -2429,7 +2429,14 @@ public static class CommandRegistry
                 false,
                 ["SEAPP"]
             ),
-            Bare(SayAltitude, "Say Altitude", "Broadcast", new QueueDimensions(CommandDimension.None, CommandDimension.None), false, ["SALT"]),
+            Bare(
+                SayAltitude,
+                "Say Altitude",
+                "Broadcast",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["SALT", "VALT"]
+            ),
             Bare(SayHeading, "Say Heading", "Broadcast", new QueueDimensions(CommandDimension.None, CommandDimension.None), false, ["SHDG"]),
             Bare(SayPosition, "Say Position", "Broadcast", new QueueDimensions(CommandDimension.None, CommandDimension.None), false, ["SPOS"]),
             Cmd(
