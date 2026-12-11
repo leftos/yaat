@@ -5,6 +5,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Faa;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
@@ -3531,7 +3532,14 @@ internal static class PatternCommandHandler
         }
 
         // S-turns are inserted before FinalApproachPhase or during downwind/base.
-        var sturnPhase = new STurnPhase { InitialDirection = initialDirection, Count = count };
+        // Before the FAF on the approach navigation the approach speed stays (no slowing to holding speed).
+        ApproachNavigationPhase? approachNav = aircraft.Phases.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: false } nav ? nav : null;
+        var sturnPhase = new STurnPhase
+        {
+            InitialDirection = initialDirection,
+            Count = count,
+            KeepApproachSpeed = approachNav is not null,
+        };
 
         // When S-turns are issued while already on final, resume the approach after them so
         // the aircraft re-captures the glideslope instead of advancing straight to Landing
@@ -3539,6 +3547,14 @@ internal static class PatternCommandHandler
         if (aircraft.Phases.CurrentPhase is FinalApproachPhase fa)
         {
             aircraft.Phases.InsertAfterCurrent([sturnPhase, fa.CloneForResume()]);
+        }
+        else if (approachNav is not null)
+        {
+            // Before the FAF: suspend the approach navigation, fly the S-turns, then resume it at the fix it was flying to
+            // or a later one the aircraft has passed meanwhile.
+            // The route to the fix would steer the aircraft back over the S-turn headings; the resume lays it again.
+            aircraft.Targets.NavigationRoute.Clear();
+            aircraft.Phases.InsertAfterCurrent([sturnPhase, approachNav.CloneForSTurnResume()]);
         }
         else
         {

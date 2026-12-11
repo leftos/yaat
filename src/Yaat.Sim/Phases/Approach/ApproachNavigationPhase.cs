@@ -18,6 +18,9 @@ public sealed class ApproachNavigationPhase : Phase
 
     private const double FixArrivalThresholdNm = 0.5;
 
+    /// <summary>Two consecutive fixes nearer than this are one spot: the leg between them has no course.</summary>
+    private const double SameSpotNm = 0.01;
+
     private int _currentFixIndex;
 
     /// <summary>
@@ -64,6 +67,13 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     public bool KeepsAltitudeHold { get; init; }
 
+    /// <summary>
+    /// Set on the copy that resumes this navigation after S-turns given before the final approach fix: the index of the fix
+    /// it was flying to when the S-turns began. The resume starts there and skips forward past every fix the aircraft is now
+    /// nearer the threshold than, never back. Null for every other approach navigation.
+    /// </summary>
+    internal int? ResumeFromFixIndex { get; init; }
+
     public override string Name => "ApproachNav";
 
     /// <summary>
@@ -107,7 +117,7 @@ public sealed class ApproachNavigationPhase : Phase
             StartMissedSequence(ctx);
         }
 
-        _currentFixIndex = PostTurnJoin is { } join ? FirstFixAheadOnInbound(ctx.Aircraft.Position, join) : 0;
+        _currentFixIndex = StartFixIndex(ctx);
         if (_currentFixIndex < Fixes.Count)
         {
             NavigateToCurrentFix(ctx);
@@ -146,6 +156,97 @@ public sealed class ApproachNavigationPhase : Phase
             ctx.Targets.ForgetFix(fix.Name);
         }
     }
+
+    /// <summary>
+    /// The fix the phase starts at: a resume after S-turns starts at its fix and skips the fixes passed since; after a
+    /// procedure turn, the first fix still ahead on the inbound line; otherwise the first fix.
+    /// </summary>
+    private int StartFixIndex(PhaseContext ctx)
+    {
+        if (ResumeFromFixIndex is { } resumeAt)
+        {
+            return FirstFixNotPassed(resumeAt, ctx);
+        }
+
+        return PostTurnJoin is { } join ? FirstFixAheadOnInbound(ctx.Aircraft.Position, join) : 0;
+    }
+
+    /// <summary>
+    /// From <paramref name="fromIndex"/> on, the first fix the aircraft has not passed, or <c>Fixes.Count</c> when it has
+    /// passed every one: never an index below <paramref name="fromIndex"/>. A fix is passed once the aircraft is abeam it or
+    /// beyond on the course of the leg into it (<see cref="InboundBearingDeg"/>).
+    /// </summary>
+    internal int FirstFixNotPassed(int fromIndex, PhaseContext ctx)
+    {
+        int index = fromIndex;
+        while ((index < Fixes.Count) && IsFixPassed(index, ctx))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    /// <summary>Whether the aircraft is abeam the fix at <paramref name="index"/> or beyond it on the leg into it.</summary>
+    private bool IsFixPassed(int index, PhaseContext ctx) =>
+        (InboundBearingDeg(index, ctx) is { } bearing) && (GeoMath.AlongTrackDistanceNmRaw(ctx.Aircraft.Position, FixPosition(index), bearing) >= 0);
+
+    /// <summary>
+    /// The course of the leg into the fix at <paramref name="index"/>: from the nearest fix before it at least
+    /// <see cref="SameSpotNm"/> away from it; with none, from it to the nearest such fix after it; with none either, the final
+    /// approach course (the runway's); null with no runway in the context.
+    /// </summary>
+    private double? InboundBearingDeg(int index, PhaseContext ctx)
+    {
+        LatLon fix = FixPosition(index);
+        if (NearestDistinctFix(index, -1) is { } before)
+        {
+            return GeoMath.BearingTo(FixPosition(before), fix);
+        }
+
+        if (NearestDistinctFix(index, 1) is { } after)
+        {
+            return GeoMath.BearingTo(fix, FixPosition(after));
+        }
+
+        return ctx.Runway?.TrueHeading.Degrees;
+    }
+
+    /// <summary>
+    /// Walking from <paramref name="index"/> in <paramref name="step"/> (-1 back, +1 forward), the nearest fix at least
+    /// <see cref="SameSpotNm"/> from the fix at <paramref name="index"/>; null when there is none.
+    /// </summary>
+    private int? NearestDistinctFix(int index, int step)
+    {
+        LatLon fix = FixPosition(index);
+        for (int i = index + step; (i >= 0) && (i < Fixes.Count); i += step)
+        {
+            if (GeoMath.DistanceNm(FixPosition(i), fix) >= SameSpotNm)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    private LatLon FixPosition(int index) => new(Fixes[index].Latitude, Fixes[index].Longitude);
+
+    /// <summary>
+    /// A copy of this navigation, with the same configuration, that resumes it after S-turns given before the final approach
+    /// fix: it starts at the fix this one is flying to, or a later one the aircraft has passed meanwhile.
+    /// </summary>
+    internal ApproachNavigationPhase CloneForSTurnResume() =>
+        new()
+        {
+            Fixes = Fixes,
+            PostTurnJoin = PostTurnJoin,
+            IsMissedApproach = IsMissedApproach,
+            KeepsAltitudeHold = KeepsAltitudeHold,
+            ResumeFromFixIndex = _currentFixIndex,
+            // A follower's latched spacing ceiling survives the S-turns, as it survives a snapshot.
+            _spacingCeilingKts = _spacingCeilingKts,
+        };
 
     /// <summary>The index of the first fix no farther from the inbound anchor, along the inbound course, than the aircraft.</summary>
     internal int FirstFixAheadOnInbound(LatLon aircraftPosition, ProcedureTurnInbound join)
@@ -1005,6 +1106,7 @@ public sealed class ApproachNavigationPhase : Phase
             IsMissedApproach = IsMissedApproach,
             KeepsAltitudeHold = KeepsAltitudeHold,
             SpacingCeilingKts = _spacingCeilingKts,
+            ResumeFromFixIndex = ResumeFromFixIndex,
         };
 
     public static ApproachNavigationPhase FromSnapshot(ApproachNavigationPhaseDto dto)
@@ -1019,6 +1121,7 @@ public sealed class ApproachNavigationPhase : Phase
             PostTurnJoin = postTurnJoin,
             IsMissedApproach = dto.IsMissedApproach,
             KeepsAltitudeHold = dto.KeepsAltitudeHold,
+            ResumeFromFixIndex = dto.ResumeFromFixIndex,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
             _currentFixIndex = dto.CurrentFixIndex,

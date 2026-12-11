@@ -1573,6 +1573,11 @@ public sealed class STurnPhaseDto : PhaseDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double? PriorAssignedSpeed { get; init; }
+
+    /// <summary>The S-turns keep the approach speed (given before the FAF). Optional and written only when true, so
+    /// recordings made before the field deserialize cleanly and read false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepApproachSpeed { get; init; }
 }
 
 public sealed class StopAndGoPhaseDto : PhaseDto
@@ -2423,6 +2428,11 @@ public sealed class ApproachNavigationPhaseDto : PhaseDto
     /// <summary>The latched ceiling of a follower's pre-final spacing (kt); null when not latched. Optional so recordings
     /// made before the field deserialize cleanly.</summary>
     public double? SpacingCeilingKts { get; init; }
+
+    /// <summary>The fix index a resume after S-turns starts from; null for every other navigation. Optional and written only
+    /// when set, so recordings made before the field deserialize cleanly and read null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int? ResumeFromFixIndex { get; init; }
 }
 
 public sealed class InterceptCoursePhaseDto : PhaseDto

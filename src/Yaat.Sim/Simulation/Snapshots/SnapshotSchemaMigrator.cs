@@ -521,6 +521,11 @@ public static class SnapshotSchemaMigrator
         //   transformation: a pre-60 fix restores it null, so its speed reads as published and an ATC speed in force over it
         //   writes nothing at that fix, as it did before.
 
+        // V60 (no bump): STurnPhaseDto.KeepApproachSpeed added, marking S-turns given before the FAF that keep the approach
+        //   speed; written only when true, and an older snapshot reads false. ApproachNavigationPhaseDto.ResumeFromFixIndex
+        //   added, the fix index a resume after those S-turns starts from; written only when set, and an older snapshot reads
+        //   null.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

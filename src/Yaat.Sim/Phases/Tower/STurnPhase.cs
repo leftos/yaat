@@ -24,6 +24,12 @@ public sealed class STurnPhase : Phase
     public required TurnDirection InitialDirection { get; init; }
     public int Count { get; init; } = 2;
 
+    /// <summary>
+    /// True for S-turns given on the approach navigation before the final approach fix: the approach speed (or an ATC speed)
+    /// the aircraft is flying stays, with no slowing to holding speed.
+    /// </summary>
+    public bool KeepApproachSpeed { get; init; }
+
     public override string Name => "S-Turns";
 
     public override bool ManagesSpeed => true;
@@ -44,6 +50,7 @@ public sealed class STurnPhase : Phase
             SpeedReduced = _speed.SpeedReduced,
             SpeedTakenOver = _speed.SpeedTakenOver,
             PriorAssignedSpeed = _speed.PriorAssignedSpeed,
+            KeepApproachSpeed = KeepApproachSpeed,
         };
 
     public static STurnPhase FromSnapshot(STurnPhaseDto dto)
@@ -52,6 +59,7 @@ public sealed class STurnPhase : Phase
         {
             InitialDirection = (TurnDirection)dto.InitialDirection,
             Count = dto.Count,
+            KeepApproachSpeed = dto.KeepApproachSpeed,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
         };
@@ -80,8 +88,9 @@ public sealed class STurnPhase : Phase
 
         // 7110.65 §5-7-1.b.4: do not assign a speed adjustment inside the FAF / 5 nm final.
         // S-turns are a lateral spacing tool; only slow to holding speed when issued outside that
-        // boundary (downwind/base or early vectors), never on an established short final.
-        if (!IsInsideFinalApproach(ctx))
+        // boundary (downwind/base or early vectors), never on an established short final. On the approach navigation before
+        // the FAF the approach speed stays.
+        if (!KeepApproachSpeed && !IsInsideFinalApproach(ctx))
         {
             _speed.Reduce(ctx);
         }
