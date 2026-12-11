@@ -853,8 +853,12 @@ public static partial class PilotResponder
         cmd switch
         {
             _ when VariedBuilderClause(cmd, aircraft) is { } built => VaryBuilderClause(cmd, built, aircraft.Callsign, speechContext, trace),
-            LineUpAndWaitCommand luaw => AppendWithoutDelayClause(BuildRunwayInstructionClause(aircraft, "line up and wait"), luaw.WithoutDelay)
-                ?? VerbalizeDual(luaw, aircraft.Callsign, speechContext, trace),
+            LineUpAndWaitCommand luaw => AppendWithoutDelayClause(
+                (BuildRunwayInstructionClause(aircraft, "line up and wait") is { } runwayClause)
+                    ? AppendIntersectionClause(runwayClause, aircraft.Phases?.LineUpIntersectionTaxiway)
+                    : null,
+                luaw.WithoutDelay
+            ) ?? VerbalizeDual(luaw, aircraft.Callsign, speechContext, trace),
             ClearedForTakeoffCommand cto => BuildTakeoffClearanceClause(
                 aircraft,
                 cto.Immediate ? "cleared for immediate takeoff" : "cleared for takeoff",
@@ -1789,8 +1793,15 @@ public static partial class PilotResponder
     {
         const string lead = "line up and wait";
         PilotSpeechText clause = BuildRunwayInstructionClause(aircraft, lead) ?? new PilotSpeechText(lead, lead);
-        return intersection is null ? clause : AppendClause(clause, $" at {intersection}", $" at {PhraseologyVerbalizer.SpellTaxiway(intersection)}");
+        return AppendIntersectionClause(clause, intersection);
     }
+
+    /// <summary>
+    /// <paramref name="clause"/> with " at E" after the runway for a line-up at <paramref name="intersection"/>, in the
+    /// wording <see cref="BuildLineUpAndWaitClause"/> and the line-up readback share; <paramref name="clause"/> itself with no intersection.
+    /// </summary>
+    private static PilotSpeechText AppendIntersectionClause(PilotSpeechText clause, string? intersection) =>
+        intersection is null ? clause : AppendClause(clause, $" at {intersection}", $" at {PhraseologyVerbalizer.SpellTaxiway(intersection)}");
 
     /// <summary><paramref name="clause"/> with <paramref name="terminal"/> and <paramref name="tts"/> appended, its RPO terminal line too.</summary>
     private static PilotSpeechText AppendClause(PilotSpeechText clause, string terminal, string tts) =>

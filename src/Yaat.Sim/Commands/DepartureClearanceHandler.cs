@@ -570,7 +570,13 @@ internal static class DepartureClearanceHandler
         // no departure hold-short downstream still fails with a specific message.
         if (currentPhase is TaxiingPhase or CrossingRunwayPhase)
         {
-            return StoreDepartureClearanceDuringTaxi(aircraft, request);
+            CommandResult stored = StoreDepartureClearanceDuringTaxi(aircraft, request);
+            if (stored.Success)
+            {
+                RememberDestinationBarIntersection(aircraft, currentTaxiway: null);
+            }
+
+            return stored;
         }
 
         // Aircraft is lining up — CTO can pre-satisfy the upcoming LUAW phase
@@ -668,7 +674,7 @@ internal static class DepartureClearanceHandler
         // Set the assigned runway and insert tower phases
         aircraft.Phases!.AssignedRunway = runway;
         aircraft.Procedure.DepartureRunway = runway.Designator;
-        RememberCrossingHoldIntersection(aircraft, holding.HoldShort, runway);
+        RememberRunwayHoldIntersection(aircraft, holding.HoldShort, runway);
         DepartureRouteResult? routeResult = InsertTowerPhasesAfterCurrent(
             aircraft,
             clearanceType,
@@ -687,16 +693,16 @@ internal static class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// A takeoff or line-up clearance given at a crossing hold (a runway the route crosses, or that hold re-armed by the controller)
-    /// departs <paramref name="runway"/> from the taxiway held on. When that taxiway is an intersection departure point for the end
-    /// departed (<see cref="RunwayEntryPoint.Resolve"/>), it is remembered (<see cref="PhaseList.LineUpIntersectionTaxiway"/>) so the
-    /// takeoff clearance's readback names it: "cleared for takeoff runway 28R at J" (7110.65 3-9-10.b). A destination-runway hold is
-    /// left as it is.
+    /// A takeoff or line-up clearance given at a runway hold (a runway the route crosses, that hold re-armed by the controller, or the
+    /// route's destination-runway bar) departs <paramref name="runway"/> from the taxiway held on. When that taxiway is an intersection
+    /// departure point for the end departed (<see cref="RunwayEntryPoint.Resolve"/>), it is remembered
+    /// (<see cref="PhaseList.LineUpIntersectionTaxiway"/>) so the line-up and takeoff readbacks name it: "line up and wait runway 1R at M",
+    /// "cleared for takeoff runway 28R at J" (7110.65 3-9-4.m, 3-9-10.b).
     /// </summary>
-    private static void RememberCrossingHoldIntersection(AircraftState aircraft, HoldShortPoint hold, RunwayInfo runway)
+    private static void RememberRunwayHoldIntersection(AircraftState aircraft, HoldShortPoint hold, RunwayInfo runway)
     {
         if (
-            (hold.Reason is not (HoldShortReason.RunwayCrossing or HoldShortReason.ExplicitHoldShort))
+            (hold.Reason is not (HoldShortReason.RunwayCrossing or HoldShortReason.ExplicitHoldShort or HoldShortReason.DestinationRunway))
             || (aircraft.Ground.Layout is not { } layout)
             || (aircraft.Phases is not { } phases)
         )
@@ -705,6 +711,58 @@ internal static class DepartureClearanceHandler
         }
 
         phases.LineUpIntersectionTaxiway = RunwayEntryPoint.Resolve(layout, hold.NodeId, runway.Designator, aircraft.Ground.CurrentTaxiway);
+    }
+
+    /// <summary>
+    /// Remembers (<see cref="PhaseList.LineUpIntersectionTaxiway"/>) the taxiway <see cref="RunwayEntryPoint.Resolve"/> names for the
+    /// assigned runway at the hold a clearance stored while taxiing applies at (<see cref="DepartureHoldShort"/>), or null at a
+    /// full-length bar, so a takeoff or line-up clearance carried to it reads back and lines up at its intersection: "line up and wait
+    /// runway 1R at M" (7110.65 3-9-4.m). Called when the clearance is stored while taxiing (with no current taxiway) and again when the
+    /// taxi applies it (with the aircraft's, as the departure queue resolves it), so a route changed since then never keeps the old
+    /// hold's taxiway. Null when the route has no such hold, no runway is assigned or no layout is loaded.
+    /// </summary>
+    internal static void RememberDestinationBarIntersection(AircraftState aircraft, string? currentTaxiway)
+    {
+        if (aircraft.Phases is { } phases)
+        {
+            phases.LineUpIntersectionTaxiway = DestinationBarEntry(aircraft, currentTaxiway);
+        }
+    }
+
+    /// <summary>
+    /// The intersection taxiway <see cref="RunwayEntryPoint.Resolve"/> names for the assigned runway at the route's
+    /// <see cref="DepartureHoldShort"/>, or null at a full-length bar, with no such hold, no runway assigned or no layout loaded.
+    /// </summary>
+    private static string? DestinationBarEntry(AircraftState aircraft, string? currentTaxiway) =>
+        (aircraft.Ground.Layout is { } layout)
+        && (aircraft.Phases?.AssignedRunway is { } runway)
+        && (aircraft.Ground.AssignedTaxiRoute is { } route)
+        && (DepartureHoldShort(route) is { } hold)
+            ? RunwayEntryPoint.Resolve(layout, hold.NodeId, runway.Designator, currentTaxiway)
+            : null;
+
+    /// <summary>
+    /// The hold a takeoff or line-up clearance stored while taxiing applies at: the route's last destination-runway hold
+    /// (authoritative), else its last explicit hold short that is not a spot, which handles "TAXI C E" + "HS 28R" + "CTO" given without
+    /// a RWY directive. Null when the route has neither.
+    /// </summary>
+    private static HoldShortPoint? DepartureHoldShort(TaxiRoute route)
+    {
+        HoldShortPoint? destination = null;
+        HoldShortPoint? explicitFallback = null;
+        foreach (HoldShortPoint hs in route.HoldShortPoints)
+        {
+            if (hs.Reason is HoldShortReason.DestinationRunway)
+            {
+                destination = hs;
+            }
+            else if (hs.Reason is HoldShortReason.ExplicitHoldShort && !HoldShortTarget.IsSpotTargetName(hs.TargetName))
+            {
+                explicitFallback = hs;
+            }
+        }
+
+        return destination ?? explicitFallback;
     }
 
     /// <summary>
@@ -1311,24 +1369,7 @@ internal static class DepartureClearanceHandler
             return new CommandResult(false, "No taxi route assigned");
         }
 
-        // Find the destination runway hold-short. Prefer DestinationRunway (authoritative);
-        // fall back to the last ExplicitHoldShort only when no destination exists
-        // (handles "TAXI C E" + "HS 28R" + "CTO" without a RWY directive).
-        HoldShortPoint? depHoldShort = null;
-        HoldShortPoint? explicitFallback = null;
-        foreach (HoldShortPoint hs in route.HoldShortPoints)
-        {
-            if (hs.Reason is HoldShortReason.DestinationRunway)
-            {
-                depHoldShort = hs;
-            }
-            else if (hs.Reason is HoldShortReason.ExplicitHoldShort && !HoldShortTarget.IsSpotTargetName(hs.TargetName))
-            {
-                explicitFallback = hs;
-            }
-        }
-
-        depHoldShort ??= explicitFallback;
+        HoldShortPoint? depHoldShort = DepartureHoldShort(route);
 
         if (depHoldShort?.TargetName is null)
         {

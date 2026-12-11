@@ -5,6 +5,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Simulation;
@@ -329,6 +330,30 @@ public class OakHoldShortRunwayClearanceTests(ITestOutputHelper output, OakPrefi
         AircraftState after = engine.FindAircraft(Callsign)!;
         Assert.Same(holding, after.Phases?.CurrentPhase);
         Assert.Null(after.Phases?.DepartureClearance);
+    }
+
+    /// <summary>
+    /// Held short of 28R at E, reached through its destination-runway bar, a LUAW reads back the intersection as the taxiway-hold path
+    /// does: "line up and wait runway 28R at E" (YAAT-3033).
+    /// </summary>
+    [Fact]
+    public void HoldingShortOf28ROnE_Luaw_ReadsBack28RAtE()
+    {
+        SimulationEngine engine = EngineHoldingShortOfRunway("TAXI D C E RWY 28R");
+        CommandResult luaw = SendCto(engine, "LUAW");
+        AircraftState aircraft = engine.FindAircraft(Callsign)!;
+        var compound = new CompoundCommand([new ParsedBlock(null, [new LineUpAndWaitCommand()])]);
+        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(
+            compound,
+            luaw,
+            aircraft,
+            PilotSpeechContext.Canonical,
+            ActiveRunways.Empty
+        );
+        Assert.NotNull(readback);
+        Assert.StartsWith("line up and wait runway 28R at E", readback.Terminal);
+        Assert.Contains("line up and wait runway two eight right at echo", readback.Tts);
+        Assert.Equal("E", aircraft.Phases?.LineUpIntersectionTaxiway);
     }
 
     /// <summary>Held short of 28R, <c>CTO 28R</c> is the clearance a bare CTO there is.</summary>

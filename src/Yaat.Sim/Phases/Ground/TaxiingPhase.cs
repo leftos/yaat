@@ -3695,6 +3695,7 @@ public sealed class TaxiingPhase : Phase
             return;
         }
 
+        Commands.DepartureClearanceHandler.RememberDestinationBarIntersection(ctx.Aircraft, ctx.Aircraft.Ground.CurrentTaxiway);
         var lineup = new LineUpPhase();
         bool isHeli = ctx.Category == AircraftCategory.Helicopter;
         Phase takeoffPhase = isHeli ? new HelicopterTakeoffPhase() : new TakeoffPhase();

@@ -124,10 +124,10 @@ public class RunwayEntryPointTests
     }
 
     [Fact]
-    public void TwoEntrancesOnTheSameSide_OnlyTheNearerIsFullLength()
+    public void TwoEntrancesOnTheSameSide_AtTheThreshold_AreBothFullLength()
     {
-        // KSMF 17R has A3 and A both on the same side of the end, ~27 ft apart — well inside the
-        // opposite-side band, so only the side test keeps them apart. Same side is always two entrances.
+        // KSMF 17R has A3 and A both on the same side of the end, ~27 ft apart. Same side is two entrances, but A sits
+        // ~31 ft past A3, inside MinIntersectionAlongFt of it, so it is not named as an intersection (YAAT-3033).
         AirportGroundLayout? smf = new TestAirportGroundData().GetLayout("SMF");
         if (smf is null)
         {
@@ -146,7 +146,7 @@ public class RunwayEntryPointTests
         }
 
         Assert.Null(RunwayEntryPoint.Resolve(smf, a3[0].Id, "17R", currentTaxiway: null));
-        Assert.Equal("A", RunwayEntryPoint.Resolve(smf, a[0].Id, "17R", currentTaxiway: null));
+        Assert.Null(RunwayEntryPoint.Resolve(smf, a[0].Id, "17R", currentTaxiway: null));
     }
 
     [Fact]
@@ -172,5 +172,40 @@ public class RunwayEntryPointTests
 
         Assert.Null(RunwayEntryPoint.Resolve(_layout, nodes[0].Id, "99X", currentTaxiway: null));
         Assert.Null(RunwayEntryPoint.Resolve(_layout, -1, "28R", currentTaxiway: null));
+    }
+
+    /// <summary>
+    /// YAAT-3033: a bar names an intersection only when it lies at least 100 ft down the runway from the full-length entrance and its
+    /// taxiway is not the full-length entrance's taxiway on either side. AVL 17 "A" sits 1 ft past A8 and MIA 09 "S1" level with S;
+    /// COS 17R's second "B1" bar, 284 ft down on the same side, is on the full-length entry's taxiway. SFO 1L at M (277 ft past A2), OAK
+    /// 28R at E (~1610 ft past B), TUS 12 at A3 and PHX 26 at A11 (both near the runway end but far past a full-length bar that sits
+    /// well behind it) stay intersections. Nodes come from the YAAT-3033 layout sweep; each is checked to carry its taxiway first,
+    /// so a regenerated layout fails here rather than testing another bar.
+    /// </summary>
+    [Theory]
+    [InlineData("AVL", "17", 137, "A", null)]
+    [InlineData("MIA", "09", 605, "S1", null)]
+    [InlineData("COS", "17R", 27, "B1", null)]
+    [InlineData("SFO", "1L", 881, "M", "M")]
+    [InlineData("OAK", "28R", 369, "E", "E")]
+    [InlineData("TUS", "12", 47, "A3", "A3")]
+    [InlineData("PHX", "26", 349, "A11", "A11")]
+    public void IntersectionGuard_NamesOnlyBarsDownTheRunwayOffTheFullLengthTaxiway(
+        string airport,
+        string runway,
+        int nodeId,
+        string taxiway,
+        string? expected
+    )
+    {
+        AirportGroundLayout? layout = new TestAirportGroundData().GetLayout(airport);
+        if (layout is null)
+        {
+            return;
+        }
+
+        Assert.True(layout.Nodes.TryGetValue(nodeId, out GroundNode? node), $"{airport} has no node {nodeId}");
+        Assert.Contains(taxiway, StraightTaxiways(node));
+        Assert.Equal(expected, RunwayEntryPoint.Resolve(layout, nodeId, runway, currentTaxiway: null));
     }
 }

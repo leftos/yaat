@@ -12,8 +12,9 @@ namespace Yaat.Sim.Data.Airport;
 /// the *opposite* side of the runway is the same entrance and is full length too, when it is either
 /// alongside the first (within <see cref="OppositeSideBandFt"/>) or on the same taxiway (a taxiway crossing
 /// the end at an angle puts its two bars several hundred feet apart along-track). Two hold shorts on the
-/// *same* side are always two different entrances — only the nearer one is full length; the other is an
-/// intersection and gets named, however close to the end it sits.
+/// *same* side are two entrances unless they share a taxiway; only the nearer is full length, and the other is
+/// named unless it sits within <see cref="MinIntersectionAlongFt"/> of it (measured from the full-length
+/// entrance, not the runway end).
 /// </summary>
 public static class RunwayEntryPoint
 {
@@ -27,6 +28,15 @@ public static class RunwayEntryPoint
     /// Pairs on the same taxiway skip this gate entirely — they are one crossing, not two entrances.
     /// </summary>
     public const double OppositeSideBandFt = 150;
+
+    /// <summary>
+    /// How far down the runway from the full-length entrance a hold short must sit to be named as an intersection
+    /// (feet). The YAAT-3033 sweep of the committed layouts found same-side bars named beside the full-length
+    /// entrance itself (KAVL 17 A 1 ft past A8, KMIA 09 S1 level with S, KSMF 17R A 31 ft past A3), while SFO 1L
+    /// at M sits 277 ft past A2. Measured from the full-length entrance, not the runway end, so a runway whose
+    /// full-length bar sits well behind the pavement end (KTUS 12, KPHX 26) still names its intersections.
+    /// </summary>
+    public const double MinIntersectionAlongFt = 100;
 
     /// <summary>
     /// The taxiway name of an intersection-departure entry point (e.g. "E" for KOAK 28R at Echo), or null
@@ -59,12 +69,7 @@ public static class RunwayEntryPoint
         double nearestFt = AlongTrackFt(nearest.Position, threshold, heading);
         bool oppositeSide = IsLeftOfCourse(node, threshold, heading) != IsLeftOfCourse(nearest, threshold, heading);
         string? taxiway = ResolveTaxiwayName(node, currentTaxiway);
-        bool sameTaxiway =
-            taxiway is not null
-            && ResolveTaxiwayName(nearest, currentTaxiway: null) is { } nearestTaxiway
-            && taxiway.Equals(nearestTaxiway, StringComparison.OrdinalIgnoreCase);
-
-        if (oppositeSide && ((alongFt - nearestFt <= OppositeSideBandFt) || sameTaxiway))
+        if (IsFullLengthEntrance(alongFt, nearestFt, oppositeSide, taxiway, nearest))
         {
             return null;
         }
@@ -84,6 +89,21 @@ public static class RunwayEntryPoint
             );
         }
         return taxiway;
+    }
+
+    /// <summary>
+    /// Whether a hold short <paramref name="alongFt"/> down the runway on <paramref name="taxiway"/> is the full-length entrance
+    /// <paramref name="nearest"/> (at <paramref name="nearestFt"/>) is: within <see cref="MinIntersectionAlongFt"/> past it,
+    /// on the full-length entrance's own taxiway on either side, or alongside it across the runway (<see cref="OppositeSideBandFt"/>).
+    /// </summary>
+    private static bool IsFullLengthEntrance(double alongFt, double nearestFt, bool oppositeSide, string? taxiway, GroundNode nearest)
+    {
+        bool sameTaxiway =
+            taxiway is not null
+            && ResolveTaxiwayName(nearest, currentTaxiway: null) is { } nearestTaxiway
+            && taxiway.Equals(nearestTaxiway, StringComparison.OrdinalIgnoreCase);
+
+        return (alongFt - nearestFt < MinIntersectionAlongFt) || sameTaxiway || (oppositeSide && (alongFt - nearestFt <= OppositeSideBandFt));
     }
 
     /// <summary>
