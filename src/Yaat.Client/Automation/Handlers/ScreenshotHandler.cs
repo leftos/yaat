@@ -4,6 +4,7 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Yaat.Client.Automation.Protocol;
@@ -19,7 +20,7 @@ namespace Yaat.Client.Automation.Handlers;
 /// <c>wait_until</c> takes the same target and captures it through <see cref="ParseTarget"/>, <see cref="Capture"/> and
 /// <see cref="Encode"/>.
 /// </summary>
-public sealed class ScreenshotHandler(NodeRegistry registry, TargetResolver targets) : IRequestHandler
+public sealed class ScreenshotHandler(NodeRegistry registry, TargetResolver targets, Func<TopLevel, PixelPoint> clientOrigin) : IRequestHandler
 {
     private const double BaseDpi = 96;
 
@@ -111,8 +112,110 @@ public sealed class ScreenshotHandler(NodeRegistry registry, TargetResolver targ
             return HandlerResult.ZeroSize(nodeId, elementType, size.Width, size.Height);
         }
 
-        return Render(visual, size, topLevel.RenderScaling);
+        return RenderTarget(visual, size, topLevel.RenderScaling);
     }
+
+    /// <summary>
+    /// Renders a target: an element alone, or a window with every visible window it owns drawn over it (see
+    /// <see cref="Compose"/>); a window with none open renders exactly as an element does.
+    /// </summary>
+    private RenderedTarget RenderTarget(Visual visual, Size size, double scale)
+    {
+        List<Window> owned = (visual is Window window) ? OwnedWindows(window) : [];
+        RenderedTarget shot = Render(visual, size, scale);
+        return (owned.Count == 0) ? shot : Compose((Window)visual, shot, owned);
+    }
+
+    /// <summary>
+    /// The visible windows whose owner chain reaches <paramref name="owner"/>, a dialog's own dialogs included, in
+    /// <see cref="NodeRegistry.GetRoots"/> order: depth-first, each window's owned windows right after it.
+    /// </summary>
+    private List<Window> OwnedWindows(Window owner) =>
+        [
+            .. registry
+                .GetRoots()
+                .OfType<Window>()
+                .Where(window => window.IsVisible && (window.ClientSize.Width > 0) && (window.ClientSize.Height > 0) && IsOwnedBy(window, owner)),
+        ];
+
+    private static bool IsOwnedBy(Window window, Window owner)
+    {
+        for (WindowBase? next = window.Owner; next is not null; next = (next as Window)?.Owner)
+        {
+            if (ReferenceEquals(next, owner))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Draws <paramref name="ownerShot"/> and then each of <paramref name="owned"/>, rendered at the owner's scale, onto one canvas
+    /// that is the union of their client rectangles, each placed at its client origin's offset from the owner's in physical pixels.
+    /// Area outside every window stays transparent. Disposes <paramref name="ownerShot"/> and every intermediate bitmap.
+    /// </summary>
+    private RenderedTarget Compose(Window owner, RenderedTarget ownerShot, List<Window> owned)
+    {
+        double scale = ownerShot.Scale;
+        List<Layer> layers = [new Layer(ownerShot, default)];
+        try
+        {
+            PixelPoint origin = clientOrigin(owner);
+            foreach (Window window in owned)
+            {
+                PixelPoint windowOrigin = clientOrigin(window);
+                var offset = new PixelVector(windowOrigin.X - origin.X, windowOrigin.Y - origin.Y);
+                layers.Add(new Layer(Render(window, window.ClientSize, scale), offset));
+            }
+
+            return DrawLayers(layers, scale, [.. owned.Select(TitleOf)]);
+        }
+        finally
+        {
+            foreach (Layer layer in layers)
+            {
+                layer.Shot.Bitmap.Dispose();
+            }
+        }
+    }
+
+    private static string TitleOf(Window window) => string.IsNullOrEmpty(window.Title) ? window.GetType().Name : window.Title;
+
+    private static RenderedTarget DrawLayers(List<Layer> layers, double scale, IReadOnlyList<string> titles)
+    {
+        int left = layers.Min(layer => layer.Offset.X);
+        int top = layers.Min(layer => layer.Offset.Y);
+        int right = layers.Max(layer => layer.Offset.X + layer.Shot.PixelSize.Width);
+        int bottom = layers.Max(layer => layer.Offset.Y + layer.Shot.PixelSize.Height);
+        var pixelSize = new PixelSize(right - left, bottom - top);
+        var canvas = new RenderTargetBitmap(pixelSize, new Vector(BaseDpi * scale, BaseDpi * scale));
+        try
+        {
+            using (DrawingContext context = canvas.CreateDrawingContext())
+            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            {
+                foreach (Layer layer in layers)
+                {
+                    // Skia reads the source rectangle in the bitmap's pixels and the destination in the canvas's DIPs.
+                    RenderTargetBitmap source = layer.Shot.Bitmap;
+                    var at = new Point((layer.Offset.X - left) / scale, (layer.Offset.Y - top) / scale);
+                    context.DrawImage(source, new Rect(source.PixelSize.ToSize(1)), new Rect(at, source.Size));
+                }
+            }
+
+            return new RenderedTarget(canvas, pixelSize, scale, titles);
+        }
+        catch
+        {
+            canvas.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>One window's render on a composed canvas, at <paramref name="Offset"/> pixels from the owner's client origin.</summary>
+    private sealed record Layer(RenderedTarget Shot, PixelVector Offset);
 
     private static RenderedTarget Render(Visual visual, Size size, double scale)
     {
@@ -121,7 +224,7 @@ public sealed class ScreenshotHandler(NodeRegistry registry, TargetResolver targ
         try
         {
             bitmap.Render(visual);
-            return new RenderedTarget(bitmap, pixelSize, scale);
+            return new RenderedTarget(bitmap, pixelSize, scale, []);
         }
         catch
         {
@@ -139,7 +242,13 @@ public sealed class ScreenshotHandler(NodeRegistry registry, TargetResolver targ
         using RenderTargetBitmap bitmap = rendered.Bitmap;
         using var stream = new MemoryStream();
         bitmap.Save(stream, PngBitmapEncoderOptions.Default);
-        return new ScreenshotResult(rendered.PixelSize.Width, rendered.PixelSize.Height, rendered.Scale, Convert.ToBase64String(stream.ToArray()));
+        return new ScreenshotResult(
+            rendered.PixelSize.Width,
+            rendered.PixelSize.Height,
+            rendered.Scale,
+            Convert.ToBase64String(stream.ToArray()),
+            rendered.ComposedWindows
+        );
     }
 }
 
@@ -147,4 +256,5 @@ public sealed class ScreenshotHandler(NodeRegistry registry, TargetResolver targ
 public sealed record ScreenshotTarget(ElementTarget Target, bool IsWindow);
 
 /// <summary>A target rendered on the UI thread, waiting to be encoded off it; <see cref="ScreenshotHandler.Encode"/> disposes the bitmap.</summary>
-public sealed record RenderedTarget(RenderTargetBitmap Bitmap, PixelSize PixelSize, double Scale);
+/// <param name="ComposedWindows">The titles of the owned windows drawn into a window's shot, in drawing order; empty when none.</param>
+public sealed record RenderedTarget(RenderTargetBitmap Bitmap, PixelSize PixelSize, double Scale, IReadOnlyList<string> ComposedWindows);

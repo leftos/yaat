@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Yaat.Client.Automation.Tools;
 
@@ -12,9 +13,19 @@ namespace Yaat.Client.Automation;
 /// <param name="State">The simulation state, or null while the main window is not up; read on the UI thread.</param>
 /// <param name="Tools">The app tools bound to the main window's view model, or null while it is not up; read on the UI thread.</param>
 /// <param name="Time">The clock a wait's timeout and polls are measured on.</param>
+/// <param name="ClientOrigin">
+/// Where a window's client area starts on the screen, in physical pixels: what a window screenshot measures each owned window's
+/// offset from its owner by. The app passes <see cref="ScreenClientOrigin"/>; a headless test passes origins it controls, since
+/// the headless platform puts every client origin at the same point.
+/// </param>
 public sealed record AutomationSources(
     Func<IEnumerable<TopLevel>> Roots,
     Func<IAutomationState?> State,
     Func<AutomationTools?> Tools,
-    TimeProvider Time
-);
+    TimeProvider Time,
+    Func<TopLevel, PixelPoint> ClientOrigin
+)
+{
+    /// <summary>The window's client origin on the screen, from <see cref="TopLevel.PointToScreen"/>.</summary>
+    public static PixelPoint ScreenClientOrigin(TopLevel topLevel) => topLevel.PointToScreen(new Point(0, 0));
+}

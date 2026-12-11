@@ -34,7 +34,7 @@ public static class AutomationHostFactory
         var host = new AutomationHost(
             pipeName,
             discoveryDirectory,
-            new AutomationSources(rootsProvider, stateProvider, toolsProvider, TimeProvider.System)
+            new AutomationSources(rootsProvider, stateProvider, toolsProvider, TimeProvider.System, AutomationSources.ScreenClientOrigin)
         );
         try
         {

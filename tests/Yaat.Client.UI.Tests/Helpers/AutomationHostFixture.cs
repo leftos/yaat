@@ -79,7 +79,11 @@ public abstract class AutomationHostFixture : IDisposable
         TimeProvider clock
     )
     {
-        var host = new AutomationHost(PipeName, DiscoveryDirectory, new AutomationSources(rootsProvider, stateProvider, toolsProvider, clock));
+        var host = new AutomationHost(
+            PipeName,
+            DiscoveryDirectory,
+            new AutomationSources(rootsProvider, stateProvider, toolsProvider, clock, AutomationSources.ScreenClientOrigin)
+        );
         host.Start();
         return host;
     }

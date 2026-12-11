@@ -2,6 +2,8 @@
 // Copyright (c) 2026 José Manuel Nieto. Modified for YAAT.
 
 using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Automation.Handlers;
 using Yaat.Client.Automation.Protocol;
@@ -30,7 +32,16 @@ public sealed class AutomationDispatcher
     /// <param name="stateProvider">The simulation state, or null while the main window is not up; read on the UI thread.</param>
     /// <param name="toolsProvider">The app tools bound to the main window's view model, or null while it is not up; read on the UI thread.</param>
     /// <param name="time">The clock a wait handler measures its timeout and polls on.</param>
-    public AutomationDispatcher(NodeRegistry registry, Func<IAutomationState?> stateProvider, Func<AutomationTools?> toolsProvider, TimeProvider time)
+    /// <param name="clientOrigin">
+    /// Where a window's client area starts on the screen, in pixels; a window screenshot places owned windows by it.
+    /// </param>
+    public AutomationDispatcher(
+        NodeRegistry registry,
+        Func<IAutomationState?> stateProvider,
+        Func<AutomationTools?> toolsProvider,
+        TimeProvider time,
+        Func<TopLevel, PixelPoint> clientOrigin
+    )
     {
         Register(new PingHandler());
         Register(new QueueFilePickHandler());
@@ -48,7 +59,7 @@ public sealed class AutomationDispatcher
         Register(new SetTextHandler(registry, targets));
         Register(new FocusHandler(registry, targets));
         Register(new WaitForHandler(engine, time));
-        var screenshots = new ScreenshotHandler(registry, targets);
+        var screenshots = new ScreenshotHandler(registry, targets, clientOrigin);
         Register(screenshots);
         Register(new WaitUntilHandler(stateProvider, screenshots, time));
         Register(new GetSimTimeHandler(stateProvider));

@@ -22,7 +22,13 @@ public sealed class AutomationHost(string pipeName, string discoveryDirectory, A
     private static readonly ILogger Log = AppLog.CreateLogger("AutomationHost");
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    private readonly AutomationDispatcher _dispatcher = new(new NodeRegistry(sources.Roots), sources.State, sources.Tools, sources.Time);
+    private readonly AutomationDispatcher _dispatcher = new(
+        new NodeRegistry(sources.Roots),
+        sources.State,
+        sources.Tools,
+        sources.Time,
+        sources.ClientOrigin
+    );
     private readonly NamedPipeTransport _transport = new(pipeName);
     private readonly DiscoveryFile _discoveryFile = new(discoveryDirectory, pipeName);
     private int _disposed;
