@@ -4405,16 +4405,17 @@ public static partial class PilotResponder
             return BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveStarId, "descending via", "arrival", isDeparture: false);
         }
         // The via form speaks only while a climb via is in force (AIM 5-2-9.h.9): a bare "maintain" on a SID is a plain
-        // climb to the altitude held.
-        bool sidDeparture = aircraft.Procedure.SidViaMode && !string.IsNullOrEmpty(aircraft.Procedure.ActiveSidId);
-        if (sidDeparture && (aircraft.Procedure.ClimbViaTargetFt is not null))
+        // climb to the altitude held, and a radar-vector SID under a TDLS-default climb via is cleared "maintain
+        // (altitude)" instead (AIM 5-2-9.h.5).
+        if (SpeaksClimbVia(aircraft))
         {
             return BuildViaClause(aircraft, altTerm, altTts, aircraft.Procedure.ActiveSidId!, "climbing via", "departure", isDeparture: true);
         }
 
-        // A SID departure under a "maintain" is held at its TDLS initial altitude, which is no assigned altitude, and that
-        // is the altitude the aircraft reports: the step-climb planner's target may be a lower restricted leg.
-        double? clearedAltitude = aircraft.Targets.AssignedAltitude ?? (sidDeparture ? aircraft.Procedure.SidInitialAltitudeFt : null);
+        // A SID departure under a "maintain" is held at its TDLS initial altitude, which is no assigned altitude, and, under
+        // a TDLS-default climb via on a radar-vector SID, at the climb-via target the clearance set; that is the altitude
+        // the aircraft reports: the step-climb planner's target may be a lower restricted leg.
+        double? clearedAltitude = aircraft.Targets.AssignedAltitude ?? SidHeldAltitudeFt(aircraft);
         double? trend = clearedAltitude ?? aircraft.Targets.TargetAltitude;
         if (trend is { } target && Math.Abs(target - altitudeFt) > VerticalTrendThresholdFt)
         {
@@ -4429,6 +4430,42 @@ public static partial class PilotResponder
 
         // Level. FL form already reads as a maintained level, so the "level" verb is dropped above FL180.
         return altitudeFt >= 18000 ? (altTerm, altTts, false) : ($"level {altTerm}", $"level {altTts}", false);
+    }
+
+    /// <summary>
+    /// True when the check-in names the SID in the climb-via form: a SID departure under a climb via in force
+    /// (AIM 5-2-9.h.9), except a radar-vector SID under a TDLS-default climb via, which ATC clears "maintain (altitude)"
+    /// instead (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5) and so reports "leaving (altitude), climbing to (altitude)"
+    /// (AIM 5-3-1.b.2.a). An explicitly issued climb via still names the SID.
+    /// </summary>
+    private static bool SpeaksClimbVia(AircraftState aircraft) =>
+        (aircraft.Procedure.SidViaMode)
+        && !string.IsNullOrEmpty(aircraft.Procedure.ActiveSidId)
+        && (aircraft.Procedure.ClimbViaTargetFt is not null)
+        && !RadarVectorSidUnderTdlsVia(aircraft);
+
+    /// <summary>
+    /// True when the aircraft flies a radar-vector SID under a TDLS-default climb via: the clearance reads "maintain
+    /// (altitude)" (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5), never "climb via the (SID)".
+    /// </summary>
+    private static bool RadarVectorSidUnderTdlsVia(AircraftState aircraft) =>
+        (aircraft.Procedure.ClimbViaTopFromTdls) && NavigationCommandHandler.ActiveSidHasRadarVectorSegment(aircraft);
+
+    /// <summary>
+    /// The altitude a SID departure is held to when the via form does not speak: its TDLS initial altitude, or the
+    /// climb-via target a radar-vector SID under a TDLS-default climb via was cleared to (AIM 5-2-9.h.5;
+    /// 7110.65 4-3-2.e.5). Null when no SID is flying in via mode.
+    /// </summary>
+    private static double? SidHeldAltitudeFt(AircraftState aircraft)
+    {
+        if (!aircraft.Procedure.SidViaMode || string.IsNullOrEmpty(aircraft.Procedure.ActiveSidId))
+        {
+            return null;
+        }
+
+        return (RadarVectorSidUnderTdlsVia(aircraft) && (aircraft.Procedure.ClimbViaTargetFt is { } viaTarget))
+            ? viaTarget
+            : aircraft.Procedure.SidInitialAltitudeFt;
     }
 
     private static (string Term, string Tts, bool IsDeparture) BuildViaClause(

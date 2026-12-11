@@ -28,6 +28,7 @@
 - In a solo room, instructors see the traffic's callsign in pilot readbacks, such as "follow N2468K"; the student still sees "follow the traffic".
 - An aircraft on an approach keeps its ATC-assigned speed past a fix with a published speed limit; a controller crossing speed there is still flown.
 - On a computer set to a language that writes decimals with a comma, pilot readbacks, command responses and range lines use a decimal point, and clocks a colon.
+- A departure on a SID with a radar-vector segment checks in "climbing to" its cleared altitude, not "climbing via", unless climb via was issued.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.

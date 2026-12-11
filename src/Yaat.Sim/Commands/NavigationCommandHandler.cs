@@ -2653,6 +2653,69 @@ internal static class NavigationCommandHandler
         return !radarVectors && PublishedSidRestrictions(sid, aircraft).Values.Any(t => t.AltitudeRestriction is not null);
     }
 
+    /// <summary>
+    /// True when the active SID's flown legs carry a radar-vector segment (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5); false when
+    /// no SID resolves. With a runway transition identified, that is the flown sequence (<see cref="FlownSidLegs"/>); with
+    /// none, each runway transition's legs followed by the common and enroute legs are its own candidate sequence, since
+    /// the transitions' legs concatenated would check only the last transition's last leg.
+    /// </summary>
+    internal static bool ActiveSidHasRadarVectorSegment(AircraftState aircraft)
+    {
+        if (ResolveActiveSid(aircraft) is not { } sid)
+        {
+            return false;
+        }
+
+        if ((sid.RunwayTransitions.Count == 0) || (FlownRunwayTransition(sid, aircraft) is not null))
+        {
+            return HasRadarVectorSegment(FlownSidLegs(sid, aircraft));
+        }
+
+        List<CifpLeg> tail = [.. sid.CommonLegs, .. FlownSidEnrouteTransitions(sid, aircraft).SelectMany(t => t.Legs)];
+        return AnyRunwaySequenceHasRadarVectorSegment(sid.RunwayTransitions.Values, tail);
+    }
+
+    /// <summary>
+    /// True when any runway transition, followed by <paramref name="tail"/> (the common and enroute legs) as that
+    /// runway's flown sequence, carries a radar-vector segment.
+    /// </summary>
+    internal static bool AnyRunwaySequenceHasRadarVectorSegment(IEnumerable<CifpTransition> runwayTransitions, IReadOnlyList<CifpLeg> tail) =>
+        runwayTransitions.Any(t => HasRadarVectorSegment([.. t.Legs, .. tail]));
+
+    /// <summary>
+    /// True when <paramref name="legs"/> carry a radar-vector segment (AIM 5-2-9.h.5; 7110.65 4-3-2.e.5): a leg with no
+    /// fix after it, so vectors follow. VM and FM count anywhere, even with crossing restrictions published after them,
+    /// because a SID "constructed with a Radar Vector segment and contains published crossing restrictions after the
+    /// vector segment" is still a radar-vector SID (4-3-2.e.5); VA, VI, CA, FA, VD, CD, VR, CR, FD and FC count last,
+    /// which by being last has no fix after it. <paramref name="legs"/> is the SID as the aircraft flies it. The
+    /// end-of-SID rule is not <see cref="DepartureClearanceHandler.IsRadarVectorsSid"/>'s: that one reads the core
+    /// procedure's last leg only, to detect a SID with no published lateral path.
+    /// </summary>
+    internal static bool HasRadarVectorSegment(IReadOnlyList<CifpLeg> legs)
+    {
+        if (legs.Count == 0)
+        {
+            return false;
+        }
+
+        if (legs.Any(l => l.PathTerminator is CifpPathTerminator.VM or CifpPathTerminator.FM))
+        {
+            return true;
+        }
+
+        return legs[^1].PathTerminator
+            is CifpPathTerminator.VA
+                or CifpPathTerminator.VI
+                or CifpPathTerminator.CA
+                or CifpPathTerminator.FA
+                or CifpPathTerminator.VD
+                or CifpPathTerminator.CD
+                or CifpPathTerminator.VR
+                or CifpPathTerminator.CR
+                or CifpPathTerminator.FD
+                or CifpPathTerminator.FC;
+    }
+
     private static CifpSidProcedure? ResolveActiveSid(AircraftState aircraft)
     {
         string? sidId = aircraft.Procedure.ActiveSidId;
