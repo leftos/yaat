@@ -6,7 +6,7 @@ How to mark it up: strike a variant (`~~…~~`), add one as a new row with your 
 
 ## Scope and notation
 
-Settled frame (from [pilot-phraseology-variation.md](../pilot-phraseology-variation.md)): three bands (quiet, normal, busy); the pilot's trait shifts the band one step; a seeded pick chooses among the band's rows marked OK. Only the spoken form varies; the Terminal stays canonical. Every row also obeys the aviation floor F1 to F14 of that file.
+Settled frame (from [solo-training-pilot-speech.md](../../solo-training-pilot-speech.md#activity-aware-readback-shortening)): three bands (quiet, normal, busy); the pilot's trait shifts the band one step; a seeded pick chooses among the band's rows marked OK. Only the spoken form varies; the Terminal stays canonical. Every row also obeys the aviation floor F1 to F14 ([pilot-phraseology.md](../../pilot-phraseology.md#variant-floor)).
 
 Notation: `{facility}` the addressed position as spoken today, `{callsign}` the spoken callsign (part E, YAAT-1080, decides its form), `{atis}` the ATIS code word, `{freq}` a frequency (part F). Runways, altitudes, taxiways and fixes are written as the TTS speaks them. "Canonical" is today's spoken text, quoted from `src/Yaat.Sim/Pilot/PilotResponder.cs` or `docs/pilot-phraseology-examples.md`.
 

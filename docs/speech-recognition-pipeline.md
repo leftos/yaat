@@ -260,7 +260,7 @@ Only the legacy Whisper engine takes a prompt; the rasr engines ignore it.
 
   The mapper skips the three tokens "i say again" like a connector (the controller repeating itself, 7110.65 PCG), so they emit nothing and the instruction after them still matches. The say-again family in `BroadcastRules` is all `SttOnly` (pilots never speak it): "say again" → `AGAIN`, "say again your call sign" → `AGAIN CS`, "aircraft/station calling [facility…] say again [your call sign]" → `AGAINU` / `AGAINU CS` (the facility is a mid-pattern variadic), and "say again all after/before {rest…}" → `AGAIN` with the tail swallowed by a rest-of-line variadic so it is never issued as a command.
 
-  The unaddressed "aircraft/station calling [facility…] say again all after/before {rest…}" forms swallow the tail the same way and map to `AGAINU`. A spoken call sign is extracted before matching, so it keeps the line addressed. "repeat" and bare "again" map to nothing.
+  The unaddressed "aircraft/station calling [facility…] say again all after/before {rest…}" forms swallow the tail the same way and map to `AGAINU`. A spoken call sign is extracted before matching, so it keeps the line addressed. "repeat" and bare "again" map to nothing. Partial repeats are not modelled, so an "all after/before" request repeats the whole transmission ([solo-training-pilot-speech.md](solo-training-pilot-speech.md#say-again)).
 
   Returns `null` if no rule matched any part of the transcript. Because the digit and NATO passes run before matching, a spoken literal they rewrite ("three sixty", "bravo") needs an `SttOnly` twin in the rewritten form; the spoken rule stays for `PhraseologyVerbalizer`.
 - `src/Yaat.Sim/Speech/NatoLetterNormalizer.cs` — after callsign +

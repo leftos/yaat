@@ -735,7 +735,7 @@ A type's maximum operating indicated airspeed in KCAS, from a type-certificate o
 ## Pilot speech
 
 **Aviation floor**:
-The content a varied spoken clause may never drop, add or reorder against its canonical clause (headings, runways, altitudes with their unit words, speeds, squawks, hold-short and crossing), checked by `AviationFloor.HoldsTemplate` for rule variant rows (the **value floor**) and `AviationFloor.Holds` for clause builders that only produce strings; a clause that fails it is spoken canonical (docs/plans/pilot-phraseology-variation.md).
+The content a varied spoken clause may never drop, add or reorder against its canonical clause (headings, runways, altitudes with their unit words, speeds, squawks, hold-short and crossing), checked by `AviationFloor.HoldsTemplate` for rule variant rows (the **value floor**) and `AviationFloor.Holds` for clause builders that only produce strings; a clause that fails it is spoken canonical (docs/pilot-phraseology.md, Variant floor).
 
 **Builder variant set**:
 The variant rows of a clause a readback builder renders itself instead of reading a rule (an altitude restriction, an expedite, a cross-fix restriction, an approach clearance, join or expect, a visual clearance, an airborne follow), a `BuilderVariantSet` in `PhraseologyRules.BuilderVariantSets`; the builder returns its canonical with its set and `VerbalizeBuilderClause` picks among the canonical and the band's rows.

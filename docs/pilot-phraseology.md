@@ -232,6 +232,31 @@ Note the arrival check-in vs approach-request distinction: an IFR arrival checks
 altitude and lateral state (and ATIS if held) — it does **not** request a runway (ATC assigns it).
 A pure reminder when no approach has been issued is the callsign-only "request approach assignment".
 
+## Variant floor
+
+Every spoken variant row, in every load band, keeps these invariants; a variant that fails one is not spoken, and the canonical is.
+
+`AviationFloor.HoldsTemplate` enforces F3 to F9 and F12 at test time over every rule row and every builder variant set row, and `AviationFloor.Holds` keeps a text check for the clause builders that only produce strings. F1, F2 and F14 are readback-level rules outside any one clause, which neither floor checks. The keyword classes and what a busy row may drop are in [solo-training-pilot-speech.md](solo-training-pilot-speech.md#activity-aware-readback-shortening).
+
+| # | Invariant | Cite |
+|---|---|---|
+| F1 | Callsign present in every readback, at the start or the end (full, or a legal abbreviated form). Busier frequency makes this more important, never less. | AIM 4-4-7.b.1; AIM 4-2-3.c; 7110.65 2-4-3.c |
+| F2 | Wake suffix "heavy" / "super" kept whenever the canonical has it (house rule; the 2-4-14 NOTE could license dropping it later). | AIM 4-2-4.a.5; 7110.65 2-4-14.b/c |
+| F3 | Every assigned altitude or restriction is spoken with its keyword ("thousand" / "hundred" or "flight level") and its qualifier ("at", "at or above", "at or below", "until established", "except maintain"). No decimal shorthand, no bare FL digits. | AIM 4-4-7.b, 4-4-7.b.2, 4-2-9.a/b; 7110.65 2-4-17.b |
+| F4 | Every heading is spoken with the word "heading" and its three digits; the turn direction is kept whenever the controller gave one; relative turns keep "degrees". | AIM 4-4-7.b, 4-2-10; 7110.65 2-4-17.h |
+| F5 | Every runway assignment keeps L/R/C: taxi, line-up, takeoff, landing, option / T&G / S&G / low approach, approach clearance, pattern entry with a runway. | AIM 4-4-7.b.4, 4-3-18.a.9.a; 7110.65 2-4-3 NOTE 1.c |
+| F6 | Every hold-short is spoken "hold short (of) {target}", with "runway" kept for a runway target and any locative. Never "short runway 33". | 7110.65 2-4-3.b, 3-7-2.h; AIM 4-3-18.a.9.c, 4-3-18.b.1 |
+| F7 | Every runway crossing or entry is spoken "cross runway {rwy}" (plus "at {twy}" if given); "line up and wait" keeps its runway. | AIM 4-3-18.a.9.b, 4-3-18.b.1 |
+| F8 | LAHSO: "cleared to land runway {rwy}, hold short of {target}" in full, every band; no courtesy, no shortening. | AIM 4-3-11.b.7, 4-3-11.c.2; 7110.65 3-10-5.b |
+| F9 | Speeds and Mach keep a keyword ("knots", "speed", "Mach"); squawk codes keep "squawk" and all four digits; frequencies keep enough digits to be unambiguous. | 7110.65 2-4-3 NOTE 1.a, 2-4-17.i/k/l |
+| F10 | Variants never reorder clauses: they drop or swap words inside a clause, prepend or append the acknowledgement or courtesy, and move the callsign between start and end. The one exception: TAXI may say "taxi via {twy} to runway {rwy}", the route itself staying in order. | AIM 4-4-7.b.2 |
+| F11 | Taxi route: every cleared taxiway, in order, plus the destination (house rule; the FAA mandates only runway, entries and hold-shorts). | AIM 4-3-18.a.9 |
+| F12 | Safety-critical verbs are never reduced to "wilco" / "roger": go around, cancel takeoff or landing clearance, hold position, line up and wait, cleared for takeoff / to land, cross runway, hold short, follow / behind, cleared into or through the bravo. | AIM 4-3-18.b.1; 7110.65 2-4-3 |
+| F13 | No charted altitude added that the controller did not state. | AIM 4-4-7.b.3; 7110.65 2-4-3 NOTE 1.b |
+| F14 | No jargon or CB slang ("warp speed ahead", "on the brakes", "see ya"). | AIM 4-2-1.c |
+
+Inside the floor a variant may change the verbs and particles inside a clause, the acknowledgement and courtesy words, the callsign's position and form, and the frequency form. The Terminal stays canonical, so the student sees the textbook form even when the voice is laconic.
+
 ## Authoring a rejection reason
 
 Most `CommandResult(false, …)` messages are **spoken**, not just printed: `CommandRegistry.DefaultProducesPilotUnable`

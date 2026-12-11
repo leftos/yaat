@@ -1,6 +1,6 @@
 # Phraseology coverage backlog
 
-Produced by the systematic audit whose method spec (`docs/plans/archive/phraseology-coverage-audit.md`) is in git history. One section per audited FAA chapter; one entry per distinct controller or pilot phrasing.
+Produced by a systematic audit whose method spec was removed from the tree and survives only in git history. One section per audited FAA chapter; one entry per distinct controller or pilot phrasing.
 
 ## Entry format
 
@@ -12,7 +12,7 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
 - **Status:** Covered | MissingRule | MissingCanonical | OutOfScope
 - **Phrasing:** "EXACT FAA WORDING WITH (variables) IN PARENS"
 - **Canonical:** existing or proposed canonical command (`CTO`, `CM 5000`, `EF 28R`, etc.). Use `??` if MissingCanonical and no obvious shape yet.
-- **Notes:** one line — for Covered, point at the rule line (e.g. `PhraseologyRules.cs:142`); for MissingRule, name the verb to extend; for MissingCanonical, sketch the new `ParsedCommand` shape; for OutOfScope, why.
+- **Notes:** one line — for Covered, name the rule by its canonical type and pattern (e.g. the `CrossFix` rule `cross {fix} at {alt}` in `PhraseologyRules.All`); for MissingRule, name the verb to extend; for MissingCanonical, sketch the new `ParsedCommand` shape; for OutOfScope, why.
 ```
 
 ### Conventions
@@ -3037,48 +3037,24 @@ Every entry uses these four fields in this order. No prose. Keep entries scannab
 
 ## Summary
 
-All 10 chapters audited.
-
-| Bucket | Count |
-|---|---|
-| Covered | 198 |
-| MissingRule | 176 |
-| MissingCanonical | 236 |
-| OutOfScope | 189 |
-| **Total phrasings audited** | **799** |
-
-### Per-chapter totals
-
-| Chapter | Covered | MissingRule | MissingCanonical | OutOfScope | Phrasings |
-|---|---:|---:|---:|---:|---:|
-| 7110.65 Ch 3 — Tower | 55 | 24 | 28 | 50 | 157 |
-| 7110.65 Ch 4 — IFR/TRACON | 28 | 18 | 55 | 29 | 130 |
-| 7110.65 Ch 5 — Radar | 32 | 31 | 62 | 37 | 162 |
-| 7110.65 Ch 7 — Visual | 10 | 39 | 14 | 13 | 76 |
-| 7110.65 Ch 2 — General Control | 4 | 13 | 13 | 18 | 48 |
-| 7110.65 Ch 6 — Nonradar | 1 | 1 | 12 | 9 | 23 |
-| 7110.65 Ch 9 — Special Flights | 4 | 0 | 17 | 8 | 29 |
-| AIM Ch 4 — ATC | 37 | 24 | 21 | 10 | 92 |
-| AIM Ch 5 — ATC Procedures | 27 | 26 | 14 | 6 | 73 |
-| AIM Ch 10 — Helicopter Ops | 0 | 0 | 0 | 9 | 9 |
-| **Total** | **198** | **176** | **236** | **189** | **799** |
+Every chapter above is audited. The file keeps no status counts, since the entries' **Status:** fields drift as rules ship; count them from the fields when needed (`rg -c` over this file).
 
 ### High-leverage MissingRule clusters (canonicals already exist; just need rule tokens)
 
 Implementation sessions should pull these first — one rule addition per cluster closes many backlog entries:
 
-- **`CrossFix`** — Stage 1 shipped (PhraseologyRules.cs:128-135). Closes 7110.65 §4-5, §4-7, §4-8, §5-7 (alt+speed), §5-9 (compound w/ ClearedApproach), AIM §4-4, AIM §5-3, AIM §5-4. Composite forms with DirectTo/ClimbVia/DescendVia await Stages 2-3. Speed-only "cross {fix} at {speed}" reclassified MissingCanonical (CrossFixCommand.Altitude is non-nullable).
-- **`ClimbVia`** — Stage 2 + named-SID variants shipped (PhraseologyRules.cs:113-118): bare "climb via SID" / "climb via SID except maintain {alt}" plus "climb via the {sid} departure [except maintain {alt}]" (SID name dropped — bare CVIA uses the aircraft's filed SID). Backed by `SidStarNameNormalizer` for fuzzy spoken-name collapse.
-- **`DescendVia`** / **`JoinStar`** — Named STAR forms shipped (PhraseologyRules.cs:120-128): "descend via the {star} arrival [{transition} transition]" and bare "(STAR) arrival" / "cleared (STAR) arrival" / "(STAR) arrival, (transition) transition". All map to `JARR {star} [{transition}]` → JoinStarCommand.
+- **`CrossFix`** — Stage 1 shipped (the `CrossFix` rules in `PhraseologyRules.All`). Closes 7110.65 §4-5, §4-7, §4-8, §5-7 (alt+speed), §5-9 (compound w/ ClearedApproach), AIM §4-4, AIM §5-3, AIM §5-4. Composite forms with DirectTo/ClimbVia/DescendVia await Stages 2-3. Speed-only "cross {fix} at {speed}" reclassified MissingCanonical (CrossFixCommand.Altitude is non-nullable).
+- **`ClimbVia`** — Stage 2 + named-SID variants shipped (the `ClimbVia` rules): bare "climb via SID" / "climb via SID except maintain {alt}" plus "climb via the {sid} departure [except maintain {alt}]" (SID name dropped — bare CVIA uses the aircraft's filed SID). Backed by `SidStarNameNormalizer` for fuzzy spoken-name collapse.
+- **`DescendVia`** / **`JoinStar`** — Named STAR forms shipped (the `DescendVia` / `JoinStar` rules): "descend via the {star} arrival [{transition} transition]" and bare "(STAR) arrival" / "cleared (STAR) arrival" / "(STAR) arrival, (transition) transition". All map to `JARR {star} [{transition}]` → JoinStarCommand.
 
   Multi-token spoken names ("eagul five") resolve via the new normalizer + PhoneticFixMatcher (Whisper variants like "eagle" still match). Procedure-capture validation post-pass in PhraseologyMapper rejects rule matches whose {star}/{sid} isn't a real procedure in scope.
 - **`JoinStar`** — 7110.65 §4-7, AIM §5-4. Add `cleared (star) arrival` / `(star) arrival, (transition) transition`.
 - **`JoinAirway`** / **`JoinRadialInbound`** / **`JoinRadialOutbound`** — 7110.65 §4-4, §5-6, AIM §4-5. Add `via (airway)` / `join (airway)` / `via (NAVAID) radial` etc.
 - **`HoldingPattern`** — 7110.65 §4-6, AIM §5-3. Extend beyond bare `hold at {fix}` to full charted-hold form.
-- **`ClearedApproach`** Localizer/VOR/LDA + LOC BC variants — Stage 4 shipped (PhraseologyRules.cs:223-230). GLS variant of §4-8 remains MissingRule pending a `TryStripTypePrefix` "GLS"→'J' addition.
+- **`ClearedApproach`** Localizer/VOR/LDA + LOC BC variants — Stage 4 shipped (the `ClearedApproach` rules). GLS variant of §4-8 remains MissingRule pending a `TryStripTypePrefix` "GLS"→'J' addition.
 - **`Contact`** / **`FrequencyChangeApproved`** — referenced everywhere; canonicals exist, no rules. Out-of-pilot-scope per current index but ubiquitous in FAA docs — may want product decision.
 - **`SafetyAlert`** — 7110.65 §2-1, §5-9, AIM §4-1, §5-4. Add `low altitude alert` / `traffic alert advise you turn...`.
-- **`WakeAdvisory`** — Stage 9 shipped (PhraseologyRules.cs:222-223). Trailing traffic info is captured and dropped.
+- **`WakeAdvisory`** — Stage 9 shipped (the `WakeAdvisory` rules). Trailing traffic info is captured and dropped.
 
 ### High-leverage MissingCanonical proposals (need product review)
 

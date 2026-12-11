@@ -66,6 +66,12 @@ The unaddressed form (`AGAINU` / `AGAINU CS`, `SayAgainUnaddressedCommand`, a Gl
 
 A say-again-only compound answers nothing: `SimulationEngine.AnswerAcceptedCommand` skips the pending-request resolution and `AcknowledgeControllerResponse` (the pilot's call stays unanswered and its response gate stays armed), though the controller's transmission still counts on the frequency, and `RecordStudentCommand` skips two-way-comms registration and the evaluator's record. `ReactionDelayPolicy` treats it as a pure comm, never delayed.
 
+**Design rulings.** The 7110.65 Pilot/Controller Glossary defines SAY AGAIN as a request to repeat the last transmission, usually naming the transmission or the portion not understood ("Say again all after ABRAM VOR"). The sim repeats whole transmissions only: the callsign-only repeat is the one partial form, and an "all after" or "all before" request repeats the whole line.
+
+The repeat is re-queued in the Sim, not replayed by the client. A say-again is a recorded command, so with the last line and the pending flag in snapshotted state a replay or a rewind reproduces it, and the copy takes airtime and arms the gates as any pilot line does. Every pilot line on the frequency counts as the last transmission: readbacks, proactive calls, reports and "unable" replies. The repeat does not replace it, since its text is the same.
+
+The verb works in solo training only, because in an RPO room the RPO is the pilot, and it is neutral to solo scoring. Neither ATCTrainer's nor VICE's command list has a say-again verb, so `AGAIN` is YAAT's own; `SA` was already another command's alias. The `SAY*` report family was rejected as the model for the repeat: it writes terminal entries outside the frequency, and a repeat has to queue on the frequency and obey its gates.
+
 Drained transmissions become terminal entries with kind `SayReadback` (for readbacks) or `SayPilot` (for proactive/reports). The client renders both as green SAY lines and routes them to `PilotVoiceService` if Piper is installed. The terminal line carries `Voiced` (true only for these lines, which the server also voices with `PilotTransmissionBroadcast`; an RPO readback and a directly sent SAY are not), which the SAY sound cue reads to stay silent when the voice speaks.
 
 When solo mode is OFF, `World.DiscardAllPilotTransmissions()` runs each tick to keep RPO/test state clean.
@@ -148,6 +154,18 @@ The quiet flavour (`PilotResponder.ApplyQuietFlavor`) is picked by `VariantPick.
 The floor also ties each speed-change verb to its tag (a tagged row sits on the speed rule outside Busy, says its own verb and "knots" right after the speed; an untagged row never says "slowing" or "speeding"), refuses any capture or keyword-class word after `{cs}` and a second `{cs}`, and allows a bare "wilco" only for RNS and RFAS in the Busy band (`WilcoTypes`).
 
 `AviationFloor.Holds(string, string)` is the text floor, kept for clause builders that only produce strings: the variant carries the same ordered anchors as the canonical clause (digit-leading tokens including runway designators; the keywords heading, degrees, knots, mach, squawk and runway; left/right and climb/descend; hold short; cross) and the same ordered altitude unit words (flight level, thousand, hundred). Its summary lists what it does not enforce.
+
+The invariants both floors serve, F1 to F14 with their cites, are in [pilot-phraseology.md](pilot-phraseology.md#variant-floor).
+
+**Design rulings.** Variation exists because pilots hear how busy the frequency is: on a busy one they read back laconically, on a quiet one they are more relaxed. It is both per pilot (the trait) and per transmission (the pick).
+
+The pick hashes the callsign, the canonical body and the sim second, so two identical readbacks a minute apart can differ while a replay speaks the same words. Each family's rows are ruled by `aviation-sim-expert` against the floor before they ship, and a family with no rows speaks its canonical in every band.
+
+"Unable" replies never vary, so a refusal stays unmistakable. A busy shortcut that drops a meaning word is refused: a relative turn keeps "degrees" ("{deg} degrees left", never "{deg} left"), and the busy row of a route-less `TAXI` keeps "taxi".
+
+**Rejected alternatives.** The ICAO shortening of a registration callsign (first letter plus last two, D-IACG to "Delta Charlie Golf") is not modelled: in US airspace 7110.65 2-4-9.b.3 forbids abbreviating a foreign aircraft that uses its foreign registration, so only the FAA N-number form above exists.
+
+The 7110.65 2-4-20 rule that a pilot abbreviates its callsign only after the controller has is deliberately not modelled either; the abbreviation waits for the controller's acknowledgement of the pilot's contact instead (`SpokenFormDraws.CanShortenCallsign`).
 
 ## Dual-output builders (terminal vs TTS)
 

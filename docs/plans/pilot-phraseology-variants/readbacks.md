@@ -1,6 +1,6 @@
 # Readback variants by load band (YAAT-1082)
 
-What this is: the catalogue of spoken readback bodies a solo pilot picks from in each load band, family by family, for part G of YAAT-849 (design: [pilot-phraseology-variation.md](../pilot-phraseology-variation.md)).
+What this is: the catalogue of spoken readback bodies a solo pilot picks from in each load band, family by family, for part G of YAAT-849, whose remaining work is YAAT-3701 (design: [solo-training-pilot-speech.md](../../solo-training-pilot-speech.md#activity-aware-readback-shortening); aviation floor: [pilot-phraseology.md](../../pilot-phraseology.md#variant-floor)).
 Status: reviewed by the owner (2026-10-23); rulings applied.
 Build status: section 5's C1 to C8 are built. The family-1 Quiet rows (heading and turns, climb / descend maintain, speed, resume normal speed, direct) are built, with the speed-change rows and the Busy bare "wilco" for resume normal speed and reduce to final approach speed. The direct clause builders speak their §2 rows too: the altitude restriction (VFR forms included), the expedite with and without an altitude, the ground expedite, and the cross-fix restriction at, at or above and at or below.
 How to mark it up: strike a variant (`~~text~~`), add a row under its canonical with your band, or change the Band cell; write a ruling you disagree with as `owner: …` in its Basis cell.
