@@ -37,6 +37,7 @@
 - In solo sessions, a low approach past the threshold at a rewind or restore still sets the wake spacing for the arrival behind it.
 - A recording saved from a Test in Room session reloads with that scenario's own airport settings, not the bundled ones.
 - ASDE-X no longer raises RWY OCCUPIED for an aircraft lining up or crossing behind a departure or lander already past it.
+- ASDE-X alerts sound only at positions with the alerted runway end enabled, as vNAS does, not at the opposite end's positions too.
 
 ## v0.21.3-beta [2026/12/10]
 
