@@ -425,7 +425,7 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 
   **Initiate handoff…** and **Point out…** each open a flyout titled "Initiate handoff" or "Point out", with `{callsign} · owned by {code}` on the right. The box ("Hand off to" / "Point out to", placeholder "TCP, sector, callsign or frequency") has focus and shows the command Enter would send, `HO ···` or `PO ···` while it is empty.
 
-  Below it the staffed positions are listed as code, name and frequency, with the command each sends: your own position on top (unless it owns the track), then the positions grouped by facility, yours first, then "Towers", the Center and the rest (such as "Northern California TRACON · NCT" and "Oakland ARTCC · ZOA").
+  Below it the staffed positions are listed as code, name and frequency, with the command each sends: your own position on top (unless it owns the track; a tower student with no STARS TCP shows by its position code, such as "MER_TWR · Castle Tower · 118.175 — HO MER_TWR"), then the positions grouped by facility, yours first, then "Towers", the Center and the rest (such as "Northern California TRACON · NCT" and "Oakland ARTCC · ZOA").
 
   Typing filters the rows by the start of the code, the name or a word of it, the callsign or the frequency, and outlines the first match; Enter sends it, and a click sends any row. The list is read when the flyout opens and does not move while it is open.
 

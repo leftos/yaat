@@ -21,6 +21,7 @@
 ### Fixed
 
 - In solo sessions the pilot no longer speaks instructor hints such as "Traffic not in sight — issue RTIS first"; they show in the terminal only.
+- A student on a tower position with no STARS TCP now gets its own top row, and its facility first, in the Initiate handoff and Point out flyouts.
 - On a computer set to a language that writes decimals with a comma, pilot readbacks, command responses and range lines use a decimal point, and clocks a colon.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.

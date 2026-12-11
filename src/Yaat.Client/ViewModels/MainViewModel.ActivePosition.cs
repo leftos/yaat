@@ -52,7 +52,7 @@ public partial class MainViewModel
 
     /// <summary>
     /// The most characters the room's STARS scratchpads hold, as the server last sent it with the active position (3 for a position
-    /// whose facility has no STARS configuration, such as an ERAM sector); 0 before a scenario loads, when the server sent no
+    /// whose facility has no STARS configuration, such as an ERAM sector, and for a student position with no TCP); 0 before a scenario loads, when the server sent no
     /// display config, and from a room restored from an older checkpoint.
     /// </summary>
     public int ScratchpadMaxLength { get; private set; }

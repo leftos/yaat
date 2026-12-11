@@ -69,6 +69,19 @@ public class CoordinationFlyoutTests
         IsActive = false,
     };
 
+    private static readonly OnlineControllerDto MerGnd = Controller(
+        "MER_GND",
+        "GC",
+        "133.575",
+        ("MER", "Castle ATCT", "Atct"),
+        null,
+        "Castle Ground",
+        "MER_GND"
+    );
+
+    /// <summary>The server's description of a student with no TCP, MER_TWR (Castle Tower), named by its handoff code.</summary>
+    private static readonly ActivePositionDto MerTwrActive = new("MER_TWR", "LC", "Castle Tower", "118.175", "MER", "Castle ATCT", "Atct", "MER_TWR");
+
     /// <summary>The server's description of the student's position, SFO_DEP (NorCal 4U).</summary>
     private static readonly ActivePositionDto SfoDepActive = new(
         "SFO_DEP",
@@ -109,6 +122,15 @@ public class CoordinationFlyoutTests
             Callsign = "N123",
             Owner = "SFO_DEP",
             OwnerSectorCode = StudentTcp,
+        };
+
+    /// <summary>A track owned by NorCal 2B (OAK_APP).</summary>
+    private static FakeMenuAircraft OwnedByOakApp() =>
+        new()
+        {
+            Callsign = "N123",
+            Owner = "OAK_APP",
+            OwnerSectorCode = "2B",
         };
 
     private static RecordingMenuHost Host(string? activeTcp, params OnlineControllerDto[] controllers)
@@ -212,6 +234,144 @@ public class CoordinationFlyoutTests
             ],
             panel.Lines.Skip(3)
         );
+    }
+
+    /// <summary>An ERAM student (TCP C44) the list does not hold gets a named top row from its active position, its facility first.</summary>
+    [AvaloniaFact]
+    public void FreshOpen_EramStudentNotListed_NamedTopRowAndItsFacilityFirst()
+    {
+        OnlineControllerDto oak14 = Controller(
+            "OAK_14_CTR",
+            "Sector 14",
+            "134.550",
+            ("ZOA", "Oakland ARTCC", "Artcc"),
+            null,
+            "Oakland Center",
+            "C14"
+        );
+        RecordingMenuHost host = Host("C44", SuuSouth, OakApp, oak14);
+        host.ActivePosition = new ActivePositionDto(
+            "OAK_44_CTR",
+            "Sector 44",
+            "Oakland Center",
+            "127.950",
+            "ZOA",
+            "Oakland ARTCC",
+            "Artcc",
+            "C44",
+            EramSectorId: "44"
+        );
+
+        CoordinationFlyoutPanel panel = OpenHandoff(OwnedByOakApp(), host);
+
+        Assert.Equal(
+            [
+                "  C44 · Sector 44 · 127.950 — HO C44",
+                "Oakland ARTCC · ZOA",
+                "  C14 · Sector 14 · 134.550 — HO C14",
+                "Northern California TRACON · NCT",
+                "  2B · Area B Woodside · 125.350 — owns the track",
+                "Travis RAPCON · SUU",
+                "  1S · South · 119.900 — HO SUU_S_APP",
+            ],
+            panel.Lines.Skip(3)
+        );
+    }
+
+    /// <summary>
+    /// A student with no TCP (Castle Tower, no STARS TCP): found by its active position, a named top row keyed on its handoff
+    /// code, and its facility first.
+    /// </summary>
+    [AvaloniaFact]
+    public void FreshOpen_NoTcpStudent_NamedTopRowFromActivePositionAndItsFacilityFirst()
+    {
+        RecordingMenuHost host = Host(null, SuuSouth, Oak44, OakTwr, MerGnd, OakApp);
+        host.ActivePosition = MerTwrActive;
+
+        CoordinationFlyoutPanel panel = OpenHandoff(OwnedByCenter(), host);
+
+        Assert.Equal(
+            [
+                "  MER_TWR · Castle Tower · 118.175 — HO MER_TWR",
+                "Castle ATCT · MER",
+                "  MER_GND · Castle Ground · 133.575 — HO MER_GND",
+                "Towers",
+                "  3O · Oakland Tower · 127.200 — HO OAK_TWR",
+                "Oakland ARTCC · ZOA",
+                "  C44 · Sector 44 · 127.950 — owns the track",
+                "Northern California TRACON · NCT",
+                "  2B · Area B Woodside · 125.350 — HO 2B",
+                "Travis RAPCON · SUU",
+                "  1S · South · 119.900 — HO SUU_S_APP",
+            ],
+            panel.Lines.Skip(3)
+        );
+    }
+
+    /// <summary>A no-TCP student whose TCP arrives as the server's raw empty value still gets the named top row.</summary>
+    [AvaloniaFact]
+    public void FreshOpen_NoTcpStudentWithEmptyTcp_NamedTopRowFromActivePosition()
+    {
+        RecordingMenuHost host = Host("", MerGnd, OakApp);
+        host.ActivePosition = MerTwrActive;
+
+        CoordinationFlyoutPanel panel = OpenHandoff(OwnedByCenter(), host);
+
+        Assert.Equal(
+            [
+                "  MER_TWR · Castle Tower · 118.175 — HO MER_TWR",
+                "Castle ATCT · MER",
+                "  MER_GND · Castle Ground · 133.575 — HO MER_GND",
+                "Northern California TRACON · NCT",
+                "  2B · Area B Woodside · 125.350 — HO 2B",
+            ],
+            panel.Lines.Skip(3)
+        );
+    }
+
+    /// <summary>A no-TCP student who owns the track (decided by its callsign) keeps its row greyed in its facility group.</summary>
+    [AvaloniaFact]
+    public void FreshOpen_NoTcpStudentOwnsTrack_RowGreyedInItsGroup()
+    {
+        RecordingMenuHost host = Host(null, MerGnd, OakApp);
+        host.ActivePosition = MerTwrActive;
+        var aircraft = new FakeMenuAircraft { Callsign = "N123", Owner = "MER_TWR" };
+
+        CoordinationFlyoutPanel panel = OpenHandoff(aircraft, host);
+
+        Assert.Equal(
+            [
+                "Castle ATCT · MER",
+                "  MER_GND · Castle Ground · 133.575 — HO MER_GND",
+                "  MER_TWR · Castle Tower · 118.175 — owns the track",
+                "Northern California TRACON · NCT",
+                "  2B · Area B Woodside · 125.350 — HO 2B",
+            ],
+            panel.Lines.Skip(3)
+        );
+        Assert.False(Row(panel, "MER_TWR").IsEnabled);
+    }
+
+    /// <summary>A no-TCP student online in the controller list is matched by its handoff code: one named top row, not listed twice.</summary>
+    [AvaloniaFact]
+    public void FreshOpen_NoTcpStudentListed_MatchedByHandoffCodeOnTop()
+    {
+        RecordingMenuHost host = Host(null, MerTwr, MerGnd, OakApp);
+        host.ActivePosition = MerTwrActive;
+
+        CoordinationFlyoutPanel panel = OpenHandoff(OwnedByCenter(), host);
+
+        Assert.Equal(
+            [
+                "  MER_TWR · Castle Tower · 118.175 — HO MER_TWR",
+                "Castle ATCT · MER",
+                "  MER_GND · Castle Ground · 133.575 — HO MER_GND",
+                "Northern California TRACON · NCT",
+                "  2B · Area B Woodside · 125.350 — HO 2B",
+            ],
+            panel.Lines.Skip(3)
+        );
+        Assert.True(Row(panel, "MER_TWR").IsEnabled);
     }
 
     /// <summary>Ruling 1 and fix: an unlisted student who owns the track gets no top row; its row sits greyed in its facility group.</summary>

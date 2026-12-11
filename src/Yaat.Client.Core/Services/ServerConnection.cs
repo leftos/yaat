@@ -1961,8 +1961,8 @@ public sealed record ScenarioExportFlagDto(string Callsign, string Reason);
 /// The display config of the position the controller operates as (<see cref="TcpCode"/>), and that position itself
 /// (<see cref="ActivePosition"/>), null when the server does not find its config entry, and the most characters the facility's
 /// STARS scratchpads hold (<see cref="ScratchpadMaxLength"/>, 3 or 4); 0 from a room restored from an older checkpoint.
-/// <see cref="NoStarsDisplay"/> marks the config of a facility with no STARS configuration (an ERAM sector): it names the active
-/// position only, so the scope keeps its maps; false for a STARS facility and from an older server or checkpoint.
+/// <see cref="NoStarsDisplay"/> marks the config of a position with no STARS display — a facility with no STARS configuration
+/// (an ERAM sector), or a student position with no TCP: it names the active position only, so the scope keeps its maps; false for a STARS facility and from an older server or checkpoint.
 /// </summary>
 public record PositionDisplayConfigDto(
     List<int?> MapGroupMapIds,

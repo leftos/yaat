@@ -153,12 +153,13 @@ public static class CoordinationFlyout
 
     /// <summary>
     /// The listed controller that is the student's position: the one whose handoff code is the active position's (both name
-    /// exactly one position), else the one whose handoff code is the student's TCP (the sim resolves the student's TCP to the
-    /// student first), else one at the student's TCP, a staffed one first; null when none is listed.
+    /// exactly one position), else the one whose handoff code is the student's key (its TCP; the sim resolves the student's TCP
+    /// to the student first), else one at that key, a staffed one first; null when none is listed. A student with no TCP is
+    /// keyed on its active position's handoff code.
     /// </summary>
     private static OnlineControllerDto? StudentController(MenuPositions positions)
     {
-        if (positions.ActiveTcp is not { } tcp)
+        if (StudentKey(positions) is not { } key)
         {
             return null;
         }
@@ -166,17 +167,18 @@ public static class CoordinationFlyout
         IReadOnlyList<OnlineControllerDto> controllers = positions.Controllers;
         string? exact = positions.ActivePosition?.HandoffCode;
         return controllers.FirstOrDefault(c => (exact is not null) && SameCode(c.HandoffCode, exact))
-            ?? controllers.FirstOrDefault(c => SameCode(c.HandoffCode, tcp))
-            ?? controllers.Where(c => SameCode(c.Tcp, tcp)).OrderByDescending(c => c.IsActive).FirstOrDefault();
+            ?? controllers.FirstOrDefault(c => SameCode(c.HandoffCode, key))
+            ?? controllers.Where(c => SameCode(c.Tcp, key)).OrderByDescending(c => c.IsActive).FirstOrDefault();
     }
 
     /// <summary>
-    /// The student's own position: the listed controller, else the active position the server describes at the student's TCP,
-    /// else that TCP alone; null before a scenario loads.
+    /// The student's own position: the listed controller, else the active position the server describes, at the student's TCP
+    /// (none for a student with no TCP, whose row shows its handoff code and whose ownership is decided by callsign), else the
+    /// student's TCP alone; null before a scenario loads.
     /// </summary>
     private static Seat? StudentSeat(MenuPositions positions, OnlineControllerDto? studentController)
     {
-        if (positions.ActiveTcp is not { } tcp)
+        if (StudentKey(positions) is not { } key)
         {
             return null;
         }
@@ -187,9 +189,28 @@ public static class CoordinationFlyout
         }
 
         return (positions.ActivePosition is { } p)
-            ? new Seat(p.Callsign, p.Name, p.RadioName, p.Frequency, p.FacilityId, p.FacilityName, p.PositionType, tcp, p.HandoffCode)
-            : new Seat(null, "", null, "", null, null, "", tcp, tcp);
+            ? new Seat(
+                p.Callsign,
+                p.Name,
+                p.RadioName,
+                p.Frequency,
+                p.FacilityId,
+                p.FacilityName,
+                p.PositionType,
+                ActiveTcpOf(positions),
+                p.HandoffCode
+            )
+            : new Seat(null, "", null, "", null, null, "", key, key);
     }
+
+    /// <summary>
+    /// The code the student's position is found by: its TCP, else (a student with no TCP, such as a tower without one) its active
+    /// position's handoff code; null with neither. An empty TCP (the server's value for a student with none) counts as none.
+    /// </summary>
+    private static string? StudentKey(MenuPositions positions) => ActiveTcpOf(positions) ?? positions.ActivePosition?.HandoffCode;
+
+    /// <summary>The student's TCP, null when it has none (null or empty).</summary>
+    private static string? ActiveTcpOf(MenuPositions positions) => string.IsNullOrEmpty(positions.ActiveTcp) ? null : positions.ActiveTcp;
 
     private static CoordinationPosition FromSeat(CoordinationVerb verb, Seat seat, IMenuAircraft? aircraft)
     {

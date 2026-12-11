@@ -1186,7 +1186,7 @@ public partial class MainViewModel
             // Fires only on a standalone AS [TCP] (not a one-shot AS [TCP] [command]), so the
             // active-position indicator follows persistent position changes but not per-command ones.
             SetActivePositionFromServer(config);
-            // An ERAM position's config names the position only; the scope keeps the maps it has.
+            // An ERAM position's or a no-TCP student's config names the position only; the scope keeps the maps it has.
             if (!config.NoStarsDisplay)
             {
                 ScopeMaps.ApplyPositionDisplayConfig(config);

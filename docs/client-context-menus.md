@@ -257,7 +257,7 @@ The aircraft right-click menus on the Scope, ground and aircraft-list views. Thi
 
   The "Position ID" input popup is gone. Point out has a strip glyph (a pointing hand, `QuickCommandGlyphs`), so it can go on the quick-command strip; Initiate handoff… keeps its own.
 
-  `CoordinationFlyoutPanel` holds the title `Initiate handoff` or `Point out` with `{callsign} · owned by {code}` on the right, the box (`CoordinationFlyout.BoxName`, labelled `Hand off to` or `Point out to`, placeholder `TCP, sector, callsign or frequency`, focused on open) with the command Enter would send beside it (`HO ···` / `PO ···` while blank), then the list.
+  `CoordinationFlyoutPanel` holds the title `Initiate handoff` or `Point out` with `{callsign} · owned by {code}` on the right, the box (`CoordinationFlyout.BoxName`, labelled `Hand off to` or `Point out to`, placeholder `TCP, sector, callsign or frequency`, focused on open) with the command Enter would send beside it (`HO ···` / `PO ···` while blank), then the list. A student with no TCP (a tower without one) is keyed on its active position's handoff code (`CoordinationFlyout.StudentKey`), so its named top row shows like a TCP student's.
 
   Typing filters the rows by the prefix of the code, the name, a word of the name, the callsign or the frequency (`CoordinationFlyout.Matches`) and outlines the first row that can be sent.
 
