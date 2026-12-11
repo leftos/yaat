@@ -71,9 +71,9 @@ Project-reference direction: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Clie
 - **No DI**: `MainWindow` creates `MainViewModel` directly
 - **Snapshots**: `SimulationWorld.GetSnapshot()` → shallow copy; treat as read-only
 
-## Aviation Realism — MANDATORY
+## Aviation realism review
 
-**Every feature touching aviation must be reviewed by `aviation-sim-expert`** (via `Agent` with `subagent_type: "aviation-sim-expert"`, through the `aviation-review-gate` skill, which carries the standard local-references preamble). This is not optional.
+**Every feature touching aviation must be reviewed by `aviation-sim-expert`** (via `Agent` with `subagent_type: "aviation-sim-expert"`, through the `aviation-review-gate` skill, which carries the standard local-references preamble).
 
 **Fable escalation**: `aviation-sim-expert` is allowed on Fable under `~/.claude/skills/orchestrator/model-escalation.md`, with its triggers and budget check.
 
@@ -83,7 +83,7 @@ Project-reference direction: `Yaat.Client` → `Yaat.Client.Core` → `Yaat.Clie
 
 Aviation constants: validated category values live in docs/flight-physics.md (CategoryPerformance); a change to one goes through the aviation-review-gate skill.
 
-**Local FAA references — DO NOT web-search:**
+**Local FAA references (use these, not web search: they are the pinned editions):**
 
 - **7110.65**: `.claude/reference/faa/7110.65/` (index: `INDEX.md`)
 - **AIM**: `.claude/reference/faa/aim/` (index: `INDEX.md`)
@@ -131,7 +131,7 @@ Tests: writing or debugging one, read tests/CLAUDE.md and docs/test-harness.md f
 ### Build & Format
 
 - **No `-q` flag**: Never pass `-q` to any dotnet command — causes spurious errors.
-- **prek**: commit hooks run only the checks scoped to the staged files; the pre-push stage runs the gated `dotnet build` itself, so a `git push` runs bare. Commit with a plain gated `git commit` (no `--local`), from the main checkout or a worktree alike: the gate routes the commit's pre-commit stage to the builder. Do not pre-run `prek run` in a heavy gate before committing, since the commit runs the same hooks and a `prek` command never routes. Never run `prek run --all-files`, whose stash/reapply can drop unstaged work. Every hook entry runs through `pwsh` or `node`, never a bare `bash`, which resolves to WSL's from PowerShell. Do NOT run bare `dotnet format`, and do NOT pass `-v q`, `--nologo`, or extra flags to it.
+- **prek**: commit hooks run only the checks scoped to the staged files; the pre-push stage runs the gated `dotnet build` itself, so a `git push` runs bare. Commit with a plain gated `git commit` (no `--local`), from the main checkout or a worktree alike: the gate routes the commit's pre-commit stage to the builder. Do not pre-run `prek run` in a heavy gate before committing, since the commit runs the same hooks and a `prek` command never routes. Never run `prek run --all-files`, whose stash/reapply can drop unstaged work. Every hook entry runs through `pwsh` or `node`, never a bare `bash`, which resolves to WSL's from PowerShell. Run `dotnet format` only through the hooks, with no `-v q`, `--nologo` or extra flags.
 
 ### Documentation
 
