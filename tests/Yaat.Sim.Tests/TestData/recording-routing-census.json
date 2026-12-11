@@ -2330,6 +2330,23 @@
     "Solo": false
   },
   {
+    "File": "yaat3698-sfo-1l-lineup-behind-departure-recording.yaat-bug-report-bundle.zip",
+    "Commands": 554,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "Compound": 178,
+      "Delete": 31,
+      "GhostTrack": 3,
+      "SetActivePosition": 4,
+      "Strip": 333,
+      "TrackOwnership": 4
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 5,
+    "Solo": false
+  },
+  {
     "File": "zoa-ncta-non-student-auto-accept-recording.zip",
     "Commands": 106,
     "ByKind": {

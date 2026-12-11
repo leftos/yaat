@@ -36,6 +36,7 @@
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
 - In solo sessions, a low approach past the threshold at a rewind or restore still sets the wake spacing for the arrival behind it.
 - A recording saved from a Test in Room session reloads with that scenario's own airport settings, not the bundled ones.
+- ASDE-X no longer raises RWY OCCUPIED for an aircraft lining up or crossing behind a departure or lander already past it.
 
 ## v0.21.3-beta [2026/12/10]
 

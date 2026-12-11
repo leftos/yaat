@@ -307,11 +307,11 @@ public static class AsdexSafetyLogicDetector
     }
 
     /// <summary>
-    /// One alert per pair of a claimant and another aircraft on the runway, each pair once: a pair of two claimants is raised
-    /// from the higher-ranked one, which comes first. A pair heading toward each other along the runway raises an
-    /// opposite-direction alert in place of RWY OCCUPIED (<see cref="PairKind"/>) and is remembered; a remembered pair that
-    /// would read RWY OCCUPIED raises nothing and stays remembered. Every pair key this tick sees is the next memory's
-    /// candidate, so a pair the detector no longer sees on this runway is forgotten.
+    /// One alert per pair of a claimant and another aircraft on the runway in its path (<see cref="InPath"/>), each pair once:
+    /// a pair of two claimants is raised from the higher-ranked one, which comes first. A pair heading toward each other
+    /// along the runway raises an opposite-direction alert in place of RWY OCCUPIED (<see cref="PairKind"/>) and is
+    /// remembered; a remembered pair that would read RWY OCCUPIED raises nothing and stays remembered. Every pair key this
+    /// tick sees is the next memory's candidate, so a pair the detector no longer sees on this runway is forgotten.
     /// </summary>
     private static List<AsdexSafetyAlert> OccupiedRunwayAlerts(
         AsdexRunwaySurface runway,
@@ -332,7 +332,8 @@ public static class AsdexSafetyLogicDetector
             foreach (AircraftState other in others)
             {
                 string pairKey = AlertKeyBody(runway, [user.Callsign, other.Callsign]);
-                AsdexAlertKind kind = PairKind(runway.Axis, user, other, rankedClaimants.Contains(other), roles);
+                bool otherIsClaimant = rankedClaimants.Contains(other);
+                AsdexAlertKind kind = PairKind(runway.Axis, user, other, otherIsClaimant, roles);
                 if (kind != AsdexAlertKind.OccupiedRunway)
                 {
                     memory.Next.Add(pairKey);
@@ -342,7 +343,7 @@ public static class AsdexSafetyLogicDetector
                 {
                     memory.Next.Add(pairKey);
                 }
-                else
+                else if (InPath(runway.Axis, user, other, otherIsClaimant))
                 {
                     alerts.Add(BuildAlert(AsdexAlertKind.OccupiedRunway, runway, [user, other], OccupiedRunwayText, goAround: false));
                 }
@@ -351,6 +352,14 @@ public static class AsdexSafetyLogicDetector
 
         return alerts;
     }
+
+    /// <summary>
+    /// True when a pair of a claimant and another aircraft on the runway conflicts as RWY OCCUPIED: the other is ahead of the
+    /// claimant in its direction of travel, or the other is itself a runway user with the claimant ahead of it, so two users
+    /// trading the lead keep one alert. An occupant behind every runway user of the pair is out of their paths (YAAT-3698).
+    /// </summary>
+    private static bool InPath(AsdexRunwayAxis axis, AircraftState user, AircraftState other, bool otherIsClaimant) =>
+        AsdexRunwayUsers.HasAhead(user, other, axis) || (otherIsClaimant && AsdexRunwayUsers.HasAhead(other, user, axis));
 
     /// <summary>
     /// The opposite-direction alert for one pair of a claimant (<paramref name="user"/>) and another aircraft on the runway:
@@ -393,7 +402,8 @@ public static class AsdexSafetyLogicDetector
     /// and one as an arrival; an opposite-direction lander when both use it as arrivals; and an opposite-direction taxi when
     /// the other only occupies it, moving at <see cref="AsdexRunwayUsers.OppDirTaxiMinGroundSpeedKts"/> or more (all three
     /// measured on vNAS Test). Two departures head on, or a user whose role is Other, fall back to RWY OCCUPIED (not
-    /// measured), as does any other pair, a stopped occupant included.
+    /// measured), as does any other pair, a stopped occupant included; RWY OCCUPIED is raised only for a pair in path
+    /// (<see cref="InPath"/>).
     /// </summary>
     private static AsdexAlertKind PairKind(
         AsdexRunwayAxis axis,

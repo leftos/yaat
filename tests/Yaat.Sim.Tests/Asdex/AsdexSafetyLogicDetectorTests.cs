@@ -555,16 +555,16 @@ public class AsdexSafetyLogicDetectorTests
 
     /// <summary>
     /// A pair keeps one id however its ranking moves, so a standing alert is never deleted and re-raised (vNAS sends an
-    /// alert once): two aircraft on the runway trade the lead in ground speed (the one under 50 kt occupying it), and an
-    /// arrival touches down behind a rolling departure.
+    /// alert once): two runway users rolling the same way trade the lead in ground speed, the one behind having the other in
+    /// its path, and an arrival touches down behind a rolling departure.
     /// </summary>
     [Fact]
     public void OccupiedRunway_RankChangesAcrossTicks_KeepOneId()
     {
         AircraftState a = OnGround("UAL2", 3000, speedKts: 60, offsetDeg: 0);
-        AircraftState b = OnGround("AAL1", 5000, speedKts: 40, offsetDeg: 0);
+        AircraftState b = OnGround("AAL1", 5000, speedKts: 55, offsetDeg: 0);
         AsdexSafetyAlert before = Assert.Single(Detect([a, b], closed: false, closedRunwayAlertsOnly: false));
-        a.IndicatedAirspeed = 40;
+        a.IndicatedAirspeed = 55;
         b.IndicatedAirspeed = 60;
         AsdexSafetyAlert after = Assert.Single(Detect([a, b], closed: false, closedRunwayAlertsOnly: false));
 
@@ -689,7 +689,8 @@ public class AsdexSafetyLogicDetectorTests
 
     /// <summary>
     /// An aircraft back-taxiing behind a rolling departure faces the other way but moves away from it, so the pair raises
-    /// RWY OCCUPIED, not OPP DIR TAXI: opposite direction means toward each other.
+    /// nothing: not OPP DIR TAXI, since opposite direction means toward each other, and not RWY OCCUPIED, since the aircraft
+    /// is behind the departure, out of its path (YAAT-3698).
     /// </summary>
     [Fact]
     public void OppDir_PairMovingApart_RaisesNoOppDir()
@@ -697,9 +698,7 @@ public class AsdexSafetyLogicDetectorTests
         AircraftState departure = WithPhase(Rolling("AAL1", 90), new TakeoffPhase());
         AircraftState behind = OnGround("N123", 1000, speedKts: 15, offsetDeg: 180);
 
-        AsdexSafetyAlert alert = Assert.Single(Detect([departure, behind], closed: false, closedRunwayAlertsOnly: false));
-        Assert.Equal(AsdexAlertKind.OccupiedRunway, alert.Kind);
-        Assert.Equal(["AAL1", "N123"], alert.Callsigns);
+        Assert.Empty(Detect([departure, behind], closed: false, closedRunwayAlertsOnly: false));
     }
 
     /// <summary>The LIMITED configuration drops the opposite-direction alerts as it drops RWY OCCUPIED.</summary>

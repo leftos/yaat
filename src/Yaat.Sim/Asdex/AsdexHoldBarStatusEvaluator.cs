@@ -62,7 +62,7 @@ public static class AsdexHoldBarStatusEvaluator
     {
         foreach (AsdexRunwayUse user in users)
         {
-            if ((runways[user.RunwayIndex].Id == bar.ProtectedRunwayId) && ((user.Direction * (bar.AlongRunwayFt - user.AlongFt)) > 0))
+            if ((runways[user.RunwayIndex].Id == bar.ProtectedRunwayId) && AsdexRunwayUsers.IsAhead(user.Direction, user.AlongFt, bar.AlongRunwayFt))
             {
                 return true;
             }

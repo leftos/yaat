@@ -212,7 +212,7 @@ public static class AsdexRunwayUsers
         {
             bool aligned = (OffTrackDeg(a, axis, direction) <= AlignmentToleranceDeg) && (OffTrackDeg(b, axis, -direction) <= AlignmentToleranceDeg);
             // b ahead of a along a's direction of travel, so the two close rather than move apart.
-            bool closing = ((axis.Along(b.Position) - axis.Along(a.Position)) * direction) > 0;
+            bool closing = IsAhead(direction, axis.Along(a.Position), axis.Along(b.Position));
             if (aligned && closing)
             {
                 return true;
@@ -221,6 +221,31 @@ public static class AsdexRunwayUsers
 
         return false;
     }
+
+    /// <summary>
+    /// True when <paramref name="other"/> is ahead of the runway user <paramref name="user"/> along the runway in the user's
+    /// direction of travel, the direction it is aligned with within <see cref="AlignmentToleranceDeg"/>; false when it is
+    /// aligned with neither. An occupant behind a runway user is out of its path (YAAT-3698).
+    /// </summary>
+    internal static bool HasAhead(AircraftState user, AircraftState other, AsdexRunwayAxis axis)
+    {
+        foreach (int direction in Directions)
+        {
+            if (OffTrackDeg(user, axis, direction) <= AlignmentToleranceDeg)
+            {
+                return IsAhead(direction, axis.Along(user.Position), axis.Along(other.Position));
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// True when the point at <paramref name="otherAlongFt"/> lies ahead of one at <paramref name="fromAlongFt"/> for travel
+    /// in <paramref name="direction"/> (+1 toward end 2, -1 toward end 1): the one ahead/behind test every ASDE-X rule makes
+    /// for a runway user, its alerts and its hold bars alike.
+    /// </summary>
+    internal static bool IsAhead(int direction, double fromAlongFt, double otherAlongFt) => ((otherAlongFt - fromAlongFt) * direction) > 0;
 
     /// <summary>
     /// The use <paramref name="uses"/> makes of <c>runways[runwayIndex]</c>'s navdata runway: its arrival box when that is
