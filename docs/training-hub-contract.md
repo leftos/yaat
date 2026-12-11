@@ -248,7 +248,7 @@ payload DTO → the `ServerConnection` C# event it re-raises:
 | `AircraftSpawned` | `AircraftDto` | `AircraftSpawned` |
 | `AircraftDeleted` | `string` callsign | `AircraftDeleted` |
 | `SimulationStateChanged` | `(bool, int, double, bool, double)` | `SimulationStateChanged` |
-| `TerminalBroadcast` | `TerminalBroadcastDto` (`PilotKind`: see below) | `TerminalEntryReceived` |
+| `TerminalBroadcast` | `TerminalBroadcastDto` (`PilotKind`: see below; a solo pilot line's `Message` is per viewer, see below) | `TerminalEntryReceived` |
 | `PilotTransmissionBroadcast` | `PilotTransmissionBroadcastDto` (its trailing `SpeechRateFactor` is the load factor from `PilotSpeechRate.LoadFactor`: 1.1 when the frequency is busy, else 1.0) | `PilotTransmissionReceived` — the client multiplies its Speech Speed setting by `SpeechRateFactor` (`PilotSpeechRateNudge.Apply`) |
 | `RoomMemberChanged` | `RoomMemberChangedDto` (carries `RoomMemberDto` — see **Room membership** below) | `RoomMemberChanged` — **not** the client's only source of members; `ApplyRoomState` seeds from `RoomStateDto.Members` because this push can beat the join response |
 | `CrcLobbyChanged` | `CrcLobbyChangedDto` | `CrcLobbyChanged` |
@@ -298,6 +298,8 @@ payload DTO → the `ServerConnection` C# event it re-raises:
   It is null on every other line, including the RPO `PilotSpeech` line. The terminal `Kind` stays `SayPilot` / `SayReadback` as before, and the client still collapses both to `TerminalEntryKind.Say`; it keeps the value on `TerminalEntry.PilotKind`.
 
   It is live only: `RecordedTerminalEntry` does not store it, so `GetTerminalLog` and a recording's terminal history return it null.
+
+- **A solo pilot line's `Message` is per viewer.** A transmission with an RPO form (`PilotTransmission.RpoText`, from `PilotSpeechText.RpoTerminal`: `follow N2468K` against `follow the traffic`) reaches each hub connection of the room separately through `TrainingBroadcastService.BroadcastPilotTerminalEntry`: the student's connection (`RoomEngine.IsStudentConnection`) gets the pilot form, every other connection the RPO form, and with no student connection every connection gets the RPO form. A line with one form goes to the room group once. The DTO is unchanged; the recorded terminal log, `GetTerminalLog` and the voiced `PilotTransmissionBroadcast` always carry the pilot form.
 
 - **`TerminalBroadcastDto.Voiced`** (a bool, after `PilotKind`; JSON `voiced`) is true only for a line the server also voices with `PilotTransmissionBroadcast`: a solo SAY answer through the tick and a pilot transmission (`TickProcessor.BroadcastPilotTransmissions`). The `BroadcastPilotReadbacks` lines (RPO readbacks) and a directly sent SAY are false. The client's SAY sound cue stays silent only when the pilot voice speaks, its volume is above 0 and the line is `Voiced`. Live only, like `PilotKind`: `GetTerminalLog` returns it false. `ITrainingBroadcast.BroadcastPilotTerminalEntry` takes a `PilotTerminalLine` record (`Kind`, `Callsign`, `Message`, `PilotKind`, `Voiced`).
 

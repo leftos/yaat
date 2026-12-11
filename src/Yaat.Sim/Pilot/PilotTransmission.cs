@@ -46,4 +46,12 @@ public sealed record PilotTransmission(
     /// dequeues it like any other line, but it does not replace what the aircraft last said.
     /// </summary>
     public bool IsRepeat { get; init; }
+
+    /// <summary>
+    /// The instructor's form of <see cref="Text"/>, naming traffic by callsign where the pilot's form identifies it by
+    /// position (<see cref="PilotSpeechText.RpoTerminal"/>). The server shows it to every viewer but the solo student, and
+    /// only while it can tell the student's connections apart; otherwise every viewer gets <see cref="Text"/>. Null when it
+    /// equals <see cref="Text"/>.
+    /// </summary>
+    public string? RpoText { get; init; }
 }

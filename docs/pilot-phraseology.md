@@ -28,7 +28,7 @@ public sealed record PilotSpeechText(string Terminal, string Tts)
 |------|----------|-------|
 | `Terminal` | **solo student** (playing controller) and the default terminal/SAY transcript | compact: digit runway `8R`, digits for heading/altitude/speed, **no callsign in the message** (the SAY line's callsign column carries it) |
 | `Tts` | spoken radio / Piper voice | phonetic: spelled runway "eight right", NATO callsign, ends with the spoken callsign |
-| `RpoTerminal` | **RPO / instructor** terminal only | `Terminal` plus a diagnostic the solo student must not see — chiefly the lead/target callsign in traffic & follow calls. Defaults to `Terminal` (via `TerminalForRpo`) when there's no difference. |
+| `RpoTerminal` | **RPO / instructor** terminal only | `Terminal` plus a diagnostic the solo student must not see — chiefly the lead/target callsign in traffic & follow calls. Defaults to `Terminal` (via `TerminalForRpo`) when there's no difference. In a solo room it reaches every connection but the student's as the SAY line (`PilotTransmission.RpoText`, sent per viewer by the server); the recorded terminal log keeps `Terminal`. |
 
 The third form exists because a pilot — and therefore the solo student playing controller —
 identifies traffic by the controller's position/type call, **not by callsign**. So in every

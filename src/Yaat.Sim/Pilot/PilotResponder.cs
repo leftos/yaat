@@ -78,8 +78,13 @@ public static partial class PilotResponder
             )
             {
                 IsInitialContact = initialContact,
+                RpoText = RpoTextOf(spoken),
             }
         );
+
+    /// <summary>The RPO form of <paramref name="text"/> for a queued transmission: null when it equals the pilot's form.</summary>
+    private static string? RpoTextOf(PilotSpeechText text) =>
+        ((text.RpoTerminal is { } rpo) && (!string.Equals(rpo, text.Terminal, StringComparison.Ordinal))) ? rpo : null;
 
     /// <summary>
     /// Queues a solo-training SAY-channel readback for delayed radio transcript and typed
@@ -115,6 +120,9 @@ public static partial class PilotResponder
                 PilotTransmissionKind.SayReadback,
                 FrequencyState.EstimateAirtimeSeconds(text.Tts)
             )
+            {
+                RpoText = RpoTextOf(text),
+            }
         );
     }
 

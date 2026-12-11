@@ -176,7 +176,7 @@ Every builder returns a `PilotSpeechText` whose `Terminal` (compact, no callsign
 the TTS string. A third `RpoTerminal` form carries instructor-only diagnostics (the lead/target
 callsign in traffic & follow calls). When a transmission lands in `PendingPilotTransmissions`, its
 `PilotTransmission.Text` is the terminal form and `SpeechText` is the TTS form; the drain emits
-`Text` to the SAY transcript and `SpeechText` to the voice broadcast.
+`Text` to the SAY transcript and `SpeechText` to the voice broadcast. `PilotTransmission.RpoText` carries `RpoTerminal` when it differs from `Text`; the server sends the SAY line to the student's connection with `Text` and to every other connection with `RpoText`, and records `Text`.
 
 `PilotResponder` has two student-position routers — `RouteRpoSayReadback`,
 `RouteRpoTransmission` (two overloads) — that pick the channel from `(soloTrainingMode, rpoShowPilotSpeech, studentPositionType)`.

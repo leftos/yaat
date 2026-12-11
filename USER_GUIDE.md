@@ -199,6 +199,8 @@ Each cue has its own switch and its own sound: three are shipped for each, or ch
 
 All RPOs connected to the same scenario see each other's commands in their terminal.
 
+In a solo training room the student's terminal shows a pilot's readback or call as the pilot says it ("follow the traffic"), while every other connection, an instructor's included, sees the same line naming the traffic by callsign ("follow N2468K").
+
 #### Chat Messages
 
 Type a message prefixed with `'`, `/`, or `>` to send a text chat to all RPOs in your scenario:
