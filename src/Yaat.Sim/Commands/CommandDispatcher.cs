@@ -93,8 +93,9 @@ public record CommandResult(
     public PilotSpeechText? PilotUnable { get; init; }
 
     /// <summary>
-    /// True for a refusal about YAAT's own command forms (an RPO-only command, or a bare RFIS/RTIS, refused in solo
-    /// training): operator guidance shown in the terminal only, which no pilot says on frequency, so no "unable" is queued.
+    /// True for a refusal about YAAT's own command forms (an RPO-only command or a bare RFIS/RTIS refused in solo training,
+    /// a FOLLOW without a traffic-in-sight report, a hover HPP or HFIX on an airplane): operator guidance shown in the
+    /// terminal only, which no pilot says on frequency, so no "unable" is queued.
     /// </summary>
     public bool IsOperatorGuidance { get; init; }
 
@@ -7300,7 +7301,7 @@ public static class CommandDispatcher
         // traffic-in-sight report into the clearance.
         if (!follow.Force && !aircraft.Approach.HasReportedTrafficInSight)
         {
-            return new CommandResult(false, "Traffic not in sight — issue RTIS first");
+            return OperatorGuidanceRefusal("Traffic not in sight — issue RTIS first");
         }
 
         // Message mirrors the "Unable, no traffic specified" wording used by RTIS.

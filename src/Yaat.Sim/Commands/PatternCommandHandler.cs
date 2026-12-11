@@ -3978,7 +3978,7 @@ internal static class PatternCommandHandler
     {
         if (orbitDirection is null && !IsHelicopter(aircraft))
         {
-            return new CommandResult(false, "HPP (hover) requires a helicopter — use HPPL or HPPR for 360s");
+            return CommandDispatcher.OperatorGuidanceRefusal("HPP (hover) requires a helicopter — use HPPL or HPPR for 360s");
         }
 
         var phase = new VfrHoldPhase { OrbitDirection = orbitDirection };
@@ -4013,7 +4013,7 @@ internal static class PatternCommandHandler
     {
         if (orbitDirection is null && !IsHelicopter(aircraft))
         {
-            return new CommandResult(false, "HFIX (hover) requires a helicopter — use HFIXL or HFIXR for holding turns");
+            return CommandDispatcher.OperatorGuidanceRefusal("HFIX (hover) requires a helicopter — use HFIXL or HFIXR for holding turns");
         }
 
         var phase = new VfrHoldPhase
