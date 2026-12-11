@@ -478,6 +478,19 @@ public static class AircraftPerformance
     }
 
     /// <summary>
+    /// The altitude whose AIM 5-3-8.j holding maximum limits a hold's speed: the lower of the present altitude and the
+    /// altitude the aircraft will hold at, since the limit is "especially critical when climbing or descending to a holding
+    /// pattern altitude where time and speed restrictions are different than at the present aircraft altitude" (AIM
+    /// 5-3-8.j.8(a)(3)). The hold altitude is <paramref name="holdAltitudeFt"/> when the hold has its own, else the
+    /// assigned altitude, else the target altitude; with none known, the present altitude.
+    /// </summary>
+    public static double HoldingLimitAltitudeFt(AircraftState aircraft, double? holdAltitudeFt)
+    {
+        double holdFt = holdAltitudeFt ?? aircraft.Targets.AssignedAltitude ?? aircraft.Targets.TargetAltitude ?? aircraft.Altitude;
+        return Math.Min(aircraft.Altitude, holdFt);
+    }
+
+    /// <summary>
     /// Holding speed. Uses profile value clamped to AIM altitude-band maximums.
     /// </summary>
     public static double HoldingSpeed(string aircraftType, double altitudeFt)

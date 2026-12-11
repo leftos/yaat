@@ -94,6 +94,8 @@ No schema bump: nothing is given up in snapshot 0, whose hash yaat-server pins. 
 
 `NavigationTargetDto.ForceFlyBy` (`bool`, `WhenWritingDefault`) carries `NavigationTarget.ForceFlyBy`, the pattern entry's `PTN-LEADIN` sequencing fly-by regardless of course change ([flight-physics.md](flight-physics.md)). It is written only when true, so every older snapshot and its hash are unchanged and restore false; no schema bump.
 
+`NavigationTargetDto.InboundCourseTrueDeg` (double?, `WhenWritingNull`) carries `NavigationTarget.InboundCourseTrueDeg`, the true course of a course-to-fix leg, which a hold's inbound leg sets on its fix ([flight-physics.md](flight-physics.md)). It is written only when set, so every older snapshot and its hash are unchanged and restore null (a direct to the fix); no schema bump.
+
 `NavigationTargetDto.RevertSpeedFloor` (double?), `RevertSpeedCeiling` (double?) and `RevertResume` (int?, a `SpeedResumeKind` code: RNS, RPS or DSR given in a crossing's own transmission, or `ExceptSpeed` = 3, the end of a DVXM's speed on its named fix) carry the matching `NavigationTarget` members, written only when set; absence restores "no bound to restore" and "no resume", so older snapshots and their hashes are unchanged; no schema bump.
 
 `ApproachNavigationPhaseDto.KeepsAltitudeHold` (bool?, written only when true, absent on older snapshots; no schema bump) marks a multi-fix direct's lead-in leg whose held altitude stands until the first published segment or the procedure turn's fix ([phases.md](phases.md) Direct to a fix of the approach).

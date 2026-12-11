@@ -2150,7 +2150,7 @@ The pilot reads the hold back: "hold east of SUNOL on the 270 inbound course, 10
 
 The hold takes the aircraft off its vector: the assigned heading is cleared when the hold starts (a queued hold keeps the vector until then), so a later `CAPP` builds the published procedure rather than an implied PTAC. Any RPO command (heading, altitude, approach, etc.) exits the hold.
 
-An aircraft cleared to hold starts slowing to the maximum holding speed for its altitude when it is 3 minutes (at its present ground speed) from the fix (AIM 5-3-8.d), so it crosses the fix at or below it; a Mach hold or `SMAX` ends at that point. The maximum is a ceiling: an explicit `SPD` below it is kept through the entry and in the hold.
+An aircraft cleared to hold starts slowing to the maximum holding speed for the lower of its present altitude and the hold altitude when it is 3 minutes (at its present ground speed) from the fix (AIM 5-3-8.d), so it crosses the fix at or below it; a Mach hold or `SMAX` ends at that point. The maximum is a ceiling: an explicit `SPD` below it is kept through the entry and in the hold.
 
 The explicit verb is `HOLDP`. However, `HOLD` followed by holding pattern arguments (fix name + inbound course + direction/leg) is automatically recognized as a holding pattern rather than a ground hold-position command.
 

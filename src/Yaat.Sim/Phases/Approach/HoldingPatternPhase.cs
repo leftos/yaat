@@ -362,17 +362,31 @@ public sealed class HoldingPatternPhase : Phase
         }
     }
 
+    /// <summary>
+    /// Turns inbound in the hold's direction toward the course-to-fix heading (<see cref="InboundHeading"/>), retargeted as
+    /// the aircraft closes on the inbound course, and hands over to the inbound leg once the heading is within
+    /// <see cref="HeadingToleranceDeg"/> of it.
+    /// </summary>
     private void TickTurnToInbound(PhaseContext ctx)
     {
-        if (IsHeadingClose(ctx.Aircraft.TrueHeading.Degrees, InboundCourse))
+        TrueHeading inboundHeading = InboundHeading(ctx);
+        if (IsHeadingClose(ctx.Aircraft.TrueHeading.Degrees, inboundHeading.Degrees))
         {
             StartInbound(ctx);
+            return;
         }
+
+        ctx.Targets.TargetTrueHeading = inboundHeading;
     }
 
+    /// <summary>
+    /// The physics flies the inbound leg as a course-to-fix leg (<see cref="StartInbound"/>); the phase starts the fix-end
+    /// turn at fix passage along the inbound course (<see cref="FlightPhysics.PassedFixAlongCourse"/>; AIM 5-3-8.g, j.4(b),
+    /// j.7(a)(2)), the rule the physics sequences the fix by.
+    /// </summary>
     private bool TickInbound(PhaseContext ctx)
     {
-        if (AtFix(ctx))
+        if (FlightPhysics.PassedFixAlongCourse(ctx.Aircraft, new LatLon(FixLat, FixLon), new TrueHeading(InboundCourse)))
         {
             _circuitsCompleted++;
             if (Log.IsEnabled(LogLevel.Debug))
@@ -452,17 +466,44 @@ public sealed class HoldingPatternPhase : Phase
     private void StartTurnToInbound(PhaseContext ctx)
     {
         _state = HoldState.TurnToInbound;
-        ctx.Targets.TargetTrueHeading = new TrueHeading(InboundCourse);
+        ctx.Targets.TargetTrueHeading = InboundHeading(ctx);
         ctx.Targets.PreferredTurnDirection = Direction;
     }
 
+    /// <summary>
+    /// Puts the holding fix back on the route as a course-to-fix leg (<see cref="NavigationTarget.InboundCourseTrueDeg"/>):
+    /// the physics tracks the inbound course into the fix, wind-corrected, and the fix stays the route's next fix for lap
+    /// sequencing, AT-fix triggers, the route overlay and the datablock. The turn inbound's direction is dropped, so a
+    /// course correction across the present heading takes the short way.
+    /// </summary>
     private void StartInbound(PhaseContext ctx)
     {
         _state = HoldState.Inbound;
 
         ctx.Targets.NavigationRoute.Clear();
-        ctx.Targets.NavigationRoute.Add(new NavigationTarget { Name = FixName, Position = new LatLon(FixLat, FixLon) });
+        ctx.Targets.NavigationRoute.Add(
+            new NavigationTarget
+            {
+                Name = FixName,
+                Position = new LatLon(FixLat, FixLon),
+                InboundCourseTrueDeg = InboundCourse,
+            }
+        );
+        ctx.Targets.PreferredTurnDirection = null;
     }
+
+    /// <summary>
+    /// The heading that tracks the inbound course to the fix, wind-corrected (AIM 5-3-8.j.3(a)-(b), j.4(a), j.8(c)): the same
+    /// course-to-fix steering the physics flies the inbound leg with (<see cref="FlightPhysics.CourseToFixHeading"/>).
+    /// </summary>
+    private TrueHeading InboundHeading(PhaseContext ctx) =>
+        FlightPhysics.CourseToFixHeading(
+            ctx.Aircraft,
+            new LatLon(FixLat, FixLon),
+            new TrueHeading(InboundCourse),
+            ctx.Weather,
+            ctx.ScenarioElapsedSeconds
+        );
 
     /// <summary>Entry leg timer (teardrop / parallel): nominal leg length, no wind adjustment.</summary>
     private double GetLegTimerSeconds(PhaseContext ctx)
@@ -539,13 +580,9 @@ public sealed class HoldingPatternPhase : Phase
             return _outboundHeading;
         }
 
-        double tas = WindInterpolator.IasToTas(ctx.Aircraft.IndicatedAirspeed, ctx.Aircraft.Altitude);
-        WindAtAltitude wind = WindAtAircraft(ctx, ctx.Weather);
-
-        // inboundWca > 0 means crab right to maintain inbound track.
-        // Triple-drift outbound: subtract 3× WCA from the outbound heading
+        // Triple-drift outbound: subtract 3× the inbound WCA from the outbound heading
         // (correcting in the opposite sense, tripled — AIM 5-3-8(j)(8)(c)).
-        double inboundWca = WindInterpolator.ComputeWindCorrectionAngle(InboundCourse, tas, wind.DirectionDeg, wind.SpeedKts);
+        double inboundWca = FlightPhysics.WindCorrectionAngleDeg(ctx.Aircraft, ctx.Weather, InboundCourse, ctx.ScenarioElapsedSeconds);
         return new TrueHeading(_outboundHeading.Degrees - (TripleDriftFactor * inboundWca));
     }
 
@@ -598,7 +635,7 @@ public sealed class HoldingPatternPhase : Phase
         return true;
     }
 
-    private static void DecelerateToHoldingSpeed(PhaseContext ctx)
+    private void DecelerateToHoldingSpeed(PhaseContext ctx)
     {
         double maxHold = HoldingTargetSpeed(ctx);
         if (ctx.Targets.TargetSpeed is null || ctx.Targets.TargetSpeed > maxHold)
@@ -608,14 +645,16 @@ public sealed class HoldingPatternPhase : Phase
     }
 
     /// <summary>
-    /// The speed a hold is flown at: its altitude's holding maximum (AIM 5-3-8.j), capped by what the aircraft is told or
+    /// The speed a hold is flown at: the holding maximum (AIM 5-3-8.j) for the lower of the present and the hold altitude
+    /// (<see cref="AircraftPerformance.HoldingLimitAltitudeFt"/>), capped by what the aircraft is told or
     /// is already flying. A controller's assignment stands, including one below the maximum; with none, the present IAS
     /// does, since a Mach at high altitude can hold below it. The maximum is a ceiling, never a speed to fly up to, so
     /// the reduction never raises the aircraft's speed.
     /// </summary>
-    private static double HoldingTargetSpeed(PhaseContext ctx)
+    private double HoldingTargetSpeed(PhaseContext ctx)
     {
-        double maxHold = AircraftPerformance.HoldingSpeed(ctx.AircraftType, ctx.Aircraft.Altitude);
+        double limitAltitudeFt = AircraftPerformance.HoldingLimitAltitudeFt(ctx.Aircraft, SpeedLimitHoldAltitudeFt(ctx.Aircraft));
+        double maxHold = AircraftPerformance.HoldingSpeed(ctx.AircraftType, limitAltitudeFt);
         ControlTargets targets = ctx.Aircraft.Targets;
         if ((targets.HasExplicitSpeedCommand) && (targets.AssignedSpeed is { } assigned))
         {
@@ -624,6 +663,14 @@ public sealed class HoldingPatternPhase : Phase
 
         return Math.Min(maxHold, ctx.Aircraft.IndicatedAirspeed);
     }
+
+    /// <summary>
+    /// The hold's own altitude as the holding speed limit reads it (<see cref="AircraftPerformance.HoldingLimitAltitudeFt"/>):
+    /// <see cref="HoldAltitudeFt"/>, except while a controller's altitude is held until established
+    /// (<see cref="ApproachAltitudeHold.IsHeld"/>), which outranks it, so the hold is flown at the controller's altitude and
+    /// none of its own is given.
+    /// </summary>
+    internal double? SpeedLimitHoldAltitudeFt(AircraftState aircraft) => ApproachAltitudeHold.IsHeld(aircraft) ? null : HoldAltitudeFt;
 
     private static bool IsHeadingClose(double current, double target)
     {

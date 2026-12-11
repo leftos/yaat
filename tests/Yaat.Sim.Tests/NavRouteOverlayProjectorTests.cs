@@ -451,8 +451,15 @@ public class NavRouteOverlayProjectorTests
     }
 
     /// <summary>The straight leg a minute-based hold flies at <paramref name="altitudeFt"/> in a B738.</summary>
-    private static double MinuteLegNm(double minutes, double altitudeFt) =>
-        WindInterpolator.IasToTas(AircraftPerformance.HoldingSpeed("B738", altitudeFt), altitudeFt) * (minutes / 60.0);
+    private static double MinuteLegNm(double minutes, double altitudeFt) => MinuteLegNm(minutes, altitudeFt, altitudeFt);
+
+    /// <summary>
+    /// The straight leg a minute-based hold flies in a B738 climbing or descending to <paramref name="holdAltitudeFt"/>: the
+    /// holding speed for <paramref name="limitAltitudeFt"/> (the lower of present and hold altitude, AIM 5-3-8.j.8(a)(3)),
+    /// as a true airspeed at the hold altitude.
+    /// </summary>
+    private static double MinuteLegNm(double minutes, double limitAltitudeFt, double holdAltitudeFt) =>
+        WindInterpolator.IasToTas(AircraftPerformance.HoldingSpeed("B738", limitAltitudeFt), holdAltitudeFt) * (minutes / 60.0);
 
     /// <summary>The drawn inbound leg: the racetrack starts at its far end and runs into the fix.</summary>
     private static double DrawnLegNm(NavRouteShapeDto shape) =>
@@ -483,7 +490,7 @@ public class NavRouteOverlayProjectorTests
         ac.Targets.AssignedAltitude = 16000;
         ac.Queue.Blocks.Add(QueuedBlock(HoldCommand()));
 
-        AssertLegNm(MinuteLegNm(1.5, 16000), DrawnLegNm(SinglePending(ac)));
+        AssertLegNm(MinuteLegNm(1.5, 10000, 16000), DrawnLegNm(SinglePending(ac)));
     }
 
     [Fact]
@@ -492,7 +499,7 @@ public class NavRouteOverlayProjectorTests
         AircraftState ac = AircraftAt(10000);
         ac.Queue.Blocks.Add(QueuedBlock(new ClimbMaintainCommand(15000), HoldCommand()));
 
-        AssertLegNm(MinuteLegNm(1.5, 15000), DrawnLegNm(SinglePending(ac)));
+        AssertLegNm(MinuteLegNm(1.5, 10000, 15000), DrawnLegNm(SinglePending(ac)));
     }
 
     /// <summary>A force-altitude sets the assigned altitude the dispatch reads, so it judges the leg like a maintain.</summary>
@@ -502,7 +509,7 @@ public class NavRouteOverlayProjectorTests
         AircraftState ac = AircraftAt(10000);
         ac.Queue.Blocks.Add(QueuedBlock(new ForceAltitudeCommand(16000), HoldCommand()));
 
-        AssertLegNm(MinuteLegNm(1.5, 16000), DrawnLegNm(SinglePending(ac)));
+        AssertLegNm(MinuteLegNm(1.5, 10000, 16000), DrawnLegNm(SinglePending(ac)));
     }
 
     [Fact]
@@ -578,6 +585,33 @@ public class NavRouteOverlayProjectorTests
         ac.Queue.Blocks.Add(unparsed);
 
         Assert.Empty(NavRouteOverlayProjector.BuildShapes(ac));
+    }
+
+    /// <summary>
+    /// Climbing from 10,000 ft to a hold at 16,000 ft, the racetrack is drawn at the speed the hold flies: the 10,000 ft
+    /// holding limit (AIM 5-3-8.j.8(a)(3)), as a true airspeed at 16,000 ft where it will be held. The dashed preview and the
+    /// solid racetrack of the dispatched hold are the same shape, so nothing jumps when the hold starts.
+    /// </summary>
+    [Fact]
+    public void BuildShapes_ClimbingToTheHold_DrawsTheLimitSpeedAsTasAtTheHoldAltitude_QueuedAndDispatchedAlike()
+    {
+        AircraftState queued = AircraftAt(10000);
+        queued.Targets.AssignedAltitude = 16000;
+        queued.Queue.Blocks.Add(QueuedBlock(HoldCommand()));
+        NavRouteShapeDto pending = SinglePending(queued);
+
+        AircraftState flown = AircraftAt(10000);
+        flown.Targets.AssignedAltitude = 16000;
+        Assert.True(NavigationCommandHandler.DispatchHoldingPattern(HoldCommand(), flown, TestDispatch.Context(Random.Shared)).Success);
+        NavRouteShapeDto solid = Assert.Single(NavRouteOverlayProjector.BuildShapes(flown), s => s.Kind == NavRouteShapeKind.HoldRacetrack);
+
+        AssertLegNm(MinuteLegNm(1.5, 10000, 16000), DrawnLegNm(solid));
+        Assert.Equal(solid.Points.Count, pending.Points.Count);
+        for (int i = 0; i < solid.Points.Count; i++)
+        {
+            Assert.Equal(solid.Points[i][0], pending.Points[i][0], 9);
+            Assert.Equal(solid.Points[i][1], pending.Points[i][1], 9);
+        }
     }
 
     [Fact]

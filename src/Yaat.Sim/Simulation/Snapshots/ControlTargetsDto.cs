@@ -75,6 +75,11 @@ public sealed class NavigationTargetDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ForceFlyBy { get; init; }
 
+    // Additive, no schema bump: the true course of a course-to-fix leg (a hold's inbound leg), written only when set; an older
+    // snapshot has none and restores null, a direct to the fix.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InboundCourseTrueDeg { get; init; }
+
     public double? RevertAltitude { get; init; }
     public double? RevertAssignedAltitude { get; init; }
     public double? RevertSpeed { get; init; }

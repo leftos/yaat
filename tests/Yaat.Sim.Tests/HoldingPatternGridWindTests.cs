@@ -65,8 +65,7 @@ public class HoldingPatternGridWindTests
         ctx.Aircraft.TrueHeading = Assert.IsType<TrueHeading>(ctx.Targets.TargetTrueHeading);
         hold.OnTick(ctx);
         int outboundTicks = 0;
-        double inboundTarget = new TrueHeading(inboundCourse).Degrees;
-        while (Assert.IsType<TrueHeading>(ctx.Targets.TargetTrueHeading).Degrees != inboundTarget)
+        while (hold.State != HoldingPatternPhase.HoldState.TurnToInbound)
         {
             Assert.True(outboundTicks < 400, "the outbound leg never ended");
             hold.OnTick(ctx);

@@ -38,7 +38,8 @@ public class MultiBoundDescentScanTests
     /// 0) until FFIST's top of descent, so FFIST is crossed inside its 9,000-7,000 window and 7,000 is reached past it. Each
     /// "crossed KOAK" is the holding pattern at the clearance limit sequencing its fix: the entry logs a crossing only when
     /// KOAK is put back on the route the tick after it sequences, so whether it shows depends on where in the tick the
-    /// aircraft arrives; the lap 260 s later always logs one.
+    /// aircraft arrives; the lap 260 s later always logs one. The lap crosses KOAK where the hold hands over at fix passage
+    /// along the inbound course, not half a mile short of it.
     /// </summary>
     private static readonly string[] DescendViaBaseEvents =
     [
@@ -49,7 +50,7 @@ public class MultiBoundDescentScanTests
         "499 crossed TOOOL at 12614",
         "723 crossed FFIST at 9000",
         "844 target null rate null",
-        "1407 crossed KOAK at 7000",
+        "1415 crossed KOAK at 7000",
     ];
 
     private readonly ITestOutputHelper _output;

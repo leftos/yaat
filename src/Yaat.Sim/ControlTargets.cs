@@ -490,6 +490,14 @@ public class NavigationTarget
     public double? ArrivalTrueCourse { get; init; }
 
     /// <summary>
+    /// The true course a course-to-fix leg tracks into this fix (the ARINC 424 HM leg's inbound; a hold's inbound leg):
+    /// the physics steers onto the course line with the wind corrected (<see cref="FlightPhysics.CourseToFixHeading"/>) and
+    /// sequences the fix at passage along the course (<see cref="FlightPhysics.PassedFixAlongCourse"/>), not
+    /// <see cref="FlightPhysics.SequencingThreshold"/> short of it. Null on every other target: a direct to the fix.
+    /// </summary>
+    public double? InboundCourseTrueDeg { get; init; }
+
+    /// <summary>
     /// Published outbound course (magnetic) to fly after sequencing this terminating fix when the
     /// route is then empty — the ARINC-424 FM "fly course, expect vectors" leg that ends most US
     /// STARs. Null for ordinary fixes (the aircraft holds its arrival heading at route end).
@@ -591,6 +599,7 @@ public class NavigationTarget
             ForceFlyBy = ForceFlyBy,
             IsClearanceLimitDirect = IsClearanceLimitDirect,
             ArrivalTrueCourse = ArrivalTrueCourse,
+            InboundCourseTrueDeg = InboundCourseTrueDeg,
             RevertAltitude = RevertAltitude,
             RevertAssignedAltitude = RevertAssignedAltitude,
             RevertSpeed = RevertSpeed,
@@ -629,6 +638,7 @@ public class NavigationTarget
             ForceFlyBy = dto.ForceFlyBy,
             IsClearanceLimitDirect = dto.IsClearanceLimitDirect,
             ArrivalTrueCourse = dto.ArrivalTrueCourse,
+            InboundCourseTrueDeg = dto.InboundCourseTrueDeg,
             RevertAltitude = dto.RevertAltitude,
             RevertAssignedAltitude = dto.RevertAssignedAltitude,
             RevertSpeed = dto.RevertSpeed,

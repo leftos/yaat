@@ -42,6 +42,8 @@
 - Pilots read back DEPART instructions; for a fix off the route both the response and readback name it twice: "proceed direct SUNOL, depart SUNOL heading 270".
 - After a wake turbulence caution, the pilot answers "roger" with its callsign instead of repeating the caution.
 - When two instructions in one transmission each build their own readback, the pilot reads back both, so a PA beside OC states the altitude.
+- Holding aircraft track the inbound course with wind correction and turn at the fix, instead of flying direct to it and turning half a mile early.
+- A hold's maximum speed comes from the lower of the present and holding altitudes, so an arrival descending into a hold slows to that band.
 
 ## v0.21.3-beta [2026/12/10]
 

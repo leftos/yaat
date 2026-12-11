@@ -124,7 +124,7 @@ public static class FlightPhysics
         }
 
         double windPhaseSeconds = WindVariation.PhaseSecondsFor(aircraft.Callsign);
-        UpdateNavigation(aircraft, weather, simTimeSeconds, windPhaseSeconds, options.TurnModel);
+        UpdateNavigation(aircraft, weather, simTimeSeconds, options.TurnModel);
         aircraft.Targets.PlannedVerticalRate = null;
         UpdateDescentPlanning(aircraft, cat);
         UpdateClimbPlanning(aircraft, cat);
@@ -182,29 +182,12 @@ public static class FlightPhysics
         }
     }
 
-    private static void UpdateNavigation(
-        AircraftState aircraft,
-        WeatherProfile? weather,
-        double simTimeSeconds,
-        double windPhaseSeconds,
-        TurnModel turnModel
-    )
+    private static void UpdateNavigation(AircraftState aircraft, WeatherProfile? weather, double simTimeSeconds, TurnModel turnModel)
     {
         List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
-        if (!aircraft.Targets.HasRouteToFly)
+        if (RouteRanOut(aircraft, route))
         {
-            // A route holding only the clearance-limit direct has run out: a pending approach takes over from it.
-            if (aircraft.Approach.PendingClearance is { } pendingEarly)
-            {
-                aircraft.Targets.StripClearanceLimitDirect();
-                ApproachCommandHandler.ActivatePendingApproach(aircraft, pendingEarly);
-                return;
-            }
-
-            if (route.Count == 0)
-            {
-                return;
-            }
+            return;
         }
 
         if (IsLastTargetTheClearanceLimit(aircraft))
@@ -223,176 +206,355 @@ public static class FlightPhysics
             turnModel
         );
         bool inAnticipationZone = (anticipationNm > NavArrivalNm) && (distNm < threshold);
-
-        // Sequence waypoint: for fly-by with anticipation, wait until the aircraft
-        // has passed abeam the waypoint (along-track goes negative along the next leg bearing).
-        // For fly-over or last waypoint, sequence at NavArrivalNm.
-        bool shouldSequence;
-        if (inAnticipationZone && route.Count >= 2)
-        {
-            double nextLegBearing = GeoMath.BearingTo(nav.Position, route[1].Position);
-            double alongTrack = GeoMath.AlongTrackDistanceNmRaw(aircraft.Position, nav.Position, nextLegBearing);
-            shouldSequence = alongTrack >= 0;
-        }
-        else
-        {
-            shouldSequence = distNm < NavArrivalNm;
-        }
+        bool shouldSequence = ShouldSequence(aircraft, route, distNm, inAnticipationZone);
 
         if (shouldSequence)
         {
-            NavigationTarget sequenced = nav;
-
-            // Read while the fix is on the route: an enroute transition counts as flown only while one of its own fixes is
-            // ahead, so past a transition's last fix the published speed a controller replaced there could not be found.
-            CifpSpeedRestriction? viaPublishedSpeed =
-                (aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(sequenced))
-                    ? Commands.NavigationCommandHandler.ViaProcedureSpeedAt(aircraft, sequenced.Name)
-                    : null;
-            route.RemoveAt(0);
-            aircraft.Targets.RecordSequencedFix(sequenced);
-
-            // Fire any AT fix triggers in the command queue for this fix. The clearance-limit direct is not a fix the
-            // controller cleared: reaching the airport fires no trigger and releases no via bound.
-            if (!sequenced.IsClearanceLimitDirect)
+            if (SequenceFix(aircraft, route))
             {
-                NotifyFixSequenced(aircraft, sequenced.Name);
-            }
-
-            // Restore altitude/speed from revert fields when sequencing past a constrained fix
-            if (sequenced.RevertAltitude is not null)
-            {
-                aircraft.Targets.TargetAltitude = sequenced.RevertAltitude;
-                aircraft.Targets.AssignedAltitude = sequenced.RevertAssignedAltitude;
-                aircraft.Targets.DesiredVerticalRate = null;
-            }
-            else if (!sequenced.IsClearanceLimitDirect)
-            {
-                ReleaseClimbCeilingPastFix(aircraft, sequenced, route);
-                ReleaseDescentFloorPastFix(aircraft, sequenced, route);
-            }
-
-            // Read while the fix still carries it: a resume written with the crossing ends its speed at the fix, so the
-            // crossing must not leave that speed as a ceiling — not even where the reverts are cleared instead of applied.
-            bool resumesAtFix = sequenced.RevertResume is not null;
-            RestoreSpeedPastFix(aircraft, sequenced, route);
-
-            // Under a via clearance a crossing speed the controller set ends at its fix (7110.65 5-7-2.e), and a speed the
-            // procedure publishes there is still the speed crossed (5-7-1.e NOTE, 5-7-1.g NOTE 3). With no via clearance
-            // the crossing speed holds until ATC ends it.
-            bool controllerCrossingEnds = aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(sequenced);
-            CifpSpeedRestriction? crossedRestriction = sequenced.SpeedRestriction;
-            if (controllerCrossingEnds)
-            {
-                crossedRestriction = viaPublishedSpeed;
-                MoveAssignedSpeedPastControllerCrossing(aircraft, sequenced, route);
-            }
-
-            if (controllerCrossingEnds || !IsControllerSetSpeed(sequenced))
-            {
-                RecordCrossedPublishedSpeed(aircraft, crossedRestriction, sequenced);
-            }
-
-            // AIM 5-4-1 NOTE 2 / 7110.65 §5-7-1.g NOTE 3: once at a "cross at" speed the
-            // pilot maintains it until ATC reassigns or the approach speed takes over.
-            // Publish the crossed restriction as a ceiling so the auto altitude-band schedule
-            // cannot accelerate the aircraft back to default cruise while flying the remaining
-            // (often unrestricted) fixes. An explicit ATC speed wins and is left untouched, and so does a Mach the fix
-            // restores (RestoreMachPastFix), which decides the speed past it as an explicit one does, and an RNS, RPS or
-            // DSR given with the crossing (RevertResume), which ends the crossing speed at the fix.
-            if (
-                (crossedRestriction is { } crossedSpeed)
-                && !aircraft.Targets.HasExplicitSpeedCommand
-                && (sequenced.RevertMach is null)
-                && !resumesAtFix
-            )
-            {
-                if (crossedSpeed.Type == CifpSpeedRestrictionType.AtOrAbove)
-                {
-                    // A "cross at or above" speed is a minimum (ARINC 424 speed-descriptor coding;
-                    // the phraseology analogue is 7110.65 §5-7-2.a.2, "maintain (speed) knots or
-                    // greater"). Publish it as a floor so the aircraft holds at or above it past
-                    // the fix — never a ceiling that would cap it to the minimum.
-                    aircraft.Targets.SpeedFloor = aircraft.Targets.SpeedFloor is { } existingFloor
-                        ? Math.Max(existingFloor, crossedSpeed.SpeedKts)
-                        : crossedSpeed.SpeedKts;
-                }
-                else
-                {
-                    double ceilingKts = ClampFixSpeedToApproachFloor(aircraft, crossedSpeed.SpeedKts);
-                    aircraft.Targets.SpeedCeiling = aircraft.Targets.SpeedCeiling is { } existingCeiling
-                        ? Math.Min(existingCeiling, ceilingKts)
-                        : ceilingKts;
-
-                    if (controllerCrossingEnds)
-                    {
-                        aircraft.Procedure.LastProcedureSpeedKts = ceilingKts;
-                    }
-                }
-            }
-
-            if (route.Count == 0)
-            {
-                if (aircraft.Approach.PendingClearance is { } pending)
-                {
-                    ApproachCommandHandler.ActivatePendingApproach(aircraft, pending);
-                    return;
-                }
-
-                // AIM 5-4-1 NOTE 2: after the procedure's terminating fix the pilot
-                // maintains the last published speed until ATC intervenes. Publish
-                // it as a ceiling so the auto speed schedule cannot accelerate the
-                // aircraft above it. An explicit ATC speed (HasExplicitSpeedCommand)
-                // wins — leave the procedural memory aside in that case.
-                if (!aircraft.Targets.HasExplicitSpeedCommand && aircraft.Procedure.LastProcedureSpeedKts is { } lastProcSpeed)
-                {
-                    // Lowering only, like the crossed-restriction stamp above: a ceiling another source already set
-                    // lower is a constraint in its own right and the procedural memory must not raise it.
-                    aircraft.Targets.SpeedCeiling = aircraft.Targets.SpeedCeiling is { } existingProcCeiling
-                        ? Math.Min(existingProcCeiling, lastProcSpeed)
-                        : lastProcSpeed;
-                }
-
-                ApplyRouteEndLateral(aircraft, sequenced, route);
-                aircraft.Targets.PreferredTurnDirection = null;
-                ClearProcedureState(aircraft);
                 return;
             }
 
-            nav = route[0];
-            ApplySequencedFixConstraints(aircraft, nav);
+            ApplySequencedFixConstraints(aircraft, route[0]);
         }
 
-        // Compute steering heading
-        double bearing;
-        if (inAnticipationZone && !shouldSequence && route.Count >= 2)
+        SteerToRouteTarget(aircraft, route, (inAnticipationZone && !shouldSequence), turnModel, (weather, simTimeSeconds));
+    }
+
+    /// <summary>
+    /// True when there is no route target to steer to this tick: the route is empty, or holds only the clearance-limit
+    /// direct while an approach clearance is pending, which then takes over from it.
+    /// </summary>
+    private static bool RouteRanOut(AircraftState aircraft, List<NavigationTarget> route)
+    {
+        if (aircraft.Targets.HasRouteToFly)
+        {
+            return false;
+        }
+
+        // A route holding only the clearance-limit direct has run out: a pending approach takes over from it.
+        if (aircraft.Approach.PendingClearance is { } pendingEarly)
+        {
+            aircraft.Targets.StripClearanceLimitDirect();
+            ApproachCommandHandler.ActivatePendingApproach(aircraft, pendingEarly);
+            return true;
+        }
+
+        return route.Count == 0;
+    }
+
+    /// <summary>
+    /// Sequences the first route target: removes it, records it, fires its AT-fix triggers and applies what the fix's
+    /// crossing restores past it. True when that was the route's last fix and the route end has been flown
+    /// (<see cref="EndRoute"/>), so there is nothing left to steer to this tick.
+    /// </summary>
+    private static bool SequenceFix(AircraftState aircraft, List<NavigationTarget> route)
+    {
+        NavigationTarget sequenced = route[0];
+
+        // Read while the fix is on the route: an enroute transition counts as flown only while one of its own fixes is
+        // ahead, so past a transition's last fix the published speed a controller replaced there could not be found.
+        CifpSpeedRestriction? viaPublishedSpeed =
+            (aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(sequenced))
+                ? Commands.NavigationCommandHandler.ViaProcedureSpeedAt(aircraft, sequenced.Name)
+                : null;
+        route.RemoveAt(0);
+        aircraft.Targets.RecordSequencedFix(sequenced);
+
+        // Fire any AT fix triggers in the command queue for this fix. The clearance-limit direct is not a fix the
+        // controller cleared: reaching the airport fires no trigger and releases no via bound.
+        if (!sequenced.IsClearanceLimitDirect)
+        {
+            NotifyFixSequenced(aircraft, sequenced.Name);
+        }
+
+        RestoreAltitudePastFix(aircraft, sequenced, route);
+        ApplySpeedPastFix(aircraft, sequenced, route, viaPublishedSpeed);
+
+        if (route.Count == 0)
+        {
+            EndRoute(aircraft, sequenced, route);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Restores altitude from the sequenced fix's revert fields when it was a constrained fix; otherwise releases the climb
+    /// ceiling and descent floor the fix held, except at the clearance-limit direct.
+    /// </summary>
+    private static void RestoreAltitudePastFix(AircraftState aircraft, NavigationTarget sequenced, List<NavigationTarget> route)
+    {
+        if (sequenced.RevertAltitude is not null)
+        {
+            aircraft.Targets.TargetAltitude = sequenced.RevertAltitude;
+            aircraft.Targets.AssignedAltitude = sequenced.RevertAssignedAltitude;
+            aircraft.Targets.DesiredVerticalRate = null;
+        }
+        else if (!sequenced.IsClearanceLimitDirect)
+        {
+            ReleaseClimbCeilingPastFix(aircraft, sequenced, route);
+            ReleaseDescentFloorPastFix(aircraft, sequenced, route);
+        }
+    }
+
+    /// <summary>
+    /// The speed past the sequenced fix: its reverts (<see cref="RestoreSpeedPastFix"/>), the end of a controller's crossing
+    /// speed under a via clearance, the published speed crossed, and the crossed restriction kept as a bound
+    /// (<see cref="PublishCrossedSpeedBound"/>).
+    /// </summary>
+    private static void ApplySpeedPastFix(
+        AircraftState aircraft,
+        NavigationTarget sequenced,
+        List<NavigationTarget> route,
+        CifpSpeedRestriction? viaPublishedSpeed
+    )
+    {
+        // Read while the fix still carries it: a resume written with the crossing ends its speed at the fix, so the
+        // crossing must not leave that speed as a ceiling — not even where the reverts are cleared instead of applied.
+        bool resumesAtFix = sequenced.RevertResume is not null;
+        RestoreSpeedPastFix(aircraft, sequenced, route);
+
+        // Under a via clearance a crossing speed the controller set ends at its fix (7110.65 5-7-2.e), and a speed the
+        // procedure publishes there is still the speed crossed (5-7-1.e NOTE, 5-7-1.g NOTE 3). With no via clearance
+        // the crossing speed holds until ATC ends it.
+        bool controllerCrossingEnds = aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(sequenced);
+        CifpSpeedRestriction? crossedRestriction = sequenced.SpeedRestriction;
+        if (controllerCrossingEnds)
+        {
+            crossedRestriction = viaPublishedSpeed;
+            MoveAssignedSpeedPastControllerCrossing(aircraft, sequenced, route);
+        }
+
+        if (controllerCrossingEnds || !IsControllerSetSpeed(sequenced))
+        {
+            RecordCrossedPublishedSpeed(aircraft, crossedRestriction, sequenced);
+        }
+
+        PublishCrossedSpeedBound(aircraft, sequenced, crossedRestriction, resumesAtFix, controllerCrossingEnds);
+    }
+
+    /// <summary>
+    /// AIM 5-4-1 NOTE 2 / 7110.65 §5-7-1.g NOTE 3: once at a "cross at" speed the pilot maintains it until ATC reassigns or
+    /// the approach speed takes over. Publishes the crossed restriction as a bound so the auto altitude-band schedule cannot
+    /// accelerate the aircraft back to default cruise while flying the remaining (often unrestricted) fixes. An explicit ATC
+    /// speed wins and is left untouched, and so does a Mach the fix restores (RestoreMachPastFix), which decides the speed
+    /// past it as an explicit one does, and an RNS, RPS or DSR given with the crossing (RevertResume), which ends the
+    /// crossing speed at the fix.
+    /// </summary>
+    private static void PublishCrossedSpeedBound(
+        AircraftState aircraft,
+        NavigationTarget sequenced,
+        CifpSpeedRestriction? crossedRestriction,
+        bool resumesAtFix,
+        bool controllerCrossingEnds
+    )
+    {
+        if (
+            (crossedRestriction is not { } crossedSpeed)
+            || aircraft.Targets.HasExplicitSpeedCommand
+            || (sequenced.RevertMach is not null)
+            || resumesAtFix
+        )
+        {
+            return;
+        }
+
+        ApplyCrossedSpeedBound(aircraft, crossedSpeed, controllerCrossingEnds);
+    }
+
+    /// <summary>The crossed speed as a floor ("at or above") or a ceiling past the fix; a controller's ceiling is remembered.</summary>
+    private static void ApplyCrossedSpeedBound(AircraftState aircraft, CifpSpeedRestriction crossedSpeed, bool controllerCrossingEnds)
+    {
+        if (crossedSpeed.Type == CifpSpeedRestrictionType.AtOrAbove)
+        {
+            // A "cross at or above" speed is a minimum (ARINC 424 speed-descriptor coding;
+            // the phraseology analogue is 7110.65 §5-7-2.a.2, "maintain (speed) knots or
+            // greater"). Publish it as a floor so the aircraft holds at or above it past
+            // the fix — never a ceiling that would cap it to the minimum.
+            aircraft.Targets.SpeedFloor = aircraft.Targets.SpeedFloor is { } existingFloor
+                ? Math.Max(existingFloor, crossedSpeed.SpeedKts)
+                : crossedSpeed.SpeedKts;
+            return;
+        }
+
+        double ceilingKts = ClampFixSpeedToApproachFloor(aircraft, crossedSpeed.SpeedKts);
+        aircraft.Targets.SpeedCeiling = aircraft.Targets.SpeedCeiling is { } existingCeiling ? Math.Min(existingCeiling, ceilingKts) : ceilingKts;
+
+        if (controllerCrossingEnds)
+        {
+            aircraft.Procedure.LastProcedureSpeedKts = ceilingKts;
+        }
+    }
+
+    /// <summary>
+    /// Steers toward the first route target. A course-to-fix leg tracks its course into the fix (the ARINC 424 HM leg's
+    /// inbound; <see cref="CourseToFixHeading"/>) rather than a bearing to it. Any other target is flown on the bearing
+    /// (<see cref="SteeringBearing"/>) corrected for wind, so the aircraft flies a straight ground track, not a pursuit curve.
+    /// PreferredTurnDirection is not cleared here: it is cleared when the heading is reached (UpdateHeading snap) or when the
+    /// route is exhausted, since clearing it every tick would stomp on a departure phase's (TRDCT/TLDCT) before the turn.
+    /// </summary>
+    private static void SteerToRouteTarget(
+        AircraftState aircraft,
+        List<NavigationTarget> route,
+        bool arcBlend,
+        TurnModel turnModel,
+        (WeatherProfile? Weather, double SimTimeSeconds) wind
+    )
+    {
+        NavigationTarget nav = route[0];
+        if (nav.InboundCourseTrueDeg is { } inboundCourse)
+        {
+            aircraft.Targets.TargetTrueHeading = CourseToFixHeading(
+                aircraft,
+                nav.Position,
+                new TrueHeading(inboundCourse),
+                wind.Weather,
+                wind.SimTimeSeconds
+            );
+            return;
+        }
+
+        double bearing = SteeringBearing(aircraft, route, arcBlend, turnModel);
+        double wca =
+            ((!aircraft.IsOnGround) && (aircraft.IndicatedAirspeed > 0))
+                ? WindCorrectionAngleDeg(aircraft, wind.Weather, bearing, wind.SimTimeSeconds)
+                : 0;
+        aircraft.Targets.TargetTrueHeading = new TrueHeading(bearing + wca);
+    }
+
+    /// <summary>
+    /// What the aircraft flies once the last fix of its route is sequenced: a pending approach takes over, else the last
+    /// procedure speed stays a ceiling and the route-end lateral (<see cref="ApplyRouteEndLateral"/>) is flown.
+    /// </summary>
+    private static void EndRoute(AircraftState aircraft, NavigationTarget sequenced, List<NavigationTarget> route)
+    {
+        if (aircraft.Approach.PendingClearance is { } pending)
+        {
+            ApproachCommandHandler.ActivatePendingApproach(aircraft, pending);
+            return;
+        }
+
+        // AIM 5-4-1 NOTE 2: after the procedure's terminating fix the pilot
+        // maintains the last published speed until ATC intervenes. Publish
+        // it as a ceiling so the auto speed schedule cannot accelerate the
+        // aircraft above it. An explicit ATC speed (HasExplicitSpeedCommand)
+        // wins — leave the procedural memory aside in that case.
+        if (!aircraft.Targets.HasExplicitSpeedCommand && aircraft.Procedure.LastProcedureSpeedKts is { } lastProcSpeed)
+        {
+            // Lowering only, like the crossed-restriction stamp above: a ceiling another source already set
+            // lower is a constraint in its own right and the procedural memory must not raise it.
+            aircraft.Targets.SpeedCeiling = aircraft.Targets.SpeedCeiling is { } existingProcCeiling
+                ? Math.Min(existingProcCeiling, lastProcSpeed)
+                : lastProcSpeed;
+        }
+
+        ApplyRouteEndLateral(aircraft, sequenced, route);
+        aircraft.Targets.PreferredTurnDirection = null;
+        ClearProcedureState(aircraft);
+    }
+
+    /// <summary>
+    /// Whether the first route target is sequenced this tick. A course-to-fix target
+    /// (<see cref="NavigationTarget.InboundCourseTrueDeg"/>) is sequenced at fix passage along its course
+    /// (<see cref="PassedFixAlongCourse"/>). Otherwise a fly-by with anticipation waits until the aircraft has passed abeam
+    /// the waypoint (along-track goes non-negative along the next leg bearing), and a fly-over or last waypoint is
+    /// sequenced within <see cref="NavArrivalNm"/>.
+    /// </summary>
+    private static bool ShouldSequence(AircraftState aircraft, List<NavigationTarget> route, double distNm, bool inAnticipationZone)
+    {
+        NavigationTarget nav = route[0];
+        if (nav.InboundCourseTrueDeg is { } inboundCourse)
+        {
+            return PassedFixAlongCourse(aircraft, nav.Position, new TrueHeading(inboundCourse));
+        }
+
+        if (inAnticipationZone && (route.Count >= 2))
+        {
+            double nextLegBearing = GeoMath.BearingTo(nav.Position, route[1].Position);
+            double alongTrack = GeoMath.AlongTrackDistanceNmRaw(aircraft.Position, nav.Position, nextLegBearing);
+            return (alongTrack >= 0);
+        }
+
+        return distNm < NavArrivalNm;
+    }
+
+    /// <summary>
+    /// The true bearing the aircraft steers toward the first route target: the tangent of the inscribed fly-by turn when
+    /// <paramref name="arcBlend"/> (inside the anticipation zone, not yet sequenced, with a next fix), else the bearing to it.
+    /// </summary>
+    private static double SteeringBearing(AircraftState aircraft, List<NavigationTarget> route, bool arcBlend, TurnModel turnModel)
+    {
+        NavigationTarget nav = route[0];
+        if (arcBlend && (route.Count >= 2))
         {
             // Arc-blended steering: compute tangent heading along inscribed turn circle
             double currentLegBearing = GeoMath.BearingTo(aircraft.Position, nav.Position);
             double nextLegBearing = GeoMath.BearingTo(nav.Position, route[1].Position);
             FlyByTurn turn = FlyByTurnFor(aircraft, currentLegBearing, nextLegBearing, turnModel);
-            bearing = ComputeArcBlendedHeading(aircraft.Position, nav.Position, turn);
-        }
-        else
-        {
-            bearing = GeoMath.BearingTo(aircraft.Position, nav.Position);
+            return ComputeArcBlendedHeading(aircraft.Position, nav.Position, turn);
         }
 
-        // Apply wind correction angle so the aircraft flies a straight ground track, not a pursuit curve.
-        double wca = 0;
-        if (weather is not null && !aircraft.IsOnGround && aircraft.IndicatedAirspeed > 0)
+        return GeoMath.BearingTo(aircraft.Position, nav.Position);
+    }
+
+    /// <summary>
+    /// The heading that tracks <paramref name="course"/> into <paramref name="fix"/> (a course-to-fix leg; AIM 5-3-8.j.3(a)-(b),
+    /// j.4(a), j.8(c) for a hold's inbound leg): the course, corrected toward the course line by the cross-track error
+    /// (<see cref="CourseLineSteering"/>), plus the wind correction angle for the course
+    /// (<see cref="WindCorrectionAngleDeg"/>), so a crosswind leaves no standing offset from the line.
+    /// </summary>
+    internal static TrueHeading CourseToFixHeading(
+        AircraftState aircraft,
+        LatLon fix,
+        TrueHeading course,
+        WeatherProfile? weather,
+        double simTimeSeconds
+    )
+    {
+        TrueHeading toLine = CourseLineSteering.HeadingToward(aircraft.Position, fix, course);
+        return new TrueHeading(toLine.Degrees + WindCorrectionAngleDeg(aircraft, weather, course.Degrees, simTimeSeconds));
+    }
+
+    /// <summary>
+    /// The wind correction angle, in degrees, that holds <paramref name="courseTrueDeg"/> at the aircraft's present airspeed
+    /// in the wind at its position and altitude: positive crabs right. Zero with no weather.
+    /// </summary>
+    internal static double WindCorrectionAngleDeg(AircraftState aircraft, WeatherProfile? weather, double courseTrueDeg, double simTimeSeconds)
+    {
+        if (weather is null)
         {
-            double tas = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
-            var at = new WindSamplePoint(aircraft.Position, aircraft.Declination);
-            WindAtAltitude wind = WindInterpolator.GetWindAt(weather, at, aircraft.Altitude, simTimeSeconds, windPhaseSeconds);
-            wca = WindInterpolator.ComputeWindCorrectionAngle(bearing, tas, wind.DirectionDeg, wind.SpeedKts);
+            return 0;
         }
 
-        aircraft.Targets.TargetTrueHeading = new TrueHeading(bearing + wca);
-        // PreferredTurnDirection is NOT cleared here. It is cleared when the heading
-        // is reached (UpdateHeading snap) or when the route is exhausted. Clearing it
-        // every tick would stomp on direction preferences set by departure phases
-        // (e.g., TRDCT/TLDCT) before the initial turn completes.
+        double tas = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
+        var at = new WindSamplePoint(aircraft.Position, aircraft.Declination);
+        double windPhaseSeconds = WindVariation.PhaseSecondsFor(aircraft.Callsign);
+        WindAtAltitude wind = WindInterpolator.GetWindAt(weather, at, aircraft.Altitude, simTimeSeconds, windPhaseSeconds);
+        return WindInterpolator.ComputeWindCorrectionAngle(courseTrueDeg, tas, wind.DirectionDeg, wind.SpeedKts);
+    }
+
+    /// <summary>
+    /// Fix passage on a course-to-fix leg (AIM 5-3-8.g, j.4(b), j.7(a)(2) for a hold's inbound leg): the aircraft is abeam or
+    /// past <paramref name="fix"/> measured along <paramref name="course"/> (the along-course distance to the fix has reached
+    /// zero) and within <see cref="FixPassageCrossTrackLimitNm"/> of the course line. The cross-track bound keeps a turn
+    /// inbound that rolls out abeam or past the fix, well off the course (a leg shorter than the turn diameter), from
+    /// counting as passage: the aircraft closes on the course line first, and passes the fix once it is within the bound.
+    /// </summary>
+    internal static bool PassedFixAlongCourse(AircraftState aircraft, LatLon fix, TrueHeading course) =>
+        (GeoMath.AlongTrackDistanceNm(aircraft.Position, fix, course) >= 0)
+        && (Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, fix, course)) < FixPassageCrossTrackLimitNm(aircraft));
+
+    /// <summary>
+    /// How far off a course-to-fix leg's course line the aircraft may be and still pass its fix: one turn radius at its
+    /// ground speed and turn rate (<see cref="TurnRateFor"/>), never less than <see cref="NavArrivalNm"/>.
+    /// </summary>
+    internal static double FixPassageCrossTrackLimitNm(AircraftState aircraft)
+    {
+        double turnRateRadPerSec = TurnRateFor(aircraft, AircraftCategorization.Categorize(aircraft.AircraftType)) * Math.PI / 180.0;
+        double radiusNm = (aircraft.GroundSpeed / 3600.0) / turnRateRadPerSec;
+        return Math.Max(radiusNm, NavArrivalNm);
     }
 
     /// <summary>
@@ -3134,7 +3296,7 @@ public static class FlightPhysics
             Commands.FlightCommandHandler.EndMachHoldAndSpeedMax(aircraft);
         }
 
-        double maxHold = AircraftPerformance.HoldingSpeed(aircraft.AircraftType, aircraft.Altitude);
+        double maxHold = AircraftPerformance.HoldingSpeed(aircraft.AircraftType, AircraftPerformance.HoldingLimitAltitudeFt(aircraft, null));
         if ((aircraft.Targets.TargetSpeed is null) || (aircraft.Targets.TargetSpeed > maxHold))
         {
             aircraft.Targets.TargetSpeed = maxHold;

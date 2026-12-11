@@ -553,13 +553,16 @@ public static class NavRouteOverlayProjector
 
     /// <summary>
     /// A queued hold's racetrack, built from the command exactly as <see cref="NavigationCommandHandler.DispatchHoldingPattern"/>
-    /// will build the phase (same leg rule, same magnetic-to-true conversion), judged at the altitude it will be held at.
+    /// will build the phase (same leg rule, same magnetic-to-true conversion), judged at the altitude it will be held at and
+    /// drawn at the speed the dispatched hold's racetrack is (<see cref="HoldTasKts"/>), so the shape does not jump when the
+    /// hold starts.
     /// </summary>
     private static NavRouteShapeDto BuildPendingHoldRacetrack(AircraftState aircraft, HoldingPatternCommand hold, double holdAltitudeFt)
     {
-        double radiusNm = TurnRadiusNm(aircraft, holdAltitudeFt);
+        double tasKts = HoldTasKts(aircraft, holdAltitudeFt);
+        double radiusNm = TurnRadiusForTasNm(tasKts);
         (double legLength, bool isMinuteBased) = NavigationCommandHandler.ResolveHoldLeg(hold, holdAltitudeFt);
-        double legNm = HoldStraightLegNm(aircraft, legLength, isMinuteBased, holdAltitudeFt, radiusNm);
+        double legNm = HoldStraightLegNm(legLength, isMinuteBased, tasKts, radiusNm);
         List<LatLon> points = HoldRacetrackPoints(
             new LatLon(hold.FixLat, hold.FixLon),
             NavigationCommandHandler.HoldInboundTrueCourse(hold),
@@ -837,12 +840,14 @@ public static class NavRouteOverlayProjector
     /// Builds a holding-pattern racetrack: inbound leg (into the fix), the two 180° turns, and the
     /// parallel outbound leg, on the maneuvering side set by the turn direction. Densified so the
     /// turns render as curves. Matches how <see cref="HoldingPatternPhase"/> flies the pattern
-    /// (inbound course is treated as a true heading).
+    /// (inbound course is treated as a true heading), at the speed the hold flies (<see cref="HoldTasKts"/>, with the hold's
+    /// own altitude as <see cref="HoldingPatternPhase.SpeedLimitHoldAltitudeFt"/> gives it).
     /// </summary>
     private static NavRouteShapeDto BuildHoldRacetrack(AircraftState aircraft, HoldingPatternPhase hold)
     {
-        double radiusNm = TurnRadiusNm(aircraft);
-        double legNm = HoldStraightLegNm(aircraft, hold, radiusNm);
+        double tasKts = HoldTasKts(aircraft, hold.SpeedLimitHoldAltitudeFt(aircraft));
+        double radiusNm = TurnRadiusForTasNm(tasKts);
+        double legNm = HoldStraightLegNm(hold.LegLength, hold.IsMinuteBased, tasKts, radiusNm);
         List<LatLon> points = HoldRacetrackPoints(
             new LatLon(hold.FixLat, hold.FixLon),
             hold.InboundCourse,
@@ -884,33 +889,43 @@ public static class NavRouteOverlayProjector
         return points;
     }
 
-    private static double TurnRadiusNm(AircraftState aircraft) => TurnRadiusNm(aircraft, aircraft.Altitude);
+    private static double TurnRadiusNm(AircraftState aircraft) =>
+        TurnRadiusForTasNm(HoldingTasKts(aircraft.AircraftType, aircraft.Altitude, aircraft.Altitude));
 
-    /// <summary>The standard-rate turn radius at holding speed at <paramref name="altitudeFt"/>, clamped.</summary>
-    private static double TurnRadiusNm(AircraftState aircraft, double altitudeFt)
+    /// <summary>The standard-rate turn radius at <paramref name="tasKts"/>, clamped.</summary>
+    private static double TurnRadiusForTasNm(double tasKts)
     {
-        double tas = HoldingTasKts(aircraft, altitudeFt);
-        double radius = (tas / 3600.0) / (StandardTurnRateDegPerSec * Math.PI / 180.0);
+        double radius = (tasKts / 3600.0) / (StandardTurnRateDegPerSec * Math.PI / 180.0);
         return Math.Clamp(radius, MinTurnRadiusNm, MaxTurnRadiusNm);
     }
 
-    private static double HoldStraightLegNm(AircraftState aircraft, HoldingPatternPhase hold, double radiusNm) =>
-        HoldStraightLegNm(aircraft, hold.LegLength, hold.IsMinuteBased, aircraft.Altitude, radiusNm);
-
-    /// <summary>
-    /// The straight leg in nm: a minute-based leg at holding TAS at <paramref name="altitudeFt"/>, else the leg as given.
-    /// </summary>
-    private static double HoldStraightLegNm(AircraftState aircraft, double legLength, bool isMinuteBased, double altitudeFt, double radiusNm)
+    /// <summary>The straight leg in nm: a minute-based leg at <paramref name="tasKts"/>, else the leg as given.</summary>
+    private static double HoldStraightLegNm(double legLength, bool isMinuteBased, double tasKts, double radiusNm)
     {
-        double nm = isMinuteBased ? HoldingTasKts(aircraft, altitudeFt) * (legLength / 60.0) : legLength;
+        double nm = isMinuteBased ? tasKts * (legLength / 60.0) : legLength;
         // Keep the straight leg at least a turn-diameter long so the racetrack never collapses.
         return Math.Max(nm, 2.0 * radiusNm);
     }
 
-    private static double HoldingTasKts(AircraftState aircraft, double altitudeFt)
+    /// <summary>
+    /// The true airspeed a hold is drawn at: the holding speed for the limit altitude
+    /// (<see cref="AircraftPerformance.HoldingLimitAltitudeFt"/>, the lower of present and hold altitude; AIM 5-3-8.j.8(a)(3)),
+    /// which sets the IAS band only, as a true airspeed at the altitude the hold is flown at: <paramref name="holdAltitudeFt"/>,
+    /// else the assigned altitude, else the target altitude, else the present one (the altitude the limit reads). The active
+    /// racetrack and the queued preview both read it.
+    /// </summary>
+    private static double HoldTasKts(AircraftState aircraft, double? holdAltitudeFt)
     {
-        double ias = AircraftPerformance.HoldingSpeed(aircraft.AircraftType, altitudeFt);
-        double tas = WindInterpolator.IasToTas(ias, altitudeFt);
+        double limitAltitudeFt = AircraftPerformance.HoldingLimitAltitudeFt(aircraft, holdAltitudeFt);
+        double heldAtFt = holdAltitudeFt ?? aircraft.Targets.AssignedAltitude ?? aircraft.Targets.TargetAltitude ?? aircraft.Altitude;
+        return HoldingTasKts(aircraft.AircraftType, limitAltitudeFt, heldAtFt);
+    }
+
+    /// <summary>The holding speed for <paramref name="iasAltitudeFt"/> as a true airspeed at <paramref name="tasAltitudeFt"/>.</summary>
+    private static double HoldingTasKts(string aircraftType, double iasAltitudeFt, double tasAltitudeFt)
+    {
+        double ias = AircraftPerformance.HoldingSpeed(aircraftType, iasAltitudeFt);
+        double tas = WindInterpolator.IasToTas(ias, tasAltitudeFt);
         return tas > 0 ? tas : FallbackHoldingTasKts;
     }
 }
