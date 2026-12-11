@@ -166,9 +166,12 @@ public sealed class HoldingAfterExitPhase : Phase
             CanonicalCommandType.AirTaxi => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Land => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
+            CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.FollowGround => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is holding clear of the runway after exit; only HOLD, FOLLOWG, or a new TAXI/ATXI/LAND apply"),
+            _ => CommandAcceptance.Rejected(
+                "aircraft is holding clear of the runway after exit; only HOLD, FOLLOWG, HS, or a new TAXI/ATXI/LAND apply"
+            ),
         };
     }
 

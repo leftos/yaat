@@ -459,11 +459,21 @@ public static class AircraftCommandApplicability
     /// <summary>
     /// Hold short of a point on the taxi route (<c>HS</c>) — offered while taxiing and while holding short
     /// (<see cref="HoldShortMenuHelper.IsHoldingShort"/>), the phases whose route names the targets and the sim accepts
-    /// <c>HS</c> in. The <see cref="IsControllable"/> guard keeps surface live-traffic shadows out, as in
-    /// <see cref="CanPushBack"/>.
+    /// <c>HS</c> in, and in the three stationary holds that accept it with a route (<see cref="CanHoldShortInTheGroundHolds"/>).
+    /// The <see cref="IsControllable"/> guard keeps surface live-traffic shadows out, as in <see cref="CanPushBack"/>.
     /// </summary>
     public static bool CanHoldShort(IMenuAircraft? ac) =>
-        IsControllable(ac) && ((ac.CurrentPhase == "Taxiing") || HoldShortMenuHelper.IsHoldingShort(ac.CurrentPhase));
+        IsControllable(ac)
+        && ((ac.CurrentPhase == "Taxiing") || HoldShortMenuHelper.IsHoldingShort(ac.CurrentPhase) || CanHoldShortInTheGroundHolds(ac));
+
+    /// <summary>
+    /// Holding In Position, Holding After Exit and Holding After Pushback take an <c>HS</c> on the route they hold, so they
+    /// offer it only when there is one: the assigned route (<see cref="IMenuAircraft.HasActiveTaxiRoute"/>) or a rollout TAXI's
+    /// stored route (<see cref="IMenuAircraft.HasStoredTaxiRoute"/>), whose bars the aircraft reaches once taxied.
+    /// </summary>
+    private static bool CanHoldShortInTheGroundHolds(IMenuAircraft ac) =>
+        (ac.CurrentPhase is "Holding In Position" or "Holding After Exit" or "Holding After Pushback")
+        && (ac.HasActiveTaxiRoute || ac.HasStoredTaxiRoute);
 
     /// <summary>
     /// Follow another ground aircraft (<c>FOLLOWG</c>) — offered at parking (start up and trail), while taxiing and in

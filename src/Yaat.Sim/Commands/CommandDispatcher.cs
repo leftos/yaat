@@ -841,6 +841,11 @@ public static class CommandDispatcher
 
         compound = plan.Compound;
         ctx = plan.Ctx;
+        if (HoldShortAheadOfRouteRefusal(compound, aircraft) is { } holdShortRefusal)
+        {
+            return holdShortRefusal;
+        }
+
         Phase? currentPhaseBeforeDispatch = plan.PhaseBefore;
         bool hadPendingCrossingBeforeDispatch = plan.HadPendingCrossing;
 
@@ -2695,6 +2700,11 @@ public static class CommandDispatcher
     /// </summary>
     private static CommandResult? DryRunValidate(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool clearsPhaseChain)
     {
+        if (HoldShortAheadOfRouteRefusal(compound, aircraft) is { } holdShortRefusal)
+        {
+            return holdShortRefusal;
+        }
+
         if (compound.Blocks.Count == 0 || compound.Blocks[0].Condition is not null)
         {
             // First block is conditional → entire compound is deferred behind a
@@ -6906,6 +6916,7 @@ public static class CommandDispatcher
         bool firedFromQueue
     )
     {
+        Phase? phaseAtStart = ac.Phases?.CurrentPhase;
         bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
         bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
         DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
@@ -6917,6 +6928,11 @@ public static class CommandDispatcher
         for (int index = 0; index < captured.Count; index++)
         {
             ParsedCommand cmd = captured[index];
+            if (HoldShortAheadOfRouteRefusal(captured, index, ac, block, phaseAtStart) is { } holdShortRefusal)
+            {
+                return holdShortRefusal;
+            }
+
             var firedBlock = new FiredBlock(captured, keptBlock, block.SourceCommandText, index == driverIndex);
             CommandResult result = ApplyBlockCommand(
                 cmd,
@@ -6950,6 +6966,82 @@ public static class CommandDispatcher
         CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
         return outcome.Build(captured, ac);
     }
+
+    /// <summary>
+    /// The instructor-guidance refusal for a no-route <c>HS</c> given to one of the stationary holds ahead of a route-building
+    /// command later in the transmission, or null. The readback would stand on no route at all and then be overtaken by a route
+    /// with no such bar, so the pilot would taxi through a hold short it acknowledged. An <c>HS</c> after the route command is
+    /// left alone, and the refusal is instructor guidance, never a pilot unable.
+    /// </summary>
+    private static CommandResult? HoldShortAheadOfRouteRefusal(CompoundCommand compound, AircraftState aircraft)
+    {
+        if (!StationaryHolds.IsHolding(aircraft.Phases?.CurrentPhase) || (aircraft.ActiveOrStoredTaxiRoute is not null))
+        {
+            return null;
+        }
+
+        List<(ParsedCommand Command, int Block, int Index)> order =
+        [
+            .. compound.Blocks.SelectMany((block, b) => block.Commands.Select((cmd, i) => (Command: cmd, Block: b, Index: i))),
+        ];
+        int firstRouteIndex = order.FindIndex(entry => BuildsTaxiRoute(entry.Command));
+        for (int position = 0; (firstRouteIndex > 0) && (position < firstRouteIndex); position++)
+        {
+            (ParsedCommand command, int block, int _) = order[position];
+            if ((command is HoldShortCommand) && (compound.Blocks[block].Condition is null))
+            {
+                return WithRejectedCommand(OperatorGuidanceRefusal(HoldShortAfterRouteHint), command);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The same refusal for the block command at <paramref name="index"/>: a no-route <c>HS</c> in one of the stationary holds
+    /// with a route-building command later in the block or in a block still queued behind it in the same transmission. The
+    /// phase is the one the block started in, so a driver that clears the hold with the same block cannot hide the refusal.
+    /// </summary>
+    private static CommandResult? HoldShortAheadOfRouteRefusal(
+        List<ParsedCommand> commands,
+        int index,
+        AircraftState aircraft,
+        CommandBlock block,
+        Phase? phaseAtStart
+    )
+    {
+        if (!StationaryHolds.IsHolding(phaseAtStart) || (aircraft.ActiveOrStoredTaxiRoute is not null) || (commands[index] is not HoldShortCommand))
+        {
+            return null;
+        }
+
+        bool routeAfter = commands.Skip(index + 1).Any(BuildsTaxiRoute) || QueuedCommandsAfter(aircraft.Queue, block).Any(BuildsTaxiRoute);
+        return routeAfter ? WithRejectedCommand(OperatorGuidanceRefusal(HoldShortAfterRouteHint), commands[index]) : null;
+    }
+
+    /// <summary>The commands of the blocks still queued behind <paramref name="block"/> in its transmission.</summary>
+    private static IEnumerable<ParsedCommand> QueuedCommandsAfter(CommandQueue queue, CommandBlock block)
+    {
+        int index = queue.Blocks.IndexOf(block);
+        return index < 0
+            ? []
+            : queue
+                .Blocks.Skip(index + 1)
+                .Where(queued => (queued.TransmissionId == block.TransmissionId) && !queued.IsApplied)
+                .SelectMany(queued => queued.ParsedCommands ?? []);
+    }
+
+    /// <summary>The hint for an <c>HS</c> given ahead of the route it belongs on.</summary>
+    private const string HoldShortAfterRouteHint = "Give HS after the taxi route, e.g. TAXIAUTO 30, HS B";
+
+    /// <summary>
+    /// The commands whose handlers write the taxi route the aircraft will drive: TAXI, TAXIAUTO and RTAXI
+    /// (<see cref="GroundCommandHandler.TryTaxi"/>, <see cref="GroundCommandHandler.TryTaxiAuto"/>,
+    /// <see cref="GroundCommandHandler.TryReRouteTaxi"/>), which set <c>Ground.AssignedTaxiRoute</c>, a TAXI given on the
+    /// landing rollout, which stores <c>PhaseList.TaxiRoute</c>, and a CROSS from a held bar, which starts a crossing route. A
+    /// PUSH builds a push plan instead, and its route arrives with the TAXI after it.
+    /// </summary>
+    private static bool BuildsTaxiRoute(ParsedCommand cmd) => cmd is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand or CrossRunwayCommand;
 
     /// <summary>What <see cref="ApplyCapturedCommands"/> collects from each applied command of a block, for the block's one result.</summary>
     private sealed class CapturedBlockOutcome

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Hold short of works on aircraft holding in position, after exit or after pushback; an HS typed before its TAXI is refused with a hint.
 - Settings import and export carry the YAAT Scope's pref sets and saved views, merging pref sets by name, and an open Scope picks up its imported view at once.
 - In vStrips, a pen writes ink on any strip in four colours picked from the strip menu, synced to every client showing the strip.
 - In vStrips on a touch tablet, two fingers pan the racks and pinch the bay zoom anywhere, strips included; the browser remembers the zoom.

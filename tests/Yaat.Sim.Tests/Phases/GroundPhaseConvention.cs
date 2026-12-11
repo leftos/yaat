@@ -45,6 +45,7 @@ public sealed class GroundPhaseConvention
             "PathPrimitive.cs",
             "PathPrimitiveBuilder.cs",
             "RunwayTailClearance.cs",
+            "StationaryHolds.cs",
             "TaxiPathTraffic.cs",
             "TurnAboutFit.cs",
         };

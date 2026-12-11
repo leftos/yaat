@@ -406,10 +406,12 @@ public class IdlePhaseQueueAdvanceTests
     }
 
     /// <summary>
-    /// A block whose idle-rejected command precedes the phase-clearing one stays held: it would fail at apply time too.
+    /// A queued <c>HS B, TAXIAUTO 30</c> fired at the post-pushback hold is refused there with the instructor hint: the hold
+    /// short would read back on no route and be overtaken by a route without B, so the block is dropped as any refused fired
+    /// block is and no taxi is built (YAAT-3710).
     /// </summary>
     [Fact]
-    public void HoldShortBeforeTaxi_StaysQueued()
+    public void HoldShortAheadOfTaxi_FiredFromThePostPushbackHold_IsRefusedWithTheHint()
     {
         SimulationEngine? engine = BuildEngine();
         if (engine is null)
@@ -419,7 +421,98 @@ public class IdlePhaseQueueAdvanceTests
         }
 
         AircraftState ac = AddParked(engine);
-        CommandResult result = engine.SendCommand(ac.Callsign, "PUSH; HS B, TAXIAUTO 30");
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        CommandResult push = engine.SendCommand(ac.Callsign, "PUSH; HS B, TAXIAUTO 30");
+        Assert.True(push.Success, push.Message);
+
+        TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        for (int t = 0; t < 10; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        DumpQueue(ac);
+        Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.Null(ac.Ground.AssignedTaxiRoute);
+        Assert.Contains(warnings, w => w.Contains("Give HS after the taxi route", StringComparison.Ordinal));
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
+    }
+
+    /// <summary>
+    /// A queued <c>HS B; TAXIAUTO 30</c> in one transmission: the lone HS block is refused at fire time with the hint and the
+    /// route block behind it discarded, so no taxi is ever driven on a route without B.
+    /// </summary>
+    [Fact]
+    public void HoldShortInItsOwnBlockAheadOfTaxi_FiredFromThePostPushbackHold_IsRefusedWithTheHint()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddParked(engine);
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        CommandResult push = engine.SendCommand(ac.Callsign, "PUSH; HS B; TAXIAUTO 30");
+        Assert.True(push.Success, push.Message);
+
+        TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        for (int t = 0; t < 10; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        DumpQueue(ac);
+        Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.Null(ac.Ground.AssignedTaxiRoute);
+        Assert.Contains(warnings, w => w.Contains("Give HS after the taxi route", StringComparison.Ordinal));
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
+    }
+
+    /// <summary>
+    /// A typed <c>PUSH, HS B, TAXIAUTO 30</c> at the post-pushback hold gets the HS hint, not the no-route refusal: the block's
+    /// start phase is the hold, before its PUSH driver clears it.
+    /// </summary>
+    [Fact]
+    public void PushWithHoldShortAndTaxi_FromThePostPushbackHold_GetsTheHoldShortHint()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = PushedBack(engine);
+
+        CommandResult result = engine.SendCommand(ac.Callsign, "PUSH, HS B, TAXIAUTO 30");
+
+        Assert.False(result.Success, $"PUSH, HS B, TAXIAUTO 30 was accepted: {result.Message}");
+        Assert.True(result.IsOperatorGuidance, "the refusal must be instructor guidance, not a pilot unable");
+        Assert.Contains("Give HS after the taxi route", result.Message ?? "", StringComparison.Ordinal);
+        Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.Null(ac.Ground.AssignedTaxiRoute);
+    }
+
+    /// <summary>
+    /// A block whose idle-rejected command precedes the phase-clearing one stays held: it would fail at apply time too.
+    /// A crossing clearance stands in for the leading command, since the post-pushback hold takes <c>HS</c> (YAAT-3710).
+    /// </summary>
+    [Fact]
+    public void IdleRejectedLeadingCommand_KeepsTheChainQueued()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddParked(engine);
+        CommandResult result = engine.SendCommand(ac.Callsign, "PUSH; CROSS 28R, TAXIAUTO 30");
         Assert.True(result.Success, result.Message);
 
         TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
@@ -434,7 +527,7 @@ public class IdlePhaseQueueAdvanceTests
         DumpQueue(ac);
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
         Assert.Null(ac.Ground.AssignedTaxiRoute);
-        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("HS", System.StringComparison.Ordinal));
+        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("CROSS", System.StringComparison.Ordinal));
         Assert.Equal(warningsAtIdle, ac.PendingWarnings.Count);
     }
 
@@ -796,13 +889,13 @@ public class IdlePhaseQueueAdvanceTests
     }
 
     /// <summary>
-    /// Pushes back with <c>HS B, TAXIAUTO 30</c> chained behind the push: the post-pushback hold rejects the leading
-    /// hold-short, so the block stays queued there (see <see cref="HoldShortBeforeTaxi_StaysQueued"/>).
+    /// Pushes back with <c>CROSS 28R, TAXIAUTO 30</c> chained behind the push: the post-pushback hold rejects the leading
+    /// crossing clearance, so the block stays queued there (see <see cref="IdleRejectedLeadingCommand_KeepsTheChainQueued"/>).
     /// </summary>
     private static AircraftState PushedBackWithHeldChain(SimulationEngine engine)
     {
         AircraftState ac = AddParked(engine);
-        CommandResult push = engine.SendCommand(ac.Callsign, "PUSH; HS B, TAXIAUTO 30");
+        CommandResult push = engine.SendCommand(ac.Callsign, "PUSH; CROSS 28R, TAXIAUTO 30");
         Assert.True(push.Success, push.Message);
         TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);

@@ -261,6 +261,8 @@ A `CTOC` given to a taxiing aircraft with a stored takeoff clearance re-arms the
 
 A bar judged makeable is one the firm rate does stop at. It applies only above `StoppedGroundSpeedKts` (2 kt): a stopped aircraft whose stop is already behind it holds where it stands.
 
+**An `HS` to a stationary hold.** Holding In Position, Holding After Exit and Holding After Pushback accept `HS`: `TryHoldShort` places it on the assigned or stored route (`ActiveOrStoredTaxiRoute`) as for a taxiing aircraft, and the aircraft stays put, so `NotifyHoldShortsChanged` has no segment to re-aim. With no route nothing is placed or stored and the pilot only reads back the hold short.
+
 A taxiway bar is unable only when the firm-rate stop lies past the crossed taxiway's **wingtip envelope** as well: `HoldShortAnnotator.EnvelopeEntryAheadFt` is the along-route distance at which the nose first comes within `WingtipClearanceFloorFt` of the centreline the floor measures against (the floor's own nose walk-back with the setback set to the floor alone), and `TaxiingPhase.IsHoldShortUnmakeable` compares the flown stop with the further of the placed stop and that entry.
 
 A bar with no envelope keeps the placed-stop judgement: a runway, spot, crossing or destination bar, a taxiway bar with a crossed runway bar within its setback, and a taxiway that continues straight ahead with no other branch (OAK C to A).

@@ -258,6 +258,8 @@ They are `GroundCommandHandler.AddAirTaxiTerminus` (`ATXI`/`LAND` to a helipad o
 
 `GroundCommandHandler.InstallTugMove` applies it too for every `PUSH` form and `PUSHM`, with `HoldingAfterPushbackPhase` in place of `HoldingInPositionPhase` for a spot or node terminus — `TryPushback` and `TryPushbackMulti` take either of those two (or a running `PushbackPhase`, for a redirect) as a precondition, so an aircraft pushed onto a spot can be pushed again.
 
+`HoldingInPositionPhase`, `HoldingAfterExitPhase` and `HoldingAfterPushbackPhase` accept `HS` (`CommandAcceptance.Allowed`). With an assigned or stored taxi route `GroundCommandHandler.TryHoldShort` places it on that route and the aircraft keeps holding; with none `HoldShortWithoutRoute` reads back "hold short of …" and stores nothing. An `HS` ahead of a route-building command (`TAXI`, `TAXIAUTO`, `RTAXI`, `CROSS`) in the same block is refused by `CommandDispatcher.HoldShortAheadOfRouteRefusal` while the aircraft has no route, with the instructor-only hint "Give HS after the taxi route, e.g. TAXIAUTO 30, HS B".
+
 The stand writers also own `Ground.ParkingSpot`; a writer that lands the aircraft somewhere else clears it, or the Aircraft List keeps reporting a stand the aircraft left.
 
 **Pattern** (all set `ManagesSpeed = true`) — `PatternEntryPhase`, `UpwindPhase`, `CrosswindPhase`, `DownwindPhase`, `BasePhase`, `MidfieldCrossingPhase`, `TeardropReentryPhase`, `PatternExitPhase`, `VfrFollowPhase`.

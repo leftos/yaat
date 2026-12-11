@@ -9828,7 +9828,7 @@ public static partial class GroundCommandHandler
         TaxiRoute? route = aircraft.ActiveOrStoredTaxiRoute;
         if (route is null)
         {
-            return new CommandResult(false, "No taxi route assigned");
+            return HoldShortWithoutRoute(aircraft, hs.Target) ?? new CommandResult(false, "No taxi route assigned");
         }
 
         if (groundLayout is null)
@@ -9865,6 +9865,16 @@ public static partial class GroundCommandHandler
             unable ? UnableToHoldShortMessage(hs.Target) : $"Hold short of {PhraseologyVerbalizer.RenderHoldShortTarget(hs.Target, spoken: false)}"
         );
     }
+
+    /// <summary>
+    /// The readback a stationary hold gives an <c>HS</c> it has no route to arm a bar on — Holding In Position, Holding
+    /// After Exit and Holding After Pushback read it back and stay put, storing nothing. Null for every other phase, which
+    /// keeps the no-route refusal.
+    /// </summary>
+    private static CommandResult? HoldShortWithoutRoute(AircraftState aircraft, HoldShortTarget target) =>
+        StationaryHolds.IsHolding(aircraft.Phases?.CurrentPhase)
+            ? CommandDispatcher.Ok($"Hold short of {PhraseologyVerbalizer.RenderHoldShortTarget(target, spoken: false)}")
+            : null;
 
     internal static CommandResult TryFollow(
         AircraftState aircraft,

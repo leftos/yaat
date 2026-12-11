@@ -5762,7 +5762,7 @@ public static class FlightPhysics
     /// a phase-interactive instruction — no phase accepts CanonicalCommandType.Wait. The check stops at the first
     /// command that clears the idle phase: the commands after it are judged at apply time by the phase it installs
     /// (BuildApplyAction re-reads the current phase per command), so <c>TAXI ..., HS B</c> fires while holding after
-    /// pushback even though that phase rejects HS.
+    /// pushback, the <c>HS</c> then arming on the route the TAXI built.
     /// </summary>
     private static bool IdlePhaseAcceptsBlock(Phase idlePhase, IReadOnlyList<ParsedCommand> parsed)
     {

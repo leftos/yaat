@@ -395,7 +395,7 @@ public class WarpCommandTests
 
     /// <summary>
     /// Regression: WARPG against an aircraft in HoldingInPositionPhase used to fail with
-    /// "aircraft is holding position on the taxiway; issue RES, a new TAXI/PUSH/ATXI/LAND/LUAW, or DEL"
+    /// "aircraft is holding position on the taxiway; issue RES, HS, a new TAXI/PUSH/ATXI/LAND/LUAW, or DEL"
     /// because the phase's CanAcceptCommand switch had no case for WarpGround. WARPG is a
     /// destructive teleport — its handler clears phases/queue/route internally — so the
     /// dispatcher bypasses the phase gate for it.

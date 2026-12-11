@@ -591,6 +591,28 @@ public class AircraftCommandApplicabilityTests
     public void CanHoldShort_NoAircraft_IsFalse() => Assert.False(AircraftCommandApplicability.CanHoldShort(null));
 
     [Theory]
+    [InlineData("Holding In Position", true)]
+    [InlineData("Holding After Exit", true)]
+    [InlineData("Holding After Pushback", true)]
+    [InlineData("Holding In Position", false)]
+    [InlineData("Holding After Exit", false)]
+    [InlineData("Holding After Pushback", false)]
+    public void CanHoldShort_InTheGroundHolds_NeedsARoute(string phase, bool hasRoute)
+    {
+        AircraftModel ac = Ac(phase, onGround: true);
+        ac.HasActiveTaxiRoute = hasRoute;
+        Assert.Equal(hasRoute, AircraftCommandApplicability.CanHoldShort(ac));
+    }
+
+    [Fact]
+    public void CanHoldShort_HoldingAfterExit_StoredRouteIsOffered()
+    {
+        AircraftModel ac = Ac("Holding After Exit", onGround: true);
+        ac.HasStoredTaxiRoute = true;
+        Assert.True(AircraftCommandApplicability.CanHoldShort(ac));
+    }
+
+    [Theory]
     [InlineData("At Parking", true)]
     [InlineData("Taxiing", true)]
     [InlineData("Holding In Position", true)]
