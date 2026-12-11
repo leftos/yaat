@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Client.Services;
 using Yaat.Sim.Data.Airport;
 
@@ -38,14 +39,14 @@ internal sealed record EventRow(
             : FormatRequirement(dto.RequiredHorizontalNm, dto.RequiredVerticalFt);
         string actual = !string.IsNullOrWhiteSpace(dto.ActualText) ? dto.ActualText : FormatRequirement(dto.ActualHorizontalNm, dto.ActualVerticalFt);
         return new EventRow(
-            started.ToString(@"h\:mm\:ss"),
+            started.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture),
             dto.Severity,
             dto.Category,
             dto.Title,
             dto.Description,
             dto.RuleReference,
             string.Join("/", dto.Callsigns),
-            exposure.ToString(@"m\:ss"),
+            exposure.ToString(@"m\:ss", CultureInfo.InvariantCulture),
             required,
             actual
         );
@@ -96,8 +97,10 @@ internal sealed record AircraftDebriefRow(
             _ => "—",
         };
 
-        string spawned = TimeSpan.FromSeconds(dto.SpawnedAtSeconds).ToString(@"h\:mm\:ss");
-        string completed = dto.CompletedAtSeconds.HasValue ? TimeSpan.FromSeconds(dto.CompletedAtSeconds.Value).ToString(@"h\:mm\:ss") : "—";
+        string spawned = TimeSpan.FromSeconds(dto.SpawnedAtSeconds).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture);
+        string completed = dto.CompletedAtSeconds.HasValue
+            ? TimeSpan.FromSeconds(dto.CompletedAtSeconds.Value).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : "—";
 
         string status = dto.CompletionReason switch
         {

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -595,7 +596,7 @@ public partial class MainWindow : Window
             }
 
             // Validation errors (missing identity info) — don't retry
-            if (!error.StartsWith("Error:"))
+            if (!error.StartsWith("Error:", StringComparison.Ordinal))
             {
                 vm.StatusText = error;
                 return;
@@ -745,7 +746,7 @@ public partial class MainWindow : Window
             return column.SortMemberPath;
         }
 
-        return column.DisplayIndex.ToString();
+        return column.DisplayIndex.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>The comparer a column sorts by because of its header alone (Status, Age), null for any other column.</summary>

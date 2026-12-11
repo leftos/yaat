@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Diagnostics.Runtime;
 using Microsoft.Extensions.Logging;
@@ -57,7 +58,7 @@ internal static class ManagedStackCapture
 
             if (emptyThreads > 0)
             {
-                sb.AppendLine($"({emptyThreads} thread(s) with no managed frames omitted)");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"({emptyThreads} thread(s) with no managed frames omitted)");
             }
 
             return sb.Length > 0 ? sb.ToString() : null;
@@ -105,11 +106,11 @@ internal static class ManagedStackCapture
                 continue;
             }
 
-            frames.AppendLine($"    at {text}");
+            frames.AppendLine(CultureInfo.InvariantCulture, $"    at {text}");
             frameCount++;
             if (frameCount >= MaxFramesPerThread)
             {
-                frames.AppendLine($"    ... (truncated at {MaxFramesPerThread} frames)");
+                frames.AppendLine(CultureInfo.InvariantCulture, $"    ... (truncated at {MaxFramesPerThread} frames)");
                 break;
             }
         }
@@ -120,7 +121,7 @@ internal static class ManagedStackCapture
         }
 
         string marker = isUiThread ? " [UI THREAD]" : string.Empty;
-        sb.AppendLine($"--- Thread managedId={thread.ManagedThreadId} osId=0x{thread.OSThreadId:X}{marker} ---");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"--- Thread managedId={thread.ManagedThreadId} osId=0x{thread.OSThreadId:X}{marker} ---");
         sb.Append(frames);
         return true;
     }

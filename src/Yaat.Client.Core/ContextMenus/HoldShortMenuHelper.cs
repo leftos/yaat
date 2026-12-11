@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.ContextMenus;
@@ -75,7 +76,7 @@ public static class HoldShortMenuHelper
             digits++;
         }
 
-        if ((digits == 0) || (digits > 2) || (end.Length > digits + 1) || (int.Parse(end[..digits]) is < 1 or > 36))
+        if ((digits == 0) || (digits > 2) || (end.Length > digits + 1) || (int.Parse(end[..digits], CultureInfo.InvariantCulture) is < 1 or > 36))
         {
             return false;
         }

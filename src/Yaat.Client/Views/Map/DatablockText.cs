@@ -1,3 +1,4 @@
+using System.Globalization;
 using SkiaSharp;
 using Yaat.Client.Models;
 using Yaat.Sim;
@@ -195,20 +196,20 @@ internal static class DatablockText
     /// </summary>
     public static IReadOnlyList<string> BuildCollapsedLines(AircraftModel ac)
     {
-        string altHundreds = ((int)ac.Altitude / 100).ToString("D3");
+        string altHundreds = ((int)ac.Altitude / 100).ToString("D3", CultureInfo.InvariantCulture);
         // The ident goes on the first line of both reduced formats, where it stays the trailing token.
         string ident = ac.IsIdenting ? $" {IdentText}" : "";
 
         if (ac.StudentDatablockLevel == StarsDatablockLevel.Partial)
         {
-            string gsTens = ((int)ac.GroundSpeed / 10).ToString("D2");
+            string gsTens = ((int)ac.GroundSpeed / 10).ToString("D2", CultureInfo.InvariantCulture);
             string handoff = !string.IsNullOrEmpty(ac.HandoffDisplay) ? $"{ac.HandoffDisplay} " : "";
             string line1 = $"{altHundreds} {handoff}{gsTens}{ident}";
             string? effectiveSp1 = EffectiveScratchpad1(ac);
             return !string.IsNullOrEmpty(effectiveSp1) ? [line1, effectiveSp1] : [line1];
         }
 
-        string beacon = ac.BeaconCode > 0 ? ac.BeaconCode.ToString("0000") : "";
+        string beacon = ac.BeaconCode > 0 ? ac.BeaconCode.ToString("0000", CultureInfo.InvariantCulture) : "";
         return beacon.Length > 0 ? [$"{beacon} {altHundreds}{ident}"] : [$"{altHundreds}{ident}"];
     }
 

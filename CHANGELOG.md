@@ -20,7 +20,7 @@
 
 ### Fixed
 
-- On a computer set to a language that writes decimals with a comma, pilot readbacks and command responses use a decimal point.
+- On a computer set to a language that writes decimals with a comma, pilot readbacks, command responses and range lines use a decimal point, and clocks a colon.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
 - In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -1215,7 +1216,7 @@ public partial class MainViewModel : ObservableObject
         return Contains(ac.Callsign, filter)
             || Contains(ac.AircraftType, filter)
             || Contains(ac.FiledAircraftType, filter)
-            || ac.BeaconCode.ToString("D4").Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || ac.BeaconCode.ToString("D4", CultureInfo.InvariantCulture).Contains(filter, StringComparison.OrdinalIgnoreCase)
             || Contains(ac.Departure, filter)
             || Contains(ac.Destination, filter)
             || Contains(ac.Route, filter)

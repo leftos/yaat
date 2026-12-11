@@ -1,3 +1,4 @@
+using System.Globalization;
 using SkiaSharp;
 using Yaat.Sim;
 
@@ -405,7 +406,7 @@ public static class RangeBearingLineFormatter
         string label = $"{bearing}/{distance}";
         if (minutesToGo is { } minutes)
         {
-            label += $"/{(minutes > MaxDisplayMinutes ? "##" : minutes.ToString("0"))}";
+            label += $"/{(minutes > MaxDisplayMinutes ? "##" : minutes.ToString("0", CultureInfo.InvariantCulture))}";
         }
 
         if (slot is { } number)
@@ -426,7 +427,7 @@ public static class RangeBearingLineFormatter
             rounded = rounded <= 0 ? rounded + 360 : rounded - 360;
         }
 
-        return rounded.ToString("000");
+        return rounded.ToString("000", CultureInfo.InvariantCulture);
     }
 
     private static string FormatDistance(double distanceNm, RblUnits units)
@@ -437,7 +438,7 @@ public static class RangeBearingLineFormatter
             return $"{feet:N0} ft";
         }
 
-        string nm = distanceNm > MaxDisplayNm ? "###.##" : distanceNm.ToString("0.00");
+        string nm = distanceNm > MaxDisplayNm ? "###.##" : distanceNm.ToString("0.00", CultureInfo.InvariantCulture);
         return units == RblUnits.FeetThenNauticalMiles ? $"{nm} NM" : nm;
     }
 

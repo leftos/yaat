@@ -1694,7 +1694,12 @@ public partial class SettingsViewModel : ObservableObject
             // Strip condition prefixes (LV/AT/GIVEWAY/BEHIND + argument)
             string upper = block.ToUpperInvariant();
             string remaining = block;
-            if (upper.StartsWith("LV ") || upper.StartsWith("AT ") || upper.StartsWith("GIVEWAY ") || upper.StartsWith("BEHIND "))
+            if (
+                upper.StartsWith("LV ", StringComparison.Ordinal)
+                || upper.StartsWith("AT ", StringComparison.Ordinal)
+                || upper.StartsWith("GIVEWAY ", StringComparison.Ordinal)
+                || upper.StartsWith("BEHIND ", StringComparison.Ordinal)
+            )
             {
                 string[] tokens = block.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
                 remaining = tokens.Length >= 3 ? tokens[2] : "";

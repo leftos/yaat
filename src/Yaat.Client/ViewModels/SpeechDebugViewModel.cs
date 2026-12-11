@@ -335,7 +335,7 @@ public sealed class SpeechDebugSessionRow(SpeechSession session) : INotifyProper
         }
     }
 
-    public string TimestampDisplay => Session.TimestampUtc.ToLocalTime().ToString("HH:mm:ss");
+    public string TimestampDisplay => Session.TimestampUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
     public string OutcomeGlyph =>
         Session.Outcome switch

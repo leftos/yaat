@@ -264,7 +264,7 @@ public sealed class LocalLlmCommandMapper : ISpeechCommandMapper
     private static string RenderPatternToken(string token)
     {
         // Variadic capture {name...} renders as plain {name}.
-        if (token.StartsWith('{') && token.EndsWith("...}"))
+        if (token.StartsWith('{') && token.EndsWith("...}", StringComparison.Ordinal))
         {
             return string.Concat("{", token.AsSpan(1, token.Length - 5), "}");
         }

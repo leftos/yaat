@@ -48,7 +48,10 @@ public class BottomAreaLayoutTests
         try
         {
             TerminalPanelView terminal = main.GetVisualDescendants().OfType<TerminalPanelView>().First(t => t.IsVisible);
-            ToggleButton[] chips = [.. terminal.GetVisualDescendants().OfType<ToggleButton>().Where(t => t.Name?.EndsWith("Toggle") == true)];
+            ToggleButton[] chips =
+            [
+                .. terminal.GetVisualDescendants().OfType<ToggleButton>().Where(t => t.Name?.EndsWith("Toggle", StringComparison.Ordinal) == true),
+            ];
 
             Assert.Equal(9, chips.Length);
             Assert.All(chips, c => Assert.Contains("terminal-chip", c.Classes));

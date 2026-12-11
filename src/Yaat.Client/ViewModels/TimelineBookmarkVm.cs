@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yaat.Client.Theming;
@@ -35,7 +36,7 @@ public partial class TimelineBookmarkVm : ObservableObject
     [NotifyPropertyChangedFor(nameof(ToolTipText))]
     private string? _name;
 
-    public string TimeText => TimeSpan.FromSeconds(TimeSeconds).ToString(@"h\:mm\:ss");
+    public string TimeText => TimeSpan.FromSeconds(TimeSeconds).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture);
 
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? $"Bookmark {TimeText}" : Name!;
 

@@ -20,12 +20,16 @@ public class FavoriteSetOrderTests
     private static void Cleanup(MainViewModel vm)
     {
         FavoriteStore store = vm.FavoriteStore;
-        foreach (FavoriteCommand favorite in store.AllFavorites.Where(f => f.Label.StartsWith("FSO-")).ToList())
+        foreach (FavoriteCommand favorite in store.AllFavorites.Where(f => f.Label.StartsWith("FSO-", StringComparison.Ordinal)).ToList())
         {
             store.DeleteFavorite(favorite.Id);
         }
 
-        foreach (FavoriteSet set in store.OrderedSets.Where(s => (s.Kind == FavoriteSetKind.Named) && s.Name.StartsWith("FSO-")).ToList())
+        foreach (
+            FavoriteSet set in store
+                .OrderedSets.Where(s => (s.Kind == FavoriteSetKind.Named) && s.Name.StartsWith("FSO-", StringComparison.Ordinal))
+                .ToList()
+        )
         {
             vm.Preferences.RemoveFavoriteSet(set.Id);
             store.DeleteSet(set.Id);
@@ -52,13 +56,19 @@ public class FavoriteSetOrderTests
 
             Assert.DoesNotContain(vm.FavoriteSetRows, r => r.Entry == Airport);
             Assert.Equal([Global, named.Id], OurRowEntries(vm, Global, named.Id));
-            Assert.Equal(["FSO-G", "FSO-N"], vm.DisplayFavorites.Select(e => e.Favorite.Label).Where(l => l.StartsWith("FSO-")));
+            Assert.Equal(
+                ["FSO-G", "FSO-N"],
+                vm.DisplayFavorites.Select(e => e.Favorite.Label).Where(l => l.StartsWith("FSO-", StringComparison.Ordinal))
+            );
 
             vm.MoveFavoriteSet(Global, 1);
 
             Assert.Equal([named.Id, Airport, Scenario, Global], vm.Preferences.FavoriteSetOrder.Take(4));
             Assert.Equal([named.Id, Global], OurRowEntries(vm, Global, named.Id));
-            Assert.Equal(["FSO-N", "FSO-G"], vm.DisplayFavorites.Select(e => e.Favorite.Label).Where(l => l.StartsWith("FSO-")));
+            Assert.Equal(
+                ["FSO-N", "FSO-G"],
+                vm.DisplayFavorites.Select(e => e.Favorite.Label).Where(l => l.StartsWith("FSO-", StringComparison.Ordinal))
+            );
             Assert.True(vm.IsFavoriteSetLoaded(named.Id));
         }
         finally

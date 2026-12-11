@@ -18,12 +18,16 @@ public class FavoriteMembershipTests
     private static void Cleanup(MainViewModel vm)
     {
         FavoriteStore store = vm.FavoriteStore;
-        foreach (FavoriteCommand? favorite in store.AllFavorites.Where(f => f.Label.StartsWith("FMT-")).ToList())
+        foreach (FavoriteCommand? favorite in store.AllFavorites.Where(f => f.Label.StartsWith("FMT-", StringComparison.Ordinal)).ToList())
         {
             store.DeleteFavorite(favorite.Id);
         }
 
-        foreach (FavoriteSet? set in store.OrderedSets.Where(s => (s.Kind == FavoriteSetKind.Named) && s.Name.StartsWith("FMT-")).ToList())
+        foreach (
+            FavoriteSet? set in store
+                .OrderedSets.Where(s => (s.Kind == FavoriteSetKind.Named) && s.Name.StartsWith("FMT-", StringComparison.Ordinal))
+                .ToList()
+        )
         {
             vm.Preferences.SetFavoriteSetLoaded(set.Id, false);
             store.DeleteSet(set.Id);

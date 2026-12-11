@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -688,7 +689,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
 
     private string AssignedFigureDisplay =>
         AssignedMach.HasValue ? $"M.{AssignedMach.Value * 100:F0}"
-        : AssignedSpeed.HasValue ? AssignedSpeed.Value.ToString("F0")
+        : AssignedSpeed.HasValue ? AssignedSpeed.Value.ToString("F0", CultureInfo.InvariantCulture)
         : "";
 
     [ObservableProperty]
@@ -750,7 +751,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     private bool IsFiledSpeedMachOrClassified => (CruiseMach is not null) || IsSpeedClassified;
 
     /// <summary>The flight-plan editor's SPD box text: the knots, or empty (a Mach or classified speed is not editable there).</summary>
-    public string EditorSpeedText => CruiseSpeed > 0 ? CruiseSpeed.ToString() : "";
+    public string EditorSpeedText => CruiseSpeed > 0 ? CruiseSpeed.ToString(CultureInfo.InvariantCulture) : "";
 
     /// <summary>The read-only Mach or classified speed the editor's SPD box shows while empty; null for a knots speed or none.</summary>
     public string? EditorSpeedPlaceholder => IsFiledSpeedMachOrClassified ? FiledSpeedDisplay : null;

@@ -998,7 +998,7 @@ public static class TrackPresenter
             ? $"{reported} {assigned}"
             : "";
 
-    private static string AltitudeHundreds(AircraftModel ac) => ((int)ac.Altitude / 100).ToString("D3");
+    private static string AltitudeHundreds(AircraftModel ac) => ((int)ac.Altitude / 100).ToString("D3", CultureInfo.InvariantCulture);
 
     private static string GroundSpeedTens(AircraftModel ac) => ((int)ac.GroundSpeed / 10).ToString("D2", CultureInfo.InvariantCulture);
 

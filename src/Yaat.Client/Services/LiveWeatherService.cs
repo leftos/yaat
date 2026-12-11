@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -71,7 +72,7 @@ public sealed class LiveWeatherService
             allMetarStrings.AddRange(metars.Select(m => m.RawOb).Where(s => !string.IsNullOrWhiteSpace(s)));
         }
 
-        string timestamp = DateTime.UtcNow.ToString("HH:mm");
+        string timestamp = DateTime.UtcNow.ToString("HH:mm", CultureInfo.InvariantCulture);
         return new WeatherProfile
         {
             Id = Guid.NewGuid().ToString("N")[..8],

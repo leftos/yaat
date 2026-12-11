@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -2456,7 +2457,7 @@ public record RoomMemberDto(string Cid, string Initials, string ArtccId, string 
     public string KindLabel => Yaat.Sim.ClientKind.DisplayName(Kind);
 
     /// <summary>Local clock time this member joined, so a connection nobody remembers opening is obvious.</summary>
-    public string JoinedAtText => JoinedAtUtc.ToLocalTime().ToString("HH:mm");
+    public string JoinedAtText => JoinedAtUtc.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
 }
 
 public record RoomMemberChangedDto(string RoomId, List<RoomMemberDto> Members, string? ScenarioName);

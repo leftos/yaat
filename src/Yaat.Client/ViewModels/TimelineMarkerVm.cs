@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Client.Theming;
 
 namespace Yaat.Client.ViewModels;
@@ -30,7 +31,7 @@ public sealed class TimelineMarkerVm
     public string? Category { get; init; }
     public string? CommandText { get; init; }
 
-    public string TimeText => TimeSpan.FromSeconds(TimeSeconds).ToString(@"h\:mm\:ss");
+    public string TimeText => TimeSpan.FromSeconds(TimeSeconds).ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture);
     public string CallsignsText => string.Join("/", Callsigns);
 
     /// <summary>The palette key of the marker's fill, painted through <c>ThemeBrush</c> so it follows the theme.</summary>

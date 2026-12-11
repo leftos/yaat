@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -98,7 +99,7 @@ public partial class FlightPlanEditorWindow : Window
         _origRmk = SplitRemarks(aircraft.Remarks, out _strippedRemarksPrefix);
 
         AidText.Text = aircraft.Callsign;
-        BcnText.Text = aircraft.AssignedBeaconCode.ToString("D4");
+        BcnText.Text = aircraft.AssignedBeaconCode.ToString("D4", CultureInfo.InvariantCulture);
         TypBox.Text = _origTyp;
         EqBox.Text = _origEq;
         IcaoEqBox.Text = _origIcaoEq;
@@ -207,7 +208,7 @@ public partial class FlightPlanEditorWindow : Window
         switch (e.PropertyName)
         {
             case nameof(AircraftModel.AssignedBeaconCode):
-                BcnText.Text = aircraft.AssignedBeaconCode.ToString("D4");
+                BcnText.Text = aircraft.AssignedBeaconCode.ToString("D4", CultureInfo.InvariantCulture);
                 break;
             case nameof(AircraftModel.HasFlightPlan):
                 SubmitButton.Content = aircraft.HasFlightPlan ? "Amend" : "Create";

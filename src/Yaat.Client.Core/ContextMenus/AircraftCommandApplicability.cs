@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -731,8 +732,8 @@ public static class AircraftCommandApplicability
             return false;
         }
 
-        reportedCode = ac.BeaconCode.ToString("0000");
-        assignedCode = ac.AssignedBeaconCode.ToString("0000");
+        reportedCode = ac.BeaconCode.ToString("0000", CultureInfo.InvariantCulture);
+        assignedCode = ac.AssignedBeaconCode.ToString("0000", CultureInfo.InvariantCulture);
         return true;
     }
 

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -415,7 +416,7 @@ public partial class TerminalPanelView : UserControl
     internal static string FormatElapsed(double seconds)
     {
         var ts = TimeSpan.FromSeconds(Math.Max(0, seconds));
-        return ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss") : ts.ToString(@"m\:ss");
+        return ts.TotalHours >= 1 ? ts.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : ts.ToString(@"m\:ss", CultureInfo.InvariantCulture);
     }
 
     private static string KindTag(TerminalEntryKind kind) =>
@@ -435,7 +436,7 @@ public partial class TerminalPanelView : UserControl
 
     private static void AppendTimestamp(StringBuilder sb, TerminalEntry entry, TerminalTimestampMode mode)
     {
-        string wall = entry.Timestamp.ToString("HH:mm:ss");
+        string wall = entry.Timestamp.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         string sim = entry.ElapsedSeconds is { } seconds ? FormatElapsed(seconds) : "--:--";
         switch (mode)
         {

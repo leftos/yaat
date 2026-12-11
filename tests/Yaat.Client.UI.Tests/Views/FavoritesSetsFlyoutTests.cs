@@ -30,7 +30,11 @@ public class FavoritesSetsFlyoutTests
     private static void Cleanup(MainViewModel vm)
     {
         FavoriteStore store = vm.FavoriteStore;
-        foreach (FavoriteSet set in store.OrderedSets.Where(s => (s.Kind == FavoriteSetKind.Named) && s.Name.StartsWith("FSF-")).ToList())
+        foreach (
+            FavoriteSet set in store
+                .OrderedSets.Where(s => (s.Kind == FavoriteSetKind.Named) && s.Name.StartsWith("FSF-", StringComparison.Ordinal))
+                .ToList()
+        )
         {
             vm.Preferences.RemoveFavoriteSet(set.Id);
             store.DeleteSet(set.Id);
@@ -56,7 +60,11 @@ public class FavoritesSetsFlyoutTests
 
     /// <summary>The rows this test owns (Global, the FSF airport, FSF- sets), so sets other tests leave behind cannot interfere.</summary>
     private static List<string> OurLabels(MenuFlyout flyout) =>
-        [.. SetRows(flyout).Select(Label).Where(l => (l == "Global") || l.StartsWith("FSF-") || (l == $"Airport ({AirportId})"))];
+        [
+            .. SetRows(flyout)
+                .Select(Label)
+                .Where(l => (l == "Global") || l.StartsWith("FSF-", StringComparison.Ordinal) || (l == $"Airport ({AirportId})")),
+        ];
 
     private static Button MoveButton(MenuItem row, string glyph) => Arrows(row).Children.OfType<Button>().Single(b => (string?)b.Content == glyph);
 

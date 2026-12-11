@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LMKit.Hardware.Gpu;
 using LMKit.Model;
@@ -393,7 +394,7 @@ public static class LmKitModelCatalog
         {
             return $"{count / 1_000_000:F0}M";
         }
-        return count.ToString();
+        return count.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string DescribeWhisper(ModelCard card)

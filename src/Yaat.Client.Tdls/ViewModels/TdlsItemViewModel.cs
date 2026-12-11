@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Yaat.Client.Find;
 using Yaat.Client.Tdls.Services;
@@ -111,7 +112,7 @@ public partial class TdlsItemViewModel : ObservableObject, IFindableItem
             Add(fp.Remarks);
             if (fp.AssignedBeaconCode is { } beacon)
             {
-                Add(beacon.ToString("D4"));
+                Add(beacon.ToString("D4", CultureInfo.InvariantCulture));
             }
         }
 
