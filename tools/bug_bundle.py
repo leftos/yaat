@@ -43,6 +43,8 @@ V4 bundle layout (ZIP at root):
                                 original airport GeoJSON sources (optional)
     weather.json                plain JSON (optional; HasWeather in manifest)
     artcc-config.json.br        Brotli-compressed ARTCC config (optional; HasArtccConfig in manifest)
+    scenario-sidecar.json.br    Brotli-compressed scenario sidecar a Test in Room room ran on (optional; no manifest
+                                flag, the entry's presence says it; without it the room ran on the bundled sidecar)
     yaat-client.log             plain text (bug bundles only)
     yaat-client.N.log           plain text, the client's previous sessions (N=1 newest; bug bundles only)
     yaat-server.log             plain text (bug bundles only, whenever the client was in a room, local or remote server)
@@ -239,6 +241,12 @@ class BundleReader:
             return None
         return self.read_brotli_text("artcc-config.json.br")
 
+    def read_scenario_sidecar(self) -> str | None:
+        """The scenario sidecar text a Test in Room recording ran on, or None (the room ran on the bundled sidecar)."""
+        if "scenario-sidecar.json.br" not in self.archive_entries:
+            return None
+        return self.read_brotli_text("scenario-sidecar.json.br")
+
     def read_layout(self, airport_id: str) -> str:
         return self.read_brotli_text(f"layouts/{airport_id}.json.br")
 
@@ -371,6 +379,8 @@ def cmd_info(args: argparse.Namespace) -> int:
         lines.append(f"  SessionStartUtc:     {m.get('SessionStartUtc') or '(pre-feature: replay anchors to the RecordedAtUtc day)'}")
         lines.append(f"  HasWeather:          {m.get('HasWeather')}")
         lines.append(f"  HasArtccConfig:      {m.get('HasArtccConfig', False)}")
+        stored_sidecar = "scenario-sidecar.json.br" in reader.archive_entries
+        lines.append(f"  ScenarioSidecar:     {'stored (Test in Room)' if stored_sidecar else '(none: the bundled sidecar)'}")
         lines.append(f"  HasTerminalLog:      {m.get('HasTerminalLog', False)}")
         lines.append(f"  Layouts ({len(layouts)}):         {', '.join(layouts) if layouts else '(none)'}")
         lines.append(f"  Airport GeoJSON ({len(airport_geojsons)}): {', '.join(airport_geojsons) if airport_geojsons else '(none)'}")
@@ -2179,6 +2189,24 @@ def _validate_one(reader: BundleReader) -> Iterator[str]:
             except _BUNDLE_READ_ERRORS as e:
                 yield f"failed to decompress artcc-config.json.br: {e}"
 
+    if "scenario-sidecar.json.br" in reader.archive_entries:
+        yield from _validate_scenario_sidecar(reader)
+
+
+def _validate_scenario_sidecar(reader: BundleReader) -> Iterator[str]:
+    """Yield an error when the optional scenario sidecar entry does not decompress, or decompresses to text that is not JSON."""
+    try:
+        text = reader.read_scenario_sidecar()
+    except _BUNDLE_READ_ERRORS as e:
+        yield f"failed to decompress scenario-sidecar.json.br: {e}"
+        return
+    if text is None:
+        return
+    try:
+        json.loads(text)
+    except json.JSONDecodeError as e:
+        yield f"scenario-sidecar.json.br is not JSON: {e}"
+
 
 def _parse_keep_at(text: str) -> list[float]:
     """Parse --keep-at's comma-separated list of times (seconds)."""
@@ -2216,7 +2244,7 @@ def _kept_snapshot_indices(args: argparse.Namespace, snapshots: list[dict[str, A
 def cmd_trim(args: argparse.Namespace) -> int:
     """Drop snapshots to shrink the bundle: past --max-seconds, beyond the first --max-snapshots, or all but --keep-at's.
 
-    Actions, scenario, weather, ARTCC config, layouts, airport GeoJSON, and logs are preserved unchanged.
+    Actions, scenario, scenario sidecar, weather, ARTCC config, layouts, airport GeoJSON, and logs are preserved unchanged.
     The manifest's Snapshots index is rewritten to match the surviving snapshot files, which are renumbered from 000
     in order, since a snapshot's file is named by its index.
     TotalElapsedSeconds is left alone — it reflects the original recording duration and

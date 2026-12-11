@@ -167,7 +167,7 @@ python tools/bug_bundle.py validate <bundle.zip>
 
 | Command | Purpose |
 |---------|---------|
-| `info` | Manifest summary + aircraft callsigns at t=0 (`--json`) |
+| `info` | Manifest summary + aircraft callsigns at t=0 (`--json`); a `ScenarioSidecar:` line says whether the bundle stored a Test in Room sidecar |
 | `snapshot` | Snapshot nearest to `--at <seconds>`, optional `--callsign X` |
 | `track` | Time-series per callsign across snapshots. Columns via `--fields` (keys or presets `default`/`nav`/`vert`/`pos`/`proc`/`full`; `--json` emits all). Also `--callsigns A B`, `--pair A B`, `--start/--end` |
 | `proximity` | All-pairs minimum-separation scan, interpolated between snapshots — ranks pairs by closest approach in feet with phase/speed at that moment (`--callsign X`, `--start/--end`, `--top N`, `--max-gap-ft F`, `--airborne`, `--json`) |
@@ -184,7 +184,7 @@ python tools/bug_bundle.py validate <bundle.zip>
 | `logs` | Extract `yaat-client.log`, the previous client sessions `yaat-client.1.log`–`.3.log` (`.1` newest; the session being reported when the user relaunched YAAT before saving) and `yaat-server.log` to `.tmp/` |
 | `trim` | Shrink a bundle by dropping late snapshots (`--max-seconds N`, `--max-snapshots N` or `--keep-at T1,T2,...`, optional `--out`; `--keep-at` keeps the latest snapshot at or before each time plus the first, renumbered from 000); preserves actions/scenario/weather/logs and rewrites the manifest's snapshot index |
 | `install` | Copy into TestData as `[issue{N}-]{desc}-recording[.yaat-bug-report-bundle].zip` — the bundle suffix is kept only when the input filename carries it (`--issue` optional for local installs), then run yaat-server's `Yaat.RecordingUpgrader` on it in place (current snapshot schema + retired-canonical rewrite such as `HSE` → `HSA`) |
-| `validate` | Manifest + Brotli decompression integrity check |
+| `validate` | Manifest + Brotli decompression integrity check (a stored `scenario-sidecar.json.br` must decompress and parse as JSON) |
 
 ### Tips
 

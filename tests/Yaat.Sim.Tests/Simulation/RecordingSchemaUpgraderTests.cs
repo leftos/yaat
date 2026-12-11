@@ -122,6 +122,21 @@ public class RecordingSchemaUpgraderTests
     }
 
     [Fact]
+    public void Upgrade_V4Archive_KeepsTheScenarioSidecarEntryVerbatim()
+    {
+        const string Sidecar = """{ "activeRunways": { "OAK": ["D28R", "A28L"] } }""";
+        byte[] input = BuildArchive(SnapshotAtV3(), [], Sidecar);
+
+        RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
+
+        Assert.True(result.Changed);
+        using var archive = RecordingArchive.Open(new MemoryStream(result.Output));
+        AssertMigratedAircraft(archive.ReadSnapshot(0));
+        Assert.Equal(Sidecar, archive.ReadScenarioSidecarJson());
+        Assert.Equal(ReadEntry(input, "scenario-sidecar.json.br"), ReadEntry(result.Output, "scenario-sidecar.json.br"));
+    }
+
+    [Fact]
     public void Upgrade_NestedBugReportBundle_MigratesInnerArchiveAndPreservesLogs()
     {
         byte[] innerArchive = BuildArchiveWithLayout(SnapshotAtV3());
@@ -176,7 +191,7 @@ public class RecordingSchemaUpgraderTests
             new RecordedCommand(2, "", @"HSA HSTRIP_y already\x", "TS", "c1"),
             new RecordedCommand(3, "N1", "HSE HSTRIP_x a; AN 3 RV", "TS", "c1"),
         ];
-        byte[] input = BuildArchive(current, actions);
+        byte[] input = BuildArchive(current, actions, null);
 
         RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
 
@@ -197,7 +212,7 @@ public class RecordingSchemaUpgraderTests
     {
         // Before V30 a hold's Efc of 0 meant "no EFC"; the recorded hold changes must say so as null,
         // exactly as the V30 snapshot migration does, or replaying the actions shows EFC 0000.
-        byte[] input = BuildArchive(EmptySnapshotAt(29), HoldChanges());
+        byte[] input = BuildArchive(EmptySnapshotAt(29), HoldChanges(), null);
 
         RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
 
@@ -229,7 +244,7 @@ public class RecordingSchemaUpgraderTests
     {
         // From V30 on, Efc 0 is a real EFC of 0000 and must survive the upgrade, which lifts the V30 snapshot to the
         // current schema.
-        byte[] input = BuildArchive(EmptySnapshotAt(30), HoldChanges());
+        byte[] input = BuildArchive(EmptySnapshotAt(30), HoldChanges(), null);
 
         RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
 
@@ -243,7 +258,7 @@ public class RecordingSchemaUpgraderTests
     {
         // Before V42 a 1-2 digit CTO argument was a heading and CTO/LUAW took no runway (those commands were refused). The
         // upgrade keeps them as recorded: the heading becomes three digits, the runway form text the parser still refuses.
-        byte[] input = BuildArchive(EmptySnapshotAt(PreCtoRunwayGrammarVersion), CtoCommands());
+        byte[] input = BuildArchive(EmptySnapshotAt(PreCtoRunwayGrammarVersion), CtoCommands(), null);
 
         RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
 
@@ -260,7 +275,7 @@ public class RecordingSchemaUpgraderTests
     public void Upgrade_V4ArchiveAtCurrentSchema_KeepsRecordedCtoRunway()
     {
         // From V42 on, CTO 28 names runway 28; an archive already at the current schema is left alone.
-        byte[] input = BuildArchive(EmptySnapshotAt(CurrentVersion), CtoCommands());
+        byte[] input = BuildArchive(EmptySnapshotAt(CurrentVersion), CtoCommands(), null);
 
         RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(input);
 
@@ -308,7 +323,7 @@ public class RecordingSchemaUpgraderTests
 
     private static List<RecordedAction> UpgradeArchiveActions(List<RecordedAction> actions)
     {
-        RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(BuildArchive(EmptySnapshotAt(PreFiledCruiseAltitudeVersion), actions));
+        RecordingUpgradeResult result = RecordingSchemaUpgrader.Upgrade(BuildArchive(EmptySnapshotAt(PreFiledCruiseAltitudeVersion), actions, null));
         Assert.True(result.Changed);
         using var upgraded = RecordingArchive.Open(new MemoryStream(result.Output));
         return [.. upgraded.ReadActions()];
@@ -412,14 +427,15 @@ public class RecordingSchemaUpgraderTests
 
     // --- fixtures ---
 
-    private static byte[] BuildArchiveWithLayout(StateSnapshotDto snapshot) => BuildArchive(snapshot, []);
+    private static byte[] BuildArchiveWithLayout(StateSnapshotDto snapshot) => BuildArchive(snapshot, [], null);
 
-    private static byte[] BuildArchive(StateSnapshotDto snapshot, List<RecordedAction> actions)
+    private static byte[] BuildArchive(StateSnapshotDto snapshot, List<RecordedAction> actions, string? scenarioSidecarJson)
     {
         using var ms = new MemoryStream();
         using (var writer = new RecordingArchiveWriter(ms))
         {
             writer.WriteScenario("{}");
+            writer.WriteScenarioSidecar(scenarioSidecarJson);
             writer.WriteActions(actions);
             writer.WriteSnapshot(0, snapshot.ElapsedSeconds, 0, snapshot);
             writer.WriteLayout(new AirportGroundLayout { AirportId = "KOAK" });

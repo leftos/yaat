@@ -20,7 +20,7 @@ public class RecordingArchiveTests : IDisposable
 
     public void Dispose() => _isolation.Dispose();
 
-    private static SessionRecording CreateTestRecording(int snapshotCount)
+    private static SessionRecording CreateTestRecording(int snapshotCount, string? scenarioSidecarJson)
     {
         var actions = new List<RecordedAction>
         {
@@ -56,6 +56,7 @@ public class RecordingArchiveTests : IDisposable
             ArtccId = "ZOA",
             RecordedAtUtc = new DateTime(2026, 3, 21, 12, 0, 0, DateTimeKind.Utc),
             RecordedBy = "unit-test",
+            ScenarioSidecarJson = scenarioSidecarJson,
         };
     }
 
@@ -86,7 +87,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void WriteToBytes_ThenOpen_RoundTripsManifest()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 4);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 4, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -109,10 +110,63 @@ public class RecordingArchiveTests : IDisposable
         Assert.Equal(15.0, manifest.Snapshots[3].ElapsedSeconds);
     }
 
+    private const string CarriedScenarioSidecar = """{ "activeRunways": { "OAK": ["D28R", "A28L"] } }""";
+
+    [Fact]
+    public void WriteToBytes_WithAScenarioSidecar_RoundTripsItThroughItsEntryAndBothRecordingBuilders()
+    {
+        SessionRecording recording = CreateTestRecording(snapshotCount: 2, scenarioSidecarJson: CarriedScenarioSidecar);
+        byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
+
+        using (var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read))
+        {
+            Assert.NotNull(zip.GetEntry("scenario-sidecar.json.br"));
+        }
+
+        using var ms = new MemoryStream(bytes);
+        using var archive = RecordingArchive.Open(ms);
+        Assert.Equal(4, archive.Manifest.Version);
+        Assert.Equal(CarriedScenarioSidecar, archive.ReadScenarioSidecarJson());
+        var full = archive.ToSessionRecording();
+        SessionRecording baseRecording = archive.ToBaseSessionRecording();
+        full.WindGridPins?.Dispose();
+        baseRecording.WindGridPins?.Dispose();
+        Assert.Equal(CarriedScenarioSidecar, full.ScenarioSidecarJson);
+        Assert.Equal(CarriedScenarioSidecar, baseRecording.ScenarioSidecarJson);
+
+        // The legacy single-file JSON shape carries the same field.
+        string legacyJson = JsonSerializer.Serialize(recording, RecordingJsonOptions.Default);
+        Assert.Equal(
+            CarriedScenarioSidecar,
+            JsonSerializer.Deserialize<SessionRecording>(legacyJson, RecordingJsonOptions.Default)!.ScenarioSidecarJson
+        );
+    }
+
+    [Fact]
+    public void WriteToBytes_WithoutAScenarioSidecar_WritesNoEntry_AndEveryReaderReadsNull()
+    {
+        byte[] bytes = RecordingArchiveWriter.WriteToBytes(CreateTestRecording(snapshotCount: 2, scenarioSidecarJson: null));
+
+        using (var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read))
+        {
+            Assert.Null(zip.GetEntry("scenario-sidecar.json.br"));
+        }
+
+        using var ms = new MemoryStream(bytes);
+        using var archive = RecordingArchive.Open(ms);
+        Assert.Null(archive.ReadScenarioSidecarJson());
+        var full = archive.ToSessionRecording();
+        SessionRecording baseRecording = archive.ToBaseSessionRecording();
+        full.WindGridPins?.Dispose();
+        baseRecording.WindGridPins?.Dispose();
+        Assert.Null(full.ScenarioSidecarJson);
+        Assert.Null(baseRecording.ScenarioSidecarJson);
+    }
+
     [Fact]
     public void ManifestOnly_DoesNotLoadSnapshots()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 10);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 10, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -126,7 +180,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadSnapshot_LoadsSingleEntry()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 5);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 5, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -140,7 +194,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadTimedSnapshot_CombinesIndexAndState()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 3);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 3, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -155,7 +209,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadScenarioJson_RoundTrips()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -168,7 +222,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadWeatherJson_RoundTrips()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -181,7 +235,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadActions_RoundTrips()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -199,7 +253,7 @@ public class RecordingArchiveTests : IDisposable
     public void ReadArtccConfigJson_RoundTrips()
     {
         string configJson = """{"id":"ZOA","facility":{"id":"ZOA","name":"Oakland ARTCC","positions":[]}}""";
-        SessionRecording basis = CreateTestRecording(snapshotCount: 1);
+        SessionRecording basis = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         var recording = new SessionRecording
         {
             Version = basis.Version,
@@ -229,7 +283,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void NoArtccConfig_ReturnsNullAndManifestFlagFalse()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
 
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
@@ -380,7 +434,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ToSessionRecording_MaterializesEverything()
     {
-        SessionRecording original = CreateTestRecording(snapshotCount: 3);
+        SessionRecording original = CreateTestRecording(snapshotCount: 3, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(original);
 
         using var ms = new MemoryStream(bytes);
@@ -402,7 +456,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void IsZipArchive_DetectsV3Format()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         Assert.True(RecordingCompression.IsZipArchive(bytes));
@@ -420,7 +474,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ZipEntryLayout_MatchesExpectedStructure()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 3);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 3, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -764,7 +818,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void SnapshotTimestamps_ReturnsManifestIndex()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 4);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 4, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -781,7 +835,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void FindNearestSnapshotIndex_ReturnsClosestBefore()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 4); // t=0, 5, 10, 15
+        SessionRecording recording = CreateTestRecording(snapshotCount: 4, scenarioSidecarJson: null); // t=0, 5, 10, 15
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -797,7 +851,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadSnapshotAt_LoadsNearestSnapshot()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 4); // t=0, 5, 10, 15
+        SessionRecording recording = CreateTestRecording(snapshotCount: 4, scenarioSidecarJson: null); // t=0, 5, 10, 15
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -811,7 +865,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ToBaseSessionRecording_ExcludesSnapshots()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 10);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 10, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -1030,7 +1084,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void WriteBookmarks_ThenReadBookmarks_RoundTrips()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 2);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 2, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         var bookmarks = new List<TimelineBookmark> { new("bm-12.000-0", 12.0, "Go-around", "JD"), new("bm-305.500-1", 305.5, null, null) };
@@ -1053,7 +1107,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void ReadBookmarks_ReturnsEmpty_WhenEntryAbsent()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -1065,7 +1119,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void WriteBookmarks_PreservesExistingEntries()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 3);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 3, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         byte[] withBookmarks = RecordingArchive.WriteBookmarks(bytes, [new("bm-0.000-0", 0.0, "Start", null)]);
@@ -1084,7 +1138,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void WriteBookmarks_Overwrites_WithoutDuplicateEntry()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         byte[] first = RecordingArchive.WriteBookmarks(bytes, [new("bm-1.000-0", 1.0, "First", null)]);
@@ -1103,7 +1157,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void WriteBookmarks_EmptyList_RoundTripsEmpty()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         byte[] withBookmarks = RecordingArchive.WriteBookmarks(bytes, []);
@@ -1116,7 +1170,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void WriteToBytes_TerminalLog_RoundTrips()
     {
-        SessionRecording basis = CreateTestRecording(snapshotCount: 1);
+        SessionRecording basis = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         var recording = new SessionRecording
         {
             Version = basis.Version,
@@ -1170,7 +1224,7 @@ public class RecordingArchiveTests : IDisposable
     [Fact]
     public void NoTerminalLog_ReadTerminalLog_ReturnsEmptyAndFlagFalse()
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 1);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 1, scenarioSidecarJson: null);
         byte[] bytes = RecordingArchiveWriter.WriteToBytes(recording);
 
         using var ms = new MemoryStream(bytes);
@@ -1332,7 +1386,7 @@ public class RecordingArchiveTests : IDisposable
     {
         // Snapshot schema 42 gave CTO and LUAW a runway argument; a recording made before it reads its 1-2 digit CTO
         // argument as the heading it was, and its runway forms as text the parser still refuses, as they were then.
-        SessionRecording recording = CreateTestRecording(1);
+        SessionRecording recording = CreateTestRecording(1, scenarioSidecarJson: null);
         recording.Actions.Clear();
         recording.Actions.AddRange([
             new RecordedCommand(1, "N1", "CTO 28", "LF", "conn1"),
@@ -1357,7 +1411,7 @@ public class RecordingArchiveTests : IDisposable
     [InlineData(SnapshotSchemaMigrator.CurrentSchemaVersion, null)]
     public void ReadActionsForReplay_SeedsAShadowSpawnStatesFiledAltitudeOnlyForAPre55Recording(int firstSnapshotSchema, int? expected)
     {
-        SessionRecording recording = CreateTestRecording(1);
+        SessionRecording recording = CreateTestRecording(1, scenarioSidecarJson: null);
         recording.Actions.Clear();
         recording.Actions.Add(ShadowSpawnSamples.ShadowSpawnSample(planAltitudeFt: 23000));
         recording.Snapshots![0].State.SchemaVersion = firstSnapshotSchema;
@@ -1378,7 +1432,7 @@ public class RecordingArchiveTests : IDisposable
     [InlineData(SnapshotSchemaMigrator.CurrentSchemaVersion, null)]
     public void ReadActionsForReplay_SeedsAGeneratedSpawnsFiledAltitudeOnlyForAPre55Recording(int firstSnapshotSchema, int? expected)
     {
-        SessionRecording recording = CreateTestRecording(1);
+        SessionRecording recording = CreateTestRecording(1, scenarioSidecarJson: null);
         recording.Actions.Clear();
         recording.Actions.Add(ShadowSpawnSamples.GeneratedSpawn(23000));
         recording.Snapshots![0].State.SchemaVersion = firstSnapshotSchema;
@@ -1401,7 +1455,7 @@ public class RecordingArchiveTests : IDisposable
     [InlineData(SnapshotSchemaMigrator.CurrentSchemaVersion, null)]
     public void ReadActionsForReplay_SeedsASyntheticSpawnsFiledAltitudeOnlyForAPre55Recording(int firstSnapshotSchema, int? expected)
     {
-        SessionRecording recording = CreateTestRecording(snapshotCount: 2);
+        SessionRecording recording = CreateTestRecording(snapshotCount: 2, scenarioSidecarJson: null);
         recording.Actions.Clear();
         recording.Snapshots![0].State.SchemaVersion = firstSnapshotSchema;
         recording.Snapshots[1].State.SchemaVersion = firstSnapshotSchema;
@@ -1647,7 +1701,7 @@ public class RecordingArchiveTests : IDisposable
     /// <summary>A recording whose initial weather and two recorded weather changes all fly the grid <paramref name="hash"/>.</summary>
     private static SessionRecording CreateGridRecording(string hash)
     {
-        SessionRecording template = CreateTestRecording(snapshotCount: 2);
+        SessionRecording template = CreateTestRecording(snapshotCount: 2, scenarioSidecarJson: null);
         string weatherJson = WindGridRegistryTests.LiveWeatherJson(hash);
         return new SessionRecording
         {

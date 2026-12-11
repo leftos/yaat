@@ -56,6 +56,15 @@ public sealed class RecordingArchive : IDisposable
 
     public string ReadScenarioJson() => ReadBrotliEntry("scenario.json.br");
 
+    /// <summary>The optional entry holding the scenario sidecar text a Test in Room recording ran on.</summary>
+    public const string ScenarioSidecarEntry = "scenario-sidecar.json.br";
+
+    /// <summary>
+    /// Reads the scenario sidecar text the recorded room's load carried (a Test in Room load), or null when the archive has
+    /// no <c>scenario-sidecar.json.br</c> entry: the room ran on the bundled sidecar, or the recording predates the entry.
+    /// </summary>
+    public string? ReadScenarioSidecarJson() => _zip.GetEntry(ScenarioSidecarEntry) is null ? null : ReadBrotliEntry(ScenarioSidecarEntry);
+
     public string? ReadWeatherJson()
     {
         if (!Manifest.HasWeather)
@@ -630,6 +639,7 @@ public sealed class RecordingArchive : IDisposable
                 WeatherJson = ReadWeatherJson(),
                 MetarReissuanceEnabled = Manifest.MetarReissuanceEnabled,
                 ArtccConfigJson = ReadArtccConfigJson(),
+                ScenarioSidecarJson = ReadScenarioSidecarJson(),
                 ToweredAirportIds = ReadToweredAirportIds(),
                 Actions = actions,
                 TerminalLog = ReadTerminalLog(),
@@ -757,6 +767,7 @@ public sealed class RecordingArchive : IDisposable
                 WeatherJson = ReadWeatherJson(),
                 MetarReissuanceEnabled = Manifest.MetarReissuanceEnabled,
                 ArtccConfigJson = ReadArtccConfigJson(),
+                ScenarioSidecarJson = ReadScenarioSidecarJson(),
                 ToweredAirportIds = ReadToweredAirportIds(),
                 Actions = actions,
                 TerminalLog = ReadTerminalLog(),

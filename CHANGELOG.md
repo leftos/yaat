@@ -35,6 +35,7 @@
 - A live-traffic surface target that ASDE-X labels with another flight's callsign takes the radar's callsign when the two positions agree, instead of becoming a phantom.
 - After a rewind or replay, the session settings show the scenario's own auto-delete override instead of a stale room setting.
 - In solo sessions, a low approach past the threshold at a rewind or restore still sets the wake spacing for the arrival behind it.
+- A recording saved from a Test in Room session reloads with that scenario's own airport settings, not the bundled ones.
 
 ## v0.21.3-beta [2026/12/10]
 

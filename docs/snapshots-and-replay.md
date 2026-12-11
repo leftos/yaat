@@ -382,6 +382,7 @@ manifest.json                # Version, RngSeed, SessionStartUtc, InitialActiveR
                              # LayoutFormatVersion, MissingLayoutAirportIds[],
                              # WindGridHashes[] (omitted when the recording flies no GFS grid)
 scenario.json.br             # Brotli-compressed scenario JSON
+scenario-sidecar.json.br     # Brotli-compressed scenario sidecar text a Test in Room room ran on (optional; no manifest field, the entry's presence says it)
 actions.json.br              # Brotli-compressed RecordedAction[]
 terminal-log.json.br         # Brotli-compressed RecordedTerminalEntry[] (optional; HasTerminalLog)
 snapshots/NNN.json.br        # one per snapshot index
@@ -394,6 +395,8 @@ artcc-config.json.br         # ARTCC config JSON (optional; HasArtccConfig; the 
 towered-airports.json.br     # Brotli JSON list of the towered airport ids (optional; HasToweredAirports)
 bookmarks.json               # plain JSON (optional; user-authored timeline bookmarks)
 ```
+
+**`scenario-sidecar.json.br`** is written by `RecordingArchiveWriter.WriteScenarioSidecar` (a no-op for null) from `SessionRecording.ScenarioSidecarJson` (the legacy JSON recording's field of the same name), which the server fills from the room's `CarriedSidecarJson`, and read by `RecordingArchive.ReadScenarioSidecarJson` (`ScenarioSidecarEntry`). A recording without it ran on the bundled sidecar. The manifest and its Version are unchanged. A load runs on the stored text in place of the bundled sidecar (`ScenarioLifecycleService.WithRecordingSidecar`), and a later save, bug report or checkpoint carries it again; anonymized exports keep it, it being scenario data.
 
 **`wind-grids/{hash}.grib2.br`** entries are written by `RecordingArchiveWriter.WriteWindGrid` (a hash already written is skipped; bytes that do not hash to the name throw) from `WindGridRegistry`, for every hash `WindGridHashes.Referenced` finds in the initial weather, the recorded weather changes and the snapshots' `WeatherJson`; a grid the registry no longer holds is left out with a warning.
 

@@ -31,6 +31,13 @@ public sealed class SessionRecording
     public string? ArtccConfigJson { get; init; }
 
     /// <summary>
+    /// The scenario sidecar text the recorded room ran on when its load carried one (a Test in Room load), bundled as
+    /// <c>scenario-sidecar.json.br</c>; a load of the recording runs on it in place of the bundled sidecar. Null for a
+    /// recording of a room on the bundled sidecar, and for recordings written before it was stored.
+    /// </summary>
+    public string? ScenarioSidecarJson { get; init; }
+
+    /// <summary>
     /// The room's towered airport ids at record time (<c>SimScenarioState.ToweredAirports</c>), bundled as
     /// <c>towered-airports.json.br</c>. Null for bundles without it; replay then rebuilds the set from
     /// <see cref="ArtccConfigJson"/>.

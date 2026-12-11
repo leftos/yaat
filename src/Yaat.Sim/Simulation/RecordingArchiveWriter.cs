@@ -33,6 +33,21 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
 
     public void WriteScenario(string scenarioJson) => WriteBrotliEntry("scenario.json.br", scenarioJson);
 
+    /// <summary>
+    /// Writes the scenario sidecar text the recorded room's load carried (a Test in Room load) into
+    /// <c>scenario-sidecar.json.br</c>, the entry name a room checkpoint uses. The entry's presence is the flag: the
+    /// manifest names nothing. No-op when <paramref name="scenarioSidecarJson"/> is null (the room ran on the bundled sidecar).
+    /// </summary>
+    public void WriteScenarioSidecar(string? scenarioSidecarJson)
+    {
+        if (scenarioSidecarJson is null)
+        {
+            return;
+        }
+
+        WriteBrotliEntry(RecordingArchive.ScenarioSidecarEntry, scenarioSidecarJson);
+    }
+
     public void WriteWeather(string? weatherJson, bool metarReissuanceEnabled)
     {
         if (weatherJson is null)
@@ -261,6 +276,7 @@ public sealed class RecordingArchiveWriter(Stream output) : ILayoutBundleWriter,
         using (var writer = new RecordingArchiveWriter(ms))
         {
             writer.WriteScenario(recording.ScenarioJson);
+            writer.WriteScenarioSidecar(recording.ScenarioSidecarJson);
             writer.WriteWeather(recording.WeatherJson, recording.MetarReissuanceEnabled);
             writer.WriteArtccConfig(recording.ArtccConfigJson);
             writer.WriteToweredAirports(recording.ToweredAirportIds);
