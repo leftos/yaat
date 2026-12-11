@@ -656,6 +656,41 @@ public class SoloRunwayUserScoringTests
     }
 
     [Fact]
+    public void SeededLowApproachPastTheThreshold_IsThePrecedingLandingForApproachWake()
+    {
+        // A snapshot restore (Reset clears _previousStates) makes the next Evaluate the first observation of every
+        // aircraft. A low approach already past the threshold at that instant must seed a Landing operation — exactly as
+        // the live cross-tick path records one (IsLandingOption folds LowApproachPhase into IsArrivalApproach) and as a
+        // seeded touch-and-go or stop-and-go does — so the §5-5-4(h) CWT spacing for a following lighter arrival is judged
+        // after a restore just as it is live. 3-10-3.a: an arriving aircraft crossing the landing threshold is a landing op.
+        RunwayInfo runway = Runway("OAK", "28R");
+
+        // The preceding heavy (A388) low approach: its first observation is already past the threshold (a restore mid-low-approach).
+        AircraftState lowApproach = OnCentreline("UAE2", runway, alongFt: 500);
+        lowApproach.AircraftType = "A388";
+        lowApproach.IsOnGround = false;
+        lowApproach.Altitude = runway.ElevationFt + 200; // unrestricted (<500 ft AGL): a plain landing op, no 3-10-10 exemption
+        lowApproach.IndicatedAirspeed = 140;
+        SetPhase(lowApproach, runway, new LowApproachPhase());
+
+        // A following light (C172) arrival on final, 6 NM behind: inside the 7 NM CWT spacing (A behind, Table 5-5-2).
+        AircraftState arrival = OnCentreline("N88AR", runway, alongFt: -6.0 * GeoMath.FeetPerNm);
+        arrival.AircraftType = "C172";
+        arrival.IsOnGround = false;
+        arrival.Altitude = runway.ElevationFt + 1900;
+        arrival.IndicatedAirspeed = 120;
+        SetPhase(arrival, runway, new FinalApproachPhase());
+        var evaluator = new SoloTrainingEvaluator();
+
+        // The one and only tick after the restore: the first observation of both aircraft.
+        List<SoloTrainingEvent> notices = evaluator.Evaluate([lowApproach, arrival], 10, AirspaceDatabase.Default);
+
+        SoloTrainingEvent wake = Assert.Single(notices, e => e.Category == SoloTrainingEventCategory.RunwayWake);
+        Assert.Equal("Approach wake spacing", wake.Title);
+        Assert.Contains("8 NM", wake.RequiredText);
+    }
+
+    [Fact]
     public void Landing_LahsoArrival_CrosserBeyondItsHoldShortPoint_DoesNotScore()
     {
         if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
