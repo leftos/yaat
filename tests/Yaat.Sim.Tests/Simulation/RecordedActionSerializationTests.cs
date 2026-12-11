@@ -69,7 +69,8 @@ public class RecordedActionSerializationTests
         var uncovered = ConcreteSubtypes().Where(t => !samples.ContainsKey(t)).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
         Assert.True(
             uncovered.Count == 0,
-            $"RecordedAction subtypes without a sample in BuildSamples(): {string.Join(", ", uncovered)}. Add one so the round trip covers the new subtype."
+            $"RecordedAction subtypes without a sample in BuildSamples(): {string.Join(", ", uncovered)}. "
+                + "Add one so the round trip covers the new subtype."
         );
 
         var discriminators = DerivedTypeRegistrations().ToDictionary(r => r.DerivedType, r => r.TypeDiscriminator!.ToString()!);
@@ -174,6 +175,90 @@ public class RecordedActionSerializationTests
         Assert.Equal(["SFO_TWR"], reread.Config.InhibitedArrivalAlertPositionIds);
         Assert.Empty(reread.Config.InhibitStartSeconds);
         Assert.Empty(reread.Config.SupersededConfigurationIds);
+    }
+
+    /// <summary>
+    /// A command recorded before ERAM entries carried their source (and before the navaid-capability check) has neither
+    /// member: it reads with no source and unchecked, every other field as written.
+    /// </summary>
+    [Fact]
+    public void RecordedCommand_WithoutSource_ReadsWithNoSource()
+    {
+        const string Old = """
+            {
+              "$type":"Command","ElapsedSeconds":12.5,"Callsign":"AAL100","Command":"D SUNOL","Initials":"LA","ConnectionId":"conn-a1b2",
+              "ReactionDelaySeconds":1.75,"SpawnJitterSeconds":4,"SpawnedAircraft":null,"IssuedAtUtc":"2026-05-01T17:42:13Z",
+              "StripId":"SEP_3","Accepted":true,"IssuedByStudent":false
+            }
+            """;
+
+        RecordedCommand read = Assert.IsType<RecordedCommand>(JsonSerializer.Deserialize<RecordedAction>(Old, RecordingJsonOptions.Default));
+
+        var expected = new RecordedCommand(12.5, "AAL100", "D SUNOL", "LA", "conn-a1b2")
+        {
+            ReactionDelaySeconds = 1.75,
+            SpawnJitterSeconds = 4,
+            SpawnedAircraft = null,
+            IssuedAtUtc = new DateTime(2026, 5, 1, 17, 42, 13, DateTimeKind.Utc),
+            StripId = "SEP_3",
+            Accepted = true,
+            IssuedByStudent = false,
+            Source = null,
+            ChecksNavaidCapability = false,
+        };
+        Assert.Equal(expected, read);
+        Assert.Equal(DateTimeKind.Utc, read.IssuedAtUtc!.Value.Kind);
+        Assert.Null(read.Source);
+    }
+
+    /// <summary>
+    /// A flight-plan amendment recorded before ERAM entries carried their source has no Source member: it reads with no
+    /// source, the amendment and the strip id as written.
+    /// </summary>
+    [Fact]
+    public void RecordedAmendFlightPlan_WithoutSource_ReadsWithNoSource()
+    {
+        const string Old = """
+            {
+              "$type":"AmendFlightPlan","ElapsedSeconds":24,"Callsign":"SWA22",
+              "Amendment":{
+                "ClearBeaconCode":false,"AircraftType":"B737","EquipmentSuffix":"L","Departure":"KOAK","Destination":"KSJC",
+                "CruiseSpeed":280,"Altitude":null,"FlightRules":"IFR","Route":"OAK6 SUNOL","Remarks":"PDC RECEIVED",
+                "Scratchpad1":"SJC","Scratchpad2":null,"BeaconCode":4321,"BeaconAssignedByFacilityId":"NCT",
+                "BeaconAssignedBySectorId":"OAK","IcaoEquipmentCodes":null,"RequestedAltitude":null,
+                "SpecialAircraftIndicator":null,"NumberOfAircraft":null
+              },
+              "StripId":"STRIP_7"
+            }
+            """;
+
+        RecordedAmendFlightPlan read = Assert.IsType<RecordedAmendFlightPlan>(
+            JsonSerializer.Deserialize<RecordedAction>(Old, RecordingJsonOptions.Default)
+        );
+
+        var expected = new RecordedAmendFlightPlan(
+            24.0,
+            "SWA22",
+            new FlightPlanAmendment(
+                ClearBeaconCode: false,
+                AircraftType: "B737",
+                EquipmentSuffix: "L",
+                Departure: "KOAK",
+                Destination: "KSJC",
+                CruiseSpeed: 280,
+                FlightRules: "IFR",
+                Route: "OAK6 SUNOL",
+                Remarks: "PDC RECEIVED",
+                Scratchpad1: "SJC",
+                BeaconCode: 4321,
+                BeaconAssignedByFacilityId: "NCT",
+                BeaconAssignedBySectorId: "OAK"
+            ),
+            "STRIP_7",
+            Source: null
+        );
+        Assert.Equal(expected, read);
+        Assert.Null(read.Source);
     }
 
     private static IReadOnlyList<JsonDerivedTypeAttribute> DerivedTypeRegistrations() =>
