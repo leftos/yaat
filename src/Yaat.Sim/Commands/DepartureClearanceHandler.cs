@@ -1696,6 +1696,7 @@ internal static class DepartureClearanceHandler
         {
             DefaultDeparture => "",
             PresentPositionHoverDeparture hover => $", hover and hold at {hover.HoverAltitudeAglFt:N0} feet",
+            RunwayHeadingDeparture { StraightOut: true } => ", straight-out departure",
             RunwayHeadingDeparture => ", fly runway heading",
             PatternExitDeparture { ExitLeg: PatternEntryLeg.Crosswind, Direction: PatternDirection.Right } => ", right crosswind departure",
             PatternExitDeparture { ExitLeg: PatternEntryLeg.Crosswind, Direction: PatternDirection.Left } => ", left crosswind departure",

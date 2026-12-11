@@ -967,6 +967,15 @@ public class DepartureClearanceHandlerTests
     }
 
     [Fact]
+    public void FormatDepartureInstructionSuffix_StraightOut()
+    {
+        Assert.Equal(
+            ", straight-out departure",
+            DepartureClearanceHandler.FormatDepartureInstructionSuffix(new RunwayHeadingDeparture { StraightOut = true })
+        );
+    }
+
+    [Fact]
     public void FormatDepartureInstructionSuffix_DirectFix()
     {
         var dep = new DirectFixDeparture("EDDYY", 37.0, -122.0, null);

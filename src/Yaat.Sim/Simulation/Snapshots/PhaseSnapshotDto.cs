@@ -258,7 +258,11 @@ public abstract class DepartureInstructionDto;
 
 public sealed class DefaultDepartureDto : DepartureInstructionDto;
 
-public sealed class RunwayHeadingDepartureDto : DepartureInstructionDto;
+public sealed class RunwayHeadingDepartureDto : DepartureInstructionDto
+{
+    /// <summary>True for <c>MSO</c>, which reads back "straight-out departure" rather than "fly runway heading".</summary>
+    public bool StraightOut { get; init; }
+}
 
 public sealed class RelativeTurnDepartureDto : DepartureInstructionDto
 {

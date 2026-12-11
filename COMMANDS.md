@@ -1132,7 +1132,8 @@ These commands control aircraft during takeoff, landing, and pattern operations.
 | `CTO MR270` | Cleared for takeoff, right 270° departure (turn right 270° from runway heading) — VFR only |
 | `CTO MR45` | Cleared for takeoff, turn right 45° from runway heading — VFR only |
 | `CTO ML270` / `MLC` / `MLD` / `ML45` | Left-turn equivalents of MR270/MRC/MRD/MR{N} — VFR only |
-| `CTO MRH` / `RH` / `MSO` | Cleared for takeoff, fly runway heading (holds runway heading, awaits vectors) — IFR and VFR |
+| `CTO MRH` / `RH` | Cleared for takeoff, fly runway heading (holds runway heading, awaits vectors) — IFR and VFR |
+| `CTO MSO` | The same runway-heading departure, read back as "straight-out departure" whatever the flight rules |
 | `CTO H270` | Cleared for takeoff, fly heading 270 (shortest turn) |
 | `CTO RH270` / `RT270` | Cleared for takeoff, turn right heading 270 |
 | `CTO LH270` / `LT270` | Cleared for takeoff, turn left heading 270 |
@@ -1255,7 +1256,7 @@ Append `IMM` (or its interchangeable aliases `WD` / `ND`) after any CTO form for
 
 The same modifier on `LUAW` (`LUAW WD`) gives a "line up and wait, without delay": the aircraft taxis briskly onto the runway but still stops and holds at the centerline. Super/Heavy aircraft still make a standing-start (non-rolling) takeoff per 7110.65 §3-9-5.3, and, like every ground expedite, get no taxi speed increase (7110.65 §3-7-3.a), so `IMM` changes nothing about their taxi onto the runway or their takeoff start.
 
-**IFR aircraft** can use bare `CTO` (default SID/route departure), `CTO` with a numeric heading (`CTO 270`, `CTO H270`, `CTO RH270`, etc.), or `CTO RH` / `MRH` / `MSO` (fly runway heading — holds runway heading and awaits vectors, suppressing the SID; routinely issued to IFR departures).
+**IFR aircraft** can use bare `CTO` (default SID/route departure), `CTO` with a numeric heading (`CTO 270`, `CTO H270`, `CTO RH270`, etc.), or `CTO RH` / `MRH` / `MSO` (runway heading — holds runway heading and awaits vectors, suppressing the SID; routinely issued to IFR departures; `MSO` reads back "straight-out departure", the others "fly runway heading").
 
 Pattern-exit and other runway-relative modifiers (`MRC`, `MRD`, `MR{N}`, `OC`, `MLT`, `DCT`, etc.) are VFR-only — dispatch rejects them with a message naming the IFR restriction so the controller can reissue with a vector or let the SID run.
 
@@ -1288,7 +1289,7 @@ accepts a bare `CTO`, `CTO` with an assigned heading, or `CTO RH`.
 | `H{N}` | Fly heading N (shortest turn) | Both |
 | `RH{N}` / `RT{N}` | Turn right heading N | Both |
 | `LH{N}` / `LT{N}` | Turn left heading N | Both |
-| `MRH` / `MSO` / `RH` | Fly runway heading (straight out — holds runway heading, awaits vectors; suppresses the SID for IFR) | Both |
+| `MRH` / `MSO` / `RH` | Fly runway heading (straight out — holds runway heading, awaits vectors; suppresses the SID for IFR); on a `CTO`, `MSO` reads back "straight-out departure", `MRH` and `RH` "fly runway heading" | Both |
 | `MRC` / `MLC` | Right/left **crosswind departure** — fly upwind, turn crosswind, then depart on the crosswind heading | VFR only |
 | `MRD` / `MLD` | Right/left **downwind departure** — fly upwind, crosswind, downwind, then depart on the downwind heading | VFR only |
 | `MR{N}` / `ML{N}` | Right/left turn of N degrees (1-359) from runway heading (single relative turn, not a pattern) | VFR only |

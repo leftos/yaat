@@ -1991,6 +1991,7 @@ public static partial class PilotResponder
         {
             DefaultDeparture => Lit(""),
             PresentPositionHoverDeparture => Lit("holding present position"),
+            RunwayHeadingDeparture { StraightOut: true } => Lit("straight-out departure"),
             RunwayHeadingDeparture => Lit("fly runway heading"),
             PatternExitDeparture { ExitLeg: PatternEntryLeg.Crosswind, Direction: PatternDirection.Right } => Lit("right crosswind departure"),
             PatternExitDeparture { ExitLeg: PatternEntryLeg.Crosswind, Direction: PatternDirection.Left } => Lit("left crosswind departure"),

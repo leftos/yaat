@@ -199,7 +199,9 @@ public class CtoParserTests : IDisposable
     {
         ParseResult<ParsedCommand> cmd = CommandParser.Parse("CTO MSO");
         ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(cmd.Value);
-        Assert.IsType<RunwayHeadingDeparture>(cto.Departure);
+        RunwayHeadingDeparture departure = Assert.IsType<RunwayHeadingDeparture>(cto.Departure);
+        Assert.True(departure.StraightOut);
+        Assert.Equal("CTO MSO", CommandDescriber.DescribeCommand(cto));
     }
 
     [Fact]

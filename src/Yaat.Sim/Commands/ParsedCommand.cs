@@ -228,7 +228,7 @@ public abstract record DepartureInstruction
     public static DepartureInstruction FromSnapshot(DepartureInstructionDto dto) =>
         dto switch
         {
-            RunwayHeadingDepartureDto => new RunwayHeadingDeparture(),
+            RunwayHeadingDepartureDto rh => new RunwayHeadingDeparture { StraightOut = rh.StraightOut },
             RelativeTurnDepartureDto rt => new RelativeTurnDeparture(rt.Degrees, (TurnDirection)rt.Direction),
             FlyHeadingDepartureDto fh => new FlyHeadingDeparture(
                 new MagneticHeading(fh.MagneticHeadingDeg),
@@ -258,10 +258,15 @@ public record DefaultDeparture : DepartureInstruction
     public override DepartureInstructionDto ToSnapshot() => new DefaultDepartureDto();
 }
 
-/// <summary>Fly runway heading (explicit instruction).</summary>
+/// <summary>Fly runway heading on departure (explicit instruction).</summary>
 public record RunwayHeadingDeparture : DepartureInstruction
 {
-    public override DepartureInstructionDto ToSnapshot() => new RunwayHeadingDepartureDto();
+    /// <summary>
+    /// The <c>MSO</c> modifier, which reads back "straight-out departure"; <c>MRH</c> and <c>RH</c> say "fly runway heading".
+    /// </summary>
+    public bool StraightOut { get; init; }
+
+    public override DepartureInstructionDto ToSnapshot() => new RunwayHeadingDepartureDto { StraightOut = StraightOut };
 }
 
 /// <summary>Turn a relative number of degrees after takeoff (e.g., crosswind = 90°).</summary>

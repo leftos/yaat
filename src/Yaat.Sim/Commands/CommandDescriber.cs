@@ -2012,6 +2012,7 @@ public static class CommandDescriber
         string suffix = cto.Departure switch
         {
             DefaultDeparture => "",
+            RunwayHeadingDeparture { StraightOut: true } => " MSO",
             RunwayHeadingDeparture => " MRH",
             RelativeTurnDeparture { Direction: TurnDirection.Right } rel => $" MR{rel.Degrees}",
             RelativeTurnDeparture rel => $" ML{rel.Degrees}",
@@ -2152,6 +2153,7 @@ public static class CommandDescriber
         msg += cto.Departure switch
         {
             DefaultDeparture => "",
+            RunwayHeadingDeparture { StraightOut: true } => ", straight-out departure",
             RunwayHeadingDeparture => ", fly runway heading",
             PatternExitDeparture { ExitLeg: PatternEntryLeg.Crosswind, Direction: PatternDirection.Right } => ", right crosswind departure",
             PatternExitDeparture { ExitLeg: PatternEntryLeg.Crosswind, Direction: PatternDirection.Left } => ", left crosswind departure",

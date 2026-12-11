@@ -283,10 +283,10 @@ internal static class DepartureCommandParser
             };
         }
 
-        // Runway heading aliases
+        // Runway heading aliases: MSO reads back "straight-out departure", MRH and RH "fly runway heading"
         if (mod is "MRH" or "MSO" or "RH")
         {
-            return new RunwayHeadingDeparture();
+            return new RunwayHeadingDeparture { StraightOut = mod is "MSO" };
         }
 
         // Pattern traffic aliases
