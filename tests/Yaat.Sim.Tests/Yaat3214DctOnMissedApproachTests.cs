@@ -1057,6 +1057,11 @@ public class Yaat3214DctOnMissedApproachTests
     public void MaintainBelowACrossingFloorAhead_LevelsSteadyAtTheFloor_ThenDescendsPastIt()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnTheMissed();
+        // The missed approach turns at the CA leg's 426 ft once past the MAP (YAAT-3081), so it starts well short of CCR
+        // and below the published 3,000: the aircraft is put at 3,000, where the old straight climb began it, as the
+        // never-descends pins stage theirs.
+        aircraft.Altitude = PublishedMissedAltitude;
+        aircraft.VerticalSpeed = 0;
 
         Send(engine, aircraft, "DCT CCR, CFIX REJOY A040, CM 030");
         TickUntil(engine, aircraft, () => aircraft.Altitude >= 3995, 900);

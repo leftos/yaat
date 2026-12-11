@@ -355,6 +355,8 @@ A restore applies the stored decision instead of deciding again, a snapshot with
 
 `ApproachClearanceDto.TransitionName` (string?) is `ApproachClearance.TransitionName`, the procedure transition the clearance selected when it was issued; `ClearedApproachSpeeds` reads that transition's legs and then the common legs. It is written only when set (a clearance with no transition, a lateral intercept or a visual approach has none) and absent on older snapshots, within schema 37 and with no migration step.
 
+`ApproachClearanceDto.MissedApproachTurnTriggerFt` and `MissedApproachFirstLegCourseDeg` (both optional) record the published missed approach's fix-less first leg (its turn altitude and course), and `GoAroundPhaseDto` gains optional `ClimbBeyondTriggerFt`, `MapDistanceNm`, `MapFixLat`, `MapFixLon`, `MapInboundCourseDeg` and `LegTrueCourseDeg`, the climb and the hold of the final course to the missed approach point. Absent on older snapshots; no schema bump.
+
 A crossing also carries its slice segment and the pose that segment was set up at (`CrossingRunwayPhaseDto.CrossingRouteSegmentIndex`, `SegmentSetup*`), and a runway exit whose route cannot be rebuilt drops the navigator it was restored with.
 
 `LineUpPhaseDto` carries the maneuver under way, all nullable and written only when non-null (additive, no schema bump): `ManeuverState`, the plan's start pose (`PlanStartLat`, `PlanStartLon`, `PlanStartHeadingDeg`), and the arc playback (`Arc`, `ArcTargetSpeedKts`) or the graph-taxi navigator with its `RouteSegmentIndex`.

@@ -64,6 +64,22 @@ public sealed class ApproachClearance
     /// <summary>Pre-built missed approach fix sequence from CIFP data. Empty if no MAP data.</summary>
     public IReadOnlyList<ApproachFix> MissedApproachFixes { get; init; } = [];
 
+    /// <summary>
+    /// The altitude (MSL) at which the published missed approach's turn begins, when its first leg is a fix-less
+    /// altitude-terminated leg (CA, VA) whose altitude is below the missed-approach altitude
+    /// (<see cref="Commands.ApproachCommandHandler.GetMissedApproachTurnTriggerFt"/>): the go-around flies to the missed approach
+    /// point, then on the leg's course to it, then turns onto the missed approach and keeps climbing. Null otherwise, and on a
+    /// snapshot taken before it existed.
+    /// </summary>
+    public int? MissedApproachTurnTriggerFt { get; init; }
+
+    /// <summary>
+    /// The true course (CA) or heading (VA) of the missed approach's first leg when it carries
+    /// <see cref="MissedApproachTurnTriggerFt"/> (<see cref="Commands.ApproachCommandHandler.GetMissedApproachFirstLegCourse"/>):
+    /// the go-around flies it, not the runway heading, until the turn. Null with no trigger, and on an older snapshot.
+    /// </summary>
+    public TrueHeading? MissedApproachFirstLegCourse { get; init; }
+
     /// <summary>Hold parameters for the final MAP fix (from HA/HF/HM leg), or null if no hold.</summary>
     public MissedApproachHold? MapHold { get; init; }
 
@@ -174,6 +190,8 @@ public sealed class ApproachClearance
             AltitudeHeldUntilEstablished = AltitudeHeldUntilEstablished ? true : null,
             MapHold = MapHold?.ToSnapshot(),
             MissedApproachFixes = MissedApproachFixes.Count > 0 ? [.. MissedApproachFixes.Select(f => f.ToSnapshot())] : null,
+            MissedApproachTurnTriggerFt = MissedApproachTurnTriggerFt,
+            MissedApproachFirstLegCourseDeg = MissedApproachFirstLegCourse?.Degrees,
         };
 
     public static ApproachClearance FromSnapshot(ApproachClearanceDto dto) =>
@@ -202,6 +220,8 @@ public sealed class ApproachClearance
             AltitudeHeldUntilEstablished = dto.AltitudeHeldUntilEstablished == true,
             MapHold = dto.MapHold is not null ? MissedApproachHold.FromSnapshot(dto.MapHold) : null,
             MissedApproachFixes = dto.MissedApproachFixes?.Select(ApproachFix.FromSnapshot).ToList() ?? [],
+            MissedApproachTurnTriggerFt = dto.MissedApproachTurnTriggerFt,
+            MissedApproachFirstLegCourse = dto.MissedApproachFirstLegCourseDeg is { } course ? TrueHeading.FromSnapshot(course) : null,
         };
 }
 

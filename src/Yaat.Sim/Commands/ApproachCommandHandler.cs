@@ -844,6 +844,9 @@ public static class ApproachCommandHandler
         // Clear existing phases
         ClearExistingPhases(aircraft);
 
+        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure);
+        int? turnTriggerFt = GetMissedApproachTurnTriggerFt(procedure, missedFixes);
+
         var clearance = new ApproachClearance
         {
             TransitionName = transition?.Name,
@@ -855,7 +858,9 @@ public static class ApproachCommandHandler
             FinalApproachAnchorLon = facResult.AnchorLon,
             StraightIn = straightIn,
             Procedure = procedure,
-            MissedApproachFixes = BuildMissedApproachFixes(procedure),
+            MissedApproachFixes = missedFixes,
+            MissedApproachTurnTriggerFt = turnTriggerFt,
+            MissedApproachFirstLegCourse = (turnTriggerFt is null) ? null : GetMissedApproachFirstLegCourse(procedure, approachRunway),
             MapHold = ExtractMissedApproachHold(procedure),
             MapAltitudeFt = ExtractMapAltitude(procedure),
             MapDistanceNm = ExtractMapDistance(procedure, approachRunway),
@@ -962,6 +967,9 @@ public static class ApproachCommandHandler
         // Clear existing phases
         ClearExistingPhases(aircraft);
 
+        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure);
+        int? turnTriggerFt = GetMissedApproachTurnTriggerFt(procedure, missedFixes);
+
         var clearance = new ApproachClearance
         {
             TransitionName = null,
@@ -972,7 +980,9 @@ public static class ApproachCommandHandler
             FinalApproachAnchorLat = facResult.AnchorLat,
             FinalApproachAnchorLon = facResult.AnchorLon,
             Procedure = procedure,
-            MissedApproachFixes = BuildMissedApproachFixes(procedure),
+            MissedApproachFixes = missedFixes,
+            MissedApproachTurnTriggerFt = turnTriggerFt,
+            MissedApproachFirstLegCourse = (turnTriggerFt is null) ? null : GetMissedApproachFirstLegCourse(procedure, approachRunway),
             MapHold = ExtractMissedApproachHold(procedure),
             MapAltitudeFt = ExtractMapAltitude(procedure),
             MapDistanceNm = ExtractMapDistance(procedure, approachRunway),
@@ -2191,7 +2201,16 @@ public static class ApproachCommandHandler
     /// Returns null if no MAP fix found, the MAP is a runway fix (which carries no resolvable position), or its
     /// position can't be resolved.
     /// </summary>
-    public static double? ExtractMapDistance(CifpApproachProcedure procedure, RunwayInfo runway)
+    public static double? ExtractMapDistance(CifpApproachProcedure procedure, RunwayInfo runway) =>
+        (ExtractNamedMapFixPosition(procedure) is { } map)
+            ? GeoMath.DistanceNm(map.Lat, map.Lon, runway.ThresholdLatitude, runway.ThresholdLongitude)
+            : null;
+
+    /// <summary>
+    /// The position of the procedure's MAP when it is a named fix; null when the MAP is a runway fix (which carries no
+    /// resolvable position), there is none, or it can't be resolved.
+    /// </summary>
+    internal static LatLon? ExtractNamedMapFixPosition(CifpApproachProcedure procedure)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
         foreach (CifpLeg leg in procedure.CommonLegs)
@@ -2215,7 +2234,7 @@ public static class ApproachCommandHandler
                 continue;
             }
 
-            return GeoMath.DistanceNm(pos.Value.Lat, pos.Value.Lon, runway.ThresholdLatitude, runway.ThresholdLongitude);
+            return new LatLon(pos.Value.Lat, pos.Value.Lon);
         }
 
         return null;
@@ -2231,6 +2250,54 @@ public static class ApproachCommandHandler
         && char.IsAsciiDigit(fixIdentifier[2])
         && char.IsAsciiDigit(fixIdentifier[3])
         && ((fixIdentifier.Length == 4) || (fixIdentifier[4] is 'L' or 'R' or 'C'));
+
+    /// <summary>
+    /// The altitude at which the published missed approach's turn begins: the altitude of its first leg when that leg is a
+    /// fix-less altitude-terminated leg (CA, VA) and the altitude is below the missed-approach altitude
+    /// (<see cref="GetMissedApproachAltitude"/> of <paramref name="missedFixes"/>, the procedure's built missed fixes). The
+    /// go-around flies the leg (<see cref="GetMissedApproachFirstLegCourse"/>) to it, then turns and keeps climbing (KSFO ILS
+    /// 19L: CA 193.8 to 1,100, then direct PRTLA at 4,000). Null for any other first leg (VI, CI, VM, FM and FA keep flying as
+    /// before), with no missed legs, or when the leg's altitude is at or above the missed-approach altitude.
+    /// </summary>
+    internal static int? GetMissedApproachTurnTriggerFt(CifpApproachProcedure procedure, IReadOnlyList<ApproachFix> missedFixes)
+    {
+        if (FirstAltitudeTerminatedLeg(procedure) is not { Altitude: { } restriction })
+        {
+            return null;
+        }
+
+        return ((GetMissedApproachAltitude(missedFixes) is { } missedFt) && (restriction.Altitude1Ft < missedFt)) ? restriction.Altitude1Ft : null;
+    }
+
+    /// <summary>
+    /// The true course (CA) or heading (VA) of the missed approach's fix-less altitude-terminated first leg, the one
+    /// <see cref="GetMissedApproachTurnTriggerFt"/> reads: the go-around flies it in place of the runway heading. The published
+    /// magnetic value is converted with the declination the CIFP's courses are charted against, read at the runway threshold.
+    /// Null with no such leg or no course on it.
+    /// </summary>
+    internal static TrueHeading? GetMissedApproachFirstLegCourse(CifpApproachProcedure procedure, RunwayInfo runway)
+    {
+        if (FirstAltitudeTerminatedLeg(procedure) is not { OutboundCourse: { } magneticDeg } first)
+        {
+            return null;
+        }
+
+        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(
+            first.RecommendedNavaidId,
+            CifpNavaidRef.ForLeg(first),
+            procedure.Airport,
+            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude)
+        );
+        return new MagneticHeading(magneticDeg).ToTrue(declination);
+    }
+
+    /// <summary>The missed approach's first leg when it is a CA or VA leg with no fix, one that ends at an altitude; else null.</summary>
+    private static CifpLeg? FirstAltitudeTerminatedLeg(CifpApproachProcedure procedure) =>
+        (procedure.MissedApproachLegs.Count > 0)
+        && (procedure.MissedApproachLegs[0] is { PathTerminator: CifpPathTerminator.CA or CifpPathTerminator.VA } first)
+        && string.IsNullOrEmpty(first.FixIdentifier)
+            ? first
+            : null;
 
     internal static List<ApproachFix> BuildMissedApproachFixes(CifpApproachProcedure procedure)
     {
@@ -3316,6 +3383,9 @@ public static class ApproachCommandHandler
         bool force
     )
     {
+        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure);
+        int? turnTriggerFt = GetMissedApproachTurnTriggerFt(procedure, missedFixes);
+
         return new ApproachClearance
         {
             TransitionName = transition?.Name,
@@ -3326,7 +3396,9 @@ public static class ApproachCommandHandler
             FinalApproachAnchorLat = fac.AnchorLat,
             FinalApproachAnchorLon = fac.AnchorLon,
             Procedure = procedure,
-            MissedApproachFixes = BuildMissedApproachFixes(procedure),
+            MissedApproachFixes = missedFixes,
+            MissedApproachTurnTriggerFt = turnTriggerFt,
+            MissedApproachFirstLegCourse = (turnTriggerFt is null) ? null : GetMissedApproachFirstLegCourse(procedure, approachRunway),
             MapHold = ExtractMissedApproachHold(procedure),
             MapAltitudeFt = ExtractMapAltitude(procedure),
             MapDistanceNm = ExtractMapDistance(procedure, approachRunway),

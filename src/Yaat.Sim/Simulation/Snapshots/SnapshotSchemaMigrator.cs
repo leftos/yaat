@@ -524,7 +524,10 @@ public static class SnapshotSchemaMigrator
         // V60 (no bump): STurnPhaseDto.KeepApproachSpeed added, marking S-turns given before the FAF that keep the approach
         //   speed; written only when true, and an older snapshot reads false. ApproachNavigationPhaseDto.ResumeFromFixIndex
         //   added, the fix index a resume after those S-turns starts from; written only when set, and an older snapshot reads
-        //   null.
+        //   null. ApproachClearanceDto.MissedApproachTurnTriggerFt and MissedApproachFirstLegCourseDeg added, and
+        //   GoAroundPhaseDto.ClimbBeyondTriggerFt, LegTrueCourseDeg, MapDistanceNm, MapFixLat, MapFixLon and MapInboundCourseDeg;
+        //   optional and written only when set. An older snapshot reads null: its go-around flies runway heading to the
+        //   missed-approach altitude, as before.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

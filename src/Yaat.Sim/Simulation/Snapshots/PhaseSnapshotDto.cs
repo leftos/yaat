@@ -194,6 +194,15 @@ public sealed class ApproachClearanceDto
 
     public MissedApproachHoldDto? MapHold { get; init; }
     public List<ApproachFixDto>? MissedApproachFixes { get; init; }
+
+    /// <summary>The altitude the published missed approach turns at; written only when the procedure has one, so older
+    /// snapshots omit it and restore with none (the go-around climbs to the missed-approach altitude before turning).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MissedApproachTurnTriggerFt { get; init; }
+
+    /// <summary>The true course of the missed approach's first leg, flown to the turn altitude; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MissedApproachFirstLegCourseDeg { get; init; }
 }
 
 public sealed class MissedApproachHoldDto
@@ -1393,6 +1402,31 @@ public sealed class GoAroundPhaseDto : PhaseDto
     /// (<see cref="Phases.Tower.GoAroundPhase.PursuesRunwaylessLeadAfterClimb"/>); written only when armed, and absent reads as
     /// false, so a snapshot taken before it existed needs no migration.</summary>
     public bool? PursuesRunwaylessLeadAfterClimb { get; init; }
+
+    /// <summary>The altitude the climb targets past the missed approach's turn altitude
+    /// (<see cref="Phases.Tower.GoAroundPhase.ClimbBeyondTriggerFt"/>); written only when set, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ClimbBeyondTriggerFt { get; init; }
+
+    /// <summary>The missed approach point's distance from the threshold the go-around waits for; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MapDistanceNm { get; init; }
+
+    /// <summary>The named MAP fix the go-around waits to pass (latitude); written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MapFixLat { get; init; }
+
+    /// <summary>The named MAP fix the go-around waits to pass (longitude); written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MapFixLon { get; init; }
+
+    /// <summary>The final approach course (true) the named MAP fix is passed along; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MapInboundCourseDeg { get; init; }
+
+    /// <summary>The missed approach's first-leg course (true) the go-around flies to its turn; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? LegTrueCourseDeg { get; init; }
 }
 
 public sealed class HelicopterTakeoffPhaseDto : PhaseDto

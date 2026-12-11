@@ -96,6 +96,7 @@ With `PhaseList.ActiveApproach` set, a command on one of them is kept, held, can
   On a visual approach it climbs to the higher of its altitude and the base climb-out (`GoAroundHelper.ResolveClimbOutAltitude`, else field elevation plus 2000 ft; `PatternCommandHandler.VisualGoAroundFloorFt`), never descending, and the published missed-approach altitude does not apply.
 
   A `GA` with a heading, runway heading, altitude or `MLT`/`MRT` ends the approach clearance; a bare one keeps it for the missed-approach phases.
+- **Go-around flying a published missed approach whose first leg is a CA or VA below the missed altitude** (SFO ILS 19L: CA to 1,100 then toward PRTLA): `GoAroundPhase` holds the final approach course to the missed approach point (a named MAP fix, else the MAP distance from the threshold), then flies the leg's course or heading and turns at the leg's altitude (`ApproachCommandHandler.GetMissedApproachTurnTriggerFt`, stored as `ApproachClearance.MissedApproachTurnTriggerFt`), climbing on to the published missed altitude. An altitude-only `GA` on such a procedure keeps the published missed approach and levels at the assigned altitude; below the trigger it holds the leg's course and does not turn. FA, VI, CI, VM and FM first legs are unchanged.
 - **`CLAND, EXP 030`:** the expedite's altitude follows the altitude rule above, as `EXP 030` alone: inside the FAF it cancels the approach, outside it the altitude is held until established.
 
 ## Lifecycle — `Phases/PhaseRunner.cs`
@@ -318,7 +319,7 @@ Legs come from `ProcedureLegResolver.Resolve` (which keeps the fix-less legs `De
   There is **no `ArrivalProcedurePhase`** — the typed-leg path is departure-only (sole caller `DepartureClearanceHandler`); approaches/STARs otherwise use the flat `ResolveLegsToTargets`.
 - **Scope decisions (don't re-litigate):** CF course-tracking is deliberately kept out of core `UpdateNavigation` (only `DepartureProcedurePhase` + the STAR FM terminal use it) to avoid core-nav blast radius; the one course-to-fix leg the core flies is a hold's inbound leg (`NavigationTarget.InboundCourseTrueDeg`, see [flight-physics.md](flight-physics.md)).
 
-  An "Approach Phase 3" for fix-less approach legs was intentionally skipped — an instrument `GoAroundPhase` already climbs runway heading to the missed-approach altitude before missed-approach nav, so the "climb heading to altitude" legs `BuildMissedApproachFixes` drops are redundant. Aviation-reviewed: VA = heading (no WCA), CF/CA = track (WCA); a climb-window altitude is a turn *trigger*, not a level-off; do **not** apply the ≤30° approach capture gate to a departure VI→CF intercept.
+  A separate "Approach Phase 3" for fix-less approach legs was skipped, but the fix-less first leg of a published missed approach is not redundant: `BuildMissedApproachFixes` drops it from the fix list, and `GoAroundPhase` flies it (see *Go-around flying a published missed approach whose first leg is a CA or VA*). Aviation-reviewed: VA = heading (no WCA), CF/CA = track (WCA); a climb-window altitude is a turn *trigger*, not a level-off; do **not** apply the ≤30° approach capture gate to a departure VI→CF intercept.
 
 ### Rejected takeoff — `RejectedTakeoff` + `RejectedTakeoffPhase`
 

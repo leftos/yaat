@@ -4935,6 +4935,34 @@ internal static class PatternCommandHandler
         return (int)Math.Ceiling(Math.Max(aircraft.Altitude, baseFt));
     }
 
+    /// <summary>
+    /// The turn altitude and the assigned altitude of a go-around that keeps the published missed approach: one with an
+    /// altitude and no heading, runway heading or traffic pattern, on an approach whose missed approach turns at its first
+    /// leg's altitude (<see cref="ApproachClearance.MissedApproachTurnTriggerFt"/>). The go-around then flies the leg's course
+    /// to that altitude and turns onto the missed approach there, levelling at the assigned altitude throughout
+    /// (<see cref="LevelAtAssignedAltitude"/>); assigned below it, it never turns until climbed through it. Null for any other
+    /// go-around: any other override replaces the published missed approach.
+    /// </summary>
+    private static (int TriggerFt, int AssignedFt)? KeptPublishedMissed(GoAroundCommand ga, ApproachClearance? clearance) =>
+        (ga.TargetAltitude is { } assignedFt)
+        && (ga.AssignedMagneticHeading is null)
+        && !ga.RunwayHeading
+        && (ga.TrafficPattern is null)
+        && (clearance?.MissedApproachTurnTriggerFt is { } triggerFt)
+            ? (triggerFt, assignedFt)
+            : null;
+
+    /// <summary>
+    /// The altitude given with the go-around is the one assigned for the missed approach (AIM 4-4-10.g): it is set after the
+    /// go-around installs (which clears one assigned before it), and the climb targets it in place of the turn altitude the
+    /// go-around phase completes at, so the missed approach levels there.
+    /// </summary>
+    private static void LevelAtAssignedAltitude(AircraftState aircraft, int assignedFt)
+    {
+        aircraft.Targets.AssignedAltitude = assignedFt;
+        aircraft.Targets.TargetAltitude = assignedFt;
+    }
+
     internal static CommandResult TryGoAround(GoAroundCommand ga, AircraftState aircraft, AirportGroundLayout? groundLayout)
     {
         if (aircraft.Phases is null || aircraft.Phases.IsComplete)
@@ -4982,26 +5010,38 @@ internal static class PatternCommandHandler
         }
 
         bool isGaPattern = aircraft.Phases.TrafficDirection is not null;
+        (int TriggerFt, int AssignedFt)? keptMissed = isGaPattern ? null : KeptPublishedMissed(ga, aircraft.Phases.ActiveApproach);
         // No route to the room's active runways: this handler is not given the dispatch context.
         PhaseContext gaCtx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, groundLayout ?? aircraft.Ground.Layout);
 
         // Build MAP phases for instrument approaches without an ATC override — an assigned
-        // heading or altitude replaces the published missed approach.
-        List<Phase> missedApproachPhases = (!isGaPattern && !hasAtcOverride) ? ApproachCommandHandler.BuildMissedApproachPhases(aircraft) : [];
+        // heading or altitude replaces the published missed approach, except an altitude alone on one that turns at its first
+        // leg's altitude (KeptPublishedMissed).
+        List<Phase> missedApproachPhases =
+            (!isGaPattern && (!hasAtcOverride || (keptMissed is not null))) ? ApproachCommandHandler.BuildMissedApproachPhases(aircraft) : [];
 
         var goAround = new GoAroundPhase
         {
             AssignedMagneticHeading = ga.AssignedMagneticHeading,
-            TargetAltitude = ga.TargetAltitude ?? ResolveGoAroundAltitude(aircraft, gaCtx, hasAtcOverride, isGaPattern, missedApproachPhases),
+            TargetAltitude =
+                (keptMissed is { } keptTurn)
+                    ? keptTurn.TriggerFt
+                    : (ga.TargetAltitude ?? ResolveGoAroundAltitude(aircraft, gaCtx, hasAtcOverride, isGaPattern, missedApproachPhases)),
+            ClimbBeyondTriggerFt =
+                (keptMissed is { } keptClimb) ? keptClimb.AssignedFt : GoAroundHelper.ResolveClimbBeyondTriggerFt(gaCtx, missedApproachPhases),
             ReenterPattern = isGaPattern,
             NextLandingFullStop = GoAroundHelper.CaptureLandingFullStopIntent(aircraft.Phases),
         };
 
         GoAroundHelper.InstallGoAroundPhases(gaCtx, goAround, missedApproachPhases);
+        if (keptMissed is { } kept)
+        {
+            LevelAtAssignedAltitude(aircraft, kept.AssignedFt);
+        }
 
         // The controller's heading, altitude or traffic-pattern direction replaces the approach, so its clearance ends here; a
         // bare go-around keeps it for the missed-approach phases that fly its published procedure.
-        if (hasAtcOverride || (ga.TrafficPattern is not null))
+        if ((hasAtcOverride && (keptMissed is null)) || (ga.TrafficPattern is not null))
         {
             aircraft.Phases.ActiveApproach = null;
         }
