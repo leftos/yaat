@@ -4240,7 +4240,7 @@ public sealed class SoloTrainingEvaluator
             public bool IsLandingAfterThreshold =>
                 (AlongLandingThresholdFt >= 0.0)
                 && (
-                    Phase is LandingPhase or RunwayExitPhase or HoldingAfterExitPhase or TouchAndGoPhase or StopAndGoPhase
+                    Phase is LandingPhase or RunwayExitPhase or HoldingAfterExitPhase or TouchAndGoPhase or StopAndGoPhase or LowApproachPhase
                     || (Phase is null && RunwayUse is RunwayUseKind.Landing or RunwayUseKind.OnSurface)
                 );
 
