@@ -15,8 +15,8 @@ The tag must be pushed. The script refuses a run when a GitHub release of that n
 |---|---|
 | `release.ps1` | Runs on this PC. It checks the tag out into `X:\dev\yaat.wt\release-local-<tag>`, copies this folder into it when the tag predates it, runs both legs at once through the gate, gathers and renames the assets into `.tmp/release-local/<tag>/release`, writes the body, and creates the draft (`-ReleaseName` gives it another name for a test). |
 | `pack-win-linux.ps1` | The Windows and Linux legs, routed to the Windows builder: `release.yml`'s `build` publish for `win-x64` and `linux-x64`, then `vpk pack` and `vpk [linux] pack` (vpk cross-packs the AppImage on Windows). |
-| `pack-macos.ps1` | The macOS leg, pinned to `builder@mac-mini`: publish `osx-arm64` and `osx-x64`, the x86_64 slice check, then `vpk pack` signed with the Developer ID identities and notarized. |
-| `macos-keychain.ps1` | The Mac user keychain search list helpers `pack-macos.ps1` uses: read the list, add a keychain (pruning entries whose file is gone), remove only that keychain. |
+| `pack-macos.ps1` | The macOS leg, pinned to `builder@mac-mini`: import the Developer ID identities and probe signing, publish `osx-arm64` and `osx-x64`, the x86_64 slice check, then `vpk pack` signed and notarized. |
+| `macos-keychain.ps1` | The Mac signing helpers `pack-macos.ps1` uses: read the user keychain search list, add a keychain (pruning entries whose file is gone), remove only that keychain, and the signing-chain probe (`Assert-SigningChain`). |
 | `test-macos-keychain.ps1` | A probe of those helpers, run on the Mac inside the `mac-signing` lock; it sets the starting list back whatever happens. |
 | `release-local-common.ps1` | The vpk pin (`VPK_VERSION` of the workflows), the publish command, and the exit-status check. |
 | `release-notes.sh` | The release notes and body, shared with `release.yml` (`notes` and `body`). |
@@ -44,6 +44,10 @@ These are the local set, separate from the GitHub `MACOS_*` secrets. They are ne
   To check them on the Mac, run the probe inside the same lock: `pwsh -NoProfile -File tools/gate.ps1 run --log .tmp/kc-probe.log --timeout 1800 --slot heavy --builder builder@mac-mini --lock mac-signing -- pwsh -NoProfile -File tools/release-local/test-macos-keychain.ps1`. Its log ends with `keychain probe: PASS` only when every check held and the starting list was set back.
 
   The probe does not cover `Remove-UserKeychain` when the login keychain is missing (it would need the builder's login keychain deleted).
+- **A macOS update can leave the Mac unable to build a signing chain.** After an update reboot the builder's per-user `trustd` can fail every chain: codesign prints "unable to build chain to self-signed root" and fails with `errSecInternalComponent`, while `security verify-cert -p codeSign` passes and the Developer ID G2 intermediate is in the signing keychain. Restarting that `trustd` (`pkill -u builder -x trustd`; launchd starts it again) fixes it.
+
+  `pack-macos.ps1` signs a throwaway file right after the import (`Assert-SigningChain`), before the publish: on that failure it restarts `trustd` once and repeats, and any other failure, or a second one, stops the leg in seconds. A tag cut before the probe (a hotfix off an older release) runs its own older `pack-macos.ps1` without it, since `release.ps1` copies this folder into a tag only where a file is missing.
+- **Notarization waits in silence.** Apple's notarization wait prints nothing and uses no CPU for minutes, past the gate's 120 s stall window, so `release.ps1` gives the macOS leg `--stall 3600`.
 - **Native calls are checked one by one.** PowerShell rebinds a wrapped command's switches (`-c` to a declared `-Command`) and drops `--version` from `$args`, so every native command is called directly and followed by `Assert-LastExit`.
 - **Gate routing** lives in this PC's `%LOCALAPPDATA%\gate\remote.json`:
   - `pwsh -NoProfile -File tools/release-local/pack-win-linux.ps1 *` under yaat's `repos`

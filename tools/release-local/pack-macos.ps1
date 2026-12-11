@@ -10,9 +10,10 @@
 
   The signing material arrives as forwarded variables named as release-macos.yml's secrets. They are
   decoded into a temporary keychain, which is added to the user's current keychain search list (after
-  pruning entries whose keychain file is gone); whatever happens, only that keychain is removed from
-  the list as it then stands, the keychain is deleted and the decoded files removed. The leg runs
-  inside gate's mac-signing lock, shared with the other repos that sign on this Mac.
+  pruning entries whose keychain file is gone) and proven able to sign (Assert-SigningChain) before the
+  publish; whatever happens, only that keychain is removed from the list as it then stands, the
+  keychain is deleted and the decoded files removed. The leg runs inside gate's mac-signing lock,
+  shared with the other repos that sign on this Mac.
 
 .PARAMETER Version
   The <Version> of the worktree's Directory.Build.props.
@@ -109,17 +110,18 @@ function Import-SigningIdentity([string]$Keychain) {
   Remove-Item $appCert, $installerCert, $notaryKey -Force
 }
 
-foreach ($rid in 'osx-arm64', 'osx-x64') {
-  Publish-YaatClient -Rid $rid -Version $Version -ShortSha $ShortSha -OutDir (Join-Path $work "publish/$rid")
-}
-Assert-X64Slice (Join-Path $work 'publish/osx-x64')
-$icns = Build-AppIcon $secrets
-$plist = Build-InfoPlist $secrets
-$entitlements = (Resolve-Path build/macos/Yaat.Client.entitlements).Path
-
 $keychain = Join-Path $secrets 'app-signing.keychain-db'
 try {
   Import-SigningIdentity $keychain
+  # Before the publish, so a Mac that cannot sign fails in seconds rather than after it.
+  Assert-SigningChain $keychain $env:MACOS_SIGN_APP_IDENTITY $secrets
+  foreach ($rid in 'osx-arm64', 'osx-x64') {
+    Publish-YaatClient -Rid $rid -Version $Version -ShortSha $ShortSha -OutDir (Join-Path $work "publish/$rid")
+  }
+  Assert-X64Slice (Join-Path $work 'publish/osx-x64')
+  $icns = Build-AppIcon $secrets
+  $plist = Build-InfoPlist $secrets
+  $entitlements = (Resolve-Path build/macos/Yaat.Client.entitlements).Path
   foreach ($rid in 'osx-arm64', 'osx-x64') {
     # `stapler staple` can fail just after an accepted notarization, before Apple's ticket has
     # propagated; vpk does not retry, so the whole pack is repeated.
