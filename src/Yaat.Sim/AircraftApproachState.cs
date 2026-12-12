@@ -1,4 +1,5 @@
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim;
@@ -21,6 +22,14 @@ public class AircraftApproachState
 
     public bool HasReportedFieldInSight { get; set; }
     public bool HasReportedTrafficInSight { get; set; }
+
+    /// <summary>
+    /// The automatic-go-around reason a committed loss of visual reference answered to when the room had it off, so the
+    /// aircraft kept its visual approach (<see cref="VisualApproachHelper.EndVisualLostReference"/>); <see cref="AutoGoAroundReasons.None"/>
+    /// otherwise. The nothing-in-sight backstop answers to the same reason, so it neither re-enters every tick while the reason
+    /// stays off nor sends the aircraft around for another reason, and goes around once the reason is turned back on.
+    /// </summary>
+    public AutoGoAroundReasons SuppressedVisualLoss { get; set; }
 
     /// <summary>
     /// Callsign of the most recently acquired traffic (RTIS or RTISF). A bare
@@ -201,6 +210,7 @@ public class AircraftApproachState
             PendingClearance = PendingClearance?.ToSnapshot(),
             HasReportedFieldInSight = HasReportedFieldInSight,
             HasReportedTrafficInSight = HasReportedTrafficInSight,
+            SuppressedVisualLoss = SuppressedVisualLoss,
             LastReportedTrafficCallsign = LastReportedTrafficCallsign,
             FollowingCallsign = FollowingCallsign,
             FinalApproachFasReachGateNm = FinalApproachFasReachGateNm,
@@ -231,6 +241,7 @@ public class AircraftApproachState
             PendingClearance = dto.PendingClearance is not null ? PendingApproachInfo.FromSnapshot(dto.PendingClearance) : null,
             HasReportedFieldInSight = dto.HasReportedFieldInSight,
             HasReportedTrafficInSight = dto.HasReportedTrafficInSight,
+            SuppressedVisualLoss = dto.SuppressedVisualLoss,
             LastReportedTrafficCallsign = dto.LastReportedTrafficCallsign,
             FollowingCallsign = dto.FollowingCallsign,
             FinalApproachFasReachGateNm = dto.FinalApproachFasReachGateNm,

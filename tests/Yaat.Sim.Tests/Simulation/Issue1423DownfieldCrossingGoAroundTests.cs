@@ -11,7 +11,7 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// GitHub #1423 (YAAT-3335): an S2-SFO-3 session with <c>AutoGoAroundOnOccupiedRunway</c> on. DAL159, cleared to land 28L, went
+/// GitHub #1423 (YAAT-3335): an S2-SFO-3 session with the occupied-runway go-around on. DAL159, cleared to land 28L, went
 /// around at t=339 for EIN252 crossing 28L at T 7,400 ft down at 16 kt, and SKW859 at t=227 for UAL880 on the same T to B
 /// crossing. Each crosser's route stops at the hold-short of B with part of it inside 28L's far hold marking, which classified the
 /// moving crosser a fouler and refused it with no projection. The owner's ruling: a crossing is judged by what the arriving pilot
@@ -137,7 +137,7 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
         }
 
         engine.RestoreFromSnapshot(snapshot.State);
-        Assert.True(engine.Scenario!.AutoGoAroundOnOccupiedRunway);
+        Assert.True(engine.Scenario!.AutoGoArounds.HasFlag(AutoGoAroundReasons.RunwayOccupied));
         return engine;
     }
 

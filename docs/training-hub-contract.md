@@ -137,7 +137,7 @@ both the wrapper name and the hub method's own semantics** — grep for the stri
 | `SetAutoClearedToLandAsync(enabled)` | `SetAutoClearedToLand` | `SetAutoClearedToLand(...)` `:1319` |
 | `SetAutoCrossRunwayModeAsync(mode)` | `SetAutoCrossRunwayMode` | `SetAutoCrossRunwayMode(...)` `:1345` (an undefined `AutoCrossRunwayMode` is a `HubException`) |
 | `SetAutoPullUpToParallelAsync(enabled)` | `SetAutoPullUpToParallel` | `SetAutoPullUpToParallel(...)` |
-| `SetAutoGoAroundOnOccupiedRunwayAsync(enabled)` | `SetAutoGoAroundOnOccupiedRunway` | `SetAutoGoAroundOnOccupiedRunway(...)` |
+| `SetAutoGoAroundsAsync(reasons)` | `SetAutoGoArounds` | `SetAutoGoArounds(AutoGoAroundReasons)` — the "Automatic go-arounds" flags (`Yaat.Sim.Phases.Tower.AutoGoAroundReasons`: None 0, RunwayOccupied 1, TrafficSpacing 2, ApproachQuality 4); replaces `SetAutoGoAroundOnOccupiedRunway` |
 | `SetRunScenarioStripMovesAsync(enabled)` | `SetRunScenarioStripMoves` | `SetRunScenarioStripMoves(...)` — off skips a scenario preset's `STRIP` / `HSM` move; recorded as a `RecordedSettingChange` |
 | `SetAutoArrivalSpacingOnOccupiedRunwayAsync(enabled)` | `SetAutoArrivalSpacingOnOccupiedRunway` | `SetAutoArrivalSpacingOnOccupiedRunway(...)` |
 | `SetAutoRejectTakeoffOnOccupiedRunwayAsync(enabled)` | `SetAutoRejectTakeoffOnOccupiedRunway` | `SetAutoRejectTakeoffOnOccupiedRunway(...)` |
@@ -502,7 +502,7 @@ This split is the source of the most common wire bug — see the checklist below
 
 The session-settings fields are duplicated across **four** DTOs and must move in lockstep: `LoadScenarioResult`, `RoomStateDto`, `ScenarioLoadedDto` and `SessionSettingsDto` (all in yaat-server `Dtos/TrainingDtos.cs`) — with the same set on the client side. `RewindResultDto.SessionSettings` is a fifth carrier of the same `SessionSettingsDto` (a recording load's result; null on a rewind's).
 
-The fields: `AutoDeleteOverride`, `EffectiveAutoDeleteMode`, `DepartureAutoDeleteDistanceNm`, `AutoAcceptDelaySeconds`, `AutoClearedToLand`, `AutoCrossRunwayMode` (the `Yaat.Sim.Data.Airport.AutoCrossRunwayMode` enum: Off / All / InactiveOnly), `AutoPullUpToParallel`, `AutoGoAroundOnOccupiedRunway`, `RunScenarioStripMoves`, `AutoRejectTakeoffOnOccupiedRunway`, `AutoArrivalSpacingOnOccupiedRunway`, `ValidateDctFixes`, `SoloTrainingMode`. With a scenario loaded every path sends the scenario's own `AutoDeleteOverride`, null included; the room copy's is sent only with no scenario loaded.
+The fields: `AutoDeleteOverride`, `EffectiveAutoDeleteMode`, `DepartureAutoDeleteDistanceNm`, `AutoAcceptDelaySeconds`, `AutoClearedToLand`, `AutoCrossRunwayMode` (the `Yaat.Sim.Data.Airport.AutoCrossRunwayMode` enum: Off / All / InactiveOnly), `AutoPullUpToParallel`, `AutoGoArounds` (the `AutoGoAroundReasons` flags as a number, replacing the old `AutoGoAroundOnOccupiedRunway` bool), `RunScenarioStripMoves`, `AutoRejectTakeoffOnOccupiedRunway`, `AutoArrivalSpacingOnOccupiedRunway`, `ValidateDctFixes`, `SoloTrainingMode`. With a scenario loaded every path sends the scenario's own `AutoDeleteOverride`, null included; the room copy's is sent only with no scenario loaded.
 
 The rest are `SoloParkingInitialCallupRatePercent`, `SoloArrivalGeneratorRatePercent`, `SoloGoAroundProbabilityPercent`, `HasSoloParkingInitialCallupSource`, `HasSoloArrivalGeneratorSource`, `RpoShowPilotSpeech`, `CommandRunDelayMinSeconds`, `CommandRunDelayMaxSeconds`, `LiveTrafficEnabled`, `LiveTrafficCeilingFt`, `LiveTrafficFilter`, and the two level codes.
 

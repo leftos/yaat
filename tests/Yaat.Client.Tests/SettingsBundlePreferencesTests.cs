@@ -6,6 +6,7 @@ using Yaat.Client.Services;
 using Yaat.Client.Views.Settings;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.Tests;
 
@@ -412,6 +413,77 @@ public class SettingsBundlePreferencesTests
         finally
         {
             preferences.ImportBundlePreferences(new JsonObject { ["autoCrossRunwayMode"] = before.ToString() });
+        }
+    }
+
+    /// <summary>
+    /// A bundle exported before the automatic go-around reasons carries the on/off <c>autoGoAroundOnOccupiedRunway</c>: on imports
+    /// as every reason, off as traffic spacing and approach quality, and the key reports as applied.
+    /// </summary>
+    [Theory]
+    [InlineData(true, AutoGoAroundReasonsExtensions.All)]
+    [InlineData(false, AutoGoAroundReasonsExtensions.SimDefault)]
+    public void AutoGoAroundOnOccupiedRunway_FromABundleBeforeTheReasons_ImportsAsTheReasons(bool legacySwitch, AutoGoAroundReasons expected)
+    {
+        var preferences = new UserPreferences();
+        AutoGoAroundReasons before = preferences.AutoGoArounds;
+        try
+        {
+            preferences.ImportBundlePreferences(new JsonObject { ["autoGoArounds"] = nameof(AutoGoAroundReasons.None) });
+
+            PreferencesImportResult result = preferences.ImportBundlePreferences(new JsonObject { ["autoGoAroundOnOccupiedRunway"] = legacySwitch });
+
+            Assert.Equal(["autoGoAroundOnOccupiedRunway"], result.AppliedKeys);
+            Assert.Empty(result.IgnoredKeys);
+            Assert.Equal(expected, new UserPreferences().AutoGoArounds);
+        }
+        finally
+        {
+            preferences.ImportBundlePreferences(new JsonObject { ["autoGoArounds"] = before.ToString() });
+        }
+    }
+
+    /// <summary>A bundle carrying both keys imports the reasons and ignores the older switch.</summary>
+    [Fact]
+    public void AutoGoArounds_BundleWithBothKeys_ImportsTheReasons()
+    {
+        var preferences = new UserPreferences();
+        AutoGoAroundReasons before = preferences.AutoGoArounds;
+        try
+        {
+            PreferencesImportResult result = preferences.ImportBundlePreferences(
+                new JsonObject { ["autoGoAroundOnOccupiedRunway"] = true, ["autoGoArounds"] = nameof(AutoGoAroundReasons.ApproachQuality) }
+            );
+
+            Assert.Equal(["autoGoArounds"], result.AppliedKeys);
+            Assert.Equal(["autoGoAroundOnOccupiedRunway"], result.IgnoredKeys);
+            Assert.Equal(AutoGoAroundReasons.ApproachQuality, new UserPreferences().AutoGoArounds);
+        }
+        finally
+        {
+            preferences.ImportBundlePreferences(new JsonObject { ["autoGoArounds"] = before.ToString() });
+        }
+    }
+
+    /// <summary>Two reasons travel in a bundle as their names and come back as the same reasons.</summary>
+    [Fact]
+    public void AutoGoArounds_TwoReasons_RoundTripThroughABundle()
+    {
+        var preferences = new UserPreferences();
+        AutoGoAroundReasons before = preferences.AutoGoArounds;
+        try
+        {
+            PreferencesImportResult result = preferences.ImportBundlePreferences(
+                new JsonObject { ["autoGoArounds"] = "RunwayOccupied, ApproachQuality" }
+            );
+
+            Assert.Equal(["autoGoArounds"], result.AppliedKeys);
+            Assert.Equal(AutoGoAroundReasons.RunwayOccupied | AutoGoAroundReasons.ApproachQuality, new UserPreferences().AutoGoArounds);
+            Assert.Equal("RunwayOccupied, ApproachQuality", new UserPreferences().ExportBundlePreferences()["autoGoArounds"]!.GetValue<string>());
+        }
+        finally
+        {
+            preferences.ImportBundlePreferences(new JsonObject { ["autoGoArounds"] = before.ToString() });
         }
     }
 

@@ -250,7 +250,7 @@ Then no tower-type call reaches the student (`ResolveFor` finds nobody for `TWR`
 - **The runway guard** waits while anyone else is departing, landing, on, crossing, on short final to or fouling the same physical runway at either end, or an arrival to it is inside the controller-AI crossing gate's final gate.
 
   It also waits while the wake turbulence interval behind the preceding departure from that runway has not run (timed from its `AircraftGroundOps.TakeoffRollStartedAtSeconds`, `RunwayDepartureSeparation`, 7110.65 3-9-6), or traffic on a runway crossing it has not passed the intersection (3-9-8). It is checked every second and the reason is logged at debug level once per change.
-- **Arrivals** land without a clearance and are sent around when the runway is not clear: `SimScenarioState.IsAutoClearedToLandFor` is the room's auto-cleared-to-land toggle or a simulated tower at the assigned runway's airport, and `BuildPhaseContext` derives `PhaseContext.AutoClearedToLand` and `AutoGoAroundOnOccupiedRunway` from it per aircraft (7110.65 3-10-3.a).
+- **Arrivals** land without a clearance and are sent around when the runway is not clear: `SimScenarioState.IsAutoClearedToLandFor` is the room's auto-cleared-to-land toggle or a simulated tower at the assigned runway's airport, and `BuildPhaseContext` derives `PhaseContext.AutoClearedToLand` from it per aircraft (7110.65 3-10-3.a). A simulated tower obeys the "Automatic go-arounds" setting like any room: with Runway occupied off, its arrival cleared to land lands on an occupied runway.
 
   Takeoffs and landings at such an airport are the simulated tower's operations and `SoloTrainingEvaluator` does not score them.
 - **After landing** the aircraft calls the student for taxi-in, below.

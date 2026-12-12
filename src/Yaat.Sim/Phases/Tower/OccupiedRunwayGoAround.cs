@@ -108,7 +108,7 @@ public static class OccupiedRunwayGoAround
     }
 
     /// <summary>
-    /// Goes around when the session setting is on, the arrival is fixed-wing (§3-10-3.a.3 lets visual separation
+    /// Goes around when the room's automatic go-arounds include runway occupied, the arrival is fixed-wing (§3-10-3.a.3 lets visual separation
     /// replace the distance minima for a helicopter or powered-lift aircraft; the sim has no powered-lift category, so only a
     /// helicopter is exempted, a stated simplification), not under a forced landing, inside the decision window, above
     /// <see cref="MinimumAglFt"/>, and a blocking occupant is on its runway. Returns true when a go-around was installed.
@@ -124,12 +124,14 @@ public static class OccupiedRunwayGoAround
     }
 
     /// <summary>
-    /// The session setting, the arrival's type (§3-10-3.a.3 lets visual separation replace the distance minima for a
+    /// The room's automatic go-arounds (runway occupied), the arrival's type (§3-10-3.a.3 lets visual separation replace the distance minima for a
     /// helicopter or powered-lift aircraft; only a helicopter is exempted, the sim having no powered-lift category) and a forced
     /// landing: false when the go-around does not apply at all.
     /// </summary>
     private static bool IsApplicable(PhaseContext ctx) =>
-        ctx.AutoGoAroundOnOccupiedRunway && (ctx.Aircraft.Phases?.ForceLanding != true) && (ctx.Category != AircraftCategory.Helicopter);
+        ctx.AllowsAutoGoAround(AutoGoAroundReasons.RunwayOccupied)
+        && (ctx.Aircraft.Phases?.ForceLanding != true)
+        && (ctx.Category != AircraftCategory.Helicopter);
 
     /// <summary>
     /// Inside the decision window and above <see cref="MinimumAglFt"/>, goes around when the runway has a blocking occupant the

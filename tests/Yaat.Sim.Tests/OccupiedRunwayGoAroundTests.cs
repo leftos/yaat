@@ -113,7 +113,7 @@ public class OccupiedRunwayGoAroundTests
             FieldElevation = Runway.ElevationFt,
             Logger = NullLogger.Instance,
             AutoClearedToLand = true,
-            AutoGoAroundOnOccupiedRunway = setting,
+            AutoGoArounds = setting ? AutoGoAroundReasonsExtensions.All : AutoGoAroundReasonsExtensions.SimDefault,
             ListAircraft = () => all,
         };
 
@@ -190,7 +190,7 @@ public class OccupiedRunwayGoAroundTests
             GroundLayout = oak.Layout,
             Logger = NullLogger.Instance,
             AutoClearedToLand = true,
-            AutoGoAroundOnOccupiedRunway = true,
+            AutoGoArounds = AutoGoAroundReasonsExtensions.All,
             ListAircraft = () => [self, occupant],
         };
         arrival.Phases!.Start(ctx);
@@ -287,7 +287,7 @@ public class OccupiedRunwayGoAroundTests
             GroundLayout = oak.Layout,
             Logger = NullLogger.Instance,
             AutoClearedToLand = true,
-            AutoGoAroundOnOccupiedRunway = true,
+            AutoGoArounds = AutoGoAroundReasonsExtensions.All,
             ListAircraft = () => [self, occupant],
         };
         arrival.Phases!.Start(ctx);
@@ -1944,7 +1944,7 @@ public class OccupiedRunwayGoAroundTests
             FieldElevation = runway.ElevationFt,
             Logger = NullLogger.Instance,
             AutoClearedToLand = true,
-            AutoGoAroundOnOccupiedRunway = true,
+            AutoGoArounds = AutoGoAroundReasonsExtensions.All,
             ListAircraft = () => [arrival, occupant],
         };
         arrival.Phases!.Start(ctx);

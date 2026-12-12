@@ -59,10 +59,13 @@ public sealed class PhaseContext
     public bool AutoPullUpToParallel { get; init; }
 
     /// <summary>
-    /// When true, an arrival on short final goes around on its own when its runway is occupied
-    /// (<see cref="Tower.OccupiedRunwayGoAround"/>). Sourced from <c>SimScenarioState.AutoGoAroundOnOccupiedRunway</c>.
+    /// The automatic go-arounds the room lets its pilots fly, by reason (<see cref="Tower.AutoGoAroundReasons"/>). Sourced from
+    /// <c>SimScenarioState.AutoGoArounds</c>; with no scenario, the simulation's default.
     /// </summary>
-    public bool AutoGoAroundOnOccupiedRunway { get; init; }
+    public Tower.AutoGoAroundReasons AutoGoArounds { get; init; } = Tower.AutoGoAroundReasonsExtensions.SimDefault;
+
+    /// <summary>Whether the room's automatic go-arounds include <paramref name="reason"/>.</summary>
+    public bool AllowsAutoGoAround(Tower.AutoGoAroundReasons reason) => (AutoGoArounds & reason) != 0;
 
     /// <summary>
     /// When true, a departure on its takeoff roll rejects the takeoff on its own when a blocking

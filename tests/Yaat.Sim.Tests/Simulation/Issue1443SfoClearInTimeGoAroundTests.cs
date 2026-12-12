@@ -9,7 +9,7 @@ using Yaat.Sim.Simulation;
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// GitHub #1443 (YAAT-3722): an S2-SFO-3 session with <c>AutoGoAroundOnOccupiedRunway</c> on. QFA681 went around at t=1448 behind
+/// GitHub #1443 (YAAT-3722): an S2-SFO-3 session with the occupied-runway go-around on. QFA681 went around at t=1448 behind
 /// SKW1222 turning off 28L at E, whose tail passed the runway edge before QFA681's threshold, and AAL664 at t=766 behind UAE226
 /// departing 1R across 28L, past 28L's far edge and airborne before AAL664's threshold (7110.65 3-10-4.a.1). The control holds
 /// SKW1222 on the runway, where the go-around must still fire.
@@ -45,7 +45,7 @@ public class Issue1443SfoClearInTimeGoAroundTests(ITestOutputHelper output)
             }
 
             engine.RestoreFromSnapshot(snapshot.State);
-            Assert.True(engine.Scenario!.AutoGoAroundOnOccupiedRunway);
+            Assert.True(engine.Scenario!.AutoGoArounds.HasFlag(AutoGoAroundReasons.RunwayOccupied));
             int? goAroundAt = null;
             for (int t = restoreAt + 1; t <= endAt; t++)
             {

@@ -1,6 +1,7 @@
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
@@ -104,7 +105,7 @@ public class SettingChangeReplayTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AutoGoAroundOnOccupiedRunway_RoundTripsThroughReplay()
+    public void LegacyOccupiedRunwayGoAroundSwitch_RoundTripsThroughReplay()
     {
         const string bundlePath = "TestData/66fd6538542e.zip";
         SessionRecording? baseline = RecordingLoader.Load(bundlePath);
@@ -136,7 +137,10 @@ public class SettingChangeReplayTests(ITestOutputHelper output)
         var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
         engine.Replay(recording, 1);
 
-        Assert.True(engine.Scenario!.AutoGoAroundOnOccupiedRunway, "AutoGoAroundOnOccupiedRunway should round-trip through replay");
+        Assert.True(
+            engine.Scenario!.AutoGoArounds.HasFlag(AutoGoAroundReasons.RunwayOccupied),
+            "the legacy occupied-runway go-around switch should round-trip through replay"
+        );
     }
 
     [Fact]

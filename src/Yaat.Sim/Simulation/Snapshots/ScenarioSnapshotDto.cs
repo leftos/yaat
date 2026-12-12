@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation.Coast;
@@ -46,8 +47,17 @@ public sealed class ScenarioSnapshotDto
     // scenario value (true by default on live sessions).
     public bool AutoPullUpToParallel { get; init; }
 
-    // Optional — defaults to false so snapshots that predate the occupied-runway go-around replay unchanged.
-    public bool AutoGoAroundOnOccupiedRunway { get; init; }
+    // A snapshot written before V61 carries the bool LegacyAutoGoAroundOnOccupiedRunway instead, which SnapshotSchemaMigrator
+    // maps here (the simulation default, with RunwayOccupied added when it was true). Settable for that migration.
+    public AutoGoAroundReasons AutoGoArounds { get; set; } = AutoGoAroundReasonsExtensions.SimDefault;
+
+    /// <summary>
+    /// The pre-V61 occupied-runway go-around switch, read only so <see cref="SnapshotSchemaMigrator"/> can map it to
+    /// <see cref="AutoGoArounds"/>; nulled there, so a rewritten snapshot drops it.
+    /// </summary>
+    [JsonPropertyName("AutoGoAroundOnOccupiedRunway")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyAutoGoAroundOnOccupiedRunway { get; set; }
     public bool AutoRejectTakeoffOnOccupiedRunway { get; init; }
 
     // Optional — snapshots that predate the same-runway arrival spacing restore with the pass off.

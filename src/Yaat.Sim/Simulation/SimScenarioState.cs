@@ -6,6 +6,7 @@ using Yaat.Sim.ControllerAi;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation.Coast;
 using Yaat.Sim.Simulation.Snapshots;
@@ -221,8 +222,7 @@ public sealed class SimScenarioState
 
     /// <summary>
     /// Whether <paramref name="aircraft"/>'s assigned runway is at an airport whose tower is simulated silently
-    /// (<see cref="Pilot.PilotContactRoster.TowerIsSimulatedAt"/>): that tower clears it to land, and sends it around when the
-    /// runway is not clear (7110.65 3-10-3.a).
+    /// (<see cref="Pilot.PilotContactRoster.TowerIsSimulatedAt"/>): that tower clears it to land.
     /// </summary>
     public bool IsSimulatedTowerArrival(AircraftState aircraft) =>
         (aircraft.Phases?.AssignedRunway is { } runway) && PilotContacts.TowerIsSimulatedAt(runway.AirportId);
@@ -242,12 +242,11 @@ public sealed class SimScenarioState
     public bool AutoPullUpToParallel { get; set; }
 
     /// <summary>
-    /// When true, a simulated arrival on short final goes around by itself when another aircraft is on
-    /// its runway (7110.65 §3-10-3 landmark exceptions applied). Defaults to false here so pre-feature
-    /// recordings replay faithfully; the user-facing default is on, pushed from the client preference at
-    /// scenario load.
+    /// The automatic go-arounds simulated pilots fly on their own, by reason (<see cref="AutoGoAroundReasons"/>); a simulated
+    /// tower obeys it too. Defaults to <see cref="AutoGoAroundReasonsExtensions.SimDefault"/> here so pre-feature recordings
+    /// replay faithfully; the user-facing default is every reason, pushed from the client preference at scenario load.
     /// </summary>
-    public bool AutoGoAroundOnOccupiedRunway { get; set; }
+    public AutoGoAroundReasons AutoGoArounds { get; set; } = AutoGoAroundReasonsExtensions.SimDefault;
 
     /// <summary>
     /// When true, a simulated departure on its takeoff roll rejects the takeoff by itself when a
@@ -685,7 +684,7 @@ public sealed class SimScenarioState
             AutoClearedToLand = AutoClearedToLand,
             AutoCrossRunwayMode = AutoCrossRunwayMode,
             AutoPullUpToParallel = AutoPullUpToParallel,
-            AutoGoAroundOnOccupiedRunway = AutoGoAroundOnOccupiedRunway,
+            AutoGoArounds = AutoGoArounds,
             AutoRejectTakeoffOnOccupiedRunway = AutoRejectTakeoffOnOccupiedRunway,
             AutoArrivalSpacingOnOccupiedRunway = AutoArrivalSpacingOnOccupiedRunway,
             RunScenarioStripMoves = RunScenarioStripMoves,

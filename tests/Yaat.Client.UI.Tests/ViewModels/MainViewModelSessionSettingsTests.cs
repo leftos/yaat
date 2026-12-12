@@ -6,6 +6,7 @@ using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
 
@@ -25,7 +26,7 @@ public class MainViewModelSessionSettingsTests
                 AutoClearedToLand: true,
                 AutoCrossRunwayMode: AutoCrossRunwayMode.All,
                 AutoPullUpToParallel: true,
-                AutoGoAroundOnOccupiedRunway: true,
+                AutoGoArounds: AutoGoAroundReasonsExtensions.All,
                 RunScenarioStripMoves: true,
                 AutoRejectTakeoffOnOccupiedRunway: true,
                 AutoArrivalSpacingOnOccupiedRunway: true,
@@ -47,7 +48,7 @@ public class MainViewModelSessionSettingsTests
         Assert.Equal(5, vm.SessionAutoAcceptDelaySeconds);
         Assert.True(vm.SessionAutoClearedToLand);
         Assert.Equal(AutoCrossRunwayMode.All, vm.SessionAutoCrossRunwayMode);
-        Assert.True(vm.SessionAutoGoAroundOnOccupiedRunway);
+        Assert.Equal(AutoGoAroundReasonsExtensions.All, vm.SessionAutoGoArounds);
         Assert.True(vm.SessionAutoArrivalSpacingOnOccupiedRunway);
         Assert.True(vm.SessionLiveTrafficEnabled);
         Assert.Equal(7_000, vm.SessionLiveTrafficCeilingFt);
@@ -74,7 +75,7 @@ public class MainViewModelSessionSettingsTests
                 AutoClearedToLand: false,
                 AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
                 AutoPullUpToParallel: false,
-                AutoGoAroundOnOccupiedRunway: false,
+                AutoGoArounds: AutoGoAroundReasonsExtensions.SimDefault,
                 RunScenarioStripMoves: true,
                 AutoRejectTakeoffOnOccupiedRunway: false,
                 AutoArrivalSpacingOnOccupiedRunway: false,
@@ -107,7 +108,7 @@ public class MainViewModelSessionSettingsTests
                 AutoClearedToLand: false,
                 AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
                 AutoPullUpToParallel: false,
-                AutoGoAroundOnOccupiedRunway: false,
+                AutoGoArounds: AutoGoAroundReasonsExtensions.SimDefault,
                 RunScenarioStripMoves: true,
                 AutoRejectTakeoffOnOccupiedRunway: false,
                 AutoArrivalSpacingOnOccupiedRunway: false,
@@ -204,6 +205,52 @@ public class MainViewModelSessionSettingsTests
     }
 
     [AvaloniaFact]
+    public void AutoGoArounds_ApplyFromTheSettings_SetsTheThreeCheckboxes_WithoutSending()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        var sent = new List<AutoGoAroundReasons>();
+        vm.AutoGoAroundsSending += sent.Add;
+
+        vm.ApplySessionSettings(
+            SessionSettingsWithDepartureDistance(null) with
+            {
+                AutoGoArounds = AutoGoAroundReasons.RunwayOccupied | AutoGoAroundReasons.ApproachQuality,
+            }
+        );
+
+        Assert.True(vm.SessionAutoGoAroundRunwayOccupied);
+        Assert.False(vm.SessionAutoGoAroundTrafficSpacing);
+        Assert.True(vm.SessionAutoGoAroundApproachQuality);
+        Assert.Empty(sent);
+
+        vm.ApplySessionSettingsFromLoadScenarioResult(LoadResult(runScenarioStripMoves: null));
+        Assert.Equal(AutoGoAroundReasonsExtensions.All, vm.SessionAutoGoArounds);
+        Assert.Empty(sent);
+    }
+
+    [AvaloniaFact]
+    public void AutoGoArounds_TogglingOneCheckbox_SendsTheReasonsWithThatOneChanged()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        vm.ApplySessionSettings(SessionSettingsWithDepartureDistance(null) with { AutoGoArounds = AutoGoAroundReasonsExtensions.All });
+        var sent = new List<AutoGoAroundReasons>();
+        vm.AutoGoAroundsSending += sent.Add;
+
+        vm.SessionAutoGoAroundTrafficSpacing = false;
+        vm.SessionAutoGoAroundRunwayOccupied = false;
+        vm.SessionAutoGoAroundTrafficSpacing = true;
+
+        Assert.Equal(
+            [
+                AutoGoAroundReasons.RunwayOccupied | AutoGoAroundReasons.ApproachQuality,
+                AutoGoAroundReasons.ApproachQuality,
+                AutoGoAroundReasons.TrafficSpacing | AutoGoAroundReasons.ApproachQuality,
+            ],
+            sent
+        );
+    }
+
+    [AvaloniaFact]
     public void ApplySessionSettings_UsesDepartureAutoDeleteDistanceForTheBox_AndNullBlanksIt()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
@@ -252,7 +299,7 @@ public class MainViewModelSessionSettingsTests
             AutoClearedToLand: false,
             AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
             AutoPullUpToParallel: false,
-            AutoGoAroundOnOccupiedRunway: false,
+            AutoGoArounds: AutoGoAroundReasonsExtensions.SimDefault,
             RunScenarioStripMoves: true,
             AutoRejectTakeoffOnOccupiedRunway: false,
             AutoArrivalSpacingOnOccupiedRunway: false,

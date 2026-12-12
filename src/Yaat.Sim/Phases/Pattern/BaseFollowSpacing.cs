@@ -342,7 +342,8 @@ internal static class BaseFollowSpacing
     /// <summary>
     /// The break-off for <paramref name="reason"/>: a go-around when it comes within <see cref="LateBreakOffMarginNm"/> of the
     /// final-turn point with the lead not yet abeam, a break-off otherwise. A structural overtake stays with the structural
-    /// go-around (<see cref="BasePhase"/> checks it first), so it gets <paramref name="whenStructural"/> instead.
+    /// go-around (<see cref="BasePhase"/> checks it first), so it gets <paramref name="whenStructural"/> instead, and so does a
+    /// late break-off whose reason the room's automatic go-arounds leave out.
     /// </summary>
     private static BaseFollowSpacingDecision BreakOff(
         PhaseContext ctx,
@@ -362,21 +363,63 @@ internal static class BaseFollowSpacing
         }
 
         bool late = (projection.CrossTrackNm - projection.TurnRadiusNm < LateBreakOffMarginNm) && !projection.LeadPassedAbeam;
+        if (late && !ctx.AllowsAutoGoAround(LateGoAroundReason(projection)))
+        {
+            return KeepWithoutLateGoAround(ctx, projection, reason, whenStructural);
+        }
+
+        LogBreakOff(ctx, projection, reason, late);
+        return new BaseFollowSpacingDecision(late ? BaseFollowSpacingAction.GoAround : BaseFollowSpacingAction.BreakOff, default);
+    }
+
+    /// <summary>
+    /// The automatic-go-around reason a late break-off answers to: runway occupied when only the lead's runway occupancy is
+    /// judged (the lead is in its landing), traffic spacing otherwise.
+    /// </summary>
+    private static AutoGoAroundReasons LateGoAroundReason(Projection projection) =>
+        projection.OccupancyOnly ? AutoGoAroundReasons.RunwayOccupied : AutoGoAroundReasons.TrafficSpacing;
+
+    /// <summary>
+    /// A late break-off whose reason the room's automatic go-arounds leave out: the decision the base would take without the
+    /// break-off (<paramref name="withoutBreakOff"/>, keep or widen), so the follower keeps its base.
+    /// </summary>
+    private static BaseFollowSpacingDecision KeepWithoutLateGoAround(
+        PhaseContext ctx,
+        Projection projection,
+        string reason,
+        BaseFollowSpacingDecision withoutBreakOff
+    )
+    {
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
-                "[BaseSpacing] {Callsign}: {Action}, {Reason} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2})",
+                "[BaseSpacing] {Callsign}: too late to turn out, {Reason}, but automatic go-arounds leave out {Gate}: keeping the base",
                 ctx.Aircraft.Callsign,
-                late ? "too late to turn out, going around" : "breaking off the base",
                 reason,
-                projection.GapNm,
-                projection.RunwayGapNm,
-                projection.RequiredNm,
-                projection.CrossTrackNm,
-                projection.FloorNm
+                LateGoAroundReason(projection)
             );
         }
-        return new BaseFollowSpacingDecision(late ? BaseFollowSpacingAction.GoAround : BaseFollowSpacingAction.BreakOff, default);
+        return withoutBreakOff;
+    }
+
+    private static void LogBreakOff(PhaseContext ctx, Projection projection, string reason, bool late)
+    {
+        if (!Log.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        Log.LogDebug(
+            "[BaseSpacing] {Callsign}: {Action}, {Reason} (gap={Gap:F2} runwayGap={Rwy:F2} required={Req:F2} xt={Xt:F2} floor={Floor:F2})",
+            ctx.Aircraft.Callsign,
+            late ? "too late to turn out, going around" : "breaking off the base",
+            reason,
+            projection.GapNm,
+            projection.RunwayGapNm,
+            projection.RequiredNm,
+            projection.CrossTrackNm,
+            projection.FloorNm
+        );
     }
 
     /// <summary>Why a follower short of the spacing cannot widen for it, or null when a widen can build it.</summary>

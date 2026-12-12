@@ -1402,6 +1402,8 @@ public static class ApproachCommandHandler
         };
 
         aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
+        // A new visual clearance starts with no loss of visual reference kept from an earlier one.
+        aircraft.Approach.SuppressedVisualLoss = Phases.Tower.AutoGoAroundReasons.None;
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
         aircraft.Approach.Expected = ApproachIds.Visual(approachRunway.Designator);
 
@@ -3615,6 +3617,7 @@ public static class ApproachCommandHandler
         aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
         aircraft.Approach.HasReportedFieldInSight = false;
         aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.Approach.SuppressedVisualLoss = Phases.Tower.AutoGoAroundReasons.None;
         aircraft.PendingObservations.RemoveAll(o => o is TrafficAcquisitionObservation);
 
         if (hasArrivalIntent)

@@ -953,10 +953,10 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         await _connection!.InvokeAsync("SetAutoPullUpToParallel", enabled);
     }
 
-    public async Task SetAutoGoAroundOnOccupiedRunwayAsync(bool enabled)
+    public async Task SetAutoGoAroundsAsync(Yaat.Sim.Phases.Tower.AutoGoAroundReasons reasons)
     {
         EnsureConnected();
-        await _connection!.InvokeAsync("SetAutoGoAroundOnOccupiedRunway", enabled);
+        await _connection!.InvokeAsync("SetAutoGoArounds", reasons);
     }
 
     public async Task SetRunScenarioStripMovesAsync(bool enabled)
@@ -1873,7 +1873,7 @@ public record LoadScenarioResultDto(
     bool AutoClearedToLand = false,
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode = Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off,
     bool AutoPullUpToParallel = false,
-    bool AutoGoAroundOnOccupiedRunway = false,
+    Yaat.Sim.Phases.Tower.AutoGoAroundReasons AutoGoArounds = Yaat.Sim.Phases.Tower.AutoGoAroundReasonsExtensions.All,
     bool RunScenarioStripMoves = true,
     bool AutoRejectTakeoffOnOccupiedRunway = false,
     bool AutoArrivalSpacingOnOccupiedRunway = false,
@@ -2064,7 +2064,7 @@ public record RoomStateDto(
     bool AutoClearedToLand = false,
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode = Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off,
     bool AutoPullUpToParallel = false,
-    bool AutoGoAroundOnOccupiedRunway = false,
+    Yaat.Sim.Phases.Tower.AutoGoAroundReasons AutoGoArounds = Yaat.Sim.Phases.Tower.AutoGoAroundReasonsExtensions.All,
     bool RunScenarioStripMoves = true,
     bool AutoRejectTakeoffOnOccupiedRunway = false,
     bool AutoArrivalSpacingOnOccupiedRunway = false,
@@ -2217,7 +2217,7 @@ public record ScenarioLoadedDto(
     bool AutoClearedToLand = false,
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode = Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off,
     bool AutoPullUpToParallel = false,
-    bool AutoGoAroundOnOccupiedRunway = false,
+    Yaat.Sim.Phases.Tower.AutoGoAroundReasons AutoGoArounds = Yaat.Sim.Phases.Tower.AutoGoAroundReasonsExtensions.All,
     bool RunScenarioStripMoves = true,
     bool AutoRejectTakeoffOnOccupiedRunway = false,
     bool AutoArrivalSpacingOnOccupiedRunway = false,
@@ -2432,7 +2432,7 @@ public record SessionSettingsDto(
     bool AutoClearedToLand,
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode,
     bool AutoPullUpToParallel,
-    bool AutoGoAroundOnOccupiedRunway,
+    Yaat.Sim.Phases.Tower.AutoGoAroundReasons AutoGoArounds,
     bool RunScenarioStripMoves,
     bool AutoRejectTakeoffOnOccupiedRunway,
     bool AutoArrivalSpacingOnOccupiedRunway,

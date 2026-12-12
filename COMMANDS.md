@@ -1519,7 +1519,7 @@ Inside 5 nm it's committed to the approach: no lateral maneuvering, only the sta
 
 Sometimes the follower simply **cannot** sequence behind much-slower traffic: its own approach speed exceeds the lead's by more than 10 kt, so no amount of slowing will open the gap (e.g. a Cessna 210 told to follow a 56-kt Cessna 152).
 
-When that is so and it is on base or final closing inside 0.8 nm of the still-airborne lead, it **breaks off the follow and goes around** ("unable to maintain separation, going around") rather than overtaking or cutting in front of the traffic it was told to follow (AIM §4-3-3 — never overtake/cut in front).
+When that is so and it is on base or final closing inside 0.8 nm of the still-airborne lead, it **breaks off the follow and goes around** ("unable to maintain separation, going around") rather than overtaking or cutting in front of the traffic it was told to follow (AIM §4-3-3 — never overtake/cut in front). The go-around is the **Traffic spacing** automatic go-around; with it off the follower reports "unable to maintain separation" and drops the follow.
 
 It climbs out and re-enters the pattern; re-sequence it (or break it out) and re-issue `FOLLOW` as needed.
 
@@ -1775,7 +1775,7 @@ In solo training, a plain `CVA` clearance can produce a Session Report Advisory 
 
 Losing the traffic while still holding the field cancels the follow and hands separation back to the controller (*"lost sight of the traffic, field in sight"* plus a radar-separation-required warning) — the visual itself continues.
 
-Losing the field while still following is legal and silent. Losing the **only** reference ends the visual: on short final (at/below 1000 ft AGL) the pilot goes around, announcing the reason; farther out the pilot levels off, holds present heading, and transmits *"unable the visual, lost sight of …, request vectors"* — the clearance is voided and a fresh `CVA` (after a new report) is required to resume.
+Losing the field while still following is legal and silent. Losing the **only** reference ends the visual: on short final (at/below 1000 ft AGL) the pilot goes around, announcing the reason (under the automatic go-around for the reference lost, **Traffic spacing** for the traffic and **Approach quality** for the field; off, the pilot reports the loss and keeps the approach); farther out the pilot levels off, holds present heading, and transmits *"unable the visual, lost sight of …, request vectors"* — the clearance is voided and a fresh `CVA` (after a new report) is required to resume.
 
 RPO mode can still use shorthand `RFIS`, `RTIS <callsign>`, `RFISF`, and `RTISF`; solo-training students must use descriptive forms so the Session Report can score the actual advisory content.
 

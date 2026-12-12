@@ -4,6 +4,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.Services.Discord;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 
 namespace Yaat.Client.ViewModels;
@@ -854,7 +855,7 @@ public partial class MainViewModel
         _ = SendAutoClearedToLand();
         _ = SendAutoCrossRunwayMode();
         _ = SendAutoPullUpToParallel();
-        _ = SendAutoGoAroundOnOccupiedRunway();
+        _ = SendAutoGoArounds();
         _ = SendRunScenarioStripMoves();
         _ = SendAutoRejectTakeoffOnOccupiedRunway();
         _ = SendAutoArrivalSpacingOnOccupiedRunway();
@@ -1213,7 +1214,7 @@ public partial class MainViewModel
                 false,
                 AutoCrossRunwayMode.Off,
                 true,
-                true,
+                AutoGoAroundReasonsExtensions.All,
                 true,
                 true,
                 true,

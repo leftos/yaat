@@ -76,7 +76,7 @@ public class MainViewModelScenarioLoadFlagTests
             autoClearedToLandCtr: false,
             autoCrossRunwayMode: prefs.AutoCrossRunwayMode,
             autoPullUpToParallel: prefs.AutoPullUpToParallel,
-            autoGoAroundOnOccupiedRunway: prefs.AutoGoAroundOnOccupiedRunway,
+            autoGoArounds: prefs.AutoGoArounds,
             autoRejectTakeoffOnOccupiedRunway: prefs.AutoRejectTakeoffOnOccupiedRunway,
             autoArrivalSpacingOnOccupiedRunwayGnd: prefs.AutoArrivalSpacingOnOccupiedRunwayGnd,
             autoArrivalSpacingOnOccupiedRunwayTwr: prefs.AutoArrivalSpacingOnOccupiedRunwayTwr

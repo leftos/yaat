@@ -25,6 +25,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Speech;
 using Yaat.Sim.Speech.Context;
 // An alias, not `using Yaat.Sim.Simulation;`: that namespace's TerminalEntry clashes with Yaat.Client.Models.TerminalEntry (CS0104).
@@ -317,7 +318,34 @@ public partial class MainViewModel : ObservableObject
     private bool _sessionAutoPullUpToParallel;
 
     [ObservableProperty]
-    private bool _sessionAutoGoAroundOnOccupiedRunway;
+    [NotifyPropertyChangedFor(nameof(SessionAutoGoAroundRunwayOccupied))]
+    [NotifyPropertyChangedFor(nameof(SessionAutoGoAroundTrafficSpacing))]
+    [NotifyPropertyChangedFor(nameof(SessionAutoGoAroundApproachQuality))]
+    private AutoGoAroundReasons _sessionAutoGoArounds = AutoGoAroundReasonsExtensions.All;
+
+    /// <summary>The session flyout's "Runway Occupied" box: that reason of <see cref="SessionAutoGoArounds"/>.</summary>
+    public bool SessionAutoGoAroundRunwayOccupied
+    {
+        get => (SessionAutoGoArounds & AutoGoAroundReasons.RunwayOccupied) != 0;
+        set => SetSessionAutoGoAround(AutoGoAroundReasons.RunwayOccupied, value);
+    }
+
+    /// <summary>The session flyout's "Traffic Spacing" box: that reason of <see cref="SessionAutoGoArounds"/>.</summary>
+    public bool SessionAutoGoAroundTrafficSpacing
+    {
+        get => (SessionAutoGoArounds & AutoGoAroundReasons.TrafficSpacing) != 0;
+        set => SetSessionAutoGoAround(AutoGoAroundReasons.TrafficSpacing, value);
+    }
+
+    /// <summary>The session flyout's "Approach Quality" box: that reason of <see cref="SessionAutoGoArounds"/>.</summary>
+    public bool SessionAutoGoAroundApproachQuality
+    {
+        get => (SessionAutoGoArounds & AutoGoAroundReasons.ApproachQuality) != 0;
+        set => SetSessionAutoGoAround(AutoGoAroundReasons.ApproachQuality, value);
+    }
+
+    private void SetSessionAutoGoAround(AutoGoAroundReasons reason, bool on) =>
+        SessionAutoGoArounds = on ? SessionAutoGoArounds | reason : SessionAutoGoArounds & ~reason;
 
     [ObservableProperty]
     private bool _sessionRunScenarioStripMoves = true;
@@ -3646,7 +3674,7 @@ public partial class MainViewModel : ObservableObject
         SessionAutoClearedToLand = dto.AutoClearedToLand;
         SessionAutoCrossRunwayMode = dto.AutoCrossRunwayMode;
         SessionAutoPullUpToParallel = dto.AutoPullUpToParallel;
-        SessionAutoGoAroundOnOccupiedRunway = dto.AutoGoAroundOnOccupiedRunway;
+        SessionAutoGoArounds = dto.AutoGoArounds;
         SessionRunScenarioStripMoves = dto.RunScenarioStripMoves;
         SessionAutoRejectTakeoffOnOccupiedRunway = dto.AutoRejectTakeoffOnOccupiedRunway;
         SessionAutoArrivalSpacingOnOccupiedRunway = dto.AutoArrivalSpacingOnOccupiedRunway;
@@ -3696,7 +3724,7 @@ public partial class MainViewModel : ObservableObject
                 state.AutoClearedToLand,
                 state.AutoCrossRunwayMode,
                 state.AutoPullUpToParallel,
-                state.AutoGoAroundOnOccupiedRunway,
+                state.AutoGoArounds,
                 state.RunScenarioStripMoves,
                 state.AutoRejectTakeoffOnOccupiedRunway,
                 state.AutoArrivalSpacingOnOccupiedRunway,
@@ -3732,7 +3760,7 @@ public partial class MainViewModel : ObservableObject
                 dto.AutoClearedToLand,
                 dto.AutoCrossRunwayMode,
                 dto.AutoPullUpToParallel,
-                dto.AutoGoAroundOnOccupiedRunway,
+                dto.AutoGoArounds,
                 dto.RunScenarioStripMoves,
                 dto.AutoRejectTakeoffOnOccupiedRunway,
                 dto.AutoArrivalSpacingOnOccupiedRunway,
@@ -3768,7 +3796,7 @@ public partial class MainViewModel : ObservableObject
                 result.AutoClearedToLand,
                 result.AutoCrossRunwayMode,
                 result.AutoPullUpToParallel,
-                result.AutoGoAroundOnOccupiedRunway,
+                result.AutoGoArounds,
                 result.RunScenarioStripMoves,
                 result.AutoRejectTakeoffOnOccupiedRunway,
                 result.AutoArrivalSpacingOnOccupiedRunway,
@@ -3899,11 +3927,17 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    partial void OnSessionAutoGoAroundOnOccupiedRunwayChanged(bool value)
+    /// <summary>
+    /// Test seam: raised with the reasons each time the flyout sends them to the server (never while a server push is applied).
+    /// </summary>
+    internal event Action<AutoGoAroundReasons>? AutoGoAroundsSending;
+
+    partial void OnSessionAutoGoAroundsChanged(AutoGoAroundReasons value)
     {
         if (!_isApplyingSessionSettings)
         {
-            _ = _connection.SetAutoGoAroundOnOccupiedRunwayAsync(value);
+            AutoGoAroundsSending?.Invoke(value);
+            _ = _connection.SetAutoGoAroundsAsync(value);
         }
     }
 
@@ -4229,15 +4263,15 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task SendAutoGoAroundOnOccupiedRunway()
+    private async Task SendAutoGoArounds()
     {
         try
         {
-            await _connection.SetAutoGoAroundOnOccupiedRunwayAsync(_preferences.AutoGoAroundOnOccupiedRunway);
+            await _connection.SetAutoGoAroundsAsync(_preferences.AutoGoArounds);
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Failed to set auto go-around on occupied runway");
+            _log.LogWarning(ex, "Failed to set auto go-arounds");
         }
     }
 

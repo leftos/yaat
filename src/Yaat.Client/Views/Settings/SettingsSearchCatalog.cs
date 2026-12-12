@@ -37,6 +37,7 @@ public static class SettingsSearchCatalog
     private const string CommandRunDelay = "Command run delay (seconds):";
     private const string AutoClearToLand = "Auto-clear aircraft to land";
     private const string ArrivalSpacing = "Auto arrival spacing behind traffic on the runway";
+    private const string AutoGoArounds = "Automatic go-arounds";
     private const string MvaTint = "Tint datablock altitude by MVA (red below, amber at)";
     private const string LayerBrightness = "Layer Brightness";
     private const string AirportEditorImagery = "Airport Editor Imagery";
@@ -169,7 +170,9 @@ public static class SettingsSearchCatalog
             SettingWithin(s, "AutoClearedToLandCtr", "CTR", AutoClearToLand, None),
             Setting(s, "SelectedAutoCrossRunwayModeIndex", "Aircraft cross runways automatically", None),
             Setting(s, "AutoPullUpToParallel", "Auto pull-up to hold short of parallel runway after landing", None),
-            Setting(s, "AutoGoAroundOnOccupiedRunway", "Auto go-around when the runway is occupied on short final", None),
+            SettingWithin(s, "AutoGoAroundRunwayOccupied", "Runway occupied", AutoGoArounds, None),
+            SettingWithin(s, "AutoGoAroundTrafficSpacing", "Traffic spacing", AutoGoArounds, None),
+            SettingWithin(s, "AutoGoAroundApproachQuality", "Approach quality", AutoGoArounds, None),
             Setting(s, "RunScenarioStripMoves", "Run scenario strip moves", None),
             Setting(s, "AutoRejectTakeoffOnOccupiedRunway", "Auto rejected takeoff when the runway is blocked ahead", None),
             SettingWithin(s, "AutoArrivalSpacingOnOccupiedRunwayGnd", "GND", ArrivalSpacing, None),

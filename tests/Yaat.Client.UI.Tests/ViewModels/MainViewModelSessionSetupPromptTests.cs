@@ -6,6 +6,7 @@ using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Testing;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
@@ -72,7 +73,7 @@ public class MainViewModelSessionSetupPromptTests
             AutoClearedToLand: false,
             AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
             AutoPullUpToParallel: false,
-            AutoGoAroundOnOccupiedRunway: false,
+            AutoGoArounds: AutoGoAroundReasonsExtensions.SimDefault,
             RunScenarioStripMoves: true,
             AutoRejectTakeoffOnOccupiedRunway: false,
             AutoArrivalSpacingOnOccupiedRunway: false,

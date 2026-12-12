@@ -120,8 +120,12 @@ public class SimulatedTowerArrivalTests
         Assert.IsType<HoldingAfterExitPhase>(aircraft.Phases!.CurrentPhase);
     }
 
+    /// <summary>
+    /// A simulated tower obeys the room's automatic go-arounds: with runway occupied off (as this room has it), the arrival does
+    /// not go around for the aircraft holding in position, and lands.
+    /// </summary>
     [Fact]
-    public void SimulatedTowerArrival_RunwayOccupied_GoesAround()
+    public void SimulatedTowerArrival_RunwayOccupied_GoAroundOff_Lands()
     {
         if (_zoa is null)
         {
@@ -139,8 +143,8 @@ public class SimulatedTowerArrivalTests
             400
         );
 
-        Assert.IsType<GoAroundPhase>(aircraft.Phases!.CurrentPhase);
-        Assert.False(aircraft.IsOnGround, "landed on a runway with an aircraft holding in position on it");
+        Assert.IsNotType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.True(aircraft.IsOnGround, "the arrival neither went around nor landed");
     }
 
     /// <summary><see cref="AiTestFixture.OnFinalAtOak"/> with AAL100 (B738) lined up on 28R, holding in position until cleared.</summary>
@@ -195,7 +199,7 @@ public class SimulatedTowerArrivalTests
         scenario.StudentPositionType = studentType;
         scenario.StudentLowestWorkedLevel = lowest;
         scenario.AutoClearedToLand = false;
-        scenario.AutoGoAroundOnOccupiedRunway = false;
+        scenario.AutoGoArounds = AutoGoAroundReasonsExtensions.SimDefault;
         return engine;
     }
 }

@@ -5,6 +5,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -204,6 +205,31 @@ public sealed partial class SimulationEngine
         }
     }
 
+    /// <summary>
+    /// A replayed automatic go-around change: "AutoGoArounds" carries the reasons (<see cref="AutoGoAroundReasonsExtensions.TryParse"/>);
+    /// a recording made before them carries "AutoGoAroundOnOccupiedRunway", the on/off switch of the occupied-runway go-around,
+    /// which sets or clears only <see cref="AutoGoAroundReasons.RunwayOccupied"/>.
+    /// </summary>
+    private static void ApplyAutoGoArounds(SimScenarioState scenario, string setting, string? value)
+    {
+        if (setting == "AutoGoArounds")
+        {
+            if (AutoGoAroundReasonsExtensions.TryParse(value, out AutoGoAroundReasons reasons))
+            {
+                scenario.AutoGoArounds = reasons;
+            }
+
+            return;
+        }
+
+        if (bool.TryParse(value, out bool occupiedOn))
+        {
+            scenario.AutoGoArounds = occupiedOn
+                ? scenario.AutoGoArounds | AutoGoAroundReasons.RunwayOccupied
+                : scenario.AutoGoArounds & ~AutoGoAroundReasons.RunwayOccupied;
+        }
+    }
+
     /// <summary>A replayed auto-cross mode change: the scenario takes the mode, and every assigned route is re-checked against it.</summary>
     private void ApplyAutoCrossRunwayMode(SimScenarioState scenario, AutoCrossRunwayMode mode)
     {
@@ -261,11 +287,9 @@ public sealed partial class SimulationEngine
                     scenario.AutoPullUpToParallel = apup;
                 }
                 break;
+            case "AutoGoArounds":
             case "AutoGoAroundOnOccupiedRunway":
-                if (bool.TryParse(setting.Value, out bool agor))
-                {
-                    scenario.AutoGoAroundOnOccupiedRunway = agor;
-                }
+                ApplyAutoGoArounds(scenario, setting.Setting, setting.Value);
                 break;
             case "AutoRejectTakeoffOnOccupiedRunway":
                 if (bool.TryParse(setting.Value, out bool arto))

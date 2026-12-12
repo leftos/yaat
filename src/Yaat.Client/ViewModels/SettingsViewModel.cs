@@ -18,6 +18,7 @@ using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.ViewModels;
 
@@ -377,7 +378,28 @@ public partial class SettingsViewModel : ObservableObject
     private bool _autoPullUpToParallel;
 
     [ObservableProperty]
-    private bool _autoGoAroundOnOccupiedRunway;
+    private bool _autoGoAroundRunwayOccupied;
+
+    [ObservableProperty]
+    private bool _autoGoAroundTrafficSpacing;
+
+    [ObservableProperty]
+    private bool _autoGoAroundApproachQuality;
+
+    /// <summary>The "Automatic go-arounds" checkboxes as the reasons they set.</summary>
+    public AutoGoAroundReasons AutoGoArounds
+    {
+        get =>
+            (AutoGoAroundRunwayOccupied ? AutoGoAroundReasons.RunwayOccupied : AutoGoAroundReasons.None)
+            | (AutoGoAroundTrafficSpacing ? AutoGoAroundReasons.TrafficSpacing : AutoGoAroundReasons.None)
+            | (AutoGoAroundApproachQuality ? AutoGoAroundReasons.ApproachQuality : AutoGoAroundReasons.None);
+        set
+        {
+            AutoGoAroundRunwayOccupied = (value & AutoGoAroundReasons.RunwayOccupied) != 0;
+            AutoGoAroundTrafficSpacing = (value & AutoGoAroundReasons.TrafficSpacing) != 0;
+            AutoGoAroundApproachQuality = (value & AutoGoAroundReasons.ApproachQuality) != 0;
+        }
+    }
 
     [ObservableProperty]
     private bool _runScenarioStripMoves;
@@ -1041,7 +1063,9 @@ public partial class SettingsViewModel : ObservableObject
         _autoClearedToLandCtr = _preferences.AutoClearedToLandCtr;
         _selectedAutoCrossRunwayModeIndex = (int)_preferences.AutoCrossRunwayMode;
         _autoPullUpToParallel = _preferences.AutoPullUpToParallel;
-        _autoGoAroundOnOccupiedRunway = _preferences.AutoGoAroundOnOccupiedRunway;
+        _autoGoAroundRunwayOccupied = (_preferences.AutoGoArounds & AutoGoAroundReasons.RunwayOccupied) != 0;
+        _autoGoAroundTrafficSpacing = (_preferences.AutoGoArounds & AutoGoAroundReasons.TrafficSpacing) != 0;
+        _autoGoAroundApproachQuality = (_preferences.AutoGoArounds & AutoGoAroundReasons.ApproachQuality) != 0;
         _runScenarioStripMoves = _preferences.RunScenarioStripMoves;
         _autoRejectTakeoffOnOccupiedRunway = _preferences.AutoRejectTakeoffOnOccupiedRunway;
         _autoArrivalSpacingOnOccupiedRunwayGnd = _preferences.AutoArrivalSpacingOnOccupiedRunwayGnd;
@@ -1346,7 +1370,7 @@ public partial class SettingsViewModel : ObservableObject
             AutoClearedToLandCtr,
             (AutoCrossRunwayMode)SelectedAutoCrossRunwayModeIndex,
             AutoPullUpToParallel,
-            AutoGoAroundOnOccupiedRunway,
+            AutoGoArounds,
             AutoRejectTakeoffOnOccupiedRunway,
             AutoArrivalSpacingOnOccupiedRunwayGnd,
             AutoArrivalSpacingOnOccupiedRunwayTwr
@@ -2417,7 +2441,7 @@ public partial class SettingsViewModel : ObservableObject
         AutoClearedToLandCtr = defaults.AutoClearedToLandCtr;
         SelectedAutoCrossRunwayModeIndex = (int)defaults.AutoCrossRunwayMode;
         AutoPullUpToParallel = defaults.AutoPullUpToParallel;
-        AutoGoAroundOnOccupiedRunway = defaults.AutoGoAroundOnOccupiedRunway;
+        AutoGoArounds = defaults.AutoGoArounds;
         RunScenarioStripMoves = defaults.RunScenarioStripMoves;
         AutoRejectTakeoffOnOccupiedRunway = defaults.AutoRejectTakeoffOnOccupiedRunway;
         AutoArrivalSpacingOnOccupiedRunwayGnd = defaults.AutoArrivalSpacingOnOccupiedRunwayGnd;

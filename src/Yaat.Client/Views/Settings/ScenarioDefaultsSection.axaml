@@ -220,9 +220,33 @@
             />
           </StackPanel>
           <StackPanel Spacing="4">
-            <CheckBox Content="Auto go-around when the runway is occupied on short final" IsChecked="{Binding AutoGoAroundOnOccupiedRunway}" />
+            <TextBlock Text="Automatic go-arounds" FontWeight="SemiBold" Margin="0,0,0,2" />
             <TextBlock
-              Text="Arrivals about 30 seconds from the threshold go around on their own when another aircraft is on their runway, unless it has landed or departed far enough down the runway (7110.65 3-10-3). On by default."
+              Text="The reasons simulated pilots go around on their own, a simulated tower's arrivals included. All on by default. An arrival with no landing clearance always goes around, and the solo pilot go-around probability is its own setting."
+              TextWrapping="Wrap"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="0,0,0,4"
+            />
+            <CheckBox Content="Runway occupied" IsChecked="{Binding AutoGoAroundRunwayOccupied}" />
+            <TextBlock
+              Text="Arrivals about 30 seconds from the threshold go around when another aircraft is on their runway, unless it has landed or departed far enough down the runway (7110.65 3-10-3); a follower too late on base to turn out behind a lead still landing goes around."
+              TextWrapping="Wrap"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="28,0,0,0"
+            />
+            <CheckBox Content="Traffic spacing" IsChecked="{Binding AutoGoAroundTrafficSpacing}" />
+            <TextBlock
+              Text="A follower that cannot keep its spacing behind the traffic it follows goes around on final, on base or late on base (&quot;unable to maintain separation&quot;), and one on a visual approach goes around when it loses sight of that traffic close in (about 1,000 ft above the field or lower) without the field in sight. Off, a follower that cannot keep spacing may still report &quot;unable to maintain separation&quot; and drop the follow."
+              TextWrapping="Wrap"
+              Foreground="{DynamicResource SubtleTextBrush}"
+              FontSize="{DynamicResource UiFontSizeSmall}"
+              Margin="28,0,0,0"
+            />
+            <CheckBox Content="Approach quality" IsChecked="{Binding AutoGoAroundApproachQuality}" />
+            <TextBlock
+              Text="Arrivals go around for an unstable approach, for being too high at the missed approach point, for not being lined up with the runway, or on a visual approach when the pilot loses sight of the field close in (about 1,000 ft or lower). Off, an unstable, high or misaligned arrival lands anyway, which can mean a long or off-centre landing."
               TextWrapping="Wrap"
               Foreground="{DynamicResource SubtleTextBrush}"
               FontSize="{DynamicResource UiFontSizeSmall}"

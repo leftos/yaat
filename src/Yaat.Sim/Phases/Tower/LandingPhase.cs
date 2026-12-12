@@ -974,6 +974,8 @@ public sealed class LandingPhase : Phase
     private bool TickTouchdown(PhaseContext ctx, LandingPlan plan)
     {
         ctx.Aircraft.IsOnGround = true;
+        // A loss of visual reference kept from going around ends with the landing.
+        ctx.Aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
         // Landing ends a VFR Class B clearance (AIM 3-2-3.d.2.b): a departure asks for a new one.
         ctx.Aircraft.EndBravoClearance();
         SetTouchdownField(ctx.Aircraft, ctx.Runway);
@@ -2378,11 +2380,15 @@ public sealed class LandingPhase : Phase
         return vrefTerm >= vappTerm ? (vrefTerm, "1.3·Vref") : (vappTerm, "Vapp+10");
     }
 
+    private static bool StabilizationGateOff(PhaseContext ctx) =>
+        (ctx.Aircraft.Phases?.ForceLanding == true) || !ctx.AllowsAutoGoAround(AutoGoAroundReasons.ApproachQuality);
+
     private void CheckStabilizationGate(PhaseContext ctx, LandingPlan plan)
     {
         // CLANDF forced-landing override: a forced aircraft is committed to the runway, so the
-        // unstable-approach balked-landing go-around is suppressed entirely.
-        if (ctx.Aircraft.Phases?.ForceLanding == true)
+        // unstable-approach balked-landing go-around is suppressed entirely; so it is when the room's
+        // automatic go-arounds leave out approach quality, and the landing continues.
+        if (StabilizationGateOff(ctx))
         {
             _stabilizedSinceSec = 0;
             return;

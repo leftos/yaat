@@ -455,7 +455,12 @@
 
             <CheckBox Content="Auto Pull-Up to Parallel" IsChecked="{Binding SessionAutoPullUpToParallel}" />
 
-            <CheckBox Content="Auto Go-Around on Occupied Runway" IsChecked="{Binding SessionAutoGoAroundOnOccupiedRunway}" />
+            <StackPanel Spacing="2">
+              <TextBlock Text="Auto Go-Arounds:" Foreground="{DynamicResource SubtleTextBrush}" FontSize="{DynamicResource UiFontSizeSmall}" />
+              <CheckBox Content="Runway Occupied" IsChecked="{Binding SessionAutoGoAroundRunwayOccupied}" />
+              <CheckBox Content="Traffic Spacing" IsChecked="{Binding SessionAutoGoAroundTrafficSpacing}" />
+              <CheckBox Content="Approach Quality" IsChecked="{Binding SessionAutoGoAroundApproachQuality}" />
+            </StackPanel>
 
             <CheckBox Content="Run Scenario Strip Moves" IsChecked="{Binding SessionRunScenarioStripMoves}" />
 

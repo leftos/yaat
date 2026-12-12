@@ -3,6 +3,7 @@ using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Simulation.Snapshots;
 
@@ -36,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 60;
+    public const int CurrentSchemaVersion = 61;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -528,6 +529,19 @@ public static class SnapshotSchemaMigrator
         //   GoAroundPhaseDto.ClimbBeyondTriggerFt, LegTrueCourseDeg, MapDistanceNm, MapFixLat, MapFixLon and MapInboundCourseDeg;
         //   optional and written only when set. An older snapshot reads null: its go-around flies runway heading to the
         //   missed-approach altitude, as before.
+
+        // V60→V61: ScenarioSnapshotDto.AutoGoAroundOnOccupiedRunway (bool) replaced by AutoGoArounds (the reasons the room lets
+        //   pilots go around for on their own). The old switch gated only the occupied-runway go-around and every other
+        //   automatic go-around was ungated, so the reasons migrate to the simulation default (traffic spacing and approach
+        //   quality) with runway occupied added when the switch was true. The legacy field is nulled so a rewritten snapshot
+        //   drops it. AircraftApproachStateDto.SuppressedVisualLoss added, the reason a committed loss of visual reference was
+        //   kept from going around; written only when set, and an older snapshot reads None.
+        if ((snapshot.SchemaVersion < 61) && (snapshot.Scenario is { } scenario))
+        {
+            AutoGoAroundReasons legacy = AutoGoAroundReasonsExtensions.SimDefault;
+            scenario.AutoGoArounds = (scenario.LegacyAutoGoAroundOnOccupiedRunway == true) ? legacy | AutoGoAroundReasons.RunwayOccupied : legacy;
+            scenario.LegacyAutoGoAroundOnOccupiedRunway = null;
+        }
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }

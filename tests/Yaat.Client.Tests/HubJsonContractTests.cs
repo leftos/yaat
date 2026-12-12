@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Xunit;
 using Yaat.Client.Services;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.Tests;
 
@@ -310,7 +311,7 @@ public class HubJsonContractTests
     {
         const string settingsJson =
             """{"AutoDeleteOverride":null,"EffectiveAutoDeleteMode":null,"DepartureAutoDeleteDistanceNm":null,"AutoAcceptDelaySeconds":-1,"""
-            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoAroundOnOccupiedRunway":false,"""
+            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoArounds":6,"""
             + """ "AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"ValidateDctFixes":true,"""
             + """ "SoloTrainingMode":true,"SoloParkingInitialCallupRatePercent":100,"SoloArrivalGeneratorRatePercent":100,"""
             + """ "SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"HasSoloArrivalGeneratorSource":false,"""
@@ -338,6 +339,41 @@ public class HubJsonContractTests
         Assert.Equal("GND", loaded?.StudentLowestWorkedLevel);
     }
 
+    // The "Automatic go-arounds" setting rides every session-settings carrier as the reasons' number, the way AutoCrossRunwayMode
+    // does, between AutoPullUpToParallel and RunScenarioStripMoves; a room join or a scenario-loaded broadcast from a server that
+    // does not send it reads as every reason, the setting's default.
+    [Fact]
+    public void SessionSettings_AutoGoArounds_RidesAsTheReasonsNumber_AndDefaultsToEveryReasonWhenAbsent()
+    {
+        const string settingsJson =
+            """{"AutoDeleteOverride":null,"EffectiveAutoDeleteMode":null,"DepartureAutoDeleteDistanceNm":null,"AutoAcceptDelaySeconds":-1,"""
+            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoArounds":5,"""
+            + """ "RunScenarioStripMoves":true,"AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"""
+            + """ "ValidateDctFixes":true,"SoloTrainingMode":false,"SoloParkingInitialCallupRatePercent":100,"""
+            + """ "SoloArrivalGeneratorRatePercent":100,"SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"""
+            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false}""";
+        const string roomJson =
+            """{"RoomId":"room-1","CreatorInitials":"CX","CreatorArtccId":"ZOA","Members":[],"AllAircraft":[],"""
+            + """ "AircraftGenerators":[],"VfrArrivalGenerators":[],"OverflightGenerators":[],"Positions":[],"LoadingBy":null,"""
+            + """ "ActiveRunways":{}}""";
+        const string loadedJson =
+            """{"ScenarioId":"s-1","ScenarioName":"OAK","PrimaryAirportId":"OAK","IsPaused":true,"SimRate":1,"AllAircraft":[],"""
+            + """ "ActiveRunways":{}}""";
+
+        SessionSettingsDto? settings = JsonSerializer.Deserialize(settingsJson, YaatHubJsonContext.Default.SessionSettingsDto);
+        RoomStateDto? room = JsonSerializer.Deserialize(roomJson, YaatHubJsonContext.Default.RoomStateDto);
+        ScenarioLoadedDto? loaded = JsonSerializer.Deserialize(loadedJson, YaatHubJsonContext.Default.ScenarioLoadedDto);
+
+        Assert.NotNull(settings);
+        Assert.Equal(AutoGoAroundReasons.RunwayOccupied | AutoGoAroundReasons.ApproachQuality, settings.AutoGoArounds);
+        Assert.Contains(
+            "\"AutoPullUpToParallel\":false,\"AutoGoArounds\":5,\"RunScenarioStripMoves\":true",
+            JsonSerializer.Serialize(settings, YaatHubJsonContext.Default.SessionSettingsDto)
+        );
+        Assert.Equal(AutoGoAroundReasonsExtensions.All, room?.AutoGoArounds);
+        Assert.Equal(AutoGoAroundReasonsExtensions.All, loaded?.AutoGoArounds);
+    }
+
     // The "Run scenario strip moves" setting rides the settings broadcast as sent; a room join or a scenario-loaded broadcast
     // from a server that does not send it reads as on, the setting's default.
     [Fact]
@@ -345,7 +381,7 @@ public class HubJsonContractTests
     {
         const string settingsJson =
             """{"AutoDeleteOverride":null,"EffectiveAutoDeleteMode":null,"DepartureAutoDeleteDistanceNm":null,"AutoAcceptDelaySeconds":-1,"""
-            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoAroundOnOccupiedRunway":false,"""
+            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoArounds":6,"""
             + """ "RunScenarioStripMoves":false,"AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"""
             + """ "ValidateDctFixes":true,"SoloTrainingMode":false,"SoloParkingInitialCallupRatePercent":100,"""
             + """ "SoloArrivalGeneratorRatePercent":100,"SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"""

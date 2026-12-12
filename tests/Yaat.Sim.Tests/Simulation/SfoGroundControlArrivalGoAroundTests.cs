@@ -10,7 +10,7 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// E2E arms over the <c>sfo-gc-arrival-goarounds</c> bundle — a <c>S1-SFO-2 | Ground Control 28/01</c>
-/// session flown from SFO_GND with <c>AutoGoAroundOnOccupiedRunway</c> on. Three
+/// session flown from SFO_GND with the occupied-runway go-around on. Three
 /// <c>OccupiedRunwayGoAround</c> triggers fired in the recorded run; this class pins which of them the
 /// sim should still produce, and — for the two arrival-behind-arrival cases — that the simulated TRACON
 /// and the simulated tower between them now deliver the arrival to a landing instead.

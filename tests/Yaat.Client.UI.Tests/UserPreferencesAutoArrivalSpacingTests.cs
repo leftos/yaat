@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.UI.Tests;
 
@@ -80,6 +81,42 @@ public class UserPreferencesAutoArrivalSpacingTests
     )]
     public void AutoCrossRunwayMode_FileWithOnlyTheOldSwitch_LoadsItAsTheMode(string json, AutoCrossRunwayMode expected) =>
         WithPreferencesFile(json, () => Assert.Equal(expected, new UserPreferences().AutoCrossRunwayMode));
+
+    /// <summary>
+    /// A file saved before the automatic go-around reasons carries the on/off <c>autoGoAroundOnOccupiedRunway</c>: on loads as every
+    /// reason, off as traffic spacing and approach quality (the go-arounds it never gated). A file holding <c>autoGoArounds</c>
+    /// reads that and ignores the old key.
+    /// </summary>
+    [Theory]
+    [InlineData("{ \"preferencesVersion\": 1, \"autoGoAroundOnOccupiedRunway\": true }", AutoGoAroundReasonsExtensions.All)]
+    [InlineData("{ \"preferencesVersion\": 1, \"autoGoAroundOnOccupiedRunway\": false }", AutoGoAroundReasonsExtensions.SimDefault)]
+    // An unreadable field sends the file through field-by-field recovery, which carries the old switch over the same way.
+    [InlineData("{ \"savedServers\": 5, \"autoGoAroundOnOccupiedRunway\": false }", AutoGoAroundReasonsExtensions.SimDefault)]
+    [InlineData(
+        "{ \"preferencesVersion\": 1, \"autoGoAroundOnOccupiedRunway\": true, \"autoGoArounds\": \"ApproachQuality\" }",
+        AutoGoAroundReasons.ApproachQuality
+    )]
+    [InlineData("{ \"preferencesVersion\": 1, \"autoGoArounds\": \"None\" }", AutoGoAroundReasons.None)]
+    public void AutoGoArounds_FileWithTheOldSwitchOrTheNewKey_LoadsTheReasons(string json, AutoGoAroundReasons expected) =>
+        WithPreferencesFile(json, () => Assert.Equal(expected, new UserPreferences().AutoGoArounds));
+
+    /// <summary>A file loaded from the old switch is saved back with the new key only.</summary>
+    [Fact]
+    public void AutoGoArounds_OldSwitch_IsWrittenBackAsTheNewKeyOnly()
+    {
+        WithPreferencesFile(
+            "{ \"preferencesVersion\": 1, \"autoGoAroundOnOccupiedRunway\": false }",
+            () =>
+            {
+                var prefs = new UserPreferences();
+                SetAutoArrivalSpacing(prefs, prefs.AutoArrivalSpacingOnOccupiedRunwayGnd, prefs.AutoArrivalSpacingOnOccupiedRunwayTwr);
+
+                JsonObject written = JsonNode.Parse(File.ReadAllText(PreferencesPath))!.AsObject();
+                Assert.False(written.ContainsKey("autoGoAroundOnOccupiedRunway"));
+                Assert.Equal("TrafficSpacing, ApproachQuality", written["autoGoArounds"]!.GetValue<string>());
+            }
+        );
+    }
 
     /// <summary>A file already at version 1 is left alone, so a user who turned TWR back on keeps that choice.</summary>
     [Fact]
@@ -214,7 +251,7 @@ public class UserPreferencesAutoArrivalSpacingTests
             prefs.AutoClearedToLandCtr,
             prefs.AutoCrossRunwayMode,
             prefs.AutoPullUpToParallel,
-            prefs.AutoGoAroundOnOccupiedRunway,
+            prefs.AutoGoArounds,
             prefs.AutoRejectTakeoffOnOccupiedRunway,
             gnd,
             twr

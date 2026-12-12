@@ -4,6 +4,7 @@ using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.ViewModels;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.UI.Tests.ViewModels;
 
@@ -147,7 +148,7 @@ public class MainViewModelRecordingBootstrapParityTests
             AutoClearedToLand: autoClearedToLand,
             AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
             AutoPullUpToParallel: false,
-            AutoGoAroundOnOccupiedRunway: false,
+            AutoGoArounds: AutoGoAroundReasonsExtensions.SimDefault,
             RunScenarioStripMoves: true,
             AutoRejectTakeoffOnOccupiedRunway: false,
             AutoArrivalSpacingOnOccupiedRunway: false,
@@ -188,7 +189,7 @@ public class MainViewModelRecordingBootstrapParityTests
             autoClearedToLandCtr: true,
             autoCrossRunwayMode: prefs.AutoCrossRunwayMode,
             autoPullUpToParallel: prefs.AutoPullUpToParallel,
-            autoGoAroundOnOccupiedRunway: prefs.AutoGoAroundOnOccupiedRunway,
+            autoGoArounds: prefs.AutoGoArounds,
             autoRejectTakeoffOnOccupiedRunway: prefs.AutoRejectTakeoffOnOccupiedRunway,
             autoArrivalSpacingOnOccupiedRunwayGnd: prefs.AutoArrivalSpacingOnOccupiedRunwayGnd,
             autoArrivalSpacingOnOccupiedRunwayTwr: prefs.AutoArrivalSpacingOnOccupiedRunwayTwr

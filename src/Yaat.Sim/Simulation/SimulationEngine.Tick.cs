@@ -743,24 +743,37 @@ public sealed partial class SimulationEngine
             // reported — the acquisition attempt above got its chance first) or when
             // restored state carries a clearance with no basis. The loss-event paths above
             // void the clearance when they fire, so this only sees aircraft they skipped.
+            // A committed loss the room's automatic go-arounds kept from going around stays kept while its reason is off.
             if (
-                (ac.Phases?.ActiveApproach?.ApproachId.StartsWith("VIS", StringComparison.Ordinal) == true)
-                && (!ac.IsOnGround)
-                && (ac.Phases.EffectivePhase is not GoAroundPhase)
-                && (!ac.Approach.HasReportedFieldInSight)
-                && (!((ac.Approach.FollowingCallsign is not null) && ac.Approach.HasReportedTrafficInSight))
+                HasNoVisualReference(ac)
+                && !VisualApproachHelper.IsKeptLossStillOff(
+                    ac,
+                    scenario.AutoGoArounds,
+                    PhaseFieldElevation(ac, runway, ac.Ground.Layout ?? ResolveGroundLayout(ac))
+                )
             )
             {
                 _logger.LogWarning(
                     "Visual reference lost: {Callsign} has neither the field nor traffic in sight on {Approach} at t={T}s — ending the visual",
                     ac.Callsign,
-                    ac.Phases.ActiveApproach.ApproachId,
+                    ac.Phases?.ActiveApproach?.ApproachId,
                     scenario.ElapsedSeconds
                 );
                 RunWithHoldLifted(ac, ctx => VisualApproachHelper.EndVisualLostReference(ctx, false, false, null));
             }
         }
     }
+
+    /// <summary>
+    /// The AIM §5-5-11.a.3 backstop's case: an airborne aircraft on a visual approach, not going around, with neither the field
+    /// nor the traffic it follows in sight.
+    /// </summary>
+    private static bool HasNoVisualReference(AircraftState ac) =>
+        (ac.Phases?.ActiveApproach?.ApproachId.StartsWith("VIS", StringComparison.Ordinal) == true)
+        && (!ac.IsOnGround)
+        && (ac.Phases.EffectivePhase is not GoAroundPhase)
+        && (!ac.Approach.HasReportedFieldInSight)
+        && (!((ac.Approach.FollowingCallsign is not null) && ac.Approach.HasReportedTrafficInSight));
 
     /// <summary>
     /// Runs a visual-reference loss consequence with a boundary hold standing in front of a held phase lifted out of the list
@@ -1928,6 +1941,10 @@ public sealed partial class SimulationEngine
         PhaseRunner.Tick(aircraft, BuildPhaseContext(aircraft, deltaSeconds));
     }
 
+    /// <summary>The field elevation the phase context carries: the assigned runway's, else the field the aircraft is at or bound for.</summary>
+    private static double PhaseFieldElevation(AircraftState aircraft, RunwayInfo? runway, AirportGroundLayout? groundLayout) =>
+        runway?.ElevationFt ?? CommandDispatcher.ResolveFieldElevation(aircraft, groundLayout);
+
     /// <summary>The context the in-phase boundary step reads: <see cref="BuildPhaseContext"/> outside the sub-tick loop.</summary>
     private PhaseContext BuildBoundaryHoldContext(AircraftState aircraft) => BuildPhaseContext(aircraft, 0.0);
 
@@ -1956,7 +1973,7 @@ public sealed partial class SimulationEngine
             DeltaSeconds = deltaSeconds,
             Logger = _logger,
             Runway = runway,
-            FieldElevation = runway?.ElevationFt ?? CommandDispatcher.ResolveFieldElevation(aircraft, groundLayout),
+            FieldElevation = PhaseFieldElevation(aircraft, runway, groundLayout),
             GroundLayout = groundLayout,
             // No scenario loaded: the room has named no active runways.
             ActiveRunways = Scenario?.ActiveRunways ?? ActiveRunways.Empty,
@@ -1965,9 +1982,7 @@ public sealed partial class SimulationEngine
             ScenarioElapsedSeconds = Scenario?.ElapsedSeconds ?? 0,
             AutoClearedToLand = Scenario?.IsAutoClearedToLandFor(aircraft) ?? false,
             AutoPullUpToParallel = Scenario?.AutoPullUpToParallel ?? false,
-            // The simulated tower sends its own arrivals around when the runway is not clear (7110.65 3-10-3.a), whatever the room toggle.
-            AutoGoAroundOnOccupiedRunway =
-                (Scenario?.AutoGoAroundOnOccupiedRunway ?? false) || (Scenario?.IsSimulatedTowerArrival(aircraft) ?? false),
+            AutoGoArounds = Scenario?.AutoGoArounds ?? AutoGoAroundReasonsExtensions.SimDefault,
             AutoRejectTakeoffOnOccupiedRunway = Scenario?.AutoRejectTakeoffOnOccupiedRunway ?? false,
             ListAircraft = ListAircraftLive,
             SoloTrainingMode = Scenario?.SoloTrainingMode ?? false,

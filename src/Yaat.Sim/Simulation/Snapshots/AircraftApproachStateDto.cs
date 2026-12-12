@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Simulation.Snapshots;
 
@@ -8,6 +9,13 @@ public sealed class AircraftApproachStateDto
     public PendingApproachDto? PendingClearance { get; init; }
     public required bool HasReportedFieldInSight { get; init; }
     public required bool HasReportedTrafficInSight { get; init; }
+
+    /// <summary>
+    /// The reason a committed loss of visual reference was kept from going around (<c>AircraftApproachState.SuppressedVisualLoss</c>).
+    /// Written only when set, so an aircraft with none serializes as before; an older snapshot reads None.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public AutoGoAroundReasons SuppressedVisualLoss { get; init; }
     public string? LastReportedTrafficCallsign { get; init; }
     public string? FollowingCallsign { get; init; }
 

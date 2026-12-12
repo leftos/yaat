@@ -4,6 +4,7 @@ using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Client.ViewModels;
 
@@ -300,7 +301,11 @@ public partial class SettingsViewModel
                 (vm, v) => vm.SelectedAutoCrossRunwayModeIndex = (int)Enum.Parse<AutoCrossRunwayMode>(v)
             ),
             Field("autoPullUpToParallel", vm => vm.AutoPullUpToParallel, (vm, v) => vm.AutoPullUpToParallel = v),
-            Field("autoGoAroundOnOccupiedRunway", vm => vm.AutoGoAroundOnOccupiedRunway, (vm, v) => vm.AutoGoAroundOnOccupiedRunway = v),
+            Field(
+                "autoGoArounds",
+                vm => vm.AutoGoArounds.ToString(),
+                (vm, v) => vm.AutoGoArounds = AutoGoAroundReasonsExtensions.TryParse(v, out AutoGoAroundReasons reasons) ? reasons : vm.AutoGoArounds
+            ),
             Field("runScenarioStripMoves", vm => vm.RunScenarioStripMoves, (vm, v) => vm.RunScenarioStripMoves = v),
             Field(
                 "autoRejectTakeoffOnOccupiedRunway",

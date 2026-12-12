@@ -6,6 +6,7 @@ using Yaat.Client.Models;
 using Yaat.Sim.Authoring;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 using static Yaat.Client.Services.BundledPreferenceRule;
 
 namespace Yaat.Client.Services;
@@ -57,7 +58,10 @@ public sealed partial class UserPreferences
         ("autoClearedToLandCtr", Flag),
         ("autoCrossRunwayMode", EnumName<AutoCrossRunwayMode>()),
         ("autoPullUpToParallel", Flag),
-        ("autoGoAroundOnOccupiedRunway", Flag),
+        (
+            "autoGoArounds",
+            OneOf([.. Enumerable.Range(0, (int)AutoGoAroundReasonsExtensions.All + 1).Select(i => ((AutoGoAroundReasons)i).ToString())])
+        ),
         ("runScenarioStripMoves", Flag),
         ("autoRejectTakeoffOnOccupiedRunway", Flag),
         ("autoArrivalSpacingOnOccupiedRunwayGnd", Flag),
@@ -407,13 +411,13 @@ public sealed partial class UserPreferences
     {
         var accepted = new Dictionary<string, object?>(StringComparer.Ordinal);
         var ignored = new List<string>();
-        bool legacyAutoCrossApplied = false;
+        var legacyApplied = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string key, JsonNode? value) in incoming)
         {
-            if (TryReadLegacyAutoCrossRunway(incoming, key, value, out string? mode))
+            if (TryReadLegacyKey(incoming, key, value, out string newKey, out string newValue))
             {
-                accepted[AutoCrossRunwayModeKey] = mode;
-                legacyAutoCrossApplied = true;
+                accepted[newKey] = newValue;
+                legacyApplied.Add(key);
             }
             else if (TryReadBundledPreference(key, value, out object? parsed))
             {
@@ -426,10 +430,7 @@ public sealed partial class UserPreferences
         }
 
         RejectInvertedRunDelay(accepted, ignored, currentRunDelayMinSeconds, currentRunDelayMaxSeconds);
-        List<string> applied =
-        [
-            .. incoming.Select(p => p.Key).Where(key => accepted.ContainsKey(key) || (legacyAutoCrossApplied && (key == LegacyAutoCrossRunwayKey))),
-        ];
+        List<string> applied = [.. incoming.Select(p => p.Key).Where(key => accepted.ContainsKey(key) || legacyApplied.Contains(key))];
         return (accepted, new PreferencesImportResult(applied, ignored));
     }
 
@@ -437,25 +438,38 @@ public sealed partial class UserPreferences
 
     private const string LegacyAutoCrossRunwayKey = "autoCrossRunway";
 
-    /// <summary>
-    /// The on/off <c>autoCrossRunway</c> a bundle exported before the three-state auto-cross carries, read as the mode it stood
-    /// for (on pre-cleared every crossing: All; off: Off), when the bundle has no <c>autoCrossRunwayMode</c> of its own.
-    /// </summary>
-    private static bool TryReadLegacyAutoCrossRunway(JsonObject incoming, string key, JsonNode? value, out string? mode)
-    {
-        mode = null;
-        if ((key != LegacyAutoCrossRunwayKey) || incoming.ContainsKey(AutoCrossRunwayModeKey))
-        {
-            return false;
-        }
+    private const string AutoGoAroundsKey = "autoGoArounds";
 
+    private const string LegacyAutoGoAroundOnOccupiedRunwayKey = "autoGoAroundOnOccupiedRunway";
+
+    /// <summary>
+    /// An on/off switch an older bundle carries, read as the key and value it stood for when the bundle has no value of the
+    /// new key: <c>autoCrossRunway</c> (exported before the three-state auto-cross) as <c>autoCrossRunwayMode</c>, on
+    /// pre-cleared every crossing (All) and off none (Off); <c>autoGoAroundOnOccupiedRunway</c> (exported before the
+    /// automatic go-around reasons) as <c>autoGoArounds</c> (<see cref="LegacyAutoGoArounds"/>).
+    /// </summary>
+    private static bool TryReadLegacyKey(JsonObject incoming, string key, JsonNode? value, out string newKey, out string newValue)
+    {
+        (newKey, newValue) = (key, "");
         if (value?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
         {
             return false;
         }
 
-        mode = value.GetValue<bool>() ? nameof(AutoCrossRunwayMode.All) : nameof(AutoCrossRunwayMode.Off);
-        return true;
+        bool on = value.GetValue<bool>();
+        if ((key == LegacyAutoCrossRunwayKey) && !incoming.ContainsKey(AutoCrossRunwayModeKey))
+        {
+            (newKey, newValue) = (AutoCrossRunwayModeKey, on ? nameof(AutoCrossRunwayMode.All) : nameof(AutoCrossRunwayMode.Off));
+            return true;
+        }
+
+        if ((key == LegacyAutoGoAroundOnOccupiedRunwayKey) && !incoming.ContainsKey(AutoGoAroundsKey))
+        {
+            (newKey, newValue) = (AutoGoAroundsKey, LegacyAutoGoArounds(on));
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

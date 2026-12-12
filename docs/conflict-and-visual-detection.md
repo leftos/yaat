@@ -532,6 +532,7 @@ Supporting invariants:
   chatter.
 - **Any go-around off a visual voids the clearance** (`InstallGoAroundPhases`), covering the manual `GA` command and
   the spacing break-off, not just the lost-reference path.
+- **A lost reference goes around only with its reason on.** Close in (about 1,000 ft above the field or lower), losing the traffic with the field not in sight goes around under **Traffic spacing**, losing the field with the traffic not in sight under **Approach quality**, and both lost at once under either. With the reason off the pilot still makes the loss report (the lost-sight call and, for an IFR follower, the "visual separation terminated" warning, or the field-loss report) and keeps the approach; `AircraftApproachState.SuppressedVisualLoss` remembers the reason so it goes around once the reason is turned back on.
 - **Losing sight consumes the traffic report; a command-driven follow cancel does not.** `HandleTrafficContactLost`
   and `VoidVisualApproach` clear `HasReportedTrafficInSight`; `ClearFollowState` deliberately leaves it alone — the
   dispatcher's generic phase-clear runs before every phase-clearing command including `FOLLOW` itself, whose bare form

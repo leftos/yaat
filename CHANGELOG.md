@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Auto go-around is now three checkboxes, Runway occupied, Traffic spacing and Approach quality, each turning off its go-arounds, simulated towers included.
 - The pilot lens heading arrow follows the aircraft's own turn as an arc, at the rate it actually turns, then points along the new heading.
 - STARS conflict alerts show only to the facility owning one of the aircraft and its child facilities, follow handoffs, and unowned pairs show to nobody.
 - Live-traffic aircraft with unknown flight rules show "UNK" and get no MSAW or STARS CA; ASSUME seeds them VFR, or IFR from FL180.

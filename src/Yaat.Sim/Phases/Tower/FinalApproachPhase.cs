@@ -815,7 +815,7 @@ public sealed class FinalApproachPhase : Phase
         // case where the spacing S-turn is no longer available — the only safe option left is to
         // go around rather than overfly the lead (AIM 4-3-3 NOTE 1). Recoverable (non-structural)
         // follows fall through to the speed adjustment and the S-turn.
-        if (!_goAroundTriggered && AirborneFollowHelper.ShouldBreakOffFollowForSpacing(ctx))
+        if (!_goAroundTriggered && AirborneFollowHelper.BreaksOffFollowForSpacing(ctx))
         {
             _goAroundTriggered = true;
             string lead = ctx.Aircraft.Approach.FollowingCallsign!;
@@ -1280,7 +1280,7 @@ public sealed class FinalApproachPhase : Phase
         {
             _tooHighGoAroundChecked = true;
             int mapAlt = MinimumsAltitudeFt(ctx.Aircraft.Phases?.ActiveApproach) ?? (int)(_thresholdElevation + 200);
-            if (ctx.Aircraft.Altitude > mapAlt + 200)
+            if (IsTooHighAtMap(ctx, mapAlt))
             {
                 _goAroundTriggered = true;
                 if (Log.IsEnabled(LogLevel.Debug))
@@ -1908,6 +1908,20 @@ public sealed class FinalApproachPhase : Phase
     private static void TriggerGoAround(PhaseContext ctx, string reason) => GoAroundHelper.Trigger(ctx, reason);
 
     /// <summary>
+    /// More than 200 ft above the MAP altitude at the MAP, when the room's automatic go-arounds include approach quality. With it
+    /// off the one-shot check is consumed all the same and the approach continues.
+    /// </summary>
+    private static bool IsTooHighAtMap(PhaseContext ctx, int mapAlt) =>
+        ctx.AllowsAutoGoAround(AutoGoAroundReasons.ApproachQuality) && (ctx.Aircraft.Altitude > mapAlt + 200);
+
+    /// <summary>
+    /// A CLANDF forced landing, or a room whose automatic go-arounds leave out approach quality: the not-aligned gate stands down
+    /// and the aircraft keeps converging on the centerline as the phase steers it.
+    /// </summary>
+    private static bool ApproachQualityGateOff(PhaseContext ctx, bool forceLanding) =>
+        forceLanding || !ctx.AllowsAutoGoAround(AutoGoAroundReasons.ApproachQuality);
+
+    /// <summary>
     /// Lateral-alignment go-around: on very short final, an aircraft too far off the ASSIGNED
     /// runway's centerline and not converging fast enough to realign by the threshold goes
     /// around. 7110.65 §3-10-5.d is the on-point authority ("aligned with the wrong surface" —
@@ -1926,11 +1940,11 @@ public sealed class FinalApproachPhase : Phase
     /// the extended ground track must cross the centerline at or before the threshold —
     /// which keeps a legitimately-correcting base rollout, sidestep, or resumed S-turn out of
     /// the gate. CLANDF commits to the runway and suppresses the gate, like every other
-    /// go-around. Returns true when the go-around fired.
+    /// go-around, and so does a room whose automatic go-arounds leave out approach quality. Returns true when the go-around fired.
     /// </summary>
     private bool CheckLateralAlignmentGate(PhaseContext ctx, bool forceLanding)
     {
-        if (forceLanding || ctx.Runway is not { } assignedRunway)
+        if (ApproachQualityGateOff(ctx, forceLanding) || ctx.Runway is not { } assignedRunway)
         {
             _lateralOffCourseSec = 0;
             return false;

@@ -3089,6 +3089,18 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// The nothing-in-sight backstop's call without the go-around (<see cref="BuildGoingAroundLostVisualReference"/> with
+    /// neither reference lost): a committed visual-approach arrival kept from going around tells the controller it does not
+    /// have the field.
+    /// </summary>
+    public static PilotSpeechText BuildNoVisualReference(AircraftState aircraft)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        string phrase = LostVisualReferencePhrase(false, false);
+        return new PilotSpeechText($"{phrase}.", $"{spoken}, we {phrase}.");
+    }
+
+    /// <summary>
     /// The runway is occupied on short final: the pilot goes around and SPEAKS the reason (AIM
     /// §5-2-5.9 — never land on an occupied runway even with a clearance; §5-5-5.a.2 — include the
     /// reason when the pilot initiates the missed approach).

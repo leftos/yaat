@@ -2233,6 +2233,14 @@ public static class AirborneFollowHelper
     }
 
     /// <summary>
+    /// The structural-overtake break-off (<see cref="ShouldBreakOffFollowForSpacing"/>) when the room's automatic go-arounds
+    /// include traffic spacing; with it off the final keeps the follow and runs its speed adjustment, and the base keeps the base
+    /// for the base spacing to decide.
+    /// </summary>
+    public static bool BreaksOffFollowForSpacing(PhaseContext ctx) =>
+        ctx.AllowsAutoGoAround(Tower.AutoGoAroundReasons.TrafficSpacing) && ShouldBreakOffFollowForSpacing(ctx);
+
+    /// <summary>
     /// Returns true when a follower committed to a base or final leg can no longer
     /// keep clear of its lead and should break off the follow and go around rather than
     /// run into it — whether by overtaking from behind or cutting in front (AIM 4-3-3

@@ -99,6 +99,108 @@ internal static class VisualApproachHelper
         EndVisualLostReference(ctx, fieldAlsoLostThisTick, true, targetCallsign);
     }
 
+    /// <summary>
+    /// The committed loss of visual reference: a go-around (spoken reason) when the room's automatic go-arounds include its
+    /// reason (<see cref="VisualLossReason"/>). Otherwise the aircraft keeps its approach and clearance and continues to land,
+    /// the pilot still reporting the loss (<see cref="ReportKeptLoss"/>), and the reason is latched so the nothing-in-sight
+    /// backstop answers to it on later ticks.
+    /// </summary>
+    private static void GoAroundUnlessKept(PhaseContext ctx, bool lostField, bool lostTraffic, string? leadCallsign)
+    {
+        AircraftState aircraft = ctx.Aircraft;
+        AutoGoAroundReasons reason = VisualLossReason(aircraft, lostField, lostTraffic);
+        if (!ctx.AllowsAutoGoAround(reason))
+        {
+            // The backstop's first entry (no loss kept yet, none this tick) makes its own call, once.
+            bool backstopCall = !lostField && !lostTraffic && (aircraft.Approach.SuppressedVisualLoss == AutoGoAroundReasons.None);
+            aircraft.Approach.SuppressedVisualLoss = reason;
+            ReportKeptLoss(ctx, lostField, lostTraffic ? leadCallsign : null, backstopCall);
+            return;
+        }
+
+        aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
+        // Trigger routes the transmission and installs the go-around;
+        // InstallGoAroundPhases voids the visual clearance.
+        GoAroundHelper.Trigger(ctx, Pilot.PilotResponder.BuildGoingAroundLostVisualReference(aircraft, lostField, lostTraffic));
+    }
+
+    /// <summary>
+    /// A kept loss is still reported, as a loss with the field in sight is: the traffic lost from sight
+    /// (<paramref name="lostTrafficCallsign"/>) with, for an IFR follower, the instructor's warning that visual separation ended,
+    /// and the field lost from sight. The backstop (neither lost this tick) makes its "don't have the field in sight" call on
+    /// its first entry only (<paramref name="backstopCall"/>); after a loss already reported it says nothing new.
+    /// </summary>
+    private static void ReportKeptLoss(PhaseContext ctx, bool lostField, string? lostTrafficCallsign, bool backstopCall)
+    {
+        if (backstopCall)
+        {
+            Pilot.PilotResponder.RouteByTunedPosition(
+                ctx.Aircraft,
+                Pilot.PilotReportRouting.From(ctx),
+                Pilot.PilotResponder.BuildNoVisualReference(ctx.Aircraft)
+            );
+        }
+
+        AircraftState aircraft = ctx.Aircraft;
+        if (lostTrafficCallsign is not null)
+        {
+            Pilot.PilotResponder.RouteByTunedPosition(
+                aircraft,
+                Pilot.PilotReportRouting.From(ctx),
+                Pilot.PilotResponder.BuildLostSightOfTraffic(aircraft, lostTrafficCallsign)
+            );
+            if (AirborneFollowHelper.IsIfrFollower(aircraft))
+            {
+                aircraft.PendingWarnings.Add(VisualSeparationTerminatedWarning(aircraft.Callsign));
+            }
+        }
+
+        if (lostField)
+        {
+            Pilot.PilotResponder.RouteByTunedPosition(
+                aircraft,
+                Pilot.PilotReportRouting.From(ctx),
+                Pilot.PilotResponder.BuildLostSightOfField(aircraft)
+            );
+        }
+    }
+
+    /// <summary>
+    /// The automatic-go-around reasons a committed loss answers to (either one on sends the aircraft around): traffic spacing
+    /// for the traffic to follow lost from sight, approach quality for the field, both when both were lost the same tick. The
+    /// backstop (neither lost this tick) answers to a loss kept earlier, when there is one.
+    /// </summary>
+    private static AutoGoAroundReasons VisualLossReason(AircraftState aircraft, bool lostField, bool lostTraffic)
+    {
+        if (lostTraffic)
+        {
+            return AutoGoAroundReasons.TrafficSpacing | (lostField ? AutoGoAroundReasons.ApproachQuality : AutoGoAroundReasons.None);
+        }
+
+        bool backstopAfterAKeptLoss = !lostField && (aircraft.Approach.SuppressedVisualLoss != AutoGoAroundReasons.None);
+        return backstopAfterAKeptLoss ? aircraft.Approach.SuppressedVisualLoss : AutoGoAroundReasons.ApproachQuality;
+    }
+
+    /// <summary>
+    /// Whether a committed loss of visual reference was kept from going around for reasons the room's automatic go-arounds
+    /// (<paramref name="autoGoArounds"/>) still leave out, and the aircraft is still committed: the backstop then stays quiet
+    /// instead of re-entering every tick. Once it climbs out of the committed band (a touch-and-go, a low approach) the backstop
+    /// runs again and ends the visual with a level-off and a request for vectors.
+    /// </summary>
+    internal static bool IsKeptLossStillOff(AircraftState aircraft, AutoGoAroundReasons autoGoArounds, double fieldElevation) =>
+        (aircraft.Approach.SuppressedVisualLoss != AutoGoAroundReasons.None)
+        && ((autoGoArounds & aircraft.Approach.SuppressedVisualLoss) == 0)
+        && IsCommitted(aircraft, fieldElevation);
+
+    /// <summary>
+    /// Committed to the landing: on base, final, landing or a low approach at or below <see cref="CommittedAglFt"/> above
+    /// <paramref name="fieldElevation"/>. BasePhase counts: at/below TPA on base the level-off heading points across the
+    /// extended centerline into the final approach course, so the go-around is the only safe self-initiated maneuver.
+    /// </summary>
+    internal static bool IsCommitted(AircraftState aircraft, double fieldElevation) =>
+        (aircraft.Phases?.CurrentPhase is FinalApproachPhase or LandingPhase or HelicopterLandingPhase or LowApproachPhase or BasePhase)
+        && ((aircraft.Altitude - fieldElevation) <= CommittedAglFt);
+
     /// <summary>The instructor warning that a follower's visual separation from its lead has ended and radar separation applies.</summary>
     internal static string VisualSeparationTerminatedWarning(string callsign) =>
         $"{callsign} visual separation terminated — radar separation required";
@@ -118,20 +220,13 @@ internal static class VisualApproachHelper
             return;
         }
 
-        // BasePhase counts as committed: at/below TPA on base the level-off heading points
-        // across the extended centerline into the final approach course — the go-around is
-        // the only safe self-initiated maneuver from there.
-        bool committed =
-            (phases.CurrentPhase is FinalApproachPhase or LandingPhase or HelicopterLandingPhase or LowApproachPhase or BasePhase)
-            && ((aircraft.Altitude - ctx.FieldElevation) <= CommittedAglFt);
-
-        if (committed)
+        if (IsCommitted(aircraft, ctx.FieldElevation))
         {
-            // Trigger routes the transmission and installs the go-around;
-            // InstallGoAroundPhases voids the visual clearance.
-            GoAroundHelper.Trigger(ctx, Pilot.PilotResponder.BuildGoingAroundLostVisualReference(aircraft, lostField, lostTraffic));
+            GoAroundUnlessKept(ctx, lostField, lostTraffic, leadCallsign);
             return;
         }
+
+        aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
 
         PilotSpeechText request = Pilot.PilotResponder.BuildUnableVisualRequestVectors(aircraft, lostField, lostTraffic, leadCallsign);
         Pilot.PilotResponder.RouteByTunedPosition(aircraft, Pilot.PilotReportRouting.From(ctx), request);
@@ -184,6 +279,7 @@ internal static class VisualApproachHelper
 
         aircraft.Approach.HasReportedFieldInSight = false;
         aircraft.Approach.HasReportedTrafficInSight = false;
+        aircraft.Approach.SuppressedVisualLoss = AutoGoAroundReasons.None;
         AirborneFollowHelper.ClearFollowState(aircraft);
         aircraft.PendingObservations.RemoveAll(o => o is FieldAcquisitionObservation or TrafficAcquisitionObservation);
         aircraft.Pattern.PendingLandingClearance = null;

@@ -133,7 +133,7 @@ public sealed partial class SimulationEngine
             Scenario.AutoClearedToLand = scenarioDto.AutoClearedToLand;
             Scenario.AutoCrossRunwayMode = scenarioDto.AutoCrossRunwayMode;
             Scenario.AutoPullUpToParallel = scenarioDto.AutoPullUpToParallel;
-            Scenario.AutoGoAroundOnOccupiedRunway = scenarioDto.AutoGoAroundOnOccupiedRunway;
+            Scenario.AutoGoArounds = scenarioDto.AutoGoArounds;
             Scenario.AutoRejectTakeoffOnOccupiedRunway = scenarioDto.AutoRejectTakeoffOnOccupiedRunway;
             Scenario.AutoArrivalSpacingOnOccupiedRunway = scenarioDto.AutoArrivalSpacingOnOccupiedRunway;
             Scenario.RunScenarioStripMoves = scenarioDto.RunScenarioStripMoves;

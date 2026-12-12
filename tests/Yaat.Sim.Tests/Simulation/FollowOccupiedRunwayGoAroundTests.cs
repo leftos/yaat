@@ -223,7 +223,7 @@ public class FollowOccupiedRunwayGoAroundTests(ITestOutputHelper output)
             RngSeed = 1,
             OriginalScenarioJson = "{}",
             PrimaryAirportId = "OAK",
-            AutoGoAroundOnOccupiedRunway = true,
+            AutoGoArounds = AutoGoAroundReasonsExtensions.All,
         };
 
     /// <summary>Ticks 0.25 s at a time until <paramref name="done"/> holds, failing with <paramref name="describe"/> when it never does.</summary>

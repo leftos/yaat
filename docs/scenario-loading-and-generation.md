@@ -667,7 +667,7 @@ All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
     `HasSimulatedApproachController` (`StudentPositionType is not ("APP" or "CTR")` — a student on approach or center *is* the
     approach controller; null, an RPO-only room, counts as having one); with either false the release loop still runs so anything
     owned is handed back that tick. Sim default `false` (pre-setting recordings replay without the pass — the replay E2E tests
-    that assert on it set the flag after `Replay`/`RestoreFromSnapshot`), plumbed like `AutoGoAroundOnOccupiedRunway` (session
+    that assert on it set the flag after `Replay`/`RestoreFromSnapshot`), plumbed like `AutoGoArounds` (session
     settings, hub method, `RecordedSettingChange`). The client preference is per student position like auto-cleared-to-land —
     `UserPreferences.GetAutoArrivalSpacingOnOccupiedRunway(positionType)`: GND defaults on, TWR defaults **off** (a local-control
     scenario's tight arrival spacing is often deliberate), APP/CTR push false, and a missing or unknown position type reads the
@@ -804,7 +804,7 @@ The division of labour:
 
   Only the live load and a restart record (a restart writes the room's non-default settings to its fresh log) — a rewind or recording load replays the log it already holds, so `PopulateRoom` must not.
 
-  Why it matters: `RoomEngine.CreateTempReplayEngine` builds a brand-new `TrainingRoom` for the export's snapshot regeneration, so without it an exported bundle's snapshots are generated under default settings — the S2-OAK-4 bundle spoke "going around, traffic on the runway" at t=1100 in its terminal log while its own snapshots had `AutoGoAroundOnOccupiedRunway: false` and went around at t≈1108 from the no-clearance gate.
+  Why it matters: `RoomEngine.CreateTempReplayEngine` builds a brand-new `TrainingRoom` for the export's snapshot regeneration, so without it an exported bundle's snapshots are generated under default settings — the S2-OAK-4 bundle spoke "going around, traffic on the runway" at t=1100 in its terminal log while its own snapshots had the occupied-runway go-around off (then `AutoGoAroundOnOccupiedRunway: false`, now the `RunwayOccupied` flag of `AutoGoArounds`) and went around at t≈1108 from the no-clearance gate. The setting is recorded as a `RecordedSettingChange` named `AutoGoArounds` (the `Enum.ToString` form of the flags); a legacy `AutoGoAroundOnOccupiedRunway` True/False still replays, setting or clearing only `RunwayOccupied`.
 
   Pinned by `SeededSessionSettingsRecordingTests`. A bundle exported without the t=0 record cannot be repaired; a hand-injected t=0 record in `actions.json.br` plus a snapshot regeneration is the only route.
 - **`ApplyTo` must run before `DispatchPresetCommands`, not just somewhere in the reload.** A preset `TAXI` resolves its

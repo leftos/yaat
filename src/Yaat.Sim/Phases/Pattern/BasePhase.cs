@@ -276,7 +276,7 @@ public sealed class BasePhase : Phase
         // base leg offers no room to recover, so go around early rather than overfly —
         // AIM 4-3-3 NOTE 1. ClearFollowState first so the go-around's pattern re-entry
         // doesn't immediately try to chase the same lead again.
-        if (AirborneFollowHelper.ShouldBreakOffFollowForSpacing(ctx))
+        if (AirborneFollowHelper.BreaksOffFollowForSpacing(ctx))
         {
             GoAroundForSpacing(ctx);
             return false;

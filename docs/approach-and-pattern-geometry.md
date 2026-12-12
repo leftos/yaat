@@ -25,7 +25,7 @@ vectors / pattern entry down to the seam where the ground rollout takes over. It
   the `FinalApproachPhase` final-approach-course alignment ramp — see
   [landing-and-runway-exit.md](landing-and-runway-exit.md). `FinalApproachPhase` is the **seam**: every approach and
   pattern sequence in this doc converges onto it, and it is where the airborne geometry hands off to the rollout.
-- **Lateral-alignment go-around** (`FinalApproachPhase.CheckLateralAlignmentGate`, issue #412 follow-up): inside
+- **Lateral-alignment go-around** (`FinalApproachPhase.CheckLateralAlignmentGate`, issue #412 follow-up; gated by the **Approach quality** automatic go-around, off it the arrival lands anyway): inside
   1 nm (along-track) of the **live assigned runway's** landing threshold, an aircraft more than 0.08 nm off its
   guidance line (the assigned centerline outright when the approach chain targets a *different* runway — the
   stale-datum case; the ramp-lerped FAC/anchor line when it targets the assigned one, so published offset
@@ -903,7 +903,7 @@ A VFR follower too close behind a lead on the **same downwind** at its speed flo
 
 **Structural-overtake break-off + go-around** (`ShouldBreakOffFollowForSpacing`): a follower whose own Vref plus the gust additive exceeds the lead's indicated airspeed by more than `StructuralOvertakeMarginKts = 10` (`IsStructuralOvertake`; IAS against IAS, since both fly the same final into the same wind) can never open the gap by slowing — speed control alone is futile (e.g. a C210 told to follow a 56-kt C152).
 
-When that follower, on `BasePhase` or `FinalApproachPhase`, closes inside `FollowBreakOffGapNm = 0.8` nm of the still-airborne lead while the pair is still converging (`IsClosing`, range-rate < 0), it breaks off the follow and goes around, clearing the follow state and triggering a go-around with an "unable to maintain separation" transmission.
+When that follower, on `BasePhase` or `FinalApproachPhase`, closes inside `FollowBreakOffGapNm = 0.8` nm of the still-airborne lead while the pair is still converging (`IsClosing`, range-rate < 0), it breaks off the follow and goes around, clearing the follow state and triggering a go-around with an "unable to maintain separation" transmission. With the **Traffic spacing** automatic go-around off it reports "unable to maintain separation" and drops the follow without going around.
 
 It does this rather than overflying the lead it was told to follow (AIM 4-3-3 NOTE 1; 0.8 nm sits above the same-runway 3,000 ft ≈ 0.5 nm Cat I minimum of 7110.65 §3-10-3).
 

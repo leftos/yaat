@@ -15,6 +15,7 @@ using Yaat.Sim.Authoring;
 using Yaat.Sim.Authoring.AirportMap;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Situation;
 
 namespace Yaat.Client.Services;
@@ -999,7 +1000,10 @@ public sealed partial class UserPreferences
             ? mode
             : AutoCrossRunwayMode.Off;
     public bool AutoPullUpToParallel => _data.AutoPullUpToParallel;
-    public bool AutoGoAroundOnOccupiedRunway => _data.AutoGoAroundOnOccupiedRunway;
+
+    /// <summary>The automatic go-arounds a new session lets pilots fly: the Scenario defaults choice the session flyout starts from.</summary>
+    public AutoGoAroundReasons AutoGoArounds =>
+        AutoGoAroundReasonsExtensions.TryParse(_data.AutoGoArounds, out AutoGoAroundReasons reasons) ? reasons : AutoGoAroundReasonsExtensions.All;
     public bool RunScenarioStripMoves => _data.RunScenarioStripMoves;
     public bool AutoRejectTakeoffOnOccupiedRunway => _data.AutoRejectTakeoffOnOccupiedRunway;
     public bool AutoArrivalSpacingOnOccupiedRunwayGnd => _data.AutoArrivalSpacingOnOccupiedRunwayGnd;
@@ -2096,7 +2100,7 @@ public sealed partial class UserPreferences
         bool autoClearedToLandCtr,
         AutoCrossRunwayMode autoCrossRunwayMode,
         bool autoPullUpToParallel,
-        bool autoGoAroundOnOccupiedRunway,
+        AutoGoAroundReasons autoGoArounds,
         bool autoRejectTakeoffOnOccupiedRunway,
         bool autoArrivalSpacingOnOccupiedRunwayGnd,
         bool autoArrivalSpacingOnOccupiedRunwayTwr
@@ -2108,7 +2112,7 @@ public sealed partial class UserPreferences
         _data.AutoClearedToLandCtr = autoClearedToLandCtr;
         _data.AutoCrossRunwayMode = autoCrossRunwayMode.ToString();
         _data.AutoPullUpToParallel = autoPullUpToParallel;
-        _data.AutoGoAroundOnOccupiedRunway = autoGoAroundOnOccupiedRunway;
+        _data.AutoGoArounds = autoGoArounds.ToString();
         _data.AutoRejectTakeoffOnOccupiedRunway = autoRejectTakeoffOnOccupiedRunway;
         _data.AutoArrivalSpacingOnOccupiedRunwayGnd = autoArrivalSpacingOnOccupiedRunwayGnd;
         _data.AutoArrivalSpacingOnOccupiedRunwayTwr = autoArrivalSpacingOnOccupiedRunwayTwr;
@@ -3212,7 +3216,9 @@ public sealed partial class UserPreferences
                     (doc.RootElement.TryGetProperty("preferencesVersion", out JsonElement version) && version.TryGetInt32(out int number))
                         ? number
                         : 0;
-                saved.AutoCrossRunwayMode = LoadAutoCrossRunwayMode(JsonNode.Parse(json)!.AsObject());
+                JsonObject raw = JsonNode.Parse(json)!.AsObject();
+                saved.AutoCrossRunwayMode = LoadAutoCrossRunwayMode(raw);
+                saved.AutoGoArounds = LoadAutoGoArounds(raw);
 
                 return ApplyDefaultServers(saved);
             }
@@ -3357,7 +3363,7 @@ public sealed partial class UserPreferences
             MvaHintDefaultCtr = GetFieldOr(obj, "mvaHintDefaultCtr", true),
             AutoCrossRunwayMode = LoadAutoCrossRunwayMode(obj),
             AutoPullUpToParallel = GetFieldOr(obj, "autoPullUpToParallel", true),
-            AutoGoAroundOnOccupiedRunway = GetFieldOr(obj, "autoGoAroundOnOccupiedRunway", true),
+            AutoGoArounds = LoadAutoGoArounds(obj),
             RunScenarioStripMoves = GetFieldOr(obj, "runScenarioStripMoves", true),
             AutoRejectTakeoffOnOccupiedRunway = GetFieldOr(obj, "autoRejectTakeoffOnOccupiedRunway", true),
             AutoArrivalSpacingOnOccupiedRunwayGnd = GetFieldOr(obj, "autoArrivalSpacingOnOccupiedRunwayGnd", true),
@@ -3558,6 +3564,30 @@ public sealed partial class UserPreferences
             ? nameof(Yaat.Sim.Data.Airport.AutoCrossRunwayMode.All)
             : nameof(Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off);
     }
+
+    /// <summary>
+    /// The saved automatic go-arounds: <c>autoGoArounds</c> (the reason names) when the file has it, else the on/off
+    /// <c>autoGoAroundOnOccupiedRunway</c> an older file saved (<see cref="LegacyAutoGoArounds"/>). Only the new key is written back.
+    /// </summary>
+    private static string LoadAutoGoArounds(JsonObject obj)
+    {
+        if (obj.ContainsKey("autoGoArounds"))
+        {
+            string saved = GetFieldOr(obj, "autoGoArounds", AutoGoAroundReasonsExtensions.All.ToString());
+            return AutoGoAroundReasonsExtensions.TryParse(saved, out AutoGoAroundReasons reasons)
+                ? reasons.ToString()
+                : AutoGoAroundReasonsExtensions.All.ToString();
+        }
+
+        return LegacyAutoGoArounds(GetFieldOr(obj, "autoGoAroundOnOccupiedRunway", true));
+    }
+
+    /// <summary>
+    /// The automatic go-arounds the old occupied-runway switch stood for: on, every reason; off, the rest, which it never gated
+    /// (traffic spacing and approach quality).
+    /// </summary>
+    internal static string LegacyAutoGoArounds(bool occupiedRunwayOn) =>
+        (occupiedRunwayOn ? AutoGoAroundReasonsExtensions.All : AutoGoAroundReasonsExtensions.SimDefault).ToString();
 
     private static T GetFieldOr<T>(JsonObject obj, string name, T fallback)
     {
@@ -3847,7 +3877,7 @@ public sealed partial class UserPreferences
         // An AutoCrossRunwayMode name, stored as a string (like SoloAdvisoryPrefill) so enum reordering can't misassign it.
         public string AutoCrossRunwayMode { get; set; } = nameof(Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off);
         public bool AutoPullUpToParallel { get; set; } = true;
-        public bool AutoGoAroundOnOccupiedRunway { get; set; } = true;
+        public string AutoGoArounds { get; set; } = AutoGoAroundReasonsExtensions.All.ToString();
         public bool RunScenarioStripMoves { get; set; } = true;
         public bool AutoRejectTakeoffOnOccupiedRunway { get; set; } = true;
         public bool AutoArrivalSpacingOnOccupiedRunwayGnd { get; set; } = true;

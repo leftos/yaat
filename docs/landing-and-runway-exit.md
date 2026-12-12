@@ -49,8 +49,7 @@ These are **wheel** crossing heights, per AIM 1-1-9.d.7 ("a comfortable wheel cr
 ## Occupied-runway go-around
 
 `OccupiedRunwayGoAround.TryTrigger` (`Phases/Tower/OccupiedRunwayGoAround.cs`) runs from `FinalApproachPhase.OnTick` right after the
-landing-clearance check, before the no-clearance branches. Gate: session setting `AutoGoAroundOnOccupiedRunway` (default on for live
-sessions, `false` in `SimScenarioState` so old recordings replay unchanged), fixed-wing, not CLANDF, `RunwayOccupancy.SecondsToLandingThreshold`
+landing-clearance check, before the no-clearance branches. Gate: the `RunwayOccupied` flag of the session setting `AutoGoArounds` (`AutoGoAroundReasons`; client default all flags on, `TrafficSpacing | ApproachQuality` in `SimScenarioState` so old recordings replay unchanged; a simulated tower obeys it, so with the flag off its arrival cleared to land lands on an occupied runway), fixed-wing, not CLANDF, `RunwayOccupancy.SecondsToLandingThreshold`
 ≤ 30 s, AGL ≥ 50 ft above the runway end. §3-10-3 is a "does not cross the landing threshold until" rule, so every occupant on the
 pavement is judged where it will be when the arrival reaches the threshold (present ground speed held), by what it did on this runway:
 **landed here** (`LandingPhase`/`RunwayExitPhase`, a `StopAndGoPhase` still braking toward its stop, or a phase-less `Landing`) → a.1 landmark from the **landing**
@@ -661,7 +660,7 @@ The `SA` (Make Short Approach) compressed pattern has two coupled geometry invar
 - `src/Yaat.Sim/AircraftCategory.cs` — All category-specific performance constants
 - `src/Yaat.Sim/Phases/Tower/FinalApproachPhase.cs` — FAC tracking and the visual-alignment ramp onto the centerline.
   - glideslope: captured, it targets the path a fixed lead ahead along the closure toward the threshold, capped below the aircraft, and flies a descent rate; below the path it shallows, never climbs
-  - occupied-runway go-around (`OccupiedRunwayGoAround`); lateral-alignment go-around (`CheckLateralAlignmentGate`: inside 1 nm, >0.08 nm off the live assigned runway's centerline, established track, not realigning by the threshold, 3 s sustain; retarget/join grace); then the no-clearance warning/go-around at the instrument minimums (`MinimumsAltitudeFt`: a named-fix MAP's altitude, else threshold elevation + 200 ft; CIFP carries no DA/MDA), otherwise 200 ft AGL (a visual)
+  - occupied-runway go-around (`OccupiedRunwayGoAround`, flag `RunwayOccupied`); lateral-alignment go-around (flag `ApproachQuality`; `CheckLateralAlignmentGate`: inside 1 nm, >0.08 nm off the live assigned runway's centerline, established track, not realigning by the threshold, 3 s sustain; retarget/join grace); then the no-clearance warning/go-around at the instrument minimums (ungated: no setting turns it off) (`MinimumsAltitudeFt`: a named-fix MAP's altitude, else threshold elevation + 200 ft; CIFP carries no DA/MDA), otherwise 200 ft AGL (a visual)
   - illegal intercept check (§5-9-1)
   - uncontrolled decel stages: clean → approach flap (`FinalApproachSpeedSchedule`, ~9 nm) → 1.3·Vref (5 nm) → Vref at a per-aircraft distance (`FinalApproachSpeedVariety`); the flap/config latches fire only at the stage's kinematic trigger, not merely from already being at/below the stage speed, so an arrival sped back up after a restore still flies the stage later
   - `FasReachGateNm` / `MaxConfigTriggerNm` / `ApproachFlapTriggerHeadroomNm` and `ConfigurationReachGateNm` are internal for `SimulationEngine.Generators`' post-ceiling speed-restore gate
