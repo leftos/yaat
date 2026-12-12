@@ -18,8 +18,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// An approach follower that keeps its approach spaces on its lead by speed before final approach speed: on a course
 /// intercept, on an approach's fixes and on final before the FAS bleed. Spacing works about the lead's speed, only slows the
 /// follower (never above the phase's ceiling, never below its approach speed), stands down for an explicit speed and a
-/// lateral-only join and inside the stabilization window, restores the ceiling when the lead lands, and an approach follower
-/// unable to hold spacing at its floor drops only the follow. Real KOAK 28R navdata and the real KOAK ILS 28R clearance.
+/// lateral-only join and inside the stabilization window, keeps the speed it was pulled to when the lead lands, and an
+/// approach follower unable to hold spacing at its floor drops only the follow. Real KOAK 28R navdata and the real KOAK ILS
+/// 28R clearance.
 /// </summary>
 public class FollowPreFinalSpacingTests(ITestOutputHelper output)
 {
@@ -632,8 +633,12 @@ public class FollowPreFinalSpacingTests(ITestOutputHelper output)
         Assert.Equal(200.0, follower.Targets.TargetSpeed);
     }
 
+    /// <summary>
+    /// The lead landing ends the spacing, and the follower keeps the speed the spacing had pulled it to: only ever a slowdown, so
+    /// the restore never speeds it back up toward the intercept ceiling.
+    /// </summary>
     [Fact]
-    public void Spacing_LeadOnGround_RestoresTheCeiling()
+    public void Spacing_LeadOnGround_KeepsTheSlowerSpeed()
     {
         SimulationEngine engine = BuildEngine();
         AircraftState follower = AddInterceptFollower(engine, "C172", 6.0, 0.8, 90);
@@ -641,14 +646,66 @@ public class FollowPreFinalSpacingTests(ITestOutputHelper output)
         double ceiling = InterceptCeiling("C172");
         TickSeconds(engine, follower, 1.0);
         Assert.True(follower.Targets.TargetSpeed < ceiling - 5.0, $"spacing target {follower.Targets.TargetSpeed:F1} kt, ceiling {ceiling:F1} kt");
+        double slowed = follower.Targets.TargetSpeed!.Value;
 
         lead.IsOnGround = true;
         TickSeconds(engine, follower, 0.25);
 
         Assert.Null(follower.Approach.FollowingCallsign);
         Assert.IsType<InterceptCoursePhase>(follower.Phases!.CurrentPhase);
-        Assert.NotNull(follower.Targets.TargetSpeed);
-        Assert.Equal(ceiling, follower.Targets.TargetSpeed.Value, 3);
+        Assert.Equal(slowed, follower.Targets.TargetSpeed!.Value, 3);
+    }
+
+    /// <summary>A follower already at the intercept ceiling when its lead lands stays there: the restore never raises a speed.</summary>
+    [Fact]
+    public void Spacing_LeadOnGround_AtTheCeiling_StaysAtTheCeiling()
+    {
+        SimulationEngine engine = BuildEngine();
+        AircraftState follower = AddInterceptFollower(engine, "C172", 12.0, 0.8, 90);
+        AircraftState lead = AddLeadOffFinal(engine, "C172", 8.0, 0.0, 110);
+        double ceiling = InterceptCeiling("C172");
+        TickSeconds(engine, follower, 1.0);
+        Assert.Equal(Leader, follower.Approach.FollowingCallsign);
+        Assert.Equal(ceiling, follower.Targets.TargetSpeed!.Value, 3);
+
+        lead.IsOnGround = true;
+        TickSeconds(engine, follower, 0.25);
+
+        Assert.Null(follower.Approach.FollowingCallsign);
+        Assert.Equal(ceiling, follower.Targets.TargetSpeed!.Value, 3);
+    }
+
+    /// <summary>
+    /// Having kept its slower speed after the lead lands, the follower starts final approach inside the FAS trigger: the
+    /// per-tick FAS stage flies it at Vapp — the wind adjustment comes from the phase that owns final approach speed, not from
+    /// the spacing restore.
+    /// </summary>
+    [Fact]
+    public void Spacing_LeadOnGround_ThenFinalApproach_FliesVapp()
+    {
+        SimulationEngine engine = BuildEngine();
+        RunwayInfo rwy = Oak28R();
+        engine.World.Weather = new WeatherProfile { WindLayers = [new WindLayer { Direction = rwy.TrueHeading.Degrees, Speed = 15 }] };
+        AircraftState follower = AddInterceptFollower(engine, "C172", 6.0, 0.8, 90);
+        AircraftState lead = AddLeadOffFinal(engine, "C172", 5.6, 0.4, 90);
+        TickSeconds(engine, follower, 1.0);
+        lead.IsOnGround = true;
+        TickSeconds(engine, follower, 0.25);
+        Assert.Null(follower.Approach.FollowingCallsign);
+
+        follower.Position = OffFinal(rwy, 1.5, 0.0);
+        follower.Altitude = 500;
+        TickSeconds(engine, follower, 1.0);
+
+        Assert.IsType<FinalApproachPhase>(follower.Phases!.CurrentPhase);
+        double vapp = AircraftPerformance.FinalApproachSpeedKts(
+            "C172",
+            AircraftCategorization.Categorize("C172"),
+            engine.World.Weather,
+            rwy.TrueHeading.Degrees
+        );
+        Assert.True(vapp > ApproachSpeed("C172"), $"Vapp {vapp:F1} kt over the bare {ApproachSpeed("C172"):F1} kt");
+        Assert.Equal(vapp, follower.Targets.TargetSpeed!.Value, 3);
     }
 
     [Fact]

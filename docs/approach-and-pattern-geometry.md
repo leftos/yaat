@@ -633,8 +633,9 @@ anchor. Code that hard-codes the threshold breaks offset approaches.
 `min(current target ?? IAS, 1.3 × FAS)` (`InterceptSpeedFasMultiplier`), not FAS itself — at 250 kt the turn radius is
 too large and would overshoot. An approach clearance has released any assigned speed (7110.65 5-7-1.d; AIM 4-4-12.g), so
 an aircraft already slower than 1.3 × FAS keeps its speed (`FinalApproachPhase`'s FAS stage raises it to Vapp later,
-rather than the intercept speeding it up), while one faster still slows to 1.3 × FAS. A follower's spacing restore
-(`AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing`) can still set 1.3 × FAS (YAAT-2306).
+rather than the intercept speeding it up), while one faster still slows to 1.3 × FAS. The intercept's spacing restore
+(`AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing`) is capped at the speed the follower already flies, so it never
+raises it either.
 `FinalApproachPhase` bleeds the rest to Vref closer in — at a **per-aircraft distance**, not a fixed one (see the
 FAS-reduction-variety note below).
 
@@ -881,7 +882,7 @@ The baseline is the lead's IAS clamped to [floor, ceiling], so the follower sett
 
 Floor: the approach speed plus the wind additive (bare FAS with no assigned runway). Ceiling: 1.3 × the bare approach speed on the intercept; on the approach's fixes a latch of `TargetSpeed ?? IAS` at the first spacing tick, replaced by each fix speed and cleared under an explicit speed (re-latched after it); on final before FAS the latest speed the phase's schedule wrote, else the entry latch, kept across an S-turn resume.
 
-Both latches are snapshotted (`SpacingCeilingKts`, optional, no schema bump). Gates: an active follow, no explicit ATC speed, not `LateralInterceptOnly`. A lead on the ground restores the ceiling (`CheckLeadLifecycleRestoringSpacing`); inside the 60 s stabilization window nothing is written; a follow that ends any other way keeps the spaced speed.
+Both latches are snapshotted (`SpacingCeilingKts`, optional, no schema bump). Gates: an active follow, no explicit ATC speed, not `LateralInterceptOnly`. A lead on the ground restores the ceiling (`CheckLeadLifecycleRestoringSpacing`); on the intercept the follower instead keeps its speed, the ceiling there being capped at the speed it already flies, while on the approach's fixes and on final before FAS the restore is unchanged. Inside the 60 s stabilization window nothing is written; a follow that ends any other way keeps the spaced speed.
 
 While following, `FlightPhysics.UpdateSpeedPlanning` never accelerates toward an at-or-below fix limit. The minimum-speed "unable" cancel on a kept approach clears only the follow; an IFR follower on a kept approach (before final, or in `FinalApproachPhase` with an `ActiveApproach`) also gets `{Callsign} visual separation terminated — radar separation required`. Tests: `FollowPreFinalSpacingTests`.
 

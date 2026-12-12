@@ -555,36 +555,21 @@ public sealed class FinalApproachPhase : Phase
             return;
         }
 
-        double approachSpeed = AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
-        double configSpeed = approachSpeed * ConfigSpeedMultiplier;
+        double fas = FinalApproachSpeedKts(ctx);
+        double configSpeed = fas * ConfigSpeedMultiplier;
         double decelRate = AircraftPerformance.DecelRate(ctx.AircraftType, ctx.Category);
         double reachGate = EffectiveFasReachGateNm(ctx);
 
         double startDist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(_thresholdLat, _thresholdLon));
 
-        // Two-stage decel. Inside the FAS trigger: command Vref directly (FAS implies
-        // past the configuration band, so seed _configSet too). Otherwise check the
-        // configuration gate — heavies arriving at 1.6·Vref bleed to 1.3·Vref before
-        // the stabilized window. If already at or below configSpeed (small jets, or
-        // aircraft handed off from InterceptCoursePhase post-1.3·FAS), leave TargetSpeed
-        // alone so OnTick can fire FAS later.
-        double startFasTrigger = ComputeFasTriggerDistanceNm(
-            ctx.Aircraft.IndicatedAirspeed,
-            approachSpeed,
-            ctx.Aircraft.GroundSpeed,
-            decelRate,
-            reachGate
-        );
-        if (startDist <= startFasTrigger)
+        // A start inside the FAS trigger is left to OnTick's FAS stage, which flies Vapp from the per-tick context
+        // (weather included), so a start inside the trigger and a crossing into it agree. Only the stages ahead of the
+        // bleed start here, on this command-time context: heavies arriving at 1.6·Vref bleed to 1.3·Vapp before the
+        // stabilized window, and an aircraft already at or below that speed leaves TargetSpeed alone.
+        double startFasTrigger = ComputeFasTriggerDistanceNm(ctx.Aircraft.IndicatedAirspeed, fas, ctx.Aircraft.GroundSpeed, decelRate, reachGate);
+        if (startDist > startFasTrigger)
         {
-            ctx.Targets.TargetSpeed = approachSpeed;
-            _fasSet = true;
-            _configSet = true;
-            _flapSet = true;
-        }
-        else
-        {
-            TickPreConfigurationStages(ctx, startDist, approachSpeed, decelRate, reachGate);
+            TickPreConfigurationStages(ctx, startDist, fas, decelRate, reachGate);
         }
 
         double startXte = GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, new LatLon(_anchorLat, _anchorLon), _finalApproachCourse);
@@ -598,7 +583,7 @@ public sealed class FinalApproachPhase : Phase
                 _runwayHeading.Degrees,
                 startDist,
                 ctx.Aircraft.Altitude,
-                approachSpeed,
+                fas,
                 configSpeed,
                 _configSet,
                 _fasSet,
