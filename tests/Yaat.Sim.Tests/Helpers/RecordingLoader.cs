@@ -11,7 +11,8 @@ public static class RecordingLoader
     // One decode per recording file per test process. SessionRecording is init-only and the engine
     // never mutates Actions (AircraftState.FromSnapshot copies the spawn DTOs), so parallel test
     // classes can share an instance. Test classes that use the same recording (typically 5-10 [Fact]s
-    // each) otherwise re-decode every Brotli snapshot per test.
+    // each) otherwise re-decode every Brotli snapshot per test. A test that edits a recording (inserts an action, say) takes its
+    // own copy from LoadFresh: an edit to a cached one reaches every later test of that file.
     private static readonly ConcurrentDictionary<string, SessionRecording?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -22,6 +23,11 @@ public static class RecordingLoader
     /// <exception cref="InvalidOperationException">The recording pins wind grids and an isolated scope is open.</exception>
     public static SessionRecording? Load(string path) =>
         RefuseWindGridsInIsolation(Cache.GetOrAdd(Path.GetFullPath(path), static p => RefuseWindGridsInIsolation(LoadUncached(p))));
+
+    /// <summary>
+    /// A copy of the recording at <paramref name="path"/> that no other test shares, decoded afresh, for a test that edits it.
+    /// </summary>
+    public static SessionRecording? LoadFresh(string path) => LoadUncached(Path.GetFullPath(path));
 
     private static SessionRecording? RefuseWindGridsInIsolation(SessionRecording? recording)
     {

@@ -254,7 +254,7 @@ public class RunScenarioStripMovesTests
     [Fact]
     public void RecordedSettingOffAtZero_SuppressesThePresetMovesOnReplay()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        SessionRecording? recording = RecordingLoader.LoadFresh(RecordingPath);
         if ((recording is null) || (TestVnasData.NavigationDb is null))
         {
             return;
@@ -284,6 +284,8 @@ public class RunScenarioStripMovesTests
             Assert.True(strip is not null, $"{callsign}: no strip");
             Assert.NotEqual(localBayId, strip.BayId);
         }
+
+        Assert.DoesNotContain(RecordingLoader.Load(RecordingPath)!.Actions, a => a is RecordedSettingChange { Setting: "RunScenarioStripMoves" });
     }
 
     [Fact]
