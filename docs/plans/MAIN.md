@@ -1256,6 +1256,7 @@
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
 - [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
+- [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
 
 ## Taxi append
 
@@ -1962,6 +1963,7 @@
 - [ ] YAAT-2947 Give AirportSidecarLoader its SimLog logger
 - [ ] YAAT-2954 Give CommandParser its SimLog logger
 - [ ] YAAT-2960 Split CommandDispatcher.ApplyCommandCore under the function length limit
+- [ ] YAAT-3739 Restore the lost P/CG "CLEAR OF THE RUNWAY" text in the local 7110.65 reference
 
 ## GuideCapture, release and Discord tooling
 
@@ -1997,6 +1999,7 @@
 ## Backlog
 
 - [ ] YAAT-683 Read back unable for a RES HS or CROSS…HS the aircraft cannot make
+- [ ] YAAT-3738 One crossing-clear judgement for the go-around pilot and the solo evaluator
 - [ ] YAAT-696 Clear an unable hold-short bar's moved stop when a CROSS re-arms it
 - [ ] YAAT-766 Refuse CROSS at a departure hold the aircraft has reached
 - [ ] YAAT-1347 Measure a shaped onward segment by its polyline in a crossing's route-own tail clearance
@@ -2017,6 +2020,9 @@
 - [ ] YAAT-3642 Adding a blank strip from a touch menu pops the iPad soft keyboard
 - [ ] YAAT-3669 Route the four phase turn-rate expressions through FlightPhysics.TurnRateFor
 - [ ] YAAT-3670 Scope heading-vector overlay ignores a TRATE override; read AircraftModel.TurnRateDegPerSec
+- [ ] YAAT-3740 Split ApplySettingChange and RecordSeededSessionSettings under the function-length limit
+- [ ] YAAT-3742 Move the older OccupiedRunwayGoAroundTests off the synthetic runway onto real navdata
+- [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
 
 ## Design files
 
