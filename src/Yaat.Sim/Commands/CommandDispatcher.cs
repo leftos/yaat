@@ -765,7 +765,18 @@ public static class CommandDispatcher
             return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = departureRefusal };
         }
 
-        compound = NormalizeCrossThenClearanceAtCrossingHold(compound, aircraft, phaseBefore, hadPendingCrossing, ctx);
+        // A go-around and an altitude in the leading block are one go-around carrying that altitude, folded before the phase
+        // gate judges either: the climb-and-maintain must not clear the approach the go-around flies (YAAT-3491).
+        (CompoundCommand foldedCompound, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldTransmission(
+            compound,
+            ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft)
+        );
+        if (goAroundRefusal is not null)
+        {
+            return new DispatchRoutePlan(DispatchRoute.Refused, foldedCompound, ctx) { Refusal = goAroundRefusal };
+        }
+
+        compound = NormalizeCrossThenClearanceAtCrossingHold(foldedCompound, aircraft, phaseBefore, hadPendingCrossing, ctx);
 
         // The first block's view of its transmission: a takeoff or line-up clearance after its CROSS carries that crossing.
         ctx = ForTransmissionBlock(ctx, compound.Blocks, 0);
@@ -6916,6 +6927,15 @@ public static class CommandDispatcher
         bool firedFromQueue
     )
     {
+        // A block queued as typed folds when it fires, so a fired "AT FIX CM 050, GA" is judged as one go-around (YAAT-3491).
+        int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(ac);
+        (List<ParsedCommand> commands, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldBlock(captured, presentAltitudeFt);
+        if (goAroundRefusal is not null)
+        {
+            return goAroundRefusal;
+        }
+
+        captured = commands;
         Phase? phaseAtStart = ac.Phases?.CurrentPhase;
         bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
         bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
@@ -6923,7 +6943,6 @@ public static class CommandDispatcher
         var outcome = new CapturedBlockOutcome();
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
         int driverIndex = FindPhaseGateDriverIndex(captured);
-        int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(ac);
 
         for (int index = 0; index < captured.Count; index++)
         {

@@ -250,9 +250,11 @@ public sealed partial class SimulationEngine
 
         if (result.Success)
         {
+            // The read-back verbalizes the instruction as applied: a block folded into one go-around is read back as one
+            // (YAAT-3491), while the recording and the echo keep the typed source string.
             ApplyAcceptedDispatch(
                 aircraft,
-                compound,
+                GoAroundAltitudeFold.FoldTransmission(compound, ApproachCommandHandler.PresentAltitudeRoundedToTravel(aircraft)).Compound,
                 result,
                 capture,
                 new DispatchFlags(human, answering, soloTrainingMode, elapsedSeconds, acknowledgedBefore)
