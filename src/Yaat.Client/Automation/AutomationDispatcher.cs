@@ -57,6 +57,7 @@ public sealed class AutomationDispatcher
         Register(new DragHandler(registry, pointers));
         Register(new SendKeysHandler(registry, targets));
         Register(new SetTextHandler(registry, targets));
+        Register(new SelectItemHandler(registry, targets));
         Register(new FocusHandler(registry, targets));
         Register(new WaitForHandler(engine, time));
         var screenshots = new ScreenshotHandler(registry, targets, clientOrigin);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -272,6 +273,173 @@ public sealed class AutomationInputTests : AutomationHostFixture
         Assert.Equal("new text", box.Text);
         Assert.Equal(8, box.CaretIndex);
     }
+
+    [AvaloniaFact]
+    public async Task SelectItem_ByText_SelectsWithoutOpeningThePopup()
+    {
+        var combo = new ComboBox
+        {
+            Name = "Artcc",
+            MaxDropDownHeight = 60,
+            ItemsSource = LongItemList(),
+        };
+        ShowWindow("ComboWindow", new StackPanel { Children = { combo } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement result = Result(await Send(client, ProtocolMethods.SelectItem, new { selector = "#Artcc", text = " zoa " }));
+
+        Assert.Equal(30, result.GetProperty("index").GetInt32());
+        Assert.Equal("ZOA", result.GetProperty("text").GetString());
+        Assert.Equal("ZOA", combo.SelectedItem);
+        Assert.False(combo.IsDropDownOpen, "select_item never opens the popup");
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_UnknownText_FailsListingItems()
+    {
+        var combo = new ComboBox { Name = "Artcc", ItemsSource = LongItemList() };
+        ShowWindow("ComboWindow", new StackPanel { Children = { combo } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement error = Error(
+            await Send(client, ProtocolMethods.SelectItem, new { selector = "#Artcc", text = "ZO" }),
+            AutomationErrorCodes.InvalidParam
+        );
+
+        string? message = error.GetProperty("message").GetString();
+        Assert.Contains("'ZO'", message, StringComparison.Ordinal);
+        Assert.Contains("A00", message, StringComparison.Ordinal);
+        Assert.Contains("A09", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("A10", message, StringComparison.Ordinal);
+        Assert.Equal(-1, combo.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_ByIndex_SelectsThatItem()
+    {
+        var combo = new ComboBox { Name = "Artcc", ItemsSource = LongItemList() };
+        ShowWindow("ComboWindow", new StackPanel { Children = { combo } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement result = Result(await Send(client, ProtocolMethods.SelectItem, new { selector = "#Artcc", index = 30 }));
+
+        Assert.Equal(30, result.GetProperty("index").GetInt32());
+        Assert.Equal("ZOA", result.GetProperty("text").GetString());
+        Assert.Equal("ZOA", combo.SelectedItem);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_TextOfTwoItems_IsRefusedListingTheirIndexes()
+    {
+        var combo = new ComboBox { Name = "Airport", ItemsSource = new[] { "SFO", "OAK", "SFO" } };
+        ShowWindow("ComboWindow", new StackPanel { Children = { combo } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement error = Error(
+            await Send(client, ProtocolMethods.SelectItem, new { selector = "#Airport", text = "sfo" }),
+            AutomationErrorCodes.InvalidParam
+        );
+
+        Assert.Contains("(indexes 0, 2); give 'index'", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal(-1, combo.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_HandlerResetsTheSelection_RestoresTheOldItemAndReports()
+    {
+        var combo = new ComboBox
+        {
+            Name = "Artcc",
+            ItemsSource = new[] { "ZAB", "ZLA", "ZOA" },
+            SelectedIndex = 0,
+        };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedIndex == 2)
+            {
+                combo.SelectedIndex = 1;
+            }
+        };
+        ShowWindow("ComboWindow", new StackPanel { Children = { combo } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement error = Error(
+            await Send(client, ProtocolMethods.SelectItem, new { selector = "#Artcc", text = "zoa" }),
+            AutomationErrorCodes.InvalidParam
+        );
+
+        Assert.EndsWith("sent 2 'ZOA', read back 1 'ZLA'; restored 0 'ZAB'", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal("text", error.GetProperty("details").GetProperty("param").GetString());
+        Assert.Equal(0, combo.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_DisabledCombo_ReportsDisabled()
+    {
+        var combo = new ComboBox
+        {
+            Name = "Artcc",
+            ItemsSource = new[] { "ZOA" },
+            IsEnabled = false,
+        };
+        ShowWindow("ComboWindow", new StackPanel { Children = { combo } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement error = Error(
+            await Send(client, ProtocolMethods.SelectItem, new { selector = "#Artcc", index = 0 }),
+            AutomationErrorCodes.ElementDisabled
+        );
+
+        Assert.Equal(nameof(ComboBox), error.GetProperty("details").GetProperty("elementType").GetString());
+        Assert.Equal(-1, combo.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_NotACombo_IsRefused()
+    {
+        ShowWindow("ComboWindow", new TextBlock { Name = "Label", Text = "ZOA" }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement error = Error(
+            await Send(client, ProtocolMethods.SelectItem, new { selector = "#Label", text = "ZOA" }),
+            AutomationErrorCodes.InvalidParam
+        );
+
+        Assert.Equal("selector", error.GetProperty("details").GetProperty("param").GetString());
+        Assert.Contains("not a ComboBox", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task SelectItem_TargetHoldingTwoCombos_IsAmbiguous()
+    {
+        var first = new ComboBox { Name = "First", ItemsSource = new[] { "ZOA" } };
+        var second = new ComboBox { Name = "Second", ItemsSource = new[] { "ZOA" } };
+        ShowWindow("ComboWindow", new StackPanel { Name = "Pair", Children = { first, second } }, null);
+        using AutomationHost host = StartHost(() => Windows);
+        await using AutomationPipeTestClient client = await Connect();
+
+        JsonElement error = Error(
+            await Send(client, ProtocolMethods.SelectItem, new { selector = "#Pair", text = "ZOA" }),
+            AutomationErrorCodes.AmbiguousSelector
+        );
+
+        string? message = error.GetProperty("message").GetString();
+        Assert.Contains("'First'", message, StringComparison.Ordinal);
+        Assert.Contains("'Second'", message, StringComparison.Ordinal);
+        Assert.Equal(-1, first.SelectedIndex);
+        Assert.Equal(-1, second.SelectedIndex);
+    }
+
+    /// <summary>Thirty filler items, more than a combo's popup shows, then ZOA at index 30.</summary>
+    private static List<string> LongItemList() =>
+        [.. Enumerable.Range(0, 30).Select(i => string.Create(CultureInfo.InvariantCulture, $"A{i:D2}")), "ZOA"];
 
     [AvaloniaFact]
     public async Task Focus_FocusableElement_TakesFocus()

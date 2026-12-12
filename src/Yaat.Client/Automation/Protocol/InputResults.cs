@@ -41,5 +41,8 @@ public sealed record SendKeysResult(int NodeId, int Strokes);
 /// <summary>The result of <c>set_text</c>: the text box written and its text.</summary>
 public sealed record SetTextResult(int NodeId, string Text);
 
+/// <summary>The result of <c>select_item</c>: the ComboBox, the index of the item now selected and that item's displayed text.</summary>
+public sealed record SelectItemResult(int NodeId, int Index, string Text);
+
 /// <summary>The result of <c>focus</c>: the element that took the focus.</summary>
 public sealed record FocusResult(int NodeId);
