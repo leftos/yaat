@@ -29,6 +29,7 @@
 - An aircraft on an approach keeps its ATC-assigned speed past a fix with a published speed limit; a controller crossing speed there is still flown.
 - On a computer set to a language that writes decimals with a comma, pilot readbacks, command responses and range lines use a decimal point, and clocks a colon.
 - Line up and wait and takeoff readbacks name a downfield intersection ("runway 1R at M"); bars at runway's full-length entrance are no longer called intersections.
+- Arrivals no longer go around for a leader turning off, or a departure on a crossing runway, that clears the runway in time.
 - A departure on a SID with a radar-vector segment checks in "climbing to" its cleared altitude, not "climbing via", unless climb via was issued.
 - S-turns (MLS, MRS) given on an approach before the final approach fix are flown at approach speed, then the approach resumes at the next fix.
 - A missed approach starting with a climb-to-altitude leg (SFO ILS 19L) turns at that altitude once past the missed approach point.

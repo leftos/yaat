@@ -771,6 +771,68 @@ public class OccupiedRunwayGoAroundTests
         Assert.False(blocker.IsProjected);
     }
 
+    /// <summary>
+    /// A <paramref name="type"/> on SFO 1R with its centre <paramref name="shortFt"/> short of 28L's centreline, rolling at
+    /// <paramref name="speedKts"/> in <paramref name="phase"/>, and 28L, the runway it is judged on.
+    /// </summary>
+    private static (RunwayInfo Sfo28L, AircraftState Departure) On1RAcross28L(string type, double shortFt, double speedKts, Phase phase)
+    {
+        RunwayInfo sfo28L = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28L"));
+        RunwayInfo sfo1R = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "1R"));
+        var threshold1R = new LatLon(sfo1R.ThresholdLatitude, sfo1R.ThresholdLongitude);
+        double intersectionFt = Enumerable
+            .Range(0, 1201)
+            .Select(i => i * 10.0)
+            .MinBy(alongFt => RunwayHoldBars.CentrelineFt(sfo28L, GeoMath.ProjectPoint(threshold1R, sfo1R.TrueHeading, alongFt / GeoMath.FeetPerNm)));
+        return (sfo28L, OnRunwayIn(sfo1R, type, intersectionFt - shortFt, speedKts, phase));
+    }
+
+    /// <summary>The blocker <see cref="OccupiedRunwayGoAround.FindBlockingOccupant"/> finds on 28L for <paramref name="departure"/> alone.</summary>
+    private static OccupiedRunwayGoAround.BlockingOccupant? BlockerOn28L(RunwayInfo sfo28L, AircraftState departure, double seconds) =>
+        OccupiedRunwayGoAround.FindBlockingOccupant([departure], ArrivalSecondsOut(sfo28L, "B738", seconds), sfo28L, layout: null, seconds);
+
+    [Fact]
+    public void FindBlockingOccupant_DepartureRollingSlowlyAcrossFromAnIntersectingRunway_IsProjected()
+    {
+        // A B77W rolling on SFO 1R at 18 kt with its centre 90 ft short of 28L's centreline: its tail leaves 28L's 150 ft go-around
+        // band only after the arrival's threshold 10 s out (3-10-4.a.1 not met), so it blocks as a projection the arrival keeps
+        // watching rather than outright.
+        (RunwayInfo sfo28L, AircraftState departure) = On1RAcross28L("B77W", shortFt: 90.0, speedKts: 18, new TakeoffPhase());
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerOn28L(sfo28L, departure, 10.0);
+
+        Assert.NotNull(blocker);
+        Assert.True(blocker.IsProjected);
+        Assert.Same(departure, blocker.Aircraft);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_DepartureStoppedOnAnIntersectingRunwayInsideTheBand_IsOutright()
+    {
+        // A B738 in its takeoff phase on SFO 1R standing on 28L's centreline: no motion to project, so it blocks from the decision
+        // window like any other stopped occupant.
+        (RunwayInfo sfo28L, AircraftState departure) = On1RAcross28L("B738", shortFt: 0.0, speedKts: 0, new TakeoffPhase());
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerOn28L(sfo28L, departure, 25.0);
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+    }
+
+    [Fact]
+    public void FindBlockingOccupant_RotorcraftDepartingOnAnIntersectingRunway_IsOutright()
+    {
+        // A helicopter in its takeoff phase moving along SFO 1R across 28L at 20 kt: a preceding rotorcraft has no §3-10-3 or
+        // §3-10-4 exception, so it is refused outright, not watched as a departure.
+        (RunwayInfo sfo28L, AircraftState departure) = On1RAcross28L("EC35", shortFt: 0.0, speedKts: 20, new TakeoffPhase());
+
+        OccupiedRunwayGoAround.BlockingOccupant? blocker = BlockerOn28L(sfo28L, departure, 25.0);
+
+        Assert.NotNull(blocker);
+        Assert.False(blocker.IsProjected);
+        Assert.Contains("rotorcraft", blocker.Reason, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ProjectedCrosser_ArrivalDroppingThroughTheFloor_CommitsBeforeTheCommitPoint()
     {
@@ -857,6 +919,104 @@ public class OccupiedRunwayGoAroundTests
         exiting.Phases.CurrentPhase!.Status = PhaseStatus.Active;
 
         Assert.False(GoesAroundAtOak(oak.Runway, oak.Layout, exiting, "B738", out _));
+    }
+
+    /// <summary>A landed B738 at <paramref name="position"/> on its exit onto <paramref name="oak"/>'s bar, off the centreline.</summary>
+    private static AircraftState TurningOffOnto(
+        (AirportGroundLayout Layout, RunwayInfo Runway, GroundNode Bar) oak,
+        LatLon position,
+        TrueHeading heading,
+        double groundSpeedKts
+    )
+    {
+        var exiting = new AircraftState
+        {
+            Callsign = "EXIT1",
+            AircraftType = "B738",
+            Position = position,
+            TrueHeading = heading,
+            TrueTrack = heading,
+            Altitude = oak.Runway.ElevationFt,
+            IndicatedAirspeed = groundSpeedKts,
+            IsOnGround = true,
+            Phases = new PhaseList { AssignedRunway = oak.Runway },
+        };
+        exiting.Phases.Add(
+            RunwayExitPhase.FromSnapshot(
+                new RunwayExitPhaseDto
+                {
+                    Status = (int)PhaseStatus.Active,
+                    ElapsedSeconds = 20,
+                    ExitNodeId = oak.Bar.Id,
+                    ReachedExitNode = false,
+                    ExitSpeed = groundSpeedKts,
+                    TimeSinceLastLog = 0,
+                    RunwayHeadingDeg = oak.Runway.TrueHeading.Degrees,
+                    ExitStateValue = (int)RunwayExitPhase.ExitState.FollowingExitPath,
+                },
+                oak.Layout
+            )
+        );
+        exiting.Phases.CurrentPhase!.Status = PhaseStatus.Active;
+        return exiting;
+    }
+
+    [Fact]
+    public void TurningOffLeaderReachingTheBarBeforeTheThreshold_NoGoAround()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // A landed B738 5 ft off the centreline abeam F, 5 degrees into its 90-degree turn-off at 20 kt: its tail closes on the band
+        // edge too slowly to leave it before the threshold, but its rollout along the exit reaches the bar first, so it is clear.
+        LatLon foot = GeoMath
+            .FootOfPerpendicular(oak.Bar.Position, new LatLon(oak.Runway.Lat1, oak.Runway.Lon1), new LatLon(oak.Runway.Lat2, oak.Runway.Lon2))
+            .Foot;
+        var towardBar = new TrueHeading(GeoMath.BearingTo(foot, oak.Bar.Position));
+        double runwayDeg = oak.Runway.TrueHeading.Degrees;
+        double turnDeg = (oak.Runway.TrueHeading.SignedAngleTo(towardBar) > 0.0) ? 5.0 : -5.0;
+        AircraftState exiting = TurningOffOnto(
+            (oak.Layout, oak.Runway, oak.Bar),
+            GeoMath.ProjectPoint(foot, towardBar, 5.0 / GeoMath.FeetPerNm),
+            new TrueHeading(runwayDeg + turnDeg),
+            groundSpeedKts: 20
+        );
+        AircraftState arrival = ArrivalOnFinal(oak.Runway, "B738", 0.48, aglFt: 200, verticalSpeedFpm: -600);
+        double seconds = RunwayOccupancy.SecondsToLandingThreshold(arrival, oak.Runway, oak.Layout);
+        SameRunwayArrivalProtection.LeaderRollout rollout = Assert.NotNull(SameRunwayArrivalProtection.TryBuildRollout(exiting, 0.0));
+        double rolloutSeconds = SameRunwayArrivalProtection.SecondsToRunwayClear(rollout);
+
+        Assert.True(seconds <= OccupiedRunwayGoAround.MovingOccupantCommitSeconds, $"threshold in {seconds:F1} s");
+        Assert.True(rolloutSeconds <= seconds, $"rollout clear in {rolloutSeconds:F1} s, threshold in {seconds:F1} s");
+        Assert.False(GoesAroundWith((oak.Runway, oak.Layout), exiting, arrival));
+    }
+
+    [Fact]
+    public void ExitingLeaderCommandedToStop_TailOutOfTheBand_NoGoAround()
+    {
+        if (RunwayBarFixture.RunwayBar("OAK", "33", "F") is not { } oak)
+        {
+            return;
+        }
+
+        // A landed B738 on its exit onto F, commanded to a stop with its tail 10 ft beyond the go-around band: nothing of it is in
+        // the landing corridor the arriving pilot sees.
+        double barFt = RunwayHoldBars.CentrelineFt(oak.Runway, oak.Bar.Position);
+        double bandFt = OccupiedRunwayGoAround.GoAroundEdgeBandFt(oak.Runway, oak.Layout, oak.Bar);
+        AircraftState placed = RunwayOccupancyTests.SquareToTheRunway(
+            oak.Runway,
+            oak.Bar,
+            "B738",
+            facingRunway: false,
+            barFt - (bandFt + 10.0),
+            alongFt: 0
+        );
+        AircraftState exiting = TurningOffOnto((oak.Layout, oak.Runway, oak.Bar), placed.Position, placed.TrueHeading, groundSpeedKts: 10);
+        exiting.Targets.TargetSpeed = 0;
+
+        Assert.False(GoesAroundAt((oak.Runway, oak.Layout), exiting, "B738", PastTheCommitPointNm, out _));
     }
 
     [Fact]
