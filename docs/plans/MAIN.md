@@ -4,7 +4,19 @@
 
 ## Do first
 
+- [ ] YAAT-3756 EnsureSherpaNativesTests.No_Source_Refuses_A_Publish throws HttpListenerException from LoopbackSource.Dispose (flaky) · release vNext — Urgent · Test fixtures and harness
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
+- [ ] YAAT-3757 Split CommandDispatcher.cs, FlightPhysics.cs and GroundNavigator.cs into files by responsibility — High · Docs, agent tooling and repo hygiene
+
+## Missed approach legs (feat/missed-approach)
+
+- [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
+  - [ ] YAAT-3723 Fly a VI/CI first missed-approach leg to the intercept and a VM/FM first leg as heading until vectored · release vNext
+  - [ ] YAAT-3490 Do not fly an FA missed-approach leg back to its starting fix (KCDS S36 turns toward RW36) · release vNext
+  - [ ] YAAT-3482 Fly a published missed approach's early turn instead of runway heading to the full missed altitude · release vNext
+  - [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude · release vNext
+  - [ ] YAAT-3744 Fly a missed approach leg's coded turn direction instead of the shortest turn · release vNext
+  - [ ] YAAT-3745 Take the missed approach altitude from the procedure, not the first missed fix with an altitude · release vNext
 
 ## YAATEdit in YAAT
 
@@ -149,7 +161,6 @@
 
 ## Controller-AI coaching
 
-- [ ] YAAT-3723 Fly a VI/CI first missed-approach leg to the intercept and a VM/FM first leg as heading until vectored · release vNext
 - [ ] YAAT-1246 Explore codifying coaching session 1's ground lessons into GroundBrain decisions
 - [ ] YAAT-2675 AI Ground: re-check an issued push before it starts, and let a new PUSH replace a pending one
 - [ ] YAAT-3022 Work the open rows of the SFO local-technique study
@@ -282,9 +293,13 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (20/22 done)
+### 1 Defects (20/26 done)
 - [ ] YAAT-867 Carry a multi-runway CROSS EXP through an armed follow
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK
+- [ ] YAAT-3747 A follower crossing a runway cannot be held short of the next runway (CrossingRunwayPhase rejects HS)
+- [ ] YAAT-3748 A held follower refuses a runway hold short its armed follow is not cleared across
+- [ ] YAAT-3749 A refused RES to a rolling follower still arms its hold shorts and crossings on the assigned route
+- [ ] YAAT-3750 A HOLD chained after a follower CROSS that carries a hold short fires at once
 
 ### 2 Refinements and rulings (7/10 done)
 - [ ] YAAT-659 Accept HS in Following, Holding In Position and Holding After Exit so Hold short of reaches every routed aircraft · release vNext
@@ -665,13 +680,13 @@
 
 ## Approaches and holds
 
-### 1 Defects (34/65 done)
+### 1 Defects (35/62 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback · release vNext
 - [ ] YAAT-203 Measure ApproachEvaluator separation at a common instant, not the current lead · release vNext
 - [ ] YAAT-1909 Fly a queued hold's standard leg at the altitude its block assigns, as the overlay draws it · release vNext
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext
-- [ ] YAAT-2306 Final approach started inside its FAS trigger flies the no-wind approach speed · release vNext
+- [/] YAAT-2306 Final approach started inside its FAS trigger flies the no-wind approach speed · release vNext
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext
 - [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course · release vNext
 - [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course · release vNext
@@ -683,11 +698,7 @@
 - [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix · release vNext
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
-- [ ] YAAT-3482 Fly a published missed approach's early turn instead of runway heading to the full missed altitude · release vNext
-- [ ] YAAT-3489 Rebuild missed approach phases after a snapshot restore (ApproachClearance.Procedure is not restored) · release vNext
-- [ ] YAAT-3490 Do not fly an FA missed-approach leg back to its starting fix (KCDS S36 turns toward RW36) · release vNext
-- [ ] YAAT-3491 A CM before GA in one block inside the FAF cancels the approach, then refuses the GA · release vNext
-- [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude · release vNext
+- [/] YAAT-3491 A CM before GA in one block inside the FAF cancels the approach, then refuses the GA · release vNext
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
 - [ ] YAAT-2424 Stop a localizer intercept steepening to about 40 degrees just after capture
 - [ ] YAAT-3147 Keep VerticalSpeed current while ApproachNavigationPhase and LandingPhase move the altitude
@@ -695,7 +706,7 @@
 - [ ] YAAT-2068 Recompute a hold's leg length and holding speed when its altitude changes
 - [ ] YAAT-2235 Check what a same-field IFR departure does after takeoff under the route-end hold
 
-### 2 Refinements and rulings (5/22 done)
+### 2 Refinements and rulings (5/24 done)
 - [ ] YAAT-1854 Decide what a HOLD or a different approach does to a pending deferred approach clearance
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
@@ -712,8 +723,10 @@
 - [ ] YAAT-3499 Make the hold after a pre-MAP DCT to the missed-hold fix a clearance-limit hold (pilot asks for further clearance)
 - [ ] YAAT-3510 Run the too-high go-around check at the published MAP for runway-fix missed approach points
 - [ ] YAAT-2069 Decide what an APT in the clearance-limit hold does when a runway is already assigned at the new airport
+- [ ] YAAT-3746 Begin a circling approach's missed approach with a climbing turn toward the landing runway
+- [ ] YAAT-3754 Keep the intercept spacing ceiling at or above Vapp for slow aircraft in strong gusts
 
-### 3 Hygiene and tests (3/11 done)
+### 3 Hygiene and tests (3/12 done)
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
 - [ ] YAAT-1904 Split FinalApproachPhase.OnTick: extract the vertical-guidance block
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
@@ -722,6 +735,7 @@
 - [ ] YAAT-3146 Check the CVA suite for a climb before the gate and a low turn far off course
 - [ ] YAAT-3164 Split InterceptCoursePhase.Capture under the complexity limit
 - [ ] YAAT-3125 Split TryClearedVisualApproach and TryDeferLeadingWait under the size and complexity limits
+- [ ] YAAT-3752 Collapse the six read-time approach-procedure fallbacks made dead by the snapshot re-resolve
 
 ### No milestone
 - [ ] YAAT-3128 Recheck a standing field-in-sight report when a visual is cleared, and void it on a missed approach
@@ -1187,8 +1201,7 @@
 - [ ] YAAT-1502 Rebuild ASDE-X hold bars when a pushed runway footprint changes, not only on a layout or id change
 - [ ] YAAT-1497 Latch a live-traffic shadow's landed-on-runway flag at every ASDE-X facility, not only the primary airport
 
-### 2 Refinements and rulings (0/23 done)
-- [ ] YAAT-1509 Match vNAS's ~58-61 kt rolling edge for ASDE-X runway users (OPP DIR LANDER flip) · release vNext
+### 2 Refinements and rulings (1/23 done)
 - [ ] YAAT-1510 Probe vNAS: arrival vs an opposite-direction departure still under 50 kt (OPP DIR TAXI then DEPARTURE) · release vNext
 - [ ] YAAT-1980 Count a leaver on the runway until its tail, not its position point, is past the runway edge
 - [ ] YAAT-699 Warn on a landing clearance behind an arrival stopped on the runway
@@ -1221,8 +1234,7 @@
 
 ## Scenarios, spawning and fleets
 
-### 1 Defects (9/18 done)
-- [ ] YAAT-3571 An aircraft spawned on the runway never gets Procedure.DepartureRunway · release vNext
+### 1 Defects (10/18 done)
 - [ ] YAAT-2146 Check that ADD attaches the layout of the aircraft's own airport, not the primary's
 - [ ] YAAT-2361 STAR spawn route drops the published fly-over flag on its fixes
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
@@ -1238,8 +1250,7 @@
 - [ ] YAAT-1228 Fill missing airline telephonies (JSX Big Stripe) from JO 7340.2 ch. 3
 - [ ] YAAT-1581 Run airport-keyed auto-track scratchpad rules after the handoff plan is filed
 
-### 3 Hygiene and tests (1/6 done)
-- [ ] YAAT-3007 Reprint after amendment: use StripSpawnDefault's own-bay facility rule · release vNext
+### 3 Hygiene and tests (2/6 done)
 - [ ] YAAT-2363 Bring ArrivalRouteResolver.AppendStarRunwayTransition under complexity 8
 - [ ] YAAT-331 Move the remaining FNV callsign hashes onto one DeterministicHash helper
 - [ ] YAAT-2678 Fold the atomic-write copies into one Yaat.Sim helper
@@ -1390,8 +1401,8 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (11/26 done)
-- [ ] YAAT-3404 PUSHP: take the last leg's line from more than a stub stop edge · release vNext
+### 1 Defects (11/27 done)
+- [/] YAAT-3404 PUSHP: take the last leg's line from more than a stub stop edge · release vNext
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-1245 Push holds indefinitely for an aircraft parked at a neighbouring stand
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
@@ -1406,8 +1417,9 @@
 - [ ] YAAT-3415 PUSHP clearance warning measures along the push taxiway, missing a blocked angled junction
 - [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
 - [ ] YAAT-396 TAXI from a nose-in OAK gate is accepted but the aircraft never moves
+- [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 
-### 2 Refinements and rulings (6/23 done)
+### 2 Refinements and rulings (6/24 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1424,9 +1436,9 @@
 - [ ] YAAT-2136 Mark pushback points inside sidecar preferred taxi routes
 - [ ] YAAT-2137 Sidecar gate information: operators and aircraft types or weights per gate
 - [ ] YAAT-2138 Sidecar gate information: pushback per gate
+- [ ] YAAT-3755 PUSHP on a densely drawn curve: the all-stub fallback chord can end the tow ~30° off the centreline
 
-### 3 Hygiene and tests (4/10 done)
-- [ ] YAAT-3410 PUSHP: hold a scripted PUSHP behind a running tow, and test a second PUSHP that plans and PUSHP while taxiing · release vNext
+### 3 Hygiene and tests (5/10 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
 - [ ] YAAT-2125 Give design-group envelope footprints their own ADG in the outline floor
 - [ ] YAAT-2164 Split GroundCommandHandler.TryPushbackMulti under the complexity limit
@@ -1739,7 +1751,7 @@
 ### 2 Refinements and rulings (18/45 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
-  - [ ] YAAT-3690 Client-driver: select_item for WPF and Avalonia combo boxes (frictions #3, #14) · release vNext
+  - [/] YAAT-3690 Client-driver: select_item for WPF and Avalonia combo boxes (frictions #3, #14) · release vNext
   - [ ] YAAT-3693 Client-driver: real-mode input safety on a CRC not started by crc_launch (frictions #8, #10, #16) · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
@@ -1793,7 +1805,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (40/54 done)
+### 1 Defects (40/55 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
@@ -1964,6 +1976,7 @@
 - [ ] YAAT-2954 Give CommandParser its SimLog logger
 - [ ] YAAT-2960 Split CommandDispatcher.ApplyCommandCore under the function length limit
 - [ ] YAAT-3739 Restore the lost P/CG "CLEAR OF THE RUNWAY" text in the local 7110.65 reference
+- [ ] YAAT-3758 Keep the owner's release placement when triage places a user submission
 
 ## GuideCapture, release and Discord tooling
 
