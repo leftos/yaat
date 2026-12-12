@@ -170,6 +170,7 @@ public static class SettingsSearchCatalog
             Setting(s, "SelectedAutoCrossRunwayModeIndex", "Aircraft cross runways automatically", None),
             Setting(s, "AutoPullUpToParallel", "Auto pull-up to hold short of parallel runway after landing", None),
             Setting(s, "AutoGoAroundOnOccupiedRunway", "Auto go-around when the runway is occupied on short final", None),
+            Setting(s, "RunScenarioStripMoves", "Run scenario strip moves", None),
             Setting(s, "AutoRejectTakeoffOnOccupiedRunway", "Auto rejected takeoff when the runway is blocked ahead", None),
             SettingWithin(s, "AutoArrivalSpacingOnOccupiedRunwayGnd", "GND", ArrivalSpacing, None),
             SettingWithin(s, "AutoArrivalSpacingOnOccupiedRunwayTwr", "TWR", ArrivalSpacing, None),

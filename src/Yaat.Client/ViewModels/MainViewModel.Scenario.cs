@@ -855,6 +855,7 @@ public partial class MainViewModel
         _ = SendAutoCrossRunwayMode();
         _ = SendAutoPullUpToParallel();
         _ = SendAutoGoAroundOnOccupiedRunway();
+        _ = SendRunScenarioStripMoves();
         _ = SendAutoRejectTakeoffOnOccupiedRunway();
         _ = SendAutoArrivalSpacingOnOccupiedRunway();
     }
@@ -1211,6 +1212,7 @@ public partial class MainViewModel
                 -1,
                 false,
                 AutoCrossRunwayMode.Off,
+                true,
                 true,
                 true,
                 true,

@@ -9,6 +9,7 @@
 - In vStrips, a pen writes ink on any strip in four colours picked from the strip menu, synced to every client showing the strip.
 - In vStrips on a touch tablet, two fingers pan the racks and pinch the bay zoom anywhere, strips included; the browser remembers the zoom.
 - The browser vStrips and vTDLS apps work on a touch tablet: press and hold opens menus, and a strip drags after a short move.
+- A "Run scenario strip moves" setting lets the instructor turn off scenario-scripted strip pushes and push strips by hand; typed and CRC moves still work.
 - The Aircraft List has an Age column, and a live-traffic aircraft's right-click menu shows when it last updated, e.g. "Last update 25 s ago (ASDE-X)".
 
 ### Changed

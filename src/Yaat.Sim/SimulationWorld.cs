@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
-using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Airspace;
@@ -413,18 +412,18 @@ public sealed class SimulationWorld
     /// The engine's <c>TickStripDispatches</c> step is the one caller: it applies each through
     /// <see cref="Simulation.Strips.StripCommandHandler"/>, on every run kind. Mirrors <see cref="DrainAllWarnings"/>.
     /// </summary>
-    public List<(string Callsign, Commands.ParsedCommand Command)> DrainAllStripDispatches()
+    public List<(string Callsign, PendingStripDispatch Dispatch)> DrainAllStripDispatches()
     {
-        var result = new List<(string, Commands.ParsedCommand)>();
+        var result = new List<(string, PendingStripDispatch)>();
         lock (_lock)
         {
             foreach (AircraftState ac in _aircraft)
             {
                 if (ac.PendingStripDispatches.Count > 0)
                 {
-                    foreach (ParsedCommand cmd in ac.PendingStripDispatches)
+                    foreach (PendingStripDispatch dispatch in ac.PendingStripDispatches)
                     {
-                        result.Add((ac.Callsign, cmd));
+                        result.Add((ac.Callsign, dispatch));
                     }
 
                     ac.PendingStripDispatches.Clear();

@@ -26,6 +26,7 @@ public class MainViewModelSessionSettingsTests
                 AutoCrossRunwayMode: AutoCrossRunwayMode.All,
                 AutoPullUpToParallel: true,
                 AutoGoAroundOnOccupiedRunway: true,
+                RunScenarioStripMoves: true,
                 AutoRejectTakeoffOnOccupiedRunway: true,
                 AutoArrivalSpacingOnOccupiedRunway: true,
                 ValidateDctFixes: true,
@@ -74,6 +75,7 @@ public class MainViewModelSessionSettingsTests
                 AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
                 AutoPullUpToParallel: false,
                 AutoGoAroundOnOccupiedRunway: false,
+                RunScenarioStripMoves: true,
                 AutoRejectTakeoffOnOccupiedRunway: false,
                 AutoArrivalSpacingOnOccupiedRunway: false,
                 ValidateDctFixes: true,
@@ -106,6 +108,7 @@ public class MainViewModelSessionSettingsTests
                 AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
                 AutoPullUpToParallel: false,
                 AutoGoAroundOnOccupiedRunway: false,
+                RunScenarioStripMoves: true,
                 AutoRejectTakeoffOnOccupiedRunway: false,
                 AutoArrivalSpacingOnOccupiedRunway: false,
                 ValidateDctFixes: false,
@@ -163,6 +166,44 @@ public class MainViewModelSessionSettingsTests
     }
 
     [AvaloniaFact]
+    public void RunScenarioStripMoves_FollowsTheSessionSettingsAndTheLoadResult()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        Assert.True(vm.SessionRunScenarioStripMoves);
+
+        vm.ApplySessionSettings(SessionSettingsWithDepartureDistance(null) with { RunScenarioStripMoves = false });
+        Assert.False(vm.SessionRunScenarioStripMoves);
+
+        vm.ApplySessionSettingsFromLoadScenarioResult(LoadResult(runScenarioStripMoves: null));
+        Assert.True(vm.SessionRunScenarioStripMoves);
+
+        vm.ApplySessionSettingsFromLoadScenarioResult(LoadResult(runScenarioStripMoves: false));
+        Assert.False(vm.SessionRunScenarioStripMoves);
+    }
+
+    /// <summary>A load result, with the strip-moves setting given or left at the record's default.</summary>
+    private static LoadScenarioResultDto LoadResult(bool? runScenarioStripMoves)
+    {
+        var result = new LoadScenarioResultDto(
+            Success: true,
+            Name: "Test",
+            ScenarioId: "scenario-1",
+            AircraftCount: 0,
+            DelayedCount: 0,
+            IsPaused: true,
+            SimRate: 1,
+            PrimaryAirportId: "OAK",
+            Warnings: [],
+            AllAircraft: [],
+            ActiveRunways: [],
+            SessionSetup: null,
+            ToweredAirports: [],
+            SessionStartUtc: null
+        );
+        return runScenarioStripMoves is { } value ? result with { RunScenarioStripMoves = value } : result;
+    }
+
+    [AvaloniaFact]
     public void ApplySessionSettings_UsesDepartureAutoDeleteDistanceForTheBox_AndNullBlanksIt()
     {
         var vm = new MainViewModel(new FakeFilePickerService());
@@ -212,6 +253,7 @@ public class MainViewModelSessionSettingsTests
             AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
             AutoPullUpToParallel: false,
             AutoGoAroundOnOccupiedRunway: false,
+            RunScenarioStripMoves: true,
             AutoRejectTakeoffOnOccupiedRunway: false,
             AutoArrivalSpacingOnOccupiedRunway: false,
             ValidateDctFixes: false,

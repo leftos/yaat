@@ -2632,7 +2632,7 @@ public static class CommandDispatcher
                 // engine's own TickStripDispatches step drains the queue into StripCommandHandler at the end of the
                 // second, which is what lets a preset/deferred/triggered strip verb land after the aviation dispatch
                 // instead of falling to the no-dispatcher-arm default below.
-                aircraft.PendingStripDispatches.Add(strip);
+                aircraft.PendingStripDispatches.Add(new PendingStripDispatch(strip, ctx.IsScenarioScripted));
                 return Ok(CommandDescriber.DescribeNatural(strip));
 
             default:

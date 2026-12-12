@@ -216,7 +216,9 @@ Absent fields restore as no route and no latch, and a follow restored with no fo
 
 **An "on by default" scenario setting still defaults to `false` on the Sim side.** `SimScenarioState.AutoCrossRunwayMode` (enum, `Off`) and `AutoPullUpToParallel` (bare `bool`, false) default off, the `PhaseContext` fallback is `Scenario?.X ?? false`, and the `ScenarioSnapshotDto` field is the same.
 
-The on-by-default lives only in the client's `UserPreferences` (`AutoPullUpToParallel` defaults true there), which pushes the value to the server at scenario bootstrap (`MainViewModel.SendAutoCrossRunwayMode` / `SendAutoPullUpToParallel`).
+`SimScenarioState.RunScenarioStripMoves` is the exception: it defaults to `true` on the Sim side, as does `ScenarioSnapshotDto.RunScenarioStripMoves` (optional, no schema bump), so a recording or snapshot that predates it keeps running scenario strip moves.
+
+The on-by-default for the settings above lives only in the client's `UserPreferences` (`AutoPullUpToParallel` defaults true there), which pushes the value to the server at scenario bootstrap (`MainViewModel.SendAutoCrossRunwayMode` / `SendAutoPullUpToParallel`).
 
 **The auto-cross switch is a three-state mode in the snapshot.** `ScenarioSnapshotDto.AutoCrossRunwayMode` (Off / All / InactiveOnly) replaced the on/off `AutoCrossRunway`; `SnapshotSchemaMigrator` (V35) maps a snapshot's old `true` to `All` and `false` or absent to `Off`, then drops the legacy field. A recorded `RecordedSettingChange` named `AutoCrossRunway` replays the same way (`true` = All), and `AutoCrossRunwayMode` carries the mode name.
 

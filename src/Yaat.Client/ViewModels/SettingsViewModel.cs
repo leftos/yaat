@@ -380,6 +380,9 @@ public partial class SettingsViewModel : ObservableObject
     private bool _autoGoAroundOnOccupiedRunway;
 
     [ObservableProperty]
+    private bool _runScenarioStripMoves;
+
+    [ObservableProperty]
     private bool _autoRejectTakeoffOnOccupiedRunway;
 
     [ObservableProperty]
@@ -1039,6 +1042,7 @@ public partial class SettingsViewModel : ObservableObject
         _selectedAutoCrossRunwayModeIndex = (int)_preferences.AutoCrossRunwayMode;
         _autoPullUpToParallel = _preferences.AutoPullUpToParallel;
         _autoGoAroundOnOccupiedRunway = _preferences.AutoGoAroundOnOccupiedRunway;
+        _runScenarioStripMoves = _preferences.RunScenarioStripMoves;
         _autoRejectTakeoffOnOccupiedRunway = _preferences.AutoRejectTakeoffOnOccupiedRunway;
         _autoArrivalSpacingOnOccupiedRunwayGnd = _preferences.AutoArrivalSpacingOnOccupiedRunwayGnd;
         _autoArrivalSpacingOnOccupiedRunwayTwr = _preferences.AutoArrivalSpacingOnOccupiedRunwayTwr;
@@ -1347,6 +1351,7 @@ public partial class SettingsViewModel : ObservableObject
             AutoArrivalSpacingOnOccupiedRunwayGnd,
             AutoArrivalSpacingOnOccupiedRunwayTwr
         );
+        _preferences.SetRunScenarioStripMoves(RunScenarioStripMoves);
         _preferences.SetVfrCommandsForIfr((VfrCommandsForIfr)SelectedVfrCommandsForIfrIndex);
         foreach (KeybindRow row in KeybindRows)
         {
@@ -2413,6 +2418,7 @@ public partial class SettingsViewModel : ObservableObject
         SelectedAutoCrossRunwayModeIndex = (int)defaults.AutoCrossRunwayMode;
         AutoPullUpToParallel = defaults.AutoPullUpToParallel;
         AutoGoAroundOnOccupiedRunway = defaults.AutoGoAroundOnOccupiedRunway;
+        RunScenarioStripMoves = defaults.RunScenarioStripMoves;
         AutoRejectTakeoffOnOccupiedRunway = defaults.AutoRejectTakeoffOnOccupiedRunway;
         AutoArrivalSpacingOnOccupiedRunwayGnd = defaults.AutoArrivalSpacingOnOccupiedRunwayGnd;
         AutoArrivalSpacingOnOccupiedRunwayTwr = defaults.AutoArrivalSpacingOnOccupiedRunwayTwr;

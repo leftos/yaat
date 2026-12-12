@@ -267,6 +267,13 @@ public sealed class SimScenarioState
     public bool AutoArrivalSpacingOnOccupiedRunway { get; set; }
 
     /// <summary>
+    /// When true, a scenario preset's STRIP / HSM move between bays runs as scripted. When false, the strip-dispatch step
+    /// skips those moves so the instructor pushes strips by hand; strip printing and annotations still run. Defaults to true
+    /// so recordings and snapshots that predate the setting keep moving strips.
+    /// </summary>
+    public bool RunScenarioStripMoves { get; set; } = true;
+
+    /// <summary>
     /// When true, the room mirrors real aircraft from the server's live-traffic feed as shadow aircraft
     /// (see <c>docs/live-traffic.md</c>). Defaults to false; recordings replay the samples they carry
     /// regardless of the flag. Mutually exclusive with a sim rate above 1 — real traffic cannot be warped.
@@ -681,6 +688,7 @@ public sealed class SimScenarioState
             AutoGoAroundOnOccupiedRunway = AutoGoAroundOnOccupiedRunway,
             AutoRejectTakeoffOnOccupiedRunway = AutoRejectTakeoffOnOccupiedRunway,
             AutoArrivalSpacingOnOccupiedRunway = AutoArrivalSpacingOnOccupiedRunway,
+            RunScenarioStripMoves = RunScenarioStripMoves,
             LiveTrafficEnabled = LiveTrafficEnabled,
             LiveTrafficCeilingFt = LiveTrafficCeilingFt,
             LiveTrafficFilter = LiveTrafficFilter,

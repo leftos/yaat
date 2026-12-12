@@ -269,9 +269,9 @@ Tests: `LoadOverlayViewModelTests` and `MainViewModelLoadOverlayTests` (`tests/Y
 
 ## Session-settings echo suppression
 
-`ApplySessionSettings` writes 26 `Session*` `[ObservableProperty]` fields from the 25 fields of `SessionSettingsDto`, and the session-settings flyout binds them.
+`ApplySessionSettings` writes the `Session*` `[ObservableProperty]` fields from the fields of `SessionSettingsDto`, and the session-settings flyout binds them.
 
-They are `SessionAutoDeleteIndex`, `SessionDepartureAutoDeleteDistanceNm` (a nullable `decimal` for its `NumericUpDown`, blank = off), `SessionAutoAcceptEnabled` + `SessionAutoAcceptDelaySeconds`, the two command-run-delay bounds, `SessionAutoClearedToLand`, `SessionAutoCrossRunwayMode` (+ `SessionAutoCrossRunwayModeIndex`, the flyout combo's index), `SessionAutoPullUpToParallel`, `SessionAutoGoAroundOnOccupiedRunway`, `SessionAutoRejectTakeoffOnOccupiedRunway` and `SessionAutoArrivalSpacingOnOccupiedRunway`.
+They are `SessionAutoDeleteIndex`, `SessionDepartureAutoDeleteDistanceNm` (a nullable `decimal` for its `NumericUpDown`, blank = off), `SessionAutoAcceptEnabled` + `SessionAutoAcceptDelaySeconds`, the two command-run-delay bounds, `SessionAutoClearedToLand`, `SessionAutoCrossRunwayMode` (+ `SessionAutoCrossRunwayModeIndex`, the flyout combo's index), `SessionAutoPullUpToParallel`, `SessionAutoGoAroundOnOccupiedRunway`, `SessionRunScenarioStripMoves` (the "Run Scenario Strip Moves" flyout checkbox; the preference default is `UserPreferences.RunScenarioStripMoves`, pushed at scenario bootstrap by `SendRunScenarioStripMoves`), `SessionAutoRejectTakeoffOnOccupiedRunway` and `SessionAutoArrivalSpacingOnOccupiedRunway`.
 
 They also include `SessionLiveTrafficEnabled` + `SessionLiveTrafficCeilingFt` + `SessionLiveTrafficFilter` (see [live-traffic.md](live-traffic.md) "Client" for the status-bar indicator and the Aircraft List tri-state that hang off them), `SessionValidateDctFixes` and `SessionSoloTrainingMode`.
 

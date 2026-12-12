@@ -73,6 +73,7 @@ public class MainViewModelSessionSetupPromptTests
             AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
             AutoPullUpToParallel: false,
             AutoGoAroundOnOccupiedRunway: false,
+            RunScenarioStripMoves: true,
             AutoRejectTakeoffOnOccupiedRunway: false,
             AutoArrivalSpacingOnOccupiedRunway: false,
             ValidateDctFixes: false,

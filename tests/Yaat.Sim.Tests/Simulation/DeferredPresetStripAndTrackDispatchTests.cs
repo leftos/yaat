@@ -82,7 +82,7 @@ public class DeferredPresetStripAndTrackDispatchTests
         var loaded = new LoadedAircraft { State = ac, PresetCommands = [new PresetCommand { Command = $"ANNOTATE 10 {Checkmark}", TimeOffset = 0 }] };
         engine.DispatchPresetCommands(loaded);
 
-        ParsedCommand queued = Assert.Single(ac.PendingStripDispatches);
+        ParsedCommand queued = Assert.Single(ac.PendingStripDispatches).Command;
         StripAnnotateCommand annotate = Assert.IsType<StripAnnotateCommand>(queued);
         Assert.Equal("1", annotate.Box); // ANNOTATE 10 aliases to box 1
         Assert.Equal(Checkmark, annotate.Text);

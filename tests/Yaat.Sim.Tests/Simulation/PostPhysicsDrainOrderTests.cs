@@ -84,7 +84,7 @@ public class PostPhysicsDrainOrderTests
         aircraft.PendingPilotSpeech.Add(new PilotSpeechText(SpeechMarker, SpeechMarker));
         aircraft.PendingPilotReadbacks.Add(ReadbackMarker);
         // Addressed by id so the strip step's refusal — no such strip on this bare engine — names the marker.
-        aircraft.PendingStripDispatches.Add(new StripAnnotateCommand("1", "x", StripMarker));
+        aircraft.PendingStripDispatches.Add(new PendingStripDispatch(new StripAnnotateCommand("1", "x", StripMarker), IsScenarioScripted: true));
 
         // One ordered stream across both surfaces the drains emit on. PilotSpeechEmitted is deliberately not
         // subscribed: pilot speech already arrives as a terminal entry, and taking both would record it twice.

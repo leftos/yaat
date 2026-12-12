@@ -58,6 +58,7 @@ public sealed partial class UserPreferences
         ("autoCrossRunwayMode", EnumName<AutoCrossRunwayMode>()),
         ("autoPullUpToParallel", Flag),
         ("autoGoAroundOnOccupiedRunway", Flag),
+        ("runScenarioStripMoves", Flag),
         ("autoRejectTakeoffOnOccupiedRunway", Flag),
         ("autoArrivalSpacingOnOccupiedRunwayGnd", Flag),
         ("autoArrivalSpacingOnOccupiedRunwayTwr", Flag),

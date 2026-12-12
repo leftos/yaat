@@ -148,6 +148,7 @@ public class MainViewModelRecordingBootstrapParityTests
             AutoCrossRunwayMode: AutoCrossRunwayMode.Off,
             AutoPullUpToParallel: false,
             AutoGoAroundOnOccupiedRunway: false,
+            RunScenarioStripMoves: true,
             AutoRejectTakeoffOnOccupiedRunway: false,
             AutoArrivalSpacingOnOccupiedRunway: false,
             ValidateDctFixes: true,

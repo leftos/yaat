@@ -278,7 +278,9 @@ public class DeferredStripIdDeterminismTests
         engine.TerminalEntryEmitted += terminal.Add;
 
         engine.Scenario!.ElapsedSeconds = firedAt;
-        engine.FindAircraft(Callsign)!.PendingStripDispatches.Add(CommandParser.Parse(verb).Value!);
+        engine
+            .FindAircraft(Callsign)!
+            .PendingStripDispatches.Add(new PendingStripDispatch(CommandParser.Parse(verb).Value!, IsScenarioScripted: true));
         engine.TickStripDispatches();
 
         Assert.Equal(liveIds, StripIds(engine));

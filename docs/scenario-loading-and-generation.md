@@ -800,6 +800,8 @@ The division of labour:
 
   The live load's commit (`ScenarioLifecycleService.CommitPreparedScenario`) therefore calls `RecordSeededSessionSettings`, which writes a t=0 record for every `ApplyTo` field that differs from a fresh `SimScenarioState` (same setting names and value formats as the setters, so `ApplySettingChange` applies them unchanged; `MetarReissuanceEnabled` is excluded because it travels on the weather record and the manifest).
 
+  A setting whose default is on (`RunScenarioStripMoves`) gets its t=0 record only when it is off, and each toggle during the scenario records `RecordedSettingChange("RunScenarioStripMoves")`; `SimulationEngine.ApplySettingChange` applies it on replay.
+
   Only the live load and a restart record (a restart writes the room's non-default settings to its fresh log) — a rewind or recording load replays the log it already holds, so `PopulateRoom` must not.
 
   Why it matters: `RoomEngine.CreateTempReplayEngine` builds a brand-new `TrainingRoom` for the export's snapshot regeneration, so without it an exported bundle's snapshots are generated under default settings — the S2-OAK-4 bundle spoke "going around, traffic on the runway" at t=1100 in its terminal log while its own snapshots had `AutoGoAroundOnOccupiedRunway: false` and went around at t≈1108 from the no-clearance gate.

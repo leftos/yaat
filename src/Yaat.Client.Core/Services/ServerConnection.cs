@@ -959,6 +959,12 @@ public sealed class ServerConnection : IStripsTransport, ITdlsTransport, IAsyncD
         await _connection!.InvokeAsync("SetAutoGoAroundOnOccupiedRunway", enabled);
     }
 
+    public async Task SetRunScenarioStripMovesAsync(bool enabled)
+    {
+        EnsureConnected();
+        await _connection!.InvokeAsync("SetRunScenarioStripMoves", enabled);
+    }
+
     public async Task SetAutoRejectTakeoffOnOccupiedRunwayAsync(bool enabled)
     {
         EnsureConnected();
@@ -1868,6 +1874,7 @@ public record LoadScenarioResultDto(
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode = Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off,
     bool AutoPullUpToParallel = false,
     bool AutoGoAroundOnOccupiedRunway = false,
+    bool RunScenarioStripMoves = true,
     bool AutoRejectTakeoffOnOccupiedRunway = false,
     bool AutoArrivalSpacingOnOccupiedRunway = false,
     bool ValidateDctFixes = true,
@@ -2058,6 +2065,7 @@ public record RoomStateDto(
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode = Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off,
     bool AutoPullUpToParallel = false,
     bool AutoGoAroundOnOccupiedRunway = false,
+    bool RunScenarioStripMoves = true,
     bool AutoRejectTakeoffOnOccupiedRunway = false,
     bool AutoArrivalSpacingOnOccupiedRunway = false,
     bool ValidateDctFixes = true,
@@ -2210,6 +2218,7 @@ public record ScenarioLoadedDto(
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode = Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off,
     bool AutoPullUpToParallel = false,
     bool AutoGoAroundOnOccupiedRunway = false,
+    bool RunScenarioStripMoves = true,
     bool AutoRejectTakeoffOnOccupiedRunway = false,
     bool AutoArrivalSpacingOnOccupiedRunway = false,
     bool ValidateDctFixes = true,
@@ -2424,6 +2433,7 @@ public record SessionSettingsDto(
     Yaat.Sim.Data.Airport.AutoCrossRunwayMode AutoCrossRunwayMode,
     bool AutoPullUpToParallel,
     bool AutoGoAroundOnOccupiedRunway,
+    bool RunScenarioStripMoves,
     bool AutoRejectTakeoffOnOccupiedRunway,
     bool AutoArrivalSpacingOnOccupiedRunway,
     bool ValidateDctFixes,

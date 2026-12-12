@@ -268,9 +268,10 @@ public class AircraftState
     /// inline, so a strip verb chained behind an aviation one lands after that dispatch instead of in the middle of
     /// it; the engine's own <c>TickStripDispatches</c> step drains the queue into
     /// <see cref="Simulation.Strips.StripCommandHandler"/> once per second, on every run kind.
-    /// Transient — not snapshot-serialized.
+    /// Each entry carries whether a scenario script queued it, so the drain can skip a scripted strip move while the
+    /// session's "Run scenario strip moves" setting is off. Transient — not snapshot-serialized.
     /// </summary>
-    public List<Commands.ParsedCommand> PendingStripDispatches { get; } = [];
+    public List<PendingStripDispatch> PendingStripDispatches { get; } = [];
 
     /// <summary>
     /// A departure-strip reprint the scripted route's flight-plan arm queued (<c>SimulationEngine.QueueDepartureStripReprint</c>)
@@ -1158,3 +1159,10 @@ public class AircraftState
         );
     }
 }
+
+/// <summary>
+/// One strip command on <see cref="AircraftState.PendingStripDispatches"/>: the command and whether it was a scripted
+/// dispatch (<see cref="Commands.DispatchContext.IsScenarioScripted"/>): scenario scripting (a preset, a block a preset
+/// created, or a preset's WAIT deferral) or an AI-controller dispatch (<see cref="Commands.DispatchOrigin.ControllerAi"/>).
+/// </summary>
+public sealed record PendingStripDispatch(ParsedCommand Command, bool IsScenarioScripted);

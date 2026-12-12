@@ -191,7 +191,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     internal void TickStripDispatches()
     {
-        List<(string Callsign, ParsedCommand Command)> dispatches = World.DrainAllStripDispatches();
+        List<(string Callsign, PendingStripDispatch Dispatch)> dispatches = World.DrainAllStripDispatches();
         if ((dispatches.Count == 0) && (_pendingDepartureStripReprints == 0))
         {
             return;
@@ -200,8 +200,15 @@ public sealed partial class SimulationEngine
         long second = (long)Math.Floor(RequireScenario().ElapsedSeconds);
         var mintedThisSecond = new Dictionary<string, int>(StringComparer.Ordinal);
         ReprintPendingDepartureStrips(second, mintedThisSecond);
-        foreach ((string callsign, ParsedCommand command) in dispatches)
+        foreach ((string callsign, PendingStripDispatch dispatch) in dispatches)
         {
+            ParsedCommand command = dispatch.Command;
+            if (SkipsScenarioStripMove(dispatch))
+            {
+                LogSkippedScenarioStripMove(callsign, command);
+                continue;
+            }
+
             string? stripId = null;
             if (StripMutations.MintedIdPrefix(command) is { } prefix)
             {
@@ -217,6 +224,22 @@ public sealed partial class SimulationEngine
             }
         }
     }
+
+    private void LogSkippedScenarioStripMove(string callsign, ParsedCommand command)
+    {
+        if (_logger.IsEnabled(LogLevel.Debug))
+        {
+            _logger.LogDebug("Scenario strip moves are off: skipped {Command} for {Callsign}", command, callsign);
+        }
+    }
+
+    /// <summary>
+    /// True for a strip or half-strip move between bays that a scenario script queued while the session's
+    /// <see cref="SimScenarioState.RunScenarioStripMoves"/> is off: the instructor pushes those strips by hand. Every other
+    /// strip command (annotations, offsets, half-strip create/amend, separators, SCAN) still applies.
+    /// </summary>
+    private bool SkipsScenarioStripMove(PendingStripDispatch dispatch) =>
+        dispatch.IsScenarioScripted && (!RequireScenario().RunScenarioStripMoves) && (dispatch.Command is StripMoveCommand or HalfStripMoveCommand);
 
     /// <summary>
     /// The spawn hook's strip half, for a departure from the scenario's primary airport. Prints according to the

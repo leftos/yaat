@@ -301,6 +301,7 @@ public partial class SettingsViewModel
             ),
             Field("autoPullUpToParallel", vm => vm.AutoPullUpToParallel, (vm, v) => vm.AutoPullUpToParallel = v),
             Field("autoGoAroundOnOccupiedRunway", vm => vm.AutoGoAroundOnOccupiedRunway, (vm, v) => vm.AutoGoAroundOnOccupiedRunway = v),
+            Field("runScenarioStripMoves", vm => vm.RunScenarioStripMoves, (vm, v) => vm.RunScenarioStripMoves = v),
             Field(
                 "autoRejectTakeoffOnOccupiedRunway",
                 vm => vm.AutoRejectTakeoffOnOccupiedRunway,

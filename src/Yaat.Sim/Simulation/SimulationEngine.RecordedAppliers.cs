@@ -279,6 +279,12 @@ public sealed partial class SimulationEngine
                     scenario.AutoArrivalSpacingOnOccupiedRunway = aaso;
                 }
                 break;
+            case "RunScenarioStripMoves":
+                if (bool.TryParse(setting.Value, out bool rssm))
+                {
+                    scenario.RunScenarioStripMoves = rssm;
+                }
+                break;
             case "LiveTrafficEnabled":
                 if (bool.TryParse(setting.Value, out bool live))
                 {

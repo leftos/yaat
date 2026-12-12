@@ -53,6 +53,9 @@ public sealed class ScenarioSnapshotDto
     // Optional — snapshots that predate the same-runway arrival spacing restore with the pass off.
     public bool AutoArrivalSpacingOnOccupiedRunway { get; init; }
 
+    // Optional — snapshots that predate the setting restore with scenario strip moves running.
+    public bool RunScenarioStripMoves { get; init; } = true;
+
     // Optional — snapshots that predate live traffic restore with the feature off, an automatic ceiling and no filter.
     public bool LiveTrafficEnabled { get; init; }
     public int LiveTrafficCeilingFt { get; init; }

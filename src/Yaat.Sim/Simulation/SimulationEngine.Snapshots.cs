@@ -136,6 +136,7 @@ public sealed partial class SimulationEngine
             Scenario.AutoGoAroundOnOccupiedRunway = scenarioDto.AutoGoAroundOnOccupiedRunway;
             Scenario.AutoRejectTakeoffOnOccupiedRunway = scenarioDto.AutoRejectTakeoffOnOccupiedRunway;
             Scenario.AutoArrivalSpacingOnOccupiedRunway = scenarioDto.AutoArrivalSpacingOnOccupiedRunway;
+            Scenario.RunScenarioStripMoves = scenarioDto.RunScenarioStripMoves;
             Scenario.LiveTrafficEnabled = scenarioDto.LiveTrafficEnabled;
             Scenario.LiveTrafficCeilingFt = scenarioDto.LiveTrafficCeilingFt;
             Scenario.LiveTrafficFilter = scenarioDto.LiveTrafficFilter;

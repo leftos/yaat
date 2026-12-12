@@ -539,7 +539,7 @@ no-dispatcher-arm default), and the `StripDispatches` spine step
 (`SimulationEngine.TickStripDispatches`, immediately before `AutoDelete`) drains
 `World.DrainAllStripDispatches()` and runs each through `StripCommandHandler.Handle`
 on every run kind, so a preset checkmark lands on the aircraft's auto-printed strip;
-a failure is a `Warning` terminal line. Before this bridge existed, every preset
+a failure is a `Warning` terminal line. Each queued entry is a `PendingStripDispatch` (`AircraftState.cs`: the `Command` and `IsScenarioScripted`, true for a preset, a block a preset created or a preset's `WAIT` deferral), and `DrainAllStripDispatches` returns `(Callsign, PendingStripDispatch)` pairs. While the session setting `SimScenarioState.RunScenarioStripMoves` is off, `TickStripDispatches` skips a scripted `StripMoveCommand` / `HalfStripMoveCommand` with a debug log line (`SkipsScenarioStripMove`); typed and CRC moves, annotations, offsets, `SCAN`, separators, half-strip create/amend and auto printing or bay placement are unchanged. Before this bridge existed, every preset
 strip command failed with `[Deferred] could not apply: Unable to Annotate strip box …`.
 
 ### Full strip: `STRIP`, `AN`, `STRIPD`, `STRIPO`
@@ -1000,7 +1000,7 @@ dispatches it through `RoomEngine.RecordAndDispatchStrip` with
 
 Tests for strips run on the bare engine (`tests/Yaat.Sim.Tests/Simulation/Strips/StripStepTests.cs`:
 the spawn hook per student type, the auto-print steps, `SEP`/`HSC` with baked ids, the deferred
-dispatch, the `SCAN` staffing warning, the amendment reprint), on the server
+dispatch, the `SCAN` staffing warning, the amendment reprint; `RunScenarioStripMovesTests.cs` in `tests/Yaat.Sim.Tests/Simulation/`: the setting skips only scripted moves), on the server
 (`tests/Yaat.Server.Tests/HalfStripCommandTests.cs`, `StripIdBakingTests.cs`, `StripTdlsRewindTests.cs`,
 …), in the parser suites (`tests/Yaat.Sim.Tests/HalfStripCommandParserTests.cs`,
 `StripCommandParserTests.cs`) and in the client unit tests for `VStripsViewModel`. The engine owns the

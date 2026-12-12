@@ -1000,6 +1000,7 @@ public sealed partial class UserPreferences
             : AutoCrossRunwayMode.Off;
     public bool AutoPullUpToParallel => _data.AutoPullUpToParallel;
     public bool AutoGoAroundOnOccupiedRunway => _data.AutoGoAroundOnOccupiedRunway;
+    public bool RunScenarioStripMoves => _data.RunScenarioStripMoves;
     public bool AutoRejectTakeoffOnOccupiedRunway => _data.AutoRejectTakeoffOnOccupiedRunway;
     public bool AutoArrivalSpacingOnOccupiedRunwayGnd => _data.AutoArrivalSpacingOnOccupiedRunwayGnd;
     public bool AutoArrivalSpacingOnOccupiedRunwayTwr => _data.AutoArrivalSpacingOnOccupiedRunwayTwr;
@@ -2111,6 +2112,12 @@ public sealed partial class UserPreferences
         _data.AutoRejectTakeoffOnOccupiedRunway = autoRejectTakeoffOnOccupiedRunway;
         _data.AutoArrivalSpacingOnOccupiedRunwayGnd = autoArrivalSpacingOnOccupiedRunwayGnd;
         _data.AutoArrivalSpacingOnOccupiedRunwayTwr = autoArrivalSpacingOnOccupiedRunwayTwr;
+        Save();
+    }
+
+    public void SetRunScenarioStripMoves(bool enabled)
+    {
+        _data.RunScenarioStripMoves = enabled;
         Save();
     }
 
@@ -3351,6 +3358,7 @@ public sealed partial class UserPreferences
             AutoCrossRunwayMode = LoadAutoCrossRunwayMode(obj),
             AutoPullUpToParallel = GetFieldOr(obj, "autoPullUpToParallel", true),
             AutoGoAroundOnOccupiedRunway = GetFieldOr(obj, "autoGoAroundOnOccupiedRunway", true),
+            RunScenarioStripMoves = GetFieldOr(obj, "runScenarioStripMoves", true),
             AutoRejectTakeoffOnOccupiedRunway = GetFieldOr(obj, "autoRejectTakeoffOnOccupiedRunway", true),
             AutoArrivalSpacingOnOccupiedRunwayGnd = GetFieldOr(obj, "autoArrivalSpacingOnOccupiedRunwayGnd", true),
             AutoArrivalSpacingOnOccupiedRunwayTwr = GetFieldOr(obj, "autoArrivalSpacingOnOccupiedRunwayTwr", false),
@@ -3840,6 +3848,7 @@ public sealed partial class UserPreferences
         public string AutoCrossRunwayMode { get; set; } = nameof(Yaat.Sim.Data.Airport.AutoCrossRunwayMode.Off);
         public bool AutoPullUpToParallel { get; set; } = true;
         public bool AutoGoAroundOnOccupiedRunway { get; set; } = true;
+        public bool RunScenarioStripMoves { get; set; } = true;
         public bool AutoRejectTakeoffOnOccupiedRunway { get; set; } = true;
         public bool AutoArrivalSpacingOnOccupiedRunwayGnd { get; set; } = true;
         public bool AutoArrivalSpacingOnOccupiedRunwayTwr { get; set; }

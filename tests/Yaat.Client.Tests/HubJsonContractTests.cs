@@ -338,6 +338,37 @@ public class HubJsonContractTests
         Assert.Equal("GND", loaded?.StudentLowestWorkedLevel);
     }
 
+    // The "Run scenario strip moves" setting rides the settings broadcast as sent; a room join or a scenario-loaded broadcast
+    // from a server that does not send it reads as on, the setting's default.
+    [Fact]
+    public void SessionSettings_RunScenarioStripMoves_RoundTrips_AndDefaultsOnWhenAbsent()
+    {
+        const string settingsJson =
+            """{"AutoDeleteOverride":null,"EffectiveAutoDeleteMode":null,"DepartureAutoDeleteDistanceNm":null,"AutoAcceptDelaySeconds":-1,"""
+            + """ "AutoClearedToLand":false,"AutoCrossRunwayMode":0,"AutoPullUpToParallel":false,"AutoGoAroundOnOccupiedRunway":false,"""
+            + """ "RunScenarioStripMoves":false,"AutoRejectTakeoffOnOccupiedRunway":false,"AutoArrivalSpacingOnOccupiedRunway":false,"""
+            + """ "ValidateDctFixes":true,"SoloTrainingMode":false,"SoloParkingInitialCallupRatePercent":100,"""
+            + """ "SoloArrivalGeneratorRatePercent":100,"SoloGoAroundProbabilityPercent":0,"HasSoloParkingInitialCallupSource":false,"""
+            + """ "HasSoloArrivalGeneratorSource":false,"RpoShowPilotSpeech":false}""";
+        const string roomJson =
+            """{"RoomId":"room-1","CreatorInitials":"CX","CreatorArtccId":"ZOA","Members":[],"AllAircraft":[],"""
+            + """ "AircraftGenerators":[],"VfrArrivalGenerators":[],"OverflightGenerators":[],"Positions":[],"LoadingBy":null,"""
+            + """ "ActiveRunways":{}}""";
+        const string loadedJson =
+            """{"ScenarioId":"s-1","ScenarioName":"OAK","PrimaryAirportId":"OAK","IsPaused":true,"SimRate":1,"AllAircraft":[],"""
+            + """ "ActiveRunways":{}}""";
+
+        SessionSettingsDto? settings = JsonSerializer.Deserialize(settingsJson, YaatHubJsonContext.Default.SessionSettingsDto);
+        RoomStateDto? room = JsonSerializer.Deserialize(roomJson, YaatHubJsonContext.Default.RoomStateDto);
+        ScenarioLoadedDto? loaded = JsonSerializer.Deserialize(loadedJson, YaatHubJsonContext.Default.ScenarioLoadedDto);
+
+        Assert.NotNull(settings);
+        Assert.False(settings.RunScenarioStripMoves);
+        Assert.Contains("\"RunScenarioStripMoves\":false", JsonSerializer.Serialize(settings, YaatHubJsonContext.Default.SessionSettingsDto));
+        Assert.True(room?.RunScenarioStripMoves);
+        Assert.True(loaded?.RunScenarioStripMoves);
+    }
+
     // The strips state broadcast in the server's camelCase wire shape (yaat-server's
     // FlightStripsStateDtoJsonTests.JsonHubPayload_CarriesTheAutoSortedRacks writes this payload): the YAAT-only
     // autoSortedRacks map must reach the client record.

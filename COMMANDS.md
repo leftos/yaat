@@ -691,7 +691,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Command | Primary | Aliases | Concatenated |
 |---------|---------|---------|-------------|
 | Annotate strip box | `AN 3 RV` | `ANNOTATE`, `BOX` | Optional id-form: `AN STRIP_<id> 3 RV` targets a specific strip (e.g. a scanned copy) |
-| Push strip to bay | `STRIP OAK/Ground 1/1/1` | — | Slash-compound `[facility/]bay[/rack[/index]]`, 1-based (`STRIP Local` files into the student's own bay of that name). Optional id-form: `STRIP STRIP_<id> OAK/Ground 1/1/1` |
+| Push strip to bay | `STRIP OAK/Ground 1/1/1` | — | Slash-compound `[facility/]bay[/rack[/index]]`, 1-based (`STRIP Local` files into the student's own bay of that name). Optional id-form: `STRIP STRIP_<id> OAK/Ground 1/1/1`. A scenario preset's `STRIP` is skipped while the session's "Run scenario strip moves" setting is off; a typed one always runs |
 | Scan strip to external bay | `SCAN NCT/NCT/1` | — | Copies strip to external bay; original stays put |
 | Delete strip | `STRIPD` | — | Optional id-form: `STRIPD STRIP_<id>` (required to remove a scanned copy) |
 | Toggle strip offset | `STRIPO` | — | Optional id-form: `STRIPO STRIP_<id>` |
@@ -2289,6 +2289,8 @@ Lines are separated by a literal backslash `\` and capped at 6 lines total.
 **A bay reference may name its facility.** The wire form is `facility/bay[/rack[/index]]` — `OAK/Ground 1/2` is rack 2 of OAK's "Ground 1" bay. The facility segment is optional: a bare bay (`Local`, `Local/2`), as vNAS/ATCTrainer scenarios write it, is read as one of the student position's own bays. Bay names are only unique within a facility (SFO, SJC and PAO all own a bay called "Ground"), so a bare name that more than one of the student's own facilities owns, or (for every verb but `SCAN`) that only an external facility owns, fails with "Unknown strip bay or invalid rack/index"; qualify it to address that bay, and to address another facility's bays from its strips tab. A first segment that names an accessible facility is always read as the facility.
 
 Bay names are matched case- and whitespace-insensitively, so `OAK/Ground 1` can be typed `OAK/Ground1`. Rack and index are 1-based; without a rack the strip lands on the first one. STRIP, SCAN, HSC, HSM, HSO, HSS, SEP, SEPE, SEPD, SEPM (`SEPM <id> [facility/]bay/rack/index`, all three required), RACKSORT (rack required, no index), BLANK, and BLANKD all take this same form, except that `HSC` and `RACKSORT` still require the facility. A bare name is read as one of the student's own bays on every verb but `SCAN`, whose target is an external bay: `SCAN NC1` names the external facility's bay, and a bare own bay (`SCAN Local`) is refused. `BLANKD` with a bare bay/rack searches only that rack, and with a bare bay the whole bay.
+
+A scenario preset's `STRIP` or `HSM` (including one behind a `WAIT`) obeys the session setting "Run scenario strip moves": off, the move is skipped and the strip stays where it is; typed and CRC-driven moves are unaffected.
 
 `HSA` and `HSD` do **not** require a bay. They search every accessible strip bay for a half-strip whose first line matches the lookup key (case-insensitive). If exactly one half-strip matches, it is amended or deleted; if more than one matches across bays, the command fails and lists the bay/rack pairs so the user can disambiguate by adding the bay explicitly.
 

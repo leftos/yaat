@@ -320,6 +320,9 @@ public partial class MainViewModel : ObservableObject
     private bool _sessionAutoGoAroundOnOccupiedRunway;
 
     [ObservableProperty]
+    private bool _sessionRunScenarioStripMoves = true;
+
+    [ObservableProperty]
     private bool _sessionAutoRejectTakeoffOnOccupiedRunway;
 
     [ObservableProperty]
@@ -3644,6 +3647,7 @@ public partial class MainViewModel : ObservableObject
         SessionAutoCrossRunwayMode = dto.AutoCrossRunwayMode;
         SessionAutoPullUpToParallel = dto.AutoPullUpToParallel;
         SessionAutoGoAroundOnOccupiedRunway = dto.AutoGoAroundOnOccupiedRunway;
+        SessionRunScenarioStripMoves = dto.RunScenarioStripMoves;
         SessionAutoRejectTakeoffOnOccupiedRunway = dto.AutoRejectTakeoffOnOccupiedRunway;
         SessionAutoArrivalSpacingOnOccupiedRunway = dto.AutoArrivalSpacingOnOccupiedRunway;
         SessionLiveTrafficEnabled = dto.LiveTrafficEnabled;
@@ -3693,6 +3697,7 @@ public partial class MainViewModel : ObservableObject
                 state.AutoCrossRunwayMode,
                 state.AutoPullUpToParallel,
                 state.AutoGoAroundOnOccupiedRunway,
+                state.RunScenarioStripMoves,
                 state.AutoRejectTakeoffOnOccupiedRunway,
                 state.AutoArrivalSpacingOnOccupiedRunway,
                 state.ValidateDctFixes,
@@ -3728,6 +3733,7 @@ public partial class MainViewModel : ObservableObject
                 dto.AutoCrossRunwayMode,
                 dto.AutoPullUpToParallel,
                 dto.AutoGoAroundOnOccupiedRunway,
+                dto.RunScenarioStripMoves,
                 dto.AutoRejectTakeoffOnOccupiedRunway,
                 dto.AutoArrivalSpacingOnOccupiedRunway,
                 dto.ValidateDctFixes,
@@ -3763,6 +3769,7 @@ public partial class MainViewModel : ObservableObject
                 result.AutoCrossRunwayMode,
                 result.AutoPullUpToParallel,
                 result.AutoGoAroundOnOccupiedRunway,
+                result.RunScenarioStripMoves,
                 result.AutoRejectTakeoffOnOccupiedRunway,
                 result.AutoArrivalSpacingOnOccupiedRunway,
                 result.ValidateDctFixes,
@@ -3897,6 +3904,14 @@ public partial class MainViewModel : ObservableObject
         if (!_isApplyingSessionSettings)
         {
             _ = _connection.SetAutoGoAroundOnOccupiedRunwayAsync(value);
+        }
+    }
+
+    partial void OnSessionRunScenarioStripMovesChanged(bool value)
+    {
+        if (!_isApplyingSessionSettings)
+        {
+            _ = _connection.SetRunScenarioStripMovesAsync(value);
         }
     }
 
@@ -4223,6 +4238,18 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Failed to set auto go-around on occupied runway");
+        }
+    }
+
+    private async Task SendRunScenarioStripMoves()
+    {
+        try
+        {
+            await _connection.SetRunScenarioStripMovesAsync(_preferences.RunScenarioStripMoves);
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Failed to set run scenario strip moves");
         }
     }
 
