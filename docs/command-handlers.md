@@ -97,7 +97,7 @@ With the follow armed behind a bar hold, or queued behind a crossing, `HOLD` dro
 
 At a departure-runway bar the hold short's own refusal stands ("issue CTO or LUAW"), and a lead-gone stop is not a break-off: `RES` there gives "Resume taxi" when held and "Aircraft is not held" otherwise. The hub carries the refusal as `ResumeTaxiRefused` so the menus hide "Resume taxi".
 
-A follower's driven route carries no hold short, so a bare `RES` to one answers `No upcoming hold short to clear`, or `Aircraft is not held` while it waits for its lead with neither route; `TaxiRoute.HasTaxiwayHoldShortAhead` (the hub's `HasTaxiwayHoldShortAhead` flag) is false for followers. With no route at all `RES` still answers `Aircraft is not held`.
+A follower's driven route carries no hold short of the leader's, so a bare `RES` to one answers `No upcoming hold short to clear`, or `Aircraft is not held` while it waits for its lead with neither route. A controller `HS` on the follow route (`TryFollowerHoldShort`, `IsFollowerControllerHold`) is not pre-cleared by a bare `RES`: it answers `Hold short of {target} stays until the aircraft holds there; RES then releases it`. The hub's `HasTaxiwayHoldShortAhead` flag is `GroundCommandHandler.BareResMayPreClearAhead`, false for a follower whose next bar is such a hold. With no route at all `RES` still answers `Aircraft is not held`.
 
 `RES` at a runway bar the aircraft is already holding short of (`HoldingShortPhase`) is not this arm (its `currentPhase is not HoldingShortPhase` guard): the held runway bar keeps being released by `RES` exactly as before, with no held-bar refusal.
 

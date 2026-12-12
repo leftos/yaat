@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -307,5 +308,1326 @@ public class FollowingPhaseHoldShortTests(ITestOutputHelper output)
         }
 
         return null;
+    }
+
+    // ---- HS while following (YAAT-3711): a limit on the follow, never a cancel ----
+
+    private const string LeadCs = "N1LED";
+    private const string FollowerCs = "N2FOL";
+
+    /// <summary>How long (s) a follow is played toward a hold before the test gives up.</summary>
+    private const int HoldBudgetSeconds = 180;
+
+    /// <summary>How long (s) a follow is played to a hold far along the lead's route (B to W1 at KOAK) before the test gives up.</summary>
+    private const int LongHoldBudgetSeconds = 600;
+
+    /// <summary>How long (s) a restored run is compared with the run it was snapshotted from.</summary>
+    private const int RestoreCompareSeconds = 60;
+
+    /// <summary>How many nodes the straight KOAK taxiway run the taxiway cases stage on holds.</summary>
+    private const int RunNodes = 10;
+
+    /// <summary>
+    /// A straight run of one KOAK taxiway with no runway on it: the follower starts at <c>Chain[0]</c>, and
+    /// <c>Chain[JunctionIndex]</c> is the first node of the run another taxiway, <paramref name="Crossing"/>, meets.
+    /// </summary>
+    private sealed record StraightRun(List<GroundNode> Chain, int JunctionIndex, string Crossing);
+
+    /// <summary>A follower at <c>Chain[0]</c> told <c>FOLLOWG</c> a lead taxiing on along the run beyond the junction.</summary>
+    private sealed record TaxiwayRun(SimulationEngine Engine, AirportGroundLayout Layout, StraightRun Run, AircraftState Lead, AircraftState Follower)
+    {
+        public GroundNode Junction => Run.Chain[Run.JunctionIndex];
+    }
+
+    /// <summary>
+    /// A taxiway HS ahead on the follow route stops the follower at the point's stop, as a hold short of that taxiway with the
+    /// follow armed behind it; RES releases it and the armed follow drives on past the taxiway, with no new FOLLOWG.
+    /// </summary>
+    [Fact]
+    public void Following_TaxiwayHoldShortAhead_StopsAtItsStopAndResResumesTheFollow()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.StartsWith("Hold short of", hs.Message);
+        HoldShortPoint point = Assert.Single(follow.FollowRoute!.HoldShortPoints);
+        Assert.Equal(run.Junction.Id, point.NodeId);
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, point.Reason);
+        var stop = new LatLon(Assert.IsType<double>(point.Latitude), Assert.IsType<double>(point.Longitude));
+        Assert.Equal([run.Run.Crossing], Canonical(follow.ControllerHoldShorts));
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Junction.Id, hold.HoldShort.NodeId);
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, hold.HoldShort.Reason);
+        Assert.Equal(run.Run.Crossing, hold.HoldShort.TargetName);
+        double fromStopFt = GeoMath.DistanceNm(run.Follower.Position, stop) * FeetPerNm;
+        output.WriteLine($"held {fromStopFt:F1} ft from the stop of HS {run.Run.Crossing} at node {run.Junction.Id}");
+        Assert.True(fromStopFt <= 15.0, $"the follower held {fromStopFt:F1} ft from the hold-short stop");
+
+        List<Phase> upcoming = [.. run.Follower.Phases!.Phases.Skip(run.Follower.Phases.CurrentIndex)];
+        Assert.Collection(upcoming, p => Assert.IsType<HoldingShortPhase>(p), p => Assert.IsType<FollowingPhase>(p));
+        var armed = (FollowingPhase)upcoming[1];
+        Assert.Empty(armed.ControllerHoldShorts);
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES");
+        Assert.True(res.Success, res.Message);
+        double junctionFt = GeoMath.DistanceNm(run.Run.Chain[0].Position, run.Junction.Position) * FeetPerNm;
+        bool past = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !past; second++)
+        {
+            run.Engine.TickOneSecond();
+            past = GeoMath.DistanceNm(run.Run.Chain[0].Position, run.Follower.Position) * FeetPerNm > junctionFt + 20.0;
+        }
+
+        Assert.True(past, $"the follower never drove past {run.Run.Crossing} after RES; phase {run.Follower.Phases.CurrentPhase?.Name}");
+        Assert.Same(armed, run.Follower.Phases.CurrentPhase);
+    }
+
+    /// <summary>
+    /// A taxiway HS inside the follower's braking distance is answered unable — "Unable to hold short of X, stopping" — the
+    /// point is flagged unable, and the follower still stops and holds there.
+    /// </summary>
+    [Fact]
+    public void Following_TaxiwayHoldShortInsideTheBrakingDistance_AnswersUnableAndStops()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        double toJunctionFt = double.MaxValue;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !((toJunctionFt <= 100.0) && (run.Follower.GroundSpeed > 5.0)); second++)
+        {
+            run.Engine.TickOneSecond();
+            toJunctionFt = GeoMath.DistanceNm(run.Follower.Position, run.Junction.Position) * FeetPerNm;
+        }
+
+        output.WriteLine($"HS issued {toJunctionFt:F0} ft from node {run.Junction.Id} at {run.Follower.GroundSpeed:F1} kt");
+        Assert.True(toJunctionFt <= 100.0, "the follower never came within 100 ft of the junction rolling");
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.StartsWith("Unable to hold short of", hs.Message);
+        HoldShortPoint point = Assert.Single(Assert.IsType<TaxiRoute>(follow.FollowRoute).HoldShortPoints);
+        Assert.True(point.Unable, "the point was not flagged unable");
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Junction.Id, hold.HoldShort.NodeId);
+    }
+
+    /// <summary>
+    /// A taxiway HS of a point only the assigned route reaches is accepted: armed on the assigned route, never on the follow
+    /// route, and kept for a later plan.
+    /// </summary>
+    [Fact]
+    public void Following_TaxiwayHoldShortOnlyOnTheAssignedRoute_ArmsItThere()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        (TaxiRoute assigned, string offRoute) = AssignedRouteOffTheFollow(run.Layout, Assert.IsType<TaxiRoute>(follow.FollowRoute));
+        run.Follower.Ground.AssignedTaxiRoute = assigned;
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {offRoute}");
+        output.WriteLine($"HS {offRoute} on assigned route {assigned.ToSummary()}: {hs.Message}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.StartsWith("Hold short of", hs.Message);
+        HoldShortPoint point = Assert.Single(assigned.HoldShortPoints);
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, point.Reason);
+        Assert.Empty(Assert.IsType<TaxiRoute>(follow.FollowRoute).HoldShortPoints);
+        Assert.Equal([offRoute], Canonical(follow.ControllerHoldShorts));
+    }
+
+    /// <summary>
+    /// A taxiway HS neither the follow route nor the assigned route reaches is refused with operator guidance naming both,
+    /// and changes nothing.
+    /// </summary>
+    [Fact]
+    public void Following_HoldShortOnNeitherRoute_IsRefusedNamingBoth()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        TaxiRoute route = Assert.IsType<TaxiRoute>(follow.FollowRoute);
+        string offRoute = TaxiwayOffRoute(run.Layout, route);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {offRoute}");
+        Assert.False(hs.Success, hs.Message);
+        Assert.Equal($"No match for HS {offRoute} in follow route or taxi route", hs.Message);
+        Assert.Empty(route.HoldShortPoints);
+    }
+
+    /// <summary>A follower holding at a taxiway point whose lead is deleted keeps holding where it stands.</summary>
+    [Fact]
+    public void Following_LeadDeletedWhileHoldingAtATaxiwayPoint_KeepsHolding()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        TickUntilHolding(run.Engine, run.Follower);
+        LatLon heldAt = run.Follower.Position;
+        run.Engine.DeleteAircraft(LeadCs, "DEL");
+        for (int second = 1; second <= 10; second++)
+        {
+            run.Engine.TickOneSecond();
+        }
+
+        Assert.IsType<HoldingShortPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.True(GeoMath.DistanceNm(heldAt, run.Follower.Position) * FeetPerNm < 1.0, "the follower moved off its hold");
+    }
+
+    /// <summary>
+    /// A taxiway HS issued before the follow has planned a route, on a point its assigned route reaches, is armed on the
+    /// assigned route and kept: the first follow route planned carries it.
+    /// </summary>
+    [Fact]
+    public void Following_TaxiwayHoldShortBeforeTheFirstPlan_IsArmedOnTheFirstFollowRoute()
+    {
+        if (StartTaxiwayRun(sendFollow: false) is not { } run)
+        {
+            return;
+        }
+
+        run.Follower.Ground.AssignedTaxiRoute = new TaxiRoute
+        {
+            Segments = [.. Edges(run.Run.Chain).Select(edge => new TaxiRouteSegment { Edge = edge, TaxiwayName = edge.TaxiwayName })],
+            HoldShortPoints = [],
+        };
+        CommandResult follow = run.Engine.SendCommand(FollowerCs, $"FOLLOWG {LeadCs}");
+        Assert.True(follow.Success, follow.Message);
+        FollowingPhase phase = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.Null(phase.FollowRoute);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}");
+        Assert.True(hs.Success, hs.Message);
+
+        run.Engine.TickOneSecond();
+        HoldShortPoint point = Assert.Single(Assert.IsType<TaxiRoute>(phase.FollowRoute).HoldShortPoints);
+        Assert.Equal(run.Junction.Id, point.NodeId);
+        Assert.False(point.IsCleared);
+    }
+
+    /// <summary>The same taxiway HS issued twice re-arms the one point; the follow route never carries two.</summary>
+    [Fact]
+    public void Following_SameTaxiwayHoldShortTwice_ArmsOnePoint()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        CommandResult again = run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}");
+        Assert.True(again.Success, again.Message);
+        Assert.Single(follow.ControllerHoldShorts);
+        HoldShortPoint point = Assert.Single(Assert.IsType<TaxiRoute>(follow.FollowRoute).HoldShortPoints);
+        Assert.False(point.IsCleared);
+    }
+
+    /// <summary>
+    /// A taxiway HS survives a re-plan: the lead re-routed, the follow plans a new route, and the new route carries the point
+    /// armed again.
+    /// </summary>
+    [Fact]
+    public void Following_TaxiwayHoldShort_SurvivesAReplan()
+    {
+        if (StartTaxiwayRun(leadEdges: 2) is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        TaxiRoute planned = Assert.IsType<TaxiRoute>(follow.FollowRoute);
+        TaxiRoute leadRoute = Assert.IsType<TaxiRoute>(run.Lead.Ground.AssignedTaxiRoute);
+        run.Lead.Ground.AssignedTaxiRoute = new TaxiRoute
+        {
+            Segments =
+            [
+                .. Edges(run.Run.Chain[(run.Run.JunctionIndex + 2)..]).Select(e => new TaxiRouteSegment { Edge = e, TaxiwayName = e.TaxiwayName }),
+            ],
+            HoldShortPoints = [],
+            CurrentSegmentIndex = leadRoute.CurrentSegmentIndex,
+        };
+
+        for (
+            int second = 1;
+            (second <= 30) && ReferenceEquals(planned, follow.FollowRoute) && (run.Follower.Phases?.CurrentPhase == follow);
+            second++
+        )
+        {
+            run.Engine.TickOneSecond();
+        }
+
+        TaxiRoute replanned = Assert.IsType<TaxiRoute>(follow.FollowRoute);
+        output.WriteLine($"plans {follow.PlanCount}, route {replanned.ToSummary()}");
+        Assert.NotSame(planned, replanned);
+        HoldShortPoint point = Assert.Single(replanned.HoldShortPoints);
+        Assert.Equal(run.Junction.Id, point.NodeId);
+        Assert.False(point.IsCleared);
+        Assert.NotNull(point.Latitude);
+    }
+
+    /// <summary>A bare RES while following, short of an armed taxiway point, releases nothing: the point stays armed.</summary>
+    [Fact]
+    public void Following_BareResShortOfAnArmedTaxiwayPoint_LeavesItArmed()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES");
+        Assert.False(res.Success, res.Message);
+        Assert.Equal($"Hold short of {run.Run.Crossing} stays until the aircraft holds there; RES then releases it", res.Message);
+        Assert.False(Assert.Single(Assert.IsType<TaxiRoute>(follow.FollowRoute).HoldShortPoints).IsCleared);
+        Assert.False(GroundCommandHandler.BareResMayPreClearAhead(run.Follower), "the client would be offered a RES that releases nothing");
+    }
+
+    /// <summary>
+    /// A bare RES may pre-clear the next taxiway hold short ahead on a taxi route the aircraft drives itself, and no longer once
+    /// that point is cleared.
+    /// </summary>
+    [Fact]
+    public void BareResMayPreClearAhead_TaxiwayPointAheadOnTheAssignedRoute()
+    {
+        if (StartTaxiwayRun(sendFollow: false) is not { } run)
+        {
+            return;
+        }
+
+        var point = new HoldShortPoint
+        {
+            NodeId = run.Junction.Id,
+            Reason = HoldShortReason.ExplicitHoldShort,
+            TargetName = run.Run.Crossing,
+        };
+        run.Follower.Ground.AssignedTaxiRoute = ChainRoute(run.Run.Chain, point);
+        Assert.True(GroundCommandHandler.BareResMayPreClearAhead(run.Follower));
+        point.IsCleared = true;
+        Assert.False(GroundCommandHandler.BareResMayPreClearAhead(run.Follower));
+    }
+
+    /// <summary>
+    /// The located form (<c>HS X@T</c>, X on taxiway T) is kept as written and armed at the junction on T where X meets it.
+    /// </summary>
+    [Fact]
+    public void Following_LocatedTaxiwayHoldShort_IsKeptAsWrittenAndArmedAtThatJunction()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        string located = $"{run.Run.Crossing}@{RunTaxiway(run)}";
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {located}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Equal([located], Canonical(follow.ControllerHoldShorts));
+        Assert.Equal(run.Junction.Id, Assert.Single(Assert.IsType<TaxiRoute>(follow.FollowRoute).HoldShortPoints).NodeId);
+    }
+
+    /// <summary>
+    /// With both the bare (<c>HS X</c>) and the located (<c>HS X@T</c>) form kept for the same junction, the hold there releases
+    /// the located one: the follow it hands over to keeps the bare form.
+    /// </summary>
+    [Fact]
+    public void Following_BareAndLocatedFormsOfOneJunction_HoldDropsOnlyTheLocatedOne()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        string located = $"{run.Run.Crossing}@{RunTaxiway(run)}";
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {located}").Success);
+        Assert.Equal([run.Run.Crossing, located], Canonical(follow.ControllerHoldShorts));
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        FollowingPhase armed = ArmedFollow(run.Follower);
+        Assert.Empty(armed.ControllerHoldShorts);
+
+        // Both forms named this junction, so the release lets the follower drive past it rather than stop there again.
+        Assert.True(run.Engine.SendCommand(FollowerCs, "RES").Success);
+        double junctionFt = GeoMath.DistanceNm(run.Run.Chain[0].Position, run.Junction.Position) * FeetPerNm;
+        bool past = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !past; second++)
+        {
+            run.Engine.TickOneSecond();
+            Assert.False(
+                (run.Follower.Phases?.CurrentPhase is HoldingShortPhase again) && (again != hold),
+                "the follower held at the junction again after its release"
+            );
+            past = GeoMath.DistanceNm(run.Run.Chain[0].Position, run.Follower.Position) * FeetPerNm > junctionFt + 20.0;
+        }
+
+        Assert.True(past, "the follower never drove past the junction after RES");
+    }
+
+    /// <summary>
+    /// RES HS 28R to a rolling follower whose stale assigned route does not reach 28R is answered from its follow route, which
+    /// crosses 28R: accepted, and 28R leaves its crossing clearance.
+    /// </summary>
+    [Fact]
+    public void Following_ResWithARunwayHoldShortOffAStaleAssignedRoute_UsesTheFollowRoute()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        (TaxiRoute stale, _) = AssignedRouteOffTheFollow(Assert.IsType<AirportGroundLayout>(run.Follower.Ground.Layout), follow.FollowRoute!);
+        run.Follower.Ground.AssignedTaxiRoute = stale;
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS 28R");
+        Assert.True(res.Success, res.Message);
+        Assert.DoesNotContain(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary><c>CROSS 28L HS 28R</c> to a follower arms 28R on its assigned route too, as a plain HS does.</summary>
+    [Fact]
+    public void Following_CrossWithARunwayHoldShort_ArmsItOnTheAssignedRoute()
+    {
+        if (StartRunwayRunWithAssignedRoute() is not { } run)
+        {
+            return;
+        }
+
+        TaxiRoute assigned = Assert.IsType<TaxiRoute>(run.Follower.Ground.AssignedTaxiRoute);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28L HS 28R");
+        Assert.True(cross.Success, cross.Message);
+        Assert.Contains(assigned.HoldShortPoints, p => (p.TargetName?.Contains("28R") == true) && !p.IsCleared);
+    }
+
+    /// <summary>
+    /// A spot HS (<c>HS $NAME</c>) a follower's assigned route reaches is accepted and kept in its <c>$</c> form, armed on the
+    /// assigned route as a spot hold short.
+    /// </summary>
+    [Fact]
+    public void Following_SpotHoldShortOnTheAssignedRoute_IsKeptInItsDollarForm()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        (TaxiRoute assigned, string spot) = RouteIntoASpot(run.Layout, Assert.IsType<TaxiRoute>(follow.FollowRoute));
+        run.Follower.Ground.AssignedTaxiRoute = assigned;
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS ${spot}");
+        output.WriteLine($"HS ${spot} on {assigned.ToSummary()}: {hs.Message}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Equal([$"${spot}"], Canonical(follow.ControllerHoldShorts));
+        Assert.Equal($"${spot}", Assert.Single(assigned.HoldShortPoints).TargetName);
+    }
+
+    /// <summary>
+    /// A taxiway HS given while the follower holds at a runway bar with its follow armed behind the hold is kept by the armed
+    /// follow, and honoured once CROSS releases the hold: the follower crosses, follows on, and holds at that taxiway.
+    /// </summary>
+    [Theory]
+    [InlineData("W")]
+    [InlineData("W1")]
+    public void HoldingWithAnArmedFollow_TaxiwayHoldShort_IsKeptAndHonouredAfterTheRelease(string taxiway)
+    {
+        if (StartRunwayRunWithAssignedRoute() is not { } run)
+        {
+            return;
+        }
+
+        HoldingShortPhase atBar = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Chain[0].Id, atBar.HoldShort.NodeId);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {taxiway}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Equal([taxiway], Canonical(ArmedFollow(run.Follower).ControllerHoldShorts));
+
+        HoldingShortPhase atW = CrossRunwaysUntilHoldingAt(run, taxiway);
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, atW.HoldShort.Reason);
+    }
+
+    /// <summary>
+    /// A follower held at a runway bar with a taxiway HS kept by its armed follow, its lead then deleted, released by CROSS:
+    /// with no lead to follow it resumes its assigned route and holds at that taxiway.
+    /// </summary>
+    [Fact]
+    public void Following_LeadLostWhileHolding_ResumesTheAssignedRouteAndHonoursTheRest()
+    {
+        if (StartRunwayRunWithAssignedRoute() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilHolding(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "HS W1").Success);
+        run.Engine.DeleteAircraft(LeadCs, "DEL");
+        HoldingShortPhase atW = CrossRunwaysUntilHoldingAt(run, "W1");
+        output.WriteLine($"phases {string.Join(" > ", run.Follower.Phases!.Phases.Select(p => p.Name))}");
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, atW.HoldShort.Reason);
+    }
+
+    /// <summary>
+    /// <see cref="StartRunwayRun"/> with the follower's assigned route the lead's: from its own node onto the lead's route, B
+    /// across 28R and on to W, carrying no hold short.
+    /// </summary>
+    private RunwayRun? StartRunwayRunWithAssignedRoute()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return null;
+        }
+
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        AircraftState lead = Assert.IsType<AircraftState>(run.Engine.FindAircraft(LeadCs));
+        TaxiRoute leadRoute = Assert.IsType<TaxiRoute>(lead.Ground.AssignedTaxiRoute);
+        TaxiRoute assigned = ChainRoute([run.Chain[3], run.Chain[2]]);
+        assigned.Segments.AddRange(leadRoute.Segments.Skip(leadRoute.Segments.FindIndex(s => s.FromNodeId == run.Chain[2].Id)));
+        run.Follower.Ground.AssignedTaxiRoute = assigned;
+        return run;
+    }
+
+    /// <summary>
+    /// Plays <paramref name="run"/>'s follower on, clearing it across each runway bar it holds at, until it holds short of
+    /// <paramref name="target"/>.
+    /// </summary>
+    private HoldingShortPhase CrossRunwaysUntilHoldingAt(RunwayRun run, string target)
+    {
+        for (int hold = 0; hold < 4; hold++)
+        {
+            HoldingShortPhase held =
+                run.Follower.Phases?.CurrentPhase as HoldingShortPhase ?? TickUntilHolding(run.Engine, run.Follower, LongHoldBudgetSeconds);
+            if (held.HoldShort.TargetName == target)
+            {
+                return held;
+            }
+
+            CommandResult cross = run.Engine.SendCommand(FollowerCs, $"CROSS {held.HoldShort.TargetName}");
+            Assert.True(cross.Success, cross.Message);
+            run.Engine.TickOneSecond();
+        }
+
+        Assert.Fail($"the follower never held short of {target}");
+        return null!;
+    }
+
+    /// <summary>
+    /// <c>CROSS 28L HS 28R</c> to a follower cleared across 28R clears it across 28L and takes 28R back out of its clearance.
+    /// </summary>
+    [Fact]
+    public void Following_CrossWithARunwayHoldShort_ClearsOneAndRevokesTheOther()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28L HS 28R");
+        Assert.True(cross.Success, cross.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28L")));
+        Assert.DoesNotContain(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary><c>RES HS 28R</c> to a follower cleared across 28R takes 28R back out of its clearance.</summary>
+    [Fact]
+    public void Following_ResWithARunwayHoldShort_RevokesTheCrossing()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS 28R");
+        Assert.True(res.Success, res.Message);
+        Assert.Equal("Hold short of runway 28R", res.Message);
+        Assert.DoesNotContain(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary>
+    /// A RES carrying a runway hold short that is refused — here a rolling follower is not held, so its RES with a taxiway hold
+    /// short too has nothing to resume — changes nothing: the follower stays cleared across the runway.
+    /// </summary>
+    [Fact]
+    public void Following_RefusedResWithARunwayHoldShort_KeepsTheCrossing()
+    {
+        if (StartRunwayRunWithAssignedRoute() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS 28R W");
+        output.WriteLine($"RES HS 28R W: {res.Success} {res.Message}");
+        Assert.False(res.Success, res.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary>
+    /// <c>CROSS 28L HS 28R</c> to a follower past 28R's hold line is refused as already entered, as a plain HS is, and changes
+    /// nothing: 28L is not cleared, 28R stays cleared.
+    /// </summary>
+    [Fact]
+    public void Following_CrossWithARunwayHoldShortPastItsHoldLine_IsRefusedAndChangesNothing()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        Assert.True(TickUntilInside28RHoldLine(run), "the follower was never inside 28R's hold line short of its pavement at a whole second");
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28L HS 28R");
+        Assert.False(cross.Success, cross.Message);
+        Assert.Equal("Already entered RWY 28R; use HOLD or issue a new TAXI", cross.Message);
+        Assert.DoesNotContain(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28L")));
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary>
+    /// A taxiway HS given while a follower with no assigned route (FOLLOWG and no TAXI) holds at a runway bar is kept by its armed
+    /// follow and honoured once CROSS releases the hold.
+    /// </summary>
+    [Fact]
+    public void HoldingWithAnArmedFollowAndNoRoute_TaxiwayHoldShort_IsKeptAndHonoured()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.Null(run.Follower.Ground.AssignedTaxiRoute);
+        HoldingShortPhase atBar = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Chain[0].Id, atBar.HoldShort.NodeId);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS W");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Equal(["W"], Canonical(ArmedFollow(run.Follower).ControllerHoldShorts));
+
+        HoldingShortPhase atW = CrossRunwaysUntilHoldingAt(run, "W");
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, atW.HoldShort.Reason);
+    }
+
+    /// <summary>
+    /// Plays <paramref name="run"/>'s follower, cleared across 28R, until it is inside 28R's hold line short of its pavement at a
+    /// whole second; false when it never is.
+    /// </summary>
+    private static bool TickUntilInside28RHoldLine(RunwayRun run)
+    {
+        RunwayInfo runway = Runway28R();
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(run.Follower.Ground.Layout);
+        for (int second = 1; second <= HoldBudgetSeconds; second++)
+        {
+            run.Engine.TickOneSecond();
+            if (
+                (FollowingPhase.RunwayInsideHoldLine(run.Follower, layout) is { } inside)
+                && inside.Id.Overlaps(runway.Id)
+                && !RunwayOccupancy.IsOnPavement(run.Follower, runway)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A runway HS to a follower past that runway's hold line, short of its pavement, is refused as already entered, and leaves its
+    /// crossing clearance alone.
+    /// </summary>
+    [Fact]
+    public void Following_RunwayHoldShortPastItsHoldLine_IsRefusedAndKeepsTheClearance()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        RunwayInfo runway = Runway28R();
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(run.Follower.Ground.Layout);
+        bool insideLine = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !insideLine; second++)
+        {
+            run.Engine.TickOneSecond();
+            insideLine =
+                (FollowingPhase.RunwayInsideHoldLine(run.Follower, layout) is { } inside)
+                && inside.Id.Overlaps(runway.Id)
+                && !RunwayOccupancy.IsOnPavement(run.Follower, runway);
+        }
+
+        Assert.True(insideLine, "the follower was never inside 28R's hold line short of its pavement at a whole second");
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.False(hs.Success, hs.Message);
+        Assert.Equal("Already entered RWY 28R; use HOLD or issue a new TAXI", hs.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(runway.Id));
+    }
+
+    /// <summary>A runway HS inside the follower's braking distance of that runway's bar is answered unable.</summary>
+    [Fact]
+    public void Following_RunwayHoldShortInsideTheBrakingDistance_AnswersUnable()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        // A first run finds the last whole second the follower rolls short of 28R's hold line; the sim is deterministic, so a
+        // second run brought to that second stands exactly there.
+        int lastShort = LastSecondRollingShortOf28R(run);
+        Assert.True(lastShort > 0, "the follower never rolled up to 28R's hold line");
+        if (StartRunwayRun() is not { } again)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(again.Engine, again.Follower);
+        Assert.True(again.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        for (int second = 1; second <= lastShort; second++)
+        {
+            again.Engine.TickOneSecond();
+        }
+
+        double toBarFt = GeoMath.DistanceNm(again.Follower.Position, again.Chain[0].Position) * FeetPerNm;
+        output.WriteLine($"HS 28R issued at t={lastShort}, {toBarFt:F0} ft from the bar at {again.Follower.GroundSpeed:F1} kt");
+        CommandResult hs = again.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.True(hs.Success, hs.Message);
+        Assert.StartsWith("Unable to hold short of", hs.Message);
+        Assert.Contains("28R", hs.Message);
+    }
+
+    /// <summary>
+    /// A follower latched on the 28R bar it is braking for keeps that stop when a taxiway HS beyond the bar arrives, and holds at
+    /// the bar.
+    /// </summary>
+    [Fact]
+    public void Following_LatchedOnARunwayBar_KeepsItWhenAHoldShortBeyondArrives()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        bool latched = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !latched && (run.Follower.Phases?.CurrentPhase == follow); second++)
+        {
+            run.Engine.TickOneSecond();
+            latched = ((FollowingPhaseDto)follow.ToSnapshot()).LatchedBarNodeId == run.Chain[0].Id;
+        }
+
+        Assert.True(latched, "the follower never latched on the 28R bar");
+        string beyond = TaxiwayBeyond(Assert.IsType<TaxiRoute>(follow.FollowRoute), run.Chain[0].Id);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {beyond}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Equal(run.Chain[0].Id, ((FollowingPhaseDto)follow.ToSnapshot()).LatchedBarNodeId);
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Chain[0].Id, hold.HoldShort.NodeId);
+        Assert.Equal(HoldShortReason.RunwayCrossing, hold.HoldShort.Reason);
+    }
+
+    /// <summary>
+    /// A follower held at a runway bar after an HS of that runway is released by CROSS: it crosses and follows on, with no new
+    /// FOLLOWG; a taxiway HS kept by the armed follow carries into the follow the crossing hands over to.
+    /// </summary>
+    [Fact]
+    public void Following_RunwayHoldShortThenCross_CrossesAndCarriesTheKeptTaxiwayHoldShort()
+    {
+        if (StartRunwayRunWithAssignedRoute() is not { } run)
+        {
+            return;
+        }
+
+        Assert.True(run.Engine.SendCommand(FollowerCs, "HS 28R").Success);
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Chain[0].Id, hold.HoldShort.NodeId);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS W1");
+        Assert.True(hs.Success, hs.Message);
+
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28R");
+        Assert.True(cross.Success, cross.Message);
+        FollowingPhase after = Assert.Single(run.Follower.Phases!.Phases.Skip(run.Follower.Phases.CurrentIndex + 1).OfType<FollowingPhase>());
+        Assert.Equal(["W1"], Canonical(after.ControllerHoldShorts));
+        bool following = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !following; second++)
+        {
+            run.Engine.TickOneSecond();
+            following = run.Follower.Phases.CurrentPhase == after;
+        }
+
+        Assert.True(following, $"the follow never resumed after the crossing; phase {run.Follower.Phases.CurrentPhase?.Name}");
+    }
+
+    /// <summary>
+    /// Plays <paramref name="run"/>, cleared across 28R, to its hold line: the last whole second (after the follow route) the
+    /// follower is rolling short of 28R's hold line before it is first inside it; 0 with none.
+    /// </summary>
+    private static int LastSecondRollingShortOf28R(RunwayRun run)
+    {
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(run.Follower.Ground.Layout);
+        int last = 0;
+        for (int second = 1; second <= HoldBudgetSeconds; second++)
+        {
+            run.Engine.TickOneSecond();
+            if (FollowingPhase.RunwayInsideHoldLine(run.Follower, layout) is not null)
+            {
+                return last;
+            }
+
+            last = run.Follower.GroundSpeed > 3.0 ? second : last;
+        }
+
+        return 0;
+    }
+
+    /// <summary>The command-text form of each kept hold short, as written in an <c>HS</c>.</summary>
+    private static List<string> Canonical(IReadOnlyList<HoldShortTarget> targets) => [.. targets.Select(static t => t.ToCanonical())];
+
+    private static RunwayInfo Runway28R() =>
+        RunwayOccupancy.AirportRunways(FollowCornerGeometry.AirportId).First(r => r.Id.Overlaps(RunwayIdentifier.Parse("28R")));
+
+    private static FollowingPhase ArmedFollow(AircraftState follower) =>
+        Assert.IsType<FollowingPhase>(follower.Phases!.Phases[follower.Phases.CurrentIndex + 1]);
+
+    private static string RunTaxiway(TaxiwayRun run) => FollowCornerGeometry.EdgeBetween(run.Run.Chain[0], run.Run.Chain[1]).TaxiwayName;
+
+    /// <summary>A taxi route along <paramref name="nodes"/> carrying <paramref name="points"/>.</summary>
+    private static TaxiRoute ChainRoute(List<GroundNode> nodes, params HoldShortPoint[] points) =>
+        new()
+        {
+            Segments = [.. Edges(nodes).Select(edge => new TaxiRouteSegment { Edge = edge, TaxiwayName = edge.TaxiwayName })],
+            HoldShortPoints = [.. points],
+        };
+
+    /// <summary>The first taxiway designator meeting a node of <paramref name="route"/> past node <paramref name="barNodeId"/>.</summary>
+    private static string TaxiwayBeyond(TaxiRoute route, int barNodeId)
+    {
+        int from = route.Segments.FindIndex(s => s.ToNodeId == barNodeId);
+        HashSet<string> before = [.. route.Segments.Take(from + 1).SelectMany(s => s.Edge.FromNode.Edges.Select(e => e.TaxiwayName))];
+        return route
+            .Segments.Skip(from + 1)
+            .SelectMany(s => s.Edge.ToNode.Edges.Select(e => e.TaxiwayName))
+            .First(name => IsTaxiwayDesignator(name) && !before.Contains(name));
+    }
+
+    /// <summary>
+    /// A one-edge route into a spot node off <paramref name="followRoute"/>, by spot node id, and the spot's name.
+    /// </summary>
+    private static (TaxiRoute Route, string Spot) RouteIntoASpot(AirportGroundLayout layout, TaxiRoute followRoute)
+    {
+        HashSet<int> onFollow = [.. followRoute.Segments.SelectMany(s => new[] { s.FromNodeId, s.ToNodeId })];
+        foreach (
+            GroundNode spot in layout.Nodes.Values.Where(n => (n.Type == GroundNodeType.Spot) && !string.IsNullOrEmpty(n.Name)).OrderBy(n => n.Id)
+        )
+        {
+            if (onFollow.Contains(spot.Id) || (spot.Edges.OfType<GroundEdge>().FirstOrDefault() is not { } edge))
+            {
+                continue;
+            }
+
+            GroundNode from = edge.OtherNode(spot);
+            var route = new TaxiRoute
+            {
+                Segments =
+                [
+                    new TaxiRouteSegment
+                    {
+                        Edge = new DirectionalEdge
+                        {
+                            Edge = edge,
+                            FromNode = from,
+                            ToNode = spot,
+                        },
+                        TaxiwayName = edge.TaxiwayName,
+                    },
+                ],
+                HoldShortPoints = [],
+            };
+            return (route, spot.Name!);
+        }
+
+        throw new InvalidOperationException("KOAK has no named spot node with a straight edge into it");
+    }
+
+    /// <summary>
+    /// A snapshot taken while the follower brakes toward an armed taxiway point, restored through JSON, runs on identically.
+    /// </summary>
+    [Fact]
+    public void Following_RestoredWhileBrakingForATaxiwayPoint_TicksIdentically()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        bool braking = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !braking; second++)
+        {
+            run.Engine.TickOneSecond();
+            braking =
+                (run.Follower.Phases?.CurrentPhase == follow)
+                && (run.Follower.GroundSpeed > 2.0)
+                && (((FollowingPhaseDto)follow.ToSnapshot()).LatchedBarNodeId == run.Junction.Id);
+        }
+
+        Assert.True(braking, "the follower never braked toward the taxiway point");
+        Assert.Equal([run.Run.Crossing], ((FollowingPhaseDto)follow.ToSnapshot()).ControllerHoldShorts);
+        AssertRestoredRunMatches(run);
+    }
+
+    /// <summary>A snapshot taken while the follower holds at a taxiway point, restored through JSON, runs on identically.</summary>
+    [Fact]
+    public void Following_RestoredWhileHoldingAtATaxiwayPoint_TicksIdentically()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        TickUntilHolding(run.Engine, run.Follower);
+        run.Engine.TickOneSecond();
+        AssertRestoredRunMatches(run);
+    }
+
+    /// <summary>
+    /// A runway HS of the next bar on the follow route, the follower not cleared across it, is read back and changes nothing
+    /// on the follow route: the follower already holds at every runway bar it is not cleared across, and does.
+    /// </summary>
+    [Fact]
+    public void Following_RunwayHoldShortNotCleared_ReadsBackAndHoldsAtTheBar()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.True(hs.Success, hs.Message);
+        Assert.StartsWith("Hold short of", hs.Message);
+        Assert.Contains("28R", hs.Message);
+        Assert.Empty(Assert.IsType<TaxiRoute>(follow.FollowRoute).HoldShortPoints);
+        Assert.Empty(follow.ControllerHoldShorts);
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Chain[0].Id, hold.HoldShort.NodeId);
+    }
+
+    /// <summary>
+    /// A runway HS of a runway the follower was cleared to cross while following takes the crossing clearance back: the follower
+    /// holds at that runway's bar again.
+    /// </summary>
+    [Fact]
+    public void Following_RunwayHoldShortOfAClearedRunway_RevokesTheCrossing()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28R");
+        Assert.True(cross.Success, cross.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.True(hs.Success, hs.Message);
+        Assert.DoesNotContain(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower);
+        Assert.Equal(run.Chain[0].Id, hold.HoldShort.NodeId);
+    }
+
+    /// <summary>A runway HS of the runway the follower is already crossing is refused: it has entered it.</summary>
+    [Fact]
+    public void Following_RunwayHoldShortOfTheRunwayItIsOn_IsRefusedAsAlreadyEntered()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        RunwayInfo runway = RunwayOccupancy.AirportRunways(FollowCornerGeometry.AirportId).First(r => r.Id.Overlaps(RunwayIdentifier.Parse("28R")));
+        bool onIt = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !onIt; second++)
+        {
+            run.Engine.TickOneSecond();
+            onIt = RunwayOccupancy.IsOnPavement(run.Follower, runway);
+        }
+
+        Assert.True(onIt, "the follower never got onto 28R");
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.False(hs.Success, hs.Message);
+        Assert.Equal("Already entered RWY 28R; use HOLD or issue a new TAXI", hs.Message);
+    }
+
+    /// <summary>
+    /// A runway HS issued while the follower holds at another bar with its follow armed behind the hold takes that runway out of
+    /// the armed follow's crossing clearance.
+    /// </summary>
+    [Fact]
+    public void HoldingWithAnArmedFollow_RunwayHoldShortOfAPreClearedRunway_RevokesItOnTheArmedFollow()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        TickUntilHolding(run.Engine, run.Follower);
+        FollowingPhase armed = Assert.IsType<FollowingPhase>(run.Follower.Phases!.Phases[run.Follower.Phases.CurrentIndex + 1]);
+        armed.ClearToCross(RunwayIdentifier.Parse("28L"));
+
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28L");
+        Assert.True(hs.Success, hs.Message);
+        Assert.DoesNotContain(armed.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28L")));
+    }
+
+    private sealed record RunwayRun(SimulationEngine Engine, List<GroundNode> Chain, AircraftState Follower);
+
+    /// <summary>
+    /// A C172 at KOAK B <c>Chain[3]</c>, facing the 28R bar, told <c>FOLLOWG</c> a C560 taxiing <c>TAXI B W 30</c> across 28R
+    /// (<see cref="FollowCornerGeometry.StartTaxiingLead"/>).
+    /// </summary>
+    private RunwayRun? StartRunwayRun()
+    {
+        if (FollowCornerGeometry.StartTaxiingLead(output) is not { } lead)
+        {
+            return null;
+        }
+
+        AircraftState follower = FollowCornerGeometry.Spawn(
+            FollowCornerGeometry.AirportId,
+            FollowerCs,
+            "C172",
+            lead.Chain[3].Position,
+            FollowCornerGeometry.Facing(lead.Chain[3], lead.Chain[2])
+        );
+        follower.Ground.Layout = lead.Layout;
+        lead.Engine.World.AddAircraft(follower);
+        CommandResult result = lead.Engine.SendCommand(FollowerCs, $"FOLLOWG {lead.Lead.Callsign}");
+        Assert.True(result.Success, result.Message);
+        return new RunwayRun(lead.Engine, lead.Chain, follower);
+    }
+
+    /// <summary>
+    /// The straight KOAK run (<see cref="FindStraightRun"/>), its lead C172 taxiing on along it from two nodes past the junction
+    /// (<paramref name="leadEdges"/> edges of it, else to its end), and a C172 follower at <c>Chain[0]</c> facing along it, told
+    /// <c>FOLLOWG</c> the lead unless <paramref name="sendFollow"/> is false.
+    /// </summary>
+    private TaxiwayRun? StartTaxiwayRun(bool sendFollow = true, int? leadEdges = null)
+    {
+        if (FollowCornerGeometry.NewEngine(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } setup)
+        {
+            return null;
+        }
+
+        StraightRun? found = FindStraightRun(setup.Layout);
+        Assert.True(found is not null, "KOAK has no straight taxiway run with another taxiway meeting it partway");
+        StraightRun straight = found!;
+        int leadAt = straight.JunctionIndex + 2;
+        List<GroundNode> leadNodes = leadEdges is { } count ? straight.Chain[leadAt..(leadAt + count + 1)] : straight.Chain[leadAt..];
+        AircraftState lead = FollowCornerGeometry.Spawn(
+            setup.Layout.AirportId,
+            LeadCs,
+            "C172",
+            leadNodes[0].Position,
+            FollowCornerGeometry.Facing(leadNodes[0], leadNodes[1])
+        );
+        lead.Ground.Layout = setup.Layout;
+        lead.Ground.AssignedTaxiRoute = new TaxiRoute
+        {
+            Segments = [.. Edges(leadNodes).Select(edge => new TaxiRouteSegment { Edge = edge, TaxiwayName = edge.TaxiwayName })],
+            HoldShortPoints = [],
+        };
+        lead.Phases = new PhaseList();
+        lead.Phases.Add(new TaxiingPhase());
+        setup.Engine.World.AddAircraft(lead);
+        lead.Phases.Start(CommandDispatcher.BuildMinimalContext(lead, ActiveRunways.Empty, setup.Layout));
+
+        AircraftState follower = FollowCornerGeometry.Spawn(
+            setup.Layout.AirportId,
+            FollowerCs,
+            "C172",
+            straight.Chain[0].Position,
+            FollowCornerGeometry.Facing(straight.Chain[0], straight.Chain[1])
+        );
+        follower.Ground.Layout = setup.Layout;
+        setup.Engine.World.AddAircraft(follower);
+        output.WriteLine(
+            $"run {string.Join(" ", straight.Chain.Select(n => $"#{n.Id}"))}, "
+                + $"{straight.Crossing} meets it at #{straight.Chain[straight.JunctionIndex].Id}"
+        );
+        if (sendFollow)
+        {
+            CommandResult result = setup.Engine.SendCommand(FollowerCs, $"FOLLOWG {LeadCs}");
+            Assert.True(result.Success, result.Message);
+        }
+
+        return new TaxiwayRun(setup.Engine, setup.Layout, straight, lead, follower);
+    }
+
+    /// <summary>
+    /// The first straight run of <see cref="RunNodes"/> nodes along one KOAK taxiway, by start node id, with no runway hold-short
+    /// node or runway edge on it, that another taxiway meets at a node between 350 and 900 ft along it — the junction — and at no
+    /// node before, with at least 350 ft of the run beyond the junction; null with none.
+    /// </summary>
+    private static StraightRun? FindStraightRun(AirportGroundLayout layout)
+    {
+        foreach (GroundNode start in layout.Nodes.Values.OrderBy(n => n.Id))
+        {
+            foreach (GroundEdge first in start.Edges.OfType<GroundEdge>().Where(IsPlainTaxiway).OrderBy(e => e.OtherNode(start).Id))
+            {
+                List<GroundNode> chain = StraightAlong(start, first, RunNodes);
+                if ((chain.Count == RunNodes) && (JunctionOf(chain, first.TaxiwayName) is { } junction))
+                {
+                    return new StraightRun(chain, junction.Index, junction.Crossing);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="name"/> is a plain taxiway designator an HS can name (<c>B</c>, <c>W1</c>): a letter, then letters or
+    /// digits.
+    /// </summary>
+    private static bool IsTaxiwayDesignator(string? name) =>
+        (name is { Length: > 0 }) && char.IsAsciiLetterUpper(name[0]) && name.All(char.IsAsciiLetterOrDigit);
+
+    private static bool IsPlainTaxiway(GroundEdge edge) => !edge.IsRunwayCenterline && !edge.IsRamp && IsTaxiwayDesignator(edge.TaxiwayName);
+
+    /// <summary>
+    /// Up to <paramref name="nodes"/> nodes from <paramref name="start"/> along <paramref name="first"/>'s taxiway, each turn under
+    /// 20°; empty when the run touches a runway.
+    /// </summary>
+    private static List<GroundNode> StraightAlong(GroundNode start, GroundEdge first, int nodes)
+    {
+        List<GroundNode> chain = [start, first.OtherNode(start)];
+        while (chain.Count < nodes)
+        {
+            GroundNode here = chain[^1];
+            double inDeg = GeoMath.BearingTo(chain[^2].Position, here.Position);
+            GroundNode? next = here
+                .Edges.OfType<GroundEdge>()
+                .Where(e => IsPlainTaxiway(e) && (e.TaxiwayName == first.TaxiwayName))
+                .Select(e => e.OtherNode(here))
+                .Where(n => chain.All(held => held.Id != n.Id))
+                .FirstOrDefault(n => Math.Abs(GeoMath.SignedBearingDifference(inDeg, GeoMath.BearingTo(here.Position, n.Position))) < 20.0);
+            if (next is null)
+            {
+                break;
+            }
+
+            chain.Add(next);
+        }
+
+        bool touchesRunway = chain.Any(n =>
+            (n.Type == GroundNodeType.RunwayHoldShort) || n.Edges.Any(e => e is GroundEdge { IsRunwayCenterline: true })
+        );
+        return touchesRunway ? [] : chain;
+    }
+
+    private static (int Index, string Crossing)? JunctionOf(List<GroundNode> chain, string taxiway)
+    {
+        double[] alongFt = new double[chain.Count];
+        for (int i = 1; i < chain.Count; i++)
+        {
+            alongFt[i] = alongFt[i - 1] + (GeoMath.DistanceNm(chain[i - 1].Position, chain[i].Position) * FeetPerNm);
+        }
+
+        for (int j = 2; j <= chain.Count - 4; j++)
+        {
+            if ((alongFt[j] < 350.0) || (alongFt[j] > 900.0) || (alongFt[^1] - alongFt[j] < 350.0))
+            {
+                continue;
+            }
+
+            string? crossing = chain[j]
+                .Edges.Select(e => e.TaxiwayName)
+                .Where(name => IsTaxiwayDesignator(name) && (name != taxiway))
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .FirstOrDefault(name => chain.Take(j).All(n => !n.Edges.Any(e => e.MatchesTaxiway(name))));
+            if (crossing is not null)
+            {
+                return (j, crossing);
+            }
+        }
+
+        return null;
+    }
+
+    private static List<DirectionalEdge> Edges(List<GroundNode> nodes) =>
+        [
+            .. nodes
+                .Zip(nodes.Skip(1))
+                .Select(pair => new DirectionalEdge
+                {
+                    Edge = FollowCornerGeometry.EdgeBetween(pair.First, pair.Second),
+                    FromNode = pair.First,
+                    ToNode = pair.Second,
+                }),
+        ];
+
+    /// <summary>Taxiway names meeting any node of <paramref name="route"/>.</summary>
+    private static HashSet<string> TaxiwaysOn(TaxiRoute route) =>
+        [
+            .. route
+                .Segments.SelectMany(s => new[] { s.Edge.FromNode, s.Edge.ToNode })
+                .SelectMany(n => n.Edges.Select(e => e.TaxiwayName))
+                .Where(name => !string.IsNullOrEmpty(name)),
+        ];
+
+    /// <summary>The first taxiway, by name, that meets no node of <paramref name="route"/>.</summary>
+    private static string TaxiwayOffRoute(AirportGroundLayout layout, TaxiRoute route)
+    {
+        HashSet<string> on = TaxiwaysOn(route);
+        return layout
+            .Nodes.Values.SelectMany(n => n.Edges.OfType<GroundEdge>())
+            .Where(IsPlainTaxiway)
+            .Select(e => e.TaxiwayName)
+            .Where(name => !on.Contains(name))
+            .Order(StringComparer.Ordinal)
+            .First();
+    }
+
+    /// <summary>
+    /// A one-edge assigned route off <paramref name="followRoute"/> whose end node another taxiway meets that no node of the
+    /// follow route does, and that taxiway.
+    /// </summary>
+    private static (TaxiRoute Route, string Taxiway) AssignedRouteOffTheFollow(AirportGroundLayout layout, TaxiRoute followRoute)
+    {
+        HashSet<string> on = TaxiwaysOn(followRoute);
+        foreach (GroundNode from in layout.Nodes.Values.OrderBy(n => n.Id))
+        {
+            foreach (GroundEdge edge in from.Edges.OfType<GroundEdge>().Where(e => IsPlainTaxiway(e) && !on.Contains(e.TaxiwayName)))
+            {
+                GroundNode to = edge.OtherNode(from);
+                string? taxiway = to
+                    .Edges.OfType<GroundEdge>()
+                    .Where(e => IsPlainTaxiway(e) && (e.TaxiwayName != edge.TaxiwayName) && !on.Contains(e.TaxiwayName))
+                    .Select(e => e.TaxiwayName)
+                    .Order(StringComparer.Ordinal)
+                    .FirstOrDefault();
+                if ((taxiway is not null) && (to.Type != GroundNodeType.RunwayHoldShort))
+                {
+                    var route = new TaxiRoute
+                    {
+                        Segments =
+                        [
+                            new TaxiRouteSegment
+                            {
+                                Edge = new DirectionalEdge
+                                {
+                                    Edge = edge,
+                                    FromNode = from,
+                                    ToNode = to,
+                                },
+                                TaxiwayName = edge.TaxiwayName,
+                            },
+                        ],
+                        HoldShortPoints = [],
+                    };
+                    return (route, taxiway);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("KOAK has no taxiway edge off the follow route ending where another off-route taxiway meets it");
+    }
+
+    private static FollowingPhase TickUntilFollowRoute(TaxiwayRun run) => TickUntilFollowRoute(run.Engine, run.Follower);
+
+    private static FollowingPhase TickUntilFollowRoute(SimulationEngine engine, AircraftState follower)
+    {
+        for (int second = 1; second <= 10; second++)
+        {
+            engine.TickOneSecond();
+            if (follower.Phases?.CurrentPhase is FollowingPhase { FollowRoute: not null } follow)
+            {
+                return follow;
+            }
+        }
+
+        Assert.Fail($"the follow planned no route in 10 s; phase {follower.Phases?.CurrentPhase?.Name}");
+        return null!;
+    }
+
+    private HoldingShortPhase TickUntilHolding(SimulationEngine engine, AircraftState follower, int budgetSeconds = HoldBudgetSeconds)
+    {
+        for (int second = 1; second <= budgetSeconds; second++)
+        {
+            engine.TickOneSecond();
+            if (follower.Phases?.CurrentPhase is HoldingShortPhase hold)
+            {
+                output.WriteLine($"t={second} holding short at node {hold.HoldShort.NodeId} ({hold.HoldShort.TargetName}, {hold.HoldShort.Reason})");
+                return hold;
+            }
+        }
+
+        Assert.Fail($"the follower never held short in {budgetSeconds}s; phase {follower.Phases?.CurrentPhase?.Name}");
+        return null!;
+    }
+
+    /// <summary>
+    /// Snapshots <paramref name="run"/>'s engine through the recording JSON, restores it into a second engine, and plays both
+    /// <see cref="RestoreCompareSeconds"/> on: the follower's position, heading, ground speed and phase match every second.
+    /// </summary>
+    private void AssertRestoredRunMatches(TaxiwayRun run)
+    {
+        string json = JsonSerializer.Serialize(run.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+        SimulationEngine restored = FollowCornerGeometry.NewEngine(output, autoCrossMode: AutoCrossRunwayMode.Off)!.Value.Engine;
+        restored.RestoreFromSnapshot(
+            Assert.IsType<StateSnapshotDto>(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default))
+        );
+        AircraftState twin = Assert.IsType<AircraftState>(restored.FindAircraft(FollowerCs));
+        for (int second = 1; second <= RestoreCompareSeconds; second++)
+        {
+            run.Engine.TickOneSecond();
+            restored.TickOneSecond();
+            AircraftState live = run.Follower;
+            string at = $"t=+{second}";
+            Assert.True(live.Position == twin.Position, $"{at}: restored at {twin.Position}, live at {live.Position}");
+            Assert.True(
+                live.TrueHeading.Degrees == twin.TrueHeading.Degrees,
+                $"{at}: heading {twin.TrueHeading.Degrees} vs {live.TrueHeading.Degrees}"
+            );
+            Assert.True(live.GroundSpeed == twin.GroundSpeed, $"{at}: ground speed {twin.GroundSpeed} vs {live.GroundSpeed}");
+            Assert.Equal(live.Phases?.CurrentPhase?.Name, twin.Phases?.CurrentPhase?.Name);
+        }
     }
 }

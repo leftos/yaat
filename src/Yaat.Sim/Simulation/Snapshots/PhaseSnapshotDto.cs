@@ -1115,6 +1115,13 @@ public sealed class FollowingPhaseDto : PhaseDto
     public List<string>? ClearingAttemptedRunways { get; init; }
 
     /// <summary>
+    /// The controller's taxiway and spot hold shorts the follow keeps (<c>FollowingPhase.ControllerHoldShorts</c>), as canonical
+    /// hold-short target text. Written only when it has one; null in older snapshots, which restores none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? ControllerHoldShorts { get; init; }
+
+    /// <summary>
     /// The follow navigator's state, including the primitive it was playing and its progress (<see cref="GroundNavigatorDto.Playback"/>),
     /// resumed at the restored follow's first segment set-up. Null with neither a follow route nor a clearing route.
     /// </summary>

@@ -521,6 +521,9 @@ public static class SnapshotSchemaMigrator
         //   transformation: a pre-60 fix restores it null, so its speed reads as published and an ATC speed in force over it
         //   writes nothing at that fix, as it did before.
 
+        // V60 (no bump): FollowingPhaseDto.ControllerHoldShorts added, the controller's taxiway hold shorts a follow keeps;
+        //   optional and written only when the follow has one, so an older snapshot reads null and restores none.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

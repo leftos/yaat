@@ -289,6 +289,54 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         }
     }
 
+    /// <summary>
+    /// Takes <paramref name="runway"/> out of the crossing clearance: a controller's later <c>HS</c> of a runway the follower was
+    /// cleared to cross is the most recent instruction for it, so the follow stops at that runway's bars again until a new
+    /// <c>CROSS</c> (<see cref="MustStopAt"/>).
+    /// </summary>
+    public void RevokeCrossingClearance(RunwayIdentifier runway)
+    {
+        _crossingClearedRunways = [.. _crossingClearedRunways.Where(cleared => !cleared.Overlaps(runway))];
+        _beenOnClearedRunways.RemoveAll(been => been.Overlaps(runway));
+    }
+
+    private List<HoldShortTarget> _controllerHoldShorts = [];
+
+    /// <summary>
+    /// The taxiway and spot hold shorts the controller gave this follow (<c>HS B</c>), each once, snapshotted as canonical
+    /// <see cref="HoldShortTarget"/> text: armed again on every follow route the follow installs
+    /// (<see cref="ApplyControllerHoldShorts"/>) and stopped at like a runway bar (<see cref="ControllerBarAhead"/>). A target the
+    /// route does not reach stays for a later plan that does. A runway hold short is never kept here: it takes the runway out of
+    /// the crossing clearance instead (<see cref="RevokeCrossingClearance"/>). The follow a hold at one of them hands over to keeps
+    /// the rest (<see cref="TryTakeHoldAtBar"/>). Snapshotted.
+    /// </summary>
+    public IReadOnlyList<HoldShortTarget> ControllerHoldShorts
+    {
+        get => _controllerHoldShorts;
+        init => _controllerHoldShorts = [.. value];
+    }
+
+    /// <summary>Keeps <paramref name="target"/> as a controller hold short of this follow (<see cref="ControllerHoldShorts"/>), once.</summary>
+    internal void AddControllerHoldShort(HoldShortTarget target)
+    {
+        if (!_controllerHoldShorts.Contains(target))
+        {
+            _controllerHoldShorts.Add(target);
+        }
+    }
+
+    /// <summary>
+    /// Whether the follower has entered <paramref name="runway"/>: its nose, centre or tail is inside the runway's hold line — on
+    /// its pavement, or past the marking of the bar it is nearest (<see cref="IsInsideHoldLine(AirportGroundLayout, RunwayInfo, LatLon, LatLon)"/>)
+    /// — or it has been on it under its crossing clearance and is not yet clear of it (<see cref="BeenOnClearedRunways"/>). A hold
+    /// short of it can no longer be honoured.
+    /// </summary>
+    internal bool HasEnteredRunway(AircraftState aircraft, AirportGroundLayout layout, RunwayIdentifier runway) =>
+        _beenOnClearedRunways.Any(been => been.Overlaps(runway))
+        || RunwayOccupancy
+            .AirportRunways(layout.AirportId)
+            .Any(info => info.Id.Overlaps(runway) && IsAnyPartInsideHoldLine(layout, info, NoseOf(aircraft), aircraft.Position, TailOf(aircraft)));
+
     public override string Name => $"Following {_targetCallsign}";
 
     /// <summary>The speed the navigator asks for now, before the ground speed limit (<see cref="GroundNavigator.RequestedSpeedKts"/>).</summary>
@@ -2537,6 +2585,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         }
 
         SetFollowRoute(route, mergeIndex, joinable.LeadEdgeIntoMerge, giveWay);
+        ApplyControllerHoldShorts(ctx, layout, route);
         _loggedHoldReason = null;
         _clearingAttemptedRunways = [];
         // A re-installed route is a way to move again, so the held-short latch ends with its hold: only that hold's call is
@@ -2555,6 +2604,37 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
                 giveWay
             );
         }
+    }
+
+    /// <summary>
+    /// Arms each controller hold short of the follow (<see cref="ControllerHoldShorts"/>) that <paramref name="route"/>, just
+    /// installed, reaches, and places their stops from where the follower stands. One the route does not reach stays kept.
+    /// </summary>
+    private void ApplyControllerHoldShorts(PhaseContext ctx, AirportGroundLayout layout, TaxiRoute route)
+    {
+        bool armed = false;
+        foreach (HoldShortTarget target in _controllerHoldShorts)
+        {
+            armed |= ArmControllerHoldShort(layout, route, target);
+        }
+
+        if (armed)
+        {
+            GroundCommandHandler.RecomputeHoldShortPositions(ctx.Aircraft, layout, route, ctx.ActiveRunways);
+        }
+    }
+
+    /// <summary>Arms <paramref name="target"/> on <paramref name="route"/> when the route reaches it; false when it does not.</summary>
+    private static bool ArmControllerHoldShort(AirportGroundLayout layout, TaxiRoute route, HoldShortTarget target)
+    {
+        ExplicitHoldShortPlan plan = HoldShortAnnotator.PlanExplicitHoldShort(layout, route, target);
+        if (plan.Outcome is not (ExplicitHoldShortOutcome.Add or ExplicitHoldShortOutcome.ReArm))
+        {
+            return false;
+        }
+
+        HoldShortAnnotator.ApplyExplicitHoldShort(route, plan, target);
+        return true;
     }
 
     private void LogHoldOnce(PhaseContext ctx, string reason, LogLevel level)
@@ -3101,9 +3181,10 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.Resume => CommandAcceptance.Allowed,
             CanonicalCommandType.CrossRunway => CommandAcceptance.Allowed,
+            CanonicalCommandType.HoldShort => CommandAcceptance.Allowed,
             CanonicalCommandType.FollowGround => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
-            _ => CommandAcceptance.Rejected("aircraft is following another; only HOLD/RES, CROSS, a new FOLLOWG, or a new TAXI apply"),
+            _ => CommandAcceptance.Rejected("aircraft is following another; only HOLD/RES, HS, CROSS, a new FOLLOWG, or a new TAXI apply"),
         };
     }
 
@@ -3140,6 +3221,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             ClearingRoute = _clearingRoute?.ToSnapshot(),
             ClearingBarNodeId = _clearingBarNodeId,
             ClearingAttemptedRunways = _clearingAttemptedRunways.Count > 0 ? [.. _clearingAttemptedRunways.Select(static r => r.ToString())] : null,
+            ControllerHoldShorts = _controllerHoldShorts.Count > 0 ? [.. _controllerHoldShorts.Select(static t => t.ToCanonical())] : null,
             Navigator = (_followRoute ?? _clearingRoute) is null ? null : _nav.ToSnapshot(),
         };
 
@@ -3173,6 +3255,8 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             _saidLostTraffic = dto.SaidLostTraffic ?? false,
             _saidUnableNoRoute = dto.SaidUnableNoRoute ?? false,
             _clearingAttemptedRunways = [.. (dto.ClearingAttemptedRunways ?? []).Select(RunwayIdentifier.Parse)],
+            // A stored target that does not parse is a corrupt snapshot: HoldShortTarget.Parse throws rather than drop it unseen.
+            _controllerHoldShorts = [.. (dto.ControllerHoldShorts ?? []).Select(HoldShortTarget.Parse)],
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
         };
@@ -3244,11 +3328,12 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
     }
 
     /// <summary>
-    /// The runway bar the follower must stop at, or null: the latched bar while the follower is still closing on its hold
-    /// line, otherwise the nearest bar ahead it is closing on, which is then latched. Looked for out to the follower's
-    /// braking distance to the bar's stop (<see cref="BarLookAheadFt"/>), so the stop is braked for at the taxi brake rate
-    /// rather than met inside it. Bars the follower is already on the runway of, and bars of a runway its crossing clearance
-    /// covers, are passed — except its own departure bar, which no crossing clearance covers: that runway is left by LUAW/CTO.
+    /// The runway bar or controller hold short (<see cref="ControllerBarAhead"/>) the follower must stop at, or null: the latched
+    /// bar while the follower is still closing on its hold line, otherwise the nearest bar ahead it is closing on, which is then
+    /// latched. Looked for out to the follower's braking distance to the bar's stop (<see cref="BarLookAheadFt"/>), so the stop is
+    /// braked for at the taxi brake rate rather than met inside it. Bars the follower is already on the runway of, and bars of a
+    /// runway its crossing clearance covers, are passed — except its own departure bar, which no crossing clearance covers: that
+    /// runway is left by LUAW/CTO.
     /// </summary>
     private BarAhead? FindBarAhead(PhaseContext ctx)
     {
@@ -3259,14 +3344,30 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         double halfLengthFt = AircraftLength.ResolveFt(ctx.Aircraft.AircraftType) / 2.0;
         double lookAheadFt = BarLookAheadFt(ctx, halfLengthFt);
-        if (LatchedBar(ctx, ctx.GroundLayout, halfLengthFt, lookAheadFt) is { } latched)
+        // A latched runway bar keeps its hold until reached; only a controller hold short the follower comes to first takes over. A
+        // latched controller hold short is weighed against the runway bars ahead too, so a bar nearer it whose crossing a later HS
+        // revoked is not skipped.
+        BarAhead? latched = LatchedBar(ctx, ctx.GroundLayout, halfLengthFt, lookAheadFt);
+        BarAhead? runwayBar = latched is { Reason: not HoldShortReason.ExplicitHoldShort }
+            ? null
+            : NearestRunwayBarAhead(ctx, ctx.GroundLayout, halfLengthFt, lookAheadFt);
+        BarAhead? nearest = Nearer(Nearer(latched, runwayBar), ControllerBarAhead(ctx, ctx.GroundLayout, lookAheadFt));
+        if ((nearest is { } bar) && (bar.Node.Id != _latchedBarNodeId))
         {
-            return latched;
+            _latchedBarNodeId = bar.Node.Id;
+            _latchedBarApproachDeg = bar.ApproachDeg;
+            LogBarAheadLatched(ctx, bar);
         }
 
+        return nearest;
+    }
+
+    /// <summary>The nearest runway bar ahead the follower must stop at and is closing on (<see cref="FindBarAhead"/>), or null.</summary>
+    private BarAhead? NearestRunwayBarAhead(PhaseContext ctx, AirportGroundLayout layout, double halfLengthFt, double lookAheadFt)
+    {
         BarAhead? nearest = null;
         double nearestDistanceFt = double.MaxValue;
-        foreach (GroundNode node in ctx.GroundLayout.Nodes.Values)
+        foreach (GroundNode node in layout.Nodes.Values)
         {
             if (!IsBarAhead(ctx, node, lookAheadFt) || !MustStopAt(ctx, node))
             {
@@ -3286,14 +3387,86 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             }
         }
 
-        if (nearest is { } bar)
+        return nearest;
+    }
+
+    /// <summary>
+    /// Of two bars ahead, the one the follower has less to roll to (<see cref="BarAhead.ToStopFt"/>); the other when either is null.
+    /// </summary>
+    private static BarAhead? Nearer(BarAhead? first, BarAhead? second) =>
+        (first is { } a) && (second is { } b) ? (b.ToStopFt < a.ToStopFt ? b : a) : first ?? second;
+
+    /// <summary>
+    /// The nearest controller hold short on the rest of the follow route (<see cref="IsControllerStop"/>) the follower is closing
+    /// on within <paramref name="lookAheadFt"/>, as a bar ahead (<see cref="ControllerBar"/>); null with none. A follower stops at
+    /// one as it does at a runway bar: the navigator, which drives every follow route as cleared, never does.
+    /// </summary>
+    private BarAhead? ControllerBarAhead(PhaseContext ctx, AirportGroundLayout layout, double lookAheadFt)
+    {
+        if (_followRoute is not { IsComplete: false } route)
         {
-            _latchedBarNodeId = bar.Node.Id;
-            _latchedBarApproachDeg = bar.ApproachDeg;
-            LogBarAheadLatched(ctx, bar);
+            return null;
+        }
+
+        BarAhead? nearest = null;
+        foreach (HoldShortPoint point in route.HoldShortPoints)
+        {
+            if ((ControllerBar(ctx, layout, route, point) is { } candidate) && IsClosingOnHoldLine(ctx, candidate, lookAheadFt))
+            {
+                nearest = Nearer(nearest, candidate);
+            }
         }
 
         return nearest;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="point"/> is a controller hold short the follower stops at: a taxiway or spot hold short
+    /// (<see cref="TaxiRoute.IsTaxiwayClassHoldShort"/>) not cleared, with its stop placed, on the rest of <paramref name="route"/>.
+    /// </summary>
+    private static bool IsControllerStop(TaxiRoute route, HoldShortPoint point) =>
+        (point is { IsCleared: false, Latitude: not null, Longitude: not null })
+        && TaxiRoute.IsTaxiwayClassHoldShort(point)
+        && IsOnRestOfRoute(route, point.NodeId);
+
+    /// <summary>
+    /// The controller hold short <paramref name="point"/> as a bar ahead of the follower, or null when it is not one it stops at
+    /// (<see cref="IsControllerStop"/>). Its line runs through the point's stop — where the aircraft's centre stops, set back from
+    /// the junction (<see cref="HoldShortAnnotator.ComputeHoldShortPositions"/>) — square to the way in
+    /// (<see cref="ControllerApproachDeg"/>), and the distance to roll is the centre's to that line.
+    /// </summary>
+    private static BarAhead? ControllerBar(PhaseContext ctx, AirportGroundLayout layout, TaxiRoute route, HoldShortPoint point)
+    {
+        if (
+            !IsControllerStop(route, point)
+            || (point is not { Latitude: { } lat, Longitude: { } lon })
+            || !layout.Nodes.TryGetValue(point.NodeId, out GroundNode? node)
+        )
+        {
+            return null;
+        }
+
+        var stop = new LatLon(lat, lon);
+        double approachDeg = ControllerApproachDeg(route, node, stop);
+        LatLon centre = ctx.Aircraft.Position;
+        double fromStopFt = GeoMath.DistanceNm(stop, centre) * GeoMath.FeetPerNm;
+        double offAxisRad = GeoMath.SignedBearingDifference(approachDeg, GeoMath.BearingTo(stop, centre)) * Math.PI / 180.0;
+        return new BarAhead(node, HoldShortReason.ExplicitHoldShort, point.TargetName, approachDeg, fromStopFt * Math.Cos(offAxisRad));
+    }
+
+    /// <summary>
+    /// The bearing (deg true) from a controller hold short's junction <paramref name="node"/> back to its <paramref name="stop"/>,
+    /// the way the follower comes in; with the stop on the junction, back along the route's segment into it.
+    /// </summary>
+    private static double ControllerApproachDeg(TaxiRoute route, GroundNode node, LatLon stop)
+    {
+        if (GeoMath.DistanceNm(node.Position, stop) * GeoMath.FeetPerNm >= 1.0)
+        {
+            return GeoMath.BearingTo(node.Position, stop);
+        }
+
+        int into = route.SegmentIndexAhead(node.Id);
+        return into < route.Segments.Count ? GeoMath.BearingTo(node.Position, route.Segments[into].Edge.FromNode.Position) : 0.0;
     }
 
     /// <summary>Logs at Debug the runway bar ahead the follower latched, and its nose's distance from the hold line.</summary>
@@ -3302,10 +3475,11 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
-                "[Follow] {Callsign}: runway bar node {NodeId} ({Runway}) ahead, nose {ToStop:F1} ft from its hold line at {Speed:F1} kt",
+                "[Follow] {Callsign}: {Kind} node {NodeId} ({Target}) ahead, {ToStop:F1} ft to roll to its hold line at {Speed:F1} kt",
                 ctx.Aircraft.Callsign,
+                BarKind(bar),
                 bar.Node.Id,
-                bar.Node.RunwayId?.ToString() ?? "unknown",
+                BarName(bar),
                 bar.ToStopFt,
                 ctx.Aircraft.GroundSpeed
             );
@@ -3323,21 +3497,33 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             return null;
         }
 
-        if (layout.Nodes.TryGetValue(nodeId, out GroundNode? node) && MustStopAt(ctx, node))
+        if ((LatchedBarAt(ctx, layout, nodeId, approachDeg, halfLengthFt) is { } bar) && IsClosingOnHoldLine(ctx, bar, lookAheadFt))
         {
-            BarAhead bar = ToBarAhead(ctx, node, approachDeg, halfLengthFt);
-            if (IsClosingOnHoldLine(ctx, bar, lookAheadFt))
-            {
-                return bar;
-            }
+            return bar;
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("[Follow] {Callsign}: runway bar node {NodeId} no longer ahead; released", ctx.Aircraft.Callsign, nodeId);
+            Log.LogDebug("[Follow] {Callsign}: latched node {NodeId} no longer ahead; released", ctx.Aircraft.Callsign, nodeId);
         }
         ReleaseLatchedBar();
         return null;
+    }
+
+    /// <summary>
+    /// The latched node <paramref name="nodeId"/> as a bar ahead while the follower must still stop there: a controller hold short
+    /// armed there on the follow route (<see cref="ControllerBar"/>), else a runway bar it must stop at; null otherwise.
+    /// </summary>
+    private BarAhead? LatchedBarAt(PhaseContext ctx, AirportGroundLayout layout, int nodeId, double approachDeg, double halfLengthFt)
+    {
+        if ((_followRoute is { IsComplete: false } route) && (route.GetHoldShortAt(nodeId) is { } point) && IsControllerStop(route, point))
+        {
+            return ControllerBar(ctx, layout, route, point);
+        }
+
+        return layout.Nodes.TryGetValue(nodeId, out GroundNode? node) && (node.Type == GroundNodeType.RunwayHoldShort) && MustStopAt(ctx, node)
+            ? ToBarAhead(ctx, node, approachDeg, halfLengthFt)
+            : null;
     }
 
     private void ReleaseLatchedBar()
@@ -3543,11 +3729,12 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
         if (lastResort)
         {
             Log.LogWarning(
-                "[Follow] {Callsign}: stopped dead at runway node {NodeId} ({Runway}), reason={Reason}, nose {ToStop:F1} ft from the hold line "
+                "[Follow] {Callsign}: stopped dead at {Kind} node {NodeId} ({Target}), reason={Reason}, {ToStop:F1} ft from the hold line "
                     + "at {Speed:F1} kt: no brake rate made the line",
                 ctx.Aircraft.Callsign,
+                BarKind(bar),
                 node.Id,
-                node.RunwayId?.ToString() ?? "unknown",
+                BarName(bar),
                 bar.Reason,
                 bar.ToStopFt,
                 ctx.Aircraft.GroundSpeed
@@ -3558,11 +3745,12 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             if (Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug(
-                    "[Follow] {Callsign}: holding short at runway node {NodeId} ({Runway}), reason={Reason}, nose {ToStop:F1} ft from the hold line, "
+                    "[Follow] {Callsign}: holding short at {Kind} node {NodeId} ({Target}), reason={Reason}, {ToStop:F1} ft from the hold line, "
                         + "{Speed:F1} kt at rest",
                     ctx.Aircraft.Callsign,
+                    BarKind(bar),
                     node.Id,
-                    node.RunwayId?.ToString() ?? "unknown",
+                    BarName(bar),
                     bar.Reason,
                     bar.ToStopFt,
                     ctx.Aircraft.GroundSpeed
@@ -3597,6 +3785,7 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
                     CrossingClearedRunways = PreClearedRunways,
                     LeadDeparture = _leadDepartureBar,
                     LeadSeenDeparting = _leadSeenDeparting,
+                    ControllerHoldShorts = ControllerHoldShortsPast(ctx, bar),
                 },
             ]);
             return true;
@@ -3611,9 +3800,67 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             BeenOnClearedRunways = _beenOnClearedRunways,
             LeadDeparture = _leadDepartureBar,
             LeadSeenDeparting = _leadSeenDeparting,
+            ControllerHoldShorts = ControllerHoldShortsPast(ctx, bar),
         };
         ctx.Aircraft.Phases?.InsertAfterCurrent([holdPhase, resumeFollow]);
         return true;
+    }
+
+    /// <summary>What a bar ahead is, for the log: a controller hold short (<see cref="ControllerBar"/>) or a runway bar.</summary>
+    private static string BarKind(BarAhead bar) => bar.Reason == HoldShortReason.ExplicitHoldShort ? "controller hold short" : "runway bar";
+
+    /// <summary>The name a bar ahead is logged by: a controller hold short's target, a runway bar's runway.</summary>
+    private static string BarName(BarAhead bar) =>
+        (bar.Reason == HoldShortReason.ExplicitHoldShort ? bar.TargetName : bar.Node.RunwayId?.ToString()) ?? "unknown";
+
+    /// <summary>
+    /// The controller hold shorts the follow a hold at <paramref name="bar"/> hands over to keeps: all of them, less the one the
+    /// hold is at when it is one — its release (<c>RES</c>) is the release of that hold short (<see cref="HeldControllerHoldShorts"/>).
+    /// </summary>
+    private List<HoldShortTarget> ControllerHoldShortsPast(PhaseContext ctx, BarAhead bar)
+    {
+        if (bar.Reason != HoldShortReason.ExplicitHoldShort)
+        {
+            return [.. _controllerHoldShorts];
+        }
+
+        HashSet<int> held = HeldControllerHoldShorts(ctx, bar);
+        return [.. _controllerHoldShorts.Where((_, index) => !held.Contains(index))];
+    }
+
+    /// <summary>
+    /// The indexes of the controller hold shorts the hold at <paramref name="bar"/> releases: every one the follow route arms at the
+    /// bar's node (<see cref="ArmsAt"/>) — the bare and the located form of one junction alike, so the follow that takes over does not
+    /// stop there again — or, with none armed there, the first whose name is the bar's. Empty with neither.
+    /// </summary>
+    private HashSet<int> HeldControllerHoldShorts(PhaseContext ctx, BarAhead bar)
+    {
+        HashSet<int> armedHere =
+        [
+            .. _controllerHoldShorts
+                .Select((target, index) => (target, index))
+                .Where(s => ArmsAt(ctx.GroundLayout, s.target, bar.Node.Id))
+                .Select(static s => s.index),
+        ];
+        if (armedHere.Count > 0)
+        {
+            return armedHere;
+        }
+
+        int byName = _controllerHoldShorts.FindIndex(t => string.Equals(t.MatchKey, bar.TargetName, StringComparison.OrdinalIgnoreCase));
+        return byName >= 0 ? [byName] : [];
+    }
+
+    /// <summary>Whether <paramref name="target"/>, planned on the follow route, is armed at node <paramref name="nodeId"/>.</summary>
+    private bool ArmsAt(AirportGroundLayout? layout, HoldShortTarget target, int nodeId)
+    {
+        if (_followRoute is not { } route)
+        {
+            return false;
+        }
+
+        ExplicitHoldShortPlan plan = HoldShortAnnotator.PlanExplicitHoldShort(layout, route, target);
+        return (plan.Existing?.NodeId ?? ((plan.Outcome == ExplicitHoldShortOutcome.Add) ? plan.NodeId : -1)) == nodeId;
     }
 
     /// <summary>

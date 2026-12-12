@@ -457,14 +457,20 @@ public static class AircraftCommandApplicability
     public static bool CanBreakConflict(IMenuAircraft? ac) => IsControllable(ac) && (ac.CurrentPhase == "Taxiing");
 
     /// <summary>
-    /// Hold short of a point on the taxi route (<c>HS</c>) — offered while taxiing and while holding short
+    /// Hold short of a point on the taxi route (<c>HS</c>) — offered while taxiing, while following (<c>FOLLOWG</c>: the sim arms it
+    /// on the follow route and the assigned route, a limit on the follow) and while holding short
     /// (<see cref="HoldShortMenuHelper.IsHoldingShort"/>), the phases whose route names the targets and the sim accepts
     /// <c>HS</c> in, and in the three stationary holds that accept it with a route (<see cref="CanHoldShortInTheGroundHolds"/>).
     /// The <see cref="IsControllable"/> guard keeps surface live-traffic shadows out, as in <see cref="CanPushBack"/>.
     /// </summary>
     public static bool CanHoldShort(IMenuAircraft? ac) =>
         IsControllable(ac)
-        && ((ac.CurrentPhase == "Taxiing") || HoldShortMenuHelper.IsHoldingShort(ac.CurrentPhase) || CanHoldShortInTheGroundHolds(ac));
+        && (
+            (ac.CurrentPhase == "Taxiing")
+            || ac.CurrentPhase.StartsWith("Following", StringComparison.Ordinal)
+            || HoldShortMenuHelper.IsHoldingShort(ac.CurrentPhase)
+            || CanHoldShortInTheGroundHolds(ac)
+        );
 
     /// <summary>
     /// Holding In Position, Holding After Exit and Holding After Pushback take an <c>HS</c> on the route they hold, so they
