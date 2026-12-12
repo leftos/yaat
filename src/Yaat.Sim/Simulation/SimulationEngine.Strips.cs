@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Authoring.Strips;
 using Yaat.Sim.Commands;
-using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
@@ -360,23 +359,14 @@ public sealed partial class SimulationEngine
             return null;
         }
 
-        if (bakedStripId is not null && Strips.Items.ContainsKey(bakedStripId))
+        if ((bakedStripId is not null) && Strips.Items.ContainsKey(bakedStripId))
         {
             return bakedStripId;
         }
 
-        string facilityId = "";
-        bool showDest = false;
-        string positionCallsign = scenario.StudentPosition?.Callsign ?? "";
-        if (scenario.ArtccConfig is { } config && !string.IsNullOrEmpty(positionCallsign))
-        {
-            AccessibleBay? ownBay = config.GetAllAccessibleStripBays(positionCallsign).FirstOrDefault(b => !b.IsExternal);
-            if (ownBay is not null)
-            {
-                facilityId = ownBay.Owner.Id;
-                showDest = ownBay.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false;
-            }
-        }
+        // The printer owner is the shared spawn rule's, so a reprint and the spawn print agree on the facility and the
+        // destination-in-field-8 flag; only the placement differs (the printer, never the spawn's bay).
+        (string facilityId, bool showDest) = StripSpawnDefault.DeparturePrintOwner(StripCheckInputs.From(scenario));
 
         StripMutations.RemoveOutdatedDeparturePrinterStrips(Strips, callsign);
         string stripId = bakedStripId ?? StripMutations.MintStripId(Strips, callsign, isArrival: false);

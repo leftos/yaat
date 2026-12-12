@@ -191,7 +191,9 @@ above:
   "a revised flight strip … removes outdated flight strips … from the printer …
   bay strips are not automatically edited or deleted"). Because each amendment
   clears the prior printer copy before printing, the printer holds at most one
-  departure strip per aircraft.
+  departure strip per aircraft. The printer's facility and its destination-in-field-8 flag come from
+  `StripSpawnDefault.DeparturePrintOwner`, the rule the spawn print uses too (a tower student's `Ground` bay owner, else the
+  student's first own bay's owner), so a reprint and the spawn print agree; only the placement differs.
 
 Both flows funnel through the non-idempotent
 `StripMutations.PrintDepartureStripForAircraft`; the automatic triggers keep using

@@ -218,7 +218,7 @@ The manifest's `ArtccId` is the scenario's own, upper-cased like the loader's `S
 |---|---|---|---|
 | `Coordinates` | explicit lat/lon | none until ground check (below) | airborne unless at/near field elevation with no positive authored speed |
 | `FixOrFrd` | `FrdResolver.Resolve(fix)` | none until ground check | accepts a fix name or an FRD string |
-| `OnRunway` | `AircraftInitializer.InitializeOnRunway` | `LinedUpAndWaiting → Takeoff → InitialClimb` | helicopter swaps in `HelicopterTakeoffPhase`; sets the `InitialCallup` plan by the runway-spawn rules (`RunwaySayOnly` / `RunwayNoPreset` / `None`) |
+| `OnRunway` | `AircraftInitializer.InitializeOnRunway` | `LinedUpAndWaiting → Takeoff → InitialClimb` | helicopter swaps in `HelicopterTakeoffPhase`; sets the `InitialCallup` plan by the runway-spawn rules (`RunwaySayOnly` / `RunwayNoPreset` / `None`); the loader and the generator set `Procedure.DepartureRunway` to the spawn runway, as a held-runway spawn does (the Info column's "Departing 28R", SID runway transitions and a re-TAXI's takeoff-clearance note read it) |
 | `OnFinal` | `AircraftInitializer.InitializeOnFinal` | `FinalApproach(SkipInterceptCheck) → Landing` | helicopter swaps in `HelicopterLandingPhase` |
 | `Parking` | `layout.FindParkingByName ?? FindSpotByName` | `AtParkingPhase` | sets `Ground.AutoDeleteExempt`, the `InitialCallup` plan and, for an after-taxi-arrival plan, `Ground.PresetTaxiStop` |
 

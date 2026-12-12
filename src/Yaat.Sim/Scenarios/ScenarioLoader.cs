@@ -682,6 +682,7 @@ public static class ScenarioLoader
         state.IndicatedAirspeed = init.Speed;
         state.IsOnGround = init.IsOnGround;
         state.Phases = init.Phases;
+        state.Procedure.DepartureRunway = rwy.Designator;
         state.Ground.Layout = groundData?.GetLayout(airportId);
         state.Ground.InitialCallup = InitialCallupClassifier
             .Classify(

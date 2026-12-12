@@ -104,17 +104,33 @@ public static class StripSpawnDefault
             return ResolveTakeoffRoll(inputs) ?? StripSpawnTarget.None;
         }
 
-        if ((inputs.Config is not { } config) || (OwnBay(inputs) is not { } ownBay))
+        if ((inputs.Config is null) || (OwnBay(inputs) is null))
         {
             return StripSpawnTarget.None;
         }
 
-        if ((inputs.StudentPositionType is "TWR") && (config.FindFirstOwnBayWithNamePrefix(inputs.StudentCallsign, GroundBayPrefix) is { } ground))
+        if (TowerGroundBay(inputs) is { } ground)
         {
             return InBay(StripSpawnTargetKind.Bay, ground, 0, isConfigured: false);
         }
 
-        return new StripSpawnTarget(StripSpawnTargetKind.DeparturePrinter, null, 0, ownBay.Owner.Id, ShowDestination(ownBay));
+        (string facilityId, bool showDestination) = DeparturePrintOwner(inputs);
+        return new StripSpawnTarget(StripSpawnTargetKind.DeparturePrinter, null, 0, facilityId, showDestination);
+    }
+
+    /// <summary>
+    /// The facility an auto-printed departure strip belongs to, and that facility's
+    /// <c>displayDestinationAirportIds</c> flag: a tower student's Ground bay owns them (the same rule as
+    /// <see cref="ResolveDefault"/>, which places the strip in that bay), else the student's first own bay's owner;
+    /// empty and false without a config, a student position or an own bay. The spawn default and the amendment reprint
+    /// both read it, so a printed strip's printer owner is worked out in one place.
+    /// </summary>
+    /// <param name="inputs">The session's strip inputs.</param>
+    /// <returns>The facility id and that facility's destination-in-field-8 flag.</returns>
+    internal static (string FacilityId, bool ShowDestination) DeparturePrintOwner(StripCheckInputs inputs)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        return ((TowerGroundBay(inputs) ?? OwnBay(inputs)) is { } bay) ? (bay.Owner.Id, ShowDestination(bay)) : ("", false);
     }
 
     /// <summary>
@@ -204,6 +220,12 @@ public static class StripSpawnDefault
 
         return ResolveDefault(inputs);
     }
+
+    // The tower student's Ground-prefixed own bay, whose owner owns an auto-printed departure strip's printer.
+    private static AccessibleBay? TowerGroundBay(StripCheckInputs inputs) =>
+        ((inputs.Config is { } config) && (inputs.StudentPositionType is "TWR"))
+            ? config.FindFirstOwnBayWithNamePrefix(inputs.StudentCallsign, GroundBayPrefix)
+            : null;
 
     // The student's first accessible own (non-external) bay, the facility auto-printed strips belong to.
     private static AccessibleBay? OwnBay(StripCheckInputs inputs) =>

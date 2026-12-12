@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An aircraft spawned on the runway shows its departure runway in the Info column and flies its SID's runway transition.
+
 ## v0.21.4-beta [2026/12/11]
 
 ### Highlights

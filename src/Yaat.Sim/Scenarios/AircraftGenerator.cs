@@ -739,6 +739,8 @@ public static class AircraftGenerator
             FlightPlan = BuildAddFlightPlan(flightRules, aircraftType, departure: departure, destination: "", route: request.Route),
             Phases = init.Phases,
         };
+        // Lined up to depart, so the persistent procedure field names the runway it spawned on, as a held-runway spawn does.
+        state.Procedure.DepartureRunway = rwy.Designator;
         state.ClearToFiledDestination();
         state.ClearToFiledAltitude();
 

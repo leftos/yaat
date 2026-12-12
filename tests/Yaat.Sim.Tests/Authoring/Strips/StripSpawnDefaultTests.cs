@@ -8,6 +8,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Actions;
 using Yaat.Sim.Simulation.Strips;
 using Yaat.Sim.Tests.ControllerAi;
 
@@ -315,6 +316,87 @@ public class StripSpawnDefaultTests
 
         Assert.Equal("YAAT default: OAK Ground 1, rack 1. Set a spawn bay to override.", StripSpawnDefault.DefaultText(tower));
         Assert.Equal("YAAT default: the departure printer. Set a spawn bay to override.", StripSpawnDefault.DefaultText(ground));
+    }
+
+    [Fact]
+    public void DeparturePrintOwner_TowerWithAGroundBay_TakesThatBaysFacilityAndFlag()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AccessibleBay ground = Own("FAT_TWR", "GROUND");
+
+        (string facilityId, bool showDestination) = StripSpawnDefault.DeparturePrintOwner(new StripCheckInputs(_zoa, "FAT_TWR", "TWR", "FAT"));
+
+        Assert.Equal(ground.Owner.Id, facilityId);
+        Assert.Equal(ground.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false, showDestination);
+    }
+
+    [Fact]
+    public void DeparturePrintOwner_TowerWithoutAGroundBay_TakesItsFirstOwnBaysFacilityAndFlag()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<AccessibleBay> bays = _zoa.GetAllAccessibleStripBays("SMF_TWR");
+        Assert.DoesNotContain(bays, b => (!b.IsExternal) && b.Bay.Name.StartsWith("Ground", StringComparison.OrdinalIgnoreCase));
+        AccessibleBay own = bays.First(b => !b.IsExternal);
+
+        (string facilityId, bool showDestination) = StripSpawnDefault.DeparturePrintOwner(new StripCheckInputs(_zoa, "SMF_TWR", "TWR", "SMF"));
+
+        Assert.Equal(own.Owner.Id, facilityId);
+        Assert.Equal(own.Owner.FlightStripsConfiguration?.DisplayDestinationAirportIds ?? false, showDestination);
+    }
+
+    [Fact]
+    public void DeparturePrintOwner_NoConfigOrNoOwnBay_IsNoFacilityAndNoDestination()
+    {
+        Assert.Equal(("", false), StripSpawnDefault.DeparturePrintOwner(new StripCheckInputs(null, "OAK_TWR", "TWR", "OAK")));
+
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        Assert.Equal(("", false), StripSpawnDefault.DeparturePrintOwner(new StripCheckInputs(_zoa, "ZZZ_TWR", "TWR", "OAK")));
+        Assert.Equal(("", false), StripSpawnDefault.DeparturePrintOwner(new StripCheckInputs(_zoa, "", "TWR", "OAK")));
+    }
+
+    /// <summary>
+    /// The amendment reprint's printer owner is the shared spawn rule's, not a second copy of it: the strip it puts on
+    /// the departure printer carries <see cref="StripSpawnDefault.DeparturePrintOwner"/>'s facility, and that facility's
+    /// destination-in-field-8 flag applied to the amended plan.
+    /// </summary>
+    [Fact]
+    public void AmendmentReprint_TakesItsFacilityAndDestinationFlagFromTheSharedPrinterRule()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        SimulationEngine engine = Engine(OnGroundAt("OAK", "KOAK", "KSFO"), "OAK_TWR", "TWR");
+        AircraftState aircraft = engine.FindAircraft(Departure)!;
+        engine.AfterAircraftSpawned(aircraft);
+        var host = new AttendanceActionHost();
+
+        ActionOutcome outcome = engine.Actions.Issue(new ActionInput(Departure, "FP B738/L 350 OAK LAX", "conn-1", "XX", Baked: null), host);
+
+        Assert.True(outcome.Result.Success, outcome.Result.Message);
+        (string facilityId, bool showDestination) = StripSpawnDefault.DeparturePrintOwner(StripCheckInputs.From(engine.Scenario!));
+        StripItemRecord reprinted = engine.Strips.Items[Assert.Single(engine.Strips.DeparturePrinterQueue)];
+
+        Assert.Equal("OAK", facilityId);
+        Assert.True(showDestination);
+        Assert.Equal(facilityId, reprinted.FacilityId);
+        string expectedField8 = showDestination
+            ? $"{aircraft.FlightPlan.Departure} {aircraft.FlightPlan.Destination}"
+            : aircraft.FlightPlan.Departure;
+        Assert.Equal(expectedField8, reprinted.FieldValues[StripMutations.FieldIdx8A]);
     }
 
     [Fact]
