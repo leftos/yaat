@@ -1343,7 +1343,7 @@ The aircraft stays on its approach. A queued or conditional `GA` refuses the sam
 
 A `GA` with a heading or `RH` and no altitude climbs, on an instrument approach, to the highest of the aircraft's altitude, the published missed-approach altitude and 2,000 ft above the field, and never descends; on a visual approach it climbs to the higher of its altitude and the base climb-out (field elevation plus 2,000 ft when none), never descending; the published missed-approach altitude does not apply there. `GA MLT`/`GA MRT` ends the approach clearance like a GA with a heading.
 
-**Auto go-around** — When no landing clearance is issued by 0.5nm from the threshold, the aircraft goes around automatically and broadcasts a warning. Instrument approaches fly the published missed approach; VFR and pattern traffic re-enter the pattern; IFR non-pattern traffic without MAP data flies runway heading at 2,000 AGL.
+**Auto go-around** — When no landing clearance is issued by 200 ft AGL (minimums on an instrument approach), the aircraft goes around automatically and broadcasts a warning; this one is always on. The other automatic go-arounds (runway occupied, traffic spacing, approach quality) follow the session's three **Automatic go-arounds** checkboxes; see the User Guide. Instrument approaches fly the published missed approach; VFR and pattern traffic re-enter the pattern; IFR non-pattern traffic without MAP data flies runway heading at 2,000 AGL.
 
 ### Pattern Commands
 

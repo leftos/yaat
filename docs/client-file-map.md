@@ -300,6 +300,7 @@ Views/
   FavoritesContextMenuModel.cs  # Pure model behind FavoritesContextMenu: resolves active favorites against the clicked aircraft for headless tests
   DataGridView.axaml.cs         # Aircraft data grid (extracted from MainWindow)
   DataGridWindow.axaml.cs       # Pop-out data grid window
+  GridColumnOrder.cs  # Internal static Merge(saved, columns): reconciles a saved or imported Aircraft List column order with the grid's columns, so a column added since (Age) lands beside its neighbour; used by the grid's restore and the chooser's import staging
   ColumnChooserWindow.axaml.cs  # Aircraft List column chooser over a ColumnChooserState (opened by MainWindow.ShowColumnChooserAsync); Import/Export open the hub with the column layout ticked: an imported column layout stages in the chooser's rows (OK applies, Cancel drops), other items apply at once (LiveImported)
   TerminalPanelView.axaml.cs    # Auto-scroll with user-scroll detection; inserts recorded lines in place as playback reaches them (OnEntriesRevealed)
   TerminalWindow.axaml.cs       # Pop-out terminal (shares MainViewModel)

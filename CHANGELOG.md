@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.21.4-beta [2026/12/11]
+
+### Highlights
+
+- In vStrips, write on strips with a pen in four colours, synced to every client showing the strip.
+- The browser vStrips and vTDLS apps work on touch tablets: press and hold for menus, drag strips, two fingers pan and pinch zoom.
+- Auto go-around is three checkboxes (Runway occupied, Traffic spacing, Approach quality), and arrivals no longer go around for an occupant that clears in time.
+- Hold short (HS) works on aircraft holding in position, after exit or after pushback.
 
 ### Added
 
@@ -16,9 +23,9 @@
 
 - Auto go-around is now three checkboxes, Runway occupied, Traffic spacing and Approach quality, each turning off its go-arounds, simulated towers included.
 - The pilot lens heading arrow follows the aircraft's own turn as an arc, at the rate it actually turns, then points along the new heading.
-- STARS conflict alerts show only to the facility owning one of the aircraft and its child facilities, follow handoffs, and unowned pairs show to nobody.
+- STARS conflict alerts show only to the facility owning one of the aircraft and its child facilities, follow handoffs, and unowned pairs show to nobody, the instructor's Scope included.
 - Live-traffic aircraft with unknown flight rules show "UNK" and get no MSAW or STARS CA; ASSUME seeds them VFR, or IFR from FL180.
-- Live-traffic aircraft with unknown rules, or no flight plan, draw unlinked and stay ERAM Mode C intruders; feed flight rules show even without other plan data.
+- Unowned live-traffic aircraft with unknown rules, or no flight plan on a non-VFR code, draw unlinked and stay ERAM Mode C intruders; feed flight rules show even without other plan data.
 - Live-traffic aircraft that stop updating stay in landing and line-up warnings, marked coasting; ASDE-X targets now coast after 45 seconds.
 
 ### Fixed
@@ -36,7 +43,6 @@
 - S-turns (MLS, MRS) given on an approach before the final approach fix are flown at approach speed, then the approach resumes at the next fix.
 - A missed approach starting with a climb-to-altitude leg (SFO ILS 19L) turns at that altitude once past the missed approach point.
 - A YAAT Scope pref-set or saved-state file that holds something this build cannot read is copied to a `.bak` before YAAT saves over it.
-- In vStrips, a second finger, pen hover or mouse no longer breaks a finger's strip drag; the strip returns to its slot.
 - The pilot lens draws a published restriction not yet in force at full brightness with a dashed underline, so it stays readable at low LENS brightness.
 - A mistyped `.scope` or `.view` command shows its usage or refusal in red on the Scope entry.
 - The Scope entry's dialect label updates as soon as the selected track's owner changes between STARS and ERAM, without a keystroke.
