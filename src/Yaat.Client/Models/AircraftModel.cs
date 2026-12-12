@@ -1019,10 +1019,17 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
 
     /// <summary>
     /// True while the route the aircraft drives (the follow route for a FOLLOWG follower) has a taxiway or spot bar as its
-    /// next uncleared hold short ahead, the one a bare RES pre-clears; the menus offer RES to the rolling aircraft on it.
+    /// next uncleared hold short ahead, a FOLLOWG follower's controller HS on its follow route included.
     /// </summary>
     [ObservableProperty]
     private bool _hasTaxiwayHoldShortAhead;
+
+    /// <summary>
+    /// True while that next uncleared hold short ahead is one a bare RES pre-clears (never a FOLLOWG follower's controller HS, which
+    /// stays until it holds there); the menus offer RES to the rolling aircraft on it.
+    /// </summary>
+    [ObservableProperty]
+    private bool _bareResPreClearsAhead;
 
     /// <summary>
     /// True where the sim refuses a RES: a HOLD broke off a FOLLOWG follow and nothing comes after the hold it ends in, held short
@@ -1656,6 +1663,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             HasActiveTaxiRoute = dto.HasActiveTaxiRoute,
             HasStoredTaxiRoute = dto.HasStoredTaxiRoute,
             HasTaxiwayHoldShortAhead = dto.HasTaxiwayHoldShortAhead,
+            BareResPreClearsAhead = dto.BareResPreClearsAhead,
             ResumeTaxiRefused = dto.ResumeTaxiRefused,
             PendingPilotRequest = dto.PendingPilotRequest,
             HasMadeInitialContact = dto.HasMadeInitialContact,
@@ -1845,6 +1853,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         HasActiveTaxiRoute = dto.HasActiveTaxiRoute;
         HasStoredTaxiRoute = dto.HasStoredTaxiRoute;
         HasTaxiwayHoldShortAhead = dto.HasTaxiwayHoldShortAhead;
+        BareResPreClearsAhead = dto.BareResPreClearsAhead;
         ResumeTaxiRefused = dto.ResumeTaxiRefused;
         PendingPilotRequest = dto.PendingPilotRequest;
         HasMadeInitialContact = dto.HasMadeInitialContact;

@@ -386,7 +386,7 @@ public static class AircraftCommandApplicability
     /// the item. A held aircraft still rolling (<c>Taxiing</c> or a <c>Following…</c> phase) is offered RES as well: the sim
     /// clears its hold directive there. To an aircraft rolling free (<c>Taxiing</c> or a <c>Following…</c> phase, not held)
     /// RES clears the next hold short on its route when that is a taxiway or spot bar
-    /// (<see cref="IMenuAircraft.HasTaxiwayHoldShortAhead"/>), and refuses a runway one. The hold-short holds are a
+    /// (<see cref="IMenuAircraft.BareResPreClearsAhead"/>), and refuses a runway one. The hold-short holds are a
     /// different RES path (<see cref="CanResumeFromHoldShort"/>). The <see cref="IsControllable"/> guard keeps surface
     /// live-traffic shadows, which are never assumable, out, as in <see cref="CanPushBack"/>. Never where the sim refuses RES
     /// (<see cref="IMenuAircraft.ResumeTaxiRefused"/>: a HOLD broke off a follow and nothing comes after its hold).
@@ -406,7 +406,7 @@ public static class AircraftCommandApplicability
         }
 
         bool rolling = (phase == "Taxiing") || phase.StartsWith("Following", StringComparison.Ordinal);
-        return rolling && ac.HasTaxiwayHoldShortAhead;
+        return rolling && ac.BareResPreClearsAhead;
     }
 
     /// <summary>

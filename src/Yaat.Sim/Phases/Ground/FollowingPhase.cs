@@ -3344,13 +3344,9 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
 
         double halfLengthFt = AircraftLength.ResolveFt(ctx.Aircraft.AircraftType) / 2.0;
         double lookAheadFt = BarLookAheadFt(ctx, halfLengthFt);
-        // A latched runway bar keeps its hold until reached; only a controller hold short the follower comes to first takes over. A
-        // latched controller hold short is weighed against the runway bars ahead too, so a bar nearer it whose crossing a later HS
-        // revoked is not skipped.
+        // A latched bar keeps its hold until reached; only a controller hold short the follower comes to first takes over.
         BarAhead? latched = LatchedBar(ctx, ctx.GroundLayout, halfLengthFt, lookAheadFt);
-        BarAhead? runwayBar = latched is { Reason: not HoldShortReason.ExplicitHoldShort }
-            ? null
-            : NearestRunwayBarAhead(ctx, ctx.GroundLayout, halfLengthFt, lookAheadFt);
+        BarAhead? runwayBar = latched is null ? NearestRunwayBarAhead(ctx, ctx.GroundLayout, halfLengthFt, lookAheadFt) : null;
         BarAhead? nearest = Nearer(Nearer(latched, runwayBar), ControllerBarAhead(ctx, ctx.GroundLayout, lookAheadFt));
         if ((nearest is { } bar) && (bar.Node.Id != _latchedBarNodeId))
         {

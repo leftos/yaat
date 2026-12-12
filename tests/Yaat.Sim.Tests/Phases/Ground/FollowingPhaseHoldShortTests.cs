@@ -987,7 +987,10 @@ public class FollowingPhaseHoldShortTests(ITestOutputHelper output)
         Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(runway.Id));
     }
 
-    /// <summary>A runway HS inside the follower's braking distance of that runway's bar is answered unable.</summary>
+    /// <summary>
+    /// A runway HS inside the follower's braking distance of that runway's bar, which it is cleared across, is answered unable: it
+    /// keeps the clearance and continues across.
+    /// </summary>
     [Fact]
     public void Following_RunwayHoldShortInsideTheBrakingDistance_AnswersUnable()
     {
@@ -1016,8 +1019,8 @@ public class FollowingPhaseHoldShortTests(ITestOutputHelper output)
         output.WriteLine($"HS 28R issued at t={lastShort}, {toBarFt:F0} ft from the bar at {again.Follower.GroundSpeed:F1} kt");
         CommandResult hs = again.Engine.SendCommand(FollowerCs, "HS 28R");
         Assert.True(hs.Success, hs.Message);
-        Assert.StartsWith("Unable to hold short of", hs.Message);
-        Assert.Contains("28R", hs.Message);
+        Assert.Equal("Unable to hold short of runway 28R, continuing across", hs.Message);
+        AssertPassesThe28RBar(again);
     }
 
     /// <summary>
@@ -1314,6 +1317,652 @@ public class FollowingPhaseHoldShortTests(ITestOutputHelper output)
         CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28L");
         Assert.True(hs.Success, hs.Message);
         Assert.DoesNotContain(armed.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28L")));
+    }
+
+    // ---- Round 5 (YAAT-3711): hold shorts carried in CROSS and RES, the crossing state, braking distance, the taxiway point ----
+
+    /// <summary>
+    /// A taxiway HS carried in a CROSS is kept by the follow, as a plain HS is: the follower crosses and holds at that taxiway.
+    /// States: A rolling, B latched on the 28R bar, C cleared across 28R inside its braking distance, E held at the 28R bar with
+    /// its follow armed, G the same with no assigned route, H stopped by a GIVEWAY while following.
+    /// </summary>
+    [Theory]
+    [InlineData("A")]
+    [InlineData("B")]
+    [InlineData("C")]
+    [InlineData("E")]
+    [InlineData("G")]
+    [InlineData("H")]
+    public void Following_CrossWithATaxiwayHoldShort_IsKeptByTheFollowAndHeldAt(string state)
+    {
+        if (StageRunwayState(state) is not { } run)
+        {
+            return;
+        }
+
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28R HS W");
+        output.WriteLine($"{state}: CROSS 28R HS W: {cross.Success} {cross.Message}");
+        Assert.True(cross.Success, cross.Message);
+        AssertHoldsAtWOnceFree(run);
+    }
+
+    /// <summary>
+    /// A RES with a taxiway HS to a follower rolling on its follow (A, B, C) has nothing held to resume: it is refused, and the
+    /// follow keeps nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("A")]
+    [InlineData("B")]
+    [InlineData("C")]
+    public void RollingFollower_ResWithATaxiwayHoldShort_IsRefusedAndKeepsNothing(string state)
+    {
+        if (StageRunwayState(state) is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS W");
+        output.WriteLine($"{state}: RES HS W: {res.Success} {res.Message}");
+        Assert.False(res.Success, res.Message);
+        Assert.Empty(follow.ControllerHoldShorts);
+    }
+
+    /// <summary>
+    /// A RES with a taxiway HS to a follower held at the 28R bar with its follow armed (E, G: <c>RES CROSS 28R HS W</c>) or stopped
+    /// by a GIVEWAY while following (H: <c>RES HS W</c>) is kept by the follow: the follower holds at that taxiway.
+    /// </summary>
+    [Theory]
+    [InlineData("E", "RES CROSS 28R HS W")]
+    [InlineData("G", "RES CROSS 28R HS W")]
+    [InlineData("H", "RES HS W")]
+    public void HeldOrStoppedFollower_ResWithATaxiwayHoldShort_IsKeptByTheFollowAndHeldAt(string state, string command)
+    {
+        if (StageRunwayState(state) is not { } run)
+        {
+            return;
+        }
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, command);
+        output.WriteLine($"{state}: {command}: {res.Success} {res.Message}");
+        Assert.True(res.Success, res.Message);
+        AssertHoldsAtWOnceFree(run);
+    }
+
+    /// <summary>
+    /// CROSS of a runway ahead, with a taxiway HS, to a follower held at a controller taxiway point with its follow queued is the
+    /// queued follow's — never a new TAXI, never the stale assigned route, and with no assigned route alike: the follower stays held,
+    /// and once RES releases it, it crosses that runway without stopping and holds at the taxiway.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HeldAtATaxiwayPoint_CrossOfARunwayAheadWithATaxiwayHoldShort_IsTheQueuedFollows(bool assignedRoute)
+    {
+        if (StartHeldAtATaxiwayPoint(assignedRoute) is not { } run)
+        {
+            return;
+        }
+
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28L HS W");
+        output.WriteLine($"CROSS 28L HS W: {cross.Success} {cross.Message}");
+        Assert.True(cross.Success, cross.Message);
+        Assert.IsType<HoldingShortPhase>(run.Follower.Phases?.CurrentPhase);
+        FollowingPhase queued = ArmedFollow(run.Follower);
+        Assert.Contains(queued.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28L")));
+        Assert.Contains("W", Canonical(queued.ControllerHoldShorts));
+
+        Assert.True(run.Engine.SendCommand(FollowerCs, "RES").Success);
+        run.Engine.TickOneSecond();
+        HoldingShortPhase next = TickUntilHolding(run.Engine, run.Follower, LongHoldBudgetSeconds);
+        Assert.Equal("W", next.HoldShort.TargetName);
+    }
+
+    /// <summary>
+    /// <c>RES CROSS 28L HS W</c> to a follower held at a controller taxiway point with its follow queued releases the hold onto that
+    /// follow, which carries the crossing and the hold short: it crosses 28L without stopping and holds at W.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HeldAtATaxiwayPoint_ResCrossOfARunwayAheadWithATaxiwayHoldShort_IsTheQueuedFollows(bool assignedRoute)
+    {
+        if (StartHeldAtATaxiwayPoint(assignedRoute) is not { } run)
+        {
+            return;
+        }
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES CROSS 28L HS W");
+        output.WriteLine($"RES CROSS 28L HS W: {res.Success} {res.Message}");
+        Assert.True(res.Success, res.Message);
+        run.Engine.TickOneSecond();
+        HoldingShortPhase next = TickUntilHolding(run.Engine, run.Follower, LongHoldBudgetSeconds);
+        Assert.Equal("W", next.HoldShort.TargetName);
+    }
+
+    /// <summary>
+    /// <c>RES CROSS</c> with a runway HS to a follower held at the 28R bar with its follow armed is judged on its follow route, as the
+    /// same CROSS is: a runway named that the route does not cross refuses it.
+    /// </summary>
+    [Fact]
+    public void HoldingWithAnArmedFollow_ResCrossWithARunwayHoldShortAndAnOffRouteRunway_IsRefused()
+    {
+        if (StageRunwayState("E") is not { } run)
+        {
+            return;
+        }
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES CROSS 28R 15 HS 28L");
+        Assert.False(res.Success, res.Message);
+        Assert.Equal($"unable, runway 15 is not on the route following {LeadCs}", res.Message);
+        Assert.IsType<HoldingShortPhase>(run.Follower.Phases?.CurrentPhase);
+    }
+
+    /// <summary>
+    /// A runway HS to a follower held at a runway bar, of a runway its armed follow is cleared across and it has entered, is refused
+    /// as already entered, as a RES or CROSS carrying it is, and the armed follow keeps the clearance.
+    /// </summary>
+    [Fact]
+    public void HoldingWithAnArmedFollow_RunwayHoldShortOfAnEnteredPreClearedRunway_IsRefused()
+    {
+        if (StageRunwayState("G") is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase armed = ArmedFollow(run.Follower);
+        armed.ClearToCross(RunwayIdentifier.Parse("28R"));
+        PutOn28R(run);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.False(hs.Success, hs.Message);
+        Assert.Equal("Already entered RWY 28R; use HOLD or issue a new TAXI", hs.Message);
+        Assert.Contains(armed.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary>
+    /// A runway HS to a follower held at a controller taxiway point, of a runway its queued follow is cleared across and it has
+    /// entered, is refused as already entered, and the queued follow keeps the clearance.
+    /// </summary>
+    [Fact]
+    public void HeldAtATaxiwayPoint_RunwayHoldShortOfAnEnteredPreClearedRunway_IsRefused()
+    {
+        if (StartHeldAtATaxiwayPoint(assignedRoute: true) is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase queued = ArmedFollow(run.Follower);
+        queued.ClearToCross(RunwayIdentifier.Parse("28R"));
+        PutOn28R(run);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.False(hs.Success, hs.Message);
+        Assert.Equal("Already entered RWY 28R; use HOLD or issue a new TAXI", hs.Message);
+        Assert.Contains(queued.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary>
+    /// <c>CROSS 28R 28L</c> at the 28R bar, then <c>HS 28L</c> while the follower crosses 28R: 28L leaves the clearance of the follow
+    /// queued behind the crossing, and the follower holds at the 28L bar.
+    /// </summary>
+    [Fact]
+    public void CrossingWithAFollowQueued_RunwayHoldShortOfTheNextRunway_HoldsAtItsBar()
+    {
+        if (StartCrossing28RWithTheFollowQueued() is not { } run)
+        {
+            return;
+        }
+
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28L");
+        output.WriteLine($"HS 28L while crossing 28R: {hs.Success} {hs.Message}");
+        Assert.True(hs.Success, hs.Message);
+        FollowingPhase queued = QueuedFollowOf(run.Follower);
+        Assert.DoesNotContain(queued.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28L")));
+
+        HoldingShortPhase hold = TickUntilHolding(run.Engine, run.Follower, LongHoldBudgetSeconds);
+        Assert.Equal(HoldShortReason.RunwayCrossing, hold.HoldShort.Reason);
+        Assert.True(RunwayIdentifier.Parse(hold.HoldShort.TargetName!).Overlaps(RunwayIdentifier.Parse("28L")), hold.HoldShort.TargetName);
+    }
+
+    /// <summary>An HS of the runway the follower is crossing, its follow queued behind the crossing, is refused: it has entered it.</summary>
+    [Fact]
+    public void CrossingWithAFollowQueued_RunwayHoldShortOfTheRunwayBeingCrossed_IsRefusedAsAlreadyEntered()
+    {
+        if (StartCrossing28RWithTheFollowQueued() is not { } run)
+        {
+            return;
+        }
+
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        Assert.False(hs.Success, hs.Message);
+        Assert.Equal("Already entered RWY 28R; use HOLD or issue a new TAXI", hs.Message);
+    }
+
+    /// <summary>A taxiway HS while the follower crosses 28R is kept by the follow queued behind the crossing, and honoured.</summary>
+    [Fact]
+    public void CrossingWithAFollowQueued_TaxiwayHoldShort_IsKeptAndHeldAt()
+    {
+        if (StartCrossing28RWithTheFollowQueued() is not { } run)
+        {
+            return;
+        }
+
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS W");
+        output.WriteLine($"HS W while crossing 28R: {hs.Success} {hs.Message}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Contains("W", Canonical(QueuedFollowOf(run.Follower).ControllerHoldShorts));
+        AssertHoldsAtWOnceFree(run);
+    }
+
+    /// <summary>
+    /// <c>CROSS 28L HS 28R</c> to a follower cleared across 28R, inside its braking distance of the 28R bar: the hold short cannot be
+    /// made, so it keeps the 28R clearance, says so, and continues across.
+    /// </summary>
+    [Fact]
+    public void Following_CrossWithARunwayHoldShortInsideTheBrakingDistance_ContinuesAcross()
+    {
+        if (StartAtTheLastSecondShortOf28R() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28L HS 28R");
+        output.WriteLine($"CROSS 28L HS 28R: {cross.Message}");
+        Assert.True(cross.Success, cross.Message);
+        Assert.EndsWith("; Unable to hold short of runway 28R, continuing across", cross.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+        AssertPassesThe28RBar(run);
+    }
+
+    /// <summary>
+    /// <c>RES HS 28R</c> to a follower cleared across 28R, inside its braking distance of the 28R bar: it keeps the clearance, says so,
+    /// and continues across.
+    /// </summary>
+    [Fact]
+    public void Following_ResWithARunwayHoldShortInsideTheBrakingDistance_ContinuesAcross()
+    {
+        if (StartAtTheLastSecondShortOf28R() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS 28R");
+        Assert.True(res.Success, res.Message);
+        Assert.Equal("Unable to hold short of runway 28R, continuing across", res.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+        AssertPassesThe28RBar(run);
+    }
+
+    /// <summary>
+    /// A follower on the KOAK runway run (<see cref="StartRunwayRun"/>) brought to one state of the round 5 inventory: A rolling on
+    /// its follow, B latched on the 28R bar, C cleared across 28R at the last second rolling short of its hold line, E held at the
+    /// 28R bar with its follow armed, G the same with no assigned route, H stopped by a GIVEWAY while following. All but C and G
+    /// carry the lead's route as their assigned route (<see cref="StartRunwayRunWithAssignedRoute"/>).
+    /// </summary>
+    private RunwayRun? StageRunwayState(string state)
+    {
+        RunwayRun? started = state switch
+        {
+            "C" => StartAtTheLastSecondShortOf28R(),
+            "G" => StartRunwayRun(),
+            _ => StartRunwayRunWithAssignedRoute(),
+        };
+        if (started is not { } run)
+        {
+            return null;
+        }
+
+        switch (state)
+        {
+            case "B":
+                TickUntilLatchedOnThe28RBar(run);
+                break;
+            case "E":
+                TickUntilHolding(run.Engine, run.Follower);
+                break;
+            case "G":
+                TickUntilFollowRoute(run.Engine, run.Follower);
+                TickUntilHolding(run.Engine, run.Follower);
+                break;
+            case "H":
+                run.Follower.Ground.Hold = HoldDirective.GiveWay(LeadCs);
+                break;
+        }
+
+        output.WriteLine(
+            $"state {state}: phases {string.Join(" > ", run.Follower.Phases!.Phases.Skip(run.Follower.Phases.CurrentIndex).Select(p => p.Name))}"
+        );
+        return run;
+    }
+
+    private static void TickUntilLatchedOnThe28RBar(RunwayRun run)
+    {
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        for (int second = 1; (second <= HoldBudgetSeconds) && (run.Follower.Phases?.CurrentPhase == follow); second++)
+        {
+            run.Engine.TickOneSecond();
+            if (((FollowingPhaseDto)follow.ToSnapshot()).LatchedBarNodeId == run.Chain[0].Id)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail("the follower never latched on the 28R bar");
+    }
+
+    /// <summary>
+    /// A second <see cref="StartRunwayRun"/> cleared across 28R and played to the last whole second it rolls short of 28R's hold line
+    /// (<see cref="LastSecondRollingShortOf28R"/>, found on a first run: the sim is deterministic).
+    /// </summary>
+    private RunwayRun? StartAtTheLastSecondShortOf28R()
+    {
+        if (StartRunwayRun() is not { } first)
+        {
+            return null;
+        }
+
+        int lastShort = LastSecondRollingShortOf28R(first);
+        Assert.True(lastShort > 0, "the follower never rolled up to 28R's hold line");
+        if (StartRunwayRun() is not { } run)
+        {
+            return null;
+        }
+
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        for (int second = 1; second <= lastShort; second++)
+        {
+            run.Engine.TickOneSecond();
+        }
+
+        return run;
+    }
+
+    /// <summary>
+    /// <see cref="StartRunwayRunWithAssignedRoute"/> (or <see cref="StartRunwayRun"/>) cleared across 28R while following, given an
+    /// HS of the first taxiway past the 28R bar (<see cref="TaxiwayBeyond"/>), and played until it holds there with its follow queued.
+    /// </summary>
+    private RunwayRun? StartHeldAtATaxiwayPoint(bool assignedRoute)
+    {
+        RunwayRun? started = assignedRoute ? StartRunwayRunWithAssignedRoute() : StartRunwayRun();
+        if (started is not { } run)
+        {
+            return null;
+        }
+
+        FollowingPhase follow = TickUntilFollowRoute(run.Engine, run.Follower);
+        Assert.True(run.Engine.SendCommand(FollowerCs, "CROSS 28R").Success);
+        string point = TaxiwayBeyond(Assert.IsType<TaxiRoute>(follow.FollowRoute), run.Chain[0].Id);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {point}");
+        Assert.True(hs.Success, hs.Message);
+        HoldingShortPhase held = CrossRunwaysUntilHoldingAt(run, point);
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, held.HoldShort.Reason);
+        output.WriteLine($"held short of {point} at node {held.HoldShort.NodeId}; follow route {follow.FollowRoute!.ToSummary()}");
+        ArmedFollow(run.Follower);
+        return run;
+    }
+
+    /// <summary>
+    /// <see cref="StartRunwayRunWithAssignedRoute"/> held at the 28R bar, cleared <c>CROSS 28R 28L</c>, and played until it is on 28R
+    /// in its crossing with the follow queued behind it.
+    /// </summary>
+    private RunwayRun? StartCrossing28RWithTheFollowQueued()
+    {
+        if (StageRunwayState("E") is not { } run)
+        {
+            return null;
+        }
+
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28R 28L");
+        Assert.True(cross.Success, cross.Message);
+        RunwayInfo runway = Runway28R();
+        for (int second = 1; second <= HoldBudgetSeconds; second++)
+        {
+            run.Engine.TickOneSecond();
+            if ((run.Follower.Phases?.CurrentPhase is CrossingRunwayPhase) && RunwayOccupancy.IsOnPavement(run.Follower, runway))
+            {
+                QueuedFollowOf(run.Follower);
+                return run;
+            }
+        }
+
+        Assert.Fail($"the follower was never on 28R crossing it; phase {run.Follower.Phases?.CurrentPhase?.Name}");
+        return null;
+    }
+
+    private static FollowingPhase QueuedFollowOf(AircraftState follower) =>
+        follower.Phases!.Phases.Skip(follower.Phases.CurrentIndex + 1).OfType<FollowingPhase>().First();
+
+    /// <summary>
+    /// Moves the held follower onto the 28R centerline node nearest the 28R bar, so it has entered 28R.
+    /// </summary>
+    private static void PutOn28R(RunwayRun run)
+    {
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(run.Follower.Ground.Layout);
+        GroundNode onRunway = layout
+            .Nodes.Values.Where(n => n.Edges.Any(e => e.IsRunwayCenterline && e.MatchesRunway("28R")))
+            .OrderBy(n => GeoMath.DistanceNm(n.Position, run.Chain[0].Position))
+            .First();
+        run.Follower.Position = onRunway.Position;
+        Assert.True(RunwayOccupancy.IsOnPavement(run.Follower, Runway28R()), "precondition: the follower must be on 28R");
+    }
+
+    /// <summary>Plays the follower on until it is on 28R pavement, failing if it holds at the 28R bar first.</summary>
+    private static void AssertPassesThe28RBar(RunwayRun run)
+    {
+        RunwayInfo runway = Runway28R();
+        for (int second = 1; second <= HoldBudgetSeconds; second++)
+        {
+            run.Engine.TickOneSecond();
+            Assert.False(
+                (run.Follower.Phases?.CurrentPhase is HoldingShortPhase held) && (held.HoldShort.NodeId == run.Chain[0].Id),
+                "the follower held at the 28R bar"
+            );
+            if (RunwayOccupancy.IsOnPavement(run.Follower, runway))
+            {
+                return;
+            }
+        }
+
+        Assert.Fail("the follower never got onto 28R");
+    }
+
+    /// <summary>Frees a GIVEWAY-stopped follower, then plays on, clearing it across each runway bar, until it holds short of W.</summary>
+    private void AssertHoldsAtWOnceFree(RunwayRun run)
+    {
+        run.Follower.Ground.Hold = null;
+        run.Engine.TickOneSecond();
+        HoldingShortPhase atW = CrossRunwaysUntilHoldingAt(run, "W");
+        Assert.Equal(HoldShortReason.ExplicitHoldShort, atW.HoldShort.Reason);
+    }
+
+    // ---- Round 5B (YAAT-3711): the chained HOLD, no route, the held point, a partial failure, RES at a taxiway point ----
+
+    /// <summary>
+    /// <c>CROSS 28R HS 28L; HOLD</c> to a rolling follower: a CROSS carrying a hold short is applied on the follow as one without is,
+    /// so the chained HOLD waits on the crossing it cleared and applies once the follower is across 28R — never stranded, never
+    /// early.
+    /// </summary>
+    [Fact]
+    public void Following_CrossWithARunwayHoldShortThenHold_HoldsOnceAcrossTheClearedRunway()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run.Engine, run.Follower);
+        CommandResult cross = run.Engine.SendCommand(FollowerCs, "CROSS 28R HS 28L; HOLD");
+        Assert.True(cross.Success, cross.Message);
+        RunwayInfo runway = Runway28R();
+        bool wasOn28R = false;
+        int clearOf28RAt = -1;
+        int heldAt = -1;
+        for (
+            int second = 1;
+            (second <= LongHoldBudgetSeconds) && (heldAt < 0) && (run.Follower.Phases?.CurrentPhase is not HoldingShortPhase);
+            second++
+        )
+        {
+            run.Engine.TickOneSecond();
+            bool on28R = RunwayOccupancy.IsOnPavement(run.Follower, runway);
+            wasOn28R |= on28R;
+            if (wasOn28R && !on28R && (clearOf28RAt < 0))
+            {
+                clearOf28RAt = second;
+            }
+
+            if (run.Follower.Ground.Hold is not null)
+            {
+                heldAt = second;
+            }
+        }
+
+        output.WriteLine(
+            $"on 28R: {wasOn28R}, clear of 28R at +{clearOf28RAt}s, HOLD applied at +{heldAt}s; phase {run.Follower.Phases?.CurrentPhase?.Name}"
+        );
+        Assert.True(heldAt > 0, "the HOLD chained behind CROSS 28R HS 28L never applied: stranded");
+        Assert.True(wasOn28R && (clearOf28RAt > 0) && (heldAt >= clearOf28RAt), "the HOLD applied before the follower crossed 28R");
+    }
+
+    /// <summary>
+    /// A taxiway HS to a follower whose follow has planned no route yet, with no assigned route, is kept by the follow as one carried
+    /// in CROSS or RES is: read back, and armed on the first follow route planned.
+    /// </summary>
+    [Fact]
+    public void Following_TaxiwayHoldShortWithNoPlanAndNoAssignedRoute_IsKeptByTheFollow()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase phase = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.Null(phase.FollowRoute);
+        Assert.Null(run.Follower.Ground.AssignedTaxiRoute);
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}");
+        output.WriteLine($"HS {run.Run.Crossing}: {hs.Success} {hs.Message}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.StartsWith("Hold short of", hs.Message);
+        Assert.Equal([run.Run.Crossing], Canonical(phase.ControllerHoldShorts));
+
+        run.Engine.TickOneSecond();
+        HoldShortPoint point = Assert.Single(Assert.IsType<TaxiRoute>(phase.FollowRoute).HoldShortPoints);
+        Assert.Equal(run.Junction.Id, point.NodeId);
+    }
+
+    /// <summary>
+    /// A runway HS to a follower whose follow has planned no route yet, with no assigned route, takes that runway out of the
+    /// follow's crossing clearance and reads back: it is not refused.
+    /// </summary>
+    [Fact]
+    public void Following_RunwayHoldShortWithNoPlanAndNoAssignedRoute_RevokesTheCrossing()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.Null(follow.FollowRoute);
+        Assert.Null(run.Follower.Ground.AssignedTaxiRoute);
+        follow.ClearToCross(RunwayIdentifier.Parse("28R"));
+        CommandResult hs = run.Engine.SendCommand(FollowerCs, "HS 28R");
+        output.WriteLine($"HS 28R: {hs.Success} {hs.Message}");
+        Assert.True(hs.Success, hs.Message);
+        Assert.Equal("Hold short of runway 28R", hs.Message);
+        Assert.DoesNotContain(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+    }
+
+    /// <summary>
+    /// <c>HS B</c> to a follower already holding at its controller hold short of B, its follow queued, reads back and changes
+    /// nothing: B is not kept again, so one RES releases the follower past B.
+    /// </summary>
+    [Fact]
+    public void HeldAtATaxiwayPoint_HoldShortOfThatPoint_ReadsBackAndOneResReleases()
+    {
+        if (StartTaxiwayRun() is not { } run)
+        {
+            return;
+        }
+
+        TickUntilFollowRoute(run);
+        Assert.True(run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}").Success);
+        TickUntilHolding(run.Engine, run.Follower);
+        FollowingPhase armed = ArmedFollow(run.Follower);
+        Assert.Empty(armed.ControllerHoldShorts);
+
+        CommandResult again = run.Engine.SendCommand(FollowerCs, $"HS {run.Run.Crossing}");
+        output.WriteLine($"HS {run.Run.Crossing} while held there: {again.Success} {again.Message}");
+        Assert.True(again.Success, again.Message);
+        Assert.StartsWith("Hold short of", again.Message);
+        Assert.Empty(armed.ControllerHoldShorts);
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES");
+        Assert.True(res.Success, res.Message);
+        double junctionFt = GeoMath.DistanceNm(run.Run.Chain[0].Position, run.Junction.Position) * FeetPerNm;
+        bool past = false;
+        for (int second = 1; (second <= HoldBudgetSeconds) && !past; second++)
+        {
+            run.Engine.TickOneSecond();
+            past = GeoMath.DistanceNm(run.Run.Chain[0].Position, run.Follower.Position) * FeetPerNm > junctionFt + 20.0;
+        }
+
+        Assert.True(past, $"the follower never drove past {run.Run.Crossing} after one RES; phase {run.Follower.Phases?.CurrentPhase?.Name}");
+    }
+
+    /// <summary>
+    /// <c>RES HS 28R 15</c> to a rolling follower whose follow has planned no route, cleared across both, with an assigned route that
+    /// reaches 28R and not 15: every hold short is judged before any is applied, so 15's refusal is the answer and nothing is
+    /// revoked.
+    /// </summary>
+    [Fact]
+    public void Following_ResWithTwoRunwayHoldShortsOneUnreachable_RevokesNothing()
+    {
+        if (StartRunwayRun() is not { } run)
+        {
+            return;
+        }
+
+        FollowingPhase follow = Assert.IsType<FollowingPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.Null(follow.FollowRoute);
+        AircraftState lead = Assert.IsType<AircraftState>(run.Engine.FindAircraft(LeadCs));
+        TaxiRoute leadRoute = Assert.IsType<TaxiRoute>(lead.Ground.AssignedTaxiRoute);
+        TaxiRoute assigned = ChainRoute([run.Chain[3], run.Chain[2]]);
+        assigned.Segments.AddRange(leadRoute.Segments.Skip(leadRoute.Segments.FindIndex(s => s.FromNodeId == run.Chain[2].Id)));
+        run.Follower.Ground.AssignedTaxiRoute = assigned;
+        follow.ClearToCross(RunwayIdentifier.Parse("28R"));
+        follow.ClearToCross(RunwayIdentifier.Parse("15"));
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES HS 28R 15");
+        output.WriteLine($"RES HS 28R 15: {res.Success} {res.Message}");
+        Assert.False(res.Success, res.Message);
+        Assert.Equal("No match for HS 15 in follow route or taxi route", res.Message);
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("28R")));
+        Assert.Contains(follow.CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("15")));
+    }
+
+    /// <summary>
+    /// <c>RES CROSS 15</c> to a follower held at a controller taxiway point with its follow queued is judged on the follow's route,
+    /// as the same CROSS is there: 15 is not on it, so it is refused, the follower stays held and the queued follow is not cleared.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HeldAtATaxiwayPoint_ResCrossOfAnOffRouteRunway_IsRefused(bool assignedRoute)
+    {
+        if (StartHeldAtATaxiwayPoint(assignedRoute) is not { } run)
+        {
+            return;
+        }
+
+        CommandResult res = run.Engine.SendCommand(FollowerCs, "RES CROSS 15");
+        output.WriteLine($"RES CROSS 15: {res.Success} {res.Message}");
+        Assert.False(res.Success, res.Message);
+        Assert.Equal($"unable, runway 15 is not on the route following {LeadCs}", res.Message);
+        Assert.IsType<HoldingShortPhase>(run.Follower.Phases?.CurrentPhase);
+        Assert.DoesNotContain(ArmedFollow(run.Follower).CrossingClearedRunways, r => r.Overlaps(RunwayIdentifier.Parse("15")));
     }
 
     private sealed record RunwayRun(SimulationEngine Engine, List<GroundNode> Chain, AircraftState Follower);

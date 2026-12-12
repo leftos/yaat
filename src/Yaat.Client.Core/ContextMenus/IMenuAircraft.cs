@@ -23,9 +23,15 @@ public interface IMenuAircraft
 
     /// <summary>
     /// True while the route the aircraft drives (the follow route for a <c>FOLLOWG</c> follower) has a taxiway or spot bar as
-    /// its next uncleared hold short ahead, the one a bare <c>RES</c> pre-clears.
+    /// its next uncleared hold short ahead, a <c>FOLLOWG</c> follower's controller <c>HS</c> on its follow route included.
     /// </summary>
     bool HasTaxiwayHoldShortAhead { get; }
+
+    /// <summary>
+    /// True while that next uncleared hold short ahead is one a bare <c>RES</c> pre-clears: never a <c>FOLLOWG</c> follower's
+    /// controller <c>HS</c>, which stays until it holds there.
+    /// </summary>
+    bool BareResPreClearsAhead { get; }
 
     /// <summary>
     /// True where the sim refuses a <c>RES</c>: a <c>HOLD</c> broke off a <c>FOLLOWG</c> follow and nothing comes after the hold it

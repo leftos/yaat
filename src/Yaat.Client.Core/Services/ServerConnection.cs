@@ -1428,8 +1428,12 @@ public record AircraftDto
     public bool HasStoredTaxiRoute { get; init; } = false;
 
     // True while the route the aircraft drives (the follow route for a FOLLOWG follower) has a taxiway or spot bar as its next
-    // uncleared hold short ahead: the bar a bare RES pre-clears, so the menu offers RES to the rolling aircraft.
+    // uncleared hold short ahead, a FOLLOWG follower's controller HS on its follow route included.
     public bool HasTaxiwayHoldShortAhead { get; init; } = false;
+
+    // True while that next uncleared hold short ahead is one a bare RES pre-clears (never a FOLLOWG follower's controller HS, which
+    // stays until it holds there), so the menu offers RES to the rolling aircraft.
+    public bool BareResPreClearsAhead { get; init; } = false;
 
     // True where the sim refuses a RES: a HOLD broke off a FOLLOWG follow and nothing comes after the hold it ends in, held short
     // ahead of it included; the menus then offer no RES.

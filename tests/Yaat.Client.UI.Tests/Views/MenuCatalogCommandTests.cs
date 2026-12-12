@@ -3770,6 +3770,7 @@ public class MenuCatalogCommandTests
         AircraftModel ac = OnGround(phase, "IFR", "28R");
         ac.HasActiveTaxiRoute = hasActiveTaxiRoute;
         ac.HasTaxiwayHoldShortAhead = taxiwayHoldShortAhead;
+        ac.BareResPreClearsAhead = taxiwayHoldShortAhead;
         ac.HoldKind = holdKind;
 
         AssertSame(MenuIds.GroundResumeTaxi, ac, offered);
