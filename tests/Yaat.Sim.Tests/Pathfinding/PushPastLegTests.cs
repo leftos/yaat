@@ -9,7 +9,9 @@ namespace Yaat.Sim.Tests.Pathfinding;
 /// from a point on SFO's airfield, pure geometry: a straight run is judged by its chord, so a stretch flies the same legs
 /// however it is drawn (one edge or ten, a node jittered 1 ft off the line, a near-duplicate node), a gentle curve splits
 /// where its sagitta passes 5 ft, and a leg whose turn leads into and out of it overlap is warned about. The stop lies at
-/// the end of the last drawn edge.
+/// the end of the last drawn edge, and the last leg flies that edge's line unless it is a stub shorter than the chord
+/// bound, when it flies the nearest longer edge's line before it over the whole walk from the join — the chord to the stop
+/// when that line misses the stop or a node between them — or the walk's chord when every edge is a stub.
 /// </summary>
 public class PushPastLegTests(ITestOutputHelper output)
 {
@@ -163,6 +165,111 @@ public class PushPastLegTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// i: the stop sits at the end of a 0.5 ft near-duplicate drawn as the last edge of the straight stretch, on any
+    /// bearing the walk allows (it refuses a turn over 60°): the last leg flies the stretch's line, not the duplicate's own
+    /// bearing.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(50.0)]
+    public void StopOnANearDuplicateLastEdge_FliesTheStretchsLine(double duplicateBearingDeg)
+    {
+        LatLon before = North(StretchFt - 0.5);
+        LatLon duplicate = GeoMath.ProjectPoint(before, new TrueHeading(duplicateBearingDeg), 0.5 / GeoMath.FeetPerNm);
+        List<LatLon> drawn = [Start, North(StretchFt / 2.0), before, duplicate];
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), 0.0);
+    }
+
+    /// <summary>
+    /// j: a 0.4 ft stub 2.5° off the line as the last edge, SFO A's shape (its previous edge on 73.0°, the stub on
+    /// 70.5°): the last leg flies the previous edge's line.
+    /// </summary>
+    [Fact]
+    public void StopOnAStubAtABend_FliesThePreviousEdgesLine()
+    {
+        const double lineDeg = 73.0;
+        const double stubDeg = 70.5;
+        LatLon bend = GeoMath.ProjectPoint(Start, new TrueHeading(lineDeg), 193.0 / GeoMath.FeetPerNm);
+        LatLon stubEnd = GeoMath.ProjectPoint(bend, new TrueHeading(stubDeg), 0.4 / GeoMath.FeetPerNm);
+        List<LatLon> drawn = [Start, bend, stubEnd];
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), lineDeg);
+    }
+
+    /// <summary>k: every edge back to the join a stub: the last leg flies the walk's chord from the join to the stop.</summary>
+    [Fact]
+    public void StopWithEveryEdgeAStub_FliesTheWalksChord()
+    {
+        List<LatLon> drawn = Path((0.0, 1.2), (40.0, 1.2), (0.0, 1.2), (40.0, 1.2));
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), GeoMath.BearingTo(Start, drawn[^1]));
+    }
+
+    /// <summary>
+    /// p: a curve of five 4 ft stub edges turning 30° each, its bow splitting it into two straight runs: the last leg
+    /// still flies the walk's chord from the join to the stop, not the last run's.
+    /// </summary>
+    [Fact]
+    public void StubsAcrossTwoStraightRuns_FliesTheWalksChord()
+    {
+        List<LatLon> drawn = Path((0.0, 4.0), (30.0, 4.0), (60.0, 4.0), (90.0, 4.0), (120.0, 4.0));
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), GeoMath.BearingTo(Start, drawn[^1]));
+    }
+
+    /// <summary>l: a stop edge exactly the chord bound long, 5 ft, flies its own line.</summary>
+    [Fact]
+    public void StopEdgeOfTheChordTolerance_FliesItsOwnLine()
+    {
+        LatLon bend = North(StretchFt);
+        List<LatLon> drawn = [Start, bend, GeoMath.ProjectPoint(bend, new TrueHeading(30.0), 5.0 / GeoMath.FeetPerNm)];
+        double stopEdgeFt = Walk(drawn)[^1].LengthFt;
+        Assert.True(stopEdgeFt >= 5.0, $"the drawn stop edge is {stopEdgeFt:F4} ft, under the bound");
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), 30.0);
+    }
+
+    /// <summary>
+    /// n: a stub chain drifting off the line after a 6 ft kink — 100 ft north, a 6 ft edge 36.9° off it, four 4 ft edges
+    /// north and a 0.5 ft stop edge — where the 6 ft edge's own line misses the stop by 9.9 ft: the last leg flies the
+    /// chord from that edge's start node to the stop, starting at that node, and covers every node it passes within 5 ft.
+    /// </summary>
+    [Fact]
+    public void StubChainDriftingOffTheKinksLine_FliesTheChordToTheStop()
+    {
+        List<LatLon> drawn =
+        [
+            Start,
+            Offset(100.0, 0.0),
+            Offset(104.8, 3.6),
+            Offset(108.8, 3.6),
+            Offset(112.8, 3.6),
+            Offset(116.8, 3.6),
+            Offset(120.8, 3.6),
+            Offset(121.3, 3.6),
+        ];
+        List<PushPastLeg> legs = Legs(drawn, DrawingRadiusFt);
+        AssertLastLegFollows(drawn, legs, GeoMath.BearingTo(Offset(100.0, 0.0), drawn[^1]));
+        Assert.Equal(2, legs[^1].StartNode.Id);
+    }
+
+    /// <summary>
+    /// o: a single gentle bend — 50 ft on 5.5°, 50 ft on 354.5°, then a 0.5 ft stub on 300° — whose last 5 ft+ edge falls in an
+    /// earlier straight run: the last leg flies that edge's 354.5° line, never the stub's 300°.
+    /// </summary>
+    [Fact]
+    public void StopOnAStubOfAnEarlierRun_FliesThatRunsLastEdgesLine()
+    {
+        List<LatLon> drawn = [Start, Offset(50.0, 4.85), Offset(100.0, 0.0), Offset(100.25, -0.433)];
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), GeoMath.BearingTo(drawn[1], drawn[2]));
+    }
+
+    /// <summary>m: a 4.9 ft stop edge under the chord bound, of a straight stretch, flies the stretch's line.</summary>
+    [Fact]
+    public void StopOnA4Point9FtStubOfAStraightStretch_FliesTheStretch()
+    {
+        LatLon bend = North(StretchFt);
+        List<LatLon> drawn = [Start, bend, GeoMath.ProjectPoint(bend, new TrueHeading(0.0), 4.9 / GeoMath.FeetPerNm)];
+        AssertLastLegFollows(drawn, Legs(drawn, DrawingRadiusFt), 0.0);
+    }
+
+    /// <summary>
     /// h: two 60° bends 90 ft apart, towed on a B744's routine radius (its 87.9 ft wheelbase): each turn leads
     /// R·tan 30° = 50.75 ft, together 101.5 ft, longer than the 90 ft leg between, which is warned about.
     /// </summary>
@@ -259,6 +366,23 @@ public class PushPastLegTests(ITestOutputHelper output)
                 double offFt = GeoMath.DistanceToSegmentFt(drawn[id - 1], from, to);
                 Assert.True(offFt <= ChordToleranceFt, $"node {id} lies {offFt:F2} ft off the leg from node {legs[i].StartNode.Id}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Asserts the last leg flies <paramref name="bearingDeg"/> within a degree, and every node it covers lies within 5 ft
+    /// of its line.
+    /// </summary>
+    private static void AssertLastLegFollows(List<LatLon> drawn, List<PushPastLeg> legs, double bearingDeg)
+    {
+        PushPastLeg last = legs[^1];
+        double offDeg = GeoMath.AbsBearingDifference(last.TravelTrueDeg, bearingDeg);
+        Assert.True(offDeg <= 1.0, $"the last leg flies {last.TravelTrueDeg:F2}°, not {bearingDeg:F2}°");
+        (LatLon from, LatLon to) = LegSegment(last, last: true);
+        for (int id = last.StartNode.Id; id <= drawn.Count; id++)
+        {
+            double offFt = GeoMath.DistanceToSegmentFt(drawn[id - 1], from, to);
+            Assert.True(offFt <= ChordToleranceFt, $"node {id} lies {offFt:F2} ft off the last leg's line");
         }
     }
 

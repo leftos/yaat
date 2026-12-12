@@ -984,7 +984,13 @@ Among the shapes it may fly, it prefers the one with the most room from parked a
 
 **`PUSHP` legs.** The tow along the push taxiway flies chord legs, not the taxiway's every drawn edge. A run of edges is one straight leg while every node stays within 5 ft of its chord, so a curve drawn as many short edges splits where it bows more than 5 ft.
 
-Runs shorter than 100 ft after the join merge into one chord leg while every node of them stays within 5 ft of it. The last leg is re-split at the stop on the stop edge's own line, so the aircraft ends aligned with the centreline. Each leg but the last ends at its turn's lead point, one turn radius times tan(half the turn) short of the bend, so the arc is centred on the corner.
+Runs shorter than 100 ft after the join merge into one chord leg while every node of them stays within 5 ft of it.
+
+The last leg flies the line of the nearest drawn edge of at least 5 ft back from the stop, over the whole push from the join, so a short stub at the stop cannot skew the final heading. When that line misses the stop, or a node between that edge and the stop, by more than 5 ft, the last leg flies straight from that edge's start to the stop instead; when every edge is shorter than 5 ft, it flies straight from the join to the stop.
+
+Either way the aircraft ends aligned with the centreline.
+
+Each leg but the last ends at its turn's lead point, one turn radius times tan(half the turn) short of the bend, so the arc is centred on the corner.
 
 A leg shorter than the leads of the turns into and out of it is still flown, with a logged warning.
 
