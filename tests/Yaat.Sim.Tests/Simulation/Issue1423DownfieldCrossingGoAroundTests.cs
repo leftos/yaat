@@ -15,8 +15,9 @@ namespace Yaat.Sim.Tests.Simulation;
 /// around at t=339 for EIN252 crossing 28L at T 7,400 ft down at 16 kt, and SKW859 at t=227 for UAL880 on the same T to B
 /// crossing. Each crosser's route stops at the hold-short of B with part of it inside 28L's far hold marking, which classified the
 /// moving crosser a fouler and refused it with no projection. The owner's ruling: a crossing is judged by what the arriving pilot
-/// sees, the pavement and the go-around band, with its motion projected to the arrival's threshold crossing; both crossers come
-/// to rest outside the band well before the threshold, so neither arrival goes around. The control holds EIN252 on the centreline,
+/// sees, the runway pavement and its edge, with its motion projected to the arrival's threshold crossing; an occupant with every
+/// part past the edge is clear whether or not it stops short of its hold line. Both crossers come to rest past the edge well before
+/// the threshold, so neither arrival goes around. The control holds EIN252 on the centreline,
 /// where the go-around must still fire.
 ///
 /// Hybrid replay (docs/e2e-tdd-issue-debugging.md §5b, §5c): restore the recorded snapshot before the go-around, replay the recorded
@@ -35,9 +36,10 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
 
     /// <summary>
     /// The held aircraft at the end of the watch: its gear's offset (ft) from 28R's centreline, its ground speed (kt), and the
-    /// offset (ft) from that centreline of the runway hold-short node nearest it (the bar on its exit).
+    /// offset (ft) from that centreline of the runway hold-short node nearest it (the bar on its exit), and whether a part of it is
+    /// over 28R's strict paved half-width (<see cref="RunwayOccupancy.AnyPartOverStrictPavement"/>).
     /// </summary>
-    private sealed record LeaderRest(double OffCentrelineFt, double GroundSpeedKts, double BarOffCentrelineFt);
+    private sealed record LeaderRest(double OffCentrelineFt, double GroundSpeedKts, double BarOffCentrelineFt, bool PartOverStrictPavement);
 
     /// <summary>
     /// Restores at <paramref name="restoreAt"/>, replays through <paramref name="replayUntil"/>, then ticks through
@@ -97,7 +99,14 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
         GroundNode bar = Assert.IsType<GroundNode>(
             layout.Nodes.Values.Where(n => n.Type == GroundNodeType.RunwayHoldShort).MinBy(n => GeoMath.DistanceNm(n.Position, aircraft.Position))
         );
-        var rest = new LeaderRest(Off28RCentrelineFt(aircraft.Position), aircraft.GroundSpeed, Off28RCentrelineFt(bar.Position));
+        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("SFO", "28R"));
+        bool overPavement = RunwayOccupancy.AnyPartOverStrictPavement(
+            AircraftBody.Of(aircraft.AircraftType),
+            AircraftBody.AllParts,
+            (aircraft.Position, aircraft.TrueHeading.Degrees),
+            runway
+        );
+        var rest = new LeaderRest(Off28RCentrelineFt(aircraft.Position), aircraft.GroundSpeed, Off28RCentrelineFt(bar.Position), overPavement);
         output.WriteLine($"{h.Callsign} at the end: {rest}; nearest hold-short node {bar.Id}");
         return rest;
     }
@@ -118,7 +127,7 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
     {
         SimLogBuilder.CreateForTest(output).EnableCategory("OccupiedRunwayGoAround", LogLevel.Debug).InitializeSimLog();
         var engine = new SimulationEngine(
-            RecordingGroundData.Evergreen("a crossing that comes to rest outside the go-around band must not send the arrival around"),
+            RecordingGroundData.Evergreen("a crossing that comes to rest past the runway edge must not send the arrival around"),
             PushPlanStore.CreateShipped()
         );
         engine.Replay(archive.ToBaseSessionRecording(), 0);
@@ -155,9 +164,10 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ArrivalLandsWhenDownfieldCrosserComesToRestOutsideTheGoAroundBand()
+    public void ArrivalLandsWhenDownfieldCrosserComesToRestPastTheRunwayEdge()
     {
-        // EIN252 leaves the band at t=355 and rests at B 44.6 ft outside it; DAL159 crosses the threshold at about t=367.
+        // EIN252 passes 28L's far edge and rests at B with every part past it, short of the hold line; DAL159 crosses the threshold
+        // at about t=367.
         Outcome? outcome = Observe("DAL159", restoreAt: 320, replayUntil: 343, endAt: 380, hold: null);
         if (outcome is null)
         {
@@ -185,10 +195,10 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void SecondArrivalLandsWhenTheFarSideCrosserComesToRestOutsideTheGoAroundBand()
+    public void SecondArrivalLandsWhenTheFarSideCrosserComesToRestPastTheRunwayEdge()
     {
-        // SKW859 went around at t=227 for UAL880, past the centreline on the same T to B crossing, which left the band at t=228
-        // and rests at B 70 ft outside it; SKW859 crosses the threshold at about t=256.
+        // SKW859 went around at t=227 for UAL880, past the centreline on the same T to B crossing, which passes 28L's far edge and
+        // rests at B with every part past it, short of the hold line; SKW859 crosses the threshold at about t=256.
         Outcome? outcome = Observe("SKW859", restoreAt: 200, replayUntil: 225, endAt: 280, hold: null);
         if (outcome is null)
         {
@@ -203,7 +213,7 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
     public void QXE539LandsBehindTheLeaderRollingOutOnTheExit()
     {
         // YAAT-3340: QXE539 went around at about t=156 for UAL880, landed on 28R and still rolling out to its exit 30 s before
-        // QXE539's threshold. A moving landed leader blocks only by its projection, so QXE539 watches it until 15 s out.
+        // QXE539's threshold. A moving landed leader blocks only by its projection, so QXE539 watches it down to 100 ft above the runway.
         Outcome? outcome = Observe("QXE539", restoreAt: 130, replayUntil: 155, endAt: 195, hold: null);
 
         Assert.NotNull(outcome);
@@ -227,8 +237,8 @@ public class Issue1423DownfieldCrossingGoAroundTests(ITestOutputHelper output)
         LeaderRest leader = Assert.IsType<LeaderRest>(outcome.Leader);
         Assert.True(leader.GroundSpeedKts < 0.5, $"UAL880 is still rolling at {leader.GroundSpeedKts:F2} kt");
         Assert.True(
-            leader.OffCentrelineFt <= OccupiedRunwayGoAround.LargeRunwayEdgeBandFt,
-            $"UAL880 rests {leader.OffCentrelineFt:F0} ft off 28R's centreline, outside the {OccupiedRunwayGoAround.LargeRunwayEdgeBandFt} ft band"
+            leader.PartOverStrictPavement,
+            $"UAL880 rests {leader.OffCentrelineFt:F0} ft off 28R's centreline with no part over its pavement"
         );
         Assert.True(
             leader.OffCentrelineFt < leader.BarOffCentrelineFt,

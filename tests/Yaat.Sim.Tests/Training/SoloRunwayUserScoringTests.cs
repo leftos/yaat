@@ -62,7 +62,7 @@ public class SoloRunwayUserScoringTests
         Assert.Equal(LandingRuleReference, finding.RuleReference);
         Assert.Equal("33", finding.RunwayId);
         Assert.Equal([fouler.Callsign, lander.Callsign], finding.Callsigns);
-        Assert.Contains("past the hold line", finding.Description);
+        Assert.Contains("inside the hold line", finding.Description);
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public class SoloRunwayUserScoringTests
         List<SoloTrainingEvent> notices = StartTheRoll(departure, oak.Runway, [departure, lineUp]);
 
         SoloTrainingEvent finding = Assert.Single(notices, e => e.Title == TakeoffTitle);
-        Assert.Contains("past the hold line", finding.Description);
+        Assert.Contains("inside the hold line", finding.Description);
     }
 
     [Fact]
@@ -412,7 +412,7 @@ public class SoloRunwayUserScoringTests
         List<SoloTrainingEvent> notices = StartTheRoll(departure, oak.Runway, [departure, lineUp]);
 
         SoloTrainingEvent finding = Assert.Single(notices, e => e.Title == TakeoffTitle);
-        Assert.Contains("past the hold line", finding.Description);
+        Assert.Contains("inside the hold line", finding.Description);
     }
 
     [Theory]

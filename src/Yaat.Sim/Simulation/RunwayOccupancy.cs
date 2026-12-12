@@ -654,7 +654,14 @@ public static class RunwayOccupancy
     /// runway". Strict, without <see cref="LateralSlackFt"/>: a point computed from the type's dimensions is not snapped to a graph
     /// node, so there is no placement jitter to cover.
     /// </summary>
-    public static bool IsOverStrictPavement(LatLon point, RunwayInfo runway) => RunwayHoldBars.CentrelineFt(runway, point) <= (runway.WidthFt / 2.0);
+    public static bool IsOverStrictPavement(LatLon point, RunwayInfo runway) =>
+        RunwayHoldBars.CentrelineFt(runway, point) <= StrictHalfWidthFt(runway);
+
+    /// <summary>
+    /// <paramref name="runway"/>'s strict paved half-width (ft from the centreline), with no <see cref="LateralSlackFt"/>: the runway
+    /// edge line of AIM 4-3-21.b's "past the runway edge".
+    /// </summary>
+    public static double StrictHalfWidthFt(RunwayInfo runway) => runway.WidthFt / 2.0;
 
     /// <summary>
     /// Whether any of <paramref name="parts"/> of <paramref name="body"/> at <paramref name="pose"/> (main-gear position, heading

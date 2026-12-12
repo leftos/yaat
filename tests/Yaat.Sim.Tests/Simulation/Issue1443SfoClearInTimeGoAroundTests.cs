@@ -10,8 +10,8 @@ namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
 /// GitHub #1443 (YAAT-3722): an S2-SFO-3 session with <c>AutoGoAroundOnOccupiedRunway</c> on. QFA681 went around at t=1448 behind
-/// SKW1222 turning off 28L at E, whose tail left the go-around band before QFA681's threshold, and AAL664 at t=766 behind UAE226
-/// departing 1R across 28L, out of the band and airborne before AAL664's threshold (7110.65 3-10-4.a.1). The control holds
+/// SKW1222 turning off 28L at E, whose tail passed the runway edge before QFA681's threshold, and AAL664 at t=766 behind UAE226
+/// departing 1R across 28L, past 28L's far edge and airborne before AAL664's threshold (7110.65 3-10-4.a.1). The control holds
 /// SKW1222 on the runway, where the go-around must still fire.
 ///
 /// Hybrid replay (docs/e2e-tdd-issue-debugging.md §5b, §5c): restore the recorded snapshot before the go-around, replay the recorded
@@ -83,8 +83,8 @@ public class Issue1443SfoClearInTimeGoAroundTests(ITestOutputHelper output)
     [Fact]
     public void QFA681LandsBehindSkw1222TurningOffAtE()
     {
-        // SKW1222's tail leaves 28L's 150 ft band at about t=1453 and passes E's bar at about t=1459; QFA681 crosses the
-        // threshold at about t=1461.8.
+        // SKW1222's tail passes 28L's edge as it turns off and passes E's bar at about t=1459; QFA681 crosses the threshold at
+        // about t=1461.8.
         Outcome outcome = Assert.IsType<Outcome>(Observe("QFA681", restoreAt: 1410, replayUntil: 1470, endAt: 1480, hold: null));
         Assert.True(outcome.GoAroundAt is null, $"QFA681 went around at t={outcome.GoAroundAt}");
         Assert.NotNull(outcome.LandedAt);
@@ -93,7 +93,7 @@ public class Issue1443SfoClearInTimeGoAroundTests(ITestOutputHelper output)
     [Fact]
     public void AAL664LandsBehindUae226DepartingAcross28L()
     {
-        // UAE226 rolls through 28L on 1R at 159 kt, leaves the band at about t=766.6 and lifts off at about t=767.5; AAL664
+        // UAE226 rolls through 28L on 1R at 159 kt, passes 28L's far edge and lifts off at about t=767.5; AAL664
         // crosses the threshold at about t=773.6 (3-10-4.a.1).
         Outcome outcome = Assert.IsType<Outcome>(Observe("AAL664", restoreAt: 725, replayUntil: 785, endAt: 790, hold: null));
         Assert.True(outcome.GoAroundAt is null, $"AAL664 went around at t={outcome.GoAroundAt}");
