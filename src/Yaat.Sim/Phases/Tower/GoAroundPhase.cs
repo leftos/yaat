@@ -271,7 +271,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     /// <summary>
     /// Reads what a go-around turning at the missed approach's first-leg altitude needs from the approach clearance: the
     /// first leg's course to fly, and the missed approach point to wait for, a named MAP fix along the final approach course
-    /// when the procedure has one (its procedure, or the navigation database's when a restore dropped it), else the MAP's
+    /// when the procedure has one (its procedure, or the navigation database's when it carries none), else the MAP's
     /// distance from the threshold (0.5 NM when the clearance carries none).
     /// </summary>
     private void ArmMissedApproachTurn(ApproachClearance? clearance)

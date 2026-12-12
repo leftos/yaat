@@ -89,6 +89,10 @@ public sealed class NavigationDatabase
     private readonly ConcurrentDictionary<(string Path, string Airport), IReadOnlyList<CifpSidProcedure>> _supplementarySidCache = new();
     private readonly ConcurrentDictionary<(string Path, string Airport), IReadOnlyList<CifpStarProcedure>> _supplementaryStarCache = new();
     private readonly ConcurrentDictionary<(string Path, string Airport), IReadOnlyList<CifpApproachProcedure>> _supplementaryApproachCache = new();
+
+    // Supplementary-CIFP approach warnings already logged, keyed by (airport, approach id), so one approach resolved outside
+    // the current cycle warns once per instance rather than on every read of a clearance that re-resolves its procedure.
+    private readonly ConcurrentDictionary<string, bool> _supplementaryApproachWarned = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, double?> _airportMagVarCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, (double Lat, double Lon)>> _terminalWaypointCache = new(
         StringComparer.OrdinalIgnoreCase
@@ -1973,12 +1977,16 @@ public sealed class NavigationDatabase
             if (match is not null)
             {
                 source = new ProcedureSource(ProcedureSourceKind.PriorCycle, SupplementarySourceLabel(path));
-                Log.LogWarning(
-                    "Approach {ApproachId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
-                    approachId,
-                    airportCode,
-                    source.Label
-                );
+                if (_supplementaryApproachWarned.TryAdd($"{AirportKey(airportCode)}/{match.ApproachId}", true))
+                {
+                    Log.LogWarning(
+                        "Approach {ApproachId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
+                        approachId,
+                        airportCode,
+                        source.Label
+                    );
+                }
+
                 return match;
             }
         }

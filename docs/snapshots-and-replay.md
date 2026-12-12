@@ -250,6 +250,7 @@ Some state is intentionally runtime-only:
   An aircraft bound to a secondary airport therefore comes back on that airport's layout, so its on-final and distance-to-threshold verdicts are the same before and after a rewind (`SnapshotRoundTripTests`). This avoids embedding an entire taxiway graph per aircraft.
 - **`AircraftState.PendingPilotTransmissions`** is transient: the frequency's queue is captured (`StateSnapshotDto.Frequency`), but a line still staged on the aircraft between a command and the next tick is lost by a capture then (YAAT-1788).
 - **`PendingObservations`** (pilot "watch for condition" state) — ephemeral, never restored.
+- **`ApproachClearance.Procedure`** (the resolved CIFP approach) is not serialized: `ApproachClearance.FromSnapshot` re-resolves it from `NavigationDatabase` by `AirportCode` and `ApproachId` (null for a visual approach or one the navdata lacks), so a restored aircraft's go-around rebuilds the published missed approach (`MissedApproachRestoreTests`). `Procedure` is init-only.
 - **`CommandBlock.ApplyAction` / `CommandBlock.ParsedCommands`** — the queued-block closure and its parsed
   commands are runtime-only; `SourceCommandText` is the durable carrier, with `IsScenarioScripted` (the creating dispatch was a preset or AI controller). `SimulationEngine.RehydrateRestoredQueueBlocks`
   (top of `TickPhysics`, shared by both hosts) rebuilds them by re-parsing that text, under the block's scripted flag, before the queue can fire, so a

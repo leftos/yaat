@@ -233,7 +233,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
         AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn, mapNm);
     }
 
-    private static CifpApproachProcedure Procedure(string approachId) =>
+    internal static CifpApproachProcedure Procedure(string approachId) =>
         Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KSFO", approachId));
 
     private void PrintFirstMissedLeg(string approachId, CifpApproachProcedure procedure)
@@ -249,7 +249,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     /// A B738 at 5,000 inbound to BERKS cleared for the ILS 19L (the L15 repro), flown down the final to
     /// <paramref name="distanceNm"/> from the threshold.
     /// </summary>
-    private static (SimulationEngine Engine, AircraftState Aircraft) OnShortFinal(double distanceNm)
+    internal static (SimulationEngine Engine, AircraftState Aircraft) OnShortFinal(double distanceNm)
     {
         AircraftState aircraft = InboundAircraft("KSFO", "I19L", ["BERKS", "SHAKE"], 0, 5000);
         aircraft.AircraftType = "B738";

@@ -1267,11 +1267,11 @@ public class NavRouteOverlayProjectorTests
     }
 
     /// <summary>
-    /// A clearance restored from a snapshot carries no procedure, and draws its final from its stored fields: a stored
-    /// course 7° off the published one draws the line on the stored course.
+    /// A clearance without a procedure draws its final from its stored fields: a stored course 7° off the published one
+    /// draws the line on the stored course.
     /// </summary>
     [Fact]
-    public void RestoredClearanceWithoutProcedure_DrawsTheStoredCourse()
+    public void ClearanceWithoutProcedure_DrawsTheStoredCourse()
     {
         AircraftState ac = VectoredOntoKdcaX19();
         ApproachClearance live = Assert.IsType<ApproachClearance>(ac.Phases!.ActiveApproach);
@@ -1480,13 +1480,13 @@ public class NavRouteOverlayProjectorTests
         Assert.Contains("|AC:X19:", NavRouteOverlayProjector.BuildPendingShapeKey(ac));
     }
 
-    /// <summary>A snapshot-restored clearance (no procedure) after a completed go-around draws no final.</summary>
+    /// <summary>A snapshot-restored clearance after a completed go-around draws no final.</summary>
     [Fact]
     public void RestoredClearanceAfterACompletedGoAround_DrawsNoFinal()
     {
         AircraftState ac = VectoredOntoKdcaX19();
         var restored = ApproachClearance.FromSnapshot(Assert.IsType<ApproachClearance>(ac.Phases!.ActiveApproach).ToSnapshot());
-        Assert.Null(restored.Procedure);
+        Assert.Equal("X19", Assert.IsType<CifpApproachProcedure>(restored.Procedure).ApproachId);
         AfterCompleted(ac, restored, new GoAroundPhase(), runOut: false);
 
         Assert.DoesNotContain(NavRouteOverlayProjector.BuildShapes(ac), IsFinal);

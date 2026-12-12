@@ -884,7 +884,7 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// The procedure's routes: the common legs, and each transition with the common legs it flies on to. Null when the
-    /// procedure is not found; a clearance restored from a snapshot carries none, so it is looked up again.
+    /// procedure is not found; a clearance can carry none (an approach nav data does not have), so it is looked up again.
     /// </summary>
     private static List<List<ApproachFix>>? RoutesOf(ApproachClearance approach)
     {
@@ -1017,8 +1017,7 @@ internal static class ApproachDirectTo
     /// <summary>
     /// Established on the final: a fix of the procedure's final legs ahead of the aircraft along the final approach course
     /// keeps the approach as it is flown (a lateral no-op, negative fix index). A fix behind, off the course or not on the
-    /// procedure is null, and the direct cancels the approach as before. A clearance restored from a snapshot carries no
-    /// procedure, so it is looked up again.
+    /// procedure is null, and the direct cancels the approach as before. A clearance that carries none is looked up again.
     /// </summary>
     private static (int PhaseIndex, int FixIndex)? AheadOnFinal(AircraftState aircraft, ApproachClearance approach, string fixName)
     {
@@ -1158,7 +1157,7 @@ internal static class ApproachDirectTo
     /// join trimmed off; or, on a vector to intercept the final approach course, any fix of the procedure outside the final
     /// approach fix. Looked for in the transitions <see cref="CandidateTransitions"/> orders. Null on the final, on an
     /// intercept that is not an approach clearance (a lateral intercept, a visual join) or when the fix is not on the
-    /// procedure. A clearance restored from a snapshot carries no procedure, so it is looked up again.
+    /// procedure. A clearance that carries none is looked up again.
     /// </summary>
     private static ChainRebuild? FindRebuild(PhaseList phases, Phase current, ApproachClearance approach, string fixName)
     {

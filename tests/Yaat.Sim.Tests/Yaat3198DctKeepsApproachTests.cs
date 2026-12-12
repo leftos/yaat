@@ -354,9 +354,9 @@ public class Yaat3198DctKeepsApproachTests
             null
         );
         ApproachClearance cleared = Assert.IsType<ApproachClearance>(aircraft.Phases.ActiveApproach);
-        Assert.Null(cleared.Procedure);
+        Assert.Equal("L30L", Assert.IsType<CifpApproachProcedure>(cleared.Procedure).ApproachId);
 
-        // DCTF: the restored clearance has no procedure for the DCT's programmed-fix check to read either.
+        // DCTF: the restored clearance carries its procedure, which the DCT's programmed-fix check reads.
         Send(engine, aircraft, $"DCTF {stepdown}");
 
         AssertKept(aircraft, cleared);

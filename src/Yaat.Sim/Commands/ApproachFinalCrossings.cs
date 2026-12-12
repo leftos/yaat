@@ -395,7 +395,7 @@ internal static class ApproachFinalCrossings
         return GlideSlopeGeometry.AltitudeAtDistance(distanceNm, runway.ElevationFt, AircraftCategorization.Categorize(aircraft.AircraftType));
     }
 
-    /// <summary>The clearance's procedure; a clearance restored from a snapshot carries none, so it is looked up again.</summary>
+    /// <summary>The clearance's procedure; a clearance that carries none is looked up again.</summary>
     private static CifpApproachProcedure? ProcedureOf(ApproachClearance clearance) =>
         clearance.Procedure ?? NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId);
 

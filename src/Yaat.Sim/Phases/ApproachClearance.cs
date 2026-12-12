@@ -1,3 +1,4 @@
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation.Snapshots;
@@ -53,13 +54,12 @@ public sealed class ApproachClearance
     public bool LateralInterceptOnly { get; set; }
 
     /// <summary>
-    /// Resolved CIFP procedure data, if available. Deliberately not serialized — it is bulk nav data that would
-    /// bloat every snapshot — so a clearance restored from a snapshot carries a null procedure. Settable so a caller
-    /// holding the live aircraft can re-attach the real procedure to a restored copy before reading
-    /// <see cref="AircraftState.GetProgrammedFixes"/>, which consults it. The instance is immutable nav data, so
-    /// sharing the reference across copies is safe.
+    /// Resolved CIFP procedure data, if available. Deliberately not serialized — it is bulk nav data that would bloat every
+    /// snapshot — so <see cref="FromSnapshot"/> re-resolves it from <see cref="NavigationDatabase"/> by airport and approach id
+    /// (null for a visual approach or one nav data does not have). The instance is immutable nav data, so sharing the reference
+    /// across copies is safe.
     /// </summary>
-    public CifpApproachProcedure? Procedure { get; set; }
+    public CifpApproachProcedure? Procedure { get; init; }
 
     /// <summary>Pre-built missed approach fix sequence from CIFP data. Empty if no MAP data.</summary>
     public IReadOnlyList<ApproachFix> MissedApproachFixes { get; init; } = [];
@@ -207,6 +207,7 @@ public sealed class ApproachClearance
             StraightIn = dto.StraightIn,
             Force = dto.Force,
             LateralInterceptOnly = dto.LateralInterceptOnly,
+            Procedure = NavigationDatabase.Instance.GetApproach(dto.AirportCode, dto.ApproachId),
             MapAltitudeFt = dto.MapAltitudeFt,
             MapDistanceNm = dto.MapDistanceNm,
             InterceptCaptureDistanceNm = dto.InterceptCaptureDistanceNm,

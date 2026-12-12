@@ -1,6 +1,5 @@
 using Xunit;
 using Yaat.Sim.Commands;
-using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -412,9 +411,9 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
     }
 
     /// <summary>
-    /// Puts back what a go-around needs to fly the published missed approach. The restored clearance carries neither its
-    /// procedure (<see cref="ApproachClearance.FromSnapshot"/> does not restore it) nor, as recorded, its missed-approach
-    /// fixes; the flight is made IFR, since a VFR go-around re-enters the pattern.
+    /// Puts back what a go-around needs to fly the published missed approach. A restored clearance re-resolves its procedure
+    /// from the navigation database but, as recorded, carries no missed-approach fixes; the flight is made IFR, since a VFR
+    /// go-around re-enters the pattern.
     /// </summary>
     private static void PutBackMissedApproachData(Session session)
     {
@@ -422,9 +421,7 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
         aircraft.FlightPlan.FlightRules = "IFR";
         PhaseList phases = aircraft.Phases!;
         ApproachClearance restored = phases.ActiveApproach!;
-        CifpApproachProcedure procedure =
-            NavigationDatabase.Instance.GetApproach(restored.AirportCode, restored.ApproachId)
-            ?? throw new InvalidOperationException($"{restored.ApproachId} is not in the CIFP");
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(restored.Procedure);
         List<ApproachFix> missedFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
         Assert.NotEmpty(missedFixes);
         phases.ActiveApproach = new ApproachClearance

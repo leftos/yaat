@@ -688,9 +688,10 @@ public class TowerPhaseTests
     }
 
     /// <summary>
-    /// <see cref="ApproachClearance.Procedure"/> is not snapshotted, so a rewind or recording restore leaves it null. The
-    /// instrument minimums must not depend on it: an ILS with a runway-fix MAP (KSFO I28L extracts no minimums) keeps
-    /// taking threshold + 200 ft after the round trip instead of falling back to the visual path.
+    /// <see cref="ApproachClearance.Procedure"/> is re-resolved from nav data on a restore rather than snapshotted; this
+    /// KTEST approach is in no database, so the restored clearance still carries none. The instrument minimums must not
+    /// depend on it: an ILS with a runway-fix MAP (KSFO I28L extracts no minimums) keeps taking threshold + 200 ft after the
+    /// round trip instead of falling back to the visual path.
     /// </summary>
     [Fact]
     public void FinalApproach_InstrumentApproachNoPublishedMinimums_MinimumsSurviveClearanceSnapshot()

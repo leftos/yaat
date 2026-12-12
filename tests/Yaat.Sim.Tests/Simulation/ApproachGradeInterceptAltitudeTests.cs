@@ -126,7 +126,7 @@ public class ApproachGradeInterceptAltitudeTests
 
         AircraftState restored = Assert.IsType<AircraftState>(h.Engine.FindAircraft(FatFinalHarness.Callsign));
         ApproachClearance clearance = Assert.IsType<ApproachClearance>(restored.Phases?.ActiveApproach);
-        Assert.Null(clearance.Procedure);
+        Assert.Equal("I29RY", Assert.IsType<CifpApproachProcedure>(clearance.Procedure).ApproachId);
         Assert.Equal(deviation, clearance.InterceptCaptureGsDeviationFt);
         Assert.Equal(ChartGlideSlopeInterceptAltitudeFt(), clearance.InterceptCaptureMinGsInterceptFt);
         for (int t = 0; (t < 600) && (restored.ActiveApproachScore is null); t++)
@@ -140,8 +140,8 @@ public class ApproachGradeInterceptAltitudeTests
     }
 
     /// <summary>
-    /// Determinism: a snapshot restored between the clearance and the capture drops the clearance's procedure; the capture reads
-    /// it again for the minimum, and the approach grades as the uninterrupted run does.
+    /// Determinism: a snapshot restored between the clearance and the capture re-resolves the clearance's procedure from nav
+    /// data; the capture reads the minimum from it, and the approach grades as the uninterrupted run does.
     /// </summary>
     [Fact]
     public void SnapshotBeforeTheCapture_ReadsTheMinimumAndGradesAsUninterrupted()
@@ -154,7 +154,7 @@ public class ApproachGradeInterceptAltitudeTests
         h.Engine.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)!);
         AircraftState restored = Assert.IsType<AircraftState>(h.Engine.FindAircraft(FatFinalHarness.Callsign));
         ApproachClearance clearance = Assert.IsType<ApproachClearance>(restored.Phases?.ActiveApproach);
-        Assert.Null(clearance.Procedure);
+        Assert.Equal("I29RY", Assert.IsType<CifpApproachProcedure>(clearance.Procedure).ApproachId);
         Assert.Null(clearance.InterceptCaptureDistanceNm);
         for (int t = 0; (t < 900) && (restored.ActiveApproachScore?.GlideSlopeDeviationAtFafFt is null); t++)
         {

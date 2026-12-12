@@ -2389,8 +2389,7 @@ public static class ApproachCommandHandler
     /// The missed approach's phases from its fix at <paramref name="fromFixIndex"/> (an index into the clearance's missed fixes,
     /// so a fix named twice is told apart): the navigation from that fix with the fixes' published restrictions, then the
     /// published hold. With <paramref name="fromFixIndex"/> past the last fix, the hold alone. A direct re-flies the missed
-    /// approach from a fix with it (<see cref="ApproachDirectTo"/>); a clearance restored from a snapshot carries no procedure,
-    /// and none is needed here. Empty with no missed fixes or for a visual approach.
+    /// approach from a fix with it (<see cref="ApproachDirectTo"/>). Empty with no missed fixes or for a visual approach.
     /// </summary>
     internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft, int fromFixIndex)
     {

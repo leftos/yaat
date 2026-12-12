@@ -2780,15 +2780,6 @@ public static class CommandDispatcher
         // and keeps the rest. Copy the live parse across, block for block: a copy is exact, where a re-parse could diverge.
         CopyParsedCommandsOntoClone(aircraft, clone);
 
-        // ApproachClearance.Procedure is not serialized, so the clone's active approach comes back without it and
-        // GetProgrammedFixes — which reads it — would report a smaller programmed set than the real aircraft. Re-attach
-        // the real procedure so DCT-fix validation below sees the true set and cannot reject a direct-to onto a fix of
-        // the approach the aircraft is already flying.
-        if (clone.Phases?.ActiveApproach is { Procedure: null } cloneApproach)
-        {
-            cloneApproach.Procedure = aircraft.Phases?.ActiveApproach?.Procedure;
-        }
-
         // PendingObservations is ephemeral runtime state that no snapshot carries, so the clone comes back with an empty
         // list — and a bare FOLLOWF or RTISF that folds in a still-pending traffic acquisition would be rejected here
         // for a reason the real aircraft does not have. The clone is discarded, so sharing the entries is safe.

@@ -270,7 +270,7 @@ public class Yaat3212DctFromInterceptTests
         (_, AircraftState original) = Vectored("KMRY", "I10R");
         AircraftState aircraft = RoundTrip(original);
         ApproachClearance cleared = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach);
-        Assert.Null(cleared.Procedure);
+        Assert.Equal("I10R", Assert.IsType<CifpApproachProcedure>(cleared.Procedure).ApproachId);
         Assert.IsType<InterceptCoursePhase>(aircraft.Phases?.CurrentPhase);
         SimulationEngine engine = NewEngine("MRY");
         engine.World.AddAircraft(aircraft);

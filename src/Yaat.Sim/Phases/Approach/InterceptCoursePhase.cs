@@ -487,7 +487,7 @@ public sealed class InterceptCoursePhase : Phase
         double gsAltitude = GlideSlopeGeometry.AltitudeAtDistance(captureDistNm, runway.ElevationFt, ctx.Category);
         clearance.InterceptCaptureAltitudeFt = ctx.Aircraft.Altitude;
         clearance.InterceptCaptureGsDeviationFt = ctx.Aircraft.Altitude - gsAltitude;
-        // A snapshot restored between the clearance and the capture leaves the clearance without its procedure: read it again.
+        // A clearance with no procedure of its own (an approach nav data does not have) reads it from the database.
         CifpApproachProcedure? procedure =
             clearance.Procedure ?? NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId);
         clearance.InterceptCaptureMinGsInterceptFt = MinGlideSlopeInterceptAltitudeFt(procedure);

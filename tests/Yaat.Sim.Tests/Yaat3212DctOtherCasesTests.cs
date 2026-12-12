@@ -53,7 +53,7 @@ public class Yaat3212DctOtherCasesTests
         (_, AircraftState original) = Inbound("KSFO", "I28R", ["EDDYY", "SIDBY", "CEPIN"], 0, "JAPP I28R");
         AircraftState aircraft = RoundTrip(original);
         ApproachClearance cleared = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach);
-        Assert.Null(cleared.Procedure);
+        Assert.Equal("I28R", Assert.IsType<CifpApproachProcedure>(cleared.Procedure).ApproachId);
         SimulationEngine engine = NewEngine("SFO");
         engine.World.AddAircraft(aircraft);
 

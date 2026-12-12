@@ -69,11 +69,10 @@ public sealed class RejectedDctPreservesStateTests
     }
 
     /// <summary>
-    /// Guards the obvious-but-wrong fix. <c>DryRunValidate</c> validates against a snapshot clone, and
-    /// <see cref="ApproachClearance.Procedure"/> is serialized by neither <c>ToSnapshot</c> nor <c>FromSnapshot</c> —
-    /// so the clone's <c>GetProgrammedFixes</c> sees a strictly smaller set than the real aircraft whenever an
-    /// approach is already active. Simply enabling DCT validation on the clone would therefore start rejecting
-    /// direct-to clearances onto the active approach's own fixes.
+    /// A direct to a fix of the approach already active is accepted. <c>DryRunValidate</c> validates against a snapshot
+    /// clone, and a restored clearance re-resolves its procedure from the navigation database, so the clone's
+    /// <c>GetProgrammedFixes</c> sees the same set the real aircraft does; the direct cannot be rejected for naming a fix
+    /// of the approach the aircraft is already flying.
     /// </summary>
     [Fact]
     public void DctToFixOnAlreadyActiveApproach_IsAccepted()
@@ -88,42 +87,20 @@ public sealed class RejectedDctPreservesStateTests
                 AirportCode = "OAK",
                 RunwayId = "28R",
                 FinalApproachCourse = new TrueHeading(280),
-                Procedure = MakeApproachProcedure(),
+                Procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("OAK", "I28R")),
             },
         };
 
-        NavigationDatabase navDb = TestNavDbFactory.WithFixes(("BERYL", 37.6, -122.1));
-        using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
         DispatchContext ctx = TestDispatch.Context(Random.Shared);
 
-        // Precondition: BERYL is reachable only via the active approach procedure, never via the filed route.
-        Assert.DoesNotContain("BERYL", aircraft.FlightPlan.Route);
-        Assert.Contains("BERYL", aircraft.GetProgrammedFixes());
+        // Precondition: GROVE is reachable only via the active approach procedure, never via the filed route.
+        Assert.DoesNotContain("GROVE", aircraft.FlightPlan.Route);
+        Assert.Contains("GROVE", aircraft.GetProgrammedFixes());
 
-        ParseResult<CompoundCommand> dct = CommandParser.ParseCompound("DCT BERYL");
+        ParseResult<CompoundCommand> dct = CommandParser.ParseCompound("DCT GROVE");
         Assert.True(dct.IsSuccess, dct.Reason);
         CommandResult result = CommandDispatcher.DispatchCompound(dct.Value!, aircraft, ctx);
 
         Assert.True(result.Success, result.Message);
-    }
-
-    private static CifpApproachProcedure MakeApproachProcedure()
-    {
-        return new CifpApproachProcedure(
-            "OAK",
-            "I28R",
-            'I',
-            "ILS",
-            "28R",
-            [
-                new CifpLeg("GROVE", CifpPathTerminator.IF, null, null, null, CifpFixRole.IAF, 10, null, null, null),
-                new CifpLeg("BERYL", CifpPathTerminator.TF, null, null, null, CifpFixRole.FAF, 30, null, null, null),
-                new CifpLeg("RW28R", CifpPathTerminator.TF, null, null, null, CifpFixRole.MAP, 40, null, null, null),
-            ],
-            new Dictionary<string, CifpTransition>(),
-            [],
-            false,
-            null
-        );
     }
 }
