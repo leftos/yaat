@@ -135,10 +135,12 @@ public sealed record AsdexDetectionInputs(bool ClosedRunwayAlertsOnly, Immutable
 /// opposite-direction pair memory, raised on the triggers measured on vNAS Test (yaat-server
 /// <c>docs/plans/asdex-probe-sfo</c>). Every alert kind reads one definition of a runway user, the one the hold bars read
 /// (<see cref="AsdexRunwayUsers"/>): an arrival inside about one nautical mile of the threshold, or an aircraft over the
-/// footprint at 50 kt or more below 200 ft. So a stopped or lined-up aircraft raises nothing, and an alert clears the tick
-/// its user slows below 50 kt or climbs out. A closed runway alerts for each of its users, an arrival from one mile out; an
-/// occupied runway alerts once its user is over the footprint, which for an airborne arrival is the threshold crossing,
-/// against every other aircraft occupying the footprint (on the ground, or airborne below 200 ft above the runway).
+/// footprint at its rolling speed or more (<see cref="AsdexRunwayUsers.ArrivalRollingSpeedKts"/> as an arrival,
+/// <see cref="AsdexRunwayUsers.DepartureRollingSpeedKts"/> otherwise) below 200 ft. So a stopped or lined-up aircraft raises
+/// nothing, and an alert clears the tick its user slows below that speed or climbs out. A closed runway alerts for each of
+/// its users, an arrival from one mile out; an occupied runway alerts once its user is over the footprint, which for an
+/// airborne arrival is the threshold crossing, against every other aircraft occupying the footprint (on the ground, or
+/// airborne below 200 ft above the runway).
 /// Closed-runway-only alerting under the LIMITED runway configuration follows the CRC manual ("only generates alerts for
 /// arrivals or departures on closed runways", <c>docs/crc/asdex.md</c>), while every alert kind on every runway under a
 /// named configuration was measured on vNAS Test (YAAT-1194).
@@ -675,7 +677,9 @@ public static class AsdexSafetyLogicDetector
 
     /// <summary>
     /// Keeps every remembered pair on this open runway whose two aircraft both still occupy its footprint, user or not (two
-    /// aircraft below 50 kt included): a pair is forgotten only once one of the two leaves the runway.
+    /// aircraft below their rolling speeds, <see cref="AsdexRunwayUsers.ArrivalRollingSpeedKts"/> or
+    /// <see cref="AsdexRunwayUsers.DepartureRollingSpeedKts"/>, included): a pair is forgotten only once one of the two leaves
+    /// the runway.
     /// </summary>
     private static void RetainOccupyingPairs(AsdexRunwaySurface runway, IReadOnlyList<AircraftState> candidates, PairMemory memory)
     {

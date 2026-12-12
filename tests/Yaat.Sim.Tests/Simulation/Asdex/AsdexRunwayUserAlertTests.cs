@@ -16,8 +16,8 @@ namespace Yaat.Sim.Tests.Simulation.Asdex;
 /// <summary>
 /// The engine's surface-alert pass raises on the runway-user triggers measured on vNAS (yaat-server
 /// docs/plans/asdex-probe-sfo), on SFO's real runways and seeded footprints: a closed-runway alert for a departure from
-/// 50 kt and for an arrival from one mile out (GO AROUND), nothing for a lined-up aircraft, a clear the tick the user slows
-/// below 50 kt, an occupied-runway alert for an airborne arrival only once it is over the footprint, and the hold bars
+/// 50 kt and for an arrival from one mile out (GO AROUND), nothing for a lined-up aircraft, an arrival clearing the tick it
+/// slows below 60 kt, an occupied-runway alert for an airborne arrival only once it is over the footprint, and the hold bars
 /// switching with the alerts.
 /// </summary>
 public class AsdexRunwayUserAlertTests
@@ -169,17 +169,20 @@ public class AsdexRunwayUserAlertTests
     }
 
     [Fact]
-    public void ClosedRunway_TheAlertClears_WhenItsUserSlowsBelow50Kt()
+    public void ClosedRunway_TheAlertClears_WhenItsLanderSlowsBelow60Kt()
     {
         SimulationEngine engine = Engine(closedEnd: "28R");
         AircraftState lander = WithPhase(Place(engine, "UAL1", End("28R"), 4000, airborne: false, heightFt: 0, speedKts: 60), new LandingPhase());
         Assert.Single(AlertsAfterATick(engine));
 
-        lander.IndicatedAirspeed = 49;
+        lander.IndicatedAirspeed = 59;
         Assert.Empty(AlertsAfterATick(engine));
     }
 
-    /// <summary>A landing aircraft rolled out below 50 kt is an occupant (role Other), so it never carries the closed runway's GO AROUND.</summary>
+    /// <summary>
+    /// A landing aircraft rolled out below the arrival rolling speed is an occupant (role Other), so it never carries the
+    /// closed runway's GO AROUND.
+    /// </summary>
     [Fact]
     public void ASlowedLandingAircraft_IsRoleOther_AndNeverCarriesGoAround()
     {
@@ -432,7 +435,7 @@ public class AsdexRunwayUserAlertTests
         );
         Assert.Empty(AlertsAfterATick(engine));
 
-        stopAndGo.IndicatedAirspeed = 52;
+        stopAndGo.IndicatedAirspeed = 50;
         AsdexSafetyAlert alert = Assert.Single(AlertsAfterATick(engine));
         Assert.Equal(AsdexSafetyLogicDetector.ClosedRunwayText, alert.MessageLines[2]);
         Assert.False(alert.GoAround);

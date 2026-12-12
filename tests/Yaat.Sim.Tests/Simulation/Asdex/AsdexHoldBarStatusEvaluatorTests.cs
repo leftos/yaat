@@ -3,6 +3,7 @@ using Yaat.Sim.Asdex;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Tests.Simulation.Asdex;
 
@@ -45,7 +46,10 @@ public class AsdexHoldBarStatusEvaluatorTests
 
     private HashSet<string> BarsOf(string runwayId) => [.. _bars.Where(bar => bar.ProtectedRunwayId == runwayId).Select(bar => bar.Id)];
 
-    /// <summary>The ids of <paramref name="runwayId"/>'s bars farther than <paramref name="pastFt"/> down the runway from <paramref name="end"/>'s threshold.</summary>
+    /// <summary>
+    /// The ids of <paramref name="runwayId"/>'s bars farther than <paramref name="pastFt"/> down the runway from
+    /// <paramref name="end"/>'s threshold.
+    /// </summary>
     private HashSet<string> BarsBeyond(RunwayInfo end, string runwayId, double pastFt)
     {
         var along = AsdexBarAlong.From(end);
@@ -98,6 +102,14 @@ public class AsdexHoldBarStatusEvaluatorTests
 
     private static AircraftState Rolling(RunwayInfo end, double alongFt, double speedKts) =>
         At(end, alongFt, RunwayElevationFt(end), onGround: true, speedKts: speedKts, offsetDeg: 0);
+
+    private static AircraftState Lander(RunwayInfo end, double alongFt, double speedKts)
+    {
+        AircraftState lander = Rolling(end, alongFt, speedKts);
+        lander.Phases = new PhaseList();
+        lander.Phases.Add(new LandingPhase());
+        return lander;
+    }
 
     private static AircraftState OverRunway(RunwayInfo end, double alongFt, double heightFt, double speedKts) =>
         At(end, alongFt, RunwayElevationFt(end) + heightFt, onGround: false, speedKts: speedKts, offsetDeg: 0);
@@ -229,20 +241,20 @@ public class AsdexHoldBarStatusEvaluatorTests
     }
 
     [Fact]
-    public void LanderRollingOut_Below50Kt_ClearsEveryRemainingBar()
+    public void LanderRollingOut_Below60Kt_ClearsEveryRemainingBar()
     {
         (RunwayInfo end, string runwayId) = End("28L");
-        Assert.Empty(Active(At(end, 4500, _fieldElevationFt, onGround: true, speedKts: 49, offsetDeg: 0)));
-        Assert.Equal(BarsBeyond(end, runwayId, 4500), Active(At(end, 4500, _fieldElevationFt, onGround: true, speedKts: 51, offsetDeg: 0)));
+        Assert.Empty(Active(Lander(end, 4500, 59)));
+        Assert.Equal(BarsBeyond(end, runwayId, 4500), Active(Lander(end, 4500, 60)));
     }
 
     [Fact]
     public void Departure1L_LightsOnlyTheBarsAhead_OnceItRollsThrough50Kt()
     {
         (RunwayInfo end, string runwayId) = End("01L");
-        Assert.Empty(Active(At(end, 800, _fieldElevationFt, onGround: true, speedKts: 45, offsetDeg: 0)));
+        Assert.Empty(Active(At(end, 800, _fieldElevationFt, onGround: true, speedKts: 49, offsetDeg: 0)));
 
-        IReadOnlySet<string> active = Active(At(end, 800, _fieldElevationFt, onGround: true, speedKts: 55, offsetDeg: 0));
+        IReadOnlySet<string> active = Active(At(end, 800, _fieldElevationFt, onGround: true, speedKts: 50, offsetDeg: 0));
         HashSet<string> ahead = BarsBeyond(end, runwayId, 800);
         Assert.Equal(ahead, active);
         Assert.NotEmpty(BarsOf(runwayId).Except(ahead));
@@ -266,11 +278,11 @@ public class AsdexHoldBarStatusEvaluatorTests
     {
         (RunwayInfo end, string runwayId) = End("28R");
 
-        Assert.Empty(Active(Rolling(end, 600, 45)));
+        Assert.Empty(Active(Rolling(end, 600, 49)));
         HashSet<string> ahead = BarsBeyond(end, runwayId, 1500);
         Assert.NotEmpty(ahead);
-        Assert.Equal(ahead, Active(Rolling(end, 1500, 85)));
-        Assert.Empty(Active(Rolling(end, 2800, 45)));
+        Assert.Equal(ahead, Active(Rolling(end, 1500, 50)));
+        Assert.Empty(Active(Rolling(end, 2800, 49)));
     }
 
     /// <summary>

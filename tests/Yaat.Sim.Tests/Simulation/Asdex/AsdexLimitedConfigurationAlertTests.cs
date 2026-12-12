@@ -145,7 +145,7 @@ public class AsdexLimitedConfigurationAlertTests
     {
         SimulationEngine engine = Engine();
         SetConfiguration(engine, Sfo, L28D28, closeRunwayEnd: null);
-        Place(engine, "UAL1", NavRunway(Sfo, "01R"), 0.2, airborne: false, speedKts: 60);
+        Place(engine, "UAL1", NavRunway(Sfo, "01R"), 0.2, airborne: false, speedKts: 80);
         Place(engine, "UAL2", NavRunway(Sfo, "01R"), 0.6, airborne: false, speedKts: 0);
 
         AsdexSafetyAlert alert = Assert.Single(SfoAlertsAfterATick(engine));

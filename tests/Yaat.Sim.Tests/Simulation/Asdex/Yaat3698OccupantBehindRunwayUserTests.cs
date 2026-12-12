@@ -90,7 +90,8 @@ public sealed class Yaat3698OccupantBehindRunwayUserTests(ITestOutputHelper outp
         double occAlong = axis.Along(occupant.Position);
         double occLateral = axis.Lateral(occupant.Position);
         double depHeight = departure.Altitude - runwayElevationFt;
-        bool departureIsUser = (departure.GroundSpeed >= AsdexRunwayUsers.RollingSpeedKts) && (depHeight < AsdexRunwayUsers.OverRunwayCeilingFt);
+        bool departureIsUser =
+            (departure.GroundSpeed >= AsdexRunwayUsers.DepartureRollingSpeedKts) && (depHeight < AsdexRunwayUsers.OverRunwayCeilingFt);
         bool occupantBehind = (Math.Abs(occLateral) <= 100) && (((occAlong - depAlong) * direction) < 0);
         output.WriteLine(
             $"t={t} {Departure} along={depAlong:F0} ft dir={direction} gs={departure.GroundSpeed:F0} kt h={depHeight:F0} ft "

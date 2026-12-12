@@ -17,7 +17,7 @@ public enum AsdexRunwayUserRole
     Arrival = 0,
 
     /// <summary>
-    /// Rolling for takeoff (or rejecting it) at <see cref="AsdexRunwayUsers.RollingSpeedKts"/> or more, whether from a line-up
+    /// Rolling for takeoff (or rejecting it) at <see cref="AsdexRunwayUsers.DepartureRollingSpeedKts"/> or more, whether from a line-up
     /// or a takeoff roll, or in the initial climb, even inside another runway's arrival box; and a touch-and-go or a stop-and-go
     /// once it re-accelerates after its touchdown or its stop (7110.65 §3-8-2).
     /// </summary>
@@ -25,7 +25,8 @@ public enum AsdexRunwayUserRole
 
     /// <summary>
     /// Any other aircraft: taxiing, crossing, back-taxiing, holding short on the runway after landing, on the ground below
-    /// <see cref="AsdexRunwayUsers.RollingSpeedKts"/> whatever its phase (an occupant), or with no phase.
+    /// its rolling speed (<see cref="AsdexRunwayUsers.ArrivalRollingSpeedKts"/> as an arrival,
+    /// <see cref="AsdexRunwayUsers.DepartureRollingSpeedKts"/> otherwise), an occupant; or with no phase.
     /// </summary>
     Other = 2,
 }
@@ -42,9 +43,10 @@ internal readonly record struct AsdexRunwayUses(AsdexRunwayUse? Arrival, AsdexRu
 /// <summary>
 /// Who uses a runway, for every ASDE-X surface function: the hold bars and every Safety Logic alert kind read this one rule,
 /// so bars and alerts switch in the same tick. A runway user is an aircraft tracking along the runway (either direction)
-/// that is either an arrival inside about one nautical mile of a landing threshold, or over the runway footprint at 50 kt or
-/// more, on it or airborne below 200 ft above it; these are the vNAS thresholds measured on vNAS Test (yaat-server
-/// <c>docs/plans/asdex-probe-sfo</c>). It stops being one when it slows below 50 kt, climbs through 200 ft above the
+/// that is either an arrival inside about one nautical mile of a landing threshold, or over the runway footprint at its
+/// rolling speed or more (<see cref="ArrivalRollingSpeedKts"/> as an arrival, <see cref="DepartureRollingSpeedKts"/>
+/// otherwise), on it or airborne below 200 ft above it; these are the vNAS thresholds measured on vNAS Test (yaat-server
+/// <c>docs/plans/asdex-probe-sfo</c>). It stops being one when it slows below that speed, climbs through 200 ft above the
 /// runway, or crosses the threshold already that high. Taxiing, crossing, hovering, stopped and lined-up aircraft are not
 /// users: on the footprint they are occupants. The rule is stateless (one edge each way, no hysteresis), and an aircraft
 /// whose alerts are individually inhibited is still a user: the inhibit gates alerts, not bars.
@@ -66,8 +68,20 @@ public static class AsdexRunwayUsers
     /// </summary>
     public const double ArrivalCeilingFt = 1500;
 
-    /// <summary>The ground speed at or above which an aircraft over the runway, on it or airborne low, is a runway user.</summary>
-    public const double RollingSpeedKts = 50;
+    /// <summary>
+    /// The ground speed at or above which an arrival (landing or rolling out) over the runway, on it or airborne low, is a
+    /// runway user: the vNAS edge measured on vNAS Test, where a lander flipped from OPP DIR LANDER to OPP DIR TAXI as its
+    /// ground speed stepped 84 to 58 kt, and an arrival at 61 kt was still a runway user (yaat-server
+    /// <c>docs/plans/asdex-probe-sfo</c>).
+    /// </summary>
+    public const double ArrivalRollingSpeedKts = 60;
+
+    /// <summary>
+    /// The ground speed at or above which a departure, or any other ground aircraft, over the runway, on it or airborne low,
+    /// is a runway user: the departure side of the same vNAS probe, where a departure's bars lit as its ground speed stepped
+    /// 29 to 51 kt and another was a user at 56–58 kt (yaat-server <c>docs/plans/asdex-probe-sfo</c>).
+    /// </summary>
+    public const double DepartureRollingSpeedKts = 50;
 
     /// <summary>
     /// The height above the runway at or above which an airborne aircraft over it is neither a runway user nor an occupant.
@@ -150,8 +164,8 @@ public static class AsdexRunwayUsers
     /// from <see cref="ArrivesOn"/>) is <see cref="AsdexRunwayUserRole.Arrival"/> whatever its vertical speed, unless it is a sim
     /// aircraft whose phase makes it a departure, as one just airborne off a staggered parallel is (a go-around or low approach
     /// stays an arrival, and a live-traffic shadow has no phase to tell it by); inside another runway's box only, it takes the
-    /// role it would have anyway. A ground aircraft below <see cref="RollingSpeedKts"/>
-    /// is <see cref="AsdexRunwayUserRole.Other"/> whatever it is doing. A sim aircraft otherwise takes its role from its current
+    /// role it would have anyway. A ground aircraft below its rolling speed (<see cref="RollingSpeedKtsFor"/>) is
+    /// <see cref="AsdexRunwayUserRole.Other"/> whatever it is doing. A sim aircraft otherwise takes its role from its current
     /// phase; a live-traffic shadow, which has none, from its kinematics: airborne it is an arrival unless climbing, and on the
     /// ground an arrival while it decelerates and a departure while it accelerates (with no acceleration to read, an arrival
     /// only if it was seen landing).
@@ -163,7 +177,7 @@ public static class AsdexRunwayUsers
             return AsdexRunwayUserRole.Arrival;
         }
 
-        if (aircraft.IsOnGround && (aircraft.GroundSpeed < RollingSpeedKts))
+        if (aircraft.IsOnGround && (aircraft.GroundSpeed < RollingSpeedKtsFor(aircraft)))
         {
             return AsdexRunwayUserRole.Other;
         }
@@ -323,6 +337,15 @@ public static class AsdexRunwayUsers
         return (OffTrackDeg(ac, axis, 1) <= OffTrackDeg(ac, axis, -1)) ? along : (axis.LengthFt - along);
     }
 
+    /// <summary>
+    /// The ground speed at or above which <paramref name="aircraft"/> is a runway user: the arrival edge when its phase or,
+    /// for a live-traffic shadow, its kinematics make its role an arrival, the departure edge for everything else.
+    /// </summary>
+    private static double RollingSpeedKtsFor(AircraftState aircraft) =>
+        ((aircraft.IsShadow ? KinematicRole(aircraft) : PhaseRole(aircraft)) == AsdexRunwayUserRole.Arrival)
+            ? ArrivalRollingSpeedKts
+            : DepartureRollingSpeedKts;
+
     private static AsdexRunwayUserRole PhaseRole(AircraftState aircraft) =>
         aircraft.Phases?.EffectivePhase switch
         {
@@ -427,7 +450,7 @@ public static class AsdexRunwayUsers
     /// </summary>
     private static AsdexRunwayUse? OverRunway(AircraftState ac, IReadOnlyList<AsdexHoldBarRunway> runways, IReadOnlyList<AsdexRunwayAxis> axes)
     {
-        if (ac.GroundSpeed < RollingSpeedKts)
+        if (ac.GroundSpeed < RollingSpeedKtsFor(ac))
         {
             return null;
         }

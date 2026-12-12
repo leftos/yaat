@@ -129,7 +129,10 @@ public class AsdexSafetyLogicDetectorTests
     private AircraftState Airborne(string callsign, double alongFt, double speedKts, double heightFt) =>
         Aircraft(callsign, alongFt, onGround: false, speedKts, offsetDeg: 0, heightFt);
 
-    /// <summary>Rolling down 28R 3,000 ft from its threshold at <paramref name="speed"/> (a runway user from 50 kt).</summary>
+    /// <summary>
+    /// Rolling down 28R 3,000 ft from its threshold at <paramref name="speed"/> (a runway user from the departure rolling
+    /// speed, having no phase to make it an arrival).
+    /// </summary>
     private AircraftState Rolling(string cs, double speed) => OnGround(cs, 3000, speed, offsetDeg: 0);
 
     [Fact]
@@ -607,7 +610,7 @@ public class AsdexSafetyLogicDetectorTests
 
     /// <summary>
     /// A lander rolling out toward 10L at 110 kt and a second crossing the 28R threshold at 137 kt, both runway users, raise
-    /// OPP DIR LANDER with the rolled-out lander first though the second is faster; when the first slows below 50 kt still
+    /// OPP DIR LANDER with the rolled-out lander first though the second is faster; when the first slows below 60 kt still
     /// rolling toward the other, it is an occupant moving toward the remaining user, and the alert turns into OPP DIR TAXI
     /// under a new id, the remaining user first (README:345-350).
     /// </summary>
@@ -622,7 +625,7 @@ public class AsdexSafetyLogicDetectorTests
         Assert.Equal(["DAL2957", "JBU9021"], lander.Callsigns);
         Assert.Equal(["RWY 28R", "DAL2957, JBU9021", "OPP DIR LANDER"], lander.MessageLines);
 
-        firstLander.IndicatedAirspeed = 45;
+        firstLander.IndicatedAirspeed = 58;
         IReadOnlyList<AsdexSafetyAlert> slowed = Detect([secondLander, firstLander], closed: false, closedRunwayAlertsOnly: false);
 
         Assert.DoesNotContain(slowed, a => a.Id == lander.Id);
@@ -734,7 +737,7 @@ public class AsdexSafetyLogicDetectorTests
 
     /// <summary>
     /// A remembered pair is kept while both aircraft occupy the runway, even with neither a runway user: the arrival slowed
-    /// below 50 kt and the turned-off taxier keep the key; the arrival re-accelerating, not heading at the taxier, raises no
+    /// below 60 kt and the turned-off taxier keep the key; the arrival re-accelerating, not heading at the taxier, raises no
     /// RWY OCCUPIED; once the taxier leaves the footprint the key is dropped.
     /// </summary>
     [Fact]
@@ -749,7 +752,7 @@ public class AsdexSafetyLogicDetectorTests
         Assert.Empty(bothSlow.Alerts);
         Assert.Equal(turnedOff.OppDirPairs, bothSlow.OppDirPairs);
 
-        arrival.IndicatedAirspeed = 60;
+        arrival.IndicatedAirspeed = 80;
         AsdexDetection reaccelerated = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, bothSlow.OppDirPairs);
         Assert.Empty(reaccelerated.Alerts);
         Assert.Equal(turnedOff.OppDirPairs, reaccelerated.OppDirPairs);
@@ -768,7 +771,7 @@ public class AsdexSafetyLogicDetectorTests
         AircraftState secondLander = WithPhase(Airborne("JBU9021", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
 
         AsdexDetection lander = DetectWith([secondLander, firstLander], closedRunwayAlertsOnly: false, AsdexDetection.NoOppDirPairs);
-        firstLander.IndicatedAirspeed = 45;
+        firstLander.IndicatedAirspeed = 58;
         AsdexDetection taxi = DetectWith([secondLander, firstLander], closedRunwayAlertsOnly: false, lander.OppDirPairs);
 
         Assert.Equal(AsdexAlertKind.OppDirLander, Assert.Single(lander.Alerts).Kind);
@@ -845,7 +848,8 @@ public class AsdexSafetyLogicDetectorTests
 
     /// <summary>An aircraft lining up at 5 kt is on the ground below the rolling speed: an occupant, whatever its phase.</summary>
     [Fact]
-    public void Role_LineUpBelow50Kt_IsOther() => Assert.Equal(AsdexRunwayUserRole.Other, RoleOf(WithPhase(Rolling("UAL1", 5), new LineUpPhase())));
+    public void Role_LineUpBelowTheRollingSpeed_IsOther() =>
+        Assert.Equal(AsdexRunwayUserRole.Other, RoleOf(WithPhase(Rolling("UAL1", 5), new LineUpPhase())));
 
     /// <summary>A land-and-hold-short arrival stopped on the runway is an occupant, not a user.</summary>
     [Fact]
@@ -1049,7 +1053,7 @@ public class AsdexSafetyLogicDetectorTests
     {
         AircraftState departure = DepartureOn("UAL859", "01R", CrossingFt("01R", "28L") - 2000);
         AircraftState lander = WithPhase(
-            OnEnd("SKW6633", RunwayWith("28L").Runway.ForApproach("28L"), CrossingFt("28L", "01R") - 40, speedKts: 60, heightFt: null),
+            OnEnd("SKW6633", RunwayWith("28L").Runway.ForApproach("28L"), CrossingFt("28L", "01R") - 40, speedKts: 80, heightFt: null),
             new LandingPhase()
         );
 

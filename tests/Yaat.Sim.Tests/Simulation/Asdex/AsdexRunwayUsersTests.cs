@@ -9,8 +9,9 @@ namespace Yaat.Sim.Tests.Simulation.Asdex;
 
 /// <summary>
 /// The one runway-user rule the hold bars and every Safety Logic alert kind read, on SFO's real runways: an arrival inside
-/// 6,000 ft of the threshold along the extended centreline, or an aircraft over the footprint at 50 kt or more below 200 ft
-/// above the runway, aligned by track. Anything else on the footprint, on the ground or below 200 ft, only occupies it.
+/// 6,000 ft of the threshold along the extended centreline, or an aircraft over the footprint at 60 kt or more as an
+/// arrival and 50 kt or more as anything else, below 200 ft above the runway, aligned by track. Anything else on the
+/// footprint, on the ground or below 200 ft, only occupies it.
 /// </summary>
 public class AsdexRunwayUsersTests
 {
@@ -270,6 +271,39 @@ public class AsdexRunwayUsersTests
         Assert.True(IsUserOf(Rolling(End("28R"), 800, 50), "28R"));
     }
 
+    /// <summary>
+    /// A landed arrival rolling out on the runway at 55 kt is an occupant, not a runway user: it is below the arrival rolling
+    /// speed though still rolling, so an opposite-direction aircraft over it no longer pairs with another lander.
+    /// </summary>
+    [Fact]
+    public void AnArrivalRollingOutAt55Kt_IsNoLongerARunwayUser()
+    {
+        AircraftState rollingOut = WithPhase(Rolling(End("28R"), 3000, 55), new LandingPhase());
+
+        Assert.False(IsUserOf(rollingOut, "28R"));
+        Assert.Equal(AsdexRunwayUserRole.Other, AsdexRunwayUsers.Role(rollingOut, arrivesOnRunway: false));
+    }
+
+    /// <summary>A landed arrival still rolling out at 61 kt is a runway user, 1 kt above the arrival rolling speed.</summary>
+    [Fact]
+    public void AnArrivalRollingOutAt61Kt_IsStillARunwayUser()
+    {
+        AircraftState rollingOut = WithPhase(Rolling(End("28R"), 3000, 61), new LandingPhase());
+
+        Assert.True(IsUserOf(rollingOut, "28R"));
+        Assert.Equal(AsdexRunwayUserRole.Arrival, AsdexRunwayUsers.Role(rollingOut, arrivesOnRunway: false));
+    }
+
+    /// <summary>A departure rolling at 55 kt is a runway user at the departure rolling speed, 5 kt below the arrival one.</summary>
+    [Fact]
+    public void ADepartureRollingAt55Kt_IsAUser()
+    {
+        AircraftState departure = WithPhase(Rolling(End("28R"), 3000, 55), new TakeoffPhase());
+
+        Assert.True(IsUserOf(departure, "28R"));
+        Assert.Equal(AsdexRunwayUserRole.Departure, AsdexRunwayUsers.Role(departure, arrivesOnRunway: false));
+    }
+
     [Fact]
     public void AnArrival_At5999FtAlongThe28LCentreline_IsAUser_At6100Ft_IsNot()
     {
@@ -364,8 +398,8 @@ public class AsdexRunwayUsersTests
     }
 
     /// <summary>
-    /// A live-traffic shadow rolling at 50 kt or more with no acceleration to read (no history yet) is an arrival when it was
-    /// seen landing on the runway, and a departure otherwise.
+    /// A live-traffic shadow rolling well above both rolling speeds with no acceleration to read (no history yet) is an
+    /// arrival when it was seen landing on the runway, and a departure otherwise.
     /// </summary>
     [Theory]
     [InlineData(true, AsdexRunwayUserRole.Arrival)]

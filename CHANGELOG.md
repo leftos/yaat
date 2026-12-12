@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
+
 ### Fixed
 
 - After a rewind or a recording restore mid-approach, a go-around flies the published missed approach again.
