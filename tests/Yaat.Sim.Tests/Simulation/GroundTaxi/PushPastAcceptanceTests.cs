@@ -21,6 +21,12 @@ public class PushPastAcceptanceTests(ITestOutputHelper output)
     private const string Gate = "C11";
     private const string Pushp = "PUSHP A G N";
 
+    /// <summary>
+    /// A second push past A's BC junction, which is still behind the nose at the hold pose: A runs 27.7&deg; through
+    /// A/G, and BC meets it at node 76, about 360 ft southwest of G.
+    /// </summary>
+    private const string SecondPushp = "PUSHP A BC N";
+
     /// <summary>The tick budget for the whole tow, seconds.</summary>
     private const int MaxTowSeconds = 600;
 
@@ -49,6 +55,29 @@ public class PushPastAcceptanceTests(ITestOutputHelper output)
 
         Assert.False(again.Success, again.Message);
         Assert.Equal("Unable, G is not behind us facing north", again.Message);
+    }
+
+    /// <summary>
+    /// From the hold after the push, a second <c>PUSHP</c> whose point is still behind the nose plans another tow: A's BC
+    /// junction sits southwest of the hold pose, behind the north-facing aircraft, and the push ends holding a new
+    /// <see cref="PushbackPhase"/> that knows it is a push past a point.
+    /// </summary>
+    [Fact]
+    public void Pushp_FromTheHoldAfterThePush_PlansAnotherTow()
+    {
+        if (StartTow() is not var (ground, aircraft))
+        {
+            return;
+        }
+
+        Assert.True(FlyToRest(ground.Engine) > 0, "the tow never came to rest");
+        CommandResult again = ground.Engine.SendCommand(Pusher, SecondPushp);
+        output.WriteLine($"{SecondPushp} after the push: {again.Success} \"{again.Message}\"");
+
+        Assert.True(again.Success, again.Message);
+        PushbackPhase move = Assert.IsType<PushbackPhase>(aircraft.Phases!.CurrentPhase);
+        Assert.Equal(PushPlanKind.PushPast, move.KeptPlan);
+        Assert.True(FlyToRest(ground.Engine) > 0, "the second tow never came to rest");
     }
 
     [Fact]

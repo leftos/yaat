@@ -472,12 +472,16 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// Whether the pushback would refuse a deferred payload: it carries a command that reaches the phase gate
-    /// (<see cref="CommandDispatcher.ReachesPhaseGate"/>) and the gate answers REJECTED there. Dispatching one
-    /// mid-tow loses it — the dispatcher surfaces the refusal and the command is gone (an <c>HS</c> at that
-    /// moment has no taxi route to bind to).
+    /// (<see cref="CommandDispatcher.ReachesPhaseGate"/>) and the gate answers REJECTED there, or a
+    /// <see cref="PushbackPastCommand"/>, which the gate lets through for its handler to refuse in its own words (a push
+    /// past a point cannot change a tow under way). Dispatching one mid-tow loses it — the dispatcher surfaces the
+    /// refusal and the command is gone (an <c>HS</c> at that moment has no taxi route to bind to).
     /// </summary>
     private static bool PushbackRejects(PushbackPhase pushback, DeferredDispatch d) =>
-        CommandsOf(d).Any(cmd => CommandDispatcher.ReachesPhaseGate(cmd) && (AcceptanceOf(pushback, cmd)?.IsRejected == true));
+        CommandsOf(d)
+            .Any(cmd =>
+                (cmd is PushbackPastCommand) || (CommandDispatcher.ReachesPhaseGate(cmd) && (AcceptanceOf(pushback, cmd)?.IsRejected == true))
+            );
 
     /// <summary>Every command of a deferred payload, in block order.</summary>
     private static IEnumerable<ParsedCommand> CommandsOf(DeferredDispatch d) => d.Payload.Blocks.SelectMany(block => block.Commands);

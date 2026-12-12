@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A scenario's scripted PUSHP that falls due during a running tow beside a held TAXI now waits for the tow to end, like other scripted commands.
 - An aircraft spawned on the runway shows its departure runway in the Info column and flies its SID's runway transition.
 
 ## v0.21.4-beta [2026/12/11]

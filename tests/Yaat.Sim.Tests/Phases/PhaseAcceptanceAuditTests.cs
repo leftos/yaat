@@ -696,6 +696,19 @@ public class PhaseAcceptanceAuditTests
     public void PushbackPast_HoldingShort_Rejected() =>
         Assert.True(HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);
 
+    /// <summary>
+    /// A push past a point is a pushback clearance, and a taxiing aircraft has none to give its tug: the taxiing phase
+    /// rejects it in its catch-all words, which name what does apply.
+    /// </summary>
+    [Fact]
+    public void PushbackPast_Taxiing_Rejected()
+    {
+        CommandAcceptance acceptance = new TaxiingPhase().CanAcceptCommand(CanonicalCommandType.PushbackPast);
+
+        Assert.True(acceptance.IsRejected, acceptance.Reason);
+        Assert.Contains("aircraft is taxiing", acceptance.Reason);
+    }
+
     public static TheoryData<Phase> TugMoveStartPhases => [new AtParkingPhase(), new HoldingAfterPushbackPhase()];
 
     private static HoldingShortPhase HoldingShortAt(string targetName, HoldShortReason reason) =>

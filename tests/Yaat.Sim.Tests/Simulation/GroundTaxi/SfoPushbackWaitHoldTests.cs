@@ -28,6 +28,12 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
     /// <summary>A hold-short of a taxiway the TAXI's own route runs along.</summary>
     private const string HoldShortCommand = "HS T7A";
 
+    /// <summary>A PUSHP payload; it never applies mid-tow.</summary>
+    private const string PushPastCommand = "PUSHP T7A @F8 N";
+
+    /// <summary>How the terminal names the push past a point in its natural description, unlike the plain push onto T7A.</summary>
+    private const string PushPastWording = "past gate F8";
+
     /// <summary>The terminal line the hold emits, the instructor's only sight of it.</summary>
     private const string HoldWording = "held until pushback completes";
 
@@ -338,7 +344,104 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
         }
 
         AircraftState ac = SfoGroundHarness.SpawnParked(ground, Callsign, AircraftType, Stand);
+        OutOfOrderRun run = RunTwoTimeOffsetPresets(ground, ac, HoldShortCommand);
 
+        Assert.IsType<HoldShortCommand>(run.HeadPayload);
+        Assert.True(
+            run.HeadHadTheLongerTimer,
+            "this case needs the refused hold-short ahead of the taxiing command with the longer timer, not behind it"
+        );
+
+        Assert.Empty(ac.DeferredDispatches);
+        Assert.Equal(2, run.Holds.Count);
+        Assert.Contains(run.Holds, h => h.Message.Contains("Taxi", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(run.Holds, h => h.Message.Contains("Hold short", StringComparison.OrdinalIgnoreCase));
+
+        int taxiDispatch = run.Deferred.FindIndex(e => e.Message.Contains("Taxi", StringComparison.OrdinalIgnoreCase));
+        int hsDispatch = run.Deferred.FindIndex(e => e.Message.Contains("Hold short", StringComparison.OrdinalIgnoreCase));
+        Assert.True(taxiDispatch >= 0, "the scripted TAXI never dispatched");
+        Assert.True(
+            hsDispatch > taxiDispatch,
+            $"the release did not follow the timers: the hold-short (t=40) dispatched before the TAXI (t=30) — taxi idx {taxiDispatch}, hs idx {hsDispatch}"
+        );
+        Assert.DoesNotContain(run.Deferred, e => e.Message.Contains("could not apply", StringComparison.OrdinalIgnoreCase));
+
+        TaxiRoute? route = ac.Ground.AssignedTaxiRoute;
+        Assert.NotNull(route);
+        Assert.Contains(route.HoldShortPoints, h => h.Reason == HoldShortReason.ExplicitHoldShort);
+    }
+
+    /// <summary>
+    /// A scripted <c>PUSHP</c> ready mid-push is held behind the tow like a refused command. Its phase gate answers
+    /// ALLOWED so its handler can refuse a live <c>PUSHP</c> in its own words ("cannot change a tow under way"), which
+    /// means a scripted one dispatched mid-tow is refused and lost — the same trap the <c>HS</c> row above pins. Here it
+    /// rides ahead of a held TAXI in the deferral list and waits the tow out. The release follows timer expiry, so it is
+    /// released after the clearing TAXI, not before it, and is judged from the pose that command left: the handler reads
+    /// the taxiing phase itself and refuses "Pushback requires aircraft to be at parking" (the phase's own "aircraft is
+    /// taxiing" answer is never consulted, because the tower handler claims the verb first). The hold only keeps the
+    /// PUSHP from being refused mid-tow out of order.
+    /// </summary>
+    [Fact]
+    public void ScriptedPushp_ReadyMidTowBesideAHeldTaxi_IsHeldUntilTheTowEnds()
+    {
+        if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState ac = SfoGroundHarness.SpawnParked(ground, Callsign, AircraftType, Stand);
+        OutOfOrderRun run = RunTwoTimeOffsetPresets(ground, ac, PushPastCommand);
+
+        Assert.IsType<PushbackPastCommand>(run.HeadPayload);
+        Assert.True(run.HeadHadTheLongerTimer, "this case needs the PUSHP ahead of the taxiing command with the longer timer, not behind it");
+
+        Assert.Empty(ac.DeferredDispatches);
+        Assert.Equal(2, run.Holds.Count);
+        Assert.Contains(run.Holds, h => h.Message.Contains(PushPastWording, StringComparison.Ordinal));
+        Assert.DoesNotContain(run.Deferred, e => e.DuringPushback && e.Message.Contains(PushPastWording, StringComparison.Ordinal));
+
+        int taxiDispatch = run.Deferred.FindIndex(e => e.Message.Contains("Taxi", StringComparison.OrdinalIgnoreCase));
+        int pushPastDispatch = run.Deferred.FindIndex(e => e.Message.Contains(PushPastWording, StringComparison.Ordinal));
+        Assert.True(taxiDispatch >= 0, "the scripted TAXI never dispatched");
+        Assert.True(
+            pushPastDispatch > taxiDispatch,
+            $"the PUSHP (t=40) dispatched before the TAXI (t=30) — taxi idx {taxiDispatch}, PUSHP idx {pushPastDispatch}"
+        );
+
+        int refusal = run.Deferred.FindIndex(e =>
+            e.Message.Contains("could not apply", StringComparison.OrdinalIgnoreCase)
+            && e.Message.Contains("Pushback requires aircraft to be at parking", StringComparison.Ordinal)
+        );
+        Assert.True(
+            refusal > pushPastDispatch,
+            "the released PUSHP was not refused from the taxiing aircraft the cleared TAXI left: "
+                + string.Join("; ", run.Deferred.Select(e => $"t={e.Second} {e.Message}"))
+        );
+    }
+
+    /// <summary>
+    /// What the two time-offset presets left behind: every terminal line that carried a hold, every deferral line with
+    /// the phase it fired against, the payload the deferral list headed with once the out-of-order pair appeared, and
+    /// whether that payload carried the longer timer.
+    /// </summary>
+    private sealed record OutOfOrderRun(
+        List<(int Second, string Message, bool DuringPushback)> Deferred,
+        List<(int Second, string Message)> Holds,
+        ParsedCommand? HeadPayload,
+        bool HeadHadTheLongerTimer
+    );
+
+    /// <summary>
+    /// Stages the two time-offset presets both out-of-order cases run: a push, then a TAXI and a command the pushback
+    /// refuses, both due mid-tow. The reverse walk of the preset queue fires the refused command (listed second) first,
+    /// so it heads the deferral list with the longer timer; the loop ticks to taxiing or the budget's end.
+    /// </summary>
+    /// <param name="ground">Engine + layout from <see cref="SfoGroundHarness.Build"/>.</param>
+    /// <param name="ac">The parked aircraft the presets are dispatched to.</param>
+    /// <param name="refusedCommand">The command the pushback refuses, due mid-tow beside the TAXI.</param>
+    /// <returns>The terminal's two lists and the out-of-order pair's head.</returns>
+    private OutOfOrderRun RunTwoTimeOffsetPresets(SfoGround ground, AircraftState ac, string refusedCommand)
+    {
         var deferred = new List<(int Second, string Message, bool DuringPushback)>();
         var holds = new List<(int Second, string Message)>();
         int second = 0;
@@ -355,7 +458,7 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
         };
 
         // Both presets carry a time offset, so both ride the preset queue; the reverse walk of that queue fires
-        // the hold-short (listed second) first, and its longer WAIT puts it at the head of the deferral list.
+        // the refused command (listed second) first, and its longer WAIT puts it at the head of the deferral list.
         ground.Engine.DispatchPresetCommands(
             new LoadedAircraft
             {
@@ -364,25 +467,22 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
                 [
                     new PresetCommand { Command = MoveCommand },
                     new PresetCommand { Command = $"WAIT 25 {TaxiCommand}", TimeOffset = 5 },
-                    new PresetCommand { Command = $"WAIT 35 {HoldShortCommand}", TimeOffset = 5 },
+                    new PresetCommand { Command = $"WAIT 35 {refusedCommand}", TimeOffset = 5 },
                 ],
             }
         );
 
         int taxiSecond = -1;
-        bool sawTheOutOfOrderPair = false;
+        ParsedCommand? headPayload = null;
+        bool headHadTheLongerTimer = false;
         for (second = 1; second <= PushBudgetSeconds; second++)
         {
             ground.Engine.TickOneSecond();
 
-            if (!sawTheOutOfOrderPair && (ac.DeferredDispatches.Count == 2))
+            if ((headPayload is null) && (ac.DeferredDispatches.Count == 2))
             {
-                sawTheOutOfOrderPair = true;
-                Assert.IsType<HoldShortCommand>(ac.DeferredDispatches[0].Payload.Blocks[0].Commands[0]);
-                Assert.True(
-                    ac.DeferredDispatches[0].RemainingSeconds > ac.DeferredDispatches[1].RemainingSeconds,
-                    "this case needs the refused hold-short ahead of the taxiing command with the longer timer, not behind it"
-                );
+                headPayload = ac.DeferredDispatches[0].Payload.Blocks[0].Commands[0];
+                headHadTheLongerTimer = ac.DeferredDispatches[0].RemainingSeconds > ac.DeferredDispatches[1].RemainingSeconds;
             }
 
             if (ac.Phases?.CurrentPhase is TaxiingPhase)
@@ -391,8 +491,6 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
                 break;
             }
         }
-
-        Assert.True(sawTheOutOfOrderPair, "the two time-offset presets never produced their deferrals");
 
         output.WriteLine($"taxiing at t={taxiSecond}s, route holds: {DescribeHolds(ac)}");
         foreach ((int at, string message) in holds)
@@ -405,27 +503,13 @@ public sealed class SfoPushbackWaitHoldTests(ITestOutputHelper output)
             output.WriteLine($"  t={at}s duringPushback={duringPushback} {message}");
         }
 
+        Assert.True(headPayload is not null, "the two time-offset presets never produced their deferrals");
         Assert.True(
             taxiSecond > 0,
             $"the scripted TAXI never applied — the aircraft was {ac.Phases?.CurrentPhase?.Name ?? "(no phase)"} at t={PushBudgetSeconds}s"
         );
-        Assert.Empty(ac.DeferredDispatches);
-        Assert.Equal(2, holds.Count);
-        Assert.Contains(holds, h => h.Message.Contains("Taxi", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(holds, h => h.Message.Contains("Hold short", StringComparison.OrdinalIgnoreCase));
 
-        int taxiDispatch = deferred.FindIndex(e => e.Message.Contains("Taxi", StringComparison.OrdinalIgnoreCase));
-        int hsDispatch = deferred.FindIndex(e => e.Message.Contains("Hold short", StringComparison.OrdinalIgnoreCase));
-        Assert.True(taxiDispatch >= 0, "the scripted TAXI never dispatched");
-        Assert.True(
-            hsDispatch > taxiDispatch,
-            $"the release did not follow the timers: the hold-short (t=45) dispatched before the TAXI (t=30) — taxi idx {taxiDispatch}, hs idx {hsDispatch}"
-        );
-        Assert.DoesNotContain(deferred, e => e.Message.Contains("could not apply", StringComparison.OrdinalIgnoreCase));
-
-        TaxiRoute? route = ac.Ground.AssignedTaxiRoute;
-        Assert.NotNull(route);
-        Assert.Contains(route.HoldShortPoints, h => h.Reason == HoldShortReason.ExplicitHoldShort);
+        return new OutOfOrderRun(deferred, holds, headPayload, headHadTheLongerTimer);
     }
 
     private static string DescribeHolds(AircraftState ac) =>

@@ -645,6 +645,8 @@ public sealed class PushbackPhase : Phase
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.Resume => CommandAcceptance.Allowed,
             // A new PUSHP is let through for its handler to refuse in its own words: a push past a point is no amendment.
+            // A scripted PUSHP is held behind a running tow when a scripted clearing command is already held behind it, like a
+            // refused command; a lone scripted PUSHP still fires and is refused mid-tow, so this answer stays ALLOWED.
             CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback or CanonicalCommandType.PushbackPast => CommandAcceptance.Allowed,
             // Redirecting an attached tug is ordinary: the new move replaces this leg and every leg still queued
             // behind it, the same way a taxi clearance mid-move takes the whole move with it.
