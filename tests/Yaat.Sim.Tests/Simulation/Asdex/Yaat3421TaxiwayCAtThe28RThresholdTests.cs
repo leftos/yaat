@@ -150,19 +150,11 @@ public sealed class Yaat3421TaxiwayCAtThe28RThresholdTests(ITestOutputHelper out
         );
         RunwayInfo r28R = AsdexHoldBarBuilderTests.RunwayWithEnd(configured, "28R").Runway.ForApproach("28R");
         double fieldElevationFt = NavigationDatabase.Instance.GetAirportElevation(Sfo) ?? throw new InvalidOperationException("SFO has no elevation");
-        return (runways, TaxiwaySegments(AsdexHoldBarBuilderTests.SfoLayout()), r28R, fieldElevationFt);
+        return (runways, SimulationEngine.BuildAsdexTaxiwaySegments(AsdexHoldBarBuilderTests.SfoLayout()), r28R, fieldElevationFt);
     }
 
-    /// <summary>The layout's taxiway segments as <c>SimulationEngine.BuildAsdexTaxiwaySegments</c> builds them: first node to last.</summary>
-    private static List<AsdexTaxiwaySegment> TaxiwaySegments(AirportGroundLayout layout) =>
-        [
-            .. layout
-                .Edges.Where(edge => !edge.IsRunwayCenterline && !edge.IsRunwayCrossingLink && !edge.IsRamp && (edge.Nodes.Length >= 2))
-                .Select(edge => new AsdexTaxiwaySegment(edge.TaxiwayName, edge.Nodes[0].Position, edge.Nodes[^1].Position)),
-        ];
-
     private static double NearestTaxiwayNm(AirportGroundLayout layout, LatLon point, string name) =>
-        NearestTaxiwayNm(TaxiwaySegments(layout), point, name);
+        NearestTaxiwayNm(SimulationEngine.BuildAsdexTaxiwaySegments(layout), point, name);
 
     private static double NearestTaxiwayNm(IReadOnlyList<AsdexTaxiwaySegment> taxiways, LatLon point, string name) =>
         taxiways

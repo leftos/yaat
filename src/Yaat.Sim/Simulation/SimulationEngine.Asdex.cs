@@ -432,9 +432,10 @@ public sealed partial class SimulationEngine
             return;
         }
 
-        foreach (string facilityId in _asdexRunways.Keys.Where(id => !configs.ContainsKey(id)).ToList())
+        foreach (string facilityId in _asdexRunways.Keys.Union(_asdexTaxiways.Keys).Where(id => !configs.ContainsKey(id)).ToList())
         {
             _asdexRunways.Remove(facilityId);
+            _asdexTaxiways.Remove(facilityId);
         }
 
         List<AircraftState>? aircraft = null;
@@ -444,7 +445,7 @@ public sealed partial class SimulationEngine
             double fieldElevationFt = FacilityFieldElevation(facilityId, navDb);
             AsdexFacilityRunways runways = CurrentAsdexRunways(facilityId, config, navDb);
             IReadOnlyList<AsdexTaxiwaySegment> taxiways = AsdexConfiguredTaxiways.Filter(
-                IsLayoutAirport(World.GroundLayout, facilityId) ? BuildAsdexTaxiwaySegments(World.GroundLayout) : [],
+                CurrentAsdexTaxiwaySegments(facilityId),
                 navDb.AirportSidecars.GetAsdexLandingTaxiways(facilityId)
             );
 
@@ -829,6 +830,32 @@ public sealed partial class SimulationEngine
         return held;
     }
 
+    /// <summary>One facility's ASDE-X taxiway segments and the ground layout instance they were built from.</summary>
+    private sealed record AsdexTaxiwayFacility(AirportGroundLayout? Layout, IReadOnlyList<AsdexTaxiwaySegment> Segments);
+
+    /// <summary>
+    /// Each facility's ASDE-X taxiway segments, read by <see cref="TickAsdexAlerts"/>. Transient engine state, never
+    /// snapshotted: the segments are derived from the ground layout alone, so a restore or a replay rebuilds the same ones.
+    /// </summary>
+    private readonly Dictionary<string, AsdexTaxiwayFacility> _asdexTaxiways = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The facility's ASDE-X taxiway segments from the ground layout, built once per layout instance: the cached segments while
+    /// the loaded layout is the one they were built from, a fresh build otherwise. Empty when the loaded layout is not the
+    /// facility's airport. Callers filter this shared list; none mutates it.
+    /// </summary>
+    private IReadOnlyList<AsdexTaxiwaySegment> CurrentAsdexTaxiwaySegments(string facilityId)
+    {
+        AirportGroundLayout? layout = IsLayoutAirport(World.GroundLayout, facilityId) ? World.GroundLayout : null;
+        if (!_asdexTaxiways.TryGetValue(facilityId, out AsdexTaxiwayFacility? held) || !ReferenceEquals(held.Layout, layout))
+        {
+            held = new AsdexTaxiwayFacility(layout, BuildAsdexTaxiwaySegments(layout));
+            _asdexTaxiways[facilityId] = held;
+        }
+
+        return held.Segments;
+    }
+
     /// <summary>The facility's safety-logic runways resolved afresh against <paramref name="navDb"/>, nothing kept.</summary>
     private static AsdexFacilityRunways ResolveAsdexRunways(string facilityId, AsdexSafetyLogicConfig config, NavigationDatabase navDb)
     {
@@ -896,7 +923,8 @@ public sealed partial class SimulationEngine
         return new AsdexFacilityRunways(resolution, runways, new AsdexSafetyLogicRunways(surfaces, footprints));
     }
 
-    private static List<AsdexTaxiwaySegment> BuildAsdexTaxiwaySegments(AirportGroundLayout? layout)
+    /// <summary>The layout's ASDE-X taxiway segments: its edges that are taxiways, first node to last.</summary>
+    internal static List<AsdexTaxiwaySegment> BuildAsdexTaxiwaySegments(AirportGroundLayout? layout)
     {
         if (layout is null)
         {
