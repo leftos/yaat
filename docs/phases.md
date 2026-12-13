@@ -193,7 +193,7 @@ Each phase declares whether a hold may stand in front of it, `Phase.CanSuspendFo
 
 **The dispatcher lifts the hold for every controller command.** `CommandDispatcher.DispatchCompoundCore`, and a queued block's body (`BuildApplyAction` → `ApplyCapturedBlock`), call `PhaseList.LiftHold` first, so the gate, the dry run and the handlers all judge the command against the held phase, never the hold. The lifted hold is parked on the transient `AircraftState.LiftedBoundaryHold` (never serialized), which `ImplicitBravoClearance.CaptureWait` reads when the list is no longer there to read. A nested dispatch or a block applied inside a lift lifts nothing more. Afterwards `PhaseList.PutBackHold` puts the hold back only when the held phase survived (same list, same index, same instance, still Active); otherwise the hold is discarded as Skipped, with `OnEnd` only if it had started, and a debug line `[HoldLift]` says so.
 
-## Command interaction — `CommandDispatcher.cs`
+## Command interaction — `CommandDispatcher`
 
 When a command lands on an in-phase aircraft:
 

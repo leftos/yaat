@@ -53,7 +53,7 @@ The generic loop is the user-level `nextup` skill; this file supplies only what 
 
   Commits in either repo cite a GitHub issue as `Refs https://github.com/leftos/yaat/issues/N`, never with a closing keyword (`Closes`, `Fixes`, `Resolves`): GitHub closes a yaat issue on push when a yaat commit says `Closes #N`, ahead of the **land**, and the sync then reopens it.
 - Pull requests: `gh pr list --repo leftos/yaat --state open --json number,title,author`, and the same with `--repo leftos/yaat-server`. A PR is planned when its title, body or branch names an issue id; an unplanned one gets an **add**, its review and landing: a person's PR in `Bug reports and feature requests`, a bot's dependency bump in `Backlog`, each naming the files, whether the checks pass and whether it merges cleanly.
-- Hotspots (3,000–4,000 lines each; two items touching one wait on each other): `PatternCommandHandler.cs`, `MainViewModel.cs`, `CommandParser.cs`, `CommandDispatcher.cs`, `MainWindow.axaml.cs`, `GroundCommandHandler.cs`.
+- Hotspots (the largest source files; two items touching one wait on each other): `PatternCommandHandler.cs`, `MainViewModel.cs`, `CommandParser.cs`, `MainWindow.axaml.cs`, `GroundCommandHandler.cs`, `FlightPhysics.cs`, `GroundNavigator.cs`. `CommandDispatcher` is split into partial files by responsibility; two items wait on each other only when they touch the same part file.
 
 ## Agents and gates
 

@@ -1,0 +1,393 @@
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
+
+namespace Yaat.Sim.Commands;
+
+/// <summary>Applies a queued block when its trigger fires.</summary>
+public static partial class CommandDispatcher
+{
+    /// <summary>
+    /// Applies one command of a block as it fires, live or from the queue. With a phase active: an altitude assignment on an
+    /// approach leg follows <see cref="ApproachAltitudeVerdict"/> (cancel the approach once a dry run accepts the command, or
+    /// apply it and hold it until established);
+    /// a tower verb goes through <see cref="TryApplyTowerCommand"/>, clearing the phase chain first when it asks to. Anything
+    /// else clears the phase chain first when it is a direct that no longer keeps the cleared approach
+    /// (<see cref="FiredDirectCancelsTheApproach"/>), then is <see cref="ApplyCommand"/>; with no phase it is plainly
+    /// <see cref="ApplyCommand"/>.
+    /// </summary>
+    private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue, FiredBlock block)
+    {
+        if (ac.Phases?.CurrentPhase is not { } currentPhase)
+        {
+            return ApplyCommand(cmd, ac, ctx);
+        }
+
+        switch (ApproachAltitudeVerdict(cmd, ac, currentPhase, ctx))
+        {
+            case ApproachAltitudeOutcome.KeepAndHold:
+                return ApplyAndHoldApproachAltitude(cmd, ac, ctx);
+            case ApproachAltitudeOutcome.CancelApproach:
+                return CancelApproachAndApply(cmd, ac, ctx);
+        }
+
+        // A direct to a fix on the cleared approach, live or fired from the queue, re-points the chain instead of clearing it
+        // when its whole block keeps the approach (ApproachDirectTo.KeepsApproach, judged once for the block).
+        if ((block.Kept is not null) && (ApplyInKeptBlock(cmd, ac, block.Kept, ctx) is { } kept))
+        {
+            return kept;
+        }
+
+        CommandResult? towerResult = TryApplyTowerCommand(cmd, ac, currentPhase, ctx, firedFromQueue);
+        if (towerResult is null)
+        {
+            return ApplyUnclaimed(cmd, ac, currentPhase, ctx, block);
+        }
+
+        if (!ReferenceEquals(towerResult, PhaseShouldBeCleared))
+        {
+            return towerResult;
+        }
+
+        // Mirror the phase-clear sequence DispatchCompoundCore performs once validation succeeds. We are already past
+        // validation here (the block was enqueued via the same dispatcher); the command then applies against the cleared state.
+        ClearPhaseChainForBlock(ac, [cmd], CommandDescriber.DescribeNatural(cmd));
+        return ApplyCommand(cmd, ac, ctx);
+    }
+
+    /// <summary>
+    /// A command no tower verb claimed: a direct that no longer keeps the cleared approach clears the phase chain first, with the
+    /// block's own commands so a CFIX at a reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command
+    /// applies.
+    /// </summary>
+    private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
+    {
+        // A later command of the block the then-current phase rejects refuses the block, as the dry run judged it.
+        if ((!block.IsDriver) && (SiblingGateRefusal(cmd, currentPhase) is { } refusal))
+        {
+            return refusal;
+        }
+
+        MissedHoldAfterDirect? missedHold = null;
+        if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
+        {
+            string cancelledBy = string.IsNullOrEmpty(block.SourceText) ? CommandDescriber.DescribeNatural(cmd) : block.SourceText;
+            missedHold = MissedHoldAfterPreMapDirect(ac, block.Commands);
+            ClearPhaseChainForBlock(ac, block.Commands, cancelledBy);
+        }
+
+        CommandResult result = ApplyCommand(cmd, ac, ctx);
+        if (result.Success)
+        {
+            InstallMissedHold(ac, missedHold);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// A command of a block that keeps the approach: the direct re-points the chain and writes the block's crossings on it
+    /// (<see cref="ApproachDirectTo.TryKeep"/>); a CFIX is one of those crossings, applied with the direct, and changes nothing
+    /// itself. Null for any other command.
+    /// </summary>
+    private static CommandResult? ApplyInKeptBlock(
+        ParsedCommand cmd,
+        AircraftState ac,
+        IReadOnlyList<ParsedCommand> keptBlock,
+        DispatchContext ctx
+    ) => ApproachDirectCrossings.IsCarriedCrossing(cmd) ? new CommandResult(true) : ApproachDirectTo.TryKeep(cmd, keptBlock, ac, ctx);
+
+    /// <summary>
+    /// How <see cref="ApplyBlockCommand"/> sees the block a command fires from: all its commands, the source text the queue kept
+    /// for it when any, <see cref="Kept"/> set to those commands when the block keeps the approach
+    /// (<see cref="ApproachDirectTo.KeepsApproach"/>), and whether this command is the block's phase-gate driver, the one
+    /// <see cref="DispatchWithPhase"/> gates for a live transmission.
+    /// </summary>
+    private readonly record struct FiredBlock(
+        IReadOnlyList<ParsedCommand> Commands,
+        IReadOnlyList<ParsedCommand>? Kept,
+        string? SourceText,
+        bool IsDriver
+    );
+
+    /// <summary>
+    /// Whether a direct-to firing from a queued or conditional block cancels the cleared approach: the fire-time twin of the
+    /// live path's clear for a direct that no longer keeps it (<see cref="DispatchCompoundCore"/> skips that clear when
+    /// <see cref="ApproachDirectTo.KeepsApproach"/> holds). Only the block's phase-gate driver is judged, as
+    /// <see cref="DispatchWithPhase"/> gates only that command, and a block that keeps the approach re-points the chain instead
+    /// (<see cref="FiredBlock.Kept"/>). The same holds while flying the published missed approach, its go-around climb included
+    /// (<see cref="ApproachDirectTo.IsFlyingTheMissed"/>). A command that is not a direct off the approach chain or the missed
+    /// approach is not this defect and applies with the phase untouched, as it always has.
+    /// </summary>
+    private static bool FiredDirectCancelsTheApproach(ParsedCommand cmd, AircraftState ac, Phase currentPhase, FiredBlock block)
+    {
+        if ((!block.IsDriver) || (block.Kept is not null) || (ac.Phases?.ActiveApproach is null))
+        {
+            return false;
+        }
+
+        // On the missed approach too, a fired direct that is not kept cancels it as a live one does.
+        bool onTheChain = ApproachDirectTo.IsApproachChainPhase(currentPhase) || ApproachDirectTo.IsFlyingTheMissed(ac.Phases);
+        if ((!onTheChain) || (!ApproachDirectTo.IsDirectTo(cmd)))
+        {
+            return false;
+        }
+
+        return currentPhase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(cmd))).ClearsThePhase;
+    }
+
+    /// <summary>
+    /// Builds a deferred action that applies all commands in a block to the aircraft.
+    /// This is stored on the CommandBlock and executed when the block becomes active.
+    /// Captures the dispatch context by reference so triggered commands see the same
+    /// weather, ground layout, and aircraft lookup as the original dispatch.
+    ///
+    /// When a phase is active at apply time, tower-only verbs (CTO/LUAW/TAXI/CROSS
+    /// etc.) are routed through <see cref="TryApplyTowerCommand"/> first, mirroring
+    /// the user-typed dispatch path. Without this, queued tower verbs that re-fire
+    /// after a phase transition (e.g. <c>TAXI ... ; CTO MRT</c> firing CTO when
+    /// the aircraft reaches the hold-short) would hit the <see cref="ApplyCommand"/>
+    /// fallback, which has no arm for those verbs and returns a
+    /// <see cref="CommandResult.NoDispatcherArm"/> result.
+    ///
+    /// The commands run as part of the transmission that queued <paramref name="block"/>: its
+    /// <see cref="CommandBlock.TransmissionId"/> is read when it fires, not captured here.
+    /// </summary>
+    internal static Func<AircraftState, bool, CommandResult> BuildApplyAction(List<ParsedCommand> commands, DispatchContext ctx, CommandBlock block)
+    {
+        // Capture the parsed commands; they'll be applied when the block activates
+        var captured = commands.ToList();
+        return (ac, firedFromQueue) =>
+        {
+            // The lift spans the whole block, as DispatchCompoundCore's does: every command is judged against the held phase.
+            HoldLift? lift = BeginHoldLift(ac);
+            try
+            {
+                return ApplyCapturedBlock(captured, ctx, block, ac, firedFromQueue);
+            }
+            finally
+            {
+                EndHoldLift(ac, lift);
+            }
+        };
+    }
+
+    /// <summary>
+    /// The body of <see cref="BuildApplyAction"/>'s action: the captured block folds once, a go-around and an altitude in it
+    /// becoming one go-around as a typed transmission's block does, and the folded list is judged whole
+    /// (<see cref="FiredBlockRefusal"/>) and then applied in order, so the judgement and the application see the same commands.
+    /// </summary>
+    private static CommandResult ApplyCapturedBlock(
+        List<ParsedCommand> captured,
+        DispatchContext ctx,
+        CommandBlock block,
+        AircraftState ac,
+        bool firedFromQueue
+    )
+    {
+        (List<ParsedCommand> commands, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldBlock(captured);
+        if (goAroundRefusal is not null)
+        {
+            return goAroundRefusal;
+        }
+
+        if (FiredBlockRefusal(commands, ctx, block, ac, firedFromQueue) is { } refusal)
+        {
+            return refusal;
+        }
+
+        return ApplyCapturedCommands(commands, ctx, block, ac, firedFromQueue);
+    }
+
+    /// <summary>
+    /// A parallel block is judged whole before any of it applies, as a typed transmission is (<see cref="DryRunValidate"/>):
+    /// its commands run in order on a dry-run copy of the aircraft, and the first refusal there — a later command the
+    /// then-current phase rejects (<see cref="SiblingGateRefusal"/>) or one whose own handler fails — refuses the block, so
+    /// nothing of it applies. Null for a single-command block, which has nothing applied ahead of its refusal, and when the
+    /// copy applies every command.
+    /// </summary>
+    private static CommandResult? FiredBlockRefusal(
+        List<ParsedCommand> captured,
+        DispatchContext ctx,
+        CommandBlock block,
+        AircraftState ac,
+        bool firedFromQueue
+    )
+    {
+        if (captured.Count < 2)
+        {
+            return null;
+        }
+
+        AircraftState clone = CloneForDryRun(ac, ctx);
+        CommandResult judged = ApplyCapturedCommands(captured, DryRunContext(ctx), block, clone, firedFromQueue);
+        return judged.Success ? null : judged;
+    }
+
+    /// <summary>Applies <paramref name="captured"/> in order to <paramref name="ac"/>, stopping at the first failure.</summary>
+    private static CommandResult ApplyCapturedCommands(
+        List<ParsedCommand> captured,
+        DispatchContext ctx,
+        CommandBlock block,
+        AircraftState ac,
+        bool firedFromQueue
+    )
+    {
+        Phase? phaseAtStart = ac.Phases?.CurrentPhase;
+        bool hadProcedure = (ac.Procedure.ActiveSidId is not null) || (ac.Procedure.ActiveStarId is not null);
+        bool hadProcedureAltitudes = AltitudeRestrictionInForce.ProcedureAltitudesInForce(ac);
+        DispatchContext current = ctx with { TransmissionId = block.TransmissionId };
+        var outcome = new CapturedBlockOutcome();
+        IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
+        int driverIndex = FindPhaseGateDriverIndex(captured);
+        int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(ac);
+
+        for (int index = 0; index < captured.Count; index++)
+        {
+            ParsedCommand cmd = captured[index];
+            if (HoldShortAheadOfRouteRefusal(captured, index, ac, block, phaseAtStart) is { } holdShortRefusal)
+            {
+                return holdShortRefusal;
+            }
+
+            var firedBlock = new FiredBlock(captured, keptBlock, block.SourceCommandText, index == driverIndex);
+            CommandResult result = ApplyBlockCommand(
+                cmd,
+                ac,
+                ForBlockCommand(current, captured, index, presentAltitudeFt),
+                firedFromQueue,
+                firedBlock
+            );
+
+            if (!result.Success)
+            {
+                return WithRejectedCommand(result, cmd);
+            }
+
+            // Release phase-internal state only after the command actually applied
+            // (e.g. RV SID heading hold on a successful DCT during InitialClimb).
+            if (ac.Phases?.CurrentPhase is { } phaseForNotify)
+            {
+                NotifyPhaseCommandAccepted(ac, cmd, phaseForNotify, current);
+            }
+
+            outcome.Observe(result);
+
+            // An APT that switched an airborne aircraft's layout: the rest of the block resolves names there.
+            if (cmd is ChangeDestinationCommand)
+            {
+                current = AfterDestinationChange(new ParsedBlock(null, [cmd]), ac, current);
+            }
+        }
+
+        CheckVectoringWarning(ac, captured, hadProcedure, hadProcedureAltitudes);
+        return outcome.Build(captured, ac);
+    }
+
+    /// <summary>
+    /// The instructor-guidance refusal for a no-route <c>HS</c> given to one of the stationary holds ahead of a route-building
+    /// command later in the transmission, or null. The readback would stand on no route at all and then be overtaken by a route
+    /// with no such bar, so the pilot would taxi through a hold short it acknowledged. An <c>HS</c> after the route command is
+    /// left alone, and the refusal is instructor guidance, never a pilot unable.
+    /// </summary>
+    private static CommandResult? HoldShortAheadOfRouteRefusal(CompoundCommand compound, AircraftState aircraft)
+    {
+        if (!StationaryHolds.IsHolding(aircraft.Phases?.CurrentPhase) || (aircraft.ActiveOrStoredTaxiRoute is not null))
+        {
+            return null;
+        }
+
+        List<(ParsedCommand Command, int Block, int Index)> order =
+        [
+            .. compound.Blocks.SelectMany((block, b) => block.Commands.Select((cmd, i) => (Command: cmd, Block: b, Index: i))),
+        ];
+        int firstRouteIndex = order.FindIndex(entry => BuildsTaxiRoute(entry.Command));
+        for (int position = 0; (firstRouteIndex > 0) && (position < firstRouteIndex); position++)
+        {
+            (ParsedCommand command, int block, int _) = order[position];
+            if ((command is HoldShortCommand) && (compound.Blocks[block].Condition is null))
+            {
+                return WithRejectedCommand(OperatorGuidanceRefusal(HoldShortAfterRouteHint), command);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The same refusal for the block command at <paramref name="index"/>: a no-route <c>HS</c> in one of the stationary holds
+    /// with a route-building command later in the block or in a block still queued behind it in the same transmission. The
+    /// phase is the one the block started in, so a driver that clears the hold with the same block cannot hide the refusal.
+    /// </summary>
+    private static CommandResult? HoldShortAheadOfRouteRefusal(
+        List<ParsedCommand> commands,
+        int index,
+        AircraftState aircraft,
+        CommandBlock block,
+        Phase? phaseAtStart
+    )
+    {
+        if (!StationaryHolds.IsHolding(phaseAtStart) || (aircraft.ActiveOrStoredTaxiRoute is not null) || (commands[index] is not HoldShortCommand))
+        {
+            return null;
+        }
+
+        bool routeAfter = commands.Skip(index + 1).Any(BuildsTaxiRoute) || QueuedCommandsAfter(aircraft.Queue, block).Any(BuildsTaxiRoute);
+        return routeAfter ? WithRejectedCommand(OperatorGuidanceRefusal(HoldShortAfterRouteHint), commands[index]) : null;
+    }
+
+    /// <summary>The commands of the blocks still queued behind <paramref name="block"/> in its transmission.</summary>
+    private static IEnumerable<ParsedCommand> QueuedCommandsAfter(CommandQueue queue, CommandBlock block)
+    {
+        int index = queue.Blocks.IndexOf(block);
+        return index < 0
+            ? []
+            : queue
+                .Blocks.Skip(index + 1)
+                .Where(queued => (queued.TransmissionId == block.TransmissionId) && !queued.IsApplied)
+                .SelectMany(queued => queued.ParsedCommands ?? []);
+    }
+
+    /// <summary>The hint for an <c>HS</c> given ahead of the route it belongs on.</summary>
+    private const string HoldShortAfterRouteHint = "Give HS after the taxi route, e.g. TAXIAUTO 30, HS B";
+
+    /// <summary>
+    /// The commands whose handlers write the taxi route the aircraft will drive: TAXI, TAXIAUTO and RTAXI
+    /// (<see cref="GroundCommandHandler.TryTaxi"/>, <see cref="GroundCommandHandler.TryTaxiAuto"/>,
+    /// <see cref="GroundCommandHandler.TryReRouteTaxi"/>), which set <c>Ground.AssignedTaxiRoute</c>, a TAXI given on the
+    /// landing rollout, which stores <c>PhaseList.TaxiRoute</c>, and a CROSS from a held bar, which starts a crossing route. A
+    /// PUSH builds a push plan instead, and its route arrives with the TAXI after it.
+    /// </summary>
+    private static bool BuildsTaxiRoute(ParsedCommand cmd) => cmd is TaxiCommand or TaxiAutoCommand or ReRouteTaxiCommand or CrossRunwayCommand;
+
+    /// <summary>What <see cref="ApplyCapturedCommands"/> collects from each applied command of a block, for the block's one result.</summary>
+    private sealed class CapturedBlockOutcome
+    {
+        private readonly List<string> _messages = [];
+        private readonly List<CrossingUnable> _crossingUnables = [];
+        private readonly BlockTaxiReadback _taxiReadback = new();
+        private readonly List<HandlerReadback> _readbacks = [];
+        private TaxiCommand? _reRouteAs;
+
+        /// <summary>Collects an applied command's message, readback, re-route, crossing unables and taxi readback.</summary>
+        public void Observe(CommandResult result)
+        {
+            if (result.Message is not null)
+            {
+                _messages.Add(result.Message);
+            }
+
+            _readbacks.AddRange(result.PilotReadbacks);
+            _reRouteAs ??= result.ReRouteAppliedAs;
+            _crossingUnables.AddRange(result.CrossingUnables ?? []);
+            _taxiReadback.Observe(result);
+        }
+
+        /// <summary>The block's one successful result from everything collected.</summary>
+        public CommandResult Build(List<ParsedCommand> captured, AircraftState ac) =>
+            new CommandResult(true, _messages.Count > 0 ? string.Join(", ", _messages) : null)
+            {
+                ReRouteAppliedAs = _reRouteAs,
+                CrossingUnables = _crossingUnables,
+            }.WithPilotReadbacks(_taxiReadback.Settle(_readbacks, captured, ac));
+    }
+}
