@@ -542,7 +542,8 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// Releases ATC speed restrictions at 5 nm final (7110.65 §5-7-1.b.4): the controller can no longer adjust the
+    /// Releases ATC speed restrictions at the final gate, the published FAF or 5 nm final, whichever is closer to the runway
+    /// (7110.65 §5-7-1.b.4): the controller can no longer adjust the
     /// speed, so the explicit assignment is dropped, and with it the controller crossing speeds still on the route, and
     /// the pilot owns the approach speed — but the aircraft must never accelerate with the runway in sight, so the
     /// last-assigned speed is retained as a ceiling (<see cref="ReleaseSpeedAssignmentAtGate"/>). A phase that owns
@@ -562,14 +563,14 @@ public static partial class FlightPhysics
             return;
         }
 
-        if (Commands.FlightCommandHandler.FinalGateRunway(aircraft) is not { } runway)
+        if (Commands.FlightCommandHandler.InsideFinalGate(aircraft) is not { } gate)
         {
             return;
         }
 
         // A controller crossing speed on a fix still ahead inside the gate ends here: the pilot flies the approach speed
         // from the gate, and nothing rides on a crossing the controller may no longer adjust.
-        bool crossingEnded = CancelControllerCrossingSpeedsInsideFinalGate(aircraft, runway);
+        bool crossingEnded = CancelControllerCrossingSpeedsInsideFinalGate(aircraft, gate);
         if (!crossingEnded && !targets.HasExplicitSpeedCommand)
         {
             return;
@@ -616,18 +617,20 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// Ends the controller speeds on the fixes still ahead inside the 5 nm gate: a fix whose crossing speed a controller
-    /// set loses the restriction and its stamp, and every controller-marked fix inside the gate loses its speed reverts,
-    /// so nothing crosses at a speed the controller may no longer assign and nothing is restored past the gate. A speed
-    /// the procedure publishes stays. Returns whether a crossing speed was ended.
+    /// Ends the controller speeds on the fixes still ahead inside the final gate (the published FAF or five miles, whichever
+    /// is closer to the runway): a fix whose crossing speed a controller set loses the restriction and its stamp, and every
+    /// controller-marked fix inside the gate loses its speed reverts, so nothing crosses at a speed the controller may no
+    /// longer assign and nothing is restored past the gate. A speed the procedure publishes stays. Returns whether a
+    /// crossing speed was ended.
     /// </summary>
-    private static bool CancelControllerCrossingSpeedsInsideFinalGate(AircraftState aircraft, RunwayInfo runway)
+    private static bool CancelControllerCrossingSpeedsInsideFinalGate(AircraftState aircraft, Commands.FlightCommandHandler.FinalGate gate)
     {
-        LatLon threshold = LandingThreshold.Resolve(runway, aircraft.Ground.Layout);
+        LatLon threshold = LandingThreshold.Resolve(gate.Runway, aircraft.Ground.Layout);
+        double limitNm = gate.LimitNm;
         bool crossingEnded = false;
         foreach (NavigationTarget fix in aircraft.Targets.NavigationRoute)
         {
-            if (!IsControllerSetSpeed(fix) || (GeoMath.DistanceNm(fix.Position, threshold) > Commands.FlightCommandHandler.FinalGateNm))
+            if (!IsControllerSetSpeed(fix) || (GeoMath.DistanceNm(fix.Position, threshold) > limitNm))
             {
                 continue;
             }

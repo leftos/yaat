@@ -741,13 +741,6 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Distance to the landing threshold (nm) inside which §5-7-1.b.4 forbids a speed adjustment — "within 5 flying
-    /// miles of the runway", the outer of the two cutoffs there and the same figure
-    /// <see cref="FlightPhysics"/>'s auto-cancel uses.
-    /// </summary>
-    private const double FinalSpeedAdjustmentCutoffNm = 5.0;
-
-    /// <summary>
     /// Simulated seconds one <see cref="ApplySameRunwayArrivalProtection"/> invocation stands for. The pass runs in the
     /// pre-physics segment, which <see cref="RunSecond"/> and the sub-tick replay step both enter exactly once per
     /// simulated second — the <see cref="PhysicsSubTickRate"/> quarter-second physics sub-ticks follow it — so the
@@ -904,9 +897,12 @@ public sealed partial class SimulationEngine
             return false;
         }
 
-        // An unmeasurable distance fails the relational pattern the way NaN fails every comparison, so an arrival the
-        // stream can no longer place is released rather than held.
-        return (distanceToThresholdNm is > FinalSpeedAdjustmentCutoffNm and <= SameRunwayArrivalProtection.PreClearanceRangeNm)
+        // Outside the §5-7-1.b.4 window (FinalApproachFix.SpeedAdjustLimitNm: the published FAF or 5 nm, whichever is
+        // closer) and inside the pre-clearance range. An unmeasurable distance fails both comparisons the way NaN fails
+        // every comparison, so an arrival the stream can no longer place is released rather than held.
+        double windowNm = FinalApproachFix.SpeedAdjustLimitNm(landingRunway, layout);
+        return (distanceToThresholdNm > windowNm)
+            && (distanceToThresholdNm <= SameRunwayArrivalProtection.PreClearanceRangeNm)
             && (aircraft.Approach.SameRunwayProtectionDropoutSeconds < SameRunwayArrivalProtection.ReleaseHysteresisSeconds);
     }
 
@@ -1064,7 +1060,8 @@ public sealed partial class SimulationEngine
 
     /// <summary>
     /// True when the simulated approach controller is still talking to this arrival and may terminate its speed
-    /// adjustment out loud: it is airborne and simulated, and outside <see cref="FinalSpeedAdjustmentCutoffNm"/>.
+    /// adjustment out loud: it is airborne and simulated, and outside the §5-7-1.b.4 window
+    /// (<see cref="FinalApproachFix.SpeedAdjustLimitNm"/>: the published FAF or 5 nm, whichever is closer to the runway).
     /// Inside that window the release is silent because the arrival is flying its own approach by then: the approach
     /// clearance has superseded the assignment and the pilot is making their own speed adjustments from there
     /// (§5-7-1.d, AIM 4-4-12.g), so a line terminating something the clearance already terminated is a speed
@@ -1089,7 +1086,7 @@ public sealed partial class SimulationEngine
             return false;
         }
 
-        if (datum.DistanceNm <= FinalSpeedAdjustmentCutoffNm)
+        if (datum.DistanceNm <= FinalApproachFix.SpeedAdjustLimitNm(runway, datum.Layout))
         {
             return false;
         }
@@ -1320,7 +1317,7 @@ public sealed partial class SimulationEngine
         double thresholdDistance = RunwayOccupancy.DistanceToAssignedThresholdNm(follower, runway, layout);
         if (
             (!follower.Approach.SameRunwayProtectionFasInstructed)
-            && (thresholdDistance <= FinalSpeedAdjustmentCutoffNm)
+            && (thresholdDistance <= FinalApproachFix.SpeedAdjustLimitNm(runway, layout))
             && ApproachCommandHandler.IsOnFinal(follower, runway, layout)
         )
         {

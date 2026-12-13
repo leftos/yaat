@@ -329,7 +329,8 @@ internal static class FlightCommandHandler
             return ApplyTaxiSpeed(cmd, aircraft);
         }
 
-        // The pilot refuses a speed on the approach in two places: inside 5nm ON FINAL per §5-7-1.b.4 (only arrivals on
+        // The pilot refuses a speed on the approach in two places: inside the final gate ON FINAL per §5-7-1.b.4 (the
+        // published FAF or 5 nm, whichever is closer; only arrivals on
         // an approach / cleared to land are gated — a departure, which also carries an AssignedRunway, and a go-around
         // climbing out are not), and above 200 KIAS in a procedure turn (AIM 5-4-9.a.3). SPEEDF (cmd.Force) is the
         // controller override of both.
@@ -432,14 +433,21 @@ internal static class FlightCommandHandler
             ? new CommandResult(false, "Unable, procedure turn") { PilotUnable = PilotResponder.BuildUnable(aircraft, "procedure turn") }
             : null;
 
-    /// <summary>The §5-7-1.b.4 final gate: the 5 nm from the landing threshold where ATC speed control ends.</summary>
-    internal const double FinalGateNm = 5.0;
+    /// <summary>
+    /// The §5-7-1.b.4 final gate (7110.65): an airborne arrival inbound to land, on final, within
+    /// <see cref="FinalApproachFix.SpeedAdjustLimitNm"/> (the published FAF or five miles, whichever is closer to the runway) of
+    /// the landing threshold of the runway it is assigned — its runway when the gate applies, null when it does not.
+    /// </summary>
+    internal static RunwayInfo? FinalGateRunway(AircraftState aircraft) => InsideFinalGate(aircraft)?.Runway;
+
+    /// <summary>The runway whose §5-7-1.b.4 final gate an arrival is inside, and the gate's limit (nm from its landing threshold).</summary>
+    internal readonly record struct FinalGate(RunwayInfo Runway, double LimitNm);
 
     /// <summary>
-    /// The §5-7-1.b.4 final gate (7110.65): an airborne arrival inbound to land, on final, within <see cref="FinalGateNm"/>
-    /// of the landing threshold of the runway it is assigned — its runway when the gate applies, null when it does not.
+    /// The final gate <paramref name="aircraft"/> is inside, as <see cref="FinalGateRunway"/> judges it, with the limit it was judged
+    /// against so a caller naming the limit does not look it up again; null when the gate does not apply.
     /// </summary>
-    internal static RunwayInfo? FinalGateRunway(AircraftState aircraft)
+    internal static FinalGate? InsideFinalGate(AircraftState aircraft)
     {
         if (aircraft.IsOnGround || !ApproachCommandHandler.IsInboundToLand(aircraft) || (aircraft.Phases?.AssignedRunway is not { } runway))
         {
@@ -447,14 +455,23 @@ internal static class FlightCommandHandler
         }
 
         // Measured to the landing threshold, the same datum the physics auto-cancel uses, so the command and the
-        // gate that releases it never disagree about where the five miles start.
-        double distanceNm = GeoMath.DistanceNm(aircraft.Position, LandingThreshold.Resolve(runway, aircraft.Ground.Layout));
-        return ((distanceNm <= FinalGateNm) && ApproachCommandHandler.IsOnFinal(aircraft, runway, aircraft.Ground.Layout)) ? runway : null;
+        // gate that releases it never disagree about where the window starts. The window is never wider than five
+        // miles, so an arrival beyond them needs no FAF lookup.
+        AirportGroundLayout? layout = aircraft.Ground.Layout;
+        double distanceNm = GeoMath.DistanceNm(aircraft.Position, LandingThreshold.Resolve(runway, layout));
+        if (distanceNm > ApproachGateDatabase.InsideFafCeilingNm)
+        {
+            return null;
+        }
+
+        double limitNm = FinalApproachFix.SpeedAdjustLimitNm(runway, layout);
+        bool inside = (distanceNm <= limitNm) && ApproachCommandHandler.IsOnFinal(aircraft, runway, layout);
+        return inside ? new FinalGate(runway, limitNm) : null;
     }
 
     /// <summary>
     /// Whether a speed revert may not be applied where the aircraft is: in a hold, whose phase flies the holding speed (a
-    /// plain SPD is still accepted there, though a CFIX ends the hold), or inside the 5 nm final gate (7110.65
+    /// plain SPD is still accepted there, though a CFIX ends the hold), or inside the final gate (7110.65
     /// §5-7-1.b.4), unless a forced speed (<see cref="ControlTargets.SpeedOverridesFinalGate"/>) holds the aircraft past
     /// the gate.
     /// </summary>
@@ -469,11 +486,13 @@ internal static class FlightCommandHandler
         phase is HoldingPatternPhase or VfrHoldPhase or AirspaceBoundaryHoldPhase { Mode: AirspaceHoldMode.Orbit };
 
     /// <summary>
-    /// The refusal of a speed assignment to an airborne arrival on final inside 5 nm of its landing threshold
-    /// (7110.65 §5-7-1.b.4), or null when the gate does not apply.
+    /// The refusal of a speed assignment to an airborne arrival on final inside the final gate (7110.65 §5-7-1.b.4), naming
+    /// the final approach fix when it is the closer limit and 5nm final otherwise, or null when the gate does not apply.
     /// </summary>
     internal static CommandResult? RefuseInsideFinalGate(AircraftState aircraft) =>
-        (FinalGateRunway(aircraft) is not null) ? new CommandResult(false, "Cannot assign speed inside 5nm final [7110.65 §5-7-1.b.4]") : null;
+        (InsideFinalGate(aircraft) is { } gate)
+            ? new CommandResult(false, $"Cannot assign speed inside {FinalApproachFix.SpeedAdjustLimitWords(gate.LimitNm)} [7110.65 §5-7-1.b.4]")
+            : null;
 
     /// <summary>
     /// The unable for a controller speed (IAS, knots) the type can fly neither at its present altitude nor at
@@ -1092,8 +1111,9 @@ internal static class FlightCommandHandler
     /// <summary>
     /// SMAX, "maintain maximum forward speed" (7110.65 5-7-2): an ATC speed assignment, like SPD, to the fastest the type
     /// may fly where it is. <see cref="FlightPhysics.HoldMaximumForwardSpeed"/> sets the speed now and keeps it each tick,
-    /// a margin under the redline: Vmo less 10 kt below the IAS/Mach crossover, Mmo less 0.02 above it. Refused on the ground, inside the 5 nm final gate as a plain SPD
-    /// is, and for a type with no known maximum.
+    /// a margin under the redline: Vmo less 10 kt below the IAS/Mach crossover, Mmo less 0.02 above it. Refused on the
+    /// ground, inside the final gate (the published FAF or 5 nm, whichever is closer) as a plain SPD is, and for a type with
+    /// no known maximum.
     /// </summary>
     internal static CommandResult ApplySpeedMax(AircraftState aircraft, DispatchContext ctx)
     {
@@ -1837,7 +1857,7 @@ internal static class FlightCommandHandler
 
     /// <summary>
     /// A constrained direct-to's refusals, before anything changes. Crossing speeds are speed assignments, refused for an
-    /// arrival on final inside 5 nm as a plain SPD is (7110.65 §5-7-1.b.4), and a crossing speed the aircraft cannot fly is
+    /// arrival on final inside the final gate as a plain SPD is (7110.65 §5-7-1.b.4), and a crossing speed the aircraft cannot fly is
     /// unable; altitudes alone are an altitude instruction and are accepted. Null when the direct-to may go ahead.
     /// </summary>
     private static CommandResult? RefuseConstrainedDirect(ConstrainedForceDirectToCommand cmd, AircraftState aircraft, DispatchContext ctx)

@@ -396,7 +396,8 @@ public static partial class FlightPhysics
     /// </summary>
     internal static void RestoreSpeedPastFix(AircraftState aircraft, NavigationTarget sequenced, List<NavigationTarget> route)
     {
-        // A hold flies the holding phase's speed and an arrival inside 5 nm final its approach speed (7110.65 §5-7-1.b.4):
+        // A hold flies the holding phase's speed and an arrival inside the final approach fix or 5 nm final, whichever is
+        // closer, its approach speed (7110.65 §5-7-1.b.4):
         // no revert is applied there, and every revert on the route goes rather than waiting for a fix past the gate.
         if (Commands.FlightCommandHandler.SpeedRevertForbidden(aircraft))
         {

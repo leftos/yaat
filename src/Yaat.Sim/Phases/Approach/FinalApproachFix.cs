@@ -32,11 +32,32 @@ public static class FinalApproachFix
     public static bool IsInsidePublishedFaf(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout) =>
         IsInsideWithin(aircraft, runway, layout, fafNm => fafNm ?? ApproachGateDatabase.InsideFafCeilingNm);
 
+    /// <summary>
+    /// The 7110.65 §5-7-1.b.4 speed-adjustment limit (nm from the landing threshold): "inside the final approach fix on final or a
+    /// point 5 miles from the runway, whichever is closer to the runway" — the published FAF distance capped at
+    /// <see cref="ApproachGateDatabase.InsideFafCeilingNm"/> (<see cref="ApproachGateDatabase.InsideFafLimitNm"/>), the ceiling when
+    /// the runway has no published FAF. Every site that refuses, releases or forbids restoring a controller speed on final reads it.
+    /// </summary>
+    public static double SpeedAdjustLimitNm(RunwayInfo runway, AirportGroundLayout? layout) =>
+        ApproachGateDatabase.InsideFafLimitNm(PublishedFafNm(runway, DisplacementNm(runway, layout)));
+
+    /// <summary>
+    /// The words naming a <see cref="SpeedAdjustLimitNm"/> in a refusal: "the final approach fix" when the FAF is the closer point,
+    /// "5nm final" when five miles is.
+    /// </summary>
+    public static string SpeedAdjustLimitWords(double limitNm) => SpeedAdjustLimitIsFaf(limitNm) ? "the final approach fix" : "5nm final";
+
+    /// <summary>
+    /// Whether a <see cref="SpeedAdjustLimitNm"/> is the final approach fix (a published FAF closer than five miles) rather than
+    /// the five-mile point.
+    /// </summary>
+    public static bool SpeedAdjustLimitIsFaf(double limitNm) => limitNm < ApproachGateDatabase.InsideFafCeilingNm;
+
     private static bool IsInsideWithin(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout, Func<double?, double> limitNm)
     {
-        double displacementNm = LandingThreshold.DisplacementFt(runway, layout) / GeoMath.FeetPerNm;
+        double displacementNm = DisplacementNm(runway, layout);
         double alongNm = AirborneFollowHelper.AlongFinalNm(aircraft.Position, runway);
-        double? fafNm = ApproachGateDatabase.GetFafDistanceNm(runway.AirportId, runway.Designator, displacementNm);
+        double? fafNm = PublishedFafNm(runway, displacementNm);
         if ((alongNm < 0.0) || (alongNm + displacementNm > limitNm(fafNm)))
         {
             return false;
@@ -44,6 +65,14 @@ public static class FinalApproachFix
 
         return CrossTrackNm(aircraft, runway) <= AirborneFollowHelper.OnFinalMaxCrossTrackNm;
     }
+
+    /// <summary>The runway end's published threshold displacement (nm); zero with no layout.</summary>
+    internal static double DisplacementNm(RunwayInfo runway, AirportGroundLayout? layout) =>
+        LandingThreshold.DisplacementFt(runway, layout) / GeoMath.FeetPerNm;
+
+    /// <summary>The published FAF distance (nm) to the landing threshold <paramref name="displacementNm"/> downfield; null with none.</summary>
+    private static double? PublishedFafNm(RunwayInfo runway, double displacementNm) =>
+        ApproachGateDatabase.GetFafDistanceNm(runway.AirportId, runway.Designator, displacementNm);
 
     /// <summary>The aircraft's absolute distance from the runway's extended centerline, the cross-track <see cref="IsInside"/> tests.</summary>
     public static double CrossTrackNm(AircraftState aircraft, RunwayInfo runway)

@@ -684,7 +684,7 @@ The altitude of that modifier (`COPT MLT 28L 20`), or the runway change's clear 
 An airborne aircraft on the final course of its expected approach by geometry alone, with no clearance (`SituationFlags.EstablishedOnExpectedFinal`, `ExpectedFinalGeometry`, docs/client-context-menus.md, *When a quick command shows*); it offers Cleared {approach}. Distinct from `PhaseList.IsEstablishedOnApproach`, which is true only for an aircraft already cleared for an approach.
 
 **Final gate**:
-The 7110.65 §5-7-1.b.4 limit (`FlightCommandHandler.FinalGateNm`, 5 nm from the landing threshold) inside which an arrival on final takes no ATC speed assignment: `SPD`, a `CFIX` or constrained `DCTF` speed are refused, controller speeds are released and no speed revert is applied. A forced speed (`SPEEDF`/`SPEEDN`) overrides it.
+The 7110.65 §5-7-1.b.4 limit (`FinalApproachFix.SpeedAdjustLimitNm`: the published FAF distance or 5 nm from the landing threshold, whichever is closer to the runway; 5 nm with no published FAF) inside which an arrival on final takes no ATC speed assignment: `SPD`, a `CFIX` or constrained `DCTF` speed are refused, controller speeds are released and no speed revert is applied. A forced speed (`SPEEDF`/`SPEEDN`) overrides it.
 _Avoid_: 5 nm gate
 
 **Held phase**:

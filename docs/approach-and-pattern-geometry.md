@@ -1533,15 +1533,11 @@ writes nothing to the aircraft. It is silent when nothing stands, and when the l
   `ManagesSpeed` at its default `false` — auto speed is instead suppressed because `ActiveApproach` is set (see
   [tick-loop.md](tick-loop.md) step 7). A pattern phase that forgets to set `TargetSpeed` leaves the aircraft at
   whatever speed it had (see phases.md "ManagesSpeed is contagious").
-- **A speed command inside 5 nm of the threshold is *Rejected*, never `ClearsPhase`.** `FinalApproachPhase.CanAcceptCommand`
-  returns `Rejected("unable, inside 5 nm final")` for the whole speed family (`SPD`/`RFAS`/`RNS`/`DSR`/Mach) within
-  `SpeedCommandFinalGateNm = 5 nm` (cached `DistanceToThresholdNm`) — the pilot says "unable" and the established ILS
-  final stays intact. Clearing the phase tore down an established `FinalApproach → Landing` chain (SWA4587 leveled off
-  on OAK ILS 30 and couldn't re-land). Footgun: there are **two independent 5 nm gates** — the handler-level one in
-  `FlightCommandHandler` rejects `SpeedCommand` *only* (it reads `cmd.Force`), so `RFAS`/`RNS`/`DSR`/Mach relied entirely
-  on the phase-level gate; the phase-level branch must reject the whole family, not just `SPD`. `SPEEDF` stays
-  always-Allowed; outside 5 nm the family is additive. Tests: `Swa4587RfasRejectsInsideGateTests`,
-  `PhaseAcceptanceAuditTests.FinalApproachPhase_SpeedFamily_RejectedInsideFiveNm`.
+- **A speed command inside the §5-7-1.b.4 window is *Rejected*, never `ClearsPhase`.** The window is `FinalApproachFix.SpeedAdjustLimitNm`: the runway's published FAF distance or 5 nm from the landing threshold, whichever is closer (5 nm with no published FAF). `FinalApproachPhase.CanAcceptCommand` returns `Rejected("unable, inside 5nm final [7110.65 §5-7-1.b.4]")` ("unable, inside the final approach fix ..." when the FAF is the closer limit) for the whole speed family (`SPD`/`RFAS`/`RNS`/`DSR`/Mach) within `SpeedGateNm`, cached each tick beside `DistanceToThresholdNm` and snapshotted only when it differs from 5 nm.
+
+  The pilot says "unable" and the established ILS final stays intact. Clearing the phase tore down an established `FinalApproach → Landing` chain (SWA4587 leveled off on OAK ILS 30 and couldn't re-land).
+
+  Footgun: there are **two independent gates** on the same window. The handler-level one in `FlightCommandHandler` (`FinalGateRunway`, which also drives the physics auto-cancel, the speed-revert ban and the crossing-speed cancel) rejects `SpeedCommand` *only* (it reads `cmd.Force`), so `RFAS`/`RNS`/`DSR`/Mach rely entirely on the phase-level gate; the phase-level branch must reject the whole family, not just `SPD`. `SPEEDF` stays always-Allowed; outside the window the family is additive. Tests: `Swa4587RfasRejectsInsideGateTests`, `PhaseAcceptanceAuditTests.FinalApproachPhase_SpeedFamily_RejectedInsideFiveNm`, `SpeedAdjustWindowTests`.
 - **The no-landing-clearance warning has two *separate* latches — don't collapse them.** `_noClearanceFlashIssued`
   drives the red `NoLndgClnc` datablock flash (`AircraftState.NoLandingClearanceWarningActive`) and arms **earlier** for
   controller reaction time: 2 nm on a visual (`NoClearanceFlashDistNm`) or `minimums + 1000 ft` on an instrument approach (`FinalApproachPhase.MinimumsAltitudeFt`: the clearance's `MapAltitudeFt`, else threshold elevation + 200 ft, the Cat I DH, AIM 1-1-9.i.1; CIFP carries no DA/MDA, and `ApproachCommandHandler.ExtractMapAltitude` keeps only a named-fix MAP's altitude, never a runway-fix MAP's threshold crossing height; a visual has none). Tests: `ApproachMapAltitudeTests`, `TowerPhaseTests`.

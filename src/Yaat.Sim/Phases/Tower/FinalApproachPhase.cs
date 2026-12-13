@@ -169,8 +169,8 @@ public sealed class FinalApproachPhase : Phase
     /// <summary>
     /// Minimum distance-to-threshold (nm) outside which a following aircraft may self-initiate a
     /// shallow spacing S-turn (AIM 4-3-5). Inside this the aircraft is committed to the approach —
-    /// no lateral maneuvering; the FAS/stabilization/go-around logic governs. Matches
-    /// <see cref="SpeedCommandFinalGateNm"/> and the §5-7-1.b.4 no-speed-adjust-inside-5-nm boundary.
+    /// no lateral maneuvering; the FAS/stabilization/go-around logic governs. Matches the five miles of
+    /// <see cref="ApproachGateDatabase.InsideFafCeilingNm"/>, the §5-7-1.b.4 speed window's outer bound.
     /// </summary>
     private const double STurnSpacingFloorNm = 5.0;
 
@@ -309,12 +309,17 @@ public sealed class FinalApproachPhase : Phase
 
     /// <summary>
     /// Cached distance from aircraft to threshold, updated each OnTick.
-    /// Read by CanAcceptCommand to gate speed-class commands inside 5 nm
+    /// Read by CanAcceptCommand to gate speed-class commands inside <see cref="SpeedGateNm"/>
     /// (where the aircraft is committed to the final approach speed).
     /// </summary>
     internal double DistanceToThresholdNm { get; set; } = double.MaxValue;
 
-    private const double SpeedCommandFinalGateNm = 5.0;
+    /// <summary>
+    /// The §5-7-1.b.4 speed window (nm) of this final, <see cref="FinalApproachFix.SpeedAdjustLimitNm"/> cached each OnTick beside
+    /// <see cref="DistanceToThresholdNm"/>: the published FAF or five miles, whichever is closer to the runway. Five miles until the
+    /// first tick, and for a final with no runway.
+    /// </summary>
+    internal double SpeedGateNm { get; set; } = ApproachGateDatabase.InsideFafCeilingNm;
     private bool _noClearanceWarningIssued;
     private bool _noClearanceFlashIssued;
     private bool _interceptChecked;
@@ -447,6 +452,7 @@ public sealed class FinalApproachPhase : Phase
             FlapSet = _flapSet,
             MapDistNm = _mapDistNm,
             DistanceToThresholdNm = DistanceToThresholdNm == double.MaxValue ? null : DistanceToThresholdNm,
+            SpeedGateNm = (SpeedGateNm == ApproachGateDatabase.InsideFafCeilingNm) ? null : SpeedGateNm,
             GsCaptured = _gsCaptured,
             STurnSpacingCooldownSeconds = _sTurnSpacingCooldownSeconds,
             GoAroundRolled = _goAroundRolled,
@@ -492,6 +498,8 @@ public sealed class FinalApproachPhase : Phase
         phase._mapDistNm = dto.MapDistNm;
         // An unticked phase, and a snapshot from before the field, restore the sentinel the speed gate reads as "unknown".
         phase.DistanceToThresholdNm = dto.DistanceToThresholdNm ?? double.MaxValue;
+        // Written only when the FAF is the closer limit; a snapshot without it (and one from before the field) reads five miles.
+        phase.SpeedGateNm = dto.SpeedGateNm ?? ApproachGateDatabase.InsideFafCeilingNm;
         phase._gsCaptured = dto.GsCaptured;
         phase._sTurnSpacingCooldownSeconds = dto.STurnSpacingCooldownSeconds;
         phase._goAroundRolled = dto.GoAroundRolled;
@@ -595,8 +603,8 @@ public sealed class FinalApproachPhase : Phase
         double startDist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(_thresholdLat, _thresholdLon));
 
         // A start inside the FAS trigger is left to OnTick's FAS stage, which flies Vapp from the tick's context (weather
-        // included), as a crossing into the trigger does; nothing at the start touches an assigned speed. The 5 nm final gate
-        // releases a plain assignment on the first tick, and a forced one (SPEEDF/SPDN) keeps flying, as the instructor asked.
+        // included), as a crossing into the trigger does; nothing at the start touches an assigned speed. The final gate (the
+        // final approach fix or 5 nm, whichever is closer) releases a plain assignment on the first tick, and a forced one (SPEEDF/SPDN) keeps flying, as the instructor asked.
         // Outside the trigger only the stages ahead of the bleed start here: heavies arriving at 1.6·Vref bleed to 1.3 × the
         // phase's approach speed before the stabilized window, and an aircraft already at or below that speed leaves
         // TargetSpeed alone.
@@ -813,6 +821,7 @@ public sealed class FinalApproachPhase : Phase
         }
 
         DistanceToThresholdNm = distNm;
+        SpeedGateNm = SpeedGateFor(ctx);
 
         // JFAC/JLOC lateral intercept without CAPP: track the final approach course but hold
         // the assigned altitude and assigned speed. No approach deceleration here.
@@ -2184,22 +2193,33 @@ public sealed class FinalApproachPhase : Phase
         }
 
         // Speed-class commands are additive only when the aircraft is still
-        // outside SpeedCommandFinalGateNm. Inside that gate the aircraft is
+        // outside SpeedGateNm (the FAF or 5 nm, whichever is closer). Inside that gate the aircraft is
         // committed to the final approach speed: the pilot declines ("unable")
         // rather than the approach being torn down. Rejecting — not clearing —
         // keeps the stabilized final intact (a stray RFAS once wiped SWA4587's
         // OAK ILS 30). SPEEDF (handled above) is the controller's explicit override.
         if (IsSpeedFamilyCommand(cmd))
         {
-            return DistanceToThresholdNm > SpeedCommandFinalGateNm
-                ? CommandAcceptance.Allowed
-                : CommandAcceptance.Rejected("unable, inside 5nm final [7110.65 §5-7-1.b.4]");
+            return SpeedFamilyAcceptance();
         }
 
         // Heading / nav / pattern / approach changes all take the aircraft off
         // the stabilized final approach — clear the phase.
         return CommandAcceptance.ClearsPhase;
     }
+
+    /// <summary>
+    /// The speed family's answer: allowed outside <see cref="SpeedGateNm"/>, else the pilot's "unable" naming the closer limit (the
+    /// final approach fix, or 5nm final).
+    /// </summary>
+    private CommandAcceptance SpeedFamilyAcceptance() =>
+        (DistanceToThresholdNm > SpeedGateNm)
+            ? CommandAcceptance.Allowed
+            : CommandAcceptance.Rejected($"unable, inside {FinalApproachFix.SpeedAdjustLimitWords(SpeedGateNm)} [7110.65 §5-7-1.b.4]");
+
+    /// <summary>The §5-7-1.b.4 speed window for the tick's runway; five miles when the context carries none.</summary>
+    private static double SpeedGateFor(PhaseContext ctx) =>
+        (ctx.Runway is { } runway) ? FinalApproachFix.SpeedAdjustLimitNm(runway, ctx.GroundLayout) : ApproachGateDatabase.InsideFafCeilingNm;
 
     protected override List<ClearanceRequirement> CreateRequirements() =>
         // No per-phase requirements — clearance is tracked at PhaseList level

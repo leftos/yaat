@@ -24,8 +24,9 @@ namespace Yaat.Sim.Commands;
 /// held until the FAF releases it (AIM 4-4-10.a; AIM 5-4-7.f). A published minimum is never broken (AIM 5-4-5.b.1): at
 /// the crossing's fix (<see cref="ApproachDirectCrossings.Judge"/>, whose restriction, the published floor folded in,
 /// is the one held or judged) nor, for a descent, at a fix still ahead through the FAF. An accepted crossing speed is
-/// flown as a speed assignment; one at a fix within <see cref="FlightCommandHandler.FinalGateNm"/> of the threshold is
-/// unable, speed control ending five miles out (7110.65 5-7-1.b.4), and the altitude is judged as before. A crossing at
+/// flown as a speed assignment; one at a fix within <see cref="FinalApproachFix.SpeedAdjustLimitNm"/> of the threshold is
+/// unable, speed control ending at the final approach fix or five miles out, whichever is closer (7110.65 5-7-1.b.4), and
+/// the altitude is judged as before. A crossing at
 /// a fix not ahead on the final is unable as a CFIX off the route is. Anywhere else the crossings are written on the
 /// chain (<see cref="ApproachDirectCrossings.Stamp"/>).
 /// </summary>
@@ -112,8 +113,9 @@ internal static class ApproachFinalCrossings
     /// <summary>
     /// A crossing whose altitude was accepted: its CFIX is echoed, and its speed is flown as a speed assignment on the final
     /// is (<see cref="FlightCommandHandler.ApplySpeed"/>), so the readback's speed is true. A speed at a fix within
-    /// <see cref="FlightCommandHandler.FinalGateNm"/> of the threshold is unable instead, "unable crossing {FIX}, speed control
-    /// ends five miles out", and not flown (7110.65 5-7-1.b.4).
+    /// <see cref="FinalApproachFix.SpeedAdjustLimitNm"/> of the threshold is unable instead, "unable crossing {FIX}, speed control
+    /// ends five miles out" ("... ends at the final approach fix" when the FAF is the closer limit), and not flown (7110.65
+    /// 5-7-1.b.4).
     /// </summary>
     private static void Accept(
         AircraftState aircraft,
@@ -123,10 +125,13 @@ internal static class ApproachFinalCrossings
         ApproachDirectCrossings.Stamped stamped
     )
     {
-        if ((crossing.SpeedKts is not null) && IsInsideSpeedGate(final, crossing.FixName))
+        AirportGroundLayout? layout = aircraft.Ground.Layout;
+        double limitNm = FinalApproachFix.SpeedAdjustLimitNm(final.Runway, layout);
+        if ((crossing.SpeedKts is not null) && IsInsideSpeedGate(final, crossing.FixName, limitNm, layout))
         {
             string fix = PhraseologyVerbalizer.FixDisplayTextUpper(crossing.FixName);
-            var refusal = ApproachDirectCrossings.Refusal.Said($"unable crossing {fix}, speed control ends five miles out");
+            string ends = FinalApproachFix.SpeedAdjustLimitIsFaf(limitNm) ? "at the final approach fix" : "five miles out";
+            var refusal = ApproachDirectCrossings.Refusal.Said($"unable crossing {fix}, speed control ends {ends}");
             stamped.Unables.Add(new CrossingUnable(crossing.Source, refusal.Speech));
             stamped.Echoes.Add(refusal.Echo);
             return;
@@ -151,11 +156,24 @@ internal static class ApproachFinalCrossings
         }
     }
 
-    /// <summary>Whether the crossing's fix lies within <see cref="FlightCommandHandler.FinalGateNm"/> of the threshold along the final.</summary>
-    private static bool IsInsideSpeedGate(FinalCourse final, string fixName) =>
+    /// <summary>
+    /// How far (nm) past <see cref="FinalApproachFix.SpeedAdjustLimitNm"/> a fix still counts as inside it: the fix that sets the
+    /// limit (the FAF) sits on it, and its along-final distance and the published one may differ in the last digits.
+    /// </summary>
+    private const double FixOnLimitToleranceNm = 0.05;
+
+    /// <summary>
+    /// Whether the crossing's fix lies within <paramref name="limitNm"/> (<see cref="FinalApproachFix.SpeedAdjustLimitNm"/>) of the
+    /// landing threshold along the final — the along-final distance from the pavement threshold plus the published displacement
+    /// in <paramref name="layout"/>, the datum the limit is measured to; the FAF itself, when it sets the limit, is inside.
+    /// </summary>
+    private static bool IsInsideSpeedGate(FinalCourse final, string fixName, double limitNm, AirportGroundLayout? layout) =>
         (IndexOnFinal(final.Procedure, fixName) is { } index)
         && (PositionOf(final.Procedure.CommonLegs[index]) is { } fix)
-        && (AirborneFollowHelper.AlongFinalNm(fix, final.Runway) <= FlightCommandHandler.FinalGateNm);
+        && (
+            AirborneFollowHelper.AlongFinalNm(fix, final.Runway) + FinalApproachFix.DisplacementNm(final.Runway, layout)
+            <= limitNm + FixOnLimitToleranceNm
+        );
 
     /// <summary>
     /// Whether the final approach path, at <paramref name="pathFt"/> over the crossing's fix, meets the crossing within

@@ -456,7 +456,8 @@ internal static class NavigationCommandHandler
     /// only one carrying a speed takes its speed stamp, so an altitude-only CFIX leaves the fix's speed, and the
     /// transmission that set it, as they were. A crossing speed the type can fly neither at its present altitude nor at the
     /// crossing altitude is refused before anything changes, as SPD is (<see cref="FlightCommandHandler.RefuseUnflyableSpeed"/>),
-    /// and so is any crossing speed for an arrival on final inside 5 nm (7110.65 §5-7-1.b.4). Under a climb or descend via a
+    /// and so is any crossing speed for an arrival on final inside the final approach fix or 5 nm, whichever is closer
+    /// (<see cref="FinalApproachFix.SpeedAdjustLimitNm"/>; 7110.65 §5-7-1.b.4). Under a climb or descend via a
     /// later CFIX amends its fix's restriction and assigns no altitude, the via staying in force (7110.65 4-5-7 h.9;
     /// <see cref="CrossingAssignsAltitude"/>), and under a descend via one whose floor needs a climb is refused as unable
     /// (<see cref="DescendViaClimbRefusal"/>).
@@ -757,7 +758,8 @@ internal static class NavigationCommandHandler
         aircraft.Phases?.CurrentPhase is IPendingDepartureRoute { PendingRoute: { } pending } ? pending : null;
 
     /// <summary>
-    /// Refuses a CFIX before anything changes: a crossing speed for an arrival on final inside 5 nm, as a plain SPD is
+    /// Refuses a CFIX before anything changes: a crossing speed for an arrival on final inside the final approach fix or
+    /// 5 nm, whichever is closer, as a plain SPD is
     /// (7110.65 §5-7-1.b.4; a crossing with no speed is an altitude instruction and is accepted), a crossing speed the type
     /// cannot fly, and, while a SID handover is pending, a fix off the pending route or a coded-leg fix already behind the
     /// aircraft (<see cref="RefuseOffPendingRoute"/>), and under a descend via a crossing that needs a climb
@@ -857,7 +859,8 @@ internal static class NavigationCommandHandler
         };
 
     /// <summary>
-    /// The refusal of a crossing speed before anything changes: on final inside 5 nm, as a plain SPD is (7110.65 §5-7-1.b.4),
+    /// The refusal of a crossing speed before anything changes: on final inside the final approach fix or 5 nm, whichever is
+    /// closer, as a plain SPD is (7110.65 §5-7-1.b.4),
     /// or one the type cannot fly here or at the crossing altitude. Null with no speed, or when it may be flown.
     /// </summary>
     internal static CommandResult? RefuseCrossingSpeed(AircraftState aircraft, DispatchContext ctx, int? speedKts, int altitudeFt) =>
