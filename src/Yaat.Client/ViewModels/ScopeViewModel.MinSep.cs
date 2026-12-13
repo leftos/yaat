@@ -173,7 +173,11 @@ public sealed partial class ScopeViewModel
     }
 
     // Whether the Scope draws the aircraft, by the rule its canvas filters traffic with.
-    private bool IsDisplayed(AircraftModel ac) => AircraftVisibility.FilterAircraft([ac], IsTdm, false, false, null, DateTime.UtcNow).Count > 0;
+    private bool IsDisplayed(AircraftModel ac)
+    {
+        var ctx = new VisibilityContext(IsTdm, false, false, null, DateTime.UtcNow);
+        return AircraftVisibility.FilterAircraft([ac], ctx).Count > 0;
+    }
 
     // Recomputes the pair's projection; data it cannot run on takes the pair down, as CRC drops it.
     private void RecomputeMinSep()

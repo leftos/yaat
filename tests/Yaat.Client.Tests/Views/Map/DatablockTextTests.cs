@@ -289,12 +289,14 @@ public class DatablockTextTests
         var manual = new SKPoint(5, 5);
 
         SKPoint result = DatablockText.ResolveBlockOffset(
-            ac,
-            syncLeader: true,
-            hasManual: true,
-            manual,
-            rectAtOrigin,
-            deconflictOffset: new SKPoint(99, 99)
+            new BlockOffsetInput(
+                ac,
+                SyncLeader: true,
+                HasManual: true,
+                Manual: manual,
+                RectAtOrigin: rectAtOrigin,
+                DeconflictOffset: new SKPoint(99, 99)
+            )
         );
 
         Assert.Equal(manual, result);
@@ -308,7 +310,9 @@ public class DatablockTextTests
         SKRect rectAtOrigin = FullBlockRectAtOrigin;
         var deconflict = new SKPoint(99, 99);
 
-        SKPoint result = DatablockText.ResolveBlockOffset(ac, syncLeader: true, hasManual: false, default, rectAtOrigin, deconflict);
+        SKPoint result = DatablockText.ResolveBlockOffset(
+            new BlockOffsetInput(ac, SyncLeader: true, HasManual: false, Manual: default, RectAtOrigin: rectAtOrigin, DeconflictOffset: deconflict)
+        );
 
         Assert.Equal(deconflict, result);
     }
@@ -320,7 +324,9 @@ public class DatablockTextTests
         SKRect rectAtOrigin = FullBlockRectAtOrigin;
         var deconflict = new SKPoint(99, 99);
 
-        SKPoint result = DatablockText.ResolveBlockOffset(ac, syncLeader: false, hasManual: false, default, rectAtOrigin, deconflict);
+        SKPoint result = DatablockText.ResolveBlockOffset(
+            new BlockOffsetInput(ac, SyncLeader: false, HasManual: false, Manual: default, RectAtOrigin: rectAtOrigin, DeconflictOffset: deconflict)
+        );
 
         Assert.Equal(deconflict, result);
     }
@@ -333,12 +339,7 @@ public class DatablockTextTests
         SKRect rectAtOrigin = FullBlockRectAtOrigin;
 
         SKPoint leaderResult = DatablockText.ResolveBlockOffset(
-            ac,
-            syncLeader: true,
-            hasManual: false,
-            default,
-            rectAtOrigin,
-            deconflictOffset: null
+            new BlockOffsetInput(ac, SyncLeader: true, HasManual: false, Manual: default, RectAtOrigin: rectAtOrigin, DeconflictOffset: null)
         );
 
         Assert.NotEqual(DatablockText.DefaultOffset, leaderResult);
@@ -350,7 +351,9 @@ public class DatablockTextTests
         AircraftModel ac = CreateModel();
         SKRect rectAtOrigin = FullBlockRectAtOrigin;
 
-        SKPoint result = DatablockText.ResolveBlockOffset(ac, syncLeader: false, hasManual: false, default, rectAtOrigin, deconflictOffset: null);
+        SKPoint result = DatablockText.ResolveBlockOffset(
+            new BlockOffsetInput(ac, SyncLeader: false, HasManual: false, Manual: default, RectAtOrigin: rectAtOrigin, DeconflictOffset: null)
+        );
 
         Assert.Equal(DatablockText.DefaultOffset, result);
     }

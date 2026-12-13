@@ -36,14 +36,8 @@ public sealed partial class ScopeCanvas
     internal IReadOnlyList<AircraftModel> FilterVisible()
     {
         ScopeBubbleOptions options = BubbleOptions();
-        return AircraftVisibility.FilterAircraft(
-            Aircraft,
-            ShowTopDown,
-            options.Show,
-            options.AlwaysShowGround,
-            GroundShownAirportIdProvider?.Invoke(),
-            DateTime.UtcNow
-        );
+        var ctx = new VisibilityContext(ShowTopDown, options.Show, options.AlwaysShowGround, GroundShownAirportIdProvider?.Invoke(), DateTime.UtcNow);
+        return AircraftVisibility.FilterAircraft(Aircraft, ctx);
     }
 
     /// <summary>

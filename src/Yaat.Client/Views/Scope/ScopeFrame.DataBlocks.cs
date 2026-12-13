@@ -49,7 +49,7 @@ public sealed partial record ScopeFrame
         SKPoint? deconflicted = DeconflictedOffset(seed.Input, ac.Callsign);
         SKPoint offset =
             EramDefaultOffsetOf(seed, hasManual, deconflicted)
-            ?? DatablockText.ResolveBlockOffset(ac, syncLeader, hasManual, manual, seed.AtOrigin.Bounds, deconflicted);
+            ?? DatablockText.ResolveBlockOffset(new BlockOffsetInput(ac, syncLeader, hasManual, manual, seed.AtOrigin.Bounds, deconflicted));
         return (seed.Hidden ? EmptyBlockAt(seed.Symbol) : seed.AtOrigin.At(seed.Symbol.X + offset.X, seed.Symbol.Y + offset.Y), offset);
     }
 
