@@ -188,9 +188,13 @@ public class Yaat3413ApproachDescentTargetTests
         Assert.Equal(4000, target);
     }
 
-    /// <summary>Row 9b. As row 9 at 2,000: below the published missed-approach altitude, it climbs to it (AIM 5-5-5.a.4).</summary>
+    /// <summary>
+    /// Row 9b. As row 9 at 2,000: below the published missed-approach altitude (ZUCKR's 3,000) it holds 2,000 until HOOLU, whose
+    /// "at 1,800" is held until the fix and caps the climb, never commanding a descent (YAAT-3745); past HOOLU it climbs to
+    /// 3,000 (AIM 5-5-5.a.4).
+    /// </summary>
     [Fact]
-    public void MissedApproach_BelowThePublishedAltitude_ClimbsToIt()
+    public void MissedApproach_BelowThePublishedAltitude_HeldUnderTheCapUntilItsFix_ThenClimbsToIt()
     {
         List<ApproachFix> chain = Sjc12R();
         LatLon position = Before(chain, "HOOLU", 1.5);
@@ -198,7 +202,15 @@ public class Yaat3413ApproachDescentTargetTests
 
         double target = TargetAt(phase, Sjc12RRunway(), position, 2000, rejoinAt: null);
 
-        Assert.Equal(3000, target);
+        Assert.Equal(2000, target);
+
+        LatLon hoolu = FixAt(chain, "HOOLU");
+        LatLon pastHoolu = GeoMath.ProjectPoint(hoolu, new TrueHeading(GeoMath.BearingTo(hoolu, FixAt(chain, "ZUCKR"))), 1.0);
+        var pastPhase = new ApproachNavigationPhase { Fixes = [FixNamed(chain, "HOOLU"), FixNamed(chain, "ZUCKR")], IsMissedApproach = true };
+
+        double targetPast = TargetAt(pastPhase, Sjc12RRunway(), pastHoolu, 2000, rejoinAt: "ZUCKR");
+
+        Assert.Equal(3000, targetPast);
     }
 
     /// <summary>Row 10. KOAK I28R from NAGVY, no upper limit on any fix: the 3-degree line above NAGVY's floor, as before.</summary>

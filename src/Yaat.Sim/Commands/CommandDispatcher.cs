@@ -5516,7 +5516,7 @@ public static class CommandDispatcher
 
     /// <summary>
     /// The procedure's published missed-approach altitude when the chain cleared flies the published missed approach, in its
-    /// go-around climb or its navigation (<see cref="ApproachNavigationPhase.HighestPublishedMissedFloorFt"/>); else null.
+    /// go-around climb or its navigation (<see cref="ApproachNavigationPhase.PublishedMissedApproachAltitudeFt"/>); else null.
     /// </summary>
     private static double? MissedAltitudeOnCancel(AircraftState aircraft) =>
         (
@@ -5524,7 +5524,7 @@ public static class CommandDispatcher
             && ApproachDirectTo.IsFlyingTheMissed(aircraft.Phases)
             && (aircraft.Phases?.ActiveApproach is { } clearance)
         )
-            ? ApproachNavigationPhase.HighestPublishedMissedFloorFt(clearance.MissedApproachFixes)
+            ? ApproachNavigationPhase.PublishedMissedApproachAltitudeFt(clearance.MissedApproachFixes)
             : null;
 
     /// <summary>
@@ -5589,7 +5589,7 @@ public static class CommandDispatcher
 
         double? held = ApproachAltitudeHold.IsHeld(aircraft) ? aircraft.Targets.AssignedAltitude : null;
         IReadOnlyList<ApproachFix> missed = clearance.MissedApproachFixes;
-        return new MissedHoldAfterDirect(hold, missed, ApproachNavigationPhase.HighestPublishedMissedFloorFt(missed), held);
+        return new MissedHoldAfterDirect(hold, missed, ApproachNavigationPhase.PublishedMissedApproachAltitudeFt(missed), held);
     }
 
     /// <summary>

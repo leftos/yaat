@@ -2493,8 +2493,25 @@ public static class ApproachCommandHandler
     /// missed approach from its start, a VI or CI leg into its first fix flown. Returns empty if no instrument approach, no
     /// procedure, or nothing to fly.
     /// </summary>
-    internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft) =>
-        (aircraft.Phases?.ActiveApproach?.Procedure is null) ? [] : BuildMissedPhases(aircraft, 0, true);
+    internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft)
+    {
+        if (aircraft.Phases?.ActiveApproach is not { Procedure: not null } clearance)
+        {
+            return [];
+        }
+
+        if ((clearance.MissedApproachFixes.Count > 0) && (GetMissedApproachAltitude(clearance.MissedApproachFixes) is null))
+        {
+            Log.LogWarning(
+                "{Callsign}: {Airport} {Approach} publishes no missed approach altitude on its missed fixes (data gap); the default climb applies",
+                aircraft.Callsign,
+                clearance.AirportCode,
+                clearance.ApproachId
+            );
+        }
+
+        return BuildMissedPhases(aircraft, 0, true);
+    }
 
     /// <summary>
     /// The missed approach's phases from its fix at <paramref name="fromFixIndex"/> (an index into the clearance's missed fixes,
@@ -2570,10 +2587,21 @@ public static class ApproachCommandHandler
             };
 
     /// <summary>
-    /// Extract the target altitude for GoAroundPhase from the first MAP fix altitude restriction.
-    /// Returns null if no altitude restriction found (caller falls back to default).
+    /// The missed approach altitude: the final holding altitude, the highest "at" or at-or-above altitude over the missed fixes
+    /// with the hold's included, or with at-or-below altitudes only the last one
+    /// (<see cref="ApproachNavigationPhase.PublishedMissedApproachAltitudeFt"/>, the one definition both sides read). Earlier
+    /// altitudes constrain the climb by their marking until their fix (<see cref="ApproachNavigationPhase.PublishedMissedCapFt"/>).
+    /// Null when the missed approach publishes no altitude (the caller falls back to its default).
     /// </summary>
-    internal static int? GetMissedApproachAltitude(IReadOnlyList<ApproachFix> mapFixes)
+    internal static int? GetMissedApproachAltitude(IReadOnlyList<ApproachFix> mapFixes) =>
+        (ApproachNavigationPhase.PublishedMissedApproachAltitudeFt(mapFixes) is { } ft) ? (int)ft : null;
+
+    /// <summary>
+    /// The first missed fix's altitude, whatever its marking: the climb-out a go-around with no altitude-terminated first leg
+    /// flies on runway heading before the missed navigation turns to that fix (<see cref="GoAroundHelper.ResolveClimbOutAltitude"/>).
+    /// Null when no missed fix carries one.
+    /// </summary>
+    internal static int? GetFirstMissedApproachAltitude(IReadOnlyList<ApproachFix> mapFixes)
     {
         foreach (ApproachFix fix in mapFixes)
         {

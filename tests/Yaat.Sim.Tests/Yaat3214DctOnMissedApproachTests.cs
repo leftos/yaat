@@ -701,7 +701,7 @@ public class Yaat3214DctOnMissedApproachTests
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, "CAPP S19R");
         IReadOnlyList<ApproachFix> missed = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach).MissedApproachFixes;
-        Assert.Equal(PublishedMissedAltitude, ApproachNavigationPhase.HighestPublishedMissedFloorFt(missed));
+        Assert.Equal(PublishedMissedAltitude, ApproachNavigationPhase.PublishedMissedApproachAltitudeFt(missed));
         aircraft.Altitude = altitude;
 
         Assert.Equal(expected, ApproachNavigationPhase.HoldAbovePublishedFt(aircraft, missed));

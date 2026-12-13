@@ -248,7 +248,7 @@ public class MissedApproachTests
     }
 
     [Fact]
-    public void GetMissedApproachAltitude_FromFirstRestriction()
+    public void GetMissedApproachAltitude_IsTheFinalHoldingAltitude()
     {
         var mapFixes = new List<ApproachFix>
         {
@@ -258,7 +258,7 @@ public class MissedApproachTests
 
         int? alt = ApproachCommandHandler.GetMissedApproachAltitude(mapFixes);
 
-        Assert.Equal(2000, alt);
+        Assert.Equal(3000, alt);
     }
 
     [Fact]
@@ -269,6 +269,62 @@ public class MissedApproachTests
         int? alt = ApproachCommandHandler.GetMissedApproachAltitude(mapFixes);
 
         Assert.Null(alt);
+    }
+
+    [Fact]
+    public void GetMissedApproachAltitude_AtOrBelowOnly_IsTheLastOne()
+    {
+        CifpLeg first = MapLeg1 with { Altitude = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrBelow, 1600) };
+        CifpLeg last = MapLeg2 with { Altitude = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrBelow, 2000) };
+        CifpApproachProcedure procedure = MakeProcedure(mapLegs: [first, last]);
+        using IDisposable _ = NavigationDatabase.ScopedOverride(MakeFixLookup());
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
+
+        Assert.Equal(2000, ApproachCommandHandler.GetMissedApproachAltitude(mapFixes));
+    }
+
+    public static TheoryData<int?, CifpAltitudeRestrictionType, int?> ClimbBeyondTriggerCases() =>
+        new()
+        {
+            // The cap (at or below 1,600 at MAPWP) above the trigger: the cap.
+            { 1000, CifpAltitudeRestrictionType.AtOrBelow, 1600 },
+            // The cap below the trigger: the trigger, so the go-around reaches its own target and hands over.
+            { 2000, CifpAltitudeRestrictionType.AtOrBelow, 2000 },
+            // No cap (at or above 1,600): the final altitude.
+            { 1000, CifpAltitudeRestrictionType.AtOrAbove, 5000 },
+            // No trigger: none.
+            { null, CifpAltitudeRestrictionType.AtOrBelow, null },
+        };
+
+    /// <summary>
+    /// The go-around's climb beyond its turn trigger: the final altitude (MHOLD at or above 5,000), no higher than the first
+    /// published cap and never below the trigger.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ClimbBeyondTriggerCases))]
+    public void ResolveClimbBeyondTriggerFt_CappedButNeverBelowTheTrigger(int? triggerFt, CifpAltitudeRestrictionType firstType, int? expectedFt)
+    {
+        AircraftState aircraft = MakeAircraft();
+        List<ApproachFix> mapFixes =
+        [
+            new("MAPWP", 37.02, -122.08, new CifpAltitudeRestriction(firstType, 1600)),
+            new("MHOLD", 37.03, -122.10, new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 5000)),
+        ];
+        aircraft.Phases!.ActiveApproach = new ApproachClearance
+        {
+            TransitionName = null,
+            ApproachId = "I28",
+            AirportCode = "KTEST",
+            RunwayId = "28",
+            FinalApproachCourse = new TrueHeading(280),
+            Procedure = null,
+            MissedApproachFixes = mapFixes,
+            MissedApproachTurnTriggerFt = triggerFt,
+        };
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        List<Phase> missed = [new ApproachNavigationPhase { Fixes = mapFixes, IsMissedApproach = true }];
+
+        Assert.Equal(expectedFt, GoAroundHelper.ResolveClimbBeyondTriggerFt(ctx, missed));
     }
 
     [Fact]

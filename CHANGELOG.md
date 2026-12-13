@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- A missed approach climbs to its final holding altitude, holding under an earlier at-or-below altitude until that fix, instead of stopping at the first fix's altitude.
 - Published missed approaches fly VI/CI legs to the intercept and VM/FM legs until vectored, and no longer turn back on an FA leg.
 - After a rewind or a recording restore mid-approach, a go-around flies the published missed approach again.
 - A scenario's scripted PUSHP that falls due during a running tow beside a held TAXI now waits for the tow to end, like other scripted commands.

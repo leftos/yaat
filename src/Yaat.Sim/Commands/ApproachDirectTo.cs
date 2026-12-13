@@ -204,7 +204,7 @@ internal static class ApproachDirectTo
         IReadOnlyList<ApproachFix> missed = aircraft.Phases?.ActiveApproach?.MissedApproachFixes ?? [];
         return aircraft.Targets.AssignedAltitude
             ?? ApproachNavigationPhase.HoldAbovePublishedFt(aircraft, missed)
-            ?? ApproachNavigationPhase.HighestPublishedMissedFloorFt(missed)
+            ?? ApproachNavigationPhase.PublishedMissedApproachAltitudeFt(missed)
             ?? (Math.Round(aircraft.Altitude / 100.0, MidpointRounding.AwayFromZero) * 100);
     }
 

@@ -987,7 +987,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     private double? MissedApproachClimbFt(PhaseContext ctx)
     {
-        double? climb = HigherOf(ctx.Targets.AssignedAltitude ?? ClimbToPublishedFt(ctx), AtcFloorAheadFt(ctx));
+        double? climb = HigherOf(ctx.Targets.AssignedAltitude ?? CappedClimbToPublishedFt(ctx), AtcFloorAheadFt(ctx));
         if ((_currentFixIndex < Fixes.Count) && (Fixes[_currentFixIndex].Altitude is { Source: CifpAltitudeRestrictionSource.Atc } crossing))
         {
             return CrossingTargetFt(crossing, climb ?? ctx.Aircraft.Altitude);
@@ -1004,7 +1004,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     internal static int? HoldAbovePublishedFt(AircraftState aircraft, IReadOnlyList<ApproachFix> missedFixes)
     {
-        if ((HighestPublishedMissedFloorFt(missedFixes) is not { } published) || (aircraft.Altitude < published))
+        if ((PublishedMissedApproachAltitudeFt(missedFixes) is not { } published) || (aircraft.Altitude < published))
         {
             return null;
         }
@@ -1076,28 +1076,99 @@ public sealed class ApproachNavigationPhase : Phase
     private IReadOnlyList<ApproachFix> MissedFixesOf(PhaseContext ctx) =>
         (ctx.Aircraft.Phases?.ActiveApproach is { MissedApproachFixes.Count: > 0 } clearance) ? clearance.MissedApproachFixes : Fixes;
 
-    /// <summary>The published missed-approach altitude while the aircraft is below it, else null.</summary>
-    private double? ClimbToPublishedFt(PhaseContext ctx) =>
-        ((HighestPublishedMissedFloorFt(MissedFixesOf(ctx)) is { } published) && (ctx.Aircraft.Altitude < published)) ? published : null;
+    /// <summary>
+    /// The published missed-approach climb (<see cref="ClimbToPublishedFt"/>) no higher than the lowest published "at" or
+    /// at-or-below altitude on the fixes still ahead (<see cref="PublishedMissedCapFt"/>), which holds until its fix is passed.
+    /// A cap never commands a descent: above it the present altitude is held to the nearest 100 ft, never below the cap (no
+    /// descent on the missed approach without a clearance; a climb that overshoots the cap levels on the hundred).
+    /// </summary>
+    private double? CappedClimbToPublishedFt(PhaseContext ctx)
+    {
+        if (ClimbToPublishedFt(ctx) is not { } published)
+        {
+            return null;
+        }
+
+        if (PublishedCapAheadFt(ctx) is not { } cap)
+        {
+            return published;
+        }
+
+        double held = Math.Round(ctx.Aircraft.Altitude / 100.0, MidpointRounding.AwayFromZero) * 100;
+        return Math.Min(published, Math.Max(cap, held));
+    }
 
     /// <summary>
-    /// The procedure's published missed-approach altitude: the highest published floor over all its missed fixes, the hold's
-    /// included (AIM 5-5-5.a.4: climb to the altitude specified in the missed approach procedure). It belongs to the
-    /// procedure, so a skipped fix does not lower it; a controller's crossing is no published floor. Null when none publishes
-    /// a floor, or for no fixes.
+    /// The lowest published cap on the fixes still ahead (<see cref="PublishedMissedCapFt"/>): this phase's from the fix flown
+    /// to, then on through the missed navigation phases that follow it up to the hold, as <see cref="AtcFloorAheadFt"/> reads
+    /// them, so a missed lead-in stays under a cap on the rest it leads to.
     /// </summary>
-    internal static double? HighestPublishedMissedFloorFt(IReadOnlyList<ApproachFix> missedFixes)
+    private double? PublishedCapAheadFt(PhaseContext ctx)
+    {
+        double? lowest = PublishedMissedCapFt(Fixes, _currentFixIndex);
+        if ((ctx.Aircraft.Phases is { } phases) && (phases.Phases.IndexOf(this) is var at and >= 0))
+        {
+            for (int i = at + 1; (i < phases.Phases.Count) && (phases.Phases[i] is ApproachNavigationPhase { IsMissedApproach: true } next); i++)
+            {
+                if (PublishedMissedCapFt(next.Fixes, 0) is { } cap)
+                {
+                    lowest = Math.Min(lowest ?? cap, cap);
+                }
+            }
+        }
+
+        return lowest;
+    }
+
+    /// <summary>The published missed-approach altitude while the aircraft is below it, else null.</summary>
+    private double? ClimbToPublishedFt(PhaseContext ctx) =>
+        ((PublishedMissedApproachAltitudeFt(MissedFixesOf(ctx)) is { } published) && (ctx.Aircraft.Altitude < published)) ? published : null;
+
+    /// <summary>
+    /// The procedure's published missed-approach altitude, the final holding altitude: the highest published floor (an "at",
+    /// at-or-above or window bottom) over all its missed fixes, the hold's included (AIM 5-5-5.a.4: climb to the altitude
+    /// specified in the missed approach procedure); with at-or-below altitudes only, the last one (the hold's, else the last
+    /// leg's). It belongs to the procedure, so a skipped fix does not lower it; a controller's crossing is no published
+    /// altitude. Earlier "at" and at-or-below altitudes cap the climb until their fix (<see cref="PublishedMissedCapFt"/>).
+    /// Null when none publishes an altitude, or for no fixes.
+    /// </summary>
+    internal static double? PublishedMissedApproachAltitudeFt(IReadOnlyList<ApproachFix> missedFixes)
     {
         double highest = 0;
+        double last = 0;
         foreach (ApproachFix fix in missedFixes)
         {
             if (fix.Altitude is { Source: not CifpAltitudeRestrictionSource.Atc } published)
             {
                 highest = Math.Max(highest, FloorFt(published));
+                last = published.Altitude1Ft;
             }
         }
 
-        return (highest > 0) ? highest : null;
+        double altitude = (highest > 0) ? highest : last;
+        return (altitude > 0) ? altitude : null;
+    }
+
+    /// <summary>
+    /// The lowest published upper limit (an "at", an at-or-below, a window's top) on the missed fixes from
+    /// <paramref name="from"/> on: the published missed climb goes no higher until that fix is passed (KOAK RNAV 12 Y: at or
+    /// below 1,600 until HISIS, then 5,400). AIM 5-5-5.a.3: the pilot "complies with the missed approach instructions for the
+    /// IAP being executed from the MAP, unless other missed approach instructions are specified by ATC", so a published "at"
+    /// or at-or-below altitude on a missed fix is met at that fix and the climb past it waits until the fix is passed. A
+    /// controller's crossing is not counted. Null when none is published.
+    /// </summary>
+    internal static double? PublishedMissedCapFt(IReadOnlyList<ApproachFix> missedFixes, int from)
+    {
+        double? cap = null;
+        for (int i = Math.Max(from, 0); i < missedFixes.Count; i++)
+        {
+            if ((missedFixes[i].Altitude is { Source: not CifpAltitudeRestrictionSource.Atc } published) && (UpperLimitFt(published) is { } upper))
+            {
+                cap = Math.Min(cap ?? upper, upper);
+            }
+        }
+
+        return cap;
     }
 
     /// <summary>
