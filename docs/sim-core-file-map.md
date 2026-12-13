@@ -278,8 +278,8 @@ VisualDetection.cs             # Static: TryAcquireAirport, TryAcquireAirportFor
                                # Maintained-contact variants (already-in-sight, weather-only incl. visibility-collapse × 1.25 tolerance): TryMaintainAirportContact, TryMaintainTrafficContact
                                # Airport visibility envelope AirportVisibilityRangeNm (vis × 0.869 × 1.5 × max(1, AGL/3000ft) — Koschmieder slab; shared by acquire + maintain; traffic keeps the literal cap)
                                # Returns VisualAcquisitionResult { Acquired, Reason, DistanceNm, MaxRangeNm }
-                               # VisualAcquisitionFailure enum: InClassA, AboveCeiling, MixedCeiling, BehindOwnship, OccludedByBank, OutOfRange, OppositeSideOfRunway
-                               # Forward hemisphere (traffic ±110°, airport ±120°), visibility, ceiling, bank angle occlusion (7110.65 §7-4-4.c.2), WTG-based traffic range
+                               # VisualAcquisitionFailure enum: InClassA, AboveCeiling, MixedCeiling, BehindOwnship, OccludedByBank, OutOfRange, OppositeSideOfRunway, AirportBehind
+                               # Field of view (traffic ±110°; airport 150°, no angle test inside 1.5 NM), visibility, ceiling, bank angle occlusion (7110.65 §7-4-4.c.2), WTG-based traffic range
                                # FL180 gate on airport (visual approach eligibility) but NOT traffic (pilots can see in Class A)
 VisualAcquisition.cs           # Static helpers: TryAcquireTraffic(ownship, target, weather), TryMaintainTrafficContact(...) and TryAcquireAirport(ownship, weather)
                                # Bundle METAR/elevation/bank-angle lookup around VisualDetection so ALL traffic paths (RTIS first-check,

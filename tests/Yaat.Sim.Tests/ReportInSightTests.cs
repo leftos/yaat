@@ -132,10 +132,9 @@ public class ReportInSightTests
         Assert.True(result.Success);
         Assert.False(ac.Approach.HasReportedFieldInSight);
         Assert.Contains("behind ownship", result.Message, StringComparison.OrdinalIgnoreCase);
-        // Pilot readback uses the real-world "field's behind us" idiom (no
-        // sim-internal "outside forward hemisphere" diagnostic).
-        Assert.Contains("field's behind us", ac.PendingPilotReadbacks[0], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("looking", ac.PendingPilotReadbacks[0], StringComparison.OrdinalIgnoreCase);
+        // Pilot readback says the field is behind and the pilot will look after the turn
+        // (no sim-internal view-limit diagnostic).
+        Assert.Equal("Negative contact, KOAK, the field is behind us, we'll look for it after the turn", ac.PendingPilotReadbacks[0]);
         Assert.DoesNotContain("hemisphere", ac.PendingPilotReadbacks[0], StringComparison.OrdinalIgnoreCase);
         Assert.IsType<FieldAcquisitionObservation>(Assert.Single(ac.PendingObservations));
     }

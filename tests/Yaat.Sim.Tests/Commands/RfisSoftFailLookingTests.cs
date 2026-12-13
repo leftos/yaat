@@ -41,7 +41,7 @@ public class RfisSoftFailLookingTests
 
         Assert.True(result.Success, $"Expected soft-fail success but got: {result.Message}");
         Assert.False(ac.Approach.HasReportedFieldInSight);
-        Assert.Contains("looking", ac.PendingPilotReadbacks[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Negative contact, KOAK, the field is behind us, we'll look for it after the turn", ac.PendingPilotReadbacks[0]);
 
         PilotObservation obs = Assert.Single(ac.PendingObservations);
         Assert.IsType<FieldAcquisitionObservation>(obs);
@@ -66,7 +66,7 @@ public class RfisSoftFailLookingTests
         Assert.Contains("behind ownship", result.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("hemisphere", ac.PendingPilotReadbacks[0], StringComparison.OrdinalIgnoreCase);
         // Real-world pilot idiom — actionable for the controller (cue to offer a vector).
-        Assert.Contains("field's behind us", ac.PendingPilotReadbacks[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Negative contact, KOAK, the field is behind us, we'll look for it after the turn", ac.PendingPilotReadbacks[0]);
     }
 
     [Fact]

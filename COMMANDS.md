@@ -1806,7 +1806,7 @@ Example: `RTIS 3 5 W B737 024` renders *"Traffic, 3 o'clock, 5 miles, westbound,
 
 All three forms can be spoken via the speech recognizer ("traffic off your nose and to the right, two miles, a Cessna"; "traffic on a two-mile right base for runway two-eight right, a Mooney"; "traffic over the Oakland Coliseum, a Cessna") — landmark names resolve to their fix identifier through the pronunciation pre-pass.
 
-`RTIS` and `RFIS` **fail soft**: if the pilot can't acquire the target on the first check, the command still succeeds, the pilot reports a diagnostic-free readback (e.g. *"Negative contact, LEAD, looking"* (the RPO terminal's line; the spoken and solo forms drop the traffic callsign), *"Negative contact, KOAK, on top, looking"*, *"in the turn, looking"*, *"field's behind us, looking"*), and the pilot keeps re-checking acquisition each tick.
+`RTIS` and `RFIS` **fail soft**: if the pilot can't acquire the target on the first check, the command still succeeds, the pilot reports a diagnostic-free readback (e.g. *"Negative contact, LEAD, looking"* (the RPO terminal's line; the spoken and solo forms drop the traffic callsign), *"Negative contact, KOAK, on top, looking"*, *"in the turn, looking"*, *"the field is behind us, we'll look for it after the turn"*), and the pilot keeps re-checking acquisition each tick.
 
 A traffic lookout (`RTIS`) is not open-ended: after two minutes of sim time, or when the airborne pilot touches down, the pilot stops looking and reports once "still negative contact on that traffic" (the RPO terminal adds the traffic's callsign). A new `RTIS` re-arms it. Field lookouts (`RFIS`) do not lapse.
 

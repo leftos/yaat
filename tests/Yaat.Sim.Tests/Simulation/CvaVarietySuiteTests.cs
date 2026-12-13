@@ -457,7 +457,19 @@ public sealed partial class CvaVarietySuiteTests
                 + "and overshoots the final turn by 26 deg",
             ["ExcessTurnDeg", "ReversalDeg", "TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
         ),
-        [11] = new("(YAAT-3151) RFIS never resolves directly over KFAT: the field is judged behind ownship", ["NotInSight"]),
+        [11] = new(
+            "(YAAT-3156, YAAT-3154, YAAT-3158, YAAT-3153) Over KFAT the field is in sight, then the join lies 27 deg inside the PAPI cone, "
+                + "the turns add 93 deg, the gate passes 30 deg off course at 18 deg bank; 682 fpm at touchdown, slows 2.0 kt/s on the path",
+            [
+                "GateTrackErrorDeg",
+                "GateCrossTrackNm",
+                "MaxBankBelowGateDeg",
+                "ExcessTurnDeg",
+                "JoinInsidePapiCone",
+                "TouchdownSinkFpmMax",
+                "MaxDecelKtsPerSec",
+            ]
+        ),
         [12] = new("(YAAT-3153) B738 from behind the runway slows 1.7 kt/s on the path", ["MaxDecelKtsPerSec"]),
         [13] = new(
             "(YAAT-3153, YAAT-3158) DH8D from beyond the far end slows 1.9 kt/s on the path and touches down at 649 fpm",
@@ -477,7 +489,10 @@ public sealed partial class CvaVarietySuiteTests
             "(YAAT-3158, YAAT-3153) B738 from downwind abeam the threshold touches down at 672 fpm and slows 1.7 kt/s on the path",
             ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
         ),
-        [21] = new("(YAAT-3151) RFIS never resolves on downwind abeam the 28R threshold: the field is judged behind ownship", ["NotInSight"]),
+        [21] = new(
+            "(YAAT-3156) C172 abeam the 28R threshold on downwind has the field in sight, then passes the gate 58 deg off the final course",
+            ["GateTrackErrorDeg", "GateCrossTrackNm", "GateBankDeg"]
+        ),
         [22] = new(
             "(YAAT-3152, YAAT-3153) B738 on FH for a 60 degree join leaves the assigned heading before the turn point; slows 2.0 kt/s on the path",
             ["HeldAssignedHeading", "MaxDecelKtsPerSec"]

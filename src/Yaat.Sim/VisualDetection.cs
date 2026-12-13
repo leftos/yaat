@@ -21,10 +21,9 @@ public enum VisualAcquisitionFailure
     MixedCeiling,
 
     /// <summary>
-    /// Target bearing lies outside the ownship's field of view: ±90° for traffic
-    /// (a point target must fall inside the forward scan), ±120° for the airport
-    /// (a runway complex is visible out the side window; AIM §8-1-6.c.2 arc plus
-    /// a head turn).
+    /// Target bearing lies outside the ownship's ±110° field of view (a point target
+    /// must fall inside the forward scan). Traffic only; the airport's own case is
+    /// <see cref="AirportBehind"/>.
     /// </summary>
     BehindOwnship,
 
@@ -36,6 +35,11 @@ public enum VisualAcquisitionFailure
 
     /// <summary>Airport-with-runway variant: ownship would have to overfly the field to reach the approach end.</summary>
     OppositeSideOfRunway,
+
+    /// <summary>
+    /// The airport bears more than 150° off the nose while ownship is at least 1.5 NM from it horizontally. Airport only.
+    /// </summary>
+    AirportBehind,
 }
 
 /// <summary>
@@ -119,15 +123,23 @@ public static class VisualDetection
     // (~60° neck + ~45° eye), so it is a ceiling rather than a comfortable value —
     // it covers a 3 o'clock call fully and the near half of a 4 o'clock call.
     // The airport is a runway complex that only has to be within the field of
-    // view, not foveated, so it gets the full bounded head turn (§8-1-8.j.1
-    // expects pilots to move their heads around door posts and wings): ±120°,
-    // which covers a standard downwind through abeam-the-numbers. Note the
+    // view, not foveated, and the FAA text puts no bearing limit on seeing it
+    // (AIM 5-4-23.a; 7110.65 7-4-3.a and .f), so it counts as in view up to 150°
+    // off the nose: a pilot moves around door posts and wings (§8-1-8.j.1) and
+    // looks back over the shoulder through a downwind and abeam the numbers.
+    // Inside AirportCloseInNm the angle test is skipped altogether: the pilot
+    // looks down at the field, whose ARP bearing is meaningless there. Note the
     // visibility envelope below applies only under MetarParser.UnrestrictedVisibilitySm:
     // the 9SM-capped vs 10SM-uncapped step is deliberate, not a bug to smooth —
     // sub-10 visibility is definitionally an obscured air mass (AIM §7-1-15),
     // at-or-above-10 is a censored "10 or more" that asserts no limit.
     private const double TrafficForwardHemisphereDeg = 110.0;
-    private const double AirportForwardHemisphereDeg = 120.0;
+    internal const double AirportViewLimitDeg = 150.0;
+    private const double AirportCloseInNm = 1.5;
+
+    // Approach-side window for the runway variant: the aircraft is on the approach
+    // side or on a downwind/crosswind that can reasonably join.
+    private const double ApproachSideLimitDeg = 120.0;
 
     // Geometric horizon = 1.23 * sqrt(eye-height in ft), in nm.
     // Half is a defensible upper bound for visual airport acquisition: full
@@ -213,7 +225,7 @@ public static class VisualDetection
     /// reported the field in sight. Runs ONLY weather-driven obstructions (Class A
     /// floor, BKN/OVC layer above the aircraft, and a flight-visibility collapse
     /// below the distance to the field); skips the target-finding geometric checks
-    /// (BehindOwnship, OppositeSideOfRunway, OccludedByBank, and the horizon /
+    /// (AirportBehind, OppositeSideOfRunway, OccludedByBank, and the horizon /
     /// conspicuity range caps).
     ///
     /// Rationale: the airport is a multi-acre polygon the pilot is approaching or
@@ -505,14 +517,12 @@ public static class VisualDetection
             return VisualAcquisitionResult.FailLayer(VisualAcquisitionFailure.AboveCeiling, distance, maxRange, above);
         }
 
-        // Field-of-view check: the airport gets the wider ±120° gate (see the
-        // hemisphere constants above) — a runway complex is visible out the side
-        // window without being foveated, unlike a point traffic target.
+        // Field-of-view check: the airport is in view up to AirportViewLimitDeg off
+        // the nose, and at any bearing inside AirportCloseInNm (see the constants above).
         double bearing = GeoMath.BearingTo(aircraft.Position, new LatLon(airportLat, airportLon));
-        double angleDiff = aircraft.TrueHeading.AbsAngleTo(new TrueHeading(bearing));
-        if (angleDiff > AirportForwardHemisphereDeg)
+        if (IsAirportBehind(aircraft.TrueHeading, bearing, distance))
         {
-            return VisualAcquisitionResult.Fail(VisualAcquisitionFailure.BehindOwnship, distance, maxRange);
+            return VisualAcquisitionResult.Fail(VisualAcquisitionFailure.AirportBehind, distance, maxRange);
         }
 
         // Bank angle occlusion: airport is always below the aircraft
@@ -526,22 +536,31 @@ public static class VisualDetection
             return VisualAcquisitionResult.Fail(VisualAcquisitionFailure.OutOfRange, distance, maxRange);
         }
 
-        // Runway direction check: aircraft should not need to overfly the airport.
-        // The bearing FROM the airport TO the aircraft should be within ±120° of the
-        // runway's reciprocal (approach side). This means the aircraft is on the
-        // approach side or on a downwind/crosswind that can reasonably join.
-        if (runwayHeading is { } rwyHdg)
+        if ((runwayHeading is { } rwyHdg) && IsOnOppositeSideOfRunway(new LatLon(airportLat, airportLon), aircraft.Position, rwyHdg, distance))
         {
-            TrueHeading approachSide = rwyHdg.ToReciprocal();
-            double bearingFromAirport = GeoMath.BearingTo(new LatLon(airportLat, airportLon), aircraft.Position);
-            double sideAngle = approachSide.AbsAngleTo(new TrueHeading(bearingFromAirport));
-            if (sideAngle > 120.0)
-            {
-                return VisualAcquisitionResult.Fail(VisualAcquisitionFailure.OppositeSideOfRunway, distance, maxRange);
-            }
+            return VisualAcquisitionResult.Fail(VisualAcquisitionFailure.OppositeSideOfRunway, distance, maxRange);
         }
 
         return VisualAcquisitionResult.Success(distance, maxRange);
+    }
+
+    // Inside AirportCloseInNm the pilot looks down at the field, so no bearing puts it behind.
+    private static bool IsAirportBehind(TrueHeading heading, double bearingToAirport, double distanceNm) =>
+        (distanceNm >= AirportCloseInNm) && (heading.AbsAngleTo(new TrueHeading(bearingToAirport)) > AirportViewLimitDeg);
+
+    // Runway direction check: aircraft should not need to overfly the airport. The
+    // bearing FROM the airport TO the aircraft should be within ApproachSideLimitDeg of
+    // the runway's reciprocal (approach side). Inside AirportCloseInNm the aircraft is
+    // over or beside the field, where that bearing says nothing about which side it is on.
+    private static bool IsOnOppositeSideOfRunway(LatLon airport, LatLon aircraftPosition, TrueHeading runwayHeading, double distanceNm)
+    {
+        if (distanceNm < AirportCloseInNm)
+        {
+            return false;
+        }
+
+        double bearingFromAirport = GeoMath.BearingTo(airport, aircraftPosition);
+        return runwayHeading.ToReciprocal().AbsAngleTo(new TrueHeading(bearingFromAirport)) > ApproachSideLimitDeg;
     }
 
     /// <summary>

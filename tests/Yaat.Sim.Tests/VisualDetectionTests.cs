@@ -115,14 +115,14 @@ public class VisualDetectionTests
     }
 
     [Fact]
-    public void CanSeeAirport_Beyond120_False()
+    public void CanSeeAirport_At135_True()
     {
-        // Field bears 180, heading 045 → 135° off the nose: aft of the wing line,
-        // outside even the widened airport hemisphere.
+        // Field bears 180, heading 045 → 135° off the nose: aft of the wing line but
+        // inside the airport's 150° view limit.
         AircraftState ac = MakeAircraft(37.77, -122.221, heading: 45, altitude: 3000);
         VisualAcquisitionResult result = VisualDetection.TryAcquireAirport(ac, AptLat, AptLon, AptElev, null, 10.0, 0.0, LargeCap);
-        Assert.False(result.Acquired);
-        Assert.Equal(VisualAcquisitionFailure.BehindOwnship, result.Reason);
+        Assert.True(result.Acquired);
+        Assert.Equal(VisualAcquisitionFailure.None, result.Reason);
     }
 
     [Fact]

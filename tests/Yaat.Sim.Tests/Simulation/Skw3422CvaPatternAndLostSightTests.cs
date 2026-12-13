@@ -137,9 +137,9 @@ public class Skw3422CvaPatternAndLostSightTests(ITestOutputHelper output)
             IndicatedAirspeed = 130,
         };
 
-        // Confirm the geometry actually trips the old method (sanity check that the
-        // configuration is the real-world short-final case, not something benign).
-        VisualAcquisitionResult oldResult = VisualDetection.TryAcquireAirportForRunway(
+        // The acquisition judge acquires here too: the aircraft is inside the 1.5 NM
+        // close-in distance, where the airport angle and runway-side tests are skipped.
+        VisualAcquisitionResult acquired = VisualDetection.TryAcquireAirportForRunway(
             aircraft,
             airportLat: 37.7240,
             airportLon: -122.2199,
@@ -150,11 +150,11 @@ public class Skw3422CvaPatternAndLostSightTests(ITestOutputHelper output)
             bankAngleDeg: 0.0,
             airportSizeCapNm: 25.0
         );
-        Assert.False(oldResult.Acquired);
-        output.WriteLine($"Old TryAcquireAirportForRunway: Acquired=false, Reason={oldResult.Reason} (false positive — bug)");
+        Assert.True(acquired.Acquired, $"TryAcquireAirportForRunway close in: got Reason={acquired.Reason}");
+        Assert.Equal(VisualAcquisitionFailure.None, acquired.Reason);
 
-        // New method: weather/Class-A only, no finding-geometry checks. Should acquire
-        // (10SM is the censored maximum, so visibility never caps here either).
+        // Maintained contact runs weather and Class A only, no finding geometry, so it keeps
+        // the field (10SM is the censored maximum, so visibility never caps here either).
         VisualAcquisitionResult maintained = VisualDetection.TryMaintainAirportContact(
             aircraft,
             airportElevation: 9.0,

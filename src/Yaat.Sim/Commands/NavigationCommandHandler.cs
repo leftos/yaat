@@ -4189,9 +4189,9 @@ internal static class NavigationCommandHandler
     ///   <see cref="VisualAcquisitionFailure.InClassA"/> the issue is altitude,
     ///   not a deck, so the readback collapses to the default — the controller
     ///   already knows why at FL180+.
-    /// - "Field's behind us" is a real-world idiom for
-    ///   <see cref="VisualAcquisitionFailure.BehindOwnship"/> and is actionable
-    ///   for the controller (cue to offer a vector).
+    /// - "The field is behind us, we'll look for it after the turn" is the
+    ///   pilot's reply for <see cref="VisualAcquisitionFailure.AirportBehind"/>;
+    ///   it is actionable for the controller (cue to offer a vector).
     /// - <see cref="VisualAcquisitionFailure.OppositeSideOfRunway"/> stays in
     ///   the default arm; runway side isn't standard pilot phraseology in this
     ///   reply.
@@ -4203,7 +4203,7 @@ internal static class NavigationCommandHandler
         {
             VisualAcquisitionFailure.OccludedByBank => $"Negative contact, {airportId}, in the turn, looking",
             VisualAcquisitionFailure.AboveCeiling => $"Negative contact, {airportId}, on top, looking",
-            VisualAcquisitionFailure.BehindOwnship => $"Negative contact, {airportId}, field's behind us, looking",
+            VisualAcquisitionFailure.AirportBehind => $"Negative contact, {airportId}, the field is behind us, we'll look for it after the turn",
             _ => $"Negative contact, {airportId}, looking",
         };
 
@@ -4223,7 +4223,8 @@ internal static class NavigationCommandHandler
         {
             VisualAcquisitionFailure.InClassA => "ownship in Class Alpha",
             VisualAcquisitionFailure.AboveCeiling => $"{airportId} below {FormatLayer(r.BindingLayer)} (cloud deck blocking ground view)",
-            VisualAcquisitionFailure.BehindOwnship => $"{airportId} behind ownship (outside forward hemisphere)",
+            VisualAcquisitionFailure.AirportBehind =>
+                $"{airportId} behind ownship (more than {VisualDetection.AirportViewLimitDeg:F0} deg off the nose)",
             VisualAcquisitionFailure.OccludedByBank => $"{airportId} on high-wing side during bank (occluded)",
             VisualAcquisitionFailure.OutOfRange =>
                 $"{airportId} {r.DistanceNm:F1} nm away, max visual {r.MaxRangeNm:F1} nm{VisibilityQualifier(metar)}",
