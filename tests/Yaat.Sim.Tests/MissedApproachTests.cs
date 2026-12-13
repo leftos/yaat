@@ -399,7 +399,7 @@ public class MissedApproachTests
     }
 
     [Fact]
-    public void ManualGoAround_WithAltOverride_NoMapPhases()
+    public void ManualGoAround_WithAltOnly_KeepsMapPhases()
     {
         AircraftState aircraft = MakeAircraft();
         CifpApproachProcedure procedure = MakeProcedure();
@@ -427,8 +427,10 @@ public class MissedApproachTests
 
         Assert.True(result.Success);
 
-        var phaseTypes = aircraft.Phases.Phases.Select(p => p.GetType()).ToList();
-        Assert.DoesNotContain(typeof(ApproachNavigationPhase), phaseTypes);
+        GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(aircraft.Phases.CurrentPhase);
+        Assert.Contains(aircraft.Phases.Phases, p => p is ApproachNavigationPhase { IsMissedApproach: true });
+        Assert.True(goAround.HandsOverAtMissedApproachPoint);
+        Assert.Equal(5000, aircraft.Targets.AssignedAltitude);
     }
 
     [Fact]

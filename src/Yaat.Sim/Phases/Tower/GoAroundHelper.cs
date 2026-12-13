@@ -45,10 +45,12 @@ internal static class GoAroundHelper
         // For instrument approaches with MAP data, queue the published missed-approach phases.
         List<Phase> missedApproachPhases = isPattern ? [] : ApproachCommandHandler.BuildMissedApproachPhases(ctx.Aircraft);
 
+        (int? climbOutFt, int? climbBeyondTriggerFt, bool handsOver) = ResolveMissedApproachClimbOut(ctx, isPattern, missedApproachPhases, null);
         var goAround = new GoAroundPhase
         {
-            TargetAltitude = ResolveClimbOutAltitude(ctx, isPattern, missedApproachPhases),
-            ClimbBeyondTriggerFt = ResolveClimbBeyondTriggerFt(ctx, missedApproachPhases),
+            TargetAltitude = climbOutFt,
+            ClimbBeyondTriggerFt = climbBeyondTriggerFt,
+            HandsOverAtMissedApproachPoint = handsOver,
             ReenterPattern = isPattern,
             NextLandingFullStop = CaptureLandingFullStopIntent(ctx.Aircraft.Phases),
         };
@@ -126,17 +128,17 @@ internal static class GoAroundHelper
     /// Resolve the climb-out target altitude for a go-around when the controller did not specify one: when missed-approach
     /// phases were built, the altitude the published missed approach turns at when it has one
     /// (<see cref="ApproachClearance.MissedApproachTurnTriggerFt"/>: the go-around flies its first leg to it, then the missed
-    /// approach turns and climbs on), else the first missed fix's altitude
-    /// (<see cref="ApproachCommandHandler.GetFirstMissedApproachAltitude"/>: the missed navigation then turns to that fix and
-    /// climbs on); otherwise pattern altitude less the upwind's handoff margin (AIM 4-3-2) for a pattern go-around, otherwise
-    /// null (the phase self-clears at 2000 ft AGL).
+    /// approach turns and climbs on), else the published missed-approach altitude no higher than the lowest published cap on
+    /// the missed fixes (<see cref="CappedMissedApproachAltitudeFt"/>: the go-around climbs toward it to the missed approach
+    /// point and hands over to the missed navigation there); otherwise pattern altitude less the upwind's handoff margin
+    /// (AIM 4-3-2) for a pattern go-around, otherwise null (the phase self-clears at 2000 ft AGL).
     /// </summary>
     internal static int? ResolveClimbOutAltitude(PhaseContext ctx, bool isPattern, IReadOnlyList<Phase> missedApproachPhases)
     {
         if (missedApproachPhases.Count > 0)
         {
             ApproachClearance clearance = ctx.Aircraft.Phases!.ActiveApproach!;
-            return clearance.MissedApproachTurnTriggerFt ?? ApproachCommandHandler.GetFirstMissedApproachAltitude(clearance.MissedApproachFixes);
+            return clearance.MissedApproachTurnTriggerFt ?? CappedMissedApproachAltitudeFt(clearance.MissedApproachFixes);
         }
 
         // AIM 4-3-2: hand off to UpwindPhase at pattern altitude less its crosswind-turn margin, so
@@ -153,8 +155,8 @@ internal static class GoAroundHelper
     /// The altitude a go-around flying the published missed approach climbs to while its climb-out target is the missed
     /// approach's turn altitude (<see cref="GoAroundPhase.ClimbBeyondTriggerFt"/>): the published missed-approach altitude, no
     /// higher than the lowest published cap on the missed fixes (<see cref="ApproachNavigationPhase.PublishedMissedCapFt"/>), and
-    /// never below the turn trigger, so the go-around still reaches its own target and hands over. Null with no
-    /// missed-approach phases or no turn altitude.
+    /// never below the turn trigger, so the go-around still reaches its own target and hands over; the turn altitude itself
+    /// when the missed fixes publish none. Null with no missed-approach phases or no turn altitude.
     /// </summary>
     internal static int? ResolveClimbBeyondTriggerFt(PhaseContext ctx, IReadOnlyList<Phase> missedApproachPhases)
     {
@@ -163,12 +165,48 @@ internal static class GoAroundHelper
             return null;
         }
 
-        IReadOnlyList<ApproachFix> missedFixes = clearance.MissedApproachFixes;
-        int? missedFt = ApproachCommandHandler.GetMissedApproachAltitude(missedFixes);
         int triggerFt = clearance.MissedApproachTurnTriggerFt.Value;
+        return Math.Max(CappedMissedApproachAltitudeFt(clearance.MissedApproachFixes) ?? triggerFt, triggerFt);
+    }
+
+    /// <summary>
+    /// The published missed-approach altitude (<see cref="ApproachCommandHandler.GetMissedApproachAltitude"/>), lowered to the
+    /// lowest published cap on the missed fixes (<see cref="ApproachNavigationPhase.PublishedMissedCapFt"/>) when that is below
+    /// it. Null when the missed approach publishes no altitude.
+    /// </summary>
+    private static int? CappedMissedApproachAltitudeFt(IReadOnlyList<ApproachFix> missedFixes)
+    {
+        int? missedFt = ApproachCommandHandler.GetMissedApproachAltitude(missedFixes);
         return ((missedFt is { } ft) && (ApproachNavigationPhase.PublishedMissedCapFt(missedFixes, 0) is { } cap) && (cap < ft))
-            ? Math.Max((int)cap, triggerFt)
+            ? (int)cap
             : missedFt;
+    }
+
+    /// <summary>
+    /// Whether a go-around hands over to the missed navigation at the missed approach point
+    /// (<see cref="GoAroundPhase.HandsOverAtMissedApproachPoint"/>): it flies a published missed approach whose first leg has
+    /// no coded turn altitude (no <see cref="ApproachClearance.MissedApproachTurnTriggerFt"/>).
+    /// </summary>
+    internal static bool HandsOverAtMissedApproachPoint(PhaseContext ctx, IReadOnlyList<Phase> missedApproachPhases) =>
+        (missedApproachPhases.Count > 0) && (ctx.Aircraft.Phases?.ActiveApproach?.MissedApproachTurnTriggerFt is null);
+
+    /// <summary>
+    /// The climb-out of a go-around that flies the published missed approach, or of any other with no altitude given: its
+    /// target (<see cref="ResolveClimbOutAltitude"/>), the altitude it climbs to past a coded turn altitude
+    /// (<see cref="ResolveClimbBeyondTriggerFt"/>, or <paramref name="keptAssignedFt"/>, the altitude given with a go-around that
+    /// keeps the published missed approach) and whether it hands over at the missed approach point
+    /// (<see cref="HandsOverAtMissedApproachPoint(PhaseContext, IReadOnlyList{Phase})"/>).
+    /// </summary>
+    internal static (int? TargetAltitude, int? ClimbBeyondTriggerFt, bool HandsOver) ResolveMissedApproachClimbOut(
+        PhaseContext ctx,
+        bool isPattern,
+        IReadOnlyList<Phase> missedApproachPhases,
+        int? keptAssignedFt
+    )
+    {
+        int? climbBeyondTriggerFt = ResolveClimbBeyondTriggerFt(ctx, missedApproachPhases);
+        int? beyondFt = ((keptAssignedFt is { } assignedFt) && (climbBeyondTriggerFt is not null)) ? assignedFt : climbBeyondTriggerFt;
+        return (ResolveClimbOutAltitude(ctx, isPattern, missedApproachPhases), beyondFt, HandsOverAtMissedApproachPoint(ctx, missedApproachPhases));
     }
 
     /// <summary>

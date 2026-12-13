@@ -458,7 +458,7 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
 
         CommandResult goAround = session.Engine.SendCommand(callsign, "GA");
         Assert.True(goAround.Success, goAround.Message);
-        session.TickUntil(a => a.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 300);
+        session.TickUntil(a => a.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 600);
         Phase? current = session.Aircraft().Phases?.CurrentPhase;
         if (current is not ApproachNavigationPhase { IsMissedApproach: true } missed)
         {

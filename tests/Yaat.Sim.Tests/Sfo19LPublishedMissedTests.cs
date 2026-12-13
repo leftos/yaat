@@ -98,13 +98,12 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     public void BareGoAround_TurnsTowardPrtlaAtTheTrigger_AndClimbsToTheMissedAltitude()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnShortFinal(GoAroundDistanceNm);
-        double mapNm = MapDistanceNm(aircraft);
         Send(engine, aircraft, "GA");
         Assert.IsType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
 
         TurnStart turn = TickToTurnStart(engine, aircraft, 300);
         output.WriteLine($"turn toward PRTLA began {turn.Seconds} s after the go-around at {turn.Altitude:F0} ft, {turn.AlongTrackNm:F2} NM");
-        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn, mapNm);
+        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn);
         Assert.True(turn.Seconds <= 45, $"the turn began {turn.Seconds} s after the go-around");
 
         TickUntil(engine, aircraft, () => aircraft.Altitude >= PublishedMissedFt - 50, 600);
@@ -118,16 +117,15 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     public void BareGoAround_WellBeforeTheMap_ClimbsThroughTheTriggerAndTurnsOnlyPastTheMap()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnShortFinal(3.0);
-        double mapNm = MapDistanceNm(aircraft);
         Send(engine, aircraft, "GA");
         Assert.IsType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
 
         MagneticHeading start = aircraft.MagneticHeading;
         bool throughTriggerBeforeTheMap = false;
-        for (int t = 0; AlongTrackToThresholdNm(aircraft) > mapNm; t++)
+        for (int t = 0; AlongTrackToThresholdNm(aircraft) > 0.0; t++)
         {
             Assert.True(t < 300, "never reached the MAP");
-            throughTriggerBeforeTheMap |= (aircraft.Altitude >= TriggerFt + 100) && (AlongTrackToThresholdNm(aircraft) > mapNm + 0.5);
+            throughTriggerBeforeTheMap |= (aircraft.Altitude >= TriggerFt + 100) && (AlongTrackToThresholdNm(aircraft) > 0.5);
             double off = start.AbsAngleTo(aircraft.MagneticHeading);
             Assert.True(off <= 5.0, $"t={t}: turned {off:F1} deg at {AlongTrackToThresholdNm(aircraft):F2} NM, before the MAP");
             Assert.IsType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
@@ -137,7 +135,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
         Assert.True(throughTriggerBeforeTheMap, "the go-around did not climb through 1,100 before the MAP");
         TurnStart turn = TickToTurnStart(engine, aircraft, 120);
         output.WriteLine($"turn toward PRTLA began {turn.Seconds} s past the MAP at {turn.Altitude:F0} ft, {turn.AlongTrackNm:F2} NM");
-        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn, mapNm);
+        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn);
     }
 
     /// <summary>
@@ -148,14 +146,13 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     public void AltitudeOnlyGoAround_AboveTheTrigger_TurnsAtTheTriggerAndLevelsAtTheAssignedAltitude()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnShortFinal(GoAroundDistanceNm);
-        double mapNm = MapDistanceNm(aircraft);
         CommandResult result = PatternCommandHandler.TryGoAround(new GoAroundCommand(null, 3000, null, RunwayHeading: false), aircraft, null);
         Assert.True(result.Success, result.Message);
         AssertMissedQueued(aircraft);
 
         TurnStart turn = TickToTurnStart(engine, aircraft, 300);
         output.WriteLine($"turn toward PRTLA began {turn.Seconds} s after the go-around at {turn.Altitude:F0} ft, {turn.AlongTrackNm:F2} NM");
-        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn, mapNm);
+        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn);
 
         double highest = aircraft.Altitude;
         for (int t = 0; t < 420; t++)
@@ -226,7 +223,6 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     public void GoAroundBeforeTheMap_SnapshotRoundTrip_StillTurnsOnlyPastTheMap()
     {
         (SimulationEngine engine, AircraftState aircraft) = OnShortFinal(3.0);
-        double mapNm = MapDistanceNm(aircraft);
         Send(engine, aircraft, "GA");
         for (int t = 0; t < 10; t++)
         {
@@ -239,7 +235,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
         resumed.World.AddAircraft(restored);
 
         MagneticHeading start = restored.MagneticHeading;
-        for (int t = 0; AlongTrackToThresholdNm(restored) > mapNm; t++)
+        for (int t = 0; AlongTrackToThresholdNm(restored) > 0.0; t++)
         {
             Assert.True(t < 300, "never reached the MAP");
             Assert.IsType<GoAroundPhase>(restored.Phases?.CurrentPhase);
@@ -250,7 +246,7 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
 
         TurnStart turn = TickToTurnStart(resumed, restored, 120);
         output.WriteLine($"restored: turn toward PRTLA began {turn.Seconds} s past the MAP at {turn.Altitude:F0} ft, {turn.AlongTrackNm:F2} NM");
-        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn, mapNm);
+        AssertTurnAtTheLaterOfTheMapAndTheTrigger(turn);
     }
 
     internal static CifpApproachProcedure Procedure(string approachId) =>
@@ -303,14 +299,11 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
     private sealed record TurnStart(int Seconds, double Altitude, double AlongTrackNm);
 
     /// <summary>The turn began at the later of the MAP and the trigger: past the MAP and at or above 1,100.</summary>
-    private static void AssertTurnAtTheLaterOfTheMapAndTheTrigger(TurnStart turn, double mapNm)
+    private static void AssertTurnAtTheLaterOfTheMapAndTheTrigger(TurnStart turn)
     {
-        Assert.True(turn.AlongTrackNm <= mapNm, $"turned {turn.AlongTrackNm:F2} NM from the threshold, before the MAP at {mapNm:F2} NM");
+        Assert.True(turn.AlongTrackNm <= 0.0, $"turned {turn.AlongTrackNm:F2} NM from the threshold, before the MAP (the threshold)");
         Assert.True(turn.Altitude >= TriggerFt - 50, $"turned at {turn.Altitude:F0} ft, below the 1,100 trigger");
     }
-
-    /// <summary>The 19L MAP's distance from the threshold, as the clearance carries it (0.5 NM when it carries none).</summary>
-    private static double MapDistanceNm(AircraftState aircraft) => aircraft.Phases?.ActiveApproach?.MapDistanceNm ?? 0.5;
 
     /// <summary>The aircraft's distance to the 19L threshold along the runway course (negative past it).</summary>
     private static double AlongTrackToThresholdNm(AircraftState aircraft)

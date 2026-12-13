@@ -2225,8 +2225,8 @@ public static class ApproachCommandHandler
             }
 
             // A runway-fix MAP (RW28R) carries no position: the CIFP has none for it and no fix table has it, so
-            // resolving it only logs a miss. ExtractMapAltitude treats the same legs as having no value;
-            // FinalApproachPhase deliberately falls back to its 0.5 nm default.
+            // resolving it only logs a miss. ExtractMapAltitude treats the same legs as having no value; GoAroundPhase takes the
+            // runway threshold as the MAP. FinalApproachPhase's 0.5 nm default is its cleared-to-land decision point, not the MAP.
             if (IsRunwayFixIdentifier(leg.FixIdentifier))
             {
                 continue;
@@ -2595,24 +2595,6 @@ public static class ApproachCommandHandler
     /// </summary>
     internal static int? GetMissedApproachAltitude(IReadOnlyList<ApproachFix> mapFixes) =>
         (ApproachNavigationPhase.PublishedMissedApproachAltitudeFt(mapFixes) is { } ft) ? (int)ft : null;
-
-    /// <summary>
-    /// The first missed fix's altitude, whatever its marking: the climb-out a go-around with no altitude-terminated first leg
-    /// flies on runway heading before the missed navigation turns to that fix (<see cref="GoAroundHelper.ResolveClimbOutAltitude"/>).
-    /// Null when no missed fix carries one.
-    /// </summary>
-    internal static int? GetFirstMissedApproachAltitude(IReadOnlyList<ApproachFix> mapFixes)
-    {
-        foreach (ApproachFix fix in mapFixes)
-        {
-            if (fix.Altitude is { } alt)
-            {
-                return alt.Altitude1Ft;
-            }
-        }
-
-        return null;
-    }
 
     /// <summary>
     /// Extract holding pattern data from the MAP legs (HA/HF/HM terminator on the last fix).

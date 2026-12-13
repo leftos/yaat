@@ -4,6 +4,9 @@
 
 ### Changed
 
+- A go-around on a published missed approach tracks the final approach course to the missed approach point before turning, and an ILS go-around waits for the runway threshold.
+- A missed approach whose first leg goes to a fix turns toward it at the missed approach point once 400 ft above the field, climbing on, instead of flying runway heading to the full altitude.
+- A go-around with only an altitude keeps the published missed approach on every approach that has one, levelling at that altitude.
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
 
 ### Fixed

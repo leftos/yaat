@@ -19,8 +19,8 @@ namespace Yaat.Sim.Tests;
 public class MissedApproachFirstLegTests(ITestOutputHelper output)
 {
     /// <summary>
-    /// KSMX RNAV (GPS) 30, a runway MAP: a bare go-around 2 NM out holds the final approach course to the MAP (the
-    /// clearance's MAP distance, 0.5 NM with none), not the CA course 316.5 off runway 30's 301 (AIM 5-4-21.b).
+    /// KSMX RNAV (GPS) 30, a runway MAP: a bare go-around 2 NM out holds the final approach course to the MAP (the runway
+    /// threshold), not the CA course 316.5 off runway 30's 301 (AIM 5-4-21.b).
     /// </summary>
     [Fact]
     public void BareGoAround_KsmxR30_BeforeTheRunwayMap_HoldsTheFinalApproachCourse()
@@ -29,7 +29,6 @@ public class MissedApproachFirstLegTests(ITestOutputHelper output)
         var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
         (SimulationEngine engine, AircraftState aircraft) = ClearedInsideTheFaf("KSMX", "R30", ["ELZUS", "PAMJI"], threshold, 2.0);
         ApproachClearance clearance = aircraft.Phases!.ActiveApproach!;
-        double mapNm = clearance.MapDistanceNm ?? 0.5;
         Send(engine, aircraft, "GA");
         Assert.IsType<GoAroundPhase>(aircraft.Phases.CurrentPhase);
 
@@ -37,7 +36,7 @@ public class MissedApproachFirstLegTests(ITestOutputHelper output)
             engine,
             aircraft,
             clearance.FinalApproachCourse,
-            () => -GeoMath.AlongTrackDistanceNm(aircraft.Position, threshold, runway.TrueHeading) > mapNm
+            () => GeoMath.AlongTrackDistanceNm(aircraft.Position, threshold, clearance.FinalApproachCourse) < 0.0
         );
     }
 

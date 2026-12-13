@@ -1433,19 +1433,23 @@ public sealed class GoAroundPhaseDto : PhaseDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? ClimbBeyondTriggerFt { get; init; }
 
-    /// <summary>The missed approach point's distance from the threshold the go-around waits for; written only when set.</summary>
+    /// <summary>The go-around hands over to the missed navigation at the missed approach point
+    /// (<see cref="Phases.Tower.GoAroundPhase.HandsOverAtMissedApproachPoint"/>); written only when true, and absent reads as
+    /// false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? MapDistanceNm { get; init; }
+    public bool? HandsOverAtMissedApproachPoint { get; init; }
 
-    /// <summary>The named MAP fix the go-around waits to pass (latitude); written only when set.</summary>
+    /// <summary>The missed approach point the go-around waits to pass, a named MAP fix or the runway threshold (latitude);
+    /// written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? MapFixLat { get; init; }
 
-    /// <summary>The named MAP fix the go-around waits to pass (longitude); written only when set.</summary>
+    /// <summary>The missed approach point the go-around waits to pass, a named MAP fix or the runway threshold (longitude);
+    /// written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? MapFixLon { get; init; }
 
-    /// <summary>The final approach course (true) the named MAP fix is passed along; written only when set.</summary>
+    /// <summary>The final approach course (true) the missed approach point is passed along; written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? MapInboundCourseDeg { get; init; }
 

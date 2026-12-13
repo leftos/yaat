@@ -547,6 +547,12 @@ public static class SnapshotSchemaMigrator
         //   ApproachClearanceDto.MissedApproachFinalHeadingDeg and MissedApproachFinalIsCourse added, the closing VM heading
         //   (magnetic) or FM course (true). All written only when set; an older snapshot reads null, its missed fixes flown to
         //   directly and its missed approach ending at its last fix.
+
+        // V61 (no bump): GoAroundPhaseDto.HandsOverAtMissedApproachPoint added, a go-around that hands over to the missed
+        //   navigation at the missed approach point; written only when true, and an older snapshot reads false and completes at
+        //   its target altitude as before. GoAroundPhaseDto.MapDistanceNm removed: the MAP is a position (MapFixLat, MapFixLon),
+        //   the runway threshold for a runway-fix MAP. An older snapshot carrying it (a MapInboundCourseDeg with no MapFixLat)
+        //   takes the runway threshold as the MAP on its first tick after the restore.
         if ((snapshot.SchemaVersion < 61) && (snapshot.Scenario is { } scenario))
         {
             AutoGoAroundReasons legacy = AutoGoAroundReasonsExtensions.SimDefault;
