@@ -419,6 +419,8 @@ Scripted commands that never reach the gate (`SN`, squawk, strip ops) fire on ti
 
 When the pilot-reaction delay stands in for the dispatch (`SimulationEngine.DeferForReaction`, issue #420), the same supersede happens there at issue time: a fresh immediate compound drops the pending controller-authored `WAIT`/`BEHIND` deferrals and keeps its sibling reaction deferrals (issue order), while a conditional incoming (`CommandDispatcher.IsConditionalIncoming`) is additive and drops nothing.
 
+Re-issuing the same visual clearance (`CommandDispatcher.IsSameVisualReissue`) drops nothing at issue either, as its no-op dispatch would not, unless an earlier reaction deferral still pends.
+
 ## Pitfalls
 
 - **Heading/altitude/speed are NOT track commands.** They take the router's aviation arm → `CommandDispatcher`. Track commands are STARS ownership ops. Easy to confuse because both involve callsigns.

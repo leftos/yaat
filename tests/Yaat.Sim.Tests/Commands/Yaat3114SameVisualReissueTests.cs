@@ -19,6 +19,7 @@ namespace Yaat.Sim.Tests.Commands;
 public sealed class Yaat3114SameVisualReissueTests
 {
     private const string CancelledBy = "cancelled by";
+    private const string QueueClearedBy = "queue cleared by";
     private const int FixedDelay = 5;
 
     public Yaat3114SameVisualReissueTests() => TestVnasData.EnsureInitialized();
@@ -329,6 +330,67 @@ public sealed class Yaat3114SameVisualReissueTests
         rig.AssertNoOp(before);
     }
 
+    /// <summary>
+    /// The same CVA under a pilot reaction delay keeps a pending WAIT too: the issue supersedes nothing, and the deferral
+    /// reaches the same no-op when it fires.
+    /// </summary>
+    [Fact]
+    public void SameCva_UnderAReactionDelay_KeepsAPendingWait()
+    {
+        var rig = Rig.StraightIn();
+        rig.Send("CVA 29R");
+        rig.Send("WAIT 60 SPD 160");
+        DeferredDispatch wait = Assert.Single(rig.Ac.DeferredDispatches, d => !d.IsReactionDelay);
+        rig.EnableDelay();
+
+        CommandResult issued = rig.Send("CVA 29R");
+        Assert.Equal($"Pilot complying in {FixedDelay}s", issued.Message);
+        Assert.Contains(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
+        rig.Tick(FixedDelay + 1);
+
+        Assert.DoesNotContain(rig.Ac.DeferredDispatches, d => d.IsReactionDelay);
+        Assert.Contains(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
+        rig.AssertNoCancelledWarning();
+    }
+
+    /// <summary>
+    /// The same CVA under a reaction delay while an earlier reaction deferral still pends supersedes at issue as before: that
+    /// deferral may change the approach before this one fires, so the pending WAIT is cancelled with the queue-clear warning.
+    /// </summary>
+    [Fact]
+    public void SameCva_UnderAReactionDelay_BehindAnEarlierDeferral_CancelsThePendingWait()
+    {
+        var rig = Rig.StraightIn();
+        rig.Send("CVA 29R");
+        rig.Send("WAIT 60 SPD 160");
+        DeferredDispatch wait = Assert.Single(rig.Ac.DeferredDispatches, d => !d.IsReactionDelay);
+        rig.EnableDelay();
+        rig.Send("SQ 4321");
+        Assert.Contains(rig.Ac.DeferredDispatches, d => d.IsReactionDelay);
+        Assert.Contains(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
+
+        rig.Send("CVA 29R");
+
+        Assert.DoesNotContain(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
+        rig.AssertWarned(QueueClearedBy);
+    }
+
+    /// <summary>A visual to a different runway under a reaction delay is a new clearance: it cancels the pending WAIT at issue.</summary>
+    [Fact]
+    public void DifferentCva_UnderAReactionDelay_CancelsThePendingWait()
+    {
+        var rig = Rig.StraightIn();
+        rig.Send("CVA 29R");
+        rig.Send("WAIT 60 SPD 160");
+        DeferredDispatch wait = Assert.Single(rig.Ac.DeferredDispatches, d => !d.IsReactionDelay);
+        rig.EnableDelay();
+
+        rig.Send("CVA 29L");
+
+        Assert.DoesNotContain(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
+        rig.AssertWarned(QueueClearedBy);
+    }
+
     private static void AssertSameReadback(CommandResult first, CommandResult again)
     {
         Assert.Equal(first.Message, again.Message);
@@ -463,6 +525,10 @@ public sealed class Yaat3114SameVisualReissueTests
         /// <summary>No "cancelled by" warning: neither raised by the engine nor still pending on the aircraft.</summary>
         public void AssertNoCancelledWarning() =>
             Assert.DoesNotContain(_warnings.Concat(Ac.PendingWarnings), w => w.Contains(CancelledBy, StringComparison.Ordinal));
+
+        /// <summary>A warning containing <paramref name="fragment"/> was raised by the engine or is still pending on the aircraft.</summary>
+        public void AssertWarned(string fragment) =>
+            Assert.Contains(_warnings.Concat(Ac.PendingWarnings), w => w.Contains(fragment, StringComparison.Ordinal));
 
         public void EnableDelay()
         {

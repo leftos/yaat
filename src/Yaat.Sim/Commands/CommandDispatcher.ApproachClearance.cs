@@ -87,6 +87,14 @@ public static partial class CommandDispatcher
             ? visual
             : null;
 
+    /// <summary>
+    /// True when <paramref name="compound"/> clears <paramref name="aircraft"/> again for the visual approach it is flying, judged
+    /// by <see cref="SameVisualClearance"/> exactly as the dispatch's same-visual route judges it, so it supersedes nothing.
+    /// </summary>
+    internal static bool IsSameVisualReissue(CompoundCommand compound, AircraftState aircraft) =>
+        (InPlaceCandidate(compound, aircraft) is { } clearance)
+        && (SameVisualClearance(compound.Blocks[0].Commands, clearance, aircraft) is not null);
+
     /// <summary>The visual clearance a lone <c>CVA</c>, or a lone bare non-forced <c>CAPP</c> with a visual expected, is.</summary>
     private static ClearedVisualApproachCommand? AsVisualClearance(List<ParsedCommand> commands, AircraftState aircraft) =>
         commands switch

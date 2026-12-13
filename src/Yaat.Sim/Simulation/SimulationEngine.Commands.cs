@@ -91,12 +91,14 @@ public sealed partial class SimulationEngine
     /// (<see cref="CommandDispatcher.CancelDeferralsOnAxes"/>), and names the ones it cancels in the same queue-clear warning.
     /// Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. A
     /// conditional incoming (<see cref="CommandDispatcher.IsConditionalIncoming"/>) is purely additive and cancels
-    /// nothing — the same rule the dispatcher applies.
+    /// nothing — the same rule the dispatcher applies. The same visual clearance again
+    /// (<see cref="CommandDispatcher.IsSameVisualReissue"/>) cancels nothing either, as its no-op dispatch would not, unless
+    /// an earlier reaction deferral still pends: that one may change the approach before this one fires.
     /// </para>
     /// </summary>
     public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin)
     {
-        if (!CommandDispatcher.IsConditionalIncoming(compound))
+        if (SupersedesAtIssue(aircraft, compound))
         {
             CommandDispatcher.CancelDeferralsOnAxesAndWarn(aircraft, compound);
         }
@@ -113,6 +115,14 @@ public sealed partial class SimulationEngine
             }
         );
     }
+
+    /// <summary>
+    /// Whether a reaction-delayed <paramref name="compound"/> cancels the pending deferrals on its axes at issue: not a
+    /// conditional incoming, and not the same visual clearance again while no earlier reaction deferral pends.
+    /// </summary>
+    private static bool SupersedesAtIssue(AircraftState aircraft, CompoundCommand compound) =>
+        (!CommandDispatcher.IsConditionalIncoming(compound))
+        && (aircraft.DeferredDispatches.Exists(d => d.IsReactionDelay) || !CommandDispatcher.IsSameVisualReissue(compound, aircraft));
 
     /// <summary>The dispatch context for a controller-issued command against <paramref name="aircraft"/> on this engine.</summary>
     internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, string? facilityHint)
