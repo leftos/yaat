@@ -231,7 +231,7 @@ public sealed partial class EnsureSherpaNativesTests
         {
             source.Serve("/big", new byte[64 * 1024 * 1024]);
             int port = new Uri(source.BaseUrl).Port;
-            client.Connect(IPAddress.Loopback, port);
+            client.Connect("localhost", port);
             NetworkStream stream = client.GetStream();
             stream.Write(Encoding.ASCII.GetBytes($"GET /big HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
 
