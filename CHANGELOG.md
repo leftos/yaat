@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- The approach report's separation is measured only to arrivals still on final, not to aircraft that already landed, went around or left.
 - A final approach that starts close in flies the wind-corrected approach speed, and a follower whose lead lands no longer speeds up on the intercept.
 - A PUSHP past a taxiway ends lined up on its centreline even where the drawn layout leaves a short stub edge at the stop.
 - A go-around with a climb in the same block, such as "CM 050, GA" inside the final approach fix, flies one go-around at that altitude.

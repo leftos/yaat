@@ -1,4 +1,5 @@
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Phases;
 
@@ -17,8 +18,8 @@ public sealed class ApproachEvaluator
     // --- Public API ---
 
     /// <summary>
-    /// Records an establishment score. Computes separation to the closest preceding aircraft
-    /// on the same runway that is already established (has an establishment position stored).
+    /// Records an establishment score with its separation to the closest preceding same-runway aircraft still airborne on
+    /// final in <paramref name="snapshot"/>, the world at this establishment tick (see ComputeSeparation).
     /// </summary>
     public void RecordEstablishment(ApproachScore score, List<AircraftState> snapshot)
     {
@@ -199,9 +200,10 @@ public sealed class ApproachEvaluator
     }
 
     /// <summary>
-    /// Finds all stored approaches on the same runway that were established before this score,
-    /// and returns the closest separation distance. Uses aircraft snapshot for current positions
-    /// as a proxy when the preceding aircraft is still airborne.
+    /// The trailer's in-trail separation: the smallest straight-line distance from its establishment position to each stored
+    /// same-runway leader established before it that is still airborne on final at that instant. The snapshot is taken at the
+    /// trailer's establishment tick, so a leader counts only when it is in the snapshot, not on the ground, and flying a
+    /// final approach or landing phase; a leader that landed, went around or left the snapshot is skipped. Null when none counts.
     /// </summary>
     private double? ComputeSeparation(ApproachScore score, List<AircraftState> snapshot)
     {
@@ -219,18 +221,13 @@ public sealed class ApproachEvaluator
                 continue;
             }
 
-            // Prefer current aircraft position from snapshot for still-airborne traffic.
-            double precedingLat = stored.Score.EstablishedLat;
-            double precedingLon = stored.Score.EstablishedLon;
-
             AircraftState? live = snapshot.FirstOrDefault(a => a.Callsign.Equals(stored.Score.Callsign, StringComparison.OrdinalIgnoreCase));
-            if (live is not null)
+            if ((live is null) || !IsAirborneOnFinal(live))
             {
-                precedingLat = live.Position.Lat;
-                precedingLon = live.Position.Lon;
+                continue;
             }
 
-            double sep = GeoMath.DistanceNm(score.EstablishedLat, score.EstablishedLon, precedingLat, precedingLon);
+            double sep = GeoMath.DistanceNm(score.EstablishedLat, score.EstablishedLon, live.Position.Lat, live.Position.Lon);
             if (minSep is null || sep < minSep.Value)
             {
                 minSep = sep;
@@ -239,6 +236,10 @@ public sealed class ApproachEvaluator
 
         return minSep;
     }
+
+    /// <summary>A leader still in the arrival stream: airborne and flying its final approach or its landing (the flare).</summary>
+    private static bool IsAirborneOnFinal(AircraftState leader) =>
+        (!leader.IsOnGround) && (leader.Phases?.CurrentPhase is FinalApproachPhase or LandingPhase);
 
     private static List<RunwayStats> BuildRunwayStats(List<ScoredApproach> approaches, double scenarioElapsedSeconds)
     {

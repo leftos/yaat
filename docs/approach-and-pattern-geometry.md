@@ -1421,9 +1421,9 @@ farGate    = (category == Helicopter) ? 45° : 30°   // TBL 5-9-1 "2 miles or m
 maxAngle   = (distToGate < 2nm) ? 20° : farGate     // the 20° row applies to every category
 ```
 
-`ApproachEvaluator` (`src/Yaat.Sim/Phases/ApproachEvaluator.cs`) is the per-room tracker. `RecordEstablishment`
-computes separation to the closest preceding established same-runway aircraft (using live snapshot positions when
-still airborne); `RecordLanding` stamps the landing time and grades. The **demerit rubric** (`ComputeGrade`,
+`ApproachEvaluator` (`src/Yaat.Sim/Phases/ApproachEvaluator.cs`) is the per-room tracker. `RecordEstablishment` gives each arrival its in-trail separation: the straight-line distance, at its establishment tick, to the closest earlier-established same-runway aircraft still airborne on final (in a final approach or landing phase); a leader that has landed, gone around or left the world gives none, and with no such leader the separation is null. `RecordLanding` stamps the landing time and grades.
+
+The **demerit rubric** (`ComputeGrade`,
 `ApproachEvaluator.ComputeGrade`): forced +3, illegal angle +2, illegal distance +2, GS at the FAF > 500 ft +2 / > 300 ft +1; then
 `ApproachEvaluator.InterceptAltitudeDemerits` adds +2 when the intercept offset is more than one dot above the glideslope (0.35° at the capture distance, never less than 100 ft) and +2 when the intercept altitude is more than 100 ft under the chart's minimum glideslope intercept altitude; these stack with the FAF term. Then `0 demerits & |GS| ≤ 100 ⇒ A`, `0 ⇒ B`, `1 ⇒ C`, `2 ⇒ D`, else `F`. An approach with no FAF sample is graded on the intercept terms alone when `InterceptAltitudeDemerits` is positive (one breach is a D); with no breach it gets no letter grade: `ComputeGrade` returns `ApproachEvaluator.NoGrade` ("n/a"), the report's Grade column shows it with the approach's other columns, and the overall grade averages only the graded approaches ("N/A" when none is). The landing broadcast reads "Landed Rwy 29R — Grade: A (GS -20ft below at the FAF)", or "Grade: n/a (GS n/a)" without a sample; whenever the intercept was graded it adds ", GS +500ft above at the intercept" (or "below"); `RecordLanding` copies the landing score's FAF sample and intercept fields onto the stored score, since after a snapshot restore the landing score is a fresh instance, so the report grades what the landing line printed. `BuildReport` aggregates per-runway stats
 (arrival rate, avg time between landings, min separation) and an overall grade.
