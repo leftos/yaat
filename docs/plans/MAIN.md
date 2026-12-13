@@ -4,16 +4,16 @@
 
 ## Do first
 
-- [ ] YAAT-3775 Make Loopback_Dispose_While_A_Response_Is_In_Flight_Does_Not_Throw load-proof (connection refused on Linux CI) · release vNext — Urgent · Test fixtures and harness
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
 
 ## Missed approach legs (feat/missed-approach)
 
 - [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
-  - [ ] YAAT-3482 Fly a published missed approach's early turn instead of runway heading to the full missed altitude · release vNext
-  - [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude · release vNext
-  - [ ] YAAT-3744 Fly a missed approach leg's coded turn direction instead of the shortest turn · release vNext
+  - [/] YAAT-3744 Fly a missed approach leg's coded turn direction instead of the shortest turn · release vNext
   - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445)
+  - [ ] YAAT-3766 Correct a go-around CA or FA first-leg course for wind · release vNext
+- [ ] YAAT-3776 Hold a go-around before the MAP at a maximum altitude published between the FAF and the MAP
+- [ ] YAAT-3780 Fly over a missed-approach fix before a coded near-reversal turn of 170 degrees or more
 
 ## YAATEdit in YAAT
 
@@ -677,17 +677,13 @@
 
 ## Approaches and holds
 
-### 1 Defects (40/64 done)
+### 1 Defects (44/63 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext
 - [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course · release vNext
 - [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course · release vNext
 - [ ] YAAT-3142 Grade a sidestepped approach at the new runway's FAF · release vNext
-- [ ] YAAT-3144 A repeated visual clearance under a pilot reaction delay still drops pending WAITs · release vNext
-- [ ] YAAT-3151 RFIS never resolves with the field below or abeam the aircraft (forward-hemisphere only) · release vNext
-- [ ] YAAT-3152 A CVA after FH drops the assigned heading instead of holding it to the turn point · release vNext
-- [ ] YAAT-3155 A jet on a crosswind CVA descends to 500 ft AGL on the downwind side, far off course · release vNext
 - [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix · release vNext
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
@@ -697,7 +693,6 @@
 - [ ] YAAT-3163 Clear an approach clearance's capture fields when the clearance is flown again by its published legs
 - [ ] YAAT-2068 Recompute a hold's leg length and holding speed when its altitude changes
 - [ ] YAAT-2235 Check what a same-field IFR departure does after takeoff under the route-end hold
-- [ ] YAAT-3766 Correct a go-around CA or FA first-leg course for wind
 - [ ] YAAT-3774 Use a CA or VA first leg's altitude when the missed fixes publish none
 
 ### 2 Refinements and rulings (5/26 done)
@@ -745,6 +740,8 @@
 - [ ] YAAT-2846 A JRADI or JAWY whose intercept never comes holds its chain forever with no notice to the RPO
 - [ ] YAAT-3706 Model charted and exception holding speeds (210 icon, charted maxima, 310 climb-in-hold)
 - [ ] YAAT-3759 Fold GA with an altitude on the leading-WAIT and transparent-head routes
+- [ ] YAAT-3778 Scale InterceptCoursePhase's capture lead with the intercept angle
+- [ ] YAAT-3781 Cut a CVA's angled join on the intercept point, not the threshold, and keep an established aircraft over the runway on final · release vNext
 
 ## Direct-to, CFIX and crossings on approach
 
@@ -777,7 +774,6 @@
 - [ ] YAAT-3450 Keep the approach on a DCT with a crossing issued inside a hold-in-lieu or procedure turn
 - [ ] YAAT-3451 Cancel controller crossings on the approach chain when a CM or DM omits them
 - [ ] YAAT-3452 Honour an earlier, uncancelled crossing at a lead-in after a DCT that does not restate it (owner question)
-- [ ] YAAT-3477 A queued block's command applies on fire even when the phase would refuse it live · release vNext
 
 ## Command parser and queue
 
@@ -815,7 +811,7 @@
 - [ ] YAAT-3002 Command input and ADD preview show a typed FRD off a VOR without DME as valid until send
 - [ ] YAAT-3012 Command suggestions throw before navdata loads: honour CommandInputController.NavDbReady
 
-### 2 Refinements and rulings (3/15 done)
+### 2 Refinements and rulings (4/15 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
 - [ ] YAAT-202 BEHIND grammar extensions
 - [ ] YAAT-1098 Fail a REPORT cancel with unrecognised tokens instead of cancelling every report
@@ -825,7 +821,6 @@
 - [ ] YAAT-3135 Carry the issuer's identity on queued blocks so a deferred TRACK in a mixed block acts as the issuer
 - [ ] YAAT-3136 Refuse a WAIT-held TRACK or RD at issue when the issuer has no active position
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
-- [ ] YAAT-3520 Order-dependent queued fire, TLDCT beside CTO, speed gate inside the FAF, DispatchCompoundBody size · release vNext
 - [ ] YAAT-2354 Add REPORT OFF REACHING and REPORT OFF LEAVING; stop parsing them as fix cancels
 - [ ] YAAT-2880 Let a scenario preset gate RDAUTO behind a WAIT
 
@@ -847,6 +842,7 @@
 - [ ] YAAT-2598 Solo natural commands parse their canonical text with the user's renamed verbs
 - [ ] YAAT-2962 A chained global squawk after a phase-starting block never fires
 - [ ] YAAT-3707 PA beside EF or CLAND in the pattern is dropped but still read back
+- [ ] YAAT-3777 Check that CTO, DCT SUNOL folds when the filed route continues past SUNOL
 
 ## Taxi routing and airport layouts
 
@@ -1642,8 +1638,7 @@
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 - [ ] YAAT-1812 Radar re-centre follow-ups: RestoreSettings fallback marker, scenario unload, LiveTrafficClock forwarding
 
-### 3 Hygiene and tests (1/16 done)
-- [ ] YAAT-2473 Bring the shared map helpers under the five-parameter limit · release vNext
+### 3 Hygiene and tests (2/16 done)
 - [ ] YAAT-269 Route the ground canvas's data-block drag and reset through DataBlockViewState
 - [ ] YAAT-529 Remove the pass-through SettingsViewModel.ParseKeybind wrapper
 - [ ] YAAT-262 RBL readout nudges: avoid pinned blocks; two RadarCanvas tidy-ups
@@ -1923,8 +1918,7 @@
 - [ ] YAAT-1434 Fix the dead heading anchors in docs/vnas-data-admin/facilities.md and docs/vtdls/vtdls.md
 - [ ] YAAT-1491 Fix the dead links and heading anchors docs-lint reports in docs/crc, euroscope and three subsystem docs
 
-### 2 Refinements and rulings (0/7 done)
-- [ ] YAAT-3612 CRC driving gaps: crc_* tools missing from debugger agent; hook profile-switch and ERAM-range docs · release vNext
+### 2 Refinements and rulings (1/7 done)
 - [ ] YAAT-1645 Brief rule: find and prove a red-first test's staging before dispatch
 - [ ] YAAT-3282 Add the aviation consult and procedure-shape rules to the orchestrator overlay
 - [ ] YAAT-1962 Add a geometric-consistency row to the overlay's case-table check
@@ -1992,7 +1986,6 @@
 - [ ] YAAT-1646 Add the whats-new-pattern-compression GuideCapture scene for the release showcase
 - [ ] YAAT-750 Publish the vStrips and vTDLS WASM apps in parallel Docker stages
 - [ ] YAAT-589 Make four GuideCapture scenes deterministic (terminal order, nav status, radar jitter)
-- [ ] YAAT-3611 GuideCapture scenes: just-landed callsign, arrival-generators Save As disabled · release vNext
 - [ ] YAAT-1550 Make GuideCapture's load-weather and connected-empty scenes wait for their shown state before capturing
 - [ ] YAAT-638 GuideCapture live-traffic scene captures no shadow aircraft
 - [ ] YAAT-1207 Keep a resolved Discord thread name within 100 characters when the emoji is added
