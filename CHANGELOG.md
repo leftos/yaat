@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- A PUSHP past a taxiway ends lined up on its centreline even where the drawn layout leaves a short stub edge at the stop.
 - A go-around with a climb in the same block, such as "CM 050, GA" inside the final approach fix, flies one go-around at that altitude.
 - After a rewind or a recording restore mid-approach, a go-around flies the published missed approach again.
 - A scenario's scripted PUSHP that falls due during a running tow beside a held TAXI now waits for the tow to end, like other scripted commands.
