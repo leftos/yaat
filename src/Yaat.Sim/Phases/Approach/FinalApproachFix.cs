@@ -9,13 +9,16 @@ namespace Yaat.Sim.Phases.Approach;
 /// zero) and within <see cref="AirborneFollowHelper.OnFinalMaxCrossTrackNm"/> of the extended centerline — and no
 /// further out than a limit measured to the landing threshold (the pavement threshold plus the published displacement,
 /// the datum the approach is flown on). Off the final (abeam, out on a feeder, past the threshold) is outside it
-/// (7110.65 §5-7-1.b.4: inside the final approach fix <em>on final</em>). Two tests share those checks and differ in the
-/// limit:
+/// (7110.65 §5-7-1.b.4: inside the final approach fix <em>on final</em>). The tests share the approach-side check and differ in
+/// the limit and the course they measure the cross-track from:
 /// <list type="bullet">
 /// <item><see cref="IsInside"/> limits to <see cref="ApproachGateDatabase.InsideFafLimitNm"/>, the published FAF capped at
 /// five miles: the speed rule's test (7110.65 §5-7-1.b.4) and the cross-runway FOLLOW refusal's.</item>
 /// <item><see cref="IsInsidePublishedFaf"/> limits to the published FAF distance uncapped (five miles when the runway has no
 /// published FAF): the test the approach altitude hold and the bare go-around refusal read.</item>
+/// <item><see cref="IsInsidePublishedFafOnCourse"/> measures the cross-track from the cleared final approach course and the
+/// distance as the straight line to the landing threshold, against the same uncapped FAF distance: the approach grade's FAF
+/// glideslope sampler.</item>
 /// </list>
 /// <paramref name="layout"/> carries the runway end's published threshold displacement; pass null when no airport map is
 /// available, which reads the runway as undisplaced.
@@ -31,6 +34,40 @@ public static class FinalApproachFix
     /// </summary>
     public static bool IsInsidePublishedFaf(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout) =>
         IsInsideWithin(aircraft, runway, layout, fafNm => fafNm ?? ApproachGateDatabase.InsideFafCeilingNm);
+
+    /// <summary>
+    /// The approach grade's FAF sampler test: out on the approach side of the threshold, within
+    /// <see cref="AirborneFollowHelper.OnFinalMaxCrossTrackNm"/> of the cleared final approach course (through
+    /// <paramref name="courseAnchor"/> on <paramref name="finalApproachCourse"/>) rather than the runway centerline, and no further
+    /// from the landing threshold, in a straight line, than the runway table's FAF distance (the datum the table is built on;
+    /// five miles when the runway has none). An approach whose final course is offset from the runway (an LDA-coded course) is
+    /// so sampled where it crosses the table FAF's distance on its own course; on a straight-in it is
+    /// <see cref="IsInsidePublishedFaf"/>.
+    /// </summary>
+    public static bool IsInsidePublishedFafOnCourse(
+        AircraftState aircraft,
+        RunwayInfo runway,
+        AirportGroundLayout? layout,
+        LatLon courseAnchor,
+        TrueHeading finalApproachCourse
+    )
+    {
+        if (AirborneFollowHelper.AlongFinalNm(aircraft.Position, runway) < 0.0)
+        {
+            return false;
+        }
+
+        double displacementNm = DisplacementNm(runway, layout);
+        double limitNm = PublishedFafNm(runway, displacementNm) ?? ApproachGateDatabase.InsideFafCeilingNm;
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        if (GeoMath.DistanceNm(aircraft.Position, threshold) + displacementNm > limitNm)
+        {
+            return false;
+        }
+
+        return Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, courseAnchor, finalApproachCourse))
+            <= AirborneFollowHelper.OnFinalMaxCrossTrackNm;
+    }
 
     /// <summary>
     /// The 7110.65 §5-7-1.b.4 speed-adjustment limit (nm from the landing threshold): "inside the final approach fix on final or a
@@ -53,17 +90,19 @@ public static class FinalApproachFix
     /// </summary>
     public static bool SpeedAdjustLimitIsFaf(double limitNm) => limitNm < ApproachGateDatabase.InsideFafCeilingNm;
 
-    private static bool IsInsideWithin(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout, Func<double?, double> limitNm)
+    private static bool IsInsideWithin(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout, Func<double?, double> limitNm) =>
+        IsWithinFafDistance(aircraft, runway, layout, limitNm) && (CrossTrackNm(aircraft, runway) <= AirborneFollowHelper.OnFinalMaxCrossTrackNm);
+
+    /// <summary>
+    /// Whether the aircraft is out on the approach side of the threshold and no further out than <paramref name="limitNm"/> (given
+    /// the published FAF distance) from the landing threshold, both measured along the runway's extended centerline.
+    /// </summary>
+    private static bool IsWithinFafDistance(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout, Func<double?, double> limitNm)
     {
         double displacementNm = DisplacementNm(runway, layout);
         double alongNm = AirborneFollowHelper.AlongFinalNm(aircraft.Position, runway);
         double? fafNm = PublishedFafNm(runway, displacementNm);
-        if ((alongNm < 0.0) || (alongNm + displacementNm > limitNm(fafNm)))
-        {
-            return false;
-        }
-
-        return CrossTrackNm(aircraft, runway) <= AirborneFollowHelper.OnFinalMaxCrossTrackNm;
+        return (alongNm >= 0.0) && (alongNm + displacementNm <= limitNm(fafNm));
     }
 
     /// <summary>The runway end's published threshold displacement (nm); zero with no layout.</summary>

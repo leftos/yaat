@@ -757,10 +757,28 @@ public sealed class FinalApproachPhase : Phase
     /// the aircraft is already established on a parallel final, the controller
     /// switches the assigned runway, and the phase keeps running with shifted
     /// threshold + centerline. The cross-track correction in OnTick converges the
-    /// aircraft onto the new centerline.
+    /// aircraft onto the new centerline. The aircraft's <paramref name="activeScore"/> moves to the new runway when this phase
+    /// has established, the score is for <paramref name="previousRunwayId"/> (the runway the phase flew before the sidestep) and
+    /// its FAF glideslope sample has not been taken yet, so it is sampled at the new runway's FAF. A score already sampled, one
+    /// for another runway, or one an unestablished phase found (left by an earlier approach) is left as it is.
     /// </summary>
-    internal void RetargetRunway(RunwayInfo newRunway, AirportGroundLayout? groundLayout, double gsAngleDeg)
+    internal void RetargetRunway(
+        RunwayInfo newRunway,
+        AirportGroundLayout? groundLayout,
+        double gsAngleDeg,
+        ApproachScore? activeScore,
+        string previousRunwayId
+    )
     {
+        if (
+            (_interceptChecked || SkipInterceptCheck)
+            && (activeScore is { GlideSlopeDeviationAtFafFt: null })
+            && activeScore.RunwayId.Equals(previousRunwayId, StringComparison.Ordinal)
+        )
+        {
+            activeScore.RunwayId = newRunway.Designator;
+        }
+
         LatLon threshold = LandingThreshold.Resolve(newRunway, groundLayout);
         _thresholdLat = threshold.Lat;
         _thresholdLon = threshold.Lon;
@@ -1909,13 +1927,14 @@ public sealed class FinalApproachPhase : Phase
         exempt || (clearance?.InterceptCaptureDistanceNm is not { } vectoredCaptureNm) || (vectoredCaptureNm >= minInterceptNm);
 
     /// <summary>
-    /// Records the approach grade's glideslope offset (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>) on the first tick
-    /// the established aircraft is inside the final approach fix: <see cref="FinalApproachFix.IsInsidePublishedFaf"/>, the
-    /// runway's table FAF (on a visual too) or five miles without one. An aircraft established inside the FAF is sampled on its
-    /// establishment tick. The latch is the score's own field, so it survives a resume (<see cref="SkipInterceptCheck"/>), a
-    /// phase rebuild and a snapshot. Only an established phase samples (its own establishment check done, or a resume copy of
-    /// one), so a score left by an approach broken off outside the FAF is not sampled by a later final that has not
-    /// established; a landed score is no longer the active one.
+    /// Records the approach grade's glideslope offset (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>) on the first tick the
+    /// established aircraft is inside the final approach fix: <see cref="FinalApproachFix.IsInsidePublishedFafOnCourse"/>, within the
+    /// runway's table FAF distance of the landing threshold (on a visual too) or five miles without one, on the cleared final approach
+    /// course (an offset course is sampled where it crosses that distance). An aircraft established inside the FAF is sampled on its
+    /// establishment tick. The latch is the score's own field, so it survives a resume (<see cref="SkipInterceptCheck"/>), a phase rebuild
+    /// and a snapshot. Only an established phase samples (its own establishment check done, or a resume copy of one), so a score left by an
+    /// approach broken off outside the FAF is not sampled by a later final that has not established; a landed score is no longer the active
+    /// one.
     /// </summary>
     private void SampleGlideslopeAtFaf(PhaseContext ctx, double distNm)
     {
@@ -1924,7 +1943,13 @@ public sealed class FinalApproachPhase : Phase
             || (ctx.Aircraft.ActiveApproachScore is not { GlideSlopeDeviationAtFafFt: null } score)
             || (ctx.Runway is not { } runway)
             || !score.RunwayId.Equals(runway.Designator, StringComparison.Ordinal)
-            || !FinalApproachFix.IsInsidePublishedFaf(ctx.Aircraft, runway, ctx.GroundLayout)
+            || !FinalApproachFix.IsInsidePublishedFafOnCourse(
+                ctx.Aircraft,
+                runway,
+                ctx.GroundLayout,
+                new LatLon(_anchorLat, _anchorLon),
+                _finalApproachCourse
+            )
         )
         {
             return;

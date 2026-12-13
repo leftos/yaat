@@ -33,7 +33,7 @@ public sealed class ApproachEvaluator
     /// </summary>
     public void RecordLanding(ApproachScore score)
     {
-        StoredApproach? stored = FindStored(score.Callsign, score.RunwayId);
+        StoredApproach? stored = FindSameEstablishment(score) ?? FindStored(score.Callsign, score.RunwayId);
         if (stored is null)
         {
             // Landing received without prior establishment — store it now.
@@ -42,6 +42,9 @@ public sealed class ApproachEvaluator
         }
 
         stored.Score.LandedAtSeconds = score.LandedAtSeconds;
+
+        // A sidestep retargets the active score; after a snapshot restore that is a fresh instance, so the stored one follows it.
+        stored.Score.RunwayId = score.RunwayId;
 
         // After a snapshot restore the landing score is a fresh instance; the grade reads the sample the landing line printed.
         stored.Score.GlideSlopeDeviationAtFafFt = score.GlideSlopeDeviationAtFafFt;
@@ -181,6 +184,30 @@ public sealed class ApproachEvaluator
         : 0;
 
     // --- Private helpers ---
+
+    /// <summary>
+    /// The stored, not yet landed establishment of the approach <paramref name="landing"/> lands from: same callsign, same
+    /// establishment time. Looked up before the runway, so a restored copy of a score a sidestep (FinalApproachPhase.RetargetRunway)
+    /// moved to another runway lands its own approach, not an earlier unlanded one (a go-around) on that runway. Null when there
+    /// is none.
+    /// </summary>
+    private StoredApproach? FindSameEstablishment(ApproachScore landing)
+    {
+        for (int i = _stored.Count - 1; i >= 0; i--)
+        {
+            ApproachScore s = _stored[i].Score;
+            if (
+                s.Callsign.Equals(landing.Callsign, StringComparison.OrdinalIgnoreCase)
+                && (s.LandedAtSeconds is null)
+                && (s.EstablishedAtSeconds == landing.EstablishedAtSeconds)
+            )
+            {
+                return _stored[i];
+            }
+        }
+
+        return null;
+    }
 
     private StoredApproach? FindStored(string callsign, string runwayId)
     {

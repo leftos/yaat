@@ -13,7 +13,12 @@ public sealed class ApproachScore
     public required string Callsign { get; init; }
     public required string AircraftType { get; init; }
     public required string ApproachId { get; init; }
-    public required string RunwayId { get; init; }
+
+    /// <summary>
+    /// The runway the approach is flown to; a parallel-runway sidestep before the FAF sample retargets it
+    /// (FinalApproachPhase.RetargetRunway).
+    /// </summary>
+    public required string RunwayId { get; set; }
     public required string AirportCode { get; init; }
 
     // Intercept metrics
