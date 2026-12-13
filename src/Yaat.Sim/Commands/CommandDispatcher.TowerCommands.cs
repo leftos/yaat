@@ -147,7 +147,9 @@ public static partial class CommandDispatcher
     /// <paramref name="blockCtx"/> for command <paramref name="index"/> of a block's <paramref name="commands"/>: a CROSS earlier
     /// in the block adds its crossings, a takeoff or line-up clearance later in the block counts as following, and an altitude
     /// assignment later in the block is the altitude a speed is judged at (<see cref="DispatchContext.AltitudeAssignedLaterInBlock"/>);
-    /// the last one is the altitude a REPORT REACHING / LEAVING is judged at (<see cref="DispatchContext.LastAltitudeAssignedLaterInBlock"/>).
+    /// the last one is the altitude a REPORT REACHING / LEAVING is judged at (<see cref="DispatchContext.LastAltitudeAssignedLaterInBlock"/>),
+    /// and the last CM, DM, forced altitude or expedite to an altitude is the one a HOLDP's standard leg is judged at
+    /// (<see cref="DispatchContext.HoldAltitudeLaterInBlock"/>).
     /// A PA there assigns <paramref name="presentAltitudeFt"/>, the present altitude rounded toward travel at the block's start.
     /// </summary>
     private static DispatchContext ForBlockCommand(DispatchContext blockCtx, List<ParsedCommand> commands, int index, int presentAltitudeFt) =>
@@ -163,6 +165,7 @@ public static partial class CommandDispatcher
                 .Skip(index + 1)
                 .Select(c => AssignedAltitudeInBlock(c, presentAltitudeFt))
                 .LastOrDefault(altitude => altitude is not null),
+            HoldAltitudeLaterInBlock = HoldLegAltitude.LastAssignedFt(commands.Skip(index + 1)),
         };
 
     /// <summary>

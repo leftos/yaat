@@ -2119,8 +2119,9 @@ internal static class NavigationCommandHandler
 
     internal static CommandResult DispatchHoldingPattern(HoldingPatternCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
-        // An omitted leg is the altitude standard, fixed when the hold is issued: the assigned altitude, else the present one.
-        (double legLength, bool isMinuteBased) = ResolveHoldLeg(cmd, aircraft.Targets.AssignedAltitude ?? aircraft.Altitude);
+        // An omitted leg is the altitude standard, fixed when the hold is issued, at the altitude it will be held at: one assigned
+        // later in its own block (an earlier one has already applied), else the assigned altitude, else the present one.
+        (double legLength, bool isMinuteBased) = ResolveHoldLeg(cmd, HoldLegAltitude.HeldAtFt(aircraft, ctx.HoldAltitudeLaterInBlock));
 
         // The phase flies a true course; the readback keeps the magnetic one.
         var phase = new HoldingPatternPhase

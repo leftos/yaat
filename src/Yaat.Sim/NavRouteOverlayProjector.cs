@@ -390,7 +390,7 @@ public static class NavRouteOverlayProjector
                 continue;
             }
 
-            double holdAltitudeFt = QueuedHoldAltitudeFt(aircraft, commands);
+            double holdAltitudeFt = HoldLegAltitude.HeldAtFt(aircraft, commands);
             foreach (HoldingPatternCommand hold in commands.OfType<HoldingPatternCommand>())
             {
                 yield return (hold, holdAltitudeFt);
@@ -529,27 +529,6 @@ public static class NavRouteOverlayProjector
             { } source => $"|A{source.State}:{source.ApproachId}",
             null => "",
         };
-
-    /// <summary>
-    /// The altitude a queued hold will be held at: the last altitude assignment in its own block, else the assigned
-    /// altitude, else the present one. Crossing restrictions are not read.
-    /// </summary>
-    private static double QueuedHoldAltitudeFt(AircraftState aircraft, List<ParsedCommand> blockCommands)
-    {
-        int? blockAltitude = null;
-        foreach (ParsedCommand command in blockCommands)
-        {
-            blockAltitude = command switch
-            {
-                ClimbMaintainCommand climb => climb.Altitude,
-                DescendMaintainCommand descend => descend.Altitude,
-                ForceAltitudeCommand force => force.Altitude,
-                _ => blockAltitude,
-            };
-        }
-
-        return blockAltitude ?? aircraft.Targets.AssignedAltitude ?? aircraft.Altitude;
-    }
 
     /// <summary>
     /// A queued hold's racetrack, built from the command exactly as <see cref="NavigationCommandHandler.DispatchHoldingPattern"/>

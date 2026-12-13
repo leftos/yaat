@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- A hold with an altitude command after it in the same block, such as "HOLDP SUNOL 184 R, DM 150", flies the leg that altitude needs, as drawn.
 - The approach report's separation is measured only to arrivals still on final, not to aircraft that already landed, went around or left.
 - A final approach that starts close in flies the wind-corrected approach speed, and a follower whose lead lands no longer speeds up on the intercept.
 - A PUSHP past a taxiway ends lined up on its centreline even where the drawn layout leaves a short stub edge at the stop.
