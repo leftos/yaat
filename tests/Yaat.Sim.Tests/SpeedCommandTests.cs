@@ -1,10 +1,11 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
+﻿using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
+using static Yaat.Sim.Tests.Helpers.FollowTestHelpers;
 
 namespace Yaat.Sim.Tests;
 
@@ -256,52 +257,50 @@ public class SpeedCommandTests
     }
 
     /// <summary>
-    /// The safety net for a pattern aircraft carrying a high assigned speed onto final. Unlike
-    /// <c>FinalApproachPhase.OnTick</c>, its <c>OnStart</c> deliberately does NOT respect
-    /// <c>HasExplicitSpeedCommand</c>: on a close-in base-to-final rollout it commands Vref outright, so
-    /// an uncancelled speed assignment cannot follow the aircraft to the runway. Now that a controller
-    /// speed survives the pattern legs (7110.65 §5-7-4) this is load-bearing — do not "fix" it for
-    /// consistency with the leg phases.
+    /// The pattern-rollout path onto a close-in final, the one where a speed reaches final at all: an approach clearance
+    /// cancels assigned speeds, so the assignment rides on the aircraft itself. The 5 nm final gate releases a plain
+    /// assignment on the first tick, after which the approach flies Vapp with the wind additive.
     /// </summary>
     [Fact]
-    public void FinalApproachOnStart_OverridesAnExplicitSpeed_CloseIn()
+    public void FinalApproach_CloseInStart_AssignedSpeedReleasedThenFliesVapp()
     {
-        TestVnasData.EnsureInitialized();
-
-        RunwayInfo rwy = TestRunwayFactory.Make(heading: 280);
-        // 1.5 nm out on final, still carrying an assigned 250 kt.
-        (double Lat, double Lon) pos = GeoMath.ProjectPoint(rwy.ThresholdLatitude, rwy.ThresholdLongitude, rwy.TrueHeading.ToReciprocal(), 1.5);
-        var ac = new AircraftState
-        {
-            Callsign = "TEST1",
-            AircraftType = "B738",
-            Position = new LatLon(pos.Lat, pos.Lon),
-            TrueHeading = new TrueHeading(280),
-            TrueTrack = new TrueHeading(280),
-            Altitude = 500,
-            IndicatedAirspeed = 250,
-        };
+        RunwayInfo rwy = Oak("28R");
+        WeatherProfile weather = Headwind(rwy, 15);
+        SimulationEngine engine = BuildEngine(weather);
+        AircraftState ac = MakeArrivalOnFinal(rwy, 1.5);
         ac.Targets.TargetSpeed = 250;
         ac.Targets.HasExplicitSpeedCommand = true;
-        ac.Phases = new PhaseList { AssignedRunway = rwy };
+        StartFinalApproach(ac, rwy);
+        engine.World.AddAircraft(ac);
 
-        var phase = new FinalApproachPhase { SkipInterceptCheck = true };
-        phase.OnStart(
-            new PhaseContext
-            {
-                ActiveRunways = ActiveRunways.Empty,
-                Aircraft = ac,
-                Targets = ac.Targets,
-                Category = AircraftCategory.Jet,
-                DeltaSeconds = 1.0,
-                Runway = rwy,
-                FieldElevation = rwy.ElevationFt,
-                Logger = NullLogger.Instance,
-            }
-        );
+        TickFinalApproach(engine, 4);
 
-        double vref = AircraftPerformance.ApproachSpeed(ac.AircraftType, AircraftCategory.Jet);
-        Assert.Equal(vref, ac.Targets.TargetSpeed);
+        Assert.False(ac.Targets.HasExplicitSpeedCommand);
+        AssertTargetSpeed(ac, ExpectedVapp(rwy, weather));
+    }
+
+    /// <summary>
+    /// The pattern-rollout path onto a close-in final with a forced speed: an approach clearance cancels assigned speeds, so
+    /// the assignment rides on the aircraft itself. SPEEDF (<see cref="ControlTargets.SpeedOverridesFinalGate"/>) survives the
+    /// 5 nm gate and the approach keeps flying it, as the instructor asked.
+    /// </summary>
+    [Fact]
+    public void FinalApproach_CloseInStart_ForcedSpeedKeepsFlying()
+    {
+        RunwayInfo rwy = Oak("28R");
+        WeatherProfile weather = Headwind(rwy, 15);
+        SimulationEngine engine = BuildEngine(weather);
+        AircraftState ac = MakeArrivalOnFinal(rwy, 1.5);
+        ac.Targets.TargetSpeed = 250;
+        ac.Targets.HasExplicitSpeedCommand = true;
+        ac.Targets.SpeedOverridesFinalGate = true;
+        StartFinalApproach(ac, rwy);
+        engine.World.AddAircraft(ac);
+
+        TickFinalApproach(engine, 4);
+
+        Assert.True(ac.Targets.HasExplicitSpeedCommand);
+        Assert.Equal(250, ac.Targets.TargetSpeed);
     }
 
     /// <summary>
@@ -515,6 +514,71 @@ public class SpeedCommandTests
         CommandDispatcher.Dispatch(new SpeedCommand(200, SpeedModifier.Floor), ac, TestDispatch.Context(Random.Shared));
         Assert.Equal(200, ac.Targets.SpeedFloor);
         Assert.Null(ac.Targets.SpeedCeiling);
+    }
+
+    // --- A close-in final approach start ---
+
+    /// <summary>An engine whose world carries <paramref name="weather"/>: ticks run the production physics and phase step.</summary>
+    private static SimulationEngine BuildEngine(WeatherProfile? weather)
+    {
+        var engine = new SimulationEngine(new TestAirportGroundData(), PushPlanStore.CreateShipped());
+        engine.World.Weather = weather;
+        return engine;
+    }
+
+    /// <summary>A wind straight down the runway axis, so the whole of it is headwind.</summary>
+    private static WeatherProfile Headwind(RunwayInfo rwy, double speedKt) =>
+        new() { WindLayers = [new WindLayer { Direction = rwy.TrueHeading.Degrees, Speed = speedKt }] };
+
+    /// <summary>Vapp on <paramref name="rwy"/> with <paramref name="weather"/>: the value a close-in start must reach.</summary>
+    private static double ExpectedVapp(RunwayInfo rwy, WeatherProfile? weather) =>
+        AircraftPerformance.FinalApproachSpeedKts(B738, AircraftCategorization.Categorize(B738), weather, rwy.TrueHeading.Degrees);
+
+    /// <summary>An IFR B738 on final <paramref name="alongNm"/> from <paramref name="rwy"/>'s threshold, 500 ft at 160 kt indicated.</summary>
+    private static AircraftState MakeArrivalOnFinal(RunwayInfo rwy, double alongNm) =>
+        new()
+        {
+            Callsign = "TEST2306",
+            AircraftType = B738,
+            Position = OffFinal(rwy, alongNm, 0.0),
+            TrueHeading = rwy.TrueHeading,
+            TrueTrack = rwy.TrueHeading,
+            Altitude = 500,
+            IndicatedAirspeed = 160,
+            FlightPlan = new AircraftFlightPlan
+            {
+                HasFlightPlan = true,
+                Departure = "KSFO",
+                Destination = "KOAK",
+                FlightRules = "IFR",
+                Altitude = PlannedAltitude.Ifr(3000),
+                CruiseSpeed = 430,
+            },
+        };
+
+    private const string B738 = "B738";
+
+    /// <summary>Starts a final approach phase on <paramref name="rwy"/> the way the engine starts one, on a command-time context.</summary>
+    private static void StartFinalApproach(AircraftState aircraft, RunwayInfo rwy)
+    {
+        aircraft.Phases = new PhaseList { AssignedRunway = rwy };
+        aircraft.Phases.Add(new FinalApproachPhase { SkipInterceptCheck = true });
+        aircraft.Phases.Start(CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+    }
+
+    /// <summary>Ticks the engine <paramref name="ticks"/> times with <see cref="FinalApproachPhase"/> already current.</summary>
+    private static void TickFinalApproach(SimulationEngine engine, int ticks)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            engine.TickPhysics(0.25);
+        }
+    }
+
+    private static void AssertTargetSpeed(AircraftState aircraft, double expectedKts)
+    {
+        Assert.NotNull(aircraft.Targets.TargetSpeed);
+        Assert.Equal(expectedKts, aircraft.Targets.TargetSpeed!.Value, 3);
     }
 }
 

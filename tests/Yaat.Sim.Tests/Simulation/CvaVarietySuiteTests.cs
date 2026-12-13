@@ -459,7 +459,10 @@ public sealed partial class CvaVarietySuiteTests
         ),
         [11] = new("(YAAT-3151) RFIS never resolves directly over KFAT: the field is judged behind ownship", ["NotInSight"]),
         [12] = new("(YAAT-3153) B738 from behind the runway slows 1.7 kt/s on the path", ["MaxDecelKtsPerSec"]),
-        [13] = new("(YAAT-3153) DH8D from beyond the far end slows 1.9 kt/s on the path", ["MaxDecelKtsPerSec"]),
+        [13] = new(
+            "(YAAT-3153, YAAT-3158) DH8D from beyond the far end slows 1.9 kt/s on the path and touches down at 649 fpm",
+            ["MaxDecelKtsPerSec", "TouchdownSinkFpmMax"]
+        ),
         [16] = new(
             "(YAAT-3158, YAAT-3153) DH8D on a low straight-in touches down at 659 fpm and slows 2.0 kt/s on the path",
             ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]

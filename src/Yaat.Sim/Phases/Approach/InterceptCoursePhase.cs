@@ -176,7 +176,7 @@ public sealed class InterceptCoursePhase : Phase
         if (
             AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing(
                 ctx,
-                _approachSpeedSet ? SpacingCeilingKts(ctx) : null,
+                _approachSpeedSet ? Math.Min(SpacingCeilingKts(ctx), ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed) : null,
                 DistanceToThresholdNm(ctx)
             )
         )
@@ -220,8 +220,9 @@ public sealed class InterceptCoursePhase : Phase
         {
             // Only ever a slowdown: once an approach clearance has released an assigned speed (7110.65 5-7-1.d), the
             // pilot makes their own adjustments to complete the approach (AIM 4-4-12.g), which never means speeding a
-            // slowed aircraft back up to 1.3 x FAS; an aircraft faster than 1.3 x FAS still slows to it. A follower's
-            // spacing restore (AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing) can still set 1.3 x FAS (YAAT-2306).
+            // slowed aircraft back up to 1.3 x FAS; an aircraft faster than 1.3 x FAS still slows to it. The spacing
+            // restore a lead's landing can trigger (AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing) is capped at
+            // the speed the follower already flies, so it never raises it either.
             double fas = AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
             double anticipationSpeed = fas * InterceptSpeedFasMultiplier;
             double interceptSpeed = Math.Min(ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed, anticipationSpeed);
