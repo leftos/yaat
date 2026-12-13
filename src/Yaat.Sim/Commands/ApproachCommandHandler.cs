@@ -1341,10 +1341,14 @@ public static class ApproachCommandHandler
             new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude)
         );
 
-        // Past the landing threshold along the runway heading the final lies behind the aircraft, so whatever its heading the
-        // visual is a pattern entry: the ceiling gate and the join bands both judge it.
+        // Past the join — beyond the landing threshold, or an angled join inside its intercept point with that point
+        // behind the aircraft and no own-heading intercept to fly — the visual is a pattern entry whatever its heading:
+        // the ceiling gate and the join bands both judge it. A no-vector angled join whose own heading meets the extended
+        // centerline far enough out instead holds that heading and intercepts like a vectored join, outside the ceiling
+        // gate. The type's category is read here because the intercept distances are its own.
         LatLon landingThreshold = LandingThreshold.Resolve(approachRunway, ctx.GroundLayout ?? aircraft.Ground.Layout);
-        bool pastThreshold = GeoMath.AlongTrackDistanceNm(aircraft.Position, landingThreshold, approachRunway.TrueHeading) > 0.0;
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        VisualJoin visualJoin = ResolveVisualJoin(aircraft, approachRunway, landingThreshold, join, category);
 
         // Weather gates. 7110.65 §7-4-3.b / AIM §5-5-11.b.1: no visual approach clearance
         // unless the reported weather is at/above basic-VFR minimums (1000 ft ceiling /
@@ -1370,7 +1374,7 @@ public static class ApproachCommandHandler
 
             double joinAngleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
             if (
-                ((joinAngleOff > 90.0) || pastThreshold)
+                ((joinAngleOff > 90.0) || visualJoin.PastJoin)
                 && ceilingFt is { } patternCeiling
                 && (patternCeiling < (IfrVisualDownwindAltAglFt + PatternEntryCeilingMarginFt))
             )
@@ -1417,11 +1421,9 @@ public static class ApproachCommandHandler
             aircraft.Approach.FollowingCallsign = cmd.FollowCallsign;
         }
 
-        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
-
-        // Within 90 degrees of the final and short of the threshold the aircraft joins it (straight-in or angled); beyond
+        // Within 90 degrees of the final and not past the join the aircraft joins it (straight-in or angled); beyond
         // either, it enters the pattern.
-        if (!TryAddVisualJoinToFinal(aircraft, aircraft.Phases, approachRunway, new VisualJoin(join, pastThreshold), category))
+        if (!TryAddVisualJoinToFinal(aircraft, aircraft.Phases, approachRunway, visualJoin, category))
         {
             // Pattern entry: downwind → base → final → landing.
             //
@@ -3849,10 +3851,18 @@ public static class ApproachCommandHandler
     private readonly record struct JoinBasis(TrueHeading Heading, MagneticHeading? UsableAssigned, double DistanceToCenterlineNm);
 
     /// <summary>
-    /// A visual clearance's join basis and whether the aircraft is past the landing threshold along the runway heading, where
-    /// the final lies behind it and the visual is a pattern entry whatever the heading.
+    /// A visual clearance's join basis and whether the aircraft is past the join: beyond the landing threshold, or an
+    /// angled join inside its intercept point with that point behind the aircraft and no own-heading intercept to fly.
+    /// Past the join the final lies behind the aircraft and the visual is a pattern entry whatever the heading. An
+    /// own-heading join carries the distance its heading flies to the centerline, which the intercept phase times.
     /// </summary>
-    private readonly record struct VisualJoin(JoinBasis Basis, bool PastThreshold);
+    private readonly record struct VisualJoin(JoinBasis Basis, bool PastJoin, OwnHeadingJoin? OwnHeading);
+
+    /// <summary>
+    /// A no-vector angled join flown on the aircraft's own heading: how far the heading flies to the extended centerline,
+    /// and how far from the landing threshold the heading meets it.
+    /// </summary>
+    private readonly record struct OwnHeadingJoin(double DistanceToCenterlineNm, double MeetingFromThresholdNm);
 
     /// <summary>
     /// The heading a join onto a final course is judged from: the assigned heading, in true terms, when it is usable, else the
@@ -3904,10 +3914,31 @@ public static class ApproachCommandHandler
     private const double EstablishedHeadingDeg = 5.0;
 
     /// <summary>
-    /// A visual clearance's join onto the final when the join heading is within 90 degrees of it and the aircraft is short of
-    /// the landing threshold; false otherwise, for the pattern entry. On a usable assigned heading the pilot holds it until intercepting the final at any cut (AIM 5-4-6.h.2;
-    /// the 7110.65 30-degree intercept limit binds the controller, not the pilot), unless already established on the final.
-    /// Without one, the straight-in within 30 degrees and the angled join beyond.
+    /// Height above the landing threshold's elevation within which an aircraft over the runway counts as established on
+    /// the final rather than as a pattern entry. Matches the 100 ft YAAT commits a go-around at; a judgement value, not
+    /// an FAA figure.
+    /// </summary>
+    private const double EstablishedOverRunwayMaxAglFt = 100.0;
+
+    /// <summary>
+    /// The closest to the landing threshold that a no-vector angled join's own heading may meet the extended centerline
+    /// (jets) for the clearance to hold that heading and intercept like a vectored join instead of entering the pattern.
+    /// A YAAT judgement from the aviation review, not an FAA figure.
+    /// </summary>
+    private const double MinOwnHeadingJoinDistJetNm = 1.5;
+
+    /// <summary>
+    /// <see cref="MinOwnHeadingJoinDistJetNm"/> for every type that is not a jet. A YAAT judgement from the aviation
+    /// review, not an FAA figure.
+    /// </summary>
+    private const double MinOwnHeadingJoinDistOtherNm = 1.0;
+
+    /// <summary>
+    /// A visual clearance's join onto the final when the join heading is within 90 degrees of it and the final still lies
+    /// ahead (see <see cref="ResolveVisualJoin"/>); false otherwise, for the pattern entry. On a usable assigned heading the
+    /// pilot holds it until intercepting the final at any cut (AIM 5-4-6.h.2; the 7110.65 30-degree intercept limit binds
+    /// the controller, not the pilot), unless already established on the final. Without one, the straight-in within 30
+    /// degrees and the angled join beyond.
     /// </summary>
     private static bool TryAddVisualJoinToFinal(
         AircraftState aircraft,
@@ -3919,7 +3950,7 @@ public static class ApproachCommandHandler
     {
         JoinBasis join = visualJoin.Basis;
         double angleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
-        if ((angleOff > 90.0) || visualJoin.PastThreshold)
+        if ((angleOff > 90.0) || visualJoin.PastJoin)
         {
             return false;
         }
@@ -3928,7 +3959,7 @@ public static class ApproachCommandHandler
         if ((angleOff > 30.0) || holdsVector)
         {
             // Angled join: hold a usable assigned heading to the centerline, or navigate to an intercept point; then final
-            AddAngledVisualJoin(aircraft, phases, approachRunway, join, category);
+            AddAngledVisualJoin(aircraft, phases, approachRunway, visualJoin, category);
         }
 
         phases.Add(new FinalApproachPhase());
@@ -3948,19 +3979,140 @@ public static class ApproachCommandHandler
     }
 
     /// <summary>
+    /// The distance from the landing threshold at which a no-vector angled join's intercept point is placed: the point an
+    /// aircraft without a usable assigned heading navigates to when it joins an angled final.
+    /// </summary>
+    private static double AngledJoinInterceptDistNm(AircraftCategory category) => category is AircraftCategory.Jet ? 5.0 : 3.0;
+
+    private static double MinOwnHeadingJoinDistNm(AircraftCategory category) =>
+        category is AircraftCategory.Jet ? MinOwnHeadingJoinDistJetNm : MinOwnHeadingJoinDistOtherNm;
+
+    /// <summary>
+    /// Resolves a visual clearance's join against the final. Past the landing threshold the final lies behind. Without a
+    /// usable assigned heading the angled join navigates to an intercept point <see cref="AngledJoinInterceptDistNm"/>
+    /// out from the threshold, so an aircraft inside that point is past the join when the join would fly it back (see
+    /// <see cref="ResolveAngledVisualJoin"/>). A no-vector join within 30 degrees never navigates to that point and keeps
+    /// the threshold cut. An aircraft established over the runway is on the final whatever its place past the threshold
+    /// and flies the straight-in.
+    /// </summary>
+    private static VisualJoin ResolveVisualJoin(
+        AircraftState aircraft,
+        RunwayInfo approachRunway,
+        LatLon landingThreshold,
+        JoinBasis join,
+        AircraftCategory category
+    )
+    {
+        if (IsEstablishedOverRunway(aircraft, approachRunway, landingThreshold, join))
+        {
+            return new VisualJoin(join, false, null);
+        }
+
+        double alongTrackNm = GeoMath.AlongTrackDistanceNm(aircraft.Position, landingThreshold, approachRunway.TrueHeading);
+        if (alongTrackNm > 0.0)
+        {
+            return new VisualJoin(join, true, null);
+        }
+
+        if (
+            (join.UsableAssigned is not null)
+            || (alongTrackNm <= -AngledJoinInterceptDistNm(category))
+            || (join.Heading.AbsAngleTo(approachRunway.TrueHeading) <= 30.0)
+        )
+        {
+            return new VisualJoin(join, false, null);
+        }
+
+        return ResolveAngledVisualJoin(aircraft, approachRunway, landingThreshold, join, category);
+    }
+
+    /// <summary>
+    /// The no-vector angled join inside its intercept point. When the intercept point still lies ahead of the join
+    /// heading the join is unchanged. With the point behind, the aircraft holds its own heading when that heading meets
+    /// the extended centerline at least <see cref="MinOwnHeadingJoinDistNm"/> from the landing threshold, and enters the
+    /// pattern otherwise: the join would fly it back.
+    /// </summary>
+    private static VisualJoin ResolveAngledVisualJoin(
+        AircraftState aircraft,
+        RunwayInfo approachRunway,
+        LatLon landingThreshold,
+        JoinBasis join,
+        AircraftCategory category
+    )
+    {
+        double interceptDistNm = AngledJoinInterceptDistNm(category);
+        (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, interceptDistNm);
+        double bearingToInterceptDeg = GeoMath.BearingTo(aircraft.Position, new LatLon(interceptPoint.Lat, interceptPoint.Lon));
+        if (GeoMath.AbsBearingDifference(join.Heading.Degrees, bearingToInterceptDeg) <= 90.0)
+        {
+            return new VisualJoin(join, false, null);
+        }
+
+        OwnHeadingJoin? ownHeading = OwnHeadingJoinTo(aircraft, approachRunway, landingThreshold, join.Heading);
+        if ((ownHeading is not { } own) || (own.MeetingFromThresholdNm < MinOwnHeadingJoinDistNm(category)))
+        {
+            return new VisualJoin(join, true, null);
+        }
+
+        return new VisualJoin(join with { DistanceToCenterlineNm = own.DistanceToCenterlineNm }, false, own);
+    }
+
+    /// <summary>
+    /// The own-heading join on <paramref name="heading"/>, cast forward the way <see cref="JudgedJoinHeading"/> casts an
+    /// assigned heading: the distance it flies to the extended centerline and how far from the landing threshold it meets
+    /// it, or null when it never meets the centerline on the approach side.
+    /// </summary>
+    private static OwnHeadingJoin? OwnHeadingJoinTo(AircraftState aircraft, RunwayInfo approachRunway, LatLon landingThreshold, TrueHeading heading)
+    {
+        double rayNm = GeoMath.DistanceNm(aircraft.Position, landingThreshold) + ExtendedCenterlineNm;
+        LatLon rayEnd = GeoMath.ProjectPoint(aircraft.Position, heading, rayNm);
+        LatLon centerlineOuter = GeoMath.ProjectPoint(landingThreshold, approachRunway.TrueHeading.ToReciprocal(), ExtendedCenterlineNm);
+        if (GeoMath.SegmentsIntersect(aircraft.Position, rayEnd, centerlineOuter, landingThreshold) is not { } hit)
+        {
+            return null;
+        }
+
+        return new OwnHeadingJoin(GeoMath.DistanceNm(aircraft.Position, hit.Point), GeoMath.DistanceNm(hit.Point, landingThreshold));
+    }
+
+    /// <summary>
+    /// Whether the aircraft is over the runway on the final: between the landing threshold and the runway's departure end
+    /// along the landing course, within <see cref="EstablishedCrossTrackNm"/> of the centerline, within
+    /// <see cref="EstablishedHeadingDeg"/> of the landing course, and at most <see cref="EstablishedOverRunwayMaxAglFt"/>
+    /// above the landing threshold's elevation.
+    /// </summary>
+    private static bool IsEstablishedOverRunway(AircraftState aircraft, RunwayInfo approachRunway, LatLon landingThreshold, JoinBasis join)
+    {
+        double alongTrackNm = GeoMath.AlongTrackDistanceNm(aircraft.Position, landingThreshold, approachRunway.TrueHeading);
+        var departureEnd = new LatLon(approachRunway.EndLatitude, approachRunway.EndLongitude);
+        double departureEndAlongTrackNm = GeoMath.AlongTrackDistanceNm(departureEnd, landingThreshold, approachRunway.TrueHeading);
+        if ((alongTrackNm <= 0.0) || (alongTrackNm > departureEndAlongTrackNm))
+        {
+            return false;
+        }
+
+        double crossTrackNm = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, landingThreshold, approachRunway.TrueHeading));
+        double angleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
+        double aglFt = aircraft.Altitude - approachRunway.ElevationFt;
+        return (crossTrackNm <= EstablishedCrossTrackNm) && (angleOff <= EstablishedHeadingDeg) && (aglFt <= EstablishedOverRunwayMaxAglFt);
+    }
+
+    /// <summary>
     /// A visual angled join's lateral phase. On a usable assigned heading the pilot holds the vector and turns on where it
     /// meets the centerline, at whatever cut it gives: a visual join is the pilot's, not a vector judged against the 7110.65
-    /// §5-9-2 intercept limits, so it never busts through. Without one it navigates to an intercept point on the final.
+    /// §5-9-2 intercept limits, so it never busts through. A no-vector join with an own-heading intercept holds its current
+    /// heading in the same phase. Otherwise it navigates to an intercept point on the final.
     /// </summary>
     private static void AddAngledVisualJoin(
         AircraftState aircraft,
         PhaseList phases,
         RunwayInfo approachRunway,
-        JoinBasis join,
+        VisualJoin visualJoin,
         AircraftCategory category
     )
     {
-        if (join.UsableAssigned is { } assigned)
+        JoinBasis join = visualJoin.Basis;
+        if ((join.UsableAssigned is not null) || (visualJoin.OwnHeading is not null))
         {
             aircraft.Targets.TargetTrueHeading = join.Heading;
             LatLon threshold = LandingThreshold.Resolve(approachRunway, aircraft.Ground.Layout);
@@ -3971,7 +4123,7 @@ public static class ApproachCommandHandler
                     ThresholdLat = threshold.Lat,
                     ThresholdLon = threshold.Lon,
                     ApproachId = phases.ActiveApproach?.ApproachId,
-                    AssignedInterceptHeading = assigned,
+                    AssignedInterceptHeading = join.UsableAssigned,
                     RelaxedJoin = true,
                     VisualJoin = true,
                     TimeoutSeconds = VisualJoinTimeoutSeconds(aircraft, join, category),
@@ -3980,8 +4132,7 @@ public static class ApproachCommandHandler
             return;
         }
 
-        double interceptDistNm = category is AircraftCategory.Jet ? 5.0 : 3.0;
-        (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, interceptDistNm);
+        (double Lat, double Lon) interceptPoint = ComputeInterceptPoint(approachRunway, AngledJoinInterceptDistNm(category));
         phases.Add(new ApproachNavigationPhase { Fixes = [new ApproachFix("INTCP", interceptPoint.Lat, interceptPoint.Lon)] });
     }
 
