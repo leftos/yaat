@@ -661,6 +661,12 @@ public static class CommandDispatcher
 
         public CommandResult? Refusal { get; init; }
 
+        /// <summary>
+        /// Whether <see cref="Refusal"/> is the go-around fold's: a pure function of the typed block, so it stands at issue
+        /// time, unlike every other pre-gate refusal, which reads aircraft state and is judged when a deferral fires.
+        /// </summary>
+        public bool FoldRefusal { get; init; }
+
         public Phase? PhaseBefore { get; init; }
 
         public bool HadPendingCrossing { get; init; }
@@ -765,7 +771,16 @@ public static class CommandDispatcher
             return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = departureRefusal };
         }
 
-        compound = NormalizeCrossThenClearanceAtCrossingHold(compound, aircraft, phaseBefore, hadPendingCrossing, ctx);
+        // A go-around and an altitude in a block are one go-around carrying that altitude, folded before the phase gate judges
+        // either: the climb-and-maintain must not clear the approach the go-around flies. A block that can never fold is
+        // refused here, when it is issued, not when it fires.
+        (CompoundCommand foldedCompound, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldTransmission(compound);
+        if (goAroundRefusal is not null)
+        {
+            return new DispatchRoutePlan(DispatchRoute.Refused, foldedCompound, ctx) { Refusal = goAroundRefusal, FoldRefusal = true };
+        }
+
+        compound = NormalizeCrossThenClearanceAtCrossingHold(foldedCompound, aircraft, phaseBefore, hadPendingCrossing, ctx);
 
         // The first block's view of its transmission: a takeoff or line-up clearance after its CROSS carries that crossing.
         ctx = ForTransmissionBlock(ctx, compound.Blocks, 0);
@@ -2863,9 +2878,11 @@ public static class CommandDispatcher
     /// <see cref="DryRunValidate"/>, or null. It follows the immediate dispatch's routing (<see cref="PlanDispatchRoute"/>, then
     /// the phase gate on a clone) and its context — the transmission id handed back afterwards, the boundary hold lifted as
     /// <see cref="DispatchCompoundCore"/> lifts it — so a compound an immediate dispatch applies without the dry run (a
-    /// phase-transparent or in-place route, a tower command the phase gate handles), or refuses before it, gets no verdict
-    /// here and is judged when its deferral fires. That fire-time dispatch runs under the deferred context
-    /// (<c>PreserveConditionals</c> set), so it can still differ: state changes during the delay, and the fire-time
+    /// phase-transparent or in-place route, a tower command the phase gate handles) gets no verdict here and is judged when its
+    /// deferral fires, and so does every pre-gate refusal but the go-around fold's. That refusal alone is a pure function of the
+    /// typed block and is returned at issue; the others (the takeoff-clearance fold, a carried crossing) read aircraft state
+    /// such as the held-short taxiway and are judged when the deferral fires. That fire-time dispatch runs under the deferred
+    /// context (<c>PreserveConditionals</c> set), so it can still differ: state changes during the delay, and the fire-time
     /// "[Deferred] could not apply" warning stays the backstop.
     /// </summary>
     internal static CommandResult? ValidateAtIssue(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
@@ -2894,10 +2911,19 @@ public static class CommandDispatcher
         }
     }
 
-    /// <summary>The dry run's refusal when the dispatch would route <paramref name="compound"/> to it; null otherwise.</summary>
+    /// <summary>
+    /// The dry run's refusal when the dispatch would route <paramref name="compound"/> to it; null otherwise. The go-around
+    /// fold's refusal alone is returned as it stands, being a pure function of the typed block; every other pre-gate refusal
+    /// reads aircraft state and is judged when the deferral fires.
+    /// </summary>
     private static CommandResult? DryRunVerdictOnRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         DispatchRoutePlan plan = PlanDispatchRoute(compound, aircraft, ctx);
+        if ((plan.Route == DispatchRoute.Refused) && plan.FoldRefusal)
+        {
+            return plan.Refusal;
+        }
+
         PhaseGateOnClone gate = plan.Route switch
         {
             DispatchRoute.DryRun => PhaseGateOnClone.ReachesDryRun,
@@ -6868,8 +6894,9 @@ public static class CommandDispatcher
     }
 
     /// <summary>
-    /// The body of <see cref="BuildApplyAction"/>'s action: judges <paramref name="captured"/> whole first
-    /// (<see cref="FiredBlockRefusal"/>), then applies it in order.
+    /// The body of <see cref="BuildApplyAction"/>'s action: the captured block folds once, a go-around and an altitude in it
+    /// becoming one go-around as a typed transmission's block does, and the folded list is judged whole
+    /// (<see cref="FiredBlockRefusal"/>) and then applied in order, so the judgement and the application see the same commands.
     /// </summary>
     private static CommandResult ApplyCapturedBlock(
         List<ParsedCommand> captured,
@@ -6879,12 +6906,18 @@ public static class CommandDispatcher
         bool firedFromQueue
     )
     {
-        if (FiredBlockRefusal(captured, ctx, block, ac, firedFromQueue) is { } refusal)
+        (List<ParsedCommand> commands, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldBlock(captured);
+        if (goAroundRefusal is not null)
+        {
+            return goAroundRefusal;
+        }
+
+        if (FiredBlockRefusal(commands, ctx, block, ac, firedFromQueue) is { } refusal)
         {
             return refusal;
         }
 
-        return ApplyCapturedCommands(captured, ctx, block, ac, firedFromQueue);
+        return ApplyCapturedCommands(commands, ctx, block, ac, firedFromQueue);
     }
 
     /// <summary>

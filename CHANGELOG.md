@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- A go-around with a climb in the same block, such as "CM 050, GA" inside the final approach fix, flies one go-around at that altitude.
 - After a rewind or a recording restore mid-approach, a go-around flies the published missed approach again.
 - A scenario's scripted PUSHP that falls due during a running tow beside a held TAXI now waits for the tow to end, like other scripted commands.
 - An aircraft spawned on the runway shows its departure runway in the Info column and flies its SID's runway transition.
