@@ -543,6 +543,9 @@ public static class SnapshotSchemaMigrator
             scenario.LegacyAutoGoAroundOnOccupiedRunway = null;
         }
 
+        // V61 (no bump): FollowingPhaseDto.ControllerHoldShorts added, the controller's taxiway hold shorts a follow keeps;
+        //   optional and written only when the follow has one, so an older snapshot reads null and restores none.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

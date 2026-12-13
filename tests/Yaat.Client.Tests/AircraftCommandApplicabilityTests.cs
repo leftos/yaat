@@ -576,10 +576,11 @@ public class AircraftCommandApplicabilityTests
     [InlineData("At Parking", false, false)]
     [InlineData("Holding Short 28R", false, true)]
     [InlineData("Holding Short B", false, true)]
-    [InlineData("Following UAL1", false, false)]
     [InlineData("Holding In Position", false, false)]
     [InlineData("Taxiing", true, false)]
     [InlineData("Holding Short 28R", true, false)]
+    [InlineData("Following UAL1", false, true)]
+    [InlineData("Following UAL1", true, false)]
     public void CanHoldShort_TaxiingOrHoldingShort(string phase, bool surfaceShadow, bool expected)
     {
         AircraftModel ac = Ac(phase, onGround: true);

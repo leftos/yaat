@@ -72,6 +72,7 @@ public class GroundMovementMenuTests
         AircraftModel ac = GroundAircraft("UAL100", phase, held);
         ac.HasActiveTaxiRoute = true;
         ac.HasTaxiwayHoldShortAhead = true;
+        ac.BareResPreClearsAhead = true;
         return ac;
     }
 

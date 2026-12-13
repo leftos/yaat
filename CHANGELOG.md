@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
+
 ### Changed
 
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
