@@ -877,7 +877,7 @@ A runway change issued while the aircraft is already on a pattern leg of the nei
 
 When no flyable size clears, the aircraft flies its normal pattern and says so once per pattern runway and side: in the RPO terminal as `N123 B738: pattern runway 28L crosses runway 30, tightest flyable 1.6 NM` (the narrowest size the type can fly), in solo mode as the pilot's call. The warning is voiced only for a circuit that is still ahead when it is due; a dropped one is owed by the next circuit on that runway and side. Parallel runways count as crossed too.
 
-![Ground View zoomed in on UAL546 rolling out on runway 30 just after touchdown](docs/user-guide/img/just-landed.png)
+![Ground View zoomed in on SWA546 rolling out on runway 30 just after touchdown](docs/user-guide/img/just-landed.png)
 
 **Expedite a runway exit ("without delay").** When you need a landed aircraft off the runway fast — to land or depart the next one — add `EXP` to its exit command (`ER EXP`, `ER W5 EXP`, `EL EXP`, `EXIT A3 EXP`), or type a bare `EXP` to one that is rolling out or already exiting.
 
