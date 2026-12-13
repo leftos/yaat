@@ -207,8 +207,10 @@ public static partial class CommandDispatcher
     /// A heading, altitude or direct given beside a takeoff clearance in one block (<c>CTO, FH 270</c>, <c>CTO, CM 050</c>,
     /// <c>CTO, DCT SUNOL</c>, <c>CTO, DCTF SUNOL</c>) is an after-departure instruction, not an instruction for the phase the
     /// aircraft is in: the heading folds into the clearance as its <see cref="FlyHeadingDeparture"/>, a plain climb as its
-    /// assigned altitude and a direct to one fix as its <see cref="DirectFixDeparture"/>, the forms <c>CTO H270</c>,
-    /// <c>CTO 050</c> and <c>CTO DCT SUNOL</c> build; a forced direct, or a direct to several fixes, leaves the block for a block
+    /// assigned altitude, a direct to one fix as its <see cref="DirectFixDeparture"/>, and a turn direct to one typed fix
+    /// (<c>CTO, TLDCT SUNOL</c>, the filed route the parser appends behind it left out) as a <see cref="DirectFixDeparture"/>
+    /// carrying the turn direction, the forms <c>CTO H270</c>, <c>CTO 050</c>, <c>CTO DCT SUNOL</c> and <c>CTO TLDCT SUNOL</c>
+    /// build; a forced direct, or a direct to several fixes, leaves the block for a block
     /// of its own right behind the clearance, as <c>CTO; DCTF SUNOL</c> queues it, and so does any direct beside a pattern exit
     /// (<c>CTO MRC, DCT SUNOL</c>). A sibling whose slot the clearance already
     /// fills refuses the transmission. Every other sibling stays in the block for the phase gate. A dispatch-time rewrite, run
@@ -337,7 +339,8 @@ public static partial class CommandDispatcher
     /// exit completes (<c>CTO MRC, DCT SUNOL</c>).
     /// </summary>
     private static bool IsRequeuedBesideTakeoff(ClearedForTakeoffCommand cto, ParsedCommand cmd) =>
-        IsAfterDepartureDirect(cmd) || ((cto.Departure is PatternExitDeparture) && (cmd is DirectToCommand));
+        IsAfterDepartureDirect(cmd)
+        || ((cto.Departure is PatternExitDeparture) && (cmd is DirectToCommand or TurnLeftDirectToCommand or TurnRightDirectToCommand));
 
     /// <summary>
     /// Why the takeoff clearance <paramref name="cto"/> refuses <paramref name="sibling"/>: a cardinal heading (<c>FH E</c>) it
@@ -354,7 +357,9 @@ public static partial class CommandDispatcher
     /// <summary>
     /// The takeoff clearance <paramref name="cto"/> with <paramref name="sibling"/> folded in, or null when it does not fold.
     /// Only what the clearance's record carries exactly folds: a cardinal heading (<c>FH E</c>, read back "eastbound") or a
-    /// direct with skipped fixes would lose that detail, so it stays in the block for the phase gate.
+    /// direct with skipped fixes would lose that detail, so it stays in the block for the phase gate. A turn direct folds on its
+    /// one typed fix, as <c>CTO TLDCT SUNOL</c> builds it: the filed route the parser appended behind that fix is not the
+    /// clearance's, and the aircraft rejoins its route from the fix as it does after the modifier form.
     /// </summary>
     private static ClearedForTakeoffCommand? WithDepartureSibling(ClearedForTakeoffCommand cto, ParsedCommand sibling) =>
         sibling switch
@@ -366,6 +371,14 @@ public static partial class CommandDispatcher
             DirectToCommand { Fixes: [var fix], SkippedFixes: [] } => cto with
             {
                 Departure = new DirectFixDeparture(fix.Name, fix.Lat, fix.Lon, null),
+            },
+            TurnLeftDirectToCommand { TypedFixCount: 1, SkippedFixes: [], Fixes: [var l, ..] } => cto with
+            {
+                Departure = new DirectFixDeparture(l.Name, l.Lat, l.Lon, TurnDirection.Left),
+            },
+            TurnRightDirectToCommand { TypedFixCount: 1, SkippedFixes: [], Fixes: [var r, ..] } => cto with
+            {
+                Departure = new DirectFixDeparture(r.Name, r.Lat, r.Lon, TurnDirection.Right),
             },
             _ => null,
         };

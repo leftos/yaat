@@ -66,8 +66,8 @@ public static partial class CommandDispatcher
     /// <summary>
     /// Applies <paramref name="firstBlock"/> to the dry-run <paramref name="clone"/> in order, returning the first refusal or
     /// null. With <paramref name="judgeLaterAtGate"/>, every command but the block's phase-gate driver
-    /// (<see cref="FindPhaseGateDriverIndex(ParsedBlock)"/>) is judged at the then-current phase's gate as a fired block judges
-    /// it (<see cref="ApplyUnclaimed"/>).
+    /// (<see cref="FindPhaseGateDriverIndex(ParsedBlock)"/>, which <see cref="DispatchWithPhase"/> has already judged) is judged at
+    /// the then-current phase's gate as a fired block judges its later commands (<see cref="FiredGateRefusal"/>).
     /// </summary>
     private static CommandResult? DryRunFirstBlock(ParsedBlock firstBlock, AircraftState clone, DispatchContext dryCtx, bool judgeLaterAtGate)
     {

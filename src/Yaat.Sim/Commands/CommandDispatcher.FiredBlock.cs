@@ -11,9 +11,9 @@ public static partial class CommandDispatcher
     /// approach leg follows <see cref="ApproachAltitudeVerdict"/> (cancel the approach once a dry run accepts the command, or
     /// apply it and hold it until established);
     /// a tower verb goes through <see cref="TryApplyTowerCommand"/>, clearing the phase chain first when it asks to. Anything
-    /// else clears the phase chain first when it is a direct that no longer keeps the cleared approach
-    /// (<see cref="FiredDirectCancelsTheApproach"/>), then is <see cref="ApplyCommand"/>; with no phase it is plainly
-    /// <see cref="ApplyCommand"/>.
+    /// else is refused when the phase rejects it, with the text the live path gives (<see cref="FiredGateRefusal"/>), clears the
+    /// phase chain first when it is a direct that no longer keeps the cleared approach (<see cref="FiredDirectCancelsTheApproach"/>),
+    /// then is <see cref="ApplyCommand"/>; with no phase it is plainly <see cref="ApplyCommand"/>.
     /// </summary>
     private static CommandResult ApplyBlockCommand(ParsedCommand cmd, AircraftState ac, DispatchContext ctx, bool firedFromQueue, FiredBlock block)
     {
@@ -55,14 +55,13 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// A command no tower verb claimed: a direct that no longer keeps the cleared approach clears the phase chain first, with the
-    /// block's own commands so a CFIX at a reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command
-    /// applies.
+    /// A command no tower verb claimed: one the then-current phase rejects refuses the block (<see cref="FiredGateRefusal"/>); a
+    /// direct that no longer keeps the cleared approach clears the phase chain first, with the block's own commands so a CFIX at
+    /// a reached hold's fix is seen (<see cref="ClearPhaseChainForBlock"/>), then the command applies.
     /// </summary>
     private static CommandResult ApplyUnclaimed(ParsedCommand cmd, AircraftState ac, Phase currentPhase, DispatchContext ctx, FiredBlock block)
     {
-        // A later command of the block the then-current phase rejects refuses the block, as the dry run judged it.
-        if ((!block.IsDriver) && (SiblingGateRefusal(cmd, currentPhase) is { } refusal))
+        if (FiredGateRefusal(cmd, ac, currentPhase, block) is { } refusal)
         {
             return refusal;
         }
@@ -82,6 +81,48 @@ public static partial class CommandDispatcher
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The refusal of a fired command the then-current phase rejects at its gate, with the text the live path gives it: the
+    /// block's phase-gate driver gets the driver's refusal (<see cref="JudgeDriverAtPhaseGate"/>), any later command the
+    /// sibling's "unable {command}: {reason}" (<see cref="SiblingGateRefusal"/>). Null for a queued WAIT, a command that never
+    /// reaches the gate or one that the live path lets past it (<see cref="BypassesPhaseGate"/>), and for one the phase accepts
+    /// or is cleared by.
+    /// </summary>
+    private static CommandResult? FiredGateRefusal(ParsedCommand cmd, AircraftState ac, Phase currentPhase, FiredBlock block)
+    {
+        if (!block.IsDriver)
+        {
+            return SiblingGateRefusal(cmd, currentPhase);
+        }
+
+        // A queued WAIT or WAITD is queue mechanics, not an instruction the phase judges (FlightPhysics.IdlePhaseAcceptsBlock
+        // skips a WaitCommand the same way).
+        if (cmd is WaitCommand or WaitDistanceCommand)
+        {
+            return null;
+        }
+
+        // The live order (DispatchWithPhase): the refusals before the phase is consulted come first.
+        if (PrePhaseGateRefusal(cmd, ac) is { } preGate)
+        {
+            return preGate;
+        }
+
+        if (!ReachesPhaseGate(cmd))
+        {
+            return null;
+        }
+
+        CanonicalCommandType cmdType = PhaseGateType(CommandDescriber.ToCanonicalType(cmd));
+        if (BypassesPhaseGate(cmd, ac, currentPhase, cmdType))
+        {
+            return null;
+        }
+
+        CommandResult? verdict = JudgeDriverAtPhaseGate(cmd, currentPhase, cmdType);
+        return ReferenceEquals(verdict, PhaseShouldBeCleared) ? null : verdict;
     }
 
     /// <summary>
@@ -200,8 +241,8 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// A parallel block is judged whole before any of it applies, as a typed transmission is (<see cref="DryRunValidate"/>):
-    /// its commands run in order on a dry-run copy of the aircraft, and the first refusal there — a later command the
-    /// then-current phase rejects (<see cref="SiblingGateRefusal"/>) or one whose own handler fails — refuses the block, so
+    /// its commands run in order on a dry-run copy of the aircraft, and the first refusal there — a command the then-current
+    /// phase rejects (<see cref="FiredGateRefusal"/>) or one whose own handler fails — refuses the block, so
     /// nothing of it applies. Null for a single-command block, which has nothing applied ahead of its refusal, and when the
     /// copy applies every command.
     /// </summary>

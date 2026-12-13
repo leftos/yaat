@@ -179,7 +179,7 @@ A fresh unconditional transmission supersedes queued work only on the axes it ta
 
    Its verdicts: `Rejected` is a gate refusal. A block of more than one command is judged first on a dry-run copy of the aircraft (`TowerBlockDryRunRefusal`), and the first later command the then-current phase rejects at its gate (`SiblingGateRefusal`) or whose own handler fails refuses the whole transmission, `unable {command}: {reason}`, before the driver applies; `ClearsPhase` skips the sibling; `Allowed` applies it and notifies the phase (`NotifyPhaseCommandAccepted`).
 
-   A fired queued block is judged the same way (`FiredBlockRefusal`): a later command the new phase rejects refuses the block, and nothing of it applies.
+   A fired queued block is judged the same way: every command, the driver and a single-command block included, is judged against the then-current phase (`FiredGateRefusal`: `JudgeDriverAtPhaseGate` for the driver, `SiblingGateRefusal` for a later command) and a rejection refuses the block with the live text. A block of several commands is judged whole on a dry-run copy first (`FiredBlockRefusal`), so nothing of it applies.
 
    `CTO, SPD 230` on a lined-up aircraft is therefore refused whole with `unable speed 230 knots: {reason}`: no takeoff clearance, and nothing of a `;` transmission queues.
 

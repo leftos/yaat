@@ -193,7 +193,7 @@ The chain still queues (the `FH 090` flies once the hold ends), and *conditional
 
 **A `,` sibling of a tower command is judged by the aircraft's phase.** In `CTO, SPD 230`, a later command the phase refuses refuses the whole transmission: the aircraft is not cleared for takeoff, nothing after a `;` queues, and the response is `unable speed 230 knots: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply`. A sibling the phase allows applies.
 
-A queued block that fires into a phase that rejects one of its later commands is refused the same way, applying nothing of it. Give a speed with a takeoff clearance as its own block (`CTO; SPD 230`).
+A queued or conditional block is judged the same way when it fires: every command of it, the first one and a single-command block included, against the phase the aircraft is in then. A command the phase rejects refuses the block with the text it gets typed live, nothing of the block applies, and the rest of the transmission is discarded: `TAXI B3; AT B3 FH 270` warns `{callsign} AT B3 FH 270: aircraft is taxiing; only HOLD/RES, CROSS, HS, SPD, or FOLLOWG apply, or issue a new TAXI — rest of transmission discarded: …`, and a later command reads `unable {command}: {reason}`. Give a speed with a takeoff clearance as its own block (`CTO; SPD 230`).
 
 **`APT` at the front of a `,` block applies first.** `APT OAK, ELB 28L 4, CLAND` moves the flight plan before the pattern entry resolves its runway, so the entry finds 28L at OAK. The destination change stays applied even if the manoeuvre is then refused, and the response says so (`Destination changed to KOAK; but Runway 35L not found at OAK`). Every other command in a `,` block keeps its place.
 
@@ -1151,6 +1151,7 @@ These commands control aircraft during takeoff, landing, and pattern operations.
 | `CTO TLDCT SUNOL` | Cleared for takeoff, turn left direct to fix SUNOL |
 | `CTO TRDCT OAK` | Cleared for takeoff, turn right direct to fix OAK |
 | `CTO, DCTF SUNOL` / `CTO, DCT A B C` | Cleared for takeoff, then the direct (or the fixes in order) flown at the departure turn gate, the height a `CTO DCT SUNOL` turns at (see CTO Departure Modifiers) |
+| `CTO, TLDCT SUNOL` / `CTO, TRDCT SUNOL` | Cleared for takeoff with the turn direct as the clearance's own departure, exactly as `CTO TLDCT SUNOL` / `CTO TRDCT SUNOL`; beside a pattern exit (`CTO MRC, TLDCT SUNOL`) the turn direct queues and flies once the exit completes, as a `DCT` does; beside a clearance that already assigns another departure (a heading, runway heading, a direct, closed traffic) it is refused (`CTO MRH, TLDCT SUNOL`: `unable turn left, direct SUNOL: the takeoff clearance already assigns runway heading`) |
 | `CTO MRT` / `CTOMRT` | Cleared for takeoff, make right traffic (closed pattern) — VFR only |
 | `CTO MRT 28R` | Cleared for takeoff, make right traffic runway 28R (cross-runway pattern) — VFR only |
 | `CTO MLT` / `CTOMLT` | Cleared for takeoff, make left traffic (closed pattern) — VFR only |

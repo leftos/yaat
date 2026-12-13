@@ -867,7 +867,7 @@ Any command can follow `OTG`. The option clearances take the same modifier direc
 
 `MLT`/`MRT` to a departure on the ground before its takeoff clearance is refused; give `CTO MLT 28L`. `CTO, MLT 28L` is flown as that.
 
-**CTO with a direct.** `CTO, DCTF SUNOL` (or `CTO, DCT A B C`) clears the aircraft for takeoff and flies the direct at the departure turn, the height a `CTO DCT SUNOL` turns at: IFR 400 ft above the field; VFR past the departure end and within 300 ft of pattern altitude. The queued direct shows "after the departure turn". A circuit departure (`MRC`/`MLC`/`MRD`/`MLD`) with a direct flies the exit and then the direct.
+**CTO with a direct.** `CTO, DCTF SUNOL` (or `CTO, DCT A B C`) clears the aircraft for takeoff and flies the direct at the departure turn, the height a `CTO DCT SUNOL` turns at: IFR 400 ft above the field; VFR past the departure end and within 300 ft of pattern altitude. The queued direct shows "after the departure turn". A circuit departure (`MRC`/`MLC`/`MRD`/`MLD`) with a direct flies the exit and then the direct. `CTO, TLDCT SUNOL` and `CTO, TRDCT SUNOL` clear the aircraft exactly as `CTO TLDCT SUNOL` / `CTO TRDCT SUNOL` do, turning left or right direct to the fix after departure; beside a circuit departure the turn direct flies after the exit, and beside a clearance that already assigns a heading, runway heading, a direct or closed traffic it is refused.
 
 Closed traffic or any other assigned departure with a direct is refused (`unable force direct SUNOL: the takeoff clearance already assigns a right closed traffic`), as is `CTO, FH E`. If the takeoff is cancelled, rejected, or a helicopter is cancelled into a hover first, the direct is dropped and the terminal shows `{callsign} {source}: unable — no longer cleared for takeoff — rest of transmission discarded: {rest}`.
 
@@ -2937,7 +2937,7 @@ The reasoning matches a real amended clearance: the instructions after the faile
 
 In a step led by a tower command, such as `CTO, SPD 230`, a later command the aircraft's current phase will not take refuses the whole step, and the rest of the line after a `;` is not queued. The aircraft is not cleared for takeoff, and the response reads, for example, `unable speed 230 knots: aircraft is lined up and waiting on the runway; only CTO/CTOC, CM/DM, or DEL apply`.
 
-A queued step that fires into a phase that will not take one of its later commands is refused the same way. To give a speed with a takeoff clearance, put it in its own step: `CTO; SPD 230`.
+A queued or conditional step is judged the same way when it fires: every command of it, the first one and a step of one command included, against the aircraft's phase at that moment. A command the phase will not take refuses the step with the same text it gets when typed, nothing of the step applies, and the rest of the line is dropped. For example, `TAXI B3; AT B3 FH 270` warns `aircraft is taxiing; only HOLD/RES, CROSS, HS, SPD, or FOLLOWG apply, or issue a new TAXI — rest of transmission discarded` when the aircraft reaches B3. To give a speed with a takeoff clearance, put it in its own step: `CTO; SPD 230`.
 
 #### Chaining behind a hold or a follow
 

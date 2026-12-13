@@ -4,6 +4,7 @@
 
 ### Added
 
+- "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
 - Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
 
 ### Changed
@@ -14,6 +15,7 @@
 
 ### Fixed
 
+- A queued or conditional block whose first command the aircraft cannot take when it fires is refused with the live warning, and the rest is discarded.
 - A hold with an altitude command after it in the same block, such as "HOLDP SUNOL 184 R, DM 150", flies the leg that altitude needs, as drawn.
 - The approach report's separation is measured only to arrivals still on final, not to aircraft that already landed, went around or left.
 - A final approach that starts close in flies the wind-corrected approach speed, and a follower whose lead lands no longer speeds up on the intercept.
