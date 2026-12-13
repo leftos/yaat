@@ -313,7 +313,7 @@ Two physics steps consume weather (`FlightPhysics.Update` passes `weather` throu
 - **`UpdatePosition`** airborne branch: `TAS = IasToTas(IAS, alt)`; ground-speed vector = `TAS·(cos/sin heading) + GetWindComponents(...)` at the aircraft; the wind is **cached into `AircraftState.WindComponents`** so `GroundSpeed` can be recomputed on read without weather context. On the ground the cached wind is the no-position layer path (it feeds `HeadwindKts` for the frame flips); the ground branch's motion ignores wind — groundspeed is derived from IAS and track follows heading.
 - **Other airborne readers**: `LiveTrafficKinematics.Advance` fills a shadow's `WindComponents` at its position (a ground shadow stays on the layer path); `HoldingPatternPhase` samples the wind at the aircraft for the outbound heading and leg time. ERAM `UR` in yaat-server reads the grid in true.
 
-See [tick-loop.md](tick-loop.md) for where these steps sit in the 8-step `FlightPhysics.Update` order and the PrePhysics→Physics×4→PostPhysics frame.
+See [tick-loop.md](tick-loop.md) for where these steps sit in the `FlightPhysics.Update` order and the PrePhysics→Physics×4→PostPhysics frame.
 
 ### Selection and broadcast cadence
 

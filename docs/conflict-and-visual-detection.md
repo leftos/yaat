@@ -35,7 +35,7 @@ These four hook in at four different points:
   (`SimulationEngine.ConflictAlerts` vs `EramConflicts`).
 - **Visual acquisition (field & FOLLOW traffic)** — **PostPhysics**, server-side: the field-acquisition block in
   `TickProcessor` (`~:1232–1360`). Plus a per-aircraft re-check inside the physics step via
-  `PilotObservationUpdater.Update` (step 10 of `FlightPhysics.Update`, runs after `UpdateCommandQueue`) for pending
+  `PilotObservationUpdater.Update` (the last step of `FlightPhysics.Update`, runs after `UpdateCommandQueue`) for pending
   `TrafficAcquisitionObservation` / `FieldAcquisitionObservation` queued by RTIS/RFIS. A traffic lookout ends unsighted
   after 2 minutes of sim time (`TrafficLookoutLifetimeSeconds`), or at touchdown when it was armed airborne, and the
   pilot then keys up once with "still negative contact on that traffic." (callsign in the RPO terminal only); a target

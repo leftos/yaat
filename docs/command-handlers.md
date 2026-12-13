@@ -11,7 +11,7 @@
   machinery. Don't re-read those here.
 - [phases.md](phases.md) owns the `CanAcceptCommand` / `CommandAcceptance` contract (`Allowed` / `Rejected` / `ClearsPhase`) and the `PhaseList`
   install/clear lifecycle. This doc references that contract; it does not restate it.
-- [tick-loop.md](tick-loop.md) owns when triggered blocks fire (step 9, `UpdateCommandQueue`).
+- [tick-loop.md](tick-loop.md) owns when triggered blocks fire (the `UpdateCommandQueue` step).
 - `architecture.md` owns the "which files to add a new command" index (enum → registry → scheme → parser). This doc covers the rest of the chain:
   which switch arm, which handler, dimension classification, VFR/IFR gating, dry-run safety, and phase-acceptance wiring.
 
@@ -364,7 +364,7 @@ evaluation owns this" — so a missing handler arm behind `AT`/`LV` is never cau
 ## Triggered re-dispatch (`BuildApplyAction`)
 
 `BuildApplyAction` (`CommandDispatcher.FiredBlock.cs`) builds the closure stored on a queued `CommandBlock` and run when its trigger fires
-([tick-loop.md](tick-loop.md) step 9). It captures the parsed commands and the `DispatchContext`, then for each command:
+([tick-loop.md](tick-loop.md), the `UpdateCommandQueue` step). It captures the parsed commands and the `DispatchContext`, then for each command:
 
 1. If a phase is active, try `TryApplyTowerCommand` first (mirroring the user-typed path). This is why queued tower verbs (`TAXI … ; CTO MRT`) re-fire
    correctly after a phase transition instead of hitting the no-dispatcher-arm fallback.

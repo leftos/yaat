@@ -38,10 +38,11 @@ The public entry is `FlightPhysics.Update(aircraft, deltaSeconds, aircraftLookup
 9. `AutoCancelSpeedAtFinal` — release explicit ATC speed restrictions at 5 nm final (capping a hand-vectored inbound so it can't re-accelerate).
 10. `UpdatePosition` — advance lat/lon by the ground-speed vector.
 11. `UpdateCommandQueue` — evaluate `CommandBlock` triggers / advance the queue.
-12. `UpdateGiveWayResume` — release a ground give-way hold when the target has passed.
-13. `PilotObservationUpdater.Update` — re-check pending visual acquisitions (see the speech docs).
+12. `UpdateGroundStationaryTimer` — count the seconds a ground aircraft has stood still.
+13. `UpdateGiveWayResume` — release a ground give-way hold when the target has passed.
+14. `PilotObservationUpdater.Update` — re-check pending visual acquisitions (see the speech docs).
 
-The numbered "8/10-step" list in [tick-loop.md](tick-loop.md) is the canonical ordering reference; the steps above are the bodies it points at.
+The ordered list in [tick-loop.md](tick-loop.md) is the canonical ordering reference; the steps above are the bodies it points at. `FlightPhysics` is a partial class: `FlightPhysics.cs` holds the `Update` overloads and the shared types, and each step's body sits in a `FlightPhysics.*.cs` part file (`rg -n "<member>(" src/Yaat.Sim/FlightPhysics*.cs` finds it).
 
 ## The ControlTargets contract
 
@@ -87,8 +88,8 @@ The numbered "8/10-step" list in [tick-loop.md](tick-loop.md) is the canonical o
 This is the single most important `ControlTargets` distinction:
 
 - **`TargetX` is the transient physics goal.** `TargetAltitude` and `TargetSpeed` **self-null the moment the goal is reached** —
-  `UpdateAltitude` nulls `TargetAltitude` and `DesiredVerticalRate` and clears `IsExpediting` on the ±10 ft snap (`FlightPhysics.cs`, `FlightPhysics.UpdateAltitude`);
-  `UpdateSpeed` nulls `TargetSpeed` on the ±2 kt snap (`FlightPhysics.cs`, `FlightPhysics.ArriveAtGoal`). "My target vanished" is by design. A
+  `UpdateAltitude` nulls `TargetAltitude` and `DesiredVerticalRate` and clears `IsExpediting` on the ±10 ft snap (`FlightPhysics.HeadingAltitude.cs`, `FlightPhysics.UpdateAltitude`);
+  `UpdateSpeed` nulls `TargetSpeed` on the ±2 kt snap (`FlightPhysics.SpeedAndPosition.cs`, `FlightPhysics.ArriveAtGoal`). "My target vanished" is by design. A
   `TargetSpeed` above the speed limit (14 CFR 91.117 or the type's Vmo/Mmo) is the exception: it stays standing at the cap until the uncapped speed is reached.
   A target that moves with the aircraft would snap every tick and report no vertical speed, so a phase flying a path pairs it with a `DesiredVerticalRate`: a captured final targets the glidepath a fixed lead (`FinalApproachPhase.LookaheadSec` of closure toward the threshold) ahead, never closer than `FinalApproachPhase.MinLeadFt` below the aircraft, and flies the path rate (the groundspeed component toward the threshold), so `VerticalSpeed` shows the descent. Below the path it shallows the descent (0.5-1.0x the path rate) and never climbs back (`FinalApproachPhase`, `CappedPathAheadFt`).
   An exact assignment held short by the cap is also what the limit arm of `BoundsCorrectionTarget` returns, so the aircraft flies it again once the cap lifts even after the target has gone (exclusions under layer 2 of the `UpdateSpeed` cascade).
@@ -97,7 +98,7 @@ This is the single most important `ControlTargets` distinction:
   controller still sees the last assigned value on the datablock and the autopilot can hold it.
 
 Heading is handled differently: `UpdateHeading` snaps `TrueHeading` to the goal and clears `PreferredTurnDirection` on the snap
-(`FlightPhysics.cs`, `FlightPhysics.UpdateHeading`), but it does **not** null `TargetTrueHeading` (the nav step owns that lifecycle, nulling it only on route exhaustion).
+(`FlightPhysics.HeadingAltitude.cs`, `FlightPhysics.UpdateHeading`), but it does **not** null `TargetTrueHeading` (the nav step owns that lifecycle, nulling it only on route exhaustion).
 
 ## Airspeed frames: IAS / TAS / GroundSpeed / Mach
 
@@ -127,14 +128,14 @@ This is the load-bearing model the rest of physics rests on. (This material prev
 - **`GroundSpeed` is DERIVED on every read — it has no setter** (`AircraftState.cs`, `AircraftState.GroundSpeed`). On the ground it returns `IndicatedAirspeed` directly.
   Airborne it is `|TAS·(cos/sin heading) + WindComponents|`: TAS along `TrueHeading`, plus the cached wind vector, magnitude. You cannot "set
   ground speed," and `GS == IAS` is only true on the ground or in still air at sea level.
-- **`WindComponents` (N, E knots) is cached during `UpdatePosition`** (`FlightPhysics.cs`, `FlightPhysics.UpdatePosition`) so `AircraftState.GroundSpeed` can derive
+- **`WindComponents` (N, E knots) is cached during `UpdatePosition`** (`FlightPhysics.SpeedAndPosition.cs`, `FlightPhysics.UpdatePosition`) so `AircraftState.GroundSpeed` can derive
   airborne GS without a `WeatherProfile` in hand. It is cached on the ground as well (feeding `HeadwindKts` for the frame flips); zero with no weather. Note: both `GroundSpeed`'s getter and `UpdatePosition`
   build the airborne GS vector by projecting TAS along the same `TrueHeading` basis and adding the wind vector — so the displayed GS magnitude
   matches the position step. (`UpdatePosition` then derives `TrueTrack` from `atan2` of that wind-summed vector, which is why track diverges from
   heading in wind.)
 - **Mach hold** recomputes equivalent IAS each tick: `UpdateSpeed` reads `TargetMach`, calls `WindInterpolator.MachToIas(mach, alt)`
   (`WindInterpolator.cs`, `WindInterpolator.MachToIas`), and writes the result into `TargetSpeed` so a constant-Mach cruise descends in IAS as it climbs
-  (`FlightPhysics.cs`, `FlightPhysics.UpdateSpeed`). The Mach-derived IAS is still clamped to `RegulatorySpeedLimit` — 250 below 10,000 ft, 200 under a Class B shelf.
+  (`FlightPhysics.SpeedAndPosition.cs`, `FlightPhysics.UpdateSpeed`). The Mach-derived IAS is still clamped to `RegulatorySpeedLimit` — 250 below 10,000 ft, 200 under a Class B shelf.
 - **A Mach hold is handed over to an IAS at or below FL240** (`FlightPhysics.HandOverMachHold`, first in `UpdateSpeed`, gated by `IsHandOverMachHold`; airborne, not SMAX's hold, not a helicopter). Level at or below FL240 (`MachHandOverAltitudeFt`) it hands over at once, as does a descent that ends there.
 
   On a descent cleared to end below FL240 it hands over when the aircraft reaches FL240 or the Mach's IAS equivalent reaches `MachHandOverThresholdKts` (the lower of Vmo at the present altitude less 10 kt and the profile's FL100 descent speed), whichever comes first; a descent cleared to end at or above FL240 keeps the Mach. The IAS is the Mach's own at that tick, no higher than Vmo less 10 kt (`MachHandOverKts`), so a high Mach keeps its IAS and a slow one is never sped up.
@@ -172,7 +173,7 @@ The ground samples stay on the layers (no position). See [weather-and-wind.md](w
 
 ## Heading integration (`UpdateHeading`)
 
-`UpdateHeading(aircraft, cat, deltaSeconds)` (`FlightPhysics.cs`, `FlightPhysics.UpdateHeading`):
+`UpdateHeading(aircraft, cat, deltaSeconds)` (`FlightPhysics.HeadingAltitude.cs`, `FlightPhysics.UpdateHeading`):
 
 1. If `TargetTrueHeading` is null → zero the bank angle and return.
 2. **Ground no-pivot guard**: if `IsOnGround && GroundSpeed < StationaryGroundSpeedKts` (0.1 kt) → zero bank and return. A parked
@@ -198,7 +199,7 @@ Steps 3 to 5 are the **`TurnModel.Instant`** turn: the full rate from the first 
 
 ## Lateral navigation & turn anticipation (`UpdateNavigation`)
 
-`UpdateNavigation(aircraft, weather)` (`FlightPhysics.cs`, `FlightPhysics.UpdateNavigation`) drives `TargetTrueHeading` toward the head of `NavigationRoute`:
+`UpdateNavigation(aircraft, weather)` (`FlightPhysics.Navigation.cs`, `FlightPhysics.UpdateNavigation`) drives `TargetTrueHeading` toward the head of `NavigationRoute`:
 
 - **Sequencing threshold.** Fly-over and terminal waypoints, and a fix whose course change exceeds `FlightPhysics.MaxFlyByCourseChangeDeg` (120°, a judgement call: no FAA source sets one; Order 8260.58D designs no fly-by turn over 90° below FL195), sequence within `NavArrivalNm` (0.5 nm): the aircraft reaches the fix, then turns. A target with `NavigationTarget.ForceFlyBy` set is exempt from the 120° rule and always sequences fly-by (`SequencingThreshold` checks it before that block; `IsFlyOver` and the last-fix rule still win): a pattern entry's synthetic `PTN-LEADIN` sets it, so its course change never makes the lead-in a fly-over. Fly-by waypoints with a following
   leg use turn anticipation: `ComputeAnticipationDistanceNm(GS, turnRate, legBearing, nextLegBearing)` = `R·tan(θ/2)`, where `R = GS / turnRate`
@@ -234,7 +235,7 @@ The destination is the pilot's own `AircraftState.ClearedDestination`, never the
 
 ## Vertical integration (`UpdateAltitude`) + step planners
 
-`UpdateAltitude(aircraft, cat, deltaSeconds)` (`FlightPhysics.cs`, `FlightPhysics.UpdateAltitude`):
+`UpdateAltitude(aircraft, cat, deltaSeconds)` (`FlightPhysics.HeadingAltitude.cs`, `FlightPhysics.UpdateAltitude`):
 
 - On the ground → `VerticalSpeed = 0`, return.
 - `goal = ResolveAltitudeGoal(aircraft)` clamps `TargetAltitude` between `AltitudeFloor` and `AltitudeCeiling`; if there is no
@@ -296,7 +297,7 @@ The descent scan (`FlightPhysics.PlanDescentScan`, shared by `UpdateDescentPlann
 
 ## Speed integration (`UpdateSpeed`) + look-ahead planning
 
-`UpdateSpeed(aircraft, cat, deltaSeconds)` (`FlightPhysics.cs`, `FlightPhysics.UpdateSpeed`) is a layered cascade. The layers run in this exact order; getting the order
+`UpdateSpeed(aircraft, cat, deltaSeconds)` (`FlightPhysics.SpeedAndPosition.cs`, `FlightPhysics.UpdateSpeed`) is a layered cascade. The layers run in this exact order; getting the order
 wrong silently lets one layer stomp or lose to another:
 
 Layers 1, 2 and 5 all clamp against the speed limit, resolved once at the top of the method; its 91.117 half is the public `FlightPhysics.RegulatorySpeedLimit(aircraft, cylinders)` (the cylinders are `PhysicsTickOptions.SpeedCylinders`). It has four arms: `double.MaxValue` on the ground, or at or above 10,000 ft outside the descent lead below; `double.MaxValue` for an
@@ -403,7 +404,7 @@ speed — unless an explicit ATC speed is active.
 
 ## Position integration (`UpdatePosition`)
 
-`UpdatePosition(aircraft, deltaSeconds, weather)` (`FlightPhysics.cs`, `FlightPhysics.UpdatePosition`) advances lat/lon with a flat-earth approximation
+`UpdatePosition(aircraft, deltaSeconds, weather)` (`FlightPhysics.SpeedAndPosition.cs`, `FlightPhysics.UpdatePosition`) advances lat/lon with a flat-earth approximation
 (`NmPerDegLat = 60`, longitude scaled by `cos(lat)`):
 
 - **Ground branch**: re-enforce `Ground.SpeedLimit` on IAS (instantly: a ground-conflict rule that slows rather than stops floors its own limit to a brake-feasible value, see [ground/navigator.md](ground/navigator.md)), move along `Ground.PushbackTrueHeading ?? TrueHeading` at
@@ -482,7 +483,7 @@ The ground-turn constants the navigator steers with ([ground/navigator.md](groun
 
 ## The command-queue half (`UpdateCommandQueue`) — summary only
 
-`UpdateCommandQueue(aircraft, deltaSeconds, aircraftLookup)` (`FlightPhysics.cs`, `FlightPhysics.UpdateCommandQueue`) evaluates the `CommandQueue` after position integration.
+`UpdateCommandQueue(aircraft, deltaSeconds, aircraftLookup)` (`FlightPhysics.CommandQueue.cs`, `FlightPhysics.UpdateCommandQueue`) evaluates the `CommandQueue` after position integration.
 Full depth is in [command-pipeline.md](command-pipeline.md) and [phases.md](phases.md); the physics-relevant facts:
 
 - **While a phase is active** (`Phases.CurrentPhase != null`), block *advancement* and untriggered-block *application* are skipped — phases own

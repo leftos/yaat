@@ -26,7 +26,7 @@ Every Yaat.Sim class that logs declares, as a `private static readonly` field:
 private static readonly ILogger Log = SimLog.CreateLogger("ClassName");
 ```
 
-This is **not optional** (CLAUDE.md, Error Handling). Real examples: `FlightPhysics.cs:10`, `GroundConflictDetector.cs:60`,
+This is **not optional** (CLAUDE.md, Error Handling). Real examples: `FlightPhysics.Log`, `GroundConflictDetector.cs:60`,
 `AircraftProfileDatabase.cs:12`. Two details that trip people up:
 
 - **The category is a string literal, not `typeof(T).Name`.** Most loggers live in `static` classes (`FlightPhysics`, `GroundConflictDetector`)

@@ -9,7 +9,7 @@ block fails after it was accepted. Read this before changing `FlightPhysics.Upda
 
 ## The three advancement regimes
 
-`FlightPhysics.UpdateCommandQueue` (tick step 9) picks one of three behaviors from
+`FlightPhysics.UpdateCommandQueue` (its step in the `FlightPhysics.Update` order, [tick-loop.md](tick-loop.md)) picks one of three behaviors from
 `aircraft.Phases?.CurrentPhase`:
 
 - **A — free-flying (no phase).** The current applied block's per-command completion predicates run
