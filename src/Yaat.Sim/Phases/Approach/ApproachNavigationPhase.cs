@@ -24,6 +24,12 @@ public sealed class ApproachNavigationPhase : Phase
     private int _currentFixIndex;
 
     /// <summary>
+    /// How the VI or CI leg into the fix at <c>FixIndex</c> is being flown (<see cref="FlyInterceptHeading"/>); null before any
+    /// such leg starts. Kept in a snapshot; one from before it was kept restores null, and the leg decides it anew.
+    /// </summary>
+    private (int FixIndex, InterceptMode Mode)? _intercept;
+
+    /// <summary>
     /// The most a follower's pre-final spacing lets it fly: latched as the target (or, with none, the airspeed) the first
     /// time spacing runs, replaced by each capped fix speed the phase applies (<see cref="FixSpeedFlown"/>), and dropped under
     /// an explicit ATC speed so the first spacing tick after it re-latches. For every aircraft, following or not, it is read
@@ -275,96 +281,292 @@ public sealed class ApproachNavigationPhase : Phase
 
         if (_currentFixIndex >= Fixes.Count)
         {
-            return true;
+            return !FlyFinalHeading(ctx);
         }
 
         ApplyContinuousDescentTarget(ctx);
-
-        ApproachFix fix = Fixes[_currentFixIndex];
-        double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(fix.Latitude, fix.Longitude));
-
-        // Determine sequencing threshold: fly-by fixes with a following fix use anticipation
-        double threshold = FixArrivalThresholdNm;
-        bool hasNextFix = _currentFixIndex < Fixes.Count - 1;
-        double anticipationNm = 0;
-
-        if (hasNextFix && !fix.IsFlyOver)
+        if (!FlyInterceptHeading(ctx) && ShouldSequenceCurrentFix(ctx) && (SequenceCurrentFix(ctx) is { } done))
         {
-            ApproachFix nextFix = Fixes[_currentFixIndex + 1];
-            double currentBearing = GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(fix.Latitude, fix.Longitude));
-            double nextBearing = GeoMath.BearingTo(new LatLon(fix.Latitude, fix.Longitude), new LatLon(nextFix.Latitude, nextFix.Longitude));
-            FlightPhysics.FlyByTurn turn = FlightPhysics.FlyByTurnFor(ctx.Aircraft, currentBearing, nextBearing, ctx.TurnModel);
-
-            // As FlightPhysics.SequencingThreshold: whether the fix is flown with anticipation is decided without the
-            // roll-in lead, which only moves the sequencing point of a fix already flown that way.
-            bool anticipates = FlightPhysics.ComputeAnticipationDistanceNm(turn with { LeadNm = 0 }) > FixArrivalThresholdNm;
-            anticipationNm = anticipates ? FlightPhysics.ComputeAnticipationDistanceNm(turn) : 0;
-            threshold = Math.Max(anticipationNm, FixArrivalThresholdNm);
-        }
-
-        bool inAnticipationZone = anticipationNm > FixArrivalThresholdNm && dist < threshold;
-
-        // For fly-by with anticipation, wait until along-track past the waypoint
-        bool shouldSequence;
-        if (inAnticipationZone)
-        {
-            ApproachFix nextFix = Fixes[_currentFixIndex + 1];
-            double nextBearing = GeoMath.BearingTo(new LatLon(fix.Latitude, fix.Longitude), new LatLon(nextFix.Latitude, nextFix.Longitude));
-            double alongTrack = GeoMath.AlongTrackDistanceNmRaw(ctx.Aircraft.Position, new LatLon(fix.Latitude, fix.Longitude), nextBearing);
-            shouldSequence = alongTrack >= 0;
-        }
-        else
-        {
-            shouldSequence = dist < FixArrivalThresholdNm;
-        }
-
-        if (shouldSequence)
-        {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[ApproachNav] {Callsign}: reached fix {Fix} ({Idx}/{Total}), alt={Alt:F0}ft, IAS={Ias:F0}kts",
-                    ctx.Aircraft.Callsign,
-                    fix.Name,
-                    _currentFixIndex + 1,
-                    Fixes.Count,
-                    ctx.Aircraft.Altitude,
-                    ctx.Aircraft.IndicatedAirspeed
-                );
-            }
-
-            _currentFixIndex++;
-
-            // A missed fix flown is behind the aircraft: a crossing there is unable as passed. The approach's own fixes are
-            // left to the route's sequencing as before.
-            if (IsMissedApproach)
-            {
-                ctx.Targets.RecordSequencedFix(fix.Name);
-            }
-
-            // Before any AT-fix trigger fires, so an altitude that trigger assigns is held anew rather than released.
-            SequenceAltitudeHold(ctx, fix.Name);
-
-            // Fire any AT fix triggers in the command queue for this fix
-            FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
-
-            // A block that trigger fired may have ended this phase (a direct re-pointing the approach past it, a clear): it
-            // flies nothing more.
-            if (Status is PhaseStatus.Skipped or PhaseStatus.Completed)
-            {
-                return false;
-            }
-
-            if (_currentFixIndex >= Fixes.Count)
-            {
-                return true;
-            }
-
-            NavigateToCurrentFix(ctx);
+            return done;
         }
 
         ApplyPreFinalSpacing(ctx);
         return false;
+    }
+
+    /// <summary>
+    /// Whether the fix flown to is reached this tick: a fly-by fix with a following fix and a turn worth anticipating once the
+    /// aircraft is past it along the next leg, inside its anticipation distance; any other within
+    /// <see cref="FixArrivalThresholdNm"/>.
+    /// </summary>
+    private bool ShouldSequenceCurrentFix(PhaseContext ctx)
+    {
+        ApproachFix fix = Fixes[_currentFixIndex];
+        var fixPosition = new LatLon(fix.Latitude, fix.Longitude);
+        double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, fixPosition);
+        if ((_currentFixIndex >= Fixes.Count - 1) || fix.IsFlyOver)
+        {
+            return dist < FixArrivalThresholdNm;
+        }
+
+        ApproachFix nextFix = Fixes[_currentFixIndex + 1];
+        double currentBearing = GeoMath.BearingTo(ctx.Aircraft.Position, fixPosition);
+        double nextBearing = GeoMath.BearingTo(fixPosition, new LatLon(nextFix.Latitude, nextFix.Longitude));
+        FlightPhysics.FlyByTurn turn = FlightPhysics.FlyByTurnFor(ctx.Aircraft, currentBearing, nextBearing, ctx.TurnModel);
+
+        // As FlightPhysics.SequencingThreshold: whether the fix is flown with anticipation is decided without the roll-in lead,
+        // which only moves the sequencing point of a fix already flown that way.
+        bool anticipates = FlightPhysics.ComputeAnticipationDistanceNm(turn with { LeadNm = 0 }) > FixArrivalThresholdNm;
+        double anticipationNm = anticipates ? FlightPhysics.ComputeAnticipationDistanceNm(turn) : 0;
+        if ((anticipationNm <= FixArrivalThresholdNm) || (dist >= anticipationNm))
+        {
+            return dist < FixArrivalThresholdNm;
+        }
+
+        // For fly-by with anticipation, wait until along-track past the waypoint
+        return GeoMath.AlongTrackDistanceNmRaw(ctx.Aircraft.Position, fixPosition, nextBearing) >= 0;
+    }
+
+    /// <summary>
+    /// Sequences the fix reached: records it, fires the triggers at it and flies to the next. The tick's result when it ends
+    /// here (false when a trigger ended the phase; true once every fix is flown and nothing is flown after them), else null.
+    /// </summary>
+    private bool? SequenceCurrentFix(PhaseContext ctx)
+    {
+        ApproachFix fix = Fixes[_currentFixIndex];
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[ApproachNav] {Callsign}: reached fix {Fix} ({Idx}/{Total}), alt={Alt:F0}ft, IAS={Ias:F0}kts",
+                ctx.Aircraft.Callsign,
+                fix.Name,
+                _currentFixIndex + 1,
+                Fixes.Count,
+                ctx.Aircraft.Altitude,
+                ctx.Aircraft.IndicatedAirspeed
+            );
+        }
+
+        _currentFixIndex++;
+
+        // A missed fix flown is behind the aircraft: a crossing there is unable as passed. The approach's own fixes are
+        // left to the route's sequencing as before.
+        if (IsMissedApproach)
+        {
+            ctx.Targets.RecordSequencedFix(fix.Name);
+        }
+
+        // Before any AT-fix trigger fires, so an altitude that trigger assigns is held anew rather than released.
+        SequenceAltitudeHold(ctx, fix.Name);
+
+        // Fire any AT fix triggers in the command queue for this fix
+        FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
+
+        // A block that trigger fired may have ended this phase (a direct re-pointing the approach past it, a clear): it
+        // flies nothing more.
+        if (Status is PhaseStatus.Skipped or PhaseStatus.Completed)
+        {
+            return false;
+        }
+
+        if (_currentFixIndex >= Fixes.Count)
+        {
+            return !FlyFinalHeading(ctx);
+        }
+
+        NavigateToCurrentFix(ctx);
+        return null;
+    }
+
+    /// <summary>
+    /// On the missed approach, the closing VM heading or FM course past the last missed fix
+    /// (<see cref="ApproachClearance.MissedApproachFinalHeading"/>), flown on every tick, levelling at the missed-approach
+    /// altitude or holding the altitude reached: true while it is flown. It never ends by itself; a controller's vector clears
+    /// the phase. False when these fixes end the missed approach with no such leg, or are not its published fixes.
+    /// </summary>
+    private bool FlyFinalHeading(PhaseContext ctx)
+    {
+        if (
+            !IsMissedApproach
+            || (ctx.Aircraft.Phases?.ActiveApproach is not { MissedApproachFinalHeading: { } leg } clearance)
+            || (MissedTailOffset(Fixes, clearance.MissedApproachFixes) is null)
+        )
+        {
+            return false;
+        }
+
+        ctx.Targets.NavigationRoute.Clear();
+        ctx.Targets.TargetTrueHeading = HeadingFlown(ctx, leg.TrueDirection(ctx.Aircraft.Declination), leg.IsCourse);
+        if (MissedApproachClimbFt(ctx) is { } climb)
+        {
+            ctx.Targets.TargetAltitude = climb;
+        }
+
+        return true;
+    }
+
+    /// <summary>A heading as it is; a course as the heading that holds it as a track in the wind.</summary>
+    private static TrueHeading HeadingFlown(PhaseContext ctx, TrueHeading headingOrCourse, bool isCourse) =>
+        isCourse
+            ? new TrueHeading(
+                headingOrCourse.Degrees
+                    + FlightPhysics.WindCorrectionAngleDeg(ctx.Aircraft, ctx.Weather, headingOrCourse.Degrees, ctx.ScenarioElapsedSeconds)
+            )
+            : headingOrCourse;
+
+    /// <summary>
+    /// On the missed approach, a VI or CI leg into the fix flown to (<see cref="ApproachFix.InterceptBefore"/>): its heading or
+    /// course is flown, never a direct to the fix, until the course into the fix is intercepted (with the turn's lead), then
+    /// that course is tracked to the fix. One that can never intercept (parallel to or diverging from the course, or meeting
+    /// it past the fix) flies to the fix directly, decided as the leg starts. True while the heading or course is flown.
+    /// </summary>
+    private bool FlyInterceptHeading(PhaseContext ctx)
+    {
+        if (!IsMissedApproach || (Fixes[_currentFixIndex].InterceptBefore is not { } leg))
+        {
+            return false;
+        }
+
+        (InterceptMode mode, bool changed) = AdvanceIntercept(ctx, leg);
+        if (mode == InterceptMode.Heading)
+        {
+            ctx.Targets.NavigationRoute.Clear();
+            ctx.Targets.TargetTrueHeading = HeadingFlown(ctx, leg.TrueDirection(ctx.Aircraft.Declination), leg.IsCourse);
+            return true;
+        }
+
+        if (changed || (ctx.Targets.NavigationRoute.Count == 0))
+        {
+            NavigateToCurrentFix(ctx);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The intercept's mode for the fix flown to, decided as its leg starts (<see cref="StartIntercept"/>) and turned to the
+    /// course once the heading reaches it; whether this tick changed it.
+    /// </summary>
+    private (InterceptMode Mode, bool Changed) AdvanceIntercept(PhaseContext ctx, MissedApproachInterceptLeg leg)
+    {
+        InterceptMode was = ((_intercept is { } held) && (held.FixIndex == _currentFixIndex)) ? held.Mode : StartIntercept(ctx, leg);
+        InterceptMode mode = (was == InterceptMode.Heading) ? AfterHeadingTick(ctx, leg) : was;
+        _intercept = (_currentFixIndex, mode);
+        if ((mode != was) && Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[ApproachNav] {Callsign}: {Change} {Fix}",
+                ctx.Aircraft.Callsign,
+                (mode == InterceptMode.Course) ? "intercepted the course into" : "abeam, the course never intercepted: direct",
+                Fixes[_currentFixIndex].Name
+            );
+        }
+
+        return (mode, mode != was);
+    }
+
+    /// <summary>
+    /// The mode a VI or CI leg flown on its heading or course goes on in: the course once reached; direct to the fix once the
+    /// aircraft is abeam or past it without reaching the course (a wind that keeps the track from closing on it); else the
+    /// heading still.
+    /// </summary>
+    private InterceptMode AfterHeadingTick(PhaseContext ctx, MissedApproachInterceptLeg leg)
+    {
+        var geometry = InterceptGeometry.Of(ctx, FixPosition(_currentFixIndex), leg);
+        return geometry.Reached ? InterceptMode.Course
+            : (geometry.AlongTrackNm >= 0) ? InterceptMode.Direct
+            : InterceptMode.Heading;
+    }
+
+    /// <summary>
+    /// How a VI or CI leg into the fix flown to starts: on its heading or course when it converges on the course into the fix
+    /// before the fix, or is already within the turn's lead of it; otherwise direct to the fix, logged.
+    /// </summary>
+    private InterceptMode StartIntercept(PhaseContext ctx, MissedApproachInterceptLeg leg)
+    {
+        var geometry = InterceptGeometry.Of(ctx, FixPosition(_currentFixIndex), leg);
+        if (geometry.CanIntercept)
+        {
+            return InterceptMode.Heading;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[ApproachNav] {Callsign}: {Heading:F0} true never intercepts the course into {Fix} before it ({CrossTrack:F2} NM off): direct",
+                ctx.Aircraft.Callsign,
+                leg.TrueDirection(ctx.Aircraft.Declination).Degrees,
+                Fixes[_currentFixIndex].Name,
+                geometry.CrossTrackNm
+            );
+        }
+
+        return InterceptMode.Direct;
+    }
+
+    /// <summary>The true inbound course a route target to the fix flown to tracks: the intercepted course, else none.</summary>
+    private double? InterceptedCourseDeg() =>
+        ((_intercept is { Mode: InterceptMode.Course } held) && (held.FixIndex == _currentFixIndex) && (_currentFixIndex < Fixes.Count))
+            ? Fixes[_currentFixIndex].InterceptBefore?.InboundCourse.Degrees
+            : null;
+
+    /// <summary>How a VI or CI leg into a missed fix is being flown.</summary>
+    private enum InterceptMode
+    {
+        /// <summary>Its heading or course, toward the course into the fix.</summary>
+        Heading,
+
+        /// <summary>The course into the fix, intercepted, tracked to it.</summary>
+        Course,
+
+        /// <summary>
+        /// Direct to the fix: the heading could never intercept the course before it, or reached the fix's abeam without
+        /// intercepting it, or a controller's direct to the fix.
+        /// </summary>
+        Direct,
+    }
+
+    /// <summary>
+    /// The aircraft against the course line into a missed fix and a VI or CI leg's heading: its signed cross-track
+    /// (positive right of the course), the sine and cosine of the heading's angle off the course (positive sine: heading right
+    /// of it, so moving right), its along-track distance to the fix (negative before it) and the cross-track at which the turn
+    /// onto the course begins.
+    /// </summary>
+    private readonly record struct InterceptGeometry(double CrossTrackNm, double SinAngle, double CosAngle, double AlongTrackNm, double LeadNm)
+    {
+        /// <summary>Below this angle off the course a heading is parallel to it.</summary>
+        private const double ParallelSine = 0.087;
+
+        public static InterceptGeometry Of(PhaseContext ctx, LatLon fix, MissedApproachInterceptLeg leg)
+        {
+            double course = leg.InboundCourse.Degrees;
+            double heading = leg.TrueDirection(ctx.Aircraft.Declination).Degrees;
+            double angle = FlightPhysics.NormalizeAngle(heading - course) * Math.PI / 180.0;
+            FlightPhysics.FlyByTurn turn = FlightPhysics.FlyByTurnFor(ctx.Aircraft, heading, course, ctx.TurnModel);
+            return new InterceptGeometry(
+                GeoMath.SignedCrossTrackDistanceNmRaw(ctx.Aircraft.Position, fix, course),
+                Math.Sin(angle),
+                Math.Cos(angle),
+                GeoMath.AlongTrackDistanceNmRaw(ctx.Aircraft.Position, fix, course),
+                FlightPhysics.ComputeAnticipationDistanceNm(turn) * Math.Abs(Math.Sin(angle))
+            );
+        }
+
+        /// <summary>The heading closes on the course line.</summary>
+        private bool Converges => (Math.Abs(SinAngle) >= ParallelSine) && ((CrossTrackNm * SinAngle) < 0);
+
+        /// <summary>Within the turn's lead of the course line, or across it.</summary>
+        public bool Reached => !Converges || (Math.Abs(CrossTrackNm) <= LeadNm);
+
+        /// <summary>
+        /// The heading meets the course before the fix, or the aircraft is within the turn's lead of a course it is not
+        /// parallel to.
+        /// </summary>
+        public bool CanIntercept =>
+            (Math.Abs(SinAngle) >= ParallelSine) && (Converges ? (InterceptAlongNm <= 0) : (Math.Abs(CrossTrackNm) <= LeadNm));
+
+        /// <summary>Where the heading meets the course line, along the course from the fix (negative before it).</summary>
+        private double InterceptAlongNm => AlongTrackNm + ((Math.Abs(CrossTrackNm) / Math.Abs(SinAngle)) * CosAngle);
     }
 
     /// <summary>
@@ -401,7 +603,8 @@ public sealed class ApproachNavigationPhase : Phase
 
     /// <summary>
     /// Points the running phase at the fix at <paramref name="fixIndex"/>: the aircraft proceeds direct to it and flies the
-    /// approach on from it, the fixes before it skipped (a direct to a fix on the cleared approach, AIM 5-4-6.h).
+    /// approach on from it, the fixes before it skipped (a direct to a fix on the cleared approach, AIM 5-4-6.h). On the missed
+    /// approach a VI or CI leg into that fix is not flown: the direct goes to the fix.
     /// </summary>
     /// <param name="fixIndex">Index into <see cref="Fixes"/> of the fix to proceed direct to.</param>
     /// <param name="ctx">The context of the aircraft flying this phase.</param>
@@ -410,6 +613,11 @@ public sealed class ApproachNavigationPhase : Phase
         ArgumentOutOfRangeException.ThrowIfNegative(fixIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(fixIndex, Fixes.Count);
         _currentFixIndex = fixIndex;
+        if (IsMissedApproach && (Fixes[fixIndex].InterceptBefore is not null))
+        {
+            _intercept = (fixIndex, InterceptMode.Direct);
+        }
+
         NavigateToCurrentFix(ctx);
     }
 
@@ -617,6 +825,7 @@ public sealed class ApproachNavigationPhase : Phase
                 Name = fix.Name,
                 Position = new LatLon(fix.Latitude, fix.Longitude),
                 IsFlyOver = overflyLast && (_currentFixIndex == Fixes.Count - 1),
+                InboundCourseTrueDeg = InterceptedCourseDeg(),
             }
         );
 
@@ -1107,6 +1316,8 @@ public sealed class ApproachNavigationPhase : Phase
             KeepsAltitudeHold = KeepsAltitudeHold,
             SpacingCeilingKts = _spacingCeilingKts,
             ResumeFromFixIndex = ResumeFromFixIndex,
+            InterceptFixIndex = _intercept?.FixIndex,
+            InterceptMode = _intercept?.Mode.ToString(),
         };
 
     public static ApproachNavigationPhase FromSnapshot(ApproachNavigationPhaseDto dto)
@@ -1126,9 +1337,13 @@ public sealed class ApproachNavigationPhase : Phase
             ElapsedSeconds = dto.ElapsedSeconds,
             _currentFixIndex = dto.CurrentFixIndex,
             _spacingCeilingKts = dto.SpacingCeilingKts,
+            _intercept = InterceptFromSnapshot(dto),
         };
         return phase;
     }
+
+    private static (int FixIndex, InterceptMode Mode)? InterceptFromSnapshot(ApproachNavigationPhaseDto dto) =>
+        ((dto.InterceptFixIndex is { } fixIndex) && Enum.TryParse(dto.InterceptMode, out InterceptMode mode)) ? (fixIndex, mode) : null;
 
     protected override List<ClearanceRequirement> CreateRequirements() => [];
 }
@@ -1188,6 +1403,13 @@ public sealed record ApproachFix(
     /// <summary>The fix's speed restriction with its type, or null when it publishes no speed.</summary>
     public CifpSpeedRestriction? SpeedRestriction => SpeedKts is { } kts ? new CifpSpeedRestriction(kts, SpeedType) : null;
 
+    /// <summary>
+    /// On the missed approach, the VI or CI leg coded before this fix: its heading or course is flown until the course into the
+    /// fix is intercepted, then that course to the fix (<see cref="ApproachNavigationPhase"/>). Null for every other fix,
+    /// which is flown to directly.
+    /// </summary>
+    public MissedApproachInterceptLeg? InterceptBefore { get; init; }
+
     public ApproachFixDto ToSnapshot() =>
         new()
         {
@@ -1208,6 +1430,9 @@ public sealed record ApproachFix(
             CrossingTransmissionId = CrossingTransmissionId,
             HoldAfterAltitudeFt = HoldAfterAltitudeFt,
             SpeedTransmissionId = SpeedTransmissionId,
+            InterceptHeadingDeg = InterceptBefore?.Degrees,
+            InterceptIsCourse = InterceptBefore?.IsCourse,
+            InterceptInboundCourseDeg = InterceptBefore?.InboundCourse.Degrees,
             IsFaf = Role == CifpFixRole.FAF,
             LegType = 0,
             IsArc = false,
@@ -1238,5 +1463,32 @@ public sealed record ApproachFix(
             CrossingTransmissionId = dto.CrossingTransmissionId,
             HoldAfterAltitudeFt = dto.HoldAfterAltitudeFt,
             SpeedTransmissionId = dto.SpeedTransmissionId,
+            InterceptBefore =
+                (dto.InterceptHeadingDeg is { } headingDeg) && (dto.InterceptInboundCourseDeg is { } inboundDeg)
+                    ? new MissedApproachInterceptLeg(headingDeg, dto.InterceptIsCourse == true, TrueHeading.FromSnapshot(inboundDeg))
+                    : null,
         };
+}
+
+/// <summary>
+/// A missed approach leg flown on a heading (VA, VI, VM) or a course (CA, CI, FA, FM) rather than to a fix:
+/// <paramref name="Degrees"/> is a heading's published magnetic value, turned true with the aircraft's declination as it is
+/// flown, as an assigned heading is; or a course's true value, converted from the published magnetic course with the
+/// declination it is charted against. A course is flown as a track, corrected for the wind; a heading as it is.
+/// </summary>
+public sealed record MissedApproachHeadingLeg(double Degrees, bool IsCourse)
+{
+    /// <summary>The heading or course as true: a heading turned with <paramref name="declination"/>, a course as it is.</summary>
+    public TrueHeading TrueDirection(double declination) => IsCourse ? new TrueHeading(Degrees) : new MagneticHeading(Degrees).ToTrue(declination);
+}
+
+/// <summary>
+/// A VI or CI leg flown before the fix that carries it (<see cref="ApproachFix.InterceptBefore"/>): its heading (magnetic,
+/// as published) or course (true) is flown until <paramref name="InboundCourse"/>, the true course into that fix through
+/// it, is intercepted, as <see cref="MissedApproachHeadingLeg"/> flies one.
+/// </summary>
+public sealed record MissedApproachInterceptLeg(double Degrees, bool IsCourse, TrueHeading InboundCourse)
+{
+    /// <summary>The heading or course as true: a heading turned with <paramref name="declination"/>, a course as it is.</summary>
+    public TrueHeading TrueDirection(double declination) => IsCourse ? new TrueHeading(Degrees) : new MagneticHeading(Degrees).ToTrue(declination);
 }

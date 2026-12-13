@@ -348,7 +348,7 @@ internal static class ApproachDirectTo
 
     /// <summary>
     /// Re-flies the missed approach from the clearance's missed fix at <paramref name="fromFixIndex"/>: its phases from that
-    /// fix are built anew (<see cref="ApproachCommandHandler.BuildMissedApproachPhases(AircraftState, int)"/>), go in after the
+    /// fix are built anew (<see cref="ApproachCommandHandler.RebuildMissedApproachPhasesFrom"/>), go in after the
     /// missed approach being flown and become the running phase, as a rebuilt approach chain does
     /// (<see cref="RebuildChain"/>): the running phase is left Skipped and the missed phases between it and the new ones (the
     /// old hold) are removed (<see cref="PhaseList.SkipAheadTo"/>). A hold being flown first records its fix as passed.
@@ -360,7 +360,11 @@ internal static class ApproachDirectTo
     private static void ReflyTheMissed(AircraftState aircraft, PhaseList phases, KeepPlan plan, int fromFixIndex)
     {
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
-        List<Phase> missed = CarryMissedCrossings(phases, ApproachCommandHandler.BuildMissedApproachPhases(aircraft, fromFixIndex), fromFixIndex);
+        List<Phase> missed = CarryMissedCrossings(
+            phases,
+            ApproachCommandHandler.RebuildMissedApproachPhasesFrom(aircraft, fromFixIndex),
+            fromFixIndex
+        );
         missed.InsertRange(0, LeadInPhases(plan.LeadIns, false, MissedAheadFixes(phases), true));
         int end = MissedChainEnd(phases);
         phases.Phases.InsertRange(end, missed);
@@ -1042,7 +1046,8 @@ internal static class ApproachDirectTo
     /// (<see cref="ApproachAltitudeHold.HoldAssignedOrPresentAltitude"/>); a lead-in fix that flies no published segment does
     /// not release it. A current fix on a lead-in that keeps a held altitude is off the published route too, so it holds the
     /// altitude as well (AIM 5-4-7.f). From the current fix nothing is skipped before the first lead-in. On the missed
-    /// approach the lead-in and the rest are missed-approach navigation and no altitude is held: the missed approach climbs.
+    /// approach the lead-in and the rest are missed-approach navigation and no altitude is held: the missed approach climbs. The
+    /// rest's first fix is flown to directly, never by a VI or CI leg into it.
     /// </summary>
     private static void RePointAfterLeadIns(AircraftState aircraft, PhaseList phases, KeepPlan plan)
     {
@@ -1052,9 +1057,15 @@ internal static class ApproachDirectTo
         bool offTheRoute =
             !missed
             && (!IsCurrentFix(phases, plan.LeadIns[0].Fix.Name) || (phases.CurrentPhase is ApproachNavigationPhase { KeepsAltitudeHold: true }));
+        List<ApproachFix> restFixes = [.. target.Fixes.Skip(plan.FixIndex)];
+        if (restFixes is [{ InterceptBefore: not null } first, ..])
+        {
+            restFixes[0] = first with { InterceptBefore = null };
+        }
+
         var rest = new ApproachNavigationPhase
         {
-            Fixes = [.. target.Fixes.Skip(plan.FixIndex)],
+            Fixes = restFixes,
             KeepsAltitudeHold = target.KeepsAltitudeHold,
             IsMissedApproach = missed,
         };

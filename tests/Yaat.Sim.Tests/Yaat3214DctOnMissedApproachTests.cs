@@ -27,7 +27,10 @@ public class Yaat3214DctOnMissedApproachTests
     {
         TestVnasData.EnsureInitialized();
         CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KCCR", "S19R"));
-        List<ApproachFix> fixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> fixes = ApproachCommandHandler.BuildMissedApproachFixes(
+            procedure,
+            Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KCCR", "19R"))
+        );
 
         Assert.Equal(["CCR", "REJOY"], fixes.Select(f => f.Name).Distinct());
         Assert.Equal("REJOY", ApproachCommandHandler.ExtractMissedApproachHold(procedure)?.FixName);
@@ -761,7 +764,10 @@ public class Yaat3214DctOnMissedApproachTests
     {
         TestVnasData.EnsureInitialized();
         CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KSEA", "I34R"));
-        List<ApproachFix> missedFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> missedFixes = ApproachCommandHandler.BuildMissedApproachFixes(
+            procedure,
+            Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KSEA", "34R"))
+        );
         Assert.Equal(3000, missedFixes.First(f => f.Name == "COYLA").Altitude?.Altitude1Ft);
         Assert.Equal(5000, missedFixes.First(f => f.Name == "MGNUM").Altitude?.Altitude1Ft);
         List<string> route = [.. procedure.CommonLegs.Select(l => l.FixIdentifier).Where(n => n.Length > 0).Take(3)];

@@ -118,7 +118,8 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
     /// <summary>
     /// The missed approach's first-leg course (true) a go-around with <see cref="ClimbBeyondTriggerFt"/> flies from the MAP to
-    /// its turn (<see cref="ApproachClearance.MissedApproachFirstLegCourse"/>); null otherwise, when the runway heading is flown.
+    /// its turn (<see cref="ApproachClearance.MissedApproachFirstLegCourse"/>, a VA heading turned true with the aircraft's
+    /// declination as the go-around starts, as an assigned heading is); null otherwise, when the runway heading is flown.
     /// </summary>
     private TrueHeading? _legTrueCourse;
 
@@ -162,7 +163,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         double climbSpeed = AircraftPerformance.InitialClimbSpeed(ctx.AircraftType, ctx.Category);
         if (ClimbBeyondTriggerFt is not null)
         {
-            ArmMissedApproachTurn(ctx.Aircraft.Phases?.ActiveApproach);
+            ArmMissedApproachTurn(ctx.Aircraft.Phases?.ActiveApproach, ctx.Aircraft.Declination);
         }
 
         // Waiting for the MAP above the published missed-approach altitude, the go-around holds its altitude: it never descends
@@ -274,9 +275,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     /// when the procedure has one (its procedure, or the navigation database's when it carries none), else the MAP's
     /// distance from the threshold (0.5 NM when the clearance carries none).
     /// </summary>
-    private void ArmMissedApproachTurn(ApproachClearance? clearance)
+    private void ArmMissedApproachTurn(ApproachClearance? clearance, double declination)
     {
-        _legTrueCourse = clearance?.MissedApproachFirstLegCourse;
+        _legTrueCourse = clearance?.MissedApproachFirstLegCourse?.TrueDirection(declination);
         CifpApproachProcedure? procedure =
             clearance?.Procedure
             ?? ((clearance is null) ? null : NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId));

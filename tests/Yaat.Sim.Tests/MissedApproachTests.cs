@@ -119,7 +119,7 @@ public class MissedApproachTests
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
 
-        List<ApproachFix> result = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> result = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         Assert.Equal(2, result.Count);
         Assert.Equal("MAPWP", result[0].Name);
@@ -137,7 +137,7 @@ public class MissedApproachTests
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
 
-        List<ApproachFix> result = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> result = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         Assert.Empty(result);
     }
@@ -149,7 +149,7 @@ public class MissedApproachTests
         NavigationDatabase fixes = TestNavDbFactory.WithFixes(("MAPWP", 37.02, -122.08));
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
 
-        List<ApproachFix> result = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> result = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         Assert.Single(result);
         Assert.Equal("MAPWP", result[0].Name);
@@ -162,7 +162,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -278,7 +278,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -314,7 +314,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -349,7 +349,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -382,7 +382,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -415,7 +415,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -481,7 +481,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedureWithHold();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
         MissedApproachHold? mapHold = ApproachCommandHandler.ExtractMissedApproachHold(procedure);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
@@ -513,7 +513,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedure(); // no hold leg
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance
         {
@@ -540,7 +540,7 @@ public class MissedApproachTests
         CifpApproachProcedure procedure = MakeProcedureWithHold();
         NavigationDatabase fixes = MakeFixLookup();
         using IDisposable _ = NavigationDatabase.ScopedOverride(fixes);
-        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> mapFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway: null);
         MissedApproachHold? mapHold = ApproachCommandHandler.ExtractMissedApproachHold(procedure);
 
         aircraft.Phases!.ActiveApproach = new ApproachClearance

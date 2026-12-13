@@ -74,7 +74,7 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
             RunwayId = "28R",
             FinalApproachCourse = rwy.TrueHeading,
             Procedure = procedure,
-            MissedApproachFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure),
+            MissedApproachFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, rwy),
         };
         return ac;
     }

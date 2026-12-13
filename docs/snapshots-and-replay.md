@@ -361,6 +361,10 @@ A restore applies the stored decision instead of deciding again, a snapshot with
 
 `ApproachClearanceDto.MissedApproachTurnTriggerFt` and `MissedApproachFirstLegCourseDeg` (both optional) record the published missed approach's fix-less first leg (its turn altitude and course), and `GoAroundPhaseDto` gains optional `ClimbBeyondTriggerFt`, `MapDistanceNm`, `MapFixLat`, `MapFixLon`, `MapInboundCourseDeg` and `LegTrueCourseDeg`, the climb and the hold of the final course to the missed approach point. Absent on older snapshots; no schema bump.
 
+`ApproachClearanceDto.MissedApproachFirstLegMagneticHeadingDeg` (optional) carries a VA first leg's magnetic heading (`MissedApproachFirstLegCourseDeg` stays the true course and reads as one on a snapshot that predates it), `ApproachClearanceDto.MissedApproachFinalHeadingDeg` and `MissedApproachFinalIsCourse` the closing VM or FM leg, `ApproachFixDto.InterceptHeadingDeg`, `InterceptIsCourse` and `InterceptInboundCourseDeg` a VI or CI leg riding on the fix,
+
+and `ApproachNavigationPhaseDto.InterceptFixIndex` and `InterceptMode` how that leg's intercept stands; all optional, no schema bump.
+
 A crossing also carries its slice segment and the pose that segment was set up at (`CrossingRunwayPhaseDto.CrossingRouteSegmentIndex`, `SegmentSetup*`), and a runway exit whose route cannot be rebuilt drops the navigator it was restored with.
 
 `LineUpPhaseDto` carries the maneuver under way, all nullable and written only when non-null (additive, no schema bump): `ManeuverState`, the plan's start pose (`PlanStartLat`, `PlanStartLon`, `PlanStartHeadingDeg`), and the arc playback (`Arc`, `ArcTargetSpeedKts`) or the graph-taxi navigator with its `RouteSegmentIndex`.

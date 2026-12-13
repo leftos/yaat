@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -422,7 +423,10 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
         PhaseList phases = aircraft.Phases!;
         ApproachClearance restored = phases.ActiveApproach!;
         CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(restored.Procedure);
-        List<ApproachFix> missedFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> missedFixes = ApproachCommandHandler.BuildMissedApproachFixes(
+            procedure,
+            Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway(restored.AirportCode, restored.RunwayId))
+        );
         Assert.NotEmpty(missedFixes);
         phases.ActiveApproach = new ApproachClearance
         {

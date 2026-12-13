@@ -844,7 +844,7 @@ public static class ApproachCommandHandler
         // Clear existing phases
         ClearExistingPhases(aircraft);
 
-        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure);
+        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure, approachRunway);
         int? turnTriggerFt = GetMissedApproachTurnTriggerFt(procedure, missedFixes);
 
         var clearance = new ApproachClearance
@@ -861,6 +861,7 @@ public static class ApproachCommandHandler
             MissedApproachFixes = missedFixes,
             MissedApproachTurnTriggerFt = turnTriggerFt,
             MissedApproachFirstLegCourse = (turnTriggerFt is null) ? null : GetMissedApproachFirstLegCourse(procedure, approachRunway),
+            MissedApproachFinalHeading = GetMissedApproachFinalHeading(procedure, approachRunway),
             MapHold = ExtractMissedApproachHold(procedure),
             MapAltitudeFt = ExtractMapAltitude(procedure),
             MapDistanceNm = ExtractMapDistance(procedure, approachRunway),
@@ -967,7 +968,7 @@ public static class ApproachCommandHandler
         // Clear existing phases
         ClearExistingPhases(aircraft);
 
-        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure);
+        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure, approachRunway);
         int? turnTriggerFt = GetMissedApproachTurnTriggerFt(procedure, missedFixes);
 
         var clearance = new ApproachClearance
@@ -983,6 +984,7 @@ public static class ApproachCommandHandler
             MissedApproachFixes = missedFixes,
             MissedApproachTurnTriggerFt = turnTriggerFt,
             MissedApproachFirstLegCourse = (turnTriggerFt is null) ? null : GetMissedApproachFirstLegCourse(procedure, approachRunway),
+            MissedApproachFinalHeading = GetMissedApproachFinalHeading(procedure, approachRunway),
             MapHold = ExtractMissedApproachHold(procedure),
             MapAltitudeFt = ExtractMapAltitude(procedure),
             MapDistanceNm = ExtractMapDistance(procedure, approachRunway),
@@ -2254,183 +2256,318 @@ public static class ApproachCommandHandler
         && ((fixIdentifier.Length == 4) || (fixIdentifier[4] is 'L' or 'R' or 'C'));
 
     /// <summary>
-    /// The altitude at which the published missed approach's turn begins: the altitude of its first leg when that leg is a
-    /// fix-less altitude-terminated leg (CA, VA) and the altitude is below the missed-approach altitude
-    /// (<see cref="GetMissedApproachAltitude"/> of <paramref name="missedFixes"/>, the procedure's built missed fixes). The
-    /// go-around flies the leg (<see cref="GetMissedApproachFirstLegCourse"/>) to it, then turns and keeps climbing (KSFO ILS
-    /// 19L: CA 193.8 to 1,100, then direct PRTLA at 4,000). Null for any other first leg (VI, CI, VM, FM and FA keep flying as
-    /// before), with no missed legs, or when the leg's altitude is at or above the missed-approach altitude.
+    /// The altitude at which the published missed approach's turn begins: the altitude of its first leg when that leg ends at an
+    /// altitude (a fix-less CA or VA, or an FA, whose fix is the leg's origin) and the altitude is below the missed-approach
+    /// altitude (<see cref="GetMissedApproachAltitude"/> of <paramref name="missedFixes"/>, the procedure's built missed fixes),
+    /// or at it for an FA. The go-around flies the leg (<see cref="GetMissedApproachFirstLegCourse"/>) to it, then turns and
+    /// keeps climbing (KSFO ILS 19L: CA 193.8 to 1,100, then direct PRTLA at 4,000; KCDS VOR 36: FA 352 to 3,400, then direct
+    /// CDS at 3,500). With no missed fixes, the leg's altitude when the procedure ends on a heading or course flown until
+    /// vectored (VM, FM): the go-around climbs to it, and that leg is flown from there (KRFD ILS 7: VA 068 to 3,000, VM 068).
+    /// Null for any other first leg (VI, CI, VM, FM and a fix-bearing leg), with no missed legs, or when the leg's altitude is
+    /// above the missed-approach altitude.
     /// </summary>
     internal static int? GetMissedApproachTurnTriggerFt(CifpApproachProcedure procedure, IReadOnlyList<ApproachFix> missedFixes)
     {
-        if (FirstAltitudeTerminatedLeg(procedure) is not { Altitude: { } restriction })
+        if (FirstAltitudeTerminatedLeg(procedure) is not { Altitude: { } restriction } first)
         {
             return null;
         }
 
-        return ((GetMissedApproachAltitude(missedFixes) is { } missedFt) && (restriction.Altitude1Ft < missedFt)) ? restriction.Altitude1Ft : null;
+        int legFt = restriction.Altitude1Ft;
+        if (GetMissedApproachAltitude(missedFixes) is not { } missedFt)
+        {
+            return (FinalManualLeg(procedure) is not null) ? legFt : null;
+        }
+
+        bool turns = (legFt < missedFt) || ((first.PathTerminator == CifpPathTerminator.FA) && (legFt == missedFt));
+        return turns ? legFt : null;
     }
 
     /// <summary>
-    /// The true course (CA) or heading (VA) of the missed approach's fix-less altitude-terminated first leg, the one
-    /// <see cref="GetMissedApproachTurnTriggerFt"/> reads: the go-around flies it in place of the runway heading. The published
-    /// magnetic value is converted with the declination the CIFP's courses are charted against, read at the runway threshold.
-    /// Null with no such leg or no course on it.
+    /// The course (CA, FA) or heading (VA) of the missed approach's altitude-terminated first leg, the one
+    /// <see cref="GetMissedApproachTurnTriggerFt"/> reads: the go-around flies it in place of the runway heading. A course is
+    /// converted to true with the declination the CIFP's courses are charted against, read at the runway threshold; a heading
+    /// stays magnetic, turned true as it is flown (<see cref="MissedApproachHeadingLeg"/>). Null with no such leg or no course
+    /// on it.
     /// </summary>
-    internal static TrueHeading? GetMissedApproachFirstLegCourse(CifpApproachProcedure procedure, RunwayInfo runway)
-    {
-        if (FirstAltitudeTerminatedLeg(procedure) is not { OutboundCourse: { } magneticDeg } first)
-        {
-            return null;
-        }
-
-        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(
-            first.RecommendedNavaidId,
-            CifpNavaidRef.ForLeg(first),
-            procedure.Airport,
-            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude)
-        );
-        return new MagneticHeading(magneticDeg).ToTrue(declination);
-    }
-
-    /// <summary>The missed approach's first leg when it is a CA or VA leg with no fix, one that ends at an altitude; else null.</summary>
-    private static CifpLeg? FirstAltitudeTerminatedLeg(CifpApproachProcedure procedure) =>
-        (procedure.MissedApproachLegs.Count > 0)
-        && (procedure.MissedApproachLegs[0] is { PathTerminator: CifpPathTerminator.CA or CifpPathTerminator.VA } first)
-        && string.IsNullOrEmpty(first.FixIdentifier)
-            ? first
+    internal static MissedApproachHeadingLeg? GetMissedApproachFirstLegCourse(CifpApproachProcedure procedure, RunwayInfo runway) =>
+        (FirstAltitudeTerminatedLeg(procedure) is { OutboundCourse: { } magneticDeg } first)
+            ? HeadingOrCourse(first, magneticDeg, CourseFrame.For(procedure, runway), CourseFrame.ThresholdOf(runway))
             : null;
 
-    internal static List<ApproachFix> BuildMissedApproachFixes(CifpApproachProcedure procedure)
+    /// <summary>
+    /// The missed approach's closing VM heading (magnetic) or FM course (true), when its last leg is one: flown from the last
+    /// missed fix (or from the go-around's climb when there is none) until the controller vectors, with no hold after it. Null
+    /// otherwise.
+    /// </summary>
+    internal static MissedApproachHeadingLeg? GetMissedApproachFinalHeading(CifpApproachProcedure procedure, RunwayInfo runway) =>
+        (FinalManualLeg(procedure) is { OutboundCourse: { } magneticDeg } last)
+            ? HeadingOrCourse(last, magneticDeg, CourseFrame.For(procedure, runway), CourseFrame.ThresholdOf(runway))
+            : null;
+
+    /// <summary>
+    /// A leg's published value as flown: a V-leg's heading (VA, VI, VM) kept magnetic, flown as an assigned heading is; any
+    /// other leg's course converted to true with the declination it is charted against, read at <paramref name="at"/> with no
+    /// runway in <paramref name="frame"/>.
+    /// </summary>
+    private static MissedApproachHeadingLeg HeadingOrCourse(CifpLeg leg, double magneticDeg, CourseFrame frame, LatLon at) =>
+        (leg.PathTerminator is CifpPathTerminator.VA or CifpPathTerminator.VI or CifpPathTerminator.VM)
+            ? new MissedApproachHeadingLeg(magneticDeg, false)
+            : new MissedApproachHeadingLeg(frame.ToTrue(leg, magneticDeg, at).Degrees, true);
+
+    /// <summary>The missed approach's last leg when it is a VM or FM leg, one that ends only when the controller vectors.</summary>
+    private static CifpLeg? FinalManualLeg(CifpApproachProcedure procedure) =>
+        (procedure.MissedApproachLegs.Count > 0)
+        && (procedure.MissedApproachLegs[^1] is { PathTerminator: CifpPathTerminator.VM or CifpPathTerminator.FM } last)
+            ? last
+            : null;
+
+    /// <summary>
+    /// The missed approach's first leg when it ends at an altitude: a CA or VA leg with no fix, or an FA leg (its fix is the
+    /// leg's origin, never a fix flown to); else null.
+    /// </summary>
+    private static CifpLeg? FirstAltitudeTerminatedLeg(CifpApproachProcedure procedure) =>
+        (procedure.MissedApproachLegs.Count > 0) && IsAltitudeTerminatedFirstLeg(procedure.MissedApproachLegs[0])
+            ? procedure.MissedApproachLegs[0]
+            : null;
+
+    private static bool IsAltitudeTerminatedFirstLeg(CifpLeg leg) =>
+        (leg.PathTerminator == CifpPathTerminator.FA)
+        || ((leg.PathTerminator is CifpPathTerminator.CA or CifpPathTerminator.VA) && string.IsNullOrEmpty(leg.FixIdentifier));
+
+    /// <summary>
+    /// The missed approach's fixes flown to, in order. An altitude-terminated first leg is flown by the go-around, so an FA
+    /// leg's fix (its origin) is not among them. A VI or CI leg is carried on the fix-bearing leg after it
+    /// (<see cref="ApproachFix.InterceptBefore"/>): its heading or course is flown until the course into that fix is
+    /// intercepted. Published magnetic values are converted with the declination read at <paramref name="runway"/>'s
+    /// threshold, or at the fix with no runway.
+    /// </summary>
+    internal static List<ApproachFix> BuildMissedApproachFixes(CifpApproachProcedure procedure, RunwayInfo? runway)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
         var result = new List<ApproachFix>();
+        CifpLeg? flownByTheGoAround = FirstAltitudeTerminatedLeg(procedure);
+        var frame = CourseFrame.For(procedure, runway);
+        LatLon? from = ExtractNamedMapFixPosition(procedure) ?? frame.Threshold;
         (double Lat, double Lon)? previousFixPos = null;
+        CifpLeg? intercept = null;
 
         foreach (CifpLeg leg in procedure.MissedApproachLegs)
         {
-            if (string.IsNullOrEmpty(leg.FixIdentifier))
+            if (leg.PathTerminator is CifpPathTerminator.VI or CifpPathTerminator.CI)
+            {
+                intercept = leg;
+                continue;
+            }
+
+            if (ReferenceEquals(leg, flownByTheGoAround) || (MissedLegFixPosition(leg, navDb) is not { } pos))
             {
                 continue;
             }
 
-            if (leg.PathTerminator == CifpPathTerminator.PI)
-            {
-                continue;
-            }
-
-            (double Lat, double Lon)? pos = leg.ResolveFixPosition(navDb);
-            if (pos is null)
-            {
-                continue;
-            }
-
-            if (
-                leg.PathTerminator == CifpPathTerminator.RF
-                && leg.ArcCenterLat is not null
-                && leg.ArcCenterLon is not null
-                && leg.ArcRadiusNm is not null
-                && previousFixPos is not null
-            )
-            {
-                ExpandApproachArcFixes(
-                    result,
-                    leg.ArcCenterLat.Value,
-                    leg.ArcCenterLon.Value,
-                    leg.ArcRadiusNm.Value,
-                    previousFixPos.Value,
-                    pos.Value,
-                    leg.TurnDirection
-                );
-            }
-
-            if (
-                leg.PathTerminator == CifpPathTerminator.AF
-                && leg.RecommendedNavaidId is not null
-                && leg.Rho is not null
-                && previousFixPos is not null
-            )
-            {
-                (double Lat, double Lon)? navaidPos = navDb.GetFixPosition(leg.RecommendedNavaidId);
-                if (navaidPos is not null)
-                {
-                    ExpandApproachArcFixes(
-                        result,
-                        navaidPos.Value.Lat,
-                        navaidPos.Value.Lon,
-                        leg.Rho.Value,
-                        previousFixPos.Value,
-                        pos.Value,
-                        leg.TurnDirection
-                    );
-                }
-            }
-
-            result.Add(
-                new ApproachFix(leg.FixIdentifier, pos.Value.Lat, pos.Value.Lon, leg.Altitude, leg.Speed?.SpeedKts, leg.FixRole, leg.IsFlyOver)
-                {
-                    SpeedType = leg.Speed?.Type ?? CifpSpeedRestrictionType.AtOrBelow,
-                }
-            );
-            previousFixPos = (pos.Value.Lat, pos.Value.Lon);
+            ExpandMissedRfArc(result, leg, pos, previousFixPos);
+            ExpandMissedAfArc(result, leg, pos, previousFixPos, navDb);
+            var fix = new LatLon(pos.Lat, pos.Lon);
+            result.Add(MissedFix(leg, fix, (intercept is null) ? null : InterceptLeg(intercept, leg, fix, from, frame)));
+            intercept = null;
+            previousFixPos = pos;
+            from = fix;
         }
 
         return result;
     }
 
+    /// <summary>A missed leg's fix flown to at <paramref name="at"/>, with the VI or CI leg flown before it, if any.</summary>
+    private static ApproachFix MissedFix(CifpLeg leg, LatLon at, MissedApproachInterceptLeg? interceptBefore) =>
+        new(leg.FixIdentifier, at.Lat, at.Lon, leg.Altitude, leg.Speed?.SpeedKts, leg.FixRole, leg.IsFlyOver)
+        {
+            SpeedType = leg.Speed?.Type ?? CifpSpeedRestrictionType.AtOrBelow,
+            InterceptBefore = interceptBefore,
+        };
+
+    /// <summary>The position of a missed leg's fix flown to; null for a leg with no fix, a procedure turn, or one unresolved.</summary>
+    private static (double Lat, double Lon)? MissedLegFixPosition(CifpLeg leg, NavigationDatabase navDb) =>
+        (string.IsNullOrEmpty(leg.FixIdentifier) || (leg.PathTerminator == CifpPathTerminator.PI)) ? null : leg.ResolveFixPosition(navDb);
+
+    /// <summary>An RF leg's arc from the previous missed fix, its points added before its fix.</summary>
+    private static void ExpandMissedRfArc(
+        List<ApproachFix> result,
+        CifpLeg leg,
+        (double Lat, double Lon) pos,
+        (double Lat, double Lon)? previousFixPos
+    )
+    {
+        if (
+            (leg.PathTerminator == CifpPathTerminator.RF)
+            && (leg.ArcCenterLat is { } centerLat)
+            && (leg.ArcCenterLon is { } centerLon)
+            && (leg.ArcRadiusNm is { } radiusNm)
+            && (previousFixPos is { } previous)
+        )
+        {
+            ExpandApproachArcFixes(result, centerLat, centerLon, radiusNm, previous, pos, leg.TurnDirection);
+        }
+    }
+
+    /// <summary>An AF leg's DME arc around its navaid from the previous missed fix, its points added before its fix.</summary>
+    private static void ExpandMissedAfArc(
+        List<ApproachFix> result,
+        CifpLeg leg,
+        (double Lat, double Lon) pos,
+        (double Lat, double Lon)? previousFixPos,
+        NavigationDatabase navDb
+    )
+    {
+        if (
+            (leg.PathTerminator == CifpPathTerminator.AF)
+            && (leg.RecommendedNavaidId is { } navaidId)
+            && (leg.Rho is { } rho)
+            && (previousFixPos is { } previous)
+            && (navDb.GetFixPosition(navaidId) is { } navaidPos)
+        )
+        {
+            ExpandApproachArcFixes(result, navaidPos.Lat, navaidPos.Lon, rho, previous, pos, leg.TurnDirection);
+        }
+    }
+
     /// <summary>
-    /// Build MAP navigation phases from pre-built missed approach fixes on the active approach clearance.
-    /// Returns empty if no instrument approach, no procedure, or no MAP fixes.
+    /// The VI or CI leg <paramref name="intercept"/> as flown before the fix of <paramref name="into"/>: its heading or course,
+    /// and the course into the fix it intercepts, <paramref name="into"/>'s own course on a CF leg, else the bearing to the fix
+    /// from <paramref name="from"/> (the previous missed fix, else the MAP). Null, so the fix is flown to directly, when either
+    /// is unknown.
+    /// </summary>
+    private static MissedApproachInterceptLeg? InterceptLeg(CifpLeg intercept, CifpLeg into, LatLon fix, LatLon? from, CourseFrame frame)
+    {
+        TrueHeading? inbound =
+            ((into.PathTerminator == CifpPathTerminator.CF) && (into.OutboundCourse is { } courseDeg)) ? frame.ToTrue(into, courseDeg, fix)
+            : (from is { } origin) && (GeoMath.DistanceNm(origin, fix) > 0.01) ? new TrueHeading(GeoMath.BearingTo(origin, fix))
+            : null;
+        if ((intercept.OutboundCourse is not { } headingDeg) || (inbound is not { } course))
+        {
+            LogNoIntercept(intercept, into);
+            return null;
+        }
+
+        MissedApproachHeadingLeg flown = HeadingOrCourse(intercept, headingDeg, frame, fix);
+        return new MissedApproachInterceptLeg(flown.Degrees, flown.IsCourse, course);
+    }
+
+    private static void LogNoIntercept(CifpLeg intercept, CifpLeg into)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[MissedApproach] {Leg} before {Fix}: no heading or inbound course, the fix is flown to directly",
+                intercept.PathTerminator,
+                into.FixIdentifier
+            );
+        }
+    }
+
+    /// <summary>
+    /// Where a procedure's published magnetic courses are converted to true: the procedure's airport, and the runway threshold
+    /// the declination is read at when there is a runway (else the position given with each value).
+    /// </summary>
+    private readonly record struct CourseFrame(string Airport, LatLon? Threshold)
+    {
+        public static CourseFrame For(CifpApproachProcedure procedure, RunwayInfo? runway) =>
+            new(procedure.Airport, (runway is null) ? null : ThresholdOf(runway));
+
+        public static LatLon ThresholdOf(RunwayInfo runway) => new(runway.ThresholdLatitude, runway.ThresholdLongitude);
+
+        /// <summary>A leg's magnetic course or heading as true, with the declination its course is charted against.</summary>
+        public TrueHeading ToTrue(CifpLeg leg, double magneticDeg, LatLon at)
+        {
+            double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(
+                leg.RecommendedNavaidId,
+                CifpNavaidRef.ForLeg(leg),
+                Airport,
+                Threshold ?? at
+            );
+            return new MagneticHeading(magneticDeg).ToTrue(declination);
+        }
+    }
+
+    /// <summary>
+    /// Build MAP navigation phases from pre-built missed approach fixes on the active approach clearance, for a go-around: the
+    /// missed approach from its start, a VI or CI leg into its first fix flown. Returns empty if no instrument approach, no
+    /// procedure, or nothing to fly.
     /// </summary>
     internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft) =>
-        (aircraft.Phases?.ActiveApproach?.Procedure is null) ? [] : BuildMissedApproachPhases(aircraft, 0);
+        (aircraft.Phases?.ActiveApproach?.Procedure is null) ? [] : BuildMissedPhases(aircraft, 0, true);
 
     /// <summary>
     /// The missed approach's phases from its fix at <paramref name="fromFixIndex"/> (an index into the clearance's missed fixes,
     /// so a fix named twice is told apart): the navigation from that fix with the fixes' published restrictions, then the
-    /// published hold. With <paramref name="fromFixIndex"/> past the last fix, the hold alone. A direct re-flies the missed
-    /// approach from a fix with it (<see cref="ApproachDirectTo"/>). Empty with no missed fixes or for a visual approach.
+    /// published hold, or the closing VM or FM leg in its place (<see cref="ApproachClearance.MissedApproachFinalHeading"/>).
+    /// With <paramref name="fromFixIndex"/> past the last fix, the hold (or that leg) alone. A direct re-flies the missed
+    /// approach from a fix with it (<see cref="ApproachDirectTo"/>), so that fix is flown to directly, never by a VI or CI
+    /// leg into it. Empty with nothing to fly or for a visual approach.
     /// </summary>
-    internal static List<Phase> BuildMissedApproachPhases(AircraftState aircraft, int fromFixIndex)
+    internal static List<Phase> RebuildMissedApproachPhasesFrom(AircraftState aircraft, int fromFixIndex) =>
+        BuildMissedPhases(aircraft, fromFixIndex, false);
+
+    private static List<Phase> BuildMissedPhases(AircraftState aircraft, int fromFixIndex, bool flyFirstIntercept)
     {
         ApproachClearance? clearance = aircraft.Phases?.ActiveApproach;
-        if ((clearance is null) || (clearance.MissedApproachFixes.Count == 0) || (fromFixIndex < 0))
-        {
-            return [];
-        }
-
-        // Visual approaches have no MAP
-        if (clearance.ApproachId.StartsWith("VIS", StringComparison.Ordinal))
+        if ((clearance is null) || (fromFixIndex < 0) || !HasMissedApproachToFly(clearance))
         {
             return [];
         }
 
         var phases = new List<Phase>();
-        if (fromFixIndex < clearance.MissedApproachFixes.Count)
+        if ((fromFixIndex < clearance.MissedApproachFixes.Count) || (clearance.MissedApproachFinalHeading is not null))
         {
-            phases.Add(new ApproachNavigationPhase { Fixes = [.. clearance.MissedApproachFixes.Skip(fromFixIndex)], IsMissedApproach = true });
+            phases.Add(MissedNavigation(clearance, fromFixIndex, flyFirstIntercept));
         }
 
-        if (clearance.MapHold is { } hold)
+        if (MissedHold(clearance) is { } hold)
         {
-            phases.Add(
-                new HoldingPatternPhase
-                {
-                    FixName = hold.FixName,
-                    FixLat = hold.FixLat,
-                    FixLon = hold.FixLon,
-                    InboundCourse = hold.InboundCourse,
-                    LegLength = hold.LegLength,
-                    IsMinuteBased = hold.IsMinuteBased,
-                    Direction = hold.Direction,
-                    MaxCircuits = null,
-                    IsMissedApproachHold = true,
-                }
-            );
+            phases.Add(hold);
         }
 
         return phases;
     }
+
+    /// <summary>
+    /// Whether the clearance has a missed approach to fly: missed fixes or a closing VM or FM leg, on an instrument approach
+    /// (a visual approach has no MAP).
+    /// </summary>
+    private static bool HasMissedApproachToFly(ApproachClearance clearance) =>
+        ((clearance.MissedApproachFixes.Count > 0) || (clearance.MissedApproachFinalHeading is not null))
+        && !clearance.ApproachId.StartsWith("VIS", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The missed navigation from the fix at <paramref name="fromFixIndex"/>, its first fix's VI or CI leg dropped unless
+    /// <paramref name="flyFirstIntercept"/>.
+    /// </summary>
+    private static ApproachNavigationPhase MissedNavigation(ApproachClearance clearance, int fromFixIndex, bool flyFirstIntercept)
+    {
+        List<ApproachFix> fixes = [.. clearance.MissedApproachFixes.Skip(fromFixIndex)];
+        if (!flyFirstIntercept && (fixes is [{ InterceptBefore: not null } first, ..]))
+        {
+            fixes[0] = first with { InterceptBefore = null };
+        }
+
+        return new ApproachNavigationPhase { Fixes = fixes, IsMissedApproach = true };
+    }
+
+    /// <summary>The published hold the missed approach ends in; none when it ends on a VM or FM leg instead.</summary>
+    private static HoldingPatternPhase? MissedHold(ApproachClearance clearance) =>
+        ((clearance.MapHold is not { } hold) || (clearance.MissedApproachFinalHeading is not null))
+            ? null
+            : new HoldingPatternPhase
+            {
+                FixName = hold.FixName,
+                FixLat = hold.FixLat,
+                FixLon = hold.FixLon,
+                InboundCourse = hold.InboundCourse,
+                LegLength = hold.LegLength,
+                IsMinuteBased = hold.IsMinuteBased,
+                Direction = hold.Direction,
+                MaxCircuits = null,
+                IsMissedApproachHold = true,
+            };
 
     /// <summary>
     /// Extract the target altitude for GoAroundPhase from the first MAP fix altitude restriction.
@@ -3384,7 +3521,7 @@ public static class ApproachCommandHandler
         bool force
     )
     {
-        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure);
+        List<ApproachFix> missedFixes = BuildMissedApproachFixes(procedure, approachRunway);
         int? turnTriggerFt = GetMissedApproachTurnTriggerFt(procedure, missedFixes);
 
         return new ApproachClearance
@@ -3400,6 +3537,7 @@ public static class ApproachCommandHandler
             MissedApproachFixes = missedFixes,
             MissedApproachTurnTriggerFt = turnTriggerFt,
             MissedApproachFirstLegCourse = (turnTriggerFt is null) ? null : GetMissedApproachFirstLegCourse(procedure, approachRunway),
+            MissedApproachFinalHeading = GetMissedApproachFinalHeading(procedure, approachRunway),
             MapHold = ExtractMissedApproachHold(procedure),
             MapAltitudeFt = ExtractMapAltitude(procedure),
             MapDistanceNm = ExtractMapDistance(procedure, approachRunway),

@@ -200,9 +200,23 @@ public sealed class ApproachClearanceDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MissedApproachTurnTriggerFt { get; init; }
 
-    /// <summary>The true course of the missed approach's first leg, flown to the turn altitude; written only when set.</summary>
+    /// <summary>The true course (CA, FA) of the missed approach's first leg, flown to the turn altitude; written only when set.
+    /// A snapshot made before <see cref="MissedApproachFirstLegMagneticHeadingDeg"/> existed may hold a VA heading here, true.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? MissedApproachFirstLegCourseDeg { get; init; }
+
+    /// <summary>The magnetic heading of a VA first leg, flown to the turn altitude; written only for a VA. Optional so
+    /// recordings made before the field deserialize cleanly and read null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MissedApproachFirstLegMagneticHeadingDeg { get; init; }
+
+    /// <summary>The missed approach's closing VM heading (magnetic) or FM course (true); written only when it has one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? MissedApproachFinalHeadingDeg { get; init; }
+
+    /// <summary>True when that closing leg is an FM course (flown as a track), false for a VM heading; written only with it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MissedApproachFinalIsCourse { get; init; }
 }
 
 public sealed class MissedApproachHoldDto
@@ -236,6 +250,17 @@ public sealed class ApproachFixDto
     // Schema 60: the transmission of a controller's speed stamped on the fix; null in an older snapshot, and for a
     // published speed.
     public int? SpeedTransmissionId { get; init; }
+
+    // The VI or CI leg flown before the fix until the course into it is intercepted: its heading (magnetic) or course (true),
+    // whether it is a course, and the true course into the fix. Written only for a fix with one; null in an older snapshot.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptHeadingDeg { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? InterceptIsCourse { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? InterceptInboundCourseDeg { get; init; }
     public required bool IsFaf { get; init; }
     public required int LegType { get; init; }
     public double? ArcCenterLat { get; init; }
@@ -2467,6 +2492,17 @@ public sealed class ApproachNavigationPhaseDto : PhaseDto
     /// when set, so recordings made before the field deserialize cleanly and read null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int? ResumeFromFixIndex { get; init; }
+
+    /// <summary>The fix index whose VI or CI leg's intercept mode is held (with <see cref="InterceptMode"/>); null before any
+    /// such leg starts. Optional and written only when set, so recordings made before the field deserialize cleanly and
+    /// read null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? InterceptFixIndex { get; init; }
+
+    /// <summary>How that leg is flown, the mode's name (Heading, Course or Direct). Optional and written only when set, so
+    /// recordings made before the field deserialize cleanly and read null: the restored leg decides it anew.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InterceptMode { get; init; }
 }
 
 public sealed class InterceptCoursePhaseDto : PhaseDto

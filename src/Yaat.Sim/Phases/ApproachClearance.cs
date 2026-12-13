@@ -74,11 +74,19 @@ public sealed class ApproachClearance
     public int? MissedApproachTurnTriggerFt { get; init; }
 
     /// <summary>
-    /// The true course (CA) or heading (VA) of the missed approach's first leg when it carries
+    /// The course (CA, FA; true) or heading (VA; magnetic) of the missed approach's first leg when it carries
     /// <see cref="MissedApproachTurnTriggerFt"/> (<see cref="Commands.ApproachCommandHandler.GetMissedApproachFirstLegCourse"/>):
     /// the go-around flies it, not the runway heading, until the turn. Null with no trigger, and on an older snapshot.
     /// </summary>
-    public TrueHeading? MissedApproachFirstLegCourse { get; init; }
+    public MissedApproachHeadingLeg? MissedApproachFirstLegCourse { get; init; }
+
+    /// <summary>
+    /// The missed approach's closing VM heading or FM course
+    /// (<see cref="Commands.ApproachCommandHandler.GetMissedApproachFinalHeading"/>): flown after the last missed fix, or from
+    /// the go-around's climb when there is none, until the controller vectors; no hold is flown after it. Null otherwise, and
+    /// on an older snapshot.
+    /// </summary>
+    public MissedApproachHeadingLeg? MissedApproachFinalHeading { get; init; }
 
     /// <summary>Hold parameters for the final MAP fix (from HA/HF/HM leg), or null if no hold.</summary>
     public MissedApproachHold? MapHold { get; init; }
@@ -191,7 +199,10 @@ public sealed class ApproachClearance
             MapHold = MapHold?.ToSnapshot(),
             MissedApproachFixes = MissedApproachFixes.Count > 0 ? [.. MissedApproachFixes.Select(f => f.ToSnapshot())] : null,
             MissedApproachTurnTriggerFt = MissedApproachTurnTriggerFt,
-            MissedApproachFirstLegCourseDeg = MissedApproachFirstLegCourse?.Degrees,
+            MissedApproachFirstLegCourseDeg = (MissedApproachFirstLegCourse is { IsCourse: true } course) ? course.Degrees : null,
+            MissedApproachFirstLegMagneticHeadingDeg = (MissedApproachFirstLegCourse is { IsCourse: false } heading) ? heading.Degrees : null,
+            MissedApproachFinalHeadingDeg = MissedApproachFinalHeading?.Degrees,
+            MissedApproachFinalIsCourse = MissedApproachFinalHeading?.IsCourse,
         };
 
     public static ApproachClearance FromSnapshot(ApproachClearanceDto dto) =>
@@ -222,8 +233,20 @@ public sealed class ApproachClearance
             MapHold = dto.MapHold is not null ? MissedApproachHold.FromSnapshot(dto.MapHold) : null,
             MissedApproachFixes = dto.MissedApproachFixes?.Select(ApproachFix.FromSnapshot).ToList() ?? [],
             MissedApproachTurnTriggerFt = dto.MissedApproachTurnTriggerFt,
-            MissedApproachFirstLegCourse = dto.MissedApproachFirstLegCourseDeg is { } course ? TrueHeading.FromSnapshot(course) : null,
+            MissedApproachFirstLegCourse = FirstLegFromSnapshot(dto),
+            MissedApproachFinalHeading = dto.MissedApproachFinalHeadingDeg is { } finalDeg
+                ? new MissedApproachHeadingLeg(finalDeg, dto.MissedApproachFinalIsCourse == true)
+                : null,
         };
+
+    /// <summary>
+    /// The first leg's VA magnetic heading, else its true course; null with neither. An older snapshot's VA value, written as
+    /// a true course, reads as one.
+    /// </summary>
+    private static MissedApproachHeadingLeg? FirstLegFromSnapshot(ApproachClearanceDto dto) =>
+        (dto.MissedApproachFirstLegMagneticHeadingDeg is { } heading) ? new MissedApproachHeadingLeg(heading, false)
+        : (dto.MissedApproachFirstLegCourseDeg is { } course) ? new MissedApproachHeadingLeg(course, true)
+        : null;
 }
 
 /// <summary>

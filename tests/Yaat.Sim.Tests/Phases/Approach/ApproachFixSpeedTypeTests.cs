@@ -824,7 +824,10 @@ public class ApproachFixSpeedTypeTests(ITestOutputHelper output)
         CifpApproachProcedure procedure =
             NavigationDatabase.Instance.GetApproach("KMJD", "R18-Y") ?? throw new InvalidOperationException("KMJD R18-Y missing");
 
-        List<ApproachFix> missed = ApproachCommandHandler.BuildMissedApproachFixes(procedure);
+        List<ApproachFix> missed = ApproachCommandHandler.BuildMissedApproachFixes(
+            procedure,
+            Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KMJD", "18"))
+        );
 
         Assert.Equal(new CifpSpeedRestriction(185, CifpSpeedRestrictionType.Mandatory), missed.First(f => f.Name == "CIQYI").SpeedRestriction);
     }

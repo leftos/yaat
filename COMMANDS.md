@@ -1333,6 +1333,8 @@ After a takeoff clearance, an on-ground `MRT`/`MLT` re-states the clearance as c
 
 **Published missed approach** — When an aircraft on an instrument approach goes around — either automatically or via `GA` — it flies the published missed approach procedure from CIFP data. This includes climbing to the missed approach altitude, navigating through the MAP fix sequence, and entering a holding pattern at the final MAP fix if the procedure defines one.
 
+A coded VI or CI leg flies its heading or course until it intercepts the course into the next fix, then tracks it to the fix (one that can never intercept goes direct to the fix); a closing VM or FM leg after the last fix is flown until you vector the aircraft. A `DCT` to a missed fix flies direct to it.
+
 The aircraft holds indefinitely until given further instructions. If the procedure has no holding leg, the aircraft completes the MAP fix sequence and awaits vectors. Visual approaches and pattern traffic have no published missed approach and use the generic go-around behavior instead.
 
 **ATC override** — If `GA` includes an explicit heading or altitude (e.g., `GA 270 50`), the published missed approach is cancelled and the aircraft flies the assigned heading/altitude instead. Any heading or altitude command issued while the aircraft is flying the missed approach procedure also cancels it. `GA RH` counts as a heading instruction, and `GA MLT`/`GA MRT` as an instruction too.

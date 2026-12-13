@@ -34,9 +34,23 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
 
         Assert.Equal(
             TriggerFt,
-            ApproachCommandHandler.GetMissedApproachTurnTriggerFt(procedure, ApproachCommandHandler.BuildMissedApproachFixes(procedure))
+            ApproachCommandHandler.GetMissedApproachTurnTriggerFt(
+                procedure,
+                ApproachCommandHandler.BuildMissedApproachFixes(
+                    procedure,
+                    Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KSFO", "19L"))
+                )
+            )
         );
-        Assert.Equal(PublishedMissedFt, ApproachCommandHandler.GetMissedApproachAltitude(ApproachCommandHandler.BuildMissedApproachFixes(procedure)));
+        Assert.Equal(
+            PublishedMissedFt,
+            ApproachCommandHandler.GetMissedApproachAltitude(
+                ApproachCommandHandler.BuildMissedApproachFixes(
+                    procedure,
+                    Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KSFO", "19L"))
+                )
+            )
+        );
     }
 
     public static TheoryData<string, string[], int?, int> ClimbOutCases() =>
@@ -62,7 +76,13 @@ public class Sfo19LPublishedMissedTests(ITestOutputHelper output)
 
         Assert.Equal(
             trigger,
-            ApproachCommandHandler.GetMissedApproachTurnTriggerFt(procedure, ApproachCommandHandler.BuildMissedApproachFixes(procedure))
+            ApproachCommandHandler.GetMissedApproachTurnTriggerFt(
+                procedure,
+                ApproachCommandHandler.BuildMissedApproachFixes(
+                    procedure,
+                    Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KSFO", clearance.RunwayId))
+                )
+            )
         );
         Assert.Equal(trigger, clearance.MissedApproachTurnTriggerFt);
         Assert.Equal(published, ApproachCommandHandler.GetMissedApproachAltitude(clearance.MissedApproachFixes));

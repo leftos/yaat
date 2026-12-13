@@ -536,6 +536,17 @@ public static class SnapshotSchemaMigrator
         //   quality) with runway occupied added when the switch was true. The legacy field is nulled so a rewritten snapshot
         //   drops it. AircraftApproachStateDto.SuppressedVisualLoss added, the reason a committed loss of visual reference was
         //   kept from going around; written only when set, and an older snapshot reads None.
+
+        // V61 (no bump): ApproachNavigationPhaseDto.InterceptFixIndex and InterceptMode added, how a missed VI or CI leg into a
+        //   fix is flown (its heading, the intercepted course, or direct); written only when set, and an older snapshot reads
+        //   null, so the restored leg decides it anew from where the aircraft is. ApproachClearanceDto
+        //   .MissedApproachFirstLegMagneticHeadingDeg added, a VA first leg's magnetic heading (MissedApproachFirstLegCourseDeg
+        //   now holds CA and FA true courses only); written only for a VA, and an older snapshot's VA value, written there as a
+        //   true course, reads as one. ApproachFixDto.InterceptHeadingDeg, InterceptIsCourse and InterceptInboundCourseDeg added,
+        //   the VI or CI leg flown before a missed fix (its heading magnetic or course true, and the true course into the fix);
+        //   ApproachClearanceDto.MissedApproachFinalHeadingDeg and MissedApproachFinalIsCourse added, the closing VM heading
+        //   (magnetic) or FM course (true). All written only when set; an older snapshot reads null, its missed fixes flown to
+        //   directly and its missed approach ending at its last fix.
         if ((snapshot.SchemaVersion < 61) && (snapshot.Scenario is { } scenario))
         {
             AutoGoAroundReasons legacy = AutoGoAroundReasonsExtensions.SimDefault;
