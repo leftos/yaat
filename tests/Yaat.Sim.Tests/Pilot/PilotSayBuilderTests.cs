@@ -38,19 +38,23 @@ public class PilotSayBuilderTests
     [InlineData(0.8, "0.80")]
     public void PlainMach_TwoDecimals(double mach, string expected) => Assert.Equal(expected, PilotSayBuilder.PlainMach(mach));
 
+    /// <summary>
+    /// The expected approach is named as a readback names it (ApproachReadbackName), its type from the destination's CIFP
+    /// procedure: an RNP approach is RNAV, a circling GPS-A a GPS approach, an LBC-B a localizer back course.
+    /// </summary>
     [Theory]
-    [InlineData("I19L", "ILS 19L")]
-    [InlineData("I28R", "ILS 28R")]
-    [InlineData("I19C", "ILS 19C")]
-    [InlineData("R28L", "RNAV 28L")]
-    [InlineData("V19", "VOR 19")]
-    [InlineData("V09", "VOR 09")]
-    [InlineData("IY28L", "ILS Y 28L")]
-    [InlineData("IZ19R", "ILS Z 19R")]
-    [InlineData("R09", "RNAV 09")]
-    [InlineData("L05", "LOC 05")]
-    [InlineData("N28", "NDB 28")]
-    public void PlainApproach_ExpandsTypeAndKeepsRunwayPlain(string id, string expected) => Assert.Equal(expected, PilotSayBuilder.PlainApproach(id));
+    [InlineData("KOAK", "I30", "ILS runway 30")]
+    [InlineData("KOTH", "H05-Z", "RNAV Z runway 5")]
+    [InlineData("S59", "GPS-A", "GPS A")]
+    [InlineData("KMFR", "LBC-B", "LOC BC B")]
+    [InlineData("KOAK", "RNAV28L", "RNAV Y runway 28L")]
+    [InlineData("KOAK", "28L", "RNAV Y runway 28L")]
+    public void PlainApproach_NamesTheApproachAsItsReadbackDoes(string airport, string id, string expected)
+    {
+        TestVnasData.EnsureInitialized();
+
+        Assert.Equal(expected, PilotSayBuilder.PlainApproach(airport, id));
+    }
 
     // ── BuildPosition ────────────────────────────────────────────────────────
     // Position reports anchor on fixes the working controller is likely to recognize:

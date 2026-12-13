@@ -1320,26 +1320,12 @@ internal static class NavigationCommandHandler
         return CommandDispatcher.Ok($"{airport.ToUpperInvariant()} approaches: {string.Join(" | ", parts)}");
     }
 
-    private static string FormatApproachDisplay(CifpApproachProcedure approach)
-    {
-        string typeName = approach.ApproachTypeName;
-        int parenIdx = typeName.IndexOf('(');
-        if (parenIdx >= 0)
-        {
-            typeName = typeName[..parenIdx];
-        }
-
-        string rwy = approach.Runway ?? "";
-
-        // Extract variant: anything in ApproachId after type code + runway
-        string variant = "";
-        if (approach.ApproachId.Length > 1 + rwy.Length)
-        {
-            variant = approach.ApproachId[(1 + rwy.Length)..];
-        }
-
-        return $"{typeName}{rwy}{variant}";
-    }
+    /// <summary>
+    /// An approach as the approach list shows it: its readback name, then its CIFP id in parentheses ("RNAV Z runway 28L
+    /// (H28LZ)", "LOC BC B (LBC-B)"); the id alone for a type no readback names.
+    /// </summary>
+    internal static string FormatApproachDisplay(CifpApproachProcedure approach) =>
+        ApproachReadbackName.ForProcedure(approach) is { } name ? $"{name.Terminal} ({approach.ApproachId})" : approach.ApproachId;
 
     internal static CommandResult DispatchJarr(JoinStarCommand cmd, AircraftState aircraft)
     {

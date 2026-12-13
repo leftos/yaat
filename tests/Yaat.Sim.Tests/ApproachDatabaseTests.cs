@@ -60,7 +60,8 @@ public class ApproachDatabaseTests
     [InlineData("ILS28R", "I28R")]
     [InlineData("I28R", "I28R")]
     [InlineData("LOC28R", "L28R")]
-    [InlineData("RNAV28L", "H28LZ")]
+    [InlineData("RNAV28L", "R28LY")] // RNAV (GPS) Y ahead of RNAV (RNP) Z on the same runway
+    [InlineData("H28L", "H28LZ")] // a typed RNP code still names the RNP approach
     public void ResolveApproachId_VariousShorthands_ResolvesCorrectly(string shorthand, string expectedId)
     {
         NavigationDatabase? db = GetNavDb();
@@ -85,6 +86,20 @@ public class ApproachDatabaseTests
         // "28R" has both ILS (I28R) and LOC (L28R) — ILS should be preferred
         string? result = db.ResolveApproachId("OAK", "28R");
         Assert.Equal("I28R", result);
+    }
+
+    /// <summary>
+    /// KOAK 28L has an RNAV (GPS) Y (R28LY) and an RNAV (RNP) Z (H28LZ) and no ILS: a runway-only shorthand ranks the RNAV
+    /// (GPS) first.
+    /// </summary>
+    [Fact]
+    public void ResolveApproachId_RunwayOnly_RanksRnavGpsAheadOfRnp()
+    {
+        NavigationDatabase? db = GetNavDb();
+        Assert.NotNull(db);
+
+        Assert.Equal("R28LY", db.ResolveApproachId("OAK", "28L"));
+        Assert.Equal(["R28LY", "H28LZ"], db.ResolveApproachCandidates("OAK", "28L"));
     }
 
     [Theory]
@@ -113,7 +128,7 @@ public class ApproachDatabaseTests
     [InlineData("ILS28R", "I28R", true)] // spelled-out type, two-digit runway
     [InlineData("ILS", "I08R", true)] // type word alone surfaces all its approaches
     [InlineData("LOC6R", "L06R", true)] // spelled LOC → L code
-    [InlineData("RNAV6L", "H06LZ", true)] // spelled RNAV → H code
+    [InlineData("RNAV6L", "R06LY", true)] // spelled RNAV → R code
     [InlineData("i8r", "I08R", true)] // case-insensitive
     [InlineData("I8R", "I08L", false)] // different runway side
     [InlineData("28R", "I28R", false)] // runway-only never prefixes a type-coded id

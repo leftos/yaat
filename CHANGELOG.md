@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).
+- APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
 
 ### Fixed

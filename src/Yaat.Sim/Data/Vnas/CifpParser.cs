@@ -20,18 +20,26 @@ public static class CifpParser
 {
     private static readonly ILogger Log = SimLog.CreateLogger("CifpParser");
 
-    // Approach type priority: ILS > LOC > RNAV > everything else.
+    // Approach type priority: ILS > LOC > RNAV (GPS) > RNAV (RNP) > GPS > everything else.
     // Lower value = higher priority.
     private static readonly Dictionary<char, int> ApproachTypePriority = new()
     {
         ['I'] = 0, // ILS
         ['L'] = 1, // LOC
-        ['H'] = 2, // RNAV (GPS)
-        ['R'] = 3, // RNAV
+        ['R'] = 2, // RNAV (GPS)
+        ['H'] = 3, // RNAV (RNP)
         ['P'] = 4, // GPS
     };
 
     private const int DefaultPriority = 10;
+
+    /// <summary>
+    /// An approach type's rank where one runway has several approaches (lower ranks first): ILS, LOC, RNAV (GPS), RNAV (RNP),
+    /// GPS, then every other type.
+    /// </summary>
+    /// <param name="typeCode">The CIFP approach type code.</param>
+    /// <returns>The rank.</returns>
+    internal static int ApproachTypeRank(char typeCode) => ApproachTypePriority.GetValueOrDefault(typeCode, DefaultPriority);
 
     public static CifpParseResult Parse(string cifpFilePath)
     {
@@ -129,13 +137,13 @@ public static class CifpParser
     // Approach type code → human-readable name
     private static readonly Dictionary<char, string> ApproachTypeNames = new()
     {
-        ['B'] = "LOC/DME BC",
+        ['B'] = "LOC BC",
         ['D'] = "VOR/DME",
         ['F'] = "FMS",
         ['G'] = "IGS",
-        ['H'] = "RNAV(GPS)",
+        ['H'] = "RNP",
         ['I'] = "ILS",
-        ['J'] = "GNSS",
+        ['J'] = "GLS",
         ['L'] = "LOC",
         ['N'] = "NDB",
         ['P'] = "GPS",
@@ -147,6 +155,8 @@ public static class CifpParser
         ['V'] = "VOR",
         ['W'] = "MLS",
         ['X'] = "LDA",
+        ['M'] = "MLS",
+        ['Y'] = "MLS",
     };
 
     // Hold-in-lieu path terminators per AIM 5-4-9.1.5
@@ -714,6 +724,27 @@ public static class CifpParser
         );
     }
 
+    /// <summary>
+    /// An approach's ARINC 424 type: the route type of its final-approach legs (every leg but a transition's). A circling id
+    /// names its type by a prefix (GPS-A, LBC-B, VDM-A), so its first letter is not the type; it stands in only when no
+    /// final-approach leg carries a route type.
+    /// </summary>
+    private static char ApproachTypeCode(string approachId, List<RawApproachLeg> rawLegs)
+    {
+        foreach (RawApproachLeg raw in rawLegs)
+        {
+            if (IsApproachRouteType(raw.RouteType))
+            {
+                return raw.RouteType;
+            }
+        }
+
+        return approachId[0];
+    }
+
+    /// <summary>Whether an approach record's route type (column 20) names the approach's type; a transition's (A) does not.</summary>
+    private static bool IsApproachRouteType(char routeType) => (routeType != 'A') && char.IsAsciiLetterUpper(routeType);
+
     private static CifpApproachProcedure? BuildApproachProcedure(
         string airport,
         string approachId,
@@ -726,7 +757,7 @@ public static class CifpParser
             return null;
         }
 
-        char typeCode = approachId[0];
+        char typeCode = ApproachTypeCode(approachId, rawLegs);
         string typeName = ApproachTypeNames.GetValueOrDefault(typeCode, "UNKNOWN");
         string? runway = RunwayIdentifier.FromApproachId(approachId);
 
@@ -1104,9 +1135,9 @@ public static class CifpParser
             return;
         }
 
-        // Approach type priority from first char of approach ID
-        char typeCode = approachId[0];
-        int priority = ApproachTypePriority.GetValueOrDefault(typeCode, DefaultPriority);
+        // Approach type priority from the record's route type (column 20)
+        char typeCode = IsApproachRouteType(line[19]) ? line[19] : approachId[0];
+        int priority = ApproachTypeRank(typeCode);
 
         string key = $"{airport}:{approachId}";
 
