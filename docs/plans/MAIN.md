@@ -4,15 +4,14 @@
 
 ## Do first
 
-- [ ] YAAT-3756 EnsureSherpaNativesTests.No_Source_Refuses_A_Publish throws HttpListenerException from LoopbackSource.Dispose (flaky) · release vNext — Urgent · Test fixtures and harness
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
-- [ ] YAAT-3757 Split CommandDispatcher.cs, FlightPhysics.cs and GroundNavigator.cs into files by responsibility — High · Docs, agent tooling and repo hygiene
+- [ ] YAAT-3757 Split CommandDispatcher.cs, FlightPhysics.cs and GroundNavigator.cs into files by responsibility · release vNext — High · Docs, agent tooling and repo hygiene
 
 ## Missed approach legs (feat/missed-approach)
 
 - [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
-  - [ ] YAAT-3723 Fly a VI/CI first missed-approach leg to the intercept and a VM/FM first leg as heading until vectored · release vNext
-  - [ ] YAAT-3490 Do not fly an FA missed-approach leg back to its starting fix (KCDS S36 turns toward RW36) · release vNext
+  - [/] YAAT-3723 Fly a VI/CI first missed-approach leg to the intercept and a VM/FM first leg as heading until vectored · release vNext
+  - [/] YAAT-3490 Do not fly an FA missed-approach leg back to its starting fix (KCDS S36 turns toward RW36) · release vNext
   - [ ] YAAT-3482 Fly a published missed approach's early turn instead of runway heading to the full missed altitude · release vNext
   - [ ] YAAT-3496 Fly to the MAP before turning when a go-around starts at or above its climb-out altitude · release vNext
   - [ ] YAAT-3744 Fly a missed approach leg's coded turn direction instead of the shortest turn · release vNext
@@ -301,9 +300,8 @@
 - [ ] YAAT-3749 A refused RES to a rolling follower still arms its hold shorts and crossings on the assigned route
 - [ ] YAAT-3750 A HOLD chained after a follower CROSS that carries a hold short fires at once
 
-### 2 Refinements and rulings (7/10 done)
+### 2 Refinements and rulings (8/10 done)
 - [ ] YAAT-659 Accept HS in Following, Holding In Position and Holding After Exit so Hold short of reaches every routed aircraft · release vNext
-  - [/] YAAT-3711 Accept HS in Following as a limit on the follow · release vNext
 - [ ] YAAT-1892 Decide which runway end a bare CTO departs at a runway-crossing hold (first end of the combined name today)
 
 ### 3 Hygiene and tests (5/5 done)
@@ -680,7 +678,7 @@
 
 ## Approaches and holds
 
-### 1 Defects (35/62 done)
+### 1 Defects (36/62 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-476 Read each CIFP approach's type from its route type, and fix the approach type names and readback · release vNext
 - [ ] YAAT-203 Measure ApproachEvaluator separation at a common instant, not the current lead · release vNext
@@ -698,7 +696,6 @@
 - [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix · release vNext
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
-- [/] YAAT-3491 A CM before GA in one block inside the FAF cancels the approach, then refuses the GA · release vNext
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
 - [ ] YAAT-2424 Stop a localizer intercept steepening to about 40 degrees just after capture
 - [ ] YAAT-3147 Keep VerticalSpeed current while ApproachNavigationPhase and LandingPhase move the altitude
@@ -745,6 +742,7 @@
 - [ ] YAAT-2844 JRADO follow-on flies the radial as a heading with no wind correction
 - [ ] YAAT-2846 A JRADI or JAWY whose intercept never comes holds its chain forever with no notice to the RPO
 - [ ] YAAT-3706 Model charted and exception holding speeds (210 icon, charted maxima, 310 climb-in-hold)
+- [ ] YAAT-3759 Fold GA with an altitude on the leading-WAIT and transparent-head routes
 
 ## Direct-to, CFIX and crossings on approach
 
@@ -1805,7 +1803,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (40/55 done)
+### 1 Defects (41/55 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
