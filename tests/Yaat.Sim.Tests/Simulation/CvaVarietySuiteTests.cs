@@ -420,7 +420,8 @@ public sealed partial class CvaVarietySuiteTests
             ["StraightInSpeedAboveVappKts", "MaxDecelKtsPerSec"]
         ),
         [3] = new(
-            "(YAAT-3152, YAAT-3153) B738 on FH for a 30 degree join drops the assigned heading at once; slows 2.1 kt/s on the path",
+            "(YAAT-3778, YAAT-3153) B738 on FH for a 30 degree join starts InterceptCoursePhase's full-radius capture lead "
+                + "before the harness's turn point (YAAT-3778); slows 2.1 kt/s on the path (YAAT-3153)",
             ["HeldAssignedHeading", "MaxDecelKtsPerSec"]
         ),
         [4] = new("(YAAT-3153) B738 on its own 30 degree join slows 2.0 kt/s on the path", ["MaxDecelKtsPerSec"]),
@@ -494,7 +495,8 @@ public sealed partial class CvaVarietySuiteTests
             ["GateTrackErrorDeg", "GateCrossTrackNm", "GateBankDeg"]
         ),
         [22] = new(
-            "(YAAT-3152, YAAT-3153) B738 on FH for a 60 degree join leaves the assigned heading before the turn point; slows 2.0 kt/s on the path",
+            "(YAAT-3778, YAAT-3153) B738 on FH for a 60 degree join starts InterceptCoursePhase's full-radius capture lead "
+                + "before the harness's turn point (YAAT-3778); slows 2.0 kt/s on the path (YAAT-3153)",
             ["HeldAssignedHeading", "MaxDecelKtsPerSec"]
         ),
     };

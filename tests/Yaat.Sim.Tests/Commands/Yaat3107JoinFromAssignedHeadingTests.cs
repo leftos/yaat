@@ -405,6 +405,83 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
     }
 
     /// <summary>
+    /// Row 21: a vector exactly 30 degrees off the final from 3 nm left of it: the pilot holds
+    /// the vector until it intercepts the final (AIM 5-4-6.h.2), at any cut.
+    /// </summary>
+    [Fact]
+    public void Row21_Vector30DegreesOff_HeldUntilTheIntercept()
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(new Setup(Fat29R.TrueHeading.Degrees + 30.0 - 1e-6) { RightOfFinalNm = -3.0 });
+        TrueHeading vector = AssignPresentHeading(ac);
+        Assert.InRange(vector.AbsAngleTo(Fat29R.TrueHeading), 29.99, 30.0);
+
+        CommandResult result = engine.SendCommand(Callsign, "CVA 29R");
+
+        Assert.True(result.Success, result.Message);
+        AssertHeldUntilTheIntercept(engine, ac, vector);
+    }
+
+    /// <summary>Row 22: a vector 15 degrees off the final from 3 nm left of it is held until it intercepts the final.</summary>
+    [Fact]
+    public void Row22_Vector15DegreesOff3NmOff_HeldUntilTheIntercept()
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(new Setup(Fat29R.TrueHeading.Degrees + 15.0) { RightOfFinalNm = -3.0 });
+        TrueHeading vector = AssignPresentHeading(ac);
+
+        CommandResult result = engine.SendCommand(Callsign, "CVA 29R");
+
+        Assert.True(result.Success, result.Message);
+        AssertHeldUntilTheIntercept(engine, ac, vector);
+    }
+
+    /// <summary>Row 23: on a vector 3 degrees off the final 0.05 nm from the centerline the aircraft is established: straight-in.</summary>
+    [Fact]
+    public void Row23_EstablishedOnTheCenterline_StraightIn()
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(new Setup(Fat29R.TrueHeading.Degrees - 3.0) { RightOfFinalNm = 0.05 });
+        AssignPresentHeading(ac);
+
+        CommandResult result = engine.SendCommand(Callsign, "CVA 29R");
+
+        Assert.True(result.Success, result.Message);
+        AssertStraightIn(ac);
+    }
+
+    /// <summary>
+    /// Row 24: a vector 3 degrees off the final 0.5 nm from the centerline (meeting it about 9.5 nm ahead) is aligned but not
+    /// on the centerline, so it is not established: it holds the vector to the intercept.
+    /// </summary>
+    [Fact]
+    public void Row24_AlignedButOffTheCenterline_HeldUntilTheIntercept()
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(new Setup(Fat29R.TrueHeading.Degrees - 3.0) { RightOfFinalNm = 0.5 });
+        AssignPresentHeading(ac);
+
+        CommandResult result = engine.SendCommand(Callsign, "CVA 29R");
+
+        Assert.True(result.Success, result.Message);
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(Phases(ac)[0]);
+        Assert.True(intercept.VisualJoin);
+    }
+
+    /// <summary>
+    /// Row 25: a vector 10 degrees off the final 0.05 nm from the centerline is on the centerline but not aligned, so it is
+    /// not established: it holds the vector to the intercept.
+    /// </summary>
+    [Fact]
+    public void Row25_OnTheCenterlineButNotAligned_HeldUntilTheIntercept()
+    {
+        (SimulationEngine engine, AircraftState ac) = Build(new Setup(Fat29R.TrueHeading.Degrees - 10.0) { RightOfFinalNm = 0.05 });
+        AssignPresentHeading(ac);
+
+        CommandResult result = engine.SendCommand(Callsign, "CVA 29R");
+
+        Assert.True(result.Success, result.Message);
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(Phases(ac)[0]);
+        Assert.True(intercept.VisualJoin);
+    }
+
+    /// <summary>
     /// The visual join's predicted timeout, worked from the test's own geometry: the turn (the short way unless
     /// <paramref name="turnDeg"/> is given) at the B738's turn rate, the leg to KFAT 29R's extended centerline at the current
     /// ground speed, and 60 s.
@@ -494,6 +571,32 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
         TrueHeading held = new MagneticHeading(assignedMagnetic).ToTrue(ac.Declination);
         Assert.NotNull(ac.Targets.TargetTrueHeading);
         Assert.True(ac.Targets.TargetTrueHeading.Value.AbsAngleTo(held) < 1.0, $"target {ac.Targets.TargetTrueHeading.Value.Degrees:F1}");
+    }
+
+    /// <summary>Assigns the aircraft's present heading as its standing vector, as a flown FH leaves it; returns it, true.</summary>
+    private static TrueHeading AssignPresentHeading(AircraftState ac)
+    {
+        ac.Targets.AssignedMagneticHeading = ac.TrueHeading.ToMagnetic(ac.Declination);
+        ac.Targets.TargetTrueHeading = ac.TrueHeading;
+        return ac.TrueHeading;
+    }
+
+    /// <summary>
+    /// The visual join holds the vector: the intercept phase is built, and the aircraft keeps the vector every second until
+    /// that phase turns it onto the final.
+    /// </summary>
+    private static void AssertHeldUntilTheIntercept(SimulationEngine engine, AircraftState ac, TrueHeading vector)
+    {
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(Phases(ac)[0]);
+        Assert.True(intercept.VisualJoin);
+        Assert.IsType<FinalApproachPhase>(Phases(ac)[1]);
+        for (int i = 0; (i < 600) && (ac.Phases?.CurrentPhase is InterceptCoursePhase); i++)
+        {
+            Assert.True(ac.TrueHeading.AbsAngleTo(vector) < 1.0, $"{i}s: heading {ac.TrueHeading.Degrees:F1}, vector {vector.Degrees:F1}");
+            engine.TickOneSecond();
+        }
+
+        Assert.IsType<FinalApproachPhase>(ac.Phases?.CurrentPhase);
     }
 
     private static void Tick(SimulationEngine engine, int seconds)

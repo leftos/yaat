@@ -18,6 +18,7 @@
 - A queued or conditional block whose first command the aircraft cannot take when it fires is refused with the live warning, and the rest is discarded.
 - Re-issuing the same visual approach clearance while pilot reaction delay is on keeps pending WAIT commands, as it does without the delay.
 - Report field in sight (RFIS) works with the field overhead, abeam or up to 150° off the nose, and close in at any bearing.
+- A visual approach cleared from an assigned heading holds that heading until it meets the final at any angle, turning straight in only when already lined up.
 - A hold with an altitude command after it in the same block, such as "HOLDP SUNOL 184 R, DM 150", flies the leg that altitude needs, as drawn.
 - The approach report's separation is measured only to arrivals still on final, not to aircraft that already landed, went around or left.
 - A final approach that starts close in flies the wind-corrected approach speed, and a follower whose lead lands no longer speeds up on the intercept.

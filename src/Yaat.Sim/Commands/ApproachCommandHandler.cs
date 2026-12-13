@@ -1407,32 +1407,15 @@ public static class ApproachCommandHandler
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
         aircraft.Approach.Expected = ApproachIds.Visual(approachRunway.Designator);
 
-        // Determine execution path based on aircraft position
-        TrueHeading finalCourse = approachRunway.TrueHeading;
-        double angleOff = join.Heading.AbsAngleTo(finalCourse);
-
         if (cmd.FollowCallsign is not null)
         {
             aircraft.Approach.FollowingCallsign = cmd.FollowCallsign;
         }
 
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
-        bool isHeli = category == AircraftCategory.Helicopter;
 
-        if (angleOff <= 30.0)
-        {
-            // Straight-in: direct to final approach + landing
-            aircraft.Phases.Add(new FinalApproachPhase());
-            aircraft.Phases.Add(isHeli ? new HelicopterLandingPhase() : new LandingPhase());
-        }
-        else if (angleOff <= 90.0)
-        {
-            // Angled join: hold a usable assigned heading to the centerline, or navigate to an intercept point; then final
-            AddAngledVisualJoin(aircraft, aircraft.Phases, approachRunway, join, category);
-            aircraft.Phases.Add(new FinalApproachPhase());
-            aircraft.Phases.Add(isHeli ? new HelicopterLandingPhase() : new LandingPhase());
-        }
-        else
+        // Within 90 degrees of the final the aircraft joins it (straight-in or angled); beyond, it enters the pattern.
+        if (!TryAddVisualJoinToFinal(aircraft, aircraft.Phases, approachRunway, join, category))
         {
             // Pattern entry: downwind → base → final → landing.
             //
@@ -3894,6 +3877,61 @@ public static class ApproachCommandHandler
         }
 
         return distanceNm is { } dist ? new JoinBasis(assignedTrue, assigned, dist) : new JoinBasis(aircraft.TrueHeading, null, 0.0);
+    }
+
+    /// <summary>
+    /// Cross-track from the extended centerline within which an aircraft on a vector counts as already established on a
+    /// visual's final, so it flies the straight-in rather than an intercept. A judgement value, not an FAA figure.
+    /// </summary>
+    private const double EstablishedCrossTrackNm = 0.1;
+
+    /// <summary>
+    /// Heading off the final course within which an aircraft on a vector counts as already established on a visual's final.
+    /// A judgement value, not an FAA figure.
+    /// </summary>
+    private const double EstablishedHeadingDeg = 5.0;
+
+    /// <summary>
+    /// A visual clearance's join onto the final when the join heading is within 90 degrees of it; false beyond, for the
+    /// pattern entry. On a usable assigned heading the pilot holds it until intercepting the final at any cut (AIM 5-4-6.h.2;
+    /// the 7110.65 30-degree intercept limit binds the controller, not the pilot), unless already established on the final.
+    /// Without one, the straight-in within 30 degrees and the angled join beyond.
+    /// </summary>
+    private static bool TryAddVisualJoinToFinal(
+        AircraftState aircraft,
+        PhaseList phases,
+        RunwayInfo approachRunway,
+        JoinBasis join,
+        AircraftCategory category
+    )
+    {
+        double angleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
+        if (angleOff > 90.0)
+        {
+            return false;
+        }
+
+        bool holdsVector = (join.UsableAssigned is not null) && !IsEstablishedOnFinal(aircraft, approachRunway, angleOff);
+        if ((angleOff > 30.0) || holdsVector)
+        {
+            // Angled join: hold a usable assigned heading to the centerline, or navigate to an intercept point; then final
+            AddAngledVisualJoin(aircraft, phases, approachRunway, join, category);
+        }
+
+        phases.Add(new FinalApproachPhase());
+        phases.Add(category == AircraftCategory.Helicopter ? new HelicopterLandingPhase() : new LandingPhase());
+        return true;
+    }
+
+    /// <summary>
+    /// The aircraft is already on the runway's final: within <see cref="EstablishedCrossTrackNm"/> of the extended centerline
+    /// and its join heading, <paramref name="angleOff"/> degrees off the final course, within <see cref="EstablishedHeadingDeg"/>.
+    /// </summary>
+    private static bool IsEstablishedOnFinal(AircraftState aircraft, RunwayInfo approachRunway, double angleOff)
+    {
+        var threshold = new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude);
+        double crossTrackNm = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, threshold, approachRunway.TrueHeading));
+        return (crossTrackNm <= EstablishedCrossTrackNm) && (angleOff <= EstablishedHeadingDeg);
     }
 
     /// <summary>
