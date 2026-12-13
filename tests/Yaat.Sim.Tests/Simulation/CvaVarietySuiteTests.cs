@@ -439,19 +439,8 @@ public sealed partial class CvaVarietySuiteTests
             ["GateTrackErrorDeg", "GateBankDeg", "MaxBankBelowGateDeg", "CenterlineOvershootNm", "MaxDecelKtsPerSec"]
         ),
         [9] = new(
-            "(YAAT-3155, YAAT-3154) B738 from the crosswind descends 685 ft below pattern altitude on the downwind side; "
-                + "at the gate 87 deg off course",
-            [
-                "PatternAltitudeUntilAbeam",
-                "GateTrackErrorDeg",
-                "GateCrossTrackNm",
-                "GateBankDeg",
-                "GatePathAngleMinDeg",
-                "GateSpeedAboveVappKts",
-                "MaxBankBelowGateDeg",
-                "ExcessTurnDeg",
-                "JoinInsidePapiCone",
-            ]
+            "(YAAT-3158, YAAT-3153) B738 from the crosswind past the departure end touches down at 689 fpm and slows 1.7 kt/s on the path",
+            ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
         ),
         [10] = new(
             "(YAAT-3157, YAAT-3154, YAAT-3158, YAAT-3153) B738 from a wide downwind flies an S-turn in the pattern entry "

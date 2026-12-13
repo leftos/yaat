@@ -1341,6 +1341,11 @@ public static class ApproachCommandHandler
             new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude)
         );
 
+        // Past the landing threshold along the runway heading the final lies behind the aircraft, so whatever its heading the
+        // visual is a pattern entry: the ceiling gate and the join bands both judge it.
+        LatLon landingThreshold = LandingThreshold.Resolve(approachRunway, ctx.GroundLayout ?? aircraft.Ground.Layout);
+        bool pastThreshold = GeoMath.AlongTrackDistanceNm(aircraft.Position, landingThreshold, approachRunway.TrueHeading) > 0.0;
+
         // Weather gates. 7110.65 §7-4-3.b / AIM §5-5-11.b.1: no visual approach clearance
         // unless the reported weather is at/above basic-VFR minimums (1000 ft ceiling /
         // 3 SM). GetWeatherForAirport falls back to area weather interpolated from nearby
@@ -1365,7 +1370,7 @@ public static class ApproachCommandHandler
 
             double joinAngleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
             if (
-                (joinAngleOff > 90.0)
+                ((joinAngleOff > 90.0) || pastThreshold)
                 && ceilingFt is { } patternCeiling
                 && (patternCeiling < (IfrVisualDownwindAltAglFt + PatternEntryCeilingMarginFt))
             )
@@ -1414,8 +1419,9 @@ public static class ApproachCommandHandler
 
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
 
-        // Within 90 degrees of the final the aircraft joins it (straight-in or angled); beyond, it enters the pattern.
-        if (!TryAddVisualJoinToFinal(aircraft, aircraft.Phases, approachRunway, join, category))
+        // Within 90 degrees of the final and short of the threshold the aircraft joins it (straight-in or angled); beyond
+        // either, it enters the pattern.
+        if (!TryAddVisualJoinToFinal(aircraft, aircraft.Phases, approachRunway, new VisualJoin(join, pastThreshold), category))
         {
             // Pattern entry: downwind → base → final → landing.
             //
@@ -3843,6 +3849,12 @@ public static class ApproachCommandHandler
     private readonly record struct JoinBasis(TrueHeading Heading, MagneticHeading? UsableAssigned, double DistanceToCenterlineNm);
 
     /// <summary>
+    /// A visual clearance's join basis and whether the aircraft is past the landing threshold along the runway heading, where
+    /// the final lies behind it and the visual is a pattern entry whatever the heading.
+    /// </summary>
+    private readonly record struct VisualJoin(JoinBasis Basis, bool PastThreshold);
+
+    /// <summary>
     /// The heading a join onto a final course is judged from: the assigned heading, in true terms, when it is usable, else the
     /// current heading. The assigned heading is usable when the pilot, holding it, meets the course's extended centerline
     /// (drawn <see cref="ExtendedCenterlineNm"/> out from the anchor) ahead, on the approach side of the anchor. An aircraft
@@ -3892,8 +3904,8 @@ public static class ApproachCommandHandler
     private const double EstablishedHeadingDeg = 5.0;
 
     /// <summary>
-    /// A visual clearance's join onto the final when the join heading is within 90 degrees of it; false beyond, for the
-    /// pattern entry. On a usable assigned heading the pilot holds it until intercepting the final at any cut (AIM 5-4-6.h.2;
+    /// A visual clearance's join onto the final when the join heading is within 90 degrees of it and the aircraft is short of
+    /// the landing threshold; false otherwise, for the pattern entry. On a usable assigned heading the pilot holds it until intercepting the final at any cut (AIM 5-4-6.h.2;
     /// the 7110.65 30-degree intercept limit binds the controller, not the pilot), unless already established on the final.
     /// Without one, the straight-in within 30 degrees and the angled join beyond.
     /// </summary>
@@ -3901,12 +3913,13 @@ public static class ApproachCommandHandler
         AircraftState aircraft,
         PhaseList phases,
         RunwayInfo approachRunway,
-        JoinBasis join,
+        VisualJoin visualJoin,
         AircraftCategory category
     )
     {
+        JoinBasis join = visualJoin.Basis;
         double angleOff = join.Heading.AbsAngleTo(approachRunway.TrueHeading);
-        if (angleOff > 90.0)
+        if ((angleOff > 90.0) || visualJoin.PastThreshold)
         {
             return false;
         }

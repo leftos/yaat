@@ -16,6 +16,7 @@
 ### Fixed
 
 - Speed adjustments on final stop at the final approach fix when it is closer than 5 NM, as 7110.65 5-7-1 says, for SPD, crossing speeds and auto-cancel alike.
+- A visual approach cleared to an aircraft already past the runway threshold flies the pattern instead of descending on the downwind side toward a join point behind it.
 - A queued or conditional block whose first command the aircraft cannot take when it fires is refused with the live warning, and the rest is discarded.
 - Re-issuing the same visual approach clearance while pilot reaction delay is on keeps pending WAIT commands, as it does without the delay.
 - Report field in sight (RFIS) works with the field overhead, abeam or up to 150° off the nose, and close in at any bearing.

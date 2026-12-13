@@ -70,9 +70,10 @@ public class VisualApproachCommandTests : IDisposable
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void Cva_StraightIn_CreatesFinalAndLanding()
+    public void Cva_StraightInHeadingPastTheThreshold_EntersThePattern()
     {
-        // Aircraft heading ~280 toward runway heading 280 → angle off = 0°
+        // Heading 280 along runway heading 280 → angle off = 0°, but the default position lies west of the 28R threshold:
+        // past it, the final is behind the aircraft, so the visual is a pattern entry whatever the heading.
         AircraftState aircraft = MakeAircraft(heading: 280);
         aircraft.Approach.HasReportedFieldInSight = true;
         var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
@@ -83,11 +84,11 @@ public class VisualApproachCommandTests : IDisposable
         Assert.Contains("visual approach", result.Message);
         Assert.Equal("VIS28R", aircraft.Phases.ActiveApproach!.ApproachId);
 
-        // Should have FinalApproachPhase + LandingPhase
         var phases = aircraft.Phases.Phases.Where(p => p.Status is PhaseStatus.Active or PhaseStatus.Pending).ToList();
+        Assert.IsType<PatternEntryPhase>(phases[0]);
+        Assert.Contains(phases, p => p is DownwindPhase);
         Assert.Contains(phases, p => p is FinalApproachPhase);
         Assert.Contains(phases, p => p is LandingPhase);
-        Assert.DoesNotContain(phases, p => p is DownwindPhase);
     }
 
     // -------------------------------------------------------------------------
@@ -95,9 +96,9 @@ public class VisualApproachCommandTests : IDisposable
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void Cva_AngledJoin_CreatesNavigationAndFinal()
+    public void Cva_AngledHeadingPastTheThreshold_EntersThePattern()
     {
-        // Aircraft heading 220° toward runway heading 280° → 60° off
+        // Heading 220° against runway heading 280° → 60° off, but past the 28R threshold: a pattern entry, no angled join.
         AircraftState aircraft = MakeAircraft(heading: 220);
         aircraft.Approach.HasReportedFieldInSight = true;
         var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
@@ -105,7 +106,8 @@ public class VisualApproachCommandTests : IDisposable
 
         Assert.True(result.Success);
         var phases = aircraft.Phases!.Phases.Where(p => p.Status is PhaseStatus.Active or PhaseStatus.Pending).ToList();
-        Assert.Contains(phases, p => p is ApproachNavigationPhase);
+        Assert.IsType<PatternEntryPhase>(phases[0]);
+        Assert.DoesNotContain(phases, p => p is ApproachNavigationPhase);
         Assert.Contains(phases, p => p is FinalApproachPhase);
     }
 
