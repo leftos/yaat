@@ -160,7 +160,7 @@ public class CappJappEntryAndCrossingTests
 
         Assert.Equal(["SNS", "ZEBED", "MINCK"], fixes.Select(f => f.Name));
         ApproachFix zebed = fixes[1];
-        Assert.True(zebed.IsFlyOver, "the TF leg flies over ZEBED");
+        Assert.False(zebed.IsFlyOver, "ZEBED's TF-leg fly-over flag codes only the hold-in-lieu entry, which is not a fly-over of ZEBED itself");
         Assert.Equal(CifpAltitudeRestrictionType.AtOrAbove, zebed.Altitude?.Type);
         Assert.Equal(3600, zebed.Altitude?.Altitude1Ft);
     }

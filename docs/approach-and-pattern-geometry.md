@@ -680,7 +680,9 @@ gate (see scoring below). VFR, visual (`VIS…`), and pattern traffic skip the �
 - **Fly-by anticipation vs fly-over** (`ApproachNavigationPhase`): a fly-by fix with a following fix uses
   `FlightPhysics.ComputeAnticipationDistanceNm` to start the turn early; inside the anticipation zone it sequences
   once the aircraft is along-track *past* the waypoint toward the next fix. A fly-over fix
-  (`IsFlyOver`) sequences only on physical arrival within `FixArrivalThresholdNm = 0.5`. This phase keeps its own CIFP fly-by logic and does not apply the 120° `FlightPhysics.MaxFlyByCourseChangeDeg` limit that route navigation does.
+  (`IsFlyOver`) sequences only on physical arrival within `FixArrivalThresholdNm = 0.5`, except that a published fly-over fix with a leg after it, other than the FAF and MAP, is flown over (`FlownOverAtPassage`, `PublishedFlyOverWithALegAfter`): its target carries an inbound course and it sequences at passage, so the turn never starts before the fix (AIM 1-2-1); the FAF and MAP keep the 0.5 NM line.
+  A leg's fly-over flag does not count when the next leg is a course reversal (HF, HM, HA, PI; `ApproachCommandHandler.CountsFlyOver`, `IsCourseReversal`), where it codes only the hold or procedure-turn entry, so the fix is flown by when the reversal is skipped.
+  This phase keeps its own CIFP fly-by logic and does not apply the 120° `FlightPhysics.MaxFlyByCourseChangeDeg` limit that route navigation does.
 - **Continuous descent** (`ApplyContinuousDescentTarget`): each tick it sets
   `TargetAltitude` to the published 3°/6° glideslope altitude at the current distance from threshold, **bounded
   below** by the floor in force, the next fix's `AtOrAbove`/`At`/`GlideSlopeIntercept` constraint (and the lower bound of a

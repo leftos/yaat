@@ -21,7 +21,10 @@ namespace Yaat.Sim.Tests;
 /// shorter way under 170 degrees is anticipated as any fly-by (KIAD RNAV 12 at ZULKA); a coded turn of at least 170 degrees
 /// at a fix is flown over the fix first (KDTA VOR/DME 17 at DUDTE: 218 degrees from CF course to CF course, 179.7 by the
 /// fix-to-fix bearing, which a CF leg's course replaces); a controller's direct, and the turn direction it gives, govern
-/// over the coded turn. Each go-around is flown by a C172 cleared straight in.
+/// over the coded turn. A fix the CIFP publishes as fly-over is flown over the same way even where a fly-by turn into the
+/// next leg would be anticipated (KTUS RNAV 22 at LIKLE, a right turn to RYN under the cap). A fly-over flag that codes only
+/// the entry to a hold does not count when the hold is skipped (KCPU RNAV 31 at WUBEB), and the FAF, MAP and last fix keep
+/// the 0.5 NM arrival line (KCPU RNAV 31 at KACBY). Each go-around is flown by a C172 cleared straight in.
 /// </summary>
 public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
 {
@@ -32,6 +35,7 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     private static readonly Stage KiadR12 = new("KIAD", "12", "R12", "JETMO", 1700);
     private static readonly Stage KgriI35 = new("KGRI", "35", "I35", "SANCY", 3500);
     private static readonly Stage KdtaD17 = new("KDTA", "17", "D17", "EACKS", 6500);
+    private static readonly Stage KtusR22 = new("KTUS", "22", "R22", "HEVIN", 4200);
 
     /// <summary>Where <see cref="MissedInWind"/> starts the aircraft, inland near Scotts Valley, at 37 N 122 W.</summary>
     private static readonly LatLon WindOrigin = new(37.0, -122.0);
@@ -172,6 +176,161 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
         Assert.True(closestNm <= 0.2, $"passed {closestNm:F2} NM from DUDTE: anticipated, not flown over");
         Assert.True(turned > 0, $"turned {turned:F0} deg, not to the right");
     }
+
+    /// <summary>
+    /// KTUS RNAV (GPS) 22's missed approach runs WADSO, then LIKLE, then RYN, and the CIFP publishes LIKLE as fly-over (its
+    /// waypoint description carries Y).
+    /// </summary>
+    [Fact]
+    public void KtusRnav22_LikleCodedFlyOver_IsBuiltFlyOver()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KTUS", "R22"));
+        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KTUS", "22"));
+        List<ApproachFix> fixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, runway);
+
+        Assert.Equal("WADSO", fixes[0].Name);
+        Assert.Equal("LIKLE", fixes[1].Name);
+        Assert.Equal("RYN", fixes[2].Name);
+        Assert.True(fixes[1].IsFlyOver);
+    }
+
+    /// <summary>
+    /// KTUS RNAV (GPS) 22 past LIKLE: published fly-over, it is flown over (the aircraft passes within 0.2 NM of it), never
+    /// anticipated, even though the 101 degree right turn to RYN under the cap would be a fly-by.
+    /// </summary>
+    [Fact]
+    public void KtusRnav22_LikleCodedFlyOver_IsFlownOver()
+    {
+        (SimulationEngine engine, AircraftState aircraft, _) = GoAroundAt(KtusR22, 1.0, "C172");
+        LatLon likle = FixPosition("LIKLE");
+        double closestNm = FlyToSequenced(engine, aircraft, "LIKLE", likle);
+
+        output.WriteLine($"closest to LIKLE {closestNm:F2} NM");
+        Assert.True(closestNm <= 0.2, $"passed {closestNm:F2} NM from LIKLE: anticipated, not flown over");
+    }
+
+    /// <summary>
+    /// KCPU RNAV 31: the hold transitions into WUBEB (LIN and KATSO) code its TF leg fly-over only as the entry to the hold
+    /// there (the next leg is the HF), so with the hold skipped by a straight-in clearance the fix is not fly-over, and the
+    /// aircraft flies by it, never over it, turning onto the final course from 60 degrees off it.
+    /// </summary>
+    [Fact]
+    public void KcpuRnav31_WubebFlyOverFlagOfTheHoldEntry_IsFlownByWhenTheHoldIsSkipped()
+    {
+        (_, List<ApproachFix> transitions) = KcpuRnav31Fixes();
+        LatLon wubeb = FixOf(transitions.First(f => f.Name == "WUBEB"));
+        TrueHeading finalCourse = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KCPU", "31")).TrueHeading;
+        LatLon position = GeoMath.ProjectPoint(wubeb, new TrueHeading((finalCourse.Degrees + 120.0) % 360.0), 8.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "N3788X",
+            AircraftType = "C172",
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, wubeb)),
+            Altitude = 6500,
+            IndicatedAirspeed = 100,
+            Position = position,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KCOS",
+                Destination = "KCPU",
+                Route = "WUBEB",
+            },
+        };
+        aircraft.FlightPlan.FlightRules = "IFR";
+        aircraft.Targets.AssignedAltitude = 6500;
+        aircraft.Targets.TargetAltitude = 6500;
+        aircraft.Approach.Expected = "R31";
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "WUBEB", Position = wubeb });
+        SimulationEngine engine = NewEngine("CPU");
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, "JAPPSI R31");
+
+        ApproachNavigationPhase nav = Assert.Single(aircraft.Phases!.Phases.OfType<ApproachNavigationPhase>());
+        ApproachFix fix = Assert.Single(nav.Fixes, f => f.Name == "WUBEB");
+        Assert.False(fix.IsFlyOver, "WUBEB takes its fly-over flag only from the hold entry leg");
+
+        int wubebIndex = nav.Fixes.Select(f => f.Name).ToList().IndexOf("WUBEB");
+        double closestNm = double.MaxValue;
+        for (int t = 0; nav.CurrentFixIndex <= wubebIndex; t++)
+        {
+            Assert.True(t < 1800, $"hung: never sequenced WUBEB: {GeoMath.DistanceNm(aircraft.Position, wubeb):F1} NM from it");
+            engine.TickOneSecond();
+            closestNm = Math.Min(closestNm, GeoMath.DistanceNm(aircraft.Position, wubeb));
+        }
+
+        output.WriteLine($"closest to WUBEB {closestNm:F2} NM");
+        Assert.True(closestNm > 0.2, $"passed {closestNm:F2} NM from WUBEB: flown over, not by");
+    }
+
+    /// <summary>
+    /// KCPU RNAV 31 cleared straight-in through its FAF: KACBY is followed by the ZESUM stepdown, so the FAF keeps the 0.5 NM
+    /// arrival line, sequenced more than 0.3 NM before it, never flown over at passage despite the approach clearance forcing
+    /// it fly-over.
+    /// </summary>
+    [Fact]
+    public void KcpuRnav31_StraightInFaf_IsSequencedAtTheArrivalLine()
+    {
+        (List<ApproachFix> common, _) = KcpuRnav31Fixes();
+        LatLon kacby = FixOf(common.First(f => f.Name == "KACBY"));
+        TrueHeading finalCourse = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KCPU", "31")).TrueHeading;
+        LatLon position = GeoMath.ProjectPoint(kacby, finalCourse.ToReciprocal(), 6.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "N3788X",
+            AircraftType = "C172",
+            TrueHeading = finalCourse,
+            Altitude = 5500,
+            IndicatedAirspeed = 100,
+            Position = position,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KCOS",
+                Destination = "KCPU",
+                Route = "KACBY",
+            },
+        };
+        aircraft.FlightPlan.FlightRules = "IFR";
+        aircraft.Targets.AssignedAltitude = 5500;
+        aircraft.Targets.TargetAltitude = 5500;
+        aircraft.Approach.Expected = "R31";
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = "KACBY", Position = kacby });
+        SimulationEngine engine = NewEngine("CPU");
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, "JAPPSI R31");
+
+        ApproachNavigationPhase nav = Assert.Single(aircraft.Phases!.Phases.OfType<ApproachNavigationPhase>());
+        int kacbyIndex = nav.Fixes.Select(f => f.Name).ToList().IndexOf("KACBY");
+        Assert.True(kacbyIndex >= 0, "KACBY is not in the approach navigation's fixes");
+        for (int t = 0; nav.CurrentFixIndex <= kacbyIndex; t++)
+        {
+            Assert.True(t < 1800, $"hung: never sequenced KACBY: {GeoMath.DistanceNm(aircraft.Position, kacby):F1} NM from it");
+            engine.TickOneSecond();
+        }
+
+        Assert.Equal(kacbyIndex + 1, nav.CurrentFixIndex);
+
+        double beforeNm = -GeoMath.AlongTrackDistanceNm(aircraft.Position, kacby, finalCourse);
+        output.WriteLine($"KACBY sequenced {beforeNm:F2} NM before it");
+        Assert.True(beforeNm >= 0.3, $"the FAF sequenced {beforeNm:F2} NM before it: flown over at passage");
+    }
+
+    /// <summary>KCPU RNAV 31's common fixes and its LIN transition's fixes, built from the real CIFP as the clearance builds them.</summary>
+    private static (List<ApproachFix> Common, List<ApproachFix> Lin) KcpuRnav31Fixes()
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure procedure = Assert.IsType<CifpApproachProcedure>(NavigationDatabase.Instance.GetApproach("KCPU", "R31"));
+        return (
+            ApproachCommandHandler.BuildApproachFixes(procedure),
+            ApproachCommandHandler.BuildApproachFixesWithTransition(procedure.Transitions["LIN"], procedure)
+        );
+    }
+
+    private static LatLon FixOf(ApproachFix fix) => new(fix.Latitude, fix.Longitude);
 
     /// <summary>
     /// A fly-by fix, TURNP, before a TF leg coded right 175 degrees course to course (in on 090, out on 265) in calm air: a

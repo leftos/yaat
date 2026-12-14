@@ -3243,8 +3243,9 @@ public static class ApproachCommandHandler
         var result = new List<ApproachFix>();
         (double Lat, double Lon)? previousFixPos = null;
 
-        foreach (CifpLeg leg in legs)
+        for (int i = 0; i < legs.Count; i++)
         {
+            CifpLeg leg = legs[i];
             if (string.IsNullOrEmpty(leg.FixIdentifier))
             {
                 continue;
@@ -3320,7 +3321,7 @@ public static class ApproachCommandHandler
                     leg.Altitude,
                     leg.Speed?.SpeedKts,
                     leg.FixRole,
-                    leg.IsFlyOver || leg.FixRole is CifpFixRole.FAF or CifpFixRole.MAP
+                    CountsFlyOver(leg, (i + 1 < legs.Count) ? legs[i + 1] : null)
                 )
                 {
                     SpeedType = leg.Speed?.Type ?? CifpSpeedRestrictionType.AtOrBelow,
@@ -3331,6 +3332,18 @@ public static class ApproachCommandHandler
 
         return result;
     }
+
+    /// <summary>
+    /// Whether the leg's fly-over flag counts toward its fix: a flag coding only the entry to a course reversal does not, since
+    /// a straight-in clearance skips the reversal and the fix is flown by; the FAF and MAP are fly-over whatever follows them,
+    /// as the approach clearance forces them so.
+    /// </summary>
+    private static bool CountsFlyOver(CifpLeg leg, CifpLeg? nextLeg) =>
+        (leg.FixRole is CifpFixRole.FAF or CifpFixRole.MAP) || (leg.IsFlyOver && !IsCourseReversal(nextLeg));
+
+    /// <summary>Whether the leg is a course reversal: a hold in lieu (HF, HM, HA) or a procedure turn (PI).</summary>
+    private static bool IsCourseReversal(CifpLeg? leg) =>
+        leg?.PathTerminator is CifpPathTerminator.HF or CifpPathTerminator.HM or CifpPathTerminator.HA or CifpPathTerminator.PI;
 
     private static void ExpandApproachArcFixes(
         List<ApproachFix> result,

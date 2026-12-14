@@ -336,11 +336,12 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
-    /// Whether the fix flown to is reached this tick: a fix before a coded turn of at least <see cref="FlyOverMinTurnDeg"/>
-    /// and at most <see cref="MaxCodedTurnDeg"/>, flown over the fix, once passed along the course it is flown over on
-    /// (<see cref="FlyOverCourseFlown"/>); a fly-by fix with a following fix and a turn worth
-    /// anticipating once the aircraft is past it along the next leg, inside its anticipation distance; any other within
-    /// <see cref="FixArrivalThresholdNm"/>.
+    /// Whether the fix flown to is reached this tick: a fix flown over at its passage (<see cref="FlownOverAtPassage"/>: a
+    /// coded turn of at least <see cref="FlyOverMinTurnDeg"/> and at most <see cref="MaxCodedTurnDeg"/> onto the next leg, or a
+    /// published fly-over fix with a leg after it other than the FAF or MAP), once passed along the course it is flown over on
+    /// (<see cref="FlyOverCourseFlown"/>); a fly-by fix with a following fix and a turn worth anticipating once the aircraft is
+    /// past it along the next leg, inside its anticipation distance; any other fix, the FAF, MAP and last fix among them,
+    /// within <see cref="FixArrivalThresholdNm"/>.
     /// </summary>
     private bool ShouldSequenceCurrentFix(PhaseContext ctx)
     {
@@ -1108,9 +1109,9 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
-    /// The route target of the fix flown to: flown over when <paramref name="flyOver"/>, or before a coded turn flown over the fix,
-    /// then on a course and turned at its passage (<see cref="FlyOverInboundDeg"/>); else on the intercepted course
-    /// into it, if any.
+    /// The route target of the fix flown to: flown over when <paramref name="flyOver"/> or the fix is published fly-over
+    /// (<see cref="ApproachFix.IsFlyOver"/>); on a course and turned at its passage when <see cref="FlyOverInboundDeg"/> gives
+    /// one; else on the intercepted course into it, if any.
     /// </summary>
     private NavigationTarget CurrentFixTarget(PhaseContext ctx, ApproachFix fix, bool flyOver)
     {
@@ -1119,34 +1120,49 @@ public sealed class ApproachNavigationPhase : Phase
         {
             Name = fix.Name,
             Position = new LatLon(fix.Latitude, fix.Longitude),
-            IsFlyOver = (flyOverCourse is not null) || flyOver,
+            IsFlyOver = (flyOverCourse is not null) || flyOver || fix.IsFlyOver,
             InboundCourseTrueDeg = flyOverCourse ?? InterceptedCourseDeg(),
         };
     }
 
     /// <summary>
-    /// The true course the fix flown to is flown over on when the coded turn after it is flown over the fix
-    /// (<see cref="FliesOverBeforeCodedTurn"/>): the intercepted course into it, else the bearing to it from where the aircraft is.
-    /// Null for any other fix, flown by or over as published.
+    /// The true course the fix flown to is flown over on when it is flown over the fix (<see cref="FlownOverAtPassage"/>: a
+    /// coded turn, or a published fly-over fix with a leg after it other than the FAF or MAP): the intercepted course into it,
+    /// else the bearing to it from where the aircraft is. Null for any other fix, flown by as published.
     /// </summary>
     private double? FlyOverInboundDeg(PhaseContext ctx) =>
-        FliesOverBeforeCodedTurn(_currentFixIndex, ctx)
+        FlownOverAtPassage(_currentFixIndex, ctx)
             ? (InterceptedCourseDeg() ?? GeoMath.BearingTo(ctx.Aircraft.Position, FixPosition(_currentFixIndex)))
             : null;
 
     /// <summary>
-    /// The course the route flies over the fix flown to on (<see cref="FlyOverInboundDeg"/>) while the coded turn after it is
-    /// flown over the fix (<see cref="FliesOverBeforeCodedTurn"/>): the fix is sequenced at its passage along
-    /// that course, never anticipated. Null otherwise.
+    /// The course the route flies over the fix flown to on (<see cref="FlyOverInboundDeg"/>) while it is flown over the fix
+    /// (<see cref="FlownOverAtPassage"/>: a coded turn, or a published fly-over fix with a leg after it other than the FAF or
+    /// MAP): the fix is sequenced at its passage along that course, never anticipated. Null otherwise.
     /// </summary>
     private double? FlyOverCourseFlown(PhaseContext ctx, ApproachFix fix) =>
         (
             (ctx.Targets.NavigationRoute is [{ IsFlyOver: true, InboundCourseTrueDeg: { } course } target, ..])
             && (target.Name == fix.Name)
-            && FliesOverBeforeCodedTurn(_currentFixIndex, ctx)
+            && FlownOverAtPassage(_currentFixIndex, ctx)
         )
             ? course
             : null;
+
+    /// <summary>
+    /// Whether the fix at <paramref name="index"/> is flown over the fix rather than by it: the coded turn onto the leg after
+    /// it is flown over the fix (<see cref="FliesOverBeforeCodedTurn"/>), or the fix is published fly-over with a leg after it
+    /// and is neither the FAF nor the MAP (<see cref="PublishedFlyOverWithALegAfter"/>).
+    /// </summary>
+    private bool FlownOverAtPassage(int index, PhaseContext ctx) => FliesOverBeforeCodedTurn(index, ctx) || PublishedFlyOverWithALegAfter(index);
+
+    /// <summary>
+    /// Whether <c>Fixes[index]</c> is published fly-over (<see cref="ApproachFix.IsFlyOver"/>) with a leg after it, other than
+    /// the FAF or the MAP: the approach clearance forces those fly-over, and they keep the <see cref="FixArrivalThresholdNm"/>
+    /// line.
+    /// </summary>
+    private bool PublishedFlyOverWithALegAfter(int index) =>
+        (index + 1 < Fixes.Count) && Fixes[index].IsFlyOver && (Fixes[index].Role is not (CifpFixRole.FAF or CifpFixRole.MAP));
 
     /// <summary>
     /// Whether the fix at <paramref name="index"/> is flown over for the coded turn (<see cref="ApproachFix.TurnDirection"/>)
