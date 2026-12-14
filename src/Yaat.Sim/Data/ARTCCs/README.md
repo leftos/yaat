@@ -680,7 +680,7 @@ The Airport Editor writes entries here with Write sidecar (`AirportSidecarWriter
 
 ### `asdexLandingTaxiways`
 
-The taxiways the ASDE-X safety logic raises its TAXIWAY LANDING alert on, for an airport where only some taxiways are configured for it. Absent, every taxiway of the airport's layout alerts. An empty list raises no taxiway-landing alert at all. YAAT ships no list.
+The taxiways the ASDE-X safety logic raises its TAXIWAY LANDING alert on, for an airport where only some taxiways are configured for it. Absent, every taxiway of the airport's layout alerts. An empty list raises no taxiway-landing alert at all. YAAT ships no list; a shipped list is checked by `ShippedAsdexLandingTaxiwaysTests` against the airport's committed test layout (which must exist), and a name that layout's taxiways lack fails the test.
 
 ```json
 "asdexLandingTaxiways": ["A", "B"]

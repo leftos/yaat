@@ -420,7 +420,8 @@ public sealed partial class CvaVarietySuiteTests
             ["StraightInSpeedAboveVappKts", "MaxDecelKtsPerSec"]
         ),
         [3] = new(
-            "(YAAT-3152, YAAT-3153) B738 on FH for a 30 degree join drops the assigned heading at once; slows 2.1 kt/s on the path",
+            "(YAAT-3778, YAAT-3153) B738 on FH for a 30 degree join starts InterceptCoursePhase's full-radius capture lead "
+                + "before the harness's turn point (YAAT-3778); slows 2.1 kt/s on the path (YAAT-3153)",
             ["HeldAssignedHeading", "MaxDecelKtsPerSec"]
         ),
         [4] = new("(YAAT-3153) B738 on its own 30 degree join slows 2.0 kt/s on the path", ["MaxDecelKtsPerSec"]),
@@ -438,28 +439,32 @@ public sealed partial class CvaVarietySuiteTests
             ["GateTrackErrorDeg", "GateBankDeg", "MaxBankBelowGateDeg", "CenterlineOvershootNm", "MaxDecelKtsPerSec"]
         ),
         [9] = new(
-            "(YAAT-3155, YAAT-3154) B738 from the crosswind descends 685 ft below pattern altitude on the downwind side; "
-                + "at the gate 87 deg off course",
-            [
-                "PatternAltitudeUntilAbeam",
-                "GateTrackErrorDeg",
-                "GateCrossTrackNm",
-                "GateBankDeg",
-                "GatePathAngleMinDeg",
-                "GateSpeedAboveVappKts",
-                "MaxBankBelowGateDeg",
-                "ExcessTurnDeg",
-                "JoinInsidePapiCone",
-            ]
+            "(YAAT-3158, YAAT-3153) B738 from the crosswind past the departure end touches down at 689 fpm and slows 1.7 kt/s on the path",
+            ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
         ),
         [10] = new(
             "(YAAT-3157, YAAT-3154, YAAT-3158, YAAT-3153) B738 from a wide downwind flies an S-turn in the pattern entry "
                 + "and overshoots the final turn by 26 deg",
             ["ExcessTurnDeg", "ReversalDeg", "TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
         ),
-        [11] = new("(YAAT-3151) RFIS never resolves directly over KFAT: the field is judged behind ownship", ["NotInSight"]),
+        [11] = new(
+            "(YAAT-3156, YAAT-3154, YAAT-3158, YAAT-3153) Over KFAT the field is in sight, then the join lies 27 deg inside the PAPI cone, "
+                + "the turns add 93 deg, the gate passes 30 deg off course at 18 deg bank; 682 fpm at touchdown, slows 2.0 kt/s on the path",
+            [
+                "GateTrackErrorDeg",
+                "GateCrossTrackNm",
+                "MaxBankBelowGateDeg",
+                "ExcessTurnDeg",
+                "JoinInsidePapiCone",
+                "TouchdownSinkFpmMax",
+                "MaxDecelKtsPerSec",
+            ]
+        ),
         [12] = new("(YAAT-3153) B738 from behind the runway slows 1.7 kt/s on the path", ["MaxDecelKtsPerSec"]),
-        [13] = new("(YAAT-3153) DH8D from beyond the far end slows 1.9 kt/s on the path", ["MaxDecelKtsPerSec"]),
+        [13] = new(
+            "(YAAT-3153, YAAT-3158) DH8D from beyond the far end slows 1.9 kt/s on the path and touches down at 649 fpm",
+            ["MaxDecelKtsPerSec", "TouchdownSinkFpmMax"]
+        ),
         [16] = new(
             "(YAAT-3158, YAAT-3153) DH8D on a low straight-in touches down at 659 fpm and slows 2.0 kt/s on the path",
             ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
@@ -474,9 +479,13 @@ public sealed partial class CvaVarietySuiteTests
             "(YAAT-3158, YAAT-3153) B738 from downwind abeam the threshold touches down at 672 fpm and slows 1.7 kt/s on the path",
             ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
         ),
-        [21] = new("(YAAT-3151) RFIS never resolves on downwind abeam the 28R threshold: the field is judged behind ownship", ["NotInSight"]),
+        [21] = new(
+            "(YAAT-3156) C172 abeam the 28R threshold on downwind has the field in sight, then passes the gate 58 deg off the final course",
+            ["GateTrackErrorDeg", "GateCrossTrackNm", "GateBankDeg"]
+        ),
         [22] = new(
-            "(YAAT-3152, YAAT-3153) B738 on FH for a 60 degree join leaves the assigned heading before the turn point; slows 2.0 kt/s on the path",
+            "(YAAT-3778, YAAT-3153) B738 on FH for a 60 degree join starts InterceptCoursePhase's full-radius capture lead "
+                + "before the harness's turn point (YAAT-3778); slows 2.0 kt/s on the path (YAAT-3153)",
             ["HeldAssignedHeading", "MaxDecelKtsPerSec"]
         ),
     };

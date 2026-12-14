@@ -206,6 +206,7 @@ The aircraft's own `AircraftGroundOps.TaxiEdgeTrail` is `[JsonIgnore]`; this DTO
 - `BrakingLostRoute` (`bool?`, `FollowingPhase.IsBrakingLostRoute`: braking to rest along a follow route a lead re-route lost, which the follower drops once at rest): true while braking, else null and not written (`JsonIgnore` `WhenWritingNull`), so a snapshot of a follow not braking along a lost route serializes byte-identical to one written before the field existed; absent restores as false.
 - `LeadWaitVerdicts` (`Dictionary<int, bool>?`, keyed by hold-short node id: whether the follower waits for its lead at each cleared runway bar judged in the phase's current whole second) and `LeadWaitSecond` (`int?`, that second): written only while a verdict is cached, so a restore mid-second stops on the same tick as the original run; absent restores as none cached.
 - `LeadDepartureBarNodeId` and `LeadDepartureRunwayEnd` (the lead's latched departure bar and the runway end it departs on, e.g. "30"; both null until the follow has seen one, and written only then) and `LeadSeenDeparting` (`bool`, written only when true: a lead deleted after it was seen departing still counts as departed); absent restores as no latch and not seen departing.
+- `ControllerHoldShorts` (`List<string>?`, canonical hold-short target text: the taxiway and spot hold shorts a controller's `HS` gave the follow, which every plan arms again): written only when the follow has one; absent restores as none.
 - `ClearingRoute` (a `TaxiRouteDto`) and `ClearingBarNodeId`, null when not clearing, and `ClearingAttemptedRunways`, written only when a clearing route has been tried.
 - `Navigator` (a `GroundNavigatorDto`), null with neither a follow route nor a clearing route.
 
@@ -261,7 +262,7 @@ Some state is intentionally runtime-only:
 
   The ASDE-X safety-logic configuration and the standing alert set are not on this list: both are scenario state, `SimScenarioState.AsdexSafetyLogicConfigs` / `.ActiveAsdexAlerts`, carried by `ScenarioSnapshotDto` (`AsdexSafetyLogicConfigs`, keyed by facility id; `ActiveAsdexAlerts`).
 
-  So is the opposite-direction pair memory, `SimScenarioState.AsdexOppDirPairs` / `ScenarioSnapshotDto.AsdexOppDirPairs` (`[{FacilityId, PairKey}]`, omitted when empty, absent ⇒ empty, no migrator step). The `AsdexAlertKind` values OppDirTaxi=4, OppDirDeparture=5 and OppDirLander=6 are stored by number, additive.
+  So is the opposite-direction pair memory, `SimScenarioState.AsdexOppDirPairs` / `ScenarioSnapshotDto.AsdexOppDirPairs` (`[{FacilityId, PairKey, Kind?, FirstCallsign?, OrdinalFirstIsUser?, OrdinalSecondIsUser?}]`, omitted when empty, absent ⇒ empty, the four raise fields omitted while null and an older entry restores with no raise, an unusable raise restoring as none with a warning; no migrator step). The `AsdexAlertKind` values OppDirTaxi=4, OppDirDeparture=5 and OppDirLander=6 are stored by number, additive.
 
   **The safety-logic configuration is per facility in the snapshot.** `ScenarioSnapshotDto.AsdexSafetyLogicConfigs` (a facility-keyed map, null when empty) and `AsdexSafetyAlertDto.FacilityId` replaced the single scenario-wide `AsdexSafetyLogicConfig`; `SnapshotSchemaMigrator` (V36) files a legacy single config and its alerts under the snapshot's `PrimaryAirportId` with a leading `K` stripped from a four-letter id, or drops them with a warning when there is no primary airport.
 
@@ -742,7 +743,7 @@ AircraftSnapshotDto.cs         # Aircraft state DTO (~100 fields) + nested DTOs 
 ControlTargetsDto.cs           # Control targets + NavigationTarget + altitude/speed restriction DTOs; AssignedSpeedFromMach and RevertAssignedSpeedFromMach, written only when true
 CommandQueueDto.cs             # CommandBlock/TrackedCommand/BlockTrigger/DeferredDispatch DTOs
 PhaseSnapshotDto.cs            # Polymorphic PhaseDto with [JsonDerivedType] for all ~35 Phase subclasses; GroundNavigatorDto.Playback (GroundNavigatorPlaybackDto + PathPrimitiveDto: Straight/Bezier/SlowTurn) carries the navigator's mid-turn state
-                               # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting,
+                               # FollowingPhaseDto: FollowRoute (TaxiRouteDto) + MergeSegmentIndex + LeadEdgeIntoMerge (TaxiSegmentDto), GivingWay, Unjoinable, ExitingRunways, LeadWaitVerdicts + LeadWaitSecond, LeadDepartureBarNodeId + LeadDepartureRunwayEnd + LeadSeenDeparting, ControllerHoldShorts,
                                # ClearingRoute + ClearingBarNodeId + ClearingAttemptedRunways, Navigator (null with neither route); additive, no schema bump
                                # RunwayInfoDto, ApproachClearanceDto, DepartureClearanceDto, PatternWaypointsDto, etc.
 ScenarioSnapshotDto.cs         # SimScenarioState DTO: queues (DelayedSpawnDto carries a full AircraftSnapshotDto from schema 54), generators, settings (TurnModel: absent reads Instant), coordination channels; ControllerAi (ControllerAiConfigDto, null when off);

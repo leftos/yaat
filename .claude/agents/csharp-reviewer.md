@@ -67,6 +67,7 @@ work from memory of them, because this file used to carry a copy and it drifted.
 3. Rate confidence: HIGH (clear violation) or MEDIUM (judgment call).
 4. Only report HIGH confidence issues unless asked for thorough review.
 5. Group issues by file.
+6. End the report with the same findings as one ```json fenced block holding a list of objects with `file`, `line`, `summary` and `failure_scenario` (the format `/code-review` returns), most severe first, or the single line `(none)` when there are none, so `tools/usage-audit reviews` in `~/.claude` can count them.
 
 ## What NOT to Flag
 

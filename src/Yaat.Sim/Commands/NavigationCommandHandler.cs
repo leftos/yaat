@@ -456,7 +456,8 @@ internal static class NavigationCommandHandler
     /// only one carrying a speed takes its speed stamp, so an altitude-only CFIX leaves the fix's speed, and the
     /// transmission that set it, as they were. A crossing speed the type can fly neither at its present altitude nor at the
     /// crossing altitude is refused before anything changes, as SPD is (<see cref="FlightCommandHandler.RefuseUnflyableSpeed"/>),
-    /// and so is any crossing speed for an arrival on final inside 5 nm (7110.65 §5-7-1.b.4). Under a climb or descend via a
+    /// and so is any crossing speed for an arrival on final inside the final approach fix or 5 nm, whichever is closer
+    /// (<see cref="FinalApproachFix.SpeedAdjustLimitNm"/>; 7110.65 §5-7-1.b.4). Under a climb or descend via a
     /// later CFIX amends its fix's restriction and assigns no altitude, the via staying in force (7110.65 4-5-7 h.9;
     /// <see cref="CrossingAssignsAltitude"/>), and under a descend via one whose floor needs a climb is refused as unable
     /// (<see cref="DescendViaClimbRefusal"/>).
@@ -757,7 +758,8 @@ internal static class NavigationCommandHandler
         aircraft.Phases?.CurrentPhase is IPendingDepartureRoute { PendingRoute: { } pending } ? pending : null;
 
     /// <summary>
-    /// Refuses a CFIX before anything changes: a crossing speed for an arrival on final inside 5 nm, as a plain SPD is
+    /// Refuses a CFIX before anything changes: a crossing speed for an arrival on final inside the final approach fix or
+    /// 5 nm, whichever is closer, as a plain SPD is
     /// (7110.65 §5-7-1.b.4; a crossing with no speed is an altitude instruction and is accepted), a crossing speed the type
     /// cannot fly, and, while a SID handover is pending, a fix off the pending route or a coded-leg fix already behind the
     /// aircraft (<see cref="RefuseOffPendingRoute"/>), and under a descend via a crossing that needs a climb
@@ -857,7 +859,8 @@ internal static class NavigationCommandHandler
         };
 
     /// <summary>
-    /// The refusal of a crossing speed before anything changes: on final inside 5 nm, as a plain SPD is (7110.65 §5-7-1.b.4),
+    /// The refusal of a crossing speed before anything changes: on final inside the final approach fix or 5 nm, whichever is
+    /// closer, as a plain SPD is (7110.65 §5-7-1.b.4),
     /// or one the type cannot fly here or at the crossing altitude. Null with no speed, or when it may be flown.
     /// </summary>
     internal static CommandResult? RefuseCrossingSpeed(AircraftState aircraft, DispatchContext ctx, int? speedKts, int altitudeFt) =>
@@ -1320,26 +1323,12 @@ internal static class NavigationCommandHandler
         return CommandDispatcher.Ok($"{airport.ToUpperInvariant()} approaches: {string.Join(" | ", parts)}");
     }
 
-    private static string FormatApproachDisplay(CifpApproachProcedure approach)
-    {
-        string typeName = approach.ApproachTypeName;
-        int parenIdx = typeName.IndexOf('(');
-        if (parenIdx >= 0)
-        {
-            typeName = typeName[..parenIdx];
-        }
-
-        string rwy = approach.Runway ?? "";
-
-        // Extract variant: anything in ApproachId after type code + runway
-        string variant = "";
-        if (approach.ApproachId.Length > 1 + rwy.Length)
-        {
-            variant = approach.ApproachId[(1 + rwy.Length)..];
-        }
-
-        return $"{typeName}{rwy}{variant}";
-    }
+    /// <summary>
+    /// An approach as the approach list shows it: its readback name, then its CIFP id in parentheses ("RNAV Z runway 28L
+    /// (H28LZ)", "LOC BC B (LBC-B)"); the id alone for a type no readback names.
+    /// </summary>
+    internal static string FormatApproachDisplay(CifpApproachProcedure approach) =>
+        ApproachReadbackName.ForProcedure(approach) is { } name ? $"{name.Terminal} ({approach.ApproachId})" : approach.ApproachId;
 
     internal static CommandResult DispatchJarr(JoinStarCommand cmd, AircraftState aircraft)
     {
@@ -2133,8 +2122,9 @@ internal static class NavigationCommandHandler
 
     internal static CommandResult DispatchHoldingPattern(HoldingPatternCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
-        // An omitted leg is the altitude standard, fixed when the hold is issued: the assigned altitude, else the present one.
-        (double legLength, bool isMinuteBased) = ResolveHoldLeg(cmd, aircraft.Targets.AssignedAltitude ?? aircraft.Altitude);
+        // An omitted leg is the altitude standard, fixed when the hold is issued, at the altitude it will be held at: one assigned
+        // later in its own block (an earlier one has already applied), else the assigned altitude, else the present one.
+        (double legLength, bool isMinuteBased) = ResolveHoldLeg(cmd, HoldLegAltitude.HeldAtFt(aircraft, ctx.HoldAltitudeLaterInBlock));
 
         // The phase flies a true course; the readback keeps the magnetic one.
         var phase = new HoldingPatternPhase
@@ -2341,6 +2331,12 @@ internal static class NavigationCommandHandler
             ApproachId = resolvedId,
             AssignedInterceptHeading = interceptHeading,
             RelaxedJoin = true,
+            TimeoutSeconds = ApproachCommandHandler.VectoredInterceptTimeoutSeconds(
+                aircraft,
+                interceptHeading,
+                finalCourse,
+                facResult.AnchorOr(interceptThreshold)
+            ),
         };
 
         var finalPhase = new FinalApproachPhase();
@@ -4202,9 +4198,9 @@ internal static class NavigationCommandHandler
     ///   <see cref="VisualAcquisitionFailure.InClassA"/> the issue is altitude,
     ///   not a deck, so the readback collapses to the default — the controller
     ///   already knows why at FL180+.
-    /// - "Field's behind us" is a real-world idiom for
-    ///   <see cref="VisualAcquisitionFailure.BehindOwnship"/> and is actionable
-    ///   for the controller (cue to offer a vector).
+    /// - "The field is behind us, we'll look for it after the turn" is the
+    ///   pilot's reply for <see cref="VisualAcquisitionFailure.AirportBehind"/>;
+    ///   it is actionable for the controller (cue to offer a vector).
     /// - <see cref="VisualAcquisitionFailure.OppositeSideOfRunway"/> stays in
     ///   the default arm; runway side isn't standard pilot phraseology in this
     ///   reply.
@@ -4216,7 +4212,7 @@ internal static class NavigationCommandHandler
         {
             VisualAcquisitionFailure.OccludedByBank => $"Negative contact, {airportId}, in the turn, looking",
             VisualAcquisitionFailure.AboveCeiling => $"Negative contact, {airportId}, on top, looking",
-            VisualAcquisitionFailure.BehindOwnship => $"Negative contact, {airportId}, field's behind us, looking",
+            VisualAcquisitionFailure.AirportBehind => $"Negative contact, {airportId}, the field is behind us, we'll look for it after the turn",
             _ => $"Negative contact, {airportId}, looking",
         };
 
@@ -4236,7 +4232,8 @@ internal static class NavigationCommandHandler
         {
             VisualAcquisitionFailure.InClassA => "ownship in Class Alpha",
             VisualAcquisitionFailure.AboveCeiling => $"{airportId} below {FormatLayer(r.BindingLayer)} (cloud deck blocking ground view)",
-            VisualAcquisitionFailure.BehindOwnship => $"{airportId} behind ownship (outside forward hemisphere)",
+            VisualAcquisitionFailure.AirportBehind =>
+                $"{airportId} behind ownship (more than {VisualDetection.AirportViewLimitDeg:F0} deg off the nose)",
             VisualAcquisitionFailure.OccludedByBank => $"{airportId} on high-wing side during bank (occluded)",
             VisualAcquisitionFailure.OutOfRange =>
                 $"{airportId} {r.DistanceNm:F1} nm away, max visual {r.MaxRangeNm:F1} nm{VisibilityQualifier(metar)}",

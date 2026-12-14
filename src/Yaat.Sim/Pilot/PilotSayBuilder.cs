@@ -1,6 +1,8 @@
 using System.Globalization;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Sim.Pilot;
 
@@ -96,7 +98,9 @@ public static class PilotSayBuilder
             return $"Expecting the visual approach runway {RunwayIdentifier.ToDisplayDesignator(visualRunway)}";
         }
 
-        return expected is not null ? $"Expecting the {PlainApproach(expected)} approach" : "Negative, no approach assigned";
+        return expected is not null
+            ? $"Expecting the {PlainApproach(CommandDispatcher.ResolveAirport(aircraft), expected)} approach"
+            : "Negative, no approach assigned";
     }
 
     /// <summary>
@@ -467,64 +471,35 @@ public static class PilotSayBuilder
     internal static string PlainMach(double mach) => Math.Round(mach, 2).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Plain CIFP approach identifier: type letter expanded to a name, optional parallel
-    /// suffix split off as a separate token, runway digits and L/R/C kept as-is.
-    /// Examples:
-    ///   I19L  → "ILS 19L"
-    ///   IZ28R → "ILS Z 28R"
-    ///   R09   → "RNAV 09"
-    ///   V19   → "VOR 19"
-    /// Falls back to the raw id if the format doesn't match.
+    /// The approach as a pilot names it (<see cref="ApproachReadbackName"/>): "ILS runway 30", "RNAV Z runway 5", a circling
+    /// "GPS A". The destination's CIFP procedure gives the type; an id the destination does not publish is read as typed, and
+    /// one no readback names stays as it is.
     /// </summary>
-    internal static string PlainApproach(string approachId)
+    internal static string PlainApproach(string? airport, string approachId)
     {
         if (string.IsNullOrWhiteSpace(approachId))
         {
             return approachId;
         }
 
-        int runwayStart = -1;
-        for (int i = 0; i < approachId.Length; i++)
-        {
-            if (char.IsDigit(approachId[i]))
-            {
-                runwayStart = i;
-                break;
-            }
-        }
-
-        if (runwayStart < 1)
-        {
-            return approachId;
-        }
-
-        string typePart = approachId[..runwayStart];
-        string runwayPart = approachId[runwayStart..];
-        string typeName = ApproachTypeName(typePart[0]);
-        return typePart.Length >= 2 ? $"{typeName} {typePart[1]} {runwayPart}" : $"{typeName} {runwayPart}";
+        PilotSpeechText? name =
+            (ProcedureOf(airport, approachId) is { } procedure)
+                ? ApproachReadbackName.ForProcedure(procedure)
+                : (ApproachReadbackName.ForShorthand(approachId) ?? ApproachReadbackName.ForCirclingId(approachId));
+        return name?.Terminal ?? approachId;
     }
 
-    /// <summary>ARINC 424 / CIFP single-letter approach type code → full type name.</summary>
-    private static string ApproachTypeName(char typeCode) =>
-        typeCode switch
+    /// <summary>The destination's CIFP procedure an approach id or shorthand names; null without a destination or a match.</summary>
+    private static CifpApproachProcedure? ProcedureOf(string? airport, string approachId)
+    {
+        if (string.IsNullOrWhiteSpace(airport))
         {
-            'I' => "ILS",
-            'R' => "RNAV",
-            'V' => "VOR",
-            'L' => "LOC",
-            'B' => "LOC-BC",
-            'S' => "SDF",
-            'N' => "NDB",
-            'D' => "VOR/DME",
-            'Q' => "NDB/DME",
-            'P' => "GPS",
-            'T' => "TACAN",
-            'X' => "LDA",
-            'J' => "GLS",
-            'M' => "MLS",
-            'H' => "RNP",
-            _ => typeCode.ToString(),
-        };
+            return null;
+        }
+
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        return navDb.GetApproach(airport, navDb.ResolveApproachId(airport, approachId) ?? approachId);
+    }
 
     private static string BearingToCardinal(int bearing)
     {

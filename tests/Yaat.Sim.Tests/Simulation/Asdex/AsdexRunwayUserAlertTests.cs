@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Asdex;
 using Yaat.Sim.Data;
@@ -228,7 +229,7 @@ public class AsdexRunwayUserAlertTests
         taxiing.TrueHeading = new TrueHeading(end.TrueHeading.Degrees + 270);
         taxiing.TrueTrack = new TrueHeading(end.TrueHeading.Degrees + 270);
         Assert.Empty(AlertsAfterATick(engine));
-        Assert.EndsWith("|UAL1,UAL2", Assert.Single(engine.Scenario!.AsdexOppDirPairs[Sfo]), StringComparison.Ordinal);
+        Assert.EndsWith("|UAL1,UAL2", Assert.Single(engine.Scenario!.AsdexOppDirPairs[Sfo]).Key, StringComparison.Ordinal);
         return taxiing;
     }
 
@@ -241,18 +242,107 @@ public class AsdexRunwayUserAlertTests
     {
         SimulationEngine engine = Engine(closedEnd: null);
         RaiseOppDirTaxiThenTurnOff(engine);
-        ImmutableSortedSet<string> remembered = engine.Scenario!.AsdexOppDirPairs[Sfo];
+        ImmutableSortedDictionary<string, AsdexOppDirRaise?> remembered = engine.Scenario!.AsdexOppDirPairs[Sfo];
 
         StateSnapshotDto reread = JsonSerializer.Deserialize<StateSnapshotDto>(JsonSerializer.Serialize(engine.CaptureSnapshot()))!;
         // Stale keys the snapshot does not hold, at this facility and another: a restore replaces the memory, never merges.
         engine.Scenario.AsdexOppDirPairs = engine
-            .Scenario.AsdexOppDirPairs.SetItem(Sfo, remembered.Add("28L-10R|STALE1,STALE2"))
-            .SetItem("OAK", ["28R-10L|STALE3,STALE4"]);
+            .Scenario.AsdexOppDirPairs.SetItem(Sfo, remembered.Add("28L-10R|STALE1,STALE2", null))
+            .SetItem("OAK", AsdexDetection.NoOppDirPairs.Add("28R-10L|STALE3,STALE4", null));
         engine.RestoreFromSnapshot(reread);
 
         Assert.Equal(remembered, engine.Scenario!.AsdexOppDirPairs[Sfo]);
         Assert.Equal([Sfo], engine.Scenario.AsdexOppDirPairs.Keys);
         Assert.Empty(AlertsAfterATick(engine));
+    }
+
+    /// <summary>
+    /// A remembered pair's kind, first aircraft and runway-user states round-trip through a snapshot written and read as a
+    /// recording does.
+    /// </summary>
+    [Fact]
+    public void OppDirPairMemory_RememberedRaise_RoundTripsThroughASnapshot()
+    {
+        SimulationEngine engine = Engine(closedEnd: null);
+        RaiseOppDirTaxiThenTurnOff(engine);
+        ImmutableSortedDictionary<string, AsdexOppDirRaise?> remembered = engine.Scenario!.AsdexOppDirPairs[Sfo];
+        Assert.Equal(new AsdexOppDirRaise(AsdexAlertKind.OppDirTaxi, "UAL1", true, false), Assert.Single(remembered).Value);
+
+        StateSnapshotDto reread = JsonSerializer.Deserialize<StateSnapshotDto>(JsonSerializer.Serialize(engine.CaptureSnapshot()))!;
+        engine.Scenario.AsdexOppDirPairs = engine.Scenario.AsdexOppDirPairs.Clear();
+        engine.RestoreFromSnapshot(reread);
+
+        Assert.Equal(remembered, engine.Scenario!.AsdexOppDirPairs[Sfo]);
+    }
+
+    /// <summary>
+    /// A snapshot pair written before the memory held the raise (no kind, first aircraft or user states) restores as a
+    /// remembered pair with no raise, which the detector works out afresh.
+    /// </summary>
+    [Fact]
+    public void OppDirPairMemory_ASnapshotPairWithoutARaise_RestoresAsNone()
+    {
+        SimulationEngine engine = Engine(closedEnd: null);
+        RaiseOppDirTaxiThenTurnOff(engine);
+        string json = JsonSerializer.Serialize(engine.CaptureSnapshot());
+        Assert.Contains("\"FirstCallsign\"", json, StringComparison.Ordinal);
+
+        JsonNode node = JsonNode.Parse(json)!;
+        StripOppDirRaises(node);
+        Assert.DoesNotContain("\"FirstCallsign\"", node.ToJsonString(), StringComparison.Ordinal);
+        engine.RestoreFromSnapshot(node.Deserialize<StateSnapshotDto>()!);
+
+        KeyValuePair<string, AsdexOppDirRaise?> pair = Assert.Single(engine.Scenario!.AsdexOppDirPairs[Sfo]);
+        Assert.EndsWith("|UAL1,UAL2", pair.Key, StringComparison.Ordinal);
+        Assert.Null(pair.Value);
+    }
+
+    /// <summary>
+    /// A snapshot pair whose kind is not an opposite-direction kind restores as no raise, and the next detection works the
+    /// pair out afresh without throwing.
+    /// </summary>
+    [Fact]
+    public void OppDirPairMemory_ASnapshotRaiseWithANonOppDirKind_RestoresAsNone()
+    {
+        SimulationEngine engine = Engine(closedEnd: null);
+        RaiseOppDirTaxiThenTurnOff(engine);
+        StateSnapshotDto reread = JsonSerializer.Deserialize<StateSnapshotDto>(JsonSerializer.Serialize(engine.CaptureSnapshot()))!;
+        Assert.Single(reread.Scenario.AsdexOppDirPairs!).Kind = AsdexAlertKind.OccupiedRunway;
+
+        engine.RestoreFromSnapshot(reread);
+
+        Assert.Null(Assert.Single(engine.Scenario!.AsdexOppDirPairs[Sfo]).Value);
+        Assert.Empty(AlertsAfterATick(engine));
+    }
+
+    /// <summary>Removes the raise fields from every remembered pair in a snapshot's JSON, as a snapshot that predates them reads.</summary>
+    private static void StripOppDirRaises(JsonNode? node)
+    {
+        if (node is JsonArray array)
+        {
+            foreach (JsonNode? child in array)
+            {
+                StripOppDirRaises(child);
+            }
+        }
+        else if (node is JsonObject obj)
+        {
+            if (obj["AsdexOppDirPairs"] is JsonArray pairs)
+            {
+                foreach (JsonObject pair in pairs.OfType<JsonObject>())
+                {
+                    pair.Remove("Kind");
+                    pair.Remove("FirstCallsign");
+                    pair.Remove("OrdinalFirstIsUser");
+                    pair.Remove("OrdinalSecondIsUser");
+                }
+            }
+
+            foreach (KeyValuePair<string, JsonNode?> child in obj.ToList())
+            {
+                StripOppDirRaises(child.Value);
+            }
+        }
     }
 
     /// <summary>

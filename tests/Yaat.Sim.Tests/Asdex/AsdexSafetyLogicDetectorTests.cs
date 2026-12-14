@@ -54,7 +54,11 @@ public class AsdexSafetyLogicDetectorTests
         DetectAlerts(Runways(closed), [], aircraft, _fieldElevationFt, closedRunwayAlertsOnly);
 
     /// <summary>One tick on the open runways with <paramref name="oppDirPairs"/> as the previous tick's pair memory.</summary>
-    private AsdexDetection DetectWith(IReadOnlyList<AircraftState> aircraft, bool closedRunwayAlertsOnly, ImmutableSortedSet<string> oppDirPairs) =>
+    private AsdexDetection DetectWith(
+        IReadOnlyList<AircraftState> aircraft,
+        bool closedRunwayAlertsOnly,
+        ImmutableSortedDictionary<string, AsdexOppDirRaise?> oppDirPairs
+    ) =>
         AsdexSafetyLogicDetector.Detect(
             Runways(closed: false),
             [],
@@ -652,13 +656,199 @@ public class AsdexSafetyLogicDetectorTests
         Assert.Equal(AsdexAlertKind.OppDirTaxi, taxi.Kind);
         Assert.Equal(["DAL530", "DAL2988"], taxi.Callsigns);
         Assert.Equal(["RWY 28R", "DAL530, DAL2988", "OPP DIR TAXI"], taxi.MessageLines);
-        Assert.Equal(["28R|DAL2988,DAL530"], headOn.OppDirPairs);
+        Assert.Equal(
+            [KeyValuePair.Create("28R|DAL2988,DAL530", (AsdexOppDirRaise?)new AsdexOppDirRaise(AsdexAlertKind.OppDirTaxi, "DAL530", false, true))],
+            headOn.OppDirPairs
+        );
 
         TurnOff(taxiing);
         AsdexDetection turned = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, headOn.OppDirPairs);
 
         Assert.Empty(turned.Alerts);
         Assert.Equal(headOn.OppDirPairs, turned.OppDirPairs);
+    }
+
+    /// <summary>
+    /// An arrival crossing the 28R threshold and a departure rolling toward it at 45 kt, about 475 ft past its own (10L)
+    /// threshold, raise one OPP DIR LANDER, the arrival first: vNAS draws OPP DIR LANDER against an aircraft within about
+    /// 1,024 ft of its own landing threshold (probe on YAAT-1510).
+    /// </summary>
+    [Fact]
+    public void OppDirLander_ArrivalAtThresholdVsDepartureRollingBelow50KtNearItsThreshold()
+    {
+        AircraftState arrival = WithPhase(Airborne("SKW2912", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState departure = WithPhase(OnGround("DAL1414", PastFarThreshold(475), speedKts: 45, offsetDeg: 180), new TakeoffPhase());
+
+        AsdexSafetyAlert alert = Assert.Single(Detect([arrival, departure], closed: false, closedRunwayAlertsOnly: false));
+
+        Assert.Equal(AsdexAlertKind.OppDirLander, alert.Kind);
+        Assert.Equal(["SKW2912", "DAL1414"], alert.Callsigns);
+        Assert.Equal(["RWY 28R", "SKW2912, DAL1414", "OPP DIR LANDER"], alert.MessageLines);
+    }
+
+    /// <summary>
+    /// The same pair over successive ticks while the departure accelerates from 45 kt through 50 kt (becoming a runway
+    /// user) to airborne: one OPP DIR LANDER under one id throughout, as vNAS kept it (probe on YAAT-1510).
+    /// </summary>
+    [Fact]
+    public void OppDirLander_DepartureAcceleratingThrough50Kt_KeepsOneAlertId()
+    {
+        AircraftState arrival = WithPhase(Airborne("SKW2912", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState departure = WithPhase(OnGround("DAL1414", PastFarThreshold(475), speedKts: 45, offsetDeg: 180), new TakeoffPhase());
+
+        AsdexDetection slow = DetectWith([arrival, departure], closedRunwayAlertsOnly: false, AsdexDetection.NoOppDirPairs);
+        departure.IndicatedAirspeed = 55;
+        AsdexDetection user = DetectWith([arrival, departure], closedRunwayAlertsOnly: false, slow.OppDirPairs);
+        departure.IsOnGround = false;
+        departure.Altitude = _runwayElevationFt + 30;
+        departure.IndicatedAirspeed = 140;
+        AsdexDetection airborne = DetectWith([arrival, departure], closedRunwayAlertsOnly: false, user.OppDirPairs);
+
+        AsdexSafetyAlert first = Assert.Single(slow.Alerts);
+        Assert.Equal(AsdexAlertKind.OppDirLander, first.Kind);
+        foreach (AsdexDetection later in new[] { user, airborne })
+        {
+            AsdexSafetyAlert alert = Assert.Single(later.Alerts);
+            Assert.Equal(AsdexAlertKind.OppDirLander, alert.Kind);
+            Assert.Equal(first.Id, alert.Id);
+        }
+    }
+
+    /// <summary>An aircraft taxiing at a steady 20 kt about 280 ft past its own threshold draws OPP DIR LANDER, the arrival first.</summary>
+    [Fact]
+    public void OppDirLander_SteadyTaxiNearItsThreshold()
+    {
+        AircraftState arrival = WithPhase(Airborne("DAL530", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState taxiing = OnGround("DAL2988", PastFarThreshold(280), speedKts: 20, offsetDeg: 180);
+
+        AsdexSafetyAlert alert = Assert.Single(Detect([taxiing, arrival], closed: false, closedRunwayAlertsOnly: false));
+
+        Assert.Equal(AsdexAlertKind.OppDirLander, alert.Kind);
+        Assert.Equal(["DAL530", "DAL2988"], alert.Callsigns);
+    }
+
+    /// <summary>An 85 kt departure about 2,180 ft past its own threshold, beyond the lander region, still draws OPP DIR DEPARTURE.</summary>
+    [Fact]
+    public void OppDirDeparture_DepartureBeyondTheLanderRegion_StaysDeparture()
+    {
+        AircraftState arrival = WithPhase(Airborne("SKW2912", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState departure = WithPhase(OnGround("DAL1414", PastFarThreshold(2180), speedKts: 85, offsetDeg: 180), new TakeoffPhase());
+
+        AsdexSafetyAlert alert = Assert.Single(Detect([arrival, departure], closed: false, closedRunwayAlertsOnly: false));
+
+        Assert.Equal(AsdexAlertKind.OppDirDeparture, alert.Kind);
+        Assert.Equal(["DAL1414", "SKW2912"], alert.Callsigns);
+    }
+
+    /// <summary>A 20 kt taxi about 3,129 ft past its own threshold, beyond the lander region, still draws OPP DIR TAXI.</summary>
+    [Fact]
+    public void OppDirTaxi_TaxiBeyondTheLanderRegion_StaysTaxi()
+    {
+        AircraftState arrival = WithPhase(Airborne("DAL530", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState taxiing = OnGround("DAL2988", PastFarThreshold(3129), speedKts: 20, offsetDeg: 180);
+
+        AsdexSafetyAlert alert = Assert.Single(Detect([taxiing, arrival], closed: false, closedRunwayAlertsOnly: false));
+
+        Assert.Equal(AsdexAlertKind.OppDirTaxi, alert.Kind);
+        Assert.Equal(["DAL530", "DAL2988"], alert.Callsigns);
+    }
+
+    /// <summary>
+    /// Only an arrival claimant draws the lander-region OPP DIR LANDER: a rolling departure against a 20 kt taxi 300 ft
+    /// past the far threshold keeps today's OPP DIR TAXI.
+    /// </summary>
+    [Fact]
+    public void OppDir_DepartureClaimantVsTaxiNearItsThreshold_IsNotALander()
+    {
+        AircraftState departure = WithPhase(Rolling("AAL1", 90), new TakeoffPhase());
+        AircraftState taxiing = OnGround("N123", PastFarThreshold(300), speedKts: 20, offsetDeg: 180);
+
+        AsdexSafetyAlert alert = Assert.Single(Detect([departure, taxiing], closed: false, closedRunwayAlertsOnly: false));
+
+        Assert.Equal(AsdexAlertKind.OppDirTaxi, alert.Kind);
+        Assert.Equal(["AAL1", "N123"], alert.Callsigns);
+    }
+
+    /// <summary>
+    /// A remembered raise is only carried while its runway users stay claimants: an arrival raises OPP DIR LANDER against a
+    /// taxi near its threshold, stops (the alert clears, the pair stays remembered), then re-accelerates as a departure;
+    /// the pair is worked out afresh, OPP DIR TAXI under a new id, since the arrival stopped being a runway user.
+    /// </summary>
+    [Fact]
+    public void OppDir_StopAndGoArrivalReacceleratingAsADeparture_RaisesTodaysKindUnderANewId()
+    {
+        AircraftState arrival = WithPhase(Airborne("DAL530", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState taxiing = OnGround("DAL2988", PastFarThreshold(300), speedKts: 20, offsetDeg: 180);
+
+        AsdexDetection lander = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, AsdexDetection.NoOppDirPairs);
+        AsdexSafetyAlert landerAlert = Assert.Single(lander.Alerts);
+        Assert.Equal(AsdexAlertKind.OppDirLander, landerAlert.Kind);
+
+        arrival.IsOnGround = true;
+        arrival.Altitude = _runwayElevationFt;
+        arrival.IndicatedAirspeed = 0;
+        AsdexDetection stopped = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, lander.OppDirPairs);
+        Assert.Empty(stopped.Alerts);
+        Assert.Equal(lander.OppDirPairs.Keys, stopped.OppDirPairs.Keys);
+
+        WithPhase(arrival, new TakeoffPhase());
+        arrival.IndicatedAirspeed = 80;
+        AsdexDetection departing = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, stopped.OppDirPairs);
+        AsdexSafetyAlert taxi = Assert.Single(departing.Alerts);
+        Assert.Equal(AsdexAlertKind.OppDirTaxi, taxi.Kind);
+        Assert.NotEqual(landerAlert.Id, taxi.Id);
+    }
+
+    /// <summary>
+    /// An arrival rolling out raises OPP DIR LANDER against a departure rolling toward it near its own threshold; when the
+    /// arrival slows below 60 kt it stops being a runway user, and the pair turns into OPP DIR TAXI under a new id, the
+    /// departure first (probe run 1 on YAAT-1510).
+    /// </summary>
+    [Fact]
+    public void OppDirLander_ArrivalSlowingBelow60Kt_BecomesTaxiUnderANewId()
+    {
+        AircraftState arrival = WithPhase(OnGround("SKW2912", 2000, speedKts: 80, offsetDeg: 0), new LandingPhase());
+        AircraftState departure = WithPhase(OnGround("DAL1414", PastFarThreshold(475), speedKts: 55, offsetDeg: 180), new TakeoffPhase());
+
+        AsdexDetection lander = DetectWith([arrival, departure], closedRunwayAlertsOnly: false, AsdexDetection.NoOppDirPairs);
+        AsdexSafetyAlert landerAlert = Assert.Single(lander.Alerts);
+        Assert.Equal(AsdexAlertKind.OppDirLander, landerAlert.Kind);
+
+        arrival.IndicatedAirspeed = 58;
+        AsdexDetection slowed = DetectWith([arrival, departure], closedRunwayAlertsOnly: false, lander.OppDirPairs);
+        AsdexSafetyAlert taxi = Assert.Single(slowed.Alerts);
+        Assert.Equal(AsdexAlertKind.OppDirTaxi, taxi.Kind);
+        Assert.NotEqual(landerAlert.Id, taxi.Id);
+        Assert.Equal(["DAL1414", "SKW2912"], taxi.Callsigns);
+    }
+
+    /// <summary>
+    /// A taxi beyond the lander region raises OPP DIR TAXI against an arrival; accelerating through 50 kt as a departure it
+    /// becomes a runway user, which keeps the alert: one OPP DIR TAXI under one id.
+    /// </summary>
+    [Fact]
+    public void OppDirTaxi_TaxiAcceleratingThrough50Kt_StaysTaxiWithOneId()
+    {
+        AircraftState arrival = WithPhase(Airborne("DAL530", 150, speedKts: 137, heightFt: 60), new FinalApproachPhase());
+        AircraftState taxiing = WithPhase(OnGround("DAL2988", PastFarThreshold(3129), speedKts: 20, offsetDeg: 180), new TakeoffPhase());
+
+        AsdexDetection slow = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, AsdexDetection.NoOppDirPairs);
+        taxiing.IndicatedAirspeed = 55;
+        AsdexDetection fast = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, slow.OppDirPairs);
+
+        AsdexSafetyAlert first = Assert.Single(slow.Alerts);
+        AsdexSafetyAlert second = Assert.Single(fast.Alerts);
+        Assert.Equal(AsdexAlertKind.OppDirTaxi, first.Kind);
+        Assert.Equal(AsdexAlertKind.OppDirTaxi, second.Kind);
+        Assert.Equal(first.Id, second.Id);
+    }
+
+    /// <summary>The distance along 28R from its threshold of the point <paramref name="pastFt"/> past the far (10L) threshold.</summary>
+    private double PastFarThreshold(double pastFt)
+    {
+        RunwayInfo r10L = Runway28R().Runway.ForApproach("10L");
+        double thresholdsFt = GeoMath.DistanceNm(_r28R.ThresholdLatitude, _r28R.ThresholdLongitude, r10L.ThresholdLatitude, r10L.ThresholdLongitude);
+        return (thresholdsFt * GeoMath.FeetPerNm) - pastFt;
     }
 
     /// <summary>
@@ -750,12 +940,12 @@ public class AsdexSafetyLogicDetectorTests
 
         AsdexDetection bothSlow = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, turnedOff.OppDirPairs);
         Assert.Empty(bothSlow.Alerts);
-        Assert.Equal(turnedOff.OppDirPairs, bothSlow.OppDirPairs);
+        Assert.Equal(turnedOff.OppDirPairs.Keys, bothSlow.OppDirPairs.Keys);
 
         arrival.IndicatedAirspeed = 80;
         AsdexDetection reaccelerated = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, bothSlow.OppDirPairs);
         Assert.Empty(reaccelerated.Alerts);
-        Assert.Equal(turnedOff.OppDirPairs, reaccelerated.OppDirPairs);
+        Assert.Equal(turnedOff.OppDirPairs.Keys, reaccelerated.OppDirPairs.Keys);
 
         taxiing.Position = On28R(8000, 1500);
         AsdexDetection left = DetectWith([taxiing, arrival], closedRunwayAlertsOnly: false, reaccelerated.OppDirPairs);
@@ -776,8 +966,8 @@ public class AsdexSafetyLogicDetectorTests
 
         Assert.Equal(AsdexAlertKind.OppDirLander, Assert.Single(lander.Alerts).Kind);
         Assert.Equal(AsdexAlertKind.OppDirTaxi, Assert.Single(taxi.Alerts).Kind);
-        Assert.Equal(["28R|DAL2957,JBU9021"], lander.OppDirPairs);
-        Assert.Equal(lander.OppDirPairs, taxi.OppDirPairs);
+        Assert.Equal(["28R|DAL2957,JBU9021"], lander.OppDirPairs.Keys);
+        Assert.Equal(lander.OppDirPairs.Keys, taxi.OppDirPairs.Keys);
     }
 
     /// <summary>

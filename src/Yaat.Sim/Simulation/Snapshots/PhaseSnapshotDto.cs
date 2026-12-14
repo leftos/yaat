@@ -1163,6 +1163,13 @@ public sealed class FollowingPhaseDto : PhaseDto
     public List<string>? ClearingAttemptedRunways { get; init; }
 
     /// <summary>
+    /// The controller's taxiway and spot hold shorts the follow keeps (<c>FollowingPhase.ControllerHoldShorts</c>), as canonical
+    /// hold-short target text. Written only when it has one; null in older snapshots, which restores none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? ControllerHoldShorts { get; init; }
+
+    /// <summary>
     /// The follow navigator's state, including the primitive it was playing and its progress (<see cref="GroundNavigatorDto.Playback"/>),
     /// resumed at the restored follow's first segment set-up. Null with neither a follow route nor a clearing route.
     /// </summary>
@@ -1892,12 +1899,20 @@ public sealed class FinalApproachPhaseDto : PhaseDto
     public required double MapDistNm { get; init; }
 
     /// <summary>
-    /// Distance from the aircraft to the threshold (nm) at the last tick, the input to the speed-family gate inside 5 nm.
+    /// Distance from the aircraft to the threshold (nm) at the last tick, the input to the speed-family gate inside
+    /// <see cref="SpeedGateNm"/>.
     /// Null — and left out of the JSON — while the phase has not measured it yet, and on snapshots written before it
     /// round-tripped; both restore the <c>double.MaxValue</c> sentinel.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? DistanceToThresholdNm { get; init; }
+
+    /// <summary>
+    /// The §5-7-1.b.4 speed window (nm) the phase gates speed commands at, written only when the published FAF is the closer
+    /// limit (not five miles); absent reads five miles.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? SpeedGateNm { get; init; }
 
     /// <summary>
     /// True heading the aircraft tracks on final. For aligned approaches this matches the

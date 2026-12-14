@@ -10,7 +10,8 @@ namespace Yaat.Sim.Phases.Approach;
 
 /// <summary>
 /// Flies the aircraft on its assigned intercept heading until it intercepts the
-/// final approach course, then hands off to FinalApproachPhase.
+/// final approach course, then hands off to the phase after it: FinalApproachPhase, or, for a CAPP on a vector with a
+/// crossing still ahead, the approach navigation to those fixes.
 ///
 /// The phase anticipates the turn: it computes the aircraft's turn radius and
 /// begins turning onto the FAC when the cross-track distance is within that
@@ -41,7 +42,7 @@ namespace Yaat.Sim.Phases.Approach;
 /// angle, overshoot laterally, and S-turn back under FinalApproachPhase control.
 /// The approach clearance is preserved regardless of intercept geometry.
 ///
-/// <see cref="RelaxedJoin"/> (JFAC / JLOC) also bypasses the capture-angle gate, but it
+/// <see cref="RelaxedJoin"/> (JFAC / JLOC, and a CAPP on a usable vector) also bypasses the capture-angle gate, but it
 /// is a relaxed armed join, not a forced/steered intercept: the aircraft keeps flying its
 /// assigned vector (e.g. "FH 220, JLOC") and turns to join the localizer when it reaches it,
 /// at whatever cut the vector produces — it never busts through. The 7110.65 §5-9-2
@@ -106,7 +107,8 @@ public sealed class InterceptCoursePhase : Phase
     public bool ForcedIntercept { get; init; }
 
     /// <summary>
-    /// When true (JFAC / JLOC), bypass the capture-angle gate the same way
+    /// When true (JFAC / JLOC, and a CAPP on a usable vector, one meeting the final at 90 degrees or less), bypass the
+    /// capture-angle gate the same way
     /// <see cref="ForcedIntercept"/> does — a relaxed armed join: the aircraft flies its
     /// assigned vector and joins the localizer/FAC when it intercepts, at any cut, never
     /// reporting passing through it. Kept separate from <see cref="ForcedIntercept"/>
@@ -116,8 +118,9 @@ public sealed class InterceptCoursePhase : Phase
     public bool RelaxedJoin { get; init; }
 
     /// <summary>
-    /// Seconds after which the pilot, never having reached the centerline, asks for vectors. A visual join sets its predicted
-    /// time to the centerline plus a margin; every other intercept keeps <see cref="DefaultTimeoutSeconds"/>.
+    /// Seconds after which the pilot, never having reached the centerline, asks for vectors. A visual join, a CAPP on a vector,
+    /// a PTAC and a JLOC/JFAC set the predicted time to the centerline plus a margin, never under
+    /// <see cref="DefaultTimeoutSeconds"/>; every other intercept keeps the default.
     /// </summary>
     public double TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
 
@@ -154,7 +157,8 @@ public sealed class InterceptCoursePhase : Phase
     public override void OnStart(PhaseContext ctx)
     {
         // Aircraft continues on its current heading — no target change.
-        // Approach speed set by the phase that follows (FinalApproachPhase).
+        // Approach speed set by the phase that follows: FinalApproachPhase, or, for a CAPP on a vector with a crossing still
+        // ahead, the approach navigation to those fixes.
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
@@ -176,7 +180,7 @@ public sealed class InterceptCoursePhase : Phase
         if (
             AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing(
                 ctx,
-                _approachSpeedSet ? SpacingCeilingKts(ctx) : null,
+                _approachSpeedSet ? Math.Min(SpacingCeilingKts(ctx), ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed) : null,
                 DistanceToThresholdNm(ctx)
             )
         )
@@ -220,8 +224,9 @@ public sealed class InterceptCoursePhase : Phase
         {
             // Only ever a slowdown: once an approach clearance has released an assigned speed (7110.65 5-7-1.d), the
             // pilot makes their own adjustments to complete the approach (AIM 4-4-12.g), which never means speeding a
-            // slowed aircraft back up to 1.3 x FAS; an aircraft faster than 1.3 x FAS still slows to it. A follower's
-            // spacing restore (AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing) can still set 1.3 x FAS (YAAT-2306).
+            // slowed aircraft back up to 1.3 x FAS; an aircraft faster than 1.3 x FAS still slows to it. The spacing
+            // restore a lead's landing can trigger (AirborneFollowHelper.CheckLeadLifecycleRestoringSpacing) is capped at
+            // the speed the follower already flies, so it never raises it either.
             double fas = AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
             double anticipationSpeed = fas * InterceptSpeedFasMultiplier;
             double interceptSpeed = Math.Min(ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed, anticipationSpeed);

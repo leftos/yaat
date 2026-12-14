@@ -3,6 +3,10 @@ using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Client.Views.Map;
 
+/// <summary>The text, text-origin placement and colour of a beacon-code mismatch line: where its baseline starts
+/// and the colour both codes are drawn in.</summary>
+internal readonly record struct SquawkLineDraw(string Text, float X, float Baseline, SKColor Color);
+
 /// <summary>
 /// The target and datablock colours the Scope and the Ground view share, with the beacon-mismatch line
 /// they all draw the same way.
@@ -46,17 +50,22 @@ internal static class TargetColors
 
     /// <summary>
     /// Draws the beacon-code mismatch line <c>"{reported} {assigned}"</c>: the reported code solid in the
-    /// block color, then the assigned code dim-pulsing to its right on the 500 ms off-phase — emulating
+    /// line's colour, then the assigned code dim-pulsing to its right on the 500 ms off-phase — emulating
     /// CRC STARS (reported solid, assigned blinking via <c>ApplyColorBrightness(color, 25)</c>). Shared
     /// with the ground datablock so both views give the identical indication; <paramref name="paint"/>
-    /// is left in <paramref name="color"/> on return.
+    /// is left in the line's colour on return.
     /// </summary>
-    internal static void DrawSquawkMismatchLine(SKCanvas canvas, string line, float x, float baseline, SKFont font, SKPaint paint, SKColor color)
+    /// <param name="canvas">The canvas to draw on.</param>
+    /// <param name="line">The line's text, origin and colour.</param>
+    /// <param name="font">The font the two codes are measured and drawn with.</param>
+    /// <param name="paint">The paint the text is drawn with; restored to the line's colour on return.</param>
+    internal static void DrawSquawkMismatchLine(SKCanvas canvas, in SquawkLineDraw line, SKFont font, SKPaint paint)
     {
-        int space = line.IndexOf(' ');
-        string reported = space < 0 ? line : line[..space];
-        paint.Color = color;
-        canvas.DrawText(reported, x, baseline, SKTextAlign.Left, font, paint);
+        string text = line.Text;
+        int space = text.IndexOf(' ');
+        string reported = space < 0 ? text : text[..space];
+        paint.Color = line.Color;
+        canvas.DrawText(reported, line.X, line.Baseline, SKTextAlign.Left, font, paint);
         if (space < 0)
         {
             return;
@@ -64,9 +73,9 @@ internal static class TargetColors
 
         float reportedWidth = font.MeasureText(reported);
         bool blinkOff = !MapBlink.IsOn;
-        paint.Color = blinkOff ? DimColor(color, 0.25f) : color;
-        canvas.DrawText(line[space..], x + reportedWidth, baseline, SKTextAlign.Left, font, paint);
-        paint.Color = color;
+        paint.Color = blinkOff ? DimColor(line.Color, 0.25f) : line.Color;
+        canvas.DrawText(text[space..], line.X + reportedWidth, line.Baseline, SKTextAlign.Left, font, paint);
+        paint.Color = line.Color;
     }
 
     /// <summary>Scales a color's RGB toward black by <paramref name="factor"/> (alpha preserved), matching

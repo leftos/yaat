@@ -54,7 +54,12 @@ public sealed class GroundPhaseConvention
         foreach (string file in Directory.GetFiles(dir, "*.cs"))
         {
             string name = Path.GetFileName(file);
-            if (stationaryWhitelist.Contains(name) || nonPhaseHelpers.Contains(name))
+            // Every partial-class part of GroundNavigator (GroundNavigator.*.cs) is a non-phase helper too.
+            if (
+                stationaryWhitelist.Contains(name)
+                || nonPhaseHelpers.Contains(name)
+                || name.StartsWith("GroundNavigator.", System.StringComparison.Ordinal)
+            )
             {
                 continue;
             }

@@ -2824,12 +2824,9 @@ public sealed class GroundRenderer : IDisposable
         {
             TargetColors.DrawSquawkMismatchLine(
                 canvas,
-                layout.SquawkLine,
-                layout.TextX,
-                layout.TextY + layout.LineHeight * row,
+                new SquawkLineDraw(layout.SquawkLine, layout.TextX, layout.TextY + layout.LineHeight * row, dbColor),
                 _dataBlockTextFont,
-                _dataBlockTextPaint,
-                dbColor
+                _dataBlockTextPaint
             );
             row++;
         }

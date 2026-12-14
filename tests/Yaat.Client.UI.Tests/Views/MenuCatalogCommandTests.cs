@@ -1597,13 +1597,24 @@ public class MenuCatalogCommandTests
         "Climb via SID",
     ];
 
-    /// <summary>A circling approach id splits into its kind, its full published kind and its variant letter.</summary>
+    /// <summary>
+    /// A circling approach's kind and full published kind come from its CIFP type, its variant from the letter after the dash.
+    /// </summary>
     [Theory]
-    [InlineData("RNVA", "RNAV", "RNAV (GPS)", "A")]
-    [InlineData("GPS-A", "GPS", "GPS", "A")]
-    [InlineData("VDM-B", "VOR/DME", "VOR/DME", "B")]
-    public void CirclingApproach_KindFullKindAndVariant_FromItsId(string id, string kind, string fullKind, string variant) =>
-        Assert.Equal((kind, fullKind, variant), ApproachChoices.DescribeCirclingApproach(id));
+    [InlineData("KCLW", "RNV-A", "RNAV", "RNAV (GPS)", "A")]
+    [InlineData("S59", "GPS-A", "GPS", "GPS", "A")]
+    [InlineData("KAVX", "VDM-B", "VOR/DME", "VOR/DME", "B")]
+    [InlineData("KVNY", "LDA-C", "LDA", "LDA", "C")]
+    [InlineData("KMFR", "LBC-B", "LOC BC", "LOC BC", "B")]
+    public void CirclingApproach_KindFullKindAndVariant_FromItsProcedure(string airport, string id, string kind, string fullKind, string variant)
+    {
+        TestVnasData.EnsureInitialized();
+        CifpApproachProcedure? procedure = NavigationDatabase.Instance.GetApproach(airport, id);
+
+        Assert.NotNull(procedure);
+        ApproachChoices.ApproachChoice choice = ApproachChoices.ToChoice(procedure);
+        Assert.Equal((kind, fullKind, variant, ""), (choice.Kind, choice.FullKind, choice.Variant, choice.Runway));
+    }
 
     [AvaloniaFact]
     public void ApproachGroup_ListsTheEightApproachFlyoutEntries_WithNoOtherCompanion()
@@ -3770,6 +3781,7 @@ public class MenuCatalogCommandTests
         AircraftModel ac = OnGround(phase, "IFR", "28R");
         ac.HasActiveTaxiRoute = hasActiveTaxiRoute;
         ac.HasTaxiwayHoldShortAhead = taxiwayHoldShortAhead;
+        ac.BareResPreClearsAhead = taxiwayHoldShortAhead;
         ac.HoldKind = holdKind;
 
         AssertSame(MenuIds.GroundResumeTaxi, ac, offered);

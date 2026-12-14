@@ -283,7 +283,7 @@ public class ExtDuringTouchAndGoTests(ITestOutputHelper output)
     [Fact]
     public void ErdThenExtBare_NoPreExistingPhase_ExtendsJustInstalledDownwind()
     {
-        // Covers the mirror guard at CommandDispatcher.cs:237 — the path that
+        // Covers the mirror guard in CommandDispatcher.DispatchCompoundBody — the path that
         // applies when the aircraft has no active phase before the compound and
         // the first block (ERD here) installs pattern phases. Subsequent blocks
         // need the same immediate-modifier whitelist or they sit in the queue

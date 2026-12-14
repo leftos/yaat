@@ -578,6 +578,12 @@ public static class SnapshotSchemaMigrator
             scenario.LegacyAutoGoAroundOnOccupiedRunway = null;
         }
 
+        // V61 (no bump): FollowingPhaseDto.ControllerHoldShorts added, the controller's taxiway hold shorts a follow keeps;
+        //   optional and written only when the follow has one, so an older snapshot reads null and restores none.
+
+        // V61 (no bump): FinalApproachPhaseDto.SpeedGateNm added, the §5-7-1.b.4 speed window the final gates speed commands at;
+        //   written only when the published FAF is closer than five miles, so an older snapshot reads null and restores five miles.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

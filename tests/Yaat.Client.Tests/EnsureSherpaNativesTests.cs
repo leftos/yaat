@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Build.Framework;
@@ -218,6 +219,42 @@ public sealed partial class EnsureSherpaNativesTests
         }
     }
 
+    // A client that asks for a body larger than the socket buffers hold and never reads it leaves the serve loop inside
+    // the response write, so Dispose stops the listener under a response already in flight.
+    [Fact]
+    public void Loopback_Dispose_While_A_Response_Is_In_Flight_Does_Not_Throw()
+    {
+        LoopbackSource source = new();
+        bool disposing = false;
+        using TcpClient client = new();
+        try
+        {
+            source.Serve("/big", new byte[64 * 1024 * 1024]);
+            int port = new Uri(source.BaseUrl).Port;
+            client.Connect("localhost", port);
+            NetworkStream stream = client.GetStream();
+            stream.Write(Encoding.ASCII.GetBytes($"GET /big HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
+
+            // The request is recorded just before the response is written, so once it is listed the send is under way.
+            Assert.True(
+                WaitUntil(() => source.Requests.Contains("/big", StringComparer.Ordinal), HangGuard),
+                $"The loopback source on {source.BaseUrl} never recorded the request, so no response was in flight."
+            );
+
+            // From here Dispose has closed the listener itself, so the failure path never disposes it a second time.
+            disposing = true;
+            source.Dispose();
+            Assert.True(source.ServeEnded, $"Dispose returned from {source.BaseUrl} with its serve loop still blocked in the response.");
+        }
+        finally
+        {
+            if (!disposing)
+            {
+                source.Dispose();
+            }
+        }
+    }
+
     // A sleeping poll on a state the product sets, with a hang guard as its deadline: a passing run leaves at once.
     private static bool WaitUntil(Func<bool> condition, TimeSpan guard)
     {
@@ -403,7 +440,8 @@ public sealed partial class EnsureSherpaNativesTests
     /// <summary>
     /// A loopback HTTP server serving chosen paths, 404 for everything else, and recording each request in order. Its
     /// Dispose ends the serve loop through the loop's own cancellation, because Stop alone cannot abort a receive the
-    /// P/Invoke stub had taken the queue's reference for but not yet issued.
+    /// P/Invoke stub had taken the queue's reference for but not yet issued. A response still in flight at Dispose is
+    /// dropped: the abort of its send is the stop's, not a fault.
     /// </summary>
     private sealed class LoopbackSource : IDisposable
     {
@@ -514,7 +552,16 @@ public sealed partial class EnsureSherpaNativesTests
                     _requested.Add(path);
                 }
 
-                Respond(context, path);
+                try
+                {
+                    Respond(context, path);
+                }
+                catch (Exception) when (_closing.IsCancellationRequested)
+                {
+                    // Dispose stopped the listener under a response whose client already had what it needed, so the
+                    // abort is the stop's and not a fault of the loop.
+                    return;
+                }
             }
         }
 

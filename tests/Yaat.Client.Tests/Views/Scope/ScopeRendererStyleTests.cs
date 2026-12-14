@@ -128,7 +128,12 @@ public class ScopeRendererStyleTests
         using (var paint = new SKPaint { IsAntialias = true })
         {
             canvas.Clear(SKColors.Black);
-            TargetColors.DrawSquawkMismatchLine(canvas, squawk.Text, squawk.Rect.Left, squawk.Rect.Bottom, font, paint, BlockColor);
+            TargetColors.DrawSquawkMismatchLine(
+                canvas,
+                new SquawkLineDraw(squawk.Text, squawk.Rect.Left, squawk.Rect.Bottom, BlockColor),
+                font,
+                paint
+            );
             canvas.Flush();
         }
 
@@ -597,7 +602,8 @@ public class ScopeRendererStyleTests
     // The alpha the pilot lens drew a latent token with before it underlined it instead.
     private const byte DimmedTokenAlpha = 115;
 
-    /// <summary>Fails unless <paramref name="actual"/> is within <see cref="ColourTolerance"/> of <paramref name="expected"/> on every channel.</summary>
+    /// <summary>Fails unless <paramref name="actual"/> is within <see cref="ColourTolerance"/> of <paramref name="expected"/>
+    /// on every channel.</summary>
     private static void AssertNearlyEqualColour(SKColor expected, SKColor actual) =>
         Assert.True(IsNearlyColour(expected, actual), $"expected {expected} within {ColourTolerance} per channel, got {actual}");
 

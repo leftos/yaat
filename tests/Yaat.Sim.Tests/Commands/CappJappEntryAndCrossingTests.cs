@@ -152,6 +152,142 @@ public class CappJappEntryAndCrossingTests
         Assert.Empty(aircraft.Phases.Phases.OfType<HoldingPatternPhase>());
     }
 
+    /// <summary>
+    /// A CAPP on a 30-degree vector eight miles short of the final, which reaches the localizer more than three minutes after
+    /// the clearance, is flown to the capture: the intercept gives up only on a vector that is not closing on the course.
+    /// </summary>
+    [Fact]
+    public void Capp_OnALegalVectorFarFromTheFinal_CapturesTheLocalizer()
+    {
+        (double Lat, double Lon) zebed = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("ZEBED"));
+        LatLon onFinal = GeoMath.ProjectPoint(new LatLon(zebed.Lat, zebed.Lon), new TrueHeading(290.7), 6.0);
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Targets.NavigationRoute.Clear();
+        SimulationEngine engine = NewEngine("KMRY");
+        engine.World.AddAircraft(aircraft);
+        engine.TickOneSecond();
+        // Heading 130 magnetic, 30 degrees off runway 10, eight miles along it short of the final.
+        var vector = new MagneticHeading(130);
+        aircraft.Targets.AssignedMagneticHeading = vector;
+        aircraft.TrueHeading = vector.ToTrue(aircraft.Declination);
+        aircraft.Position = GeoMath.ProjectPoint(onFinal, new TrueHeading(aircraft.TrueHeading.Degrees + 180), 8.0);
+        Send(engine, aircraft, "CAPP I10R");
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(aircraft.Phases?.CurrentPhase);
+
+        TickUntil(engine, () => intercept.Status != PhaseStatus.Active, 900);
+
+        Assert.Equal(PhaseStatus.Completed, intercept.Status);
+        Assert.IsType<FinalApproachPhase>(aircraft.Phases?.CurrentPhase);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a CAPP on a 60-degree vector (160 magnetic onto runway 10) is a usable vector: it joins the final at its cut
+    /// rather than busting through, and the intercept completes.
+    /// </summary>
+    [Fact]
+    public void Capp_VectoredSixtyDegreeCut_JoinsTheFinal()
+    {
+        (double Lat, double Lon) zebed = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("ZEBED"));
+        LatLon onFinal = GeoMath.ProjectPoint(new LatLon(zebed.Lat, zebed.Lon), new TrueHeading(290.7), 6.0);
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Position = GeoMath.ProjectPoint(onFinal, new TrueHeading(0), 8.0);
+        aircraft.TrueHeading = new TrueHeading(173);
+        aircraft.Targets.NavigationRoute.Clear();
+        aircraft.Targets.AssignedMagneticHeading = new MagneticHeading(160);
+        SimulationEngine engine = NewEngine("KMRY");
+        engine.World.AddAircraft(aircraft);
+
+        Send(engine, aircraft, "CAPP I10R");
+
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(aircraft.Phases?.CurrentPhase);
+        TickUntil(engine, () => intercept.Status != PhaseStatus.Active, 900);
+        Assert.Equal(PhaseStatus.Completed, intercept.Status);
+    }
+
+    /// <summary>
+    /// A PTAC onto a vector eight miles short of the final times its intercept by the vector: longer than the default.
+    /// </summary>
+    [Fact]
+    public void Ptac_OnAVectorFarFromTheFinal_PredictsTheInterceptTimeout()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnAVectorFarFromTheFinal();
+        Send(engine, aircraft, "PTAC 130 040 I10R");
+
+        AssertPredictedTimeout(aircraft);
+    }
+
+    /// <summary>
+    /// A JLOC on a vector eight miles short of the final times its join by the vector: longer than the default.
+    /// </summary>
+    [Fact]
+    public void Jloc_OnAVectorFarFromTheFinal_PredictsTheInterceptTimeout()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnAVectorFarFromTheFinal();
+        Send(engine, aircraft, "JLOC 10R");
+
+        AssertPredictedTimeout(aircraft);
+    }
+
+    /// <summary>N739TW on a 130 vector, 30 degrees off runway 10, eight miles along it short of the final.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) OnAVectorFarFromTheFinal()
+    {
+        (double Lat, double Lon) zebed = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("ZEBED"));
+        LatLon onFinal = GeoMath.ProjectPoint(new LatLon(zebed.Lat, zebed.Lon), new TrueHeading(290.7), 6.0);
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Targets.NavigationRoute.Clear();
+        SimulationEngine engine = NewEngine("KMRY");
+        engine.World.AddAircraft(aircraft);
+        engine.TickOneSecond();
+        var vector = new MagneticHeading(130);
+        aircraft.Targets.AssignedMagneticHeading = vector;
+        aircraft.TrueHeading = vector.ToTrue(aircraft.Declination);
+        aircraft.Position = GeoMath.ProjectPoint(onFinal, new TrueHeading(aircraft.TrueHeading.Degrees + 180), 8.0);
+        return (engine, aircraft);
+    }
+
+    /// <summary>
+    /// The intercept's timeout is the predicted eight miles at about 100 kt plus its margin: well over the default, well
+    /// under ten minutes.
+    /// </summary>
+    private static void AssertPredictedTimeout(AircraftState aircraft)
+    {
+        InterceptCoursePhase intercept = Assert.Single(aircraft.Phases!.Phases.OfType<InterceptCoursePhase>());
+        Assert.InRange(intercept.TimeoutSeconds, InterceptCoursePhase.DefaultTimeoutSeconds + 60.0, 600.0);
+    }
+
+    /// <summary>
+    /// YAAT-3134: a CAPP on a usable vector, one meeting the final at 90 degrees or less, holds the vector to the final even with
+    /// the route to ZEBED still in the FMS, so it builds neither a procedure turn nor the hold-in-lieu at ZEBED (AIM 5-4-9.a).
+    /// </summary>
+    [Fact]
+    public void Capp_OnAUsableVectorWithARoute_BuildsNoProcedureTurnOrHoldInLieu()
+    {
+        AircraftState aircraft = VectoredNorthOfTheFinal();
+        Assert.NotEmpty(aircraft.Targets.NavigationRoute);
+        DispatchContext ctx = TestDispatch.Context(new Random(1));
+        Dispatch(aircraft, "CAPP I10R", ctx);
+
+        Assert.NotNull(aircraft.Phases);
+        Assert.IsType<InterceptCoursePhase>(aircraft.Phases.Phases[0]);
+        Assert.Empty(aircraft.Phases.Phases.OfType<ProcedureTurnPhase>());
+        Assert.Empty(aircraft.Phases.Phases.OfType<HoldingPatternPhase>());
+    }
+
+    /// <summary>
+    /// A CAPP direct to the course-reversal fix on a vector still flies the course reversal (AIM 5-4-6.h.4, h.6): the DCT
+    /// takes the aircraft off the vector.
+    /// </summary>
+    [Fact]
+    public void Capp_DctToThePtAnchorOnAVector_StillFliesTheCourseReversal()
+    {
+        AircraftState aircraft = VectoredNorthOfTheFinal();
+        DispatchContext ctx = TestDispatch.Context(new Random(1));
+        Dispatch(aircraft, "CAPP DCT ZEBED I10R", ctx);
+
+        Assert.NotNull(aircraft.Phases);
+        Assert.Contains(aircraft.Phases.Phases, p => p is ProcedureTurnPhase or HoldingPatternPhase);
+    }
+
     [Fact]
     public void BuildApproachFixesWithTransition_I10R_HasNoAdjacentDuplicateFix()
     {
@@ -699,6 +835,21 @@ public class CappJappEntryAndCrossingTests
     {
         Assert.NotNull(aircraft.Phases);
         return [.. aircraft.Phases.Phases.OfType<ApproachNavigationPhase>().Where(n => !n.IsMissedApproach).SelectMany(n => n.Fixes)];
+    }
+
+    /// <summary>
+    /// N739TW eight miles north of a point six miles outside ZEBED on the extended final, on a 160 vector that meets the final
+    /// at about 60 degrees, with its route to ZEBED and MINCK still in the FMS.
+    /// </summary>
+    private static AircraftState VectoredNorthOfTheFinal()
+    {
+        (double Lat, double Lon) zebed = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("ZEBED"));
+        LatLon onFinal = GeoMath.ProjectPoint(new LatLon(zebed.Lat, zebed.Lon), new TrueHeading(290.7), 6.0);
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Position = GeoMath.ProjectPoint(onFinal, new TrueHeading(0), 8.0);
+        aircraft.TrueHeading = new TrueHeading(173);
+        aircraft.Targets.AssignedMagneticHeading = new MagneticHeading(160);
+        return aircraft;
     }
 
     private static CifpApproachProcedure KmryI10r()

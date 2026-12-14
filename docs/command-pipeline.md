@@ -195,7 +195,7 @@ It then checks for a leading `WAIT`/`WAITD`/`BEHIND` and short-circuits to a **d
 >
 > Two intentional simplifications (per aviation review, 7110.65 §4-2-5): additive coexistence assumes conditionals are on independent control axes — same-axis stacking won't auto-resolve to last-wins; and a fresh immediate command clears *all* pending conditionals, where strict amended-clearance rules would only amend the matching axis.
 
-`ApplyCommand` is a thin routing switch over command type → `FlightCommandHandler`, `NavigationCommandHandler`, `ApproachCommandHandler`, `DepartureClearanceHandler`, `GroundCommandHandler`, `PatternCommandHandler`, `FlightPlanCommandHandler`, etc. See `Commands/CanonicalCommandType.cs` for the complete enum and `Commands/CommandRegistry.cs` for each verb's registration.
+`ApplyCommandCore` (wrapped by `ApplyCommand`) is a thin routing switch over command type → `FlightCommandHandler`, `NavigationCommandHandler`, `ApproachCommandHandler`, `DepartureClearanceHandler`, `GroundCommandHandler`, `PatternCommandHandler`, `FlightPlanCommandHandler`, etc. See `Commands/CanonicalCommandType.cs` for the complete enum and `Commands/CommandRegistry.cs` for each verb's registration.
 
 For what happens *inside* the dispatcher and each handler — the two switch surfaces (`ApplyCommand` vs `TryApplyTowerCommand`), the handler read/write contract, and the per-domain effect cheat-sheet — see [command-handlers.md](command-handlers.md).
 
@@ -224,7 +224,7 @@ A queued `CommandBlock` carries:
 - `SourceCommandText` — the canonical compound string (snapshot/replay support).
 - `TransmissionId` — the transmission that queued the block; its blocks form one chain with its own frontier. `IsPassed` — the queue has advanced past the block. `IsNavigationFollowUp` — the block a `JRADO`/`JRADI`/`JAWY`/`DEPART` dispatch inserted behind itself. All three are snapshotted (`CommandBlockDto`, the last two only when true, no schema bump).
 
-Each tick, step 9 of `FlightPhysics.Update` (`UpdateCommandQueue`) checks each transmission's frontier block (its first block not passed; see [command-chaining.md](command-chaining.md)): an unapplied one's trigger, and when met the closure runs. `ReadyToAdvance` gates lateral changes until they're complete; altitude/speed continue in parallel when paired with lateral work.
+Each tick, the `UpdateCommandQueue` step of `FlightPhysics.Update` checks each transmission's frontier block (its first block not passed; see [command-chaining.md](command-chaining.md)): an unapplied one's trigger, and when met the closure runs. `ReadyToAdvance` gates lateral changes until they're complete; altitude/speed continue in parallel when paired with lateral work.
 
 While the current block is still running, `ApplyReadyConditionalBlocks` scans the contiguous conditional blocks behind it, within its own transmission, so `AT`, `LV`, `ATFN`, radial/FRD, and handoff triggers can fire without waiting for the current target to complete. Active phases still skip ordinary queue advancement, but run the same triggered-block scan; fix and ground triggers can also fire through `NotifyFixSequenced` and `NotifyGroundEntityReached`.
 
@@ -418,6 +418,8 @@ Scripted commands that never reach the gate (`SN`, squawk, strip ops) fire on ti
 `DispatchCompound` calls `aircraft.DeferredDispatches.Clear()` so a **new** controller command cancels pending WAITs (the new instruction supersedes). A deferred **re-dispatch** must *not* cancel its siblings, so `ProcessDeferredDispatches` detaches the surviving (not-yet-ready) deferrals across the dispatch and restores them afterward. Without this, two stacked reaction-delayed (or WAIT) commands would wipe each other when the first fires.
 
 When the pilot-reaction delay stands in for the dispatch (`SimulationEngine.DeferForReaction`, issue #420), the same supersede happens there at issue time: a fresh immediate compound drops the pending controller-authored `WAIT`/`BEHIND` deferrals and keeps its sibling reaction deferrals (issue order), while a conditional incoming (`CommandDispatcher.IsConditionalIncoming`) is additive and drops nothing.
+
+Re-issuing the same visual clearance (`CommandDispatcher.IsSameVisualReissue`) drops nothing at issue either, as its no-op dispatch would not, unless an earlier reaction deferral still pends.
 
 ## Pitfalls
 

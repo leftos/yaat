@@ -19,4 +19,15 @@ public static class AsdexConfiguredTaxiways
 
         return [.. segments.Where(segment => configured.Contains(segment.Name))];
     }
+
+    /// <summary>
+    /// The names in <paramref name="names"/> that no segment in <paramref name="segments"/> carries, in list order, matched as
+    /// <see cref="Filter"/> matches them: a name the layout spells in another case is known. Empty when every name is one of
+    /// the layout's taxiways.
+    /// </summary>
+    public static IReadOnlyList<string> UnknownNames(IReadOnlyList<AsdexTaxiwaySegment> segments, IReadOnlyCollection<string> names)
+    {
+        HashSet<string> carried = new(segments.Select(segment => segment.Name), StringComparer.OrdinalIgnoreCase);
+        return [.. names.Where(name => !carried.Contains(name))];
+    }
 }

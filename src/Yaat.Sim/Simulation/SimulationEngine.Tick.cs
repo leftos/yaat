@@ -600,7 +600,7 @@ public sealed partial class SimulationEngine
             else
             {
                 // Maintained contact: weather-only check. The finding-geometry checks
-                // (BehindOwnship/OppositeSideOfRunway and the horizon/conspicuity range
+                // (AirportBehind/OppositeSideOfRunway and the horizon/conspicuity range
                 // caps) produce false "lost sight of the field" reports as the aircraft
                 // crosses the threshold and the airport reference point falls behind the
                 // nose. Once acquired, only weather — Class A, a BKN/OVC layer above the

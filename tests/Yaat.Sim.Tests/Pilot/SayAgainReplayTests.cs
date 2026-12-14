@@ -14,6 +14,7 @@ namespace Yaat.Sim.Tests.Pilot;
 public sealed class SayAgainReplayTests(ITestOutputHelper output)
 {
     private const string Callsign = "N152SP";
+    private const string Second = "N738SP";
 
     [Theory]
     [InlineData("AGAIN", false)]
@@ -186,7 +187,81 @@ public sealed class SayAgainReplayTests(ITestOutputHelper output)
         Assert.Equal(liveLines, replayLines);
     }
 
-    /// <summary>Every pilot line for <see cref="Callsign"/> the terminal shows, as "second kind callsign: text".</summary>
+    /// <summary>
+    /// An unaddressed say again recorded in the action log repeats from the same pilot at the same second: replayed
+    /// from the scenario at t=0, and on a hybrid run restored from a snapshot taken one second before the command.
+    /// The last pilot to transmit is the one picked, with no pilot's call awaiting a controller response.
+    /// </summary>
+    [Fact]
+    public void AgainUnaddressed_ReplayAndHybridReplay_RepeatTheSamePilotAtTheSameSecond()
+    {
+        TestVnasData.EnsureInitialized();
+        var groundData = new TestAirportGroundData();
+        if (groundData.GetLayout("OAK") is null)
+        {
+            output.WriteLine("OAK ground layout unavailable — skipping");
+            return;
+        }
+
+        var live = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
+        live.LoadScenario(ScenarioJsonTwoPilots, rngSeed: 42, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
+        live.Scenario!.SoloTrainingMode = true;
+        List<string> liveLines = CollectAll(live);
+
+        // Both parked pilots make their stand calls first, a pacing slot apart. Commanding each after them makes its
+        // read-back the log's record of that pilot speaking, and clears the response gate its call left behind.
+        Tick(live, 52);
+        Assert.True(live.SendCommand(Callsign, "SQ 4321").Success);
+        Tick(live, 10);
+        Assert.True(live.SendCommand(Second, "SQ 4322").Success);
+        Tick(live, 10);
+        Assert.Null(live.World.ActiveFrequency.AwaitingControllerResponseTo);
+
+        int snapshotSecond = (int)live.Scenario.ElapsedSeconds;
+        string snapshotJson = JsonSerializer.Serialize(live.CaptureSnapshot(), RecordingJsonOptions.Default);
+
+        Tick(live, 1);
+        Assert.True(live.SendCommand("", "AGAINU").Success);
+        Tick(live, 20);
+
+        var recording = new SessionRecording
+        {
+            ScenarioJson = ScenarioJsonTwoPilots,
+            RngSeed = 42,
+            SessionStartUtc = MagneticDeclination.EvaluationDateUtc,
+            Actions = [.. live.Scenario.ActionLog],
+            TotalElapsedSeconds = live.Scenario.ElapsedSeconds,
+        };
+        foreach (RecordedCommand action in recording.Actions.OfType<RecordedCommand>())
+        {
+            output.WriteLine($"[action] t={action.ElapsedSeconds:F0} '{action.Callsign}' {action.Command}");
+        }
+
+        Assert.Contains(recording.Actions, action => action is RecordedCommand { Callsign: "", Command: "AGAINU" });
+
+        var replay = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
+        List<string> replayLines = CollectAll(replay);
+        replay.ReplayWithScenarioOverride(recording, recording.TotalElapsedSeconds, scenario => scenario.SoloTrainingMode = true);
+
+        var hybrid = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
+        hybrid.LoadScenario(ScenarioJsonTwoPilots, rngSeed: 42, sessionStartUtc: MagneticDeclination.EvaluationDateUtc);
+        hybrid.Scenario!.SoloTrainingMode = true;
+        List<string> hybridLines = CollectAll(hybrid);
+        hybrid.RestoreFromSnapshot(JsonSerializer.Deserialize<StateSnapshotDto>(snapshotJson, RecordingJsonOptions.Default)!);
+        hybrid.ReplayRange(snapshotSecond, (int)recording.TotalElapsedSeconds, recording.Actions);
+
+        WriteLines("live", liveLines);
+        WriteLines("replay", replayLines);
+        WriteLines("hybrid", hybridLines);
+
+        string liveRepeat = TheRepeat(liveLines);
+        Assert.Equal(Second, CallsignOf(liveRepeat));
+        Assert.Equal(liveRepeat, TheRepeat(replayLines));
+        // Restored past the original line, the hybrid says only the repeat.
+        Assert.Equal(liveRepeat, Assert.Single(hybridLines));
+    }
+
+    /// <summary>Every pilot line the terminal shows, whatever the callsign, as "second kind callsign: text".</summary>
     private static List<string> Collect(SimulationEngine engine)
     {
         var lines = new List<string>();
@@ -200,8 +275,41 @@ public sealed class SayAgainReplayTests(ITestOutputHelper output)
         return lines;
     }
 
+    /// <summary>Every pilot line the terminal shows, whatever the callsign, as "second kind callsign: text".</summary>
+    private static List<string> CollectAll(SimulationEngine engine)
+    {
+        var lines = new List<string>();
+        engine.TerminalEntryEmitted += entry =>
+        {
+            if (entry.Kind is "SayPilot" or "SayReadback")
+            {
+                lines.Add($"{engine.Scenario?.ElapsedSeconds:F0} {entry.Kind} {entry.Callsign}: {entry.Message}");
+            }
+        };
+        return lines;
+    }
+
     /// <summary>A collected line without its second: "kind callsign: text".</summary>
     private static string TextOf(string line) => line[(line.IndexOf(' ') + 1)..];
+
+    /// <summary>The one line a run says twice, whole: the say again's repeat, as "second kind callsign: text".</summary>
+    private static string TheRepeat(List<string> lines) =>
+        Assert.Single(lines.GroupBy(TextOf).Where(group => group.Count() == 2).Select(group => group.Last()));
+
+    /// <summary>The callsign of a collected line: "second kind callsign: text" names it between the kind and the colon.</summary>
+    private static string CallsignOf(string line)
+    {
+        string text = TextOf(line);
+        return text[(text.IndexOf(' ') + 1)..text.IndexOf(':', StringComparison.Ordinal)];
+    }
+
+    private void WriteLines(string tag, List<string> lines)
+    {
+        foreach (string line in lines)
+        {
+            output.WriteLine($"[{tag}] {line}");
+        }
+    }
 
     private static void Tick(SimulationEngine engine, int seconds)
     {
@@ -224,6 +332,53 @@ public sealed class SayAgainReplayTests(ITestOutputHelper output)
               "aircraftType": "C172",
               "transponderMode": "C",
               "startingConditions": { "type": "Parking", "parking": "SIG1" },
+              "flightplan": {
+                "rules": "VFR",
+                "departure": "KOAK",
+                "destination": "KSQL",
+                "cruiseAltitude": 3500,
+                "cruiseSpeed": 100,
+                "route": "",
+                "remarks": "",
+                "aircraftType": "C172"
+              },
+              "presetCommands": []
+            }
+          ]
+        }
+        """;
+
+    private const string ScenarioJsonTwoPilots = """
+        {
+          "id": "say-again-unaddressed-replay",
+          "name": "Say again unaddressed replay",
+          "artccId": "ZOA",
+          "primaryAirportId": "OAK",
+          "aircraft": [
+            {
+              "id": "a1",
+              "aircraftId": "N152SP",
+              "aircraftType": "C172",
+              "transponderMode": "C",
+              "startingConditions": { "type": "Parking", "parking": "SIG1" },
+              "flightplan": {
+                "rules": "VFR",
+                "departure": "KOAK",
+                "destination": "KSQL",
+                "cruiseAltitude": 3500,
+                "cruiseSpeed": 100,
+                "route": "",
+                "remarks": "",
+                "aircraftType": "C172"
+              },
+              "presetCommands": []
+            },
+            {
+              "id": "a2",
+              "aircraftId": "N738SP",
+              "aircraftType": "C172",
+              "transponderMode": "C",
+              "startingConditions": { "type": "Parking", "parking": "SIG2" },
               "flightplan": {
                 "rules": "VFR",
                 "departure": "KOAK",

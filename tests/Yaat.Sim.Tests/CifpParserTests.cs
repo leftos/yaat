@@ -306,7 +306,7 @@ public class CifpParserTests
 
             Assert.Single(approaches);
             Assert.Equal('H', approaches[0].TypeCode);
-            Assert.Equal("RNAV(GPS)", approaches[0].ApproachTypeName);
+            Assert.Equal("RNP", approaches[0].ApproachTypeName);
             Assert.Equal("28L", approaches[0].Runway);
         }
         finally
@@ -489,7 +489,7 @@ public class CifpParserTests
     [Fact]
     public void ParseApproaches_RealKothH05Z_RfLegHasArcData()
     {
-        // Real CIFP lines from FAACIFP18 (KOTH RNAV(GPS) RWY 5 H05-Z, DEROY transition).
+        // Real CIFP lines from FAACIFP18 (KOTH RNAV (RNP) Z RWY 5 H05-Z, DEROY transition).
         // Leg 040 at PIVLY is an RF leg with arc center fix CFLTZ, radius 0.300 NM (rho=300 thousandths),
         // turn direction Right. CFLTZ is a CIFP terminal waypoint at the airport.
         // To regenerate: grep '^SUSAP KOTHK1FH05-Z ADEROY' tests/Yaat.Sim.Tests/TestData/FAACIFP18.gz (after gunzip)
@@ -1066,6 +1066,32 @@ public class CifpParserTests
         Assert.Equal(starId, star.ProcedureId);
         Assert.Equal(expected, star.RouteKind);
     }
+
+    // --- Approach type (ARINC 424 route type of the final-approach legs, column 20) on the committed CIFP ---
+
+    /// <summary>
+    /// An approach's type is the route type of its final-approach legs, not its id's first letter: a circling id names its
+    /// type by a prefix (GPS-A is a GPS approach, LBC-B a localizer back course, VDM-B a VOR/DME), and H is RNAV (RNP).
+    /// </summary>
+    [Theory]
+    [InlineData("KOAK", "I30", 'I', "ILS")]
+    [InlineData("KOTH", "H05-Z", 'H', "RNP")]
+    [InlineData("KMFR", "LBC-B", 'B', "LOC BC")]
+    [InlineData("KVNY", "LDA-C", 'X', "LDA")]
+    [InlineData("KAVX", "VDM-B", 'D', "VOR/DME")]
+    [InlineData("KAVX", "VOR-A", 'S', "VOR")]
+    [InlineData("S59", "GPS-A", 'P', "GPS")]
+    [InlineData("KCLW", "RNV-A", 'R', "RNAV")]
+    public void ParseApproaches_RealCifp_TypeFromFinalApproachRouteType(string airport, string approachId, char type, string name)
+    {
+        TestVnasData.EnsureInitialized();
+
+        CifpApproachProcedure? approach = NavigationDatabase.Instance.GetApproach(airport, approachId);
+
+        Assert.NotNull(approach);
+        Assert.Equal(approachId, approach.ApproachId);
+        Assert.Equal((type, name), (approach.TypeCode, approach.ApproachTypeName));
+    }
 }
 
 /// <summary>
@@ -1112,7 +1138,7 @@ internal static class RealCifpLines
     public const string KiahDoobi3AllLeg050Bozzz =
         "SUSAP KIAHK4EDOOBI35ALL   050BOZZZK4PC0EE      TF                                   08000          210                     213292506";
 
-    // --- KOTH RNAV(GPS) RWY 5 H05-Z, DEROY transition (contains RF curved-final segments) ---
+    // --- KOTH RNAV (RNP) Z RWY 5 H05-Z, DEROY transition (contains RF curved-final segments) ---
     // Source: FAACIFP18 lines 281582-281587 (DEROY transition) + 281530 (CFLTZ terminal waypoint)
 
     public const string KothCfltzTerminalWaypoint =

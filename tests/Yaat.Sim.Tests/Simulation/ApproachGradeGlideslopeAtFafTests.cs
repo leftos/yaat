@@ -269,6 +269,58 @@ public class ApproachGradeGlideslopeAtFafTests
         Assert.InRange(h.DistanceToThresholdNm(), fafNm - 0.25, fafNm + 0.05);
     }
 
+    /// <summary>
+    /// YAAT-3137: an approach whose final course is offset from the runway centerline (KDCA X19, the LDA-coded course whose FAF
+    /// BESSE is about 2.7 nm off the runway 19 extended centerline) is sampled while established on that course, where it crosses
+    /// the runway table's FAF distance (5.74 nm, H19-Z's SUNEY, the table's pick for runway 19) from the landing threshold.
+    /// </summary>
+    [Fact]
+    public void OffsetCourseApproach_IsGradedAtTheRunwaysTableFafDistance()
+    {
+        using IDisposable gate = ApproachGateDatabase.ScopedOverride(ApproachPublishedFafTests.Cifp.Value);
+        var h = FatFinalHarness.Build(
+            new FinalPlacement
+            {
+                AirportId = "DCA",
+                RunwayId = "19",
+                AlongNm = 8,
+                OffsetNm = 0,
+                AltitudeFt = 2700,
+            }
+        );
+        double displacementNm = LandingThreshold.DisplacementFt(h.Runway, h.Layout) / GeoMath.FeetPerNm;
+        double fafNm = Assert.NotNull(ApproachGateDatabase.GetFafDistanceNm("DCA", "19", displacementNm));
+        (double lat, double lon) = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("BESSE"));
+        var besse = new LatLon(lat, lon);
+        Assert.InRange(fafNm, 5.727, 5.747);
+        TrueHeading course = new MagneticHeading(147).ToTrue(h.Aircraft.Declination);
+        LatLon start = GeoMath.ProjectPoint(besse, new TrueHeading(course.Degrees + 180.0), 3.5);
+        h.Aircraft.Position = start;
+        h.Aircraft.TrueHeading = course;
+        h.Aircraft.TrueTrack = course;
+        h.Aircraft.DeclinationCachePosition = start;
+        CommandResult ptac = h.Engine.SendCommand(FatFinalHarness.Callsign, "PTAC 147 027 X19");
+        Assert.True(ptac.Success, ptac.Message);
+
+        LatLon? sampledAt = null;
+        for (int t = 0; (t < 600) && (h.Aircraft.ActiveApproachScore?.GlideSlopeDeviationAtFafFt is null); t++)
+        {
+            // A phase reads the position the tick starts from: the sampling tick's start is where the sample was taken.
+            sampledAt = h.Aircraft.Position;
+            h.Engine.TickOneSecond();
+        }
+
+        ApproachScore score = Assert.IsType<ApproachScore>(h.Aircraft.ActiveApproachScore);
+        Assert.StartsWith("X19", score.ApproachId, StringComparison.Ordinal);
+        Assert.NotNull(score.GlideSlopeDeviationAtFafFt);
+        LatLon sample = Assert.NotNull(sampledAt);
+        double toThresholdNm = GeoMath.DistanceNm(sample, LandingThreshold.Resolve(h.Runway, h.Layout));
+        Assert.InRange(toThresholdNm, fafNm - 0.1, fafNm + 0.1);
+        var pavementThreshold = new LatLon(h.Runway.ThresholdLatitude, h.Runway.ThresholdLongitude);
+        double offCenterlineNm = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(sample, pavementThreshold, h.Runway.TrueHeading));
+        Assert.True(offCenterlineNm > 0.5, $"sampled {offCenterlineNm:F2} nm off the runway centerline");
+    }
+
     /// <summary>A forced PTACF is graded on the glideslope at the FAF too; the forced demerits still apply.</summary>
     [Fact]
     public void ForcedPtac_IsGradedOnTheGlideslopeAtTheFaf()

@@ -6,6 +6,20 @@ using Yaat.Sim;
 namespace Yaat.Client.Views.Map;
 
 /// <summary>
+/// The inputs <see cref="DatablockText.ResolveBlockOffset"/> reads: the aircraft whose leader direction may
+/// place the block, whether a manual drag offset exists and its value, the block's bounds at text origin, and
+/// the offset auto-deconfliction gave it.
+/// </summary>
+internal readonly record struct BlockOffsetInput(
+    AircraftModel Ac,
+    bool SyncLeader,
+    bool HasManual,
+    SKPoint Manual,
+    SKRect RectAtOrigin,
+    SKPoint? DeconflictOffset
+);
+
+/// <summary>
 /// The STARS full-datablock text builders and placement rules the Scope and the Ground view share: the
 /// owner/scratchpad, conflict and ATPA fields, the cwt/type token, the collapsed LDB/PDB lines, the student-level
 /// marker and the block offset from the symbol.
@@ -218,32 +232,25 @@ internal static class DatablockText
     /// otherwise, when deconfliction supplied an offset for this block, that is used; otherwise, when
     /// leader-direction sync is on and the student set a non-default direction, the block is placed in
     /// that compass direction; failing all three, the default upper-right offset is used.
-    /// <paramref name="rectAtOrigin"/> is the block's bounds when drawn at text origin (0, 0).
-    /// <paramref name="deconflictOffset"/> is the auto-deconfliction result, or null when deconfliction
-    /// is off or this block is pinned.
+    /// <see cref="BlockOffsetInput.RectAtOrigin"/> is the block's bounds when drawn at text origin (0, 0).
+    /// <see cref="BlockOffsetInput.DeconflictOffset"/> is the auto-deconfliction result, or null when
+    /// deconfliction is off or this block is pinned.
     /// </summary>
-    public static SKPoint ResolveBlockOffset(
-        AircraftModel ac,
-        bool syncLeader,
-        bool hasManual,
-        SKPoint manual,
-        SKRect rectAtOrigin,
-        SKPoint? deconflictOffset
-    )
+    public static SKPoint ResolveBlockOffset(in BlockOffsetInput input)
     {
-        if (hasManual)
+        if (input.HasManual)
         {
-            return manual;
+            return input.Manual;
         }
 
-        if (deconflictOffset is { } resolved)
+        if (input.DeconflictOffset is { } resolved)
         {
             return resolved;
         }
 
-        if (syncLeader && ac.StudentLeaderDirection is { } dir && dir != DefaultLeaderDirection)
+        if (input.SyncLeader && input.Ac.StudentLeaderDirection is { } dir && dir != DefaultLeaderDirection)
         {
-            return LeaderDirectionOffset(dir, rectAtOrigin);
+            return LeaderDirectionOffset(dir, input.RectAtOrigin);
         }
 
         return DefaultOffset;

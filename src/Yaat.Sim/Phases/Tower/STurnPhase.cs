@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -171,12 +173,17 @@ public sealed class STurnPhase : Phase
         }
     }
 
+    /// <summary>
+    /// Whether the aircraft is inside the §5-7-1.b.4 speed window of its runway (<see cref="FinalApproachFix.SpeedAdjustLimitNm"/>,
+    /// the published FAF or five miles, whichever is closer), measured to the landing threshold; S-turns slow only outside it.
+    /// </summary>
     private static bool IsInsideFinalApproach(PhaseContext ctx)
     {
         if (ctx.Aircraft.Phases?.AssignedRunway is { } rwy)
         {
-            double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(rwy.ThresholdLatitude, rwy.ThresholdLongitude));
-            return dist <= 5.0;
+            AirportGroundLayout? layout = ctx.GroundLayout;
+            double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, LandingThreshold.Resolve(rwy, layout));
+            return dist <= FinalApproachFix.SpeedAdjustLimitNm(rwy, layout);
         }
 
         return false;

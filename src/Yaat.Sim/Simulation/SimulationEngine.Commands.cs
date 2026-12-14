@@ -91,12 +91,14 @@ public sealed partial class SimulationEngine
     /// (<see cref="CommandDispatcher.CancelDeferralsOnAxes"/>), and names the ones it cancels in the same queue-clear warning.
     /// Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. A
     /// conditional incoming (<see cref="CommandDispatcher.IsConditionalIncoming"/>) is purely additive and cancels
-    /// nothing — the same rule the dispatcher applies.
+    /// nothing — the same rule the dispatcher applies. The same visual clearance again
+    /// (<see cref="CommandDispatcher.IsSameVisualReissue"/>) cancels nothing either, as its no-op dispatch would not, unless
+    /// an earlier reaction deferral still pends: that one may change the approach before this one fires.
     /// </para>
     /// </summary>
     public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin)
     {
-        if (!CommandDispatcher.IsConditionalIncoming(compound))
+        if (SupersedesAtIssue(aircraft, compound))
         {
             CommandDispatcher.CancelDeferralsOnAxesAndWarn(aircraft, compound);
         }
@@ -113,6 +115,14 @@ public sealed partial class SimulationEngine
             }
         );
     }
+
+    /// <summary>
+    /// Whether a reaction-delayed <paramref name="compound"/> cancels the pending deferrals on its axes at issue: not a
+    /// conditional incoming, and not the same visual clearance again while no earlier reaction deferral pends.
+    /// </summary>
+    private static bool SupersedesAtIssue(AircraftState aircraft, CompoundCommand compound) =>
+        (!CommandDispatcher.IsConditionalIncoming(compound))
+        && (aircraft.DeferredDispatches.Exists(d => d.IsReactionDelay) || !CommandDispatcher.IsSameVisualReissue(compound, aircraft));
 
     /// <summary>The dispatch context for a controller-issued command against <paramref name="aircraft"/> on this engine.</summary>
     internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, string? facilityHint)
@@ -250,6 +260,8 @@ public sealed partial class SimulationEngine
 
         if (result.Success)
         {
+            // The accepted side — the Class B judgement, tuning, controller contact, the solo evaluator's scored command and
+            // the read-back — takes the instruction as applied, while the recording and the echo keep the typed source string.
             ApplyAcceptedDispatch(
                 aircraft,
                 compound,
@@ -283,9 +295,18 @@ public sealed partial class SimulationEngine
     private readonly record struct DispatchFlags(bool Human, bool Answering, bool SoloTrainingMode, double ElapsedSeconds, bool AcknowledgedBefore);
 
     /// <summary>
+    /// A successful dispatch's instruction in both views: <see cref="Typed"/> is the compound as parsed, the object a
+    /// pilot-reaction deferral holds and the identity checks match, and <see cref="Applied"/> is it with a go-around's
+    /// altitude in its block folded into the go-around.
+    /// </summary>
+    private readonly record struct AcceptedCompounds(CompoundCommand Typed, CompoundCommand Applied);
+
+    /// <summary>
     /// The side of a successful dispatch, in the order each part depends on the one before: the Class B judgement, the
     /// student's tuning and scored command (human dispatch only), the read-back (when anyone answers pilots), then the Class B
-    /// request and RPO warning that follow the read-back. All of it reads the one scenario taken at its start.
+    /// request and RPO warning that follow the read-back. All of it reads the one scenario taken at its start, and the parts
+    /// that judge, score and read back the instruction take it as applied — a go-around and an altitude in one block are one
+    /// go-around — while the reaction-delay checks keep the typed compound the deferral holds.
     /// </summary>
     private void ApplyAcceptedDispatch(
         AircraftState aircraft,
@@ -295,23 +316,24 @@ public sealed partial class SimulationEngine
         DispatchFlags flags
     )
     {
+        var instruction = new AcceptedCompounds(compound, GoAroundAltitudeFold.FoldTransmission(compound).Compound);
         SimScenarioState? scenario = Scenario;
         BravoReadback bravo = BravoReadback.None;
         PilotProactive.BravoDispatchAdvisory? pathAdvisory = null;
         if (scenario is { } judged)
         {
-            (bravo, pathAdvisory) = JudgeBravoAtDispatch(aircraft, compound, capture, judged, flags.SoloTrainingMode);
+            (bravo, pathAdvisory) = JudgeBravoAtDispatch(aircraft, instruction, capture, judged, flags.SoloTrainingMode);
         }
 
         if (flags.Human)
         {
-            TuneOnHumanInstruction(aircraft, compound);
-            RecordStudentCommand(aircraft, compound, flags.ElapsedSeconds, flags.SoloTrainingMode);
+            TuneOnHumanInstruction(aircraft, instruction);
+            RecordStudentCommand(aircraft, instruction.Applied, flags.ElapsedSeconds, flags.SoloTrainingMode);
         }
 
         if (flags.Answering)
         {
-            AnswerAcceptedCommand(aircraft, compound, result, flags.ElapsedSeconds, flags.AcknowledgedBefore, bravo);
+            AnswerAcceptedCommand(aircraft, instruction.Applied, result, flags.ElapsedSeconds, flags.AcknowledgedBefore, bravo);
         }
 
         if (scenario is { } room)
@@ -332,7 +354,7 @@ public sealed partial class SimulationEngine
     /// </summary>
     private (BravoReadback Bravo, PilotProactive.BravoDispatchAdvisory? Advisory) JudgeBravoAtDispatch(
         AircraftState aircraft,
-        CompoundCommand compound,
+        AcceptedCompounds instruction,
         PreDispatchCapture capture,
         SimScenarioState scenario,
         bool soloTrainingMode
@@ -340,19 +362,24 @@ public sealed partial class SimulationEngine
     {
         BravoClearanceWording? grant = ImplicitBravoClearance.TryGrant(
             aircraft,
-            compound,
+            instruction.Applied,
             capture.BravoWait,
             scenario,
             AirspaceDatabase.Default,
             LookupAirportPosition
         );
-        ParsedCommand? notCleared = ImplicitBravoClearance.FindRemainOutsideConflict(aircraft, compound, scenario, AirspaceDatabase.Default);
+        ParsedCommand? notCleared = ImplicitBravoClearance.FindRemainOutsideConflict(
+            aircraft,
+            instruction.Applied,
+            scenario,
+            AirspaceDatabase.Default
+        );
         PilotProactive.BravoDispatchAdvisory? advisory = null;
-        if ((grant is null) && (notCleared is null) && !IsHeldByReactionDelay(aircraft, compound))
+        if ((grant is null) && (notCleared is null) && !IsHeldByReactionDelay(aircraft, instruction.Typed))
         {
             advisory = PilotProactive.FindDispatchBravoAdvisory(
                 aircraft,
-                compound,
+                instruction.Applied,
                 AirspaceDatabase.Default,
                 includeVerticalEntries: !soloTrainingMode,
                 BuildBoundaryHoldContext
@@ -464,12 +491,16 @@ public sealed partial class SimulationEngine
     /// fires). No other instruction retunes the pilot: only a handoff the student accepts brings it back to the student.
     /// </para>
     /// </summary>
-    private void TuneOnHumanInstruction(AircraftState aircraft, CompoundCommand compound)
+    private void TuneOnHumanInstruction(AircraftState aircraft, AcceptedCompounds instruction)
     {
         TrackOwner? student = Scenario?.StudentPosition;
-        if (SoloTrainingEvaluator.EnumerateImmediatelyAppliedCommands(compound).Any(c => c is ContactCommand or FrequencyChangeApprovedCommand))
+        if (
+            SoloTrainingEvaluator
+                .EnumerateImmediatelyAppliedCommands(instruction.Applied)
+                .Any(c => c is ContactCommand or FrequencyChangeApprovedCommand)
+        )
         {
-            bool heldByReactionDelay = aircraft.DeferredDispatches.Exists(d => d.IsReactionDelay && ReferenceEquals(d.Payload, compound));
+            bool heldByReactionDelay = IsHeldByReactionDelay(aircraft, instruction.Typed);
             if ((Scenario?.SoloTrainingMode == true) && heldByReactionDelay && !aircraft.IsTunedAwayFrom(student))
             {
                 aircraft.TunedPosition = TrackOwner.Elsewhere;

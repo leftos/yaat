@@ -276,7 +276,8 @@ public class TaxiToStandPrefixTests(ITestOutputHelper output)
                 .Nodes.Values.Select(n => (Node: n, Name: n is { Type: GroundNodeType.Parking, Name: { } name } ? name.Trim() : ""))
                 .Where(s => s.Name.StartsWith(WideBodyPrefix, StringComparison.OrdinalIgnoreCase)),
         ];
-        string[] fitting = [.. matching.Where(s => spanFt <= StandFit.MaxWingspanFt(layout, s.Node, ceiling, null)).Select(s => s.Name)];
+        AirplaneDesignGroup typeGroup = AirplaneDesignGroups.SmallestCoveringSpan(spanFt);
+        string[] fitting = [.. matching.Where(s => typeGroup <= CapGroup(StandFit.MaxWingspanFt(layout, s.Node, ceiling, null))).Select(s => s.Name)];
         output.WriteLine($"{WideBodyPrefix}*: {matching.Length} matching, {fitting.Length} fit {WideBodyType}: {string.Join(" ", fitting)}");
         Assert.NotEmpty(fitting);
         Assert.True(fitting.Length < matching.Length, "the prefix's stands do not mix sizes");
@@ -383,5 +384,22 @@ public class TaxiToStandPrefixTests(ITestOutputHelper output)
             AircraftState parked = SfoGroundHarness.SpawnParked(ground, $"PRK{i + 1}", ParkedType, stands[i]);
             parked.Ground.ParkingSpot = stands[i];
         }
+    }
+
+    /// <summary>
+    /// A wingspan cap's design group, inclusively at the ceilings (<see cref="Yaat.Sim.Pilot.ArrivalParkingPicker"/>): the
+    /// smallest group whose span ceiling is at least the cap, else the largest.
+    /// </summary>
+    private static AirplaneDesignGroup CapGroup(double capFt)
+    {
+        foreach (AirplaneDesignGroup group in Enum.GetValues<AirplaneDesignGroup>())
+        {
+            if (capFt <= AirplaneDesignGroups.MaxWingspanFt(group))
+            {
+                return group;
+            }
+        }
+
+        return AirplaneDesignGroup.VI;
     }
 }

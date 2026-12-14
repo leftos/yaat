@@ -655,7 +655,7 @@ The `SA` (Make Short Approach) compressed pattern has two coupled geometry invar
 
   `SimulationEngine.Tick` counts each segment's occupants in both directions and marks a full one's exit bar occupied for the arrival's exit choice (`ExitSegmentRefusal`: sidecar ceiling plus free length against the arrival's length, the stop gap and `RunwayTailClearance.MarginFt`).
 
-- `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` — Steering, turn anticipation, backward-propagated braking
+- `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` and its `GroundNavigator.*.cs` parts — steering (`.Steering.cs`), turn anticipation and the entry-alignment arc (`.EntryAlignment.cs`), backward-propagated braking (`.Speed.cs`)
 - `src/Yaat.Sim/Data/Airport/AirportGroundLayout.cs` — FindExitFromCenterline, FindAdjacentHoldShort, InferPreferredExitSide, exit scoring
 - `src/Yaat.Sim/AircraftCategory.cs` — All category-specific performance constants
 - `src/Yaat.Sim/Phases/Tower/FinalApproachPhase.cs` — FAC tracking and the visual-alignment ramp onto the centerline.

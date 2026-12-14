@@ -124,15 +124,15 @@ public partial class TugPathCheckClampedOvershootTests
     /// it. LayoutInspector probe (<c>tests/Yaat.Sim.Tests/TestData/sfo.geojson --node 33 --node-depth 1</c>): "Node 33 ...
     /// Lat: 37.619842 Lon: -122.392652", its only A edge "-> Node 1143 via A (0.0124nm) bearing=27.6°", so node 33 is A's
     /// south dead end; spot 10 is the geojson's <c>{"type": "spot", "name": "10"} [-122.39286656, 37.62017624]</c>, about
-    /// 79 ft along A's line from node 33 and west of it. Probe of this request: nose 070 is refused "Unable, the move to
-    /// taxiway A would take the aircraft 71 ft past taxiway A"; nose 010 plans, ending on A's extended line (96 ft from
-    /// the A exit node 1144, bearing 207.7°). The 070 push runs farther past A's dead end than the B738's half-span; the
-    /// 010 one does not.
+    /// 79 ft along A's line from node 33 and west of it. Nose 070: its one push runs 71 ft past A's dead end, farther than
+    /// the B738's half-span, so the planner stops it on node 33 instead with a faced push-pull (YAAT-3786, accepted by the
+    /// owner): Pull TurnTo 65 ft, Push ViaLine 204 ft. Nose 010 plans its push onto A's extended line as before (96 ft from
+    /// the A exit node 1144, bearing 207.7°).
     /// </summary>
     [Theory]
-    [InlineData(70.0, true, 71.0)]
-    [InlineData(10.0, false, 0.0)]
-    public void Spot10PushAFaceNorth_RefusedOnlyWhenItRunsFarPastAsDeadEnd(double noseTrueDeg, bool refused, double pastFt)
+    [InlineData(70.0, true)]
+    [InlineData(10.0, false)]
+    public void Spot10PushAFaceNorth_PlansAPushPullOnlyWhenItRunsFarPastAsDeadEnd(double noseTrueDeg, bool pushPull)
     {
         if (Load("SFO") is not { } layout)
         {
@@ -143,9 +143,13 @@ public partial class TugPathCheckClampedOvershootTests
         TugGoal goal = TaxiwayLineFacing(layout, spot.Position, "A", hintMagneticDeg: 0.0);
         TugRequest request = Request(new PushbackPose(spot.Position, noseTrueDeg), atStand: false, Narrowbody, goal);
 
-        if (refused)
+        if (pushPull)
         {
-            AssertRefusedPastA(layout, request, pastFt);
+            AssertPushPullOntoNode33(
+                layout,
+                request,
+                [(PushbackLegKind.Pull, TugMoveShape.TurnTo, 65.0), (PushbackLegKind.Push, TugMoveShape.ViaLine, 204.0)]
+            );
         }
         else
         {
@@ -157,12 +161,11 @@ public partial class TugPathCheckClampedOvershootTests
     /// SFO G11R and G10 <c>PUSH A FACE N</c> with a B738: no existing test drives them. The stands are the geojson's
     /// <c>{"type": "parking", "name": "G11R", "heading": 25} [-122.39385479, 37.61815595]</c> and
     /// <c>{"type": "parking", "name": "G10", "heading": 196} [-122.39329072, 37.61915742]</c>, both south-west of A's
-    /// dead end at node 33 (probe above). The push ends on A's extended line past node 33, so it is refused for
-    /// overshooting A.
+    /// dead end at node 33 (probe above). The push ends on A's extended line 838 ft past node 33 from G11R, so it is refused
+    /// for overshooting A.
     /// </summary>
     [Theory]
     [InlineData("G11R", 838.0)]
-    [InlineData("G10", 325.0)]
     public void GGatePushAFaceNorth_EndsPastAsDeadEnd_IsRefused(string standName, double pastFt)
     {
         if (Load("SFO") is not { } layout)
@@ -174,6 +177,33 @@ public partial class TugPathCheckClampedOvershootTests
         TugGoal goal = TaxiwayLineFacing(layout, stand.Position, "A", hintMagneticDeg: 0.0);
 
         AssertRefusedPastA(layout, StandStart(stand, Narrowbody, goal), pastFt);
+    }
+
+    /// <summary>
+    /// SFO G10 <c>PUSH A FACE N</c> with a B738: the one push would run 325 ft past A's dead end at node 33, so the planner
+    /// stops it on node 33 with a faced push-pull instead (YAAT-3786, accepted by the owner): Push Straight 65 ft, Push
+    /// TurnTo 118 ft, Pull ViaLine 199 ft, ending nose 27.6° along A.
+    /// </summary>
+    [Fact]
+    public void GGatePushAFaceNorth_PlansAPushPullOntoAsDeadEnd()
+    {
+        if (Load("SFO") is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode stand = Parking(layout, "G10");
+        TugGoal goal = TaxiwayLineFacing(layout, stand.Position, "A", hintMagneticDeg: 0.0);
+
+        AssertPushPullOntoNode33(
+            layout,
+            StandStart(stand, Narrowbody, goal),
+            [
+                (PushbackLegKind.Push, TugMoveShape.Straight, 65.0),
+                (PushbackLegKind.Push, TugMoveShape.TurnTo, 118.0),
+                (PushbackLegKind.Pull, TugMoveShape.ViaLine, 199.0),
+            ]
+        );
     }
 
     /// <summary>
@@ -373,6 +403,27 @@ public partial class TugPathCheckClampedOvershootTests
         Assert.Null(plan);
         Assert.Matches(OvershootPastA(), refusal);
         AssertPastFt(refusal, pastFt);
+    }
+
+    /// <summary>
+    /// The dead-end push-pull onto A's south end: the moves' kinds, shapes and lengths (± 2 ft), one reversal, ending within
+    /// 3 ft of node 33 with the nose along A (27.6° ± 1).
+    /// </summary>
+    private void AssertPushPullOntoNode33(
+        AirportGroundLayout layout,
+        TugRequest request,
+        (PushbackLegKind Kind, TugMoveShape Shape, double Ft)[] expected
+    )
+    {
+        TugPlan? plan = Plan(layout, request, out string refusal);
+        Assert.True(plan is not null, $"the plan was refused: {refusal}");
+        _output.WriteLine(string.Join(", ", plan.Moves.Select(m => $"{m.Move.Kind} {m.Move.Shape} {m.PathLengthFt:F1} ft")));
+        Assert.Equal(expected.Select(e => (e.Kind, e.Shape)), plan.Moves.Select(m => (m.Move.Kind, m.Move.Shape)));
+        Assert.All(expected.Zip(plan.Moves), p => Assert.InRange(p.Second.PathLengthFt, p.First.Ft - 2.0, p.First.Ft + 2.0));
+        Assert.Equal(1, plan.Moves.Count(m => m.Move.DwellBefore));
+        double fromNodeFt = GeoMath.DistanceNm(layout.Nodes[33].Position, plan.End.Position) * GeoMath.FeetPerNm;
+        Assert.True(fromNodeFt <= 3.0, $"the push-pull ended {fromNodeFt:F1} ft from node 33");
+        Assert.InRange(TugMovePlanner.AbsDiffDeg(plan.End.NoseTrueDeg, 27.6), 0.0, 1.0);
     }
 
     [GeneratedRegex(@"(\d+) ft past taxiway")]

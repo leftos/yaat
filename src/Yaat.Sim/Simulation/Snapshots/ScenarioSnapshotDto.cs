@@ -240,11 +240,29 @@ public sealed class AsdexSafetyAlertDto
     public List<string>? RunwayEnds { get; init; }
 }
 
-/// <summary>Snapshot of one remembered ASDE-X opposite-direction pair: its facility and its pair key ("28L|DAL2988,DAL530").</summary>
+/// <summary>
+/// Snapshot of one remembered ASDE-X opposite-direction pair: its facility, its pair key ("28L|DAL2988,DAL530") and what
+/// it was last raised with (<c>AsdexOppDirRaise</c>).
+/// </summary>
 public sealed class AsdexOppDirPairDto
 {
     public required string FacilityId { get; init; }
     public required string PairKey { get; init; }
+
+    // The raise the pair was last remembered with: its kind, the callsign named first, and whether each aircraft (in
+    // ordinal callsign order) was a runway user. Optional and left out while null, so a snapshot that predates them
+    // restores the pair with no raise, which the detector works out afresh; no migrator step.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AsdexAlertKind? Kind { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FirstCallsign { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OrdinalFirstIsUser { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OrdinalSecondIsUser { get; init; }
 }
 
 /// <summary>Snapshot of one coasting <c>AircraftDisconnectCoast</c>: the last position and velocity the removed track

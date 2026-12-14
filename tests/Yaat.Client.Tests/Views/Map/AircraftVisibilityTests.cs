@@ -39,14 +39,8 @@ public class AircraftVisibilityTests
         bool alwaysShowGroundBubbles = false
     )
     {
-        IReadOnlyList<AircraftModel> result = AircraftVisibility.FilterAircraft(
-            aircraft,
-            showTopDown,
-            showSpeechBubbles,
-            alwaysShowGroundBubbles,
-            groundShownAirportId,
-            Now
-        );
+        var ctx = new VisibilityContext(showTopDown, showSpeechBubbles, alwaysShowGroundBubbles, groundShownAirportId, Now);
+        IReadOnlyList<AircraftModel> result = AircraftVisibility.FilterAircraft(aircraft, ctx);
         return [.. result.Select(a => a.Callsign)];
     }
 

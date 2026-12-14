@@ -145,6 +145,234 @@ public class EfParallelSidestepTests : IDisposable
         Assert.Contains("Sidestep", result.Message ?? "", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// YAAT-3142: an established approach to 28R sidestepped to 28L before its FAF sample is graded at 28L's FAF: the score is
+    /// retargeted to 28L and sampled inside it.
+    /// </summary>
+    [Fact]
+    public void EfSidestepBeforeTheFaf_IsGradedAtTheNewRunwaysFaf()
+    {
+        AircraftState ac = MakeAircraftOnFinal28R(altAgl: 3100, distFromThresholdNm: 10);
+        RunwayInfo rwy28R = ac.Phases!.AssignedRunway!;
+        ApproachScore score = MakeScore("28R");
+        ac.ActiveApproachScore = score;
+        var finalApproach = new FinalApproachPhase { SkipInterceptCheck = true };
+        ac.Phases.Add(finalApproach);
+        ac.Phases.Start(BuildCtx(ac, rwy28R));
+        finalApproach.OnTick(BuildCtx(ac, rwy28R));
+        Assert.Null(score.GlideSlopeDeviationAtFafFt);
+
+        Assert.True(SidestepTo28L(ac).Success);
+        RunwayInfo rwy28L = MakeOak28L();
+        PlaceOnFinal(ac, rwy28L, altAgl: 950, distFromThresholdNm: 3);
+        finalApproach.OnTick(BuildCtx(ac, rwy28L));
+
+        Assert.Same(score, ac.ActiveApproachScore);
+        Assert.Equal("28L", score.RunwayId);
+        Assert.NotNull(score.GlideSlopeDeviationAtFafFt);
+    }
+
+    /// <summary>
+    /// YAAT-3142: a sidestep after the FAF sample was taken on the old runway leaves the score as it was: still 28R, its sample
+    /// unchanged.
+    /// </summary>
+    [Fact]
+    public void EfSidestepAfterTheFafSample_KeepsTheOldRunwaysScore()
+    {
+        AircraftState ac = MakeAircraftOnFinal28R(altAgl: 950, distFromThresholdNm: 3);
+        RunwayInfo rwy28R = ac.Phases!.AssignedRunway!;
+        ApproachScore score = MakeScore("28R");
+        ac.ActiveApproachScore = score;
+        var finalApproach = new FinalApproachPhase { SkipInterceptCheck = true };
+        ac.Phases.Add(finalApproach);
+        ac.Phases.Start(BuildCtx(ac, rwy28R));
+        finalApproach.OnTick(BuildCtx(ac, rwy28R));
+        double sample = Assert.NotNull(score.GlideSlopeDeviationAtFafFt);
+
+        Assert.True(SidestepTo28L(ac).Success);
+        RunwayInfo rwy28L = MakeOak28L();
+        PlaceOnFinal(ac, rwy28L, altAgl: 900, distFromThresholdNm: 2.8);
+        finalApproach.OnTick(BuildCtx(ac, rwy28L));
+
+        Assert.Same(score, ac.ActiveApproachScore);
+        Assert.Equal("28R", score.RunwayId);
+        Assert.Equal(sample, score.GlideSlopeDeviationAtFafFt);
+    }
+
+    /// <summary>
+    /// A sidestep on a final that has not established leaves a score it finds (one abandoned on an earlier approach) on its
+    /// runway: only an established phase owns the active score.
+    /// </summary>
+    [Fact]
+    public void EfSidestepOnAnUnestablishedFinal_LeavesTheAbandonedScoresRunway()
+    {
+        AircraftState ac = MakeAircraftOnFinal28R(altAgl: 3100, distFromThresholdNm: 10);
+        RunwayInfo rwy28R = ac.Phases!.AssignedRunway!;
+        ApproachScore abandoned = MakeScore("28R");
+        ac.ActiveApproachScore = abandoned;
+        var finalApproach = new FinalApproachPhase();
+        ac.Phases.Add(finalApproach);
+        ac.Phases.Start(BuildCtx(ac, rwy28R));
+
+        Assert.True(SidestepTo28L(ac).Success);
+
+        Assert.Equal("28R", abandoned.RunwayId);
+        Assert.Null(abandoned.GlideSlopeDeviationAtFafFt);
+    }
+
+    /// <summary>A sidestep leaves a score for a runway other than the one the phase was flying latched on that runway.</summary>
+    [Fact]
+    public void EfSidestepWithAScoreForAnotherRunway_KeepsItLatched()
+    {
+        AircraftState ac = MakeAircraftOnFinal28R(altAgl: 3100, distFromThresholdNm: 10);
+        RunwayInfo rwy28R = ac.Phases!.AssignedRunway!;
+        ApproachScore other = MakeScore("30");
+        ac.ActiveApproachScore = other;
+        var finalApproach = new FinalApproachPhase { SkipInterceptCheck = true };
+        ac.Phases.Add(finalApproach);
+        ac.Phases.Start(BuildCtx(ac, rwy28R));
+        finalApproach.OnTick(BuildCtx(ac, rwy28R));
+
+        Assert.True(SidestepTo28L(ac).Success);
+        RunwayInfo rwy28L = MakeOak28L();
+        PlaceOnFinal(ac, rwy28L, altAgl: 950, distFromThresholdNm: 3);
+        finalApproach.OnTick(BuildCtx(ac, rwy28L));
+
+        Assert.Equal("30", other.RunwayId);
+        Assert.Null(other.GlideSlopeDeviationAtFafFt);
+    }
+
+    /// <summary>
+    /// A snapshot restore mid-final makes the active score a new instance; a sidestep before the FAF then lands on the new
+    /// runway, and the evaluator still holds one approach for the callsign, landed, on the new runway.
+    /// </summary>
+    [Fact]
+    public void EfSidestepAfterASnapshotRestore_RecordsOneApproachForTheCallsign()
+    {
+        AircraftState ac = MakeAircraftOnFinal28R(altAgl: 3100, distFromThresholdNm: 10);
+        RunwayInfo rwy28R = ac.Phases!.AssignedRunway!;
+        ApproachScore established = MakeScore("28R");
+        ac.ActiveApproachScore = established;
+        var evaluator = new ApproachEvaluator();
+        evaluator.RecordEstablishment(established, []);
+        var finalApproach = new FinalApproachPhase { SkipInterceptCheck = true };
+        ac.Phases.Add(finalApproach);
+        ac.Phases.Start(BuildCtx(ac, rwy28R));
+        finalApproach.OnTick(BuildCtx(ac, rwy28R));
+
+        var restored = AircraftState.FromSnapshot(ac.ToSnapshot(), groundLayout: null);
+        FinalApproachPhase restoredFinal = Assert.IsType<FinalApproachPhase>(restored.Phases?.CurrentPhase);
+        ApproachScore restoredScore = Assert.IsType<ApproachScore>(restored.ActiveApproachScore);
+        Assert.NotSame(established, restoredScore);
+
+        Assert.True(SidestepTo28L(restored).Success);
+        RunwayInfo rwy28L = MakeOak28L();
+        PlaceOnFinal(restored, rwy28L, altAgl: 950, distFromThresholdNm: 3);
+        restoredFinal.OnTick(BuildCtx(restored, rwy28L));
+        Assert.NotNull(restoredScore.GlideSlopeDeviationAtFafFt);
+        restoredScore.LandedAtSeconds = 600;
+        evaluator.RecordLanding(restoredScore);
+
+        // No regression: a restored copy that lands where it established still finds its own entry.
+        ApproachScore unsidestepped = new()
+        {
+            Callsign = "N42417",
+            AircraftType = "C172",
+            ApproachId = "I28R",
+            RunwayId = "28R",
+            AirportCode = "OAK",
+            EstablishedAtSeconds = 300,
+        };
+        evaluator.RecordEstablishment(unsidestepped, []);
+        var unsidesteppedLanding = ApproachScore.FromSnapshot(unsidestepped.ToSnapshot());
+        unsidesteppedLanding.LandedAtSeconds = 700;
+        evaluator.RecordLanding(unsidesteppedLanding);
+
+        ApproachReportData report = evaluator.BuildReport(700);
+        ScoredApproach approach = Assert.Single(report.Approaches, a => a.Score.Callsign == "N42416");
+        Assert.Equal(600, approach.Score.LandedAtSeconds);
+        Assert.Equal("28L", approach.Score.RunwayId);
+        ScoredApproach own = Assert.Single(report.Approaches, a => a.Score.Callsign == "N42417");
+        Assert.Same(unsidestepped, own.Score);
+        Assert.Equal(700, own.Score.LandedAtSeconds);
+        Assert.Equal("28R", own.Score.RunwayId);
+    }
+
+    /// <summary>
+    /// A go-around leaves the first approach (28L) unlanded in the evaluator; the re-approach establishes on 28R, a snapshot
+    /// restore makes its active score a new instance, and a sidestep to 28L lands it. The landing finds the second approach by
+    /// its establishment, not the first one's runway: the second is landed on 28L with its FAF sample, the first stays unlanded.
+    /// </summary>
+    [Fact]
+    public void GoAroundThenReapproachThenSidestepAfterRestore_LandsTheSecondApproach()
+    {
+        var evaluator = new ApproachEvaluator();
+        ApproachScore first = MakeScore("28L");
+        first.EstablishedAtSeconds = 100;
+        evaluator.RecordEstablishment(first, []);
+
+        AircraftState ac = MakeAircraftOnFinal28R(altAgl: 3100, distFromThresholdNm: 10);
+        RunwayInfo rwy28R = ac.Phases!.AssignedRunway!;
+        ApproachScore second = MakeScore("28R");
+        second.EstablishedAtSeconds = 300;
+        ac.ActiveApproachScore = second;
+        evaluator.RecordEstablishment(second, []);
+        var finalApproach = new FinalApproachPhase { SkipInterceptCheck = true };
+        ac.Phases.Add(finalApproach);
+        ac.Phases.Start(BuildCtx(ac, rwy28R));
+        finalApproach.OnTick(BuildCtx(ac, rwy28R));
+
+        var restored = AircraftState.FromSnapshot(ac.ToSnapshot(), groundLayout: null);
+        FinalApproachPhase restoredFinal = Assert.IsType<FinalApproachPhase>(restored.Phases?.CurrentPhase);
+        ApproachScore restoredScore = Assert.IsType<ApproachScore>(restored.ActiveApproachScore);
+        Assert.True(SidestepTo28L(restored).Success);
+        RunwayInfo rwy28L = MakeOak28L();
+        PlaceOnFinal(restored, rwy28L, altAgl: 950, distFromThresholdNm: 3);
+        restoredFinal.OnTick(BuildCtx(restored, rwy28L));
+        restoredScore.LandedAtSeconds = 600;
+        evaluator.RecordLanding(restoredScore);
+
+        Assert.Equal(600, second.LandedAtSeconds);
+        Assert.Equal("28L", second.RunwayId);
+        Assert.NotNull(second.GlideSlopeDeviationAtFafFt);
+        Assert.Null(first.LandedAtSeconds);
+        Assert.Equal("28L", first.RunwayId);
+    }
+
+    private static ApproachScore MakeScore(string runwayId) =>
+        new()
+        {
+            Callsign = "N42416",
+            AircraftType = "C172",
+            ApproachId = "I28R",
+            RunwayId = runwayId,
+            AirportCode = "OAK",
+        };
+
+    private static CommandResult SidestepTo28L(AircraftState ac) =>
+        PatternCommandHandler.TryEnterPattern(
+            ac,
+            new EnterPatternRequest
+            {
+                RequestedDirection = PatternDirection.Left,
+                EntryLeg = PatternEntryLeg.Final,
+                RunwayId = "28L",
+                FinalDistanceNm = null,
+                ActiveRunways = ActiveRunways.Empty,
+                WarnRunwayCrossing = true,
+                GroundLayout = null,
+            }
+        );
+
+    private static void PlaceOnFinal(AircraftState ac, RunwayInfo rwy, double altAgl, double distFromThresholdNm)
+    {
+        var reciprocal = new TrueHeading((rwy.TrueHeading.Degrees + 180) % 360);
+        (double Lat, double Lon) pos = GeoMath.ProjectPoint(rwy.ThresholdLatitude, rwy.ThresholdLongitude, reciprocal, distFromThresholdNm);
+        ac.Position = new LatLon(pos.Lat, pos.Lon);
+        ac.Altitude = rwy.ElevationFt + altAgl;
+        ac.TrueHeading = rwy.TrueHeading;
+    }
+
     [Fact]
     public void EfOnParallel_NotOnFinal_DoesNotSidestep()
     {

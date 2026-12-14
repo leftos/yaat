@@ -215,7 +215,7 @@ internal static class PatternCommandHandler
                 return new CommandResult(false, "Unable, too low for sidestep");
             }
             CommitEntryRunway(aircraft, entryPhases, runway, runwayNamed, endsClosedTraffic);
-            return ApplySidestep(aircraft, finalApproach, runway, request.GroundLayout ?? aircraft.Ground.Layout, category);
+            return ApplySidestep(aircraft, finalApproach, runway, request.GroundLayout ?? aircraft.Ground.Layout, previousAssignedRunway.Designator);
         }
 
         // EF to the runway the aircraft is already established on final for, when it is
@@ -4805,16 +4805,23 @@ internal static class PatternCommandHandler
         FinalApproachPhase finalApproach,
         RunwayInfo newRunway,
         AirportGroundLayout? groundLayout,
-        AircraftCategory category
+        string previousRunwayId
     )
     {
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         PhaseList phases = aircraft.Phases!;
         phases.ActiveApproach = BuildVisualClearanceForIfr(aircraft, newRunway);
         if (phases.ClearedRunwayId is not null)
         {
             phases.ClearedRunwayId = newRunway.Designator;
         }
-        finalApproach.RetargetRunway(newRunway, groundLayout, GlideSlopeGeometry.AngleForCategory(category));
+        finalApproach.RetargetRunway(
+            newRunway,
+            groundLayout,
+            GlideSlopeGeometry.AngleForCategory(category),
+            aircraft.ActiveApproachScore,
+            previousRunwayId
+        );
         return CommandDispatcher.Ok($"Make straight in{CommandDispatcher.RunwayLabel(newRunway)} (sidestep)");
     }
 

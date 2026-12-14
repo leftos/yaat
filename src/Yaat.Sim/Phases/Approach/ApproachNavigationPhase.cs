@@ -104,9 +104,9 @@ public sealed class ApproachNavigationPhase : Phase
     public bool KeepsAltitudeHold { get; init; }
 
     /// <summary>
-    /// Set on the copy that resumes this navigation after S-turns given before the final approach fix: the index of the fix
-    /// it was flying to when the S-turns began. The resume starts there and skips forward past every fix the aircraft is now
-    /// nearer the threshold than, never back. Null for every other approach navigation.
+    /// The fix index the phase starts from, skipping every fix already passed: set by an S-turn resume (the fix it was flying
+    /// to when the S-turns began) and by a vectored CAPP's fixes after its intercept (0). The start skips forward past every
+    /// fix the aircraft is then abeam of or beyond, never back. Null for every other approach navigation.
     /// </summary>
     internal int? ResumeFromFixIndex { get; init; }
 
@@ -205,8 +205,9 @@ public sealed class ApproachNavigationPhase : Phase
         );
 
     /// <summary>
-    /// The fix the phase starts at: a resume after S-turns starts at its fix and skips the fixes passed since; after a
-    /// procedure turn, the first fix still ahead on the inbound line; otherwise the first fix.
+    /// The fix the phase starts at: with <see cref="ResumeFromFixIndex"/> set (an S-turn resume, or a vectored CAPP's fixes
+    /// after its intercept), that fix index, skipping every fix already passed; after a procedure turn, the first fix still
+    /// ahead on the inbound line; otherwise the first fix.
     /// </summary>
     private int StartFixIndex(PhaseContext ctx)
     {

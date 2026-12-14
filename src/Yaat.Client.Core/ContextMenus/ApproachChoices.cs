@@ -54,88 +54,33 @@ internal static class ApproachChoices
         ];
     }
 
-    private static ApproachChoice ToChoice(CifpApproachProcedure procedure) =>
-        string.IsNullOrEmpty(procedure.Runway) ? ToCirclingChoice(procedure.ApproachId) : ToRunwayChoice(procedure);
-
-    /// <summary>A runway approach: its kind from the CIFP type code, its variant after the runway or the dash (<c>R28LY</c>, <c>R30-Y</c>).</summary>
-    private static ApproachChoice ToRunwayChoice(CifpApproachProcedure procedure)
+    /// <summary>
+    /// An approach as the flyout shows it: its kind from the CIFP type (<see cref="CifpApproachProcedure.ApproachTypeName"/>),
+    /// its variant after the dash or the runway (<c>R30-Y</c>, <c>R28LY</c>, a circling <c>VDM-B</c>), its runway
+    /// normalized (empty for a circling approach).
+    /// </summary>
+    internal static ApproachChoice ToChoice(CifpApproachProcedure procedure)
     {
         string id = procedure.ApproachId;
-        string runway = procedure.Runway!;
-        (string Kind, string FullKind) kind = RunwayApproachKind(procedure.TypeCode);
+        string runway = procedure.Runway ?? "";
+        string kind = procedure.ApproachTypeName;
         int dash = id.LastIndexOf('-');
-        int at = id.IndexOf(runway, 1, StringComparison.Ordinal);
+        int at = (runway.Length > 0) ? id.IndexOf(runway, 1, StringComparison.Ordinal) : -1;
         string variant =
             (dash >= 0) ? id[(dash + 1)..]
             : (at < 0) ? ""
             : id[(at + runway.Length)..];
-        return new(id, kind.Kind, kind.FullKind, variant, RunwayIdentifier.NormalizeDesignator(runway));
+        string normalized = (runway.Length > 0) ? RunwayIdentifier.NormalizeDesignator(runway) : "";
+        return new(id, kind, FullKind(kind), variant, normalized);
     }
 
-    /// <summary>An approach that names no runway, as the flyout shows it (its runway is empty).</summary>
-    private static ApproachChoice ToCirclingChoice(string id)
-    {
-        (string kind, string fullKind, string variant) = DescribeCirclingApproach(id);
-        return new(id, kind, fullKind, variant, "");
-    }
-
-    /// <summary>
-    /// A circling approach id's kind and variant. CIFP's type code is the id's first letter, which for these ids is not
-    /// the ARINC type, so the kind is read from the id's prefix: the letters before the dash (<c>VDM-A</c>), else all but
-    /// the last letter (<c>RNVA</c>); the variant is the letter after it.
-    /// </summary>
-    internal static (string Kind, string FullKind, string Variant) DescribeCirclingApproach(string id)
-    {
-        int dash = id.IndexOf('-');
-        (string Prefix, string Variant) split =
-            (dash > 0) ? (id[..dash], id[(dash + 1)..])
-            : (id.Length > 1) ? (id[..^1], id[^1..])
-            : (id, "");
-        (string Kind, string FullKind) kind = CirclingApproachKind(split.Prefix);
-        return (kind.Kind, kind.FullKind, split.Variant);
-    }
-
-    /// <summary>
-    /// A runway approach's kind by its ARINC 424 type code: the short kind the flyout names it by, and the kind as the
-    /// published procedure name spells it (<c>RNAV (GPS)</c>, <c>RNAV (RNP)</c>).
-    /// </summary>
-    private static (string Kind, string FullKind) RunwayApproachKind(char typeCode) =>
-        typeCode switch
+    /// <summary>The kind as the published procedure name spells it: <c>RNAV (GPS)</c>, <c>RNAV (RNP)</c>, else the kind itself.</summary>
+    private static string FullKind(string kind) =>
+        kind switch
         {
-            'I' => ("ILS", "ILS"),
-            'L' => ("LOC", "LOC"),
-            'R' => ("RNAV", "RNAV (GPS)"),
-            'H' => ("RNP", "RNAV (RNP)"),
-            'B' => ("LOC BC", "LOC BC"),
-            'D' => ("VOR/DME", "VOR/DME"),
-            'S' or 'V' => ("VOR", "VOR"),
-            'N' => ("NDB", "NDB"),
-            'Q' => ("NDB/DME", "NDB/DME"),
-            'P' => ("GPS", "GPS"),
-            'J' => ("GLS", "GLS"),
-            'X' => ("LDA", "LDA"),
-            'U' => ("SDF", "SDF"),
-            'T' => ("TACAN", "TACAN"),
-            'G' => ("IGS", "IGS"),
-            'F' => ("FMS", "FMS"),
-            'M' or 'W' or 'Y' => ("MLS", "MLS"),
-            _ => (typeCode.ToString(), typeCode.ToString()),
-        };
-
-    /// <summary>A circling approach's kind by its id prefix (<c>VDM</c>, <c>RNV</c>, <c>LBC</c>); an unknown prefix names itself.</summary>
-    private static (string Kind, string FullKind) CirclingApproachKind(string prefix) =>
-        prefix switch
-        {
-            "VDM" => ("VOR/DME", "VOR/DME"),
-            "VOR" => ("VOR", "VOR"),
-            "RNV" => ("RNAV", "RNAV (GPS)"),
-            "GPS" => ("GPS", "GPS"),
-            "LBC" => ("LOC BC", "LOC BC"),
-            "LDA" => ("LDA", "LDA"),
-            "LOC" => ("LOC", "LOC"),
-            "NDB" => ("NDB", "NDB"),
-            "NDM" => ("NDB/DME", "NDB/DME"),
-            _ => (prefix, prefix),
+            "RNAV" => "RNAV (GPS)",
+            "RNP" => "RNAV (RNP)",
+            _ => kind,
         };
 
     /// <summary>A destination approach as the flyout shows it, its runway normalized (empty for a circling approach).</summary>

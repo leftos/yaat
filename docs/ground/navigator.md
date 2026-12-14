@@ -1,6 +1,6 @@
 # Ground Navigator — Route-Following Design & Implementation
 
-> Read this before touching `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs`, `PathPrimitive.cs`, `PathPrimitiveBuilder.cs`, or the route-following parts of `TaxiingPhase.cs` / `RunwayExitPhase.cs` / `CrossingRunwayPhase.cs`. The navigator is the per-tick controller that physically steers an aircraft along an already-resolved taxi route. It does not build routes (that is the [pathfinder](./pathfinder.md)) and it does not build arc geometry (that is the [fillet generator](./fillet-generator.md)).
+> Read this before touching `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` or its `GroundNavigator.*.cs` parts (see [Key files](#key-files)), `PathPrimitive.cs`, `PathPrimitiveBuilder.cs`, or the route-following parts of `TaxiingPhase.cs` / `RunwayExitPhase.cs` / `CrossingRunwayPhase.cs`. The navigator is the per-tick controller that physically steers an aircraft along an already-resolved taxi route. It does not build routes (that is the [pathfinder](./pathfinder.md)) and it does not build arc geometry (that is the [fillet generator](./fillet-generator.md)).
 >
 > Read [FOLLOWG: joining the lead's taxi path](#followg-joining-the-leads-taxi-path) before touching `Phases/Ground/FollowRoutePlanner.cs`, the `FOLLOWG` planner, and [FOLLOWG: driving the follow route](#followg-driving-the-follow-route) before touching `Phases/Ground/FollowingPhase.cs`.
 
@@ -8,7 +8,7 @@
 
 ### In the phase / tick system
 
-The navigator is **not** a phase. It is a plain `sealed class GroundNavigator` owned by a ground phase as a field. The phases that own one:
+The navigator is **not** a phase. It is a plain `sealed partial class GroundNavigator` owned by a ground phase as a field. The phases that own one:
 
 | Phase | File | What the navigator follows |
 |---|---|---|
@@ -68,7 +68,7 @@ The readback "holding position on runway {X}" (`CrossingRunwayPhase.HeldOnRunway
 
 A held `TaxiingPhase` near an uncleared bar does not stop where it is at the taxi rate alone: its pinned speed is capped by the braking the bar needs, after any node arrival, so a `HOLD` or `GIVEWAY` given inside the taxi-rate stopping distance still stops the nose at or behind the holding position marking ([Stopping at an uncleared bar](#stopping-at-an-uncleared-bar)).
 
-**Returns** a `NavigatorResult` (`GroundNavigator.cs:12`): `Navigating` (still moving toward the target) or `ArrivedAtNode` (the owning phase should advance `CurrentSegmentIndex`).
+**Returns** a `NavigatorResult` (declared in `GroundNavigator.cs`): `Navigating` (still moving toward the target) or `ArrivedAtNode` (the owning phase should advance `CurrentSegmentIndex`).
 
 ### Relationship to sibling ground phases
 
@@ -374,12 +374,12 @@ Otherwise it brakes to a stop where it is, and at rest completes into a `Holding
 
 ### Analog playback over compiled primitives ("Design B")
 
-The class summary (`GroundNavigator.cs:39`) calls this "Design B closed-form playback over `PathPrimitive`s". The aircraft does not snap to nodes. Each route segment compiles into exactly one immutable `PathPrimitive` (`PathPrimitive.cs`):
+The class summary on `GroundNavigator` (`GroundNavigator.cs`) calls this "Design B closed-form playback over `PathPrimitive`s". The aircraft does not snap to nodes. Each route segment compiles into exactly one immutable `PathPrimitive` (`PathPrimitive.cs`):
 
 - **`PathPrimitiveStraight`** — a line from `From` to `To` at `BearingDeg`. Followed by pure-pursuit steering (below); physics advances position.
 - **`PathPrimitiveBezier`** — the `GroundArc` fillet played back as its **actual cubic Bézier** (the curve the renderer paints as the centerline), built by `PathPrimitiveBuilder.FromSegment`/`BuildBezier` (`PathPrimitiveBuilder.cs:43`/`:80`).
 
-  `GroundNavigator.TickBezier` (`GroundNavigator.cs:823`) advances the curve parameter by arc-length each tick (`Δt = v·dt / |B'(t)|`, via `CubicBezier.DerivativeMagnitudeFt`) and writes position from `Evaluate(t)` and heading from `TangentBearing(t)` — satisfying I2 (both are pure functions of the one scalar `_bezierT`). Why the Bézier: `MinRadiusOfCurvatureFt` is the Bézier's *tightest* (apex) curvature, not the radius that connects its endpoints.
+  `GroundNavigator.TickBezier` (`GroundNavigator.Tick.cs`) advances the curve parameter by arc-length each tick (`Δt = v·dt / |B'(t)|`, via `CubicBezier.DerivativeMagnitudeFt`) and writes position from `Evaluate(t)` and heading from `TangentBearing(t)` — satisfying I2 (both are pure functions of the one scalar `_bezierT`). Why the Bézier: `MinRadiusOfCurvatureFt` is the Bézier's *tightest* (apex) curvature, not the radius that connects its endpoints.
 
   For a wide sweeping fillet the apex is far tighter than the endpoint-connecting radius, so reinterpreting it as a single circle undershoots the corner's exit node (the OAK 28R→G corner: a 72 ft circle for endpoints 153 ft apart finished 56 ft short; a systemic scan found ~30–40 % of all OAK/SFO/FLL fillet traversals would undershoot >5 ft).
 
@@ -388,9 +388,9 @@ The class summary (`GroundNavigator.cs:39`) calls this "Design B closed-form pla
 
 **Invariant I2 (the reason arcs are closed-form):** during an arc primitive, *both* position and heading are pure functions of a single scalar — the aircraft's compass bearing from the arc centre (for Bézier: curve parameter `_bezierT`; for slow-turn: bearing `_arcBearingFromCenterDeg`). They advance together each tick and therefore **cannot drift apart**.
 
-The class summary states this directly (`GroundNavigator.cs:43`): the feedback-saturation "knife-edge" that dogged the older Bezier-waypoint approach cannot occur here by construction. This is why `TickBezier` / `TickSlowTurn` write `ctx.Aircraft.Position` and `TrueHeading` *directly* rather than steering toward a moving waypoint.
+The class summary states this directly: the feedback-saturation "knife-edge" that dogged the older Bezier-waypoint approach cannot occur here by construction. This is why `TickBezier` / `TickSlowTurn` write `ctx.Aircraft.Position` and `TrueHeading` *directly* rather than steering toward a moving waypoint.
 
-**Invariant I7 (no pivot-in-place):** arc and slow-turn ticks refuse to advance the integrator below `ArcSpeedFloorKts = 0.1` kt (`GroundNavigator.cs:92`). A stationary aircraft can't rotate on the spot; it must first roll forward. The navigator sets the speed target and bails, letting physics re-accelerate, then resumes the sweep.
+**Invariant I7 (no pivot-in-place):** arc and slow-turn ticks refuse to advance the integrator below `ArcSpeedFloorKts = 0.1` kt (`GroundNavigator.cs`). A stationary aircraft can't rotate on the spot; it must first roll forward. The navigator sets the speed target and bails, letting physics re-accelerate, then resumes the sweep.
 
 **Invariant I8 (no teleport):** an arc primitive may never write the aircraft farther than it drove.
 
@@ -781,25 +781,25 @@ A snapshot keeps the tail decision: `CrossingRunwayPhaseDto.TailClearanceSuppres
 
 ### `SetupSegment` (called on each segment transition)
 
-`GroundNavigator.cs:325`. Runs once when the route advances to a new segment:
+`GroundNavigator.Setup.cs`. Runs once when the route advances to a new segment:
 
 1. Compile the current segment to a primitive (`PathPrimitiveBuilder.FromSegment` — returns `PathPrimitiveStraight` or `PathPrimitiveBezier`).
 2. Set target node / lat / lon from the segment's to-node; reset `PrevDistToTarget`. `OverrideTargetPosition` also resets it when the target moves (an unable bar's stop slid further on), so the moved distance is not read as an overshoot.
 3. **Entry-alignment check** (above). If the start heading delta exceeds the threshold and the segment is long enough, swap in an alignment slow-turn and stash the real primitive.
 4. Otherwise install the real primitive.
-5. `BuildSpeedConstraints` (`GroundNavigator.cs:424` calls it; defined at `988`) — speed profile for this and all downstream segments.
+5. `BuildSpeedConstraints` (called from `SetupSegment`, defined in `GroundNavigator.Speed.cs`) — speed profile for this and all downstream segments.
 
 `TaxiingPhase.SetupCurrentSegment` then overrides the target lat/lon with a hold-short offset position when the to-node carries an uncleared hold-short (`AimAtPaintedBar` → `GroundNavigator.OverrideTargetPosition`), so the aircraft stops at the painted bar, not the intersection node.
 
 ### `Tick` — dispatch on primitive kind
 
-`GroundNavigator.cs:454` switches on the active primitive:
+`Tick` (`GroundNavigator.Tick.cs`) switches on the active primitive:
 
 | Primitive | Handler | Behavior |
 |---|---|---|
-| `PathPrimitiveStraight` | `TickStraight` (`4083`) | arrival check → pure-pursuit steering → speed |
-| `PathPrimitiveBezier` | `TickBezier` (`823`) | closed-form Bézier advance by arc-length; writes pos+hdg directly (I2) |
-| `PathPrimitiveSlowTurn` | `TickSlowTurn` (`899`) | closed-form circle advance, capped at the primitive's `MaxSpeedKts`; writes pos+hdg directly (I2) |
+| `PathPrimitiveStraight` | `TickStraight` | arrival check → pure-pursuit steering → speed |
+| `PathPrimitiveBezier` | `TickBezier` | closed-form Bézier advance by arc-length; writes pos+hdg directly (I2) |
+| `PathPrimitiveSlowTurn` | `TickSlowTurn` | closed-form circle advance, capped at the primitive's `MaxSpeedKts`; writes pos+hdg directly (I2) |
 | (null) | — | returns `ArrivedAtNode` |
 
 After the switch, if an alignment slow-turn just completed (`result == ArrivedAtNode && _pendingSegmentPrimitive != null`), the navigator swaps in the deferred real primitive and returns `Navigating` in the same tick — the route counter has not advanced.
@@ -865,7 +865,7 @@ Speed through the arc is the lower of the 0.13 g curve speed on R and, for a jet
 
 ### Short-connector transit (steady speed across a lane change)
 
-`DetectShortConnector` (`GroundNavigator.cs`, called from `BuildSpeedConstraints`) recognizes a *short connector*: the current **straight** segment sits in a straight run bracketed on both ends by a turn (a `GroundArc` neighbor, or a `> ConnectorCornerThresholdDeg = 30°` heading change between straights) whose total length is `≤ ShortConnectorMaxLenFt = 250 ft`.
+`DetectShortConnector` (`GroundNavigator.Speed.cs`, called from `BuildSpeedConstraints`) recognizes a *short connector*: the current **straight** segment sits in a straight run bracketed on both ends by a turn (a `GroundArc` neighbor, or a `> ConnectorCornerThresholdDeg = 30°` heading change between straights) whose total length is `≤ ShortConnectorMaxLenFt = 250 ft`.
 
 This is a lane change across parallel taxiways via a short cross taxiway — the SFO **A→F1→B** case (issue #236): A and B run parallel ~236 ft apart, F1 is the ~perpendicular connector, and the ~228 ft straight F1 run between the two ~90° corners qualifies.
 
@@ -950,7 +950,15 @@ Adding new navigator runtime state means deciding whether it must round-trip; mo
 
 | File | Role |
 |---|---|
-| `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` | The navigator itself — setup, tick dispatch, steering, speed, orbit detection |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.cs` | The navigator's spine: `NavigatorResult`, `NavTickDiag`, every field, constant and property, `Log`, `ThrowOnOrbit`, `ThrowOnTeleport`; the other files are partials of the same class, found with `rg -n "<member>(" src/Yaat.Sim/Phases/Ground/GroundNavigator*.cs` |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.Setup.cs` | `SetupSegment`: compiles each segment's primitive, gates entry alignment, logs the setup |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.Snapshot.cs` | `ToSnapshot` / `FromSnapshot`, resuming a restored playback, building a navigator for a replan |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.EntryAlignment.cs` | The entry-alignment arc and roll-in line, and the handover onto the aimed line |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.TurnAbout.cs` | Taxiway turn-abouts: solving them from rest or rolling, runway-crossing checks, braking, holding and the unable |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.TurnAboutGeometry.cs` | Turn-about geometry: square stop lines, junction pavement bounds, roll-out holds, re-aims past a bend, jogs, ramp-lane reversals |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.Steering.cs` | Nose steering: pure pursuit, pre-turn blend, chord chains, lone bends, the route walk, nudges, the orbit guard |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.Tick.cs` | `Tick` and the primitive ticks (`TickStraight`, `TickBezier`, `TickSlowTurn`): arrival at the node |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.Speed.cs` | Target speed from corner, arc and braking limits, `BuildSpeedConstraints`, `ClampBySpeedLimit`, `UpdateDiag` |
 | `src/Yaat.Sim/Phases/Ground/ChordChainPursuit.cs` | Gentle-curve speed cap (circumradius, 0.13 g) and the chord-chain steering lead: which nodes lead, the chain tangent, the lead angle |
 | `src/Yaat.Sim/Phases/Ground/LoneBendArc.cs` | A 15°–45° bend between straights as a tangent arc: its radius from the apex budget, tangent points, steer and tangent bearing along it, and its curve speed cap |
 | `src/Yaat.Sim/Phases/Ground/TurnAboutFit.cs` | A type's gear fit for a turn about on a taxiway, its turn-about radius and its taxiway half-width, shared with the taxi gate |

@@ -1,5 +1,7 @@
 using Xunit;
 using Yaat.Sim.Asdex;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Tests.Simulation.Asdex;
 
 namespace Yaat.Sim.Tests.Asdex;
 
@@ -45,4 +47,20 @@ public class AsdexConfiguredTaxiwaysTests
     [Fact]
     public void Filter_AListOfOtherNames_KeepsNone() =>
         Assert.Empty(AsdexConfiguredTaxiways.Filter(Segments, new HashSet<string>(["Y", "Z"], StringComparer.OrdinalIgnoreCase)));
+
+    /// <summary>KSFO's committed layout carries taxiway C, so only the name no edge carries is reported, in list order.</summary>
+    [Fact]
+    public void UnknownNames_ListsOnlyTheNamesNoSegmentCarries() =>
+        Assert.Equal(["ZZ9"], AsdexConfiguredTaxiways.UnknownNames(SfoSegments(), ["C", "ZZ9"]));
+
+    /// <summary>Every listed name a taxiway of the layout leaves nothing unknown.</summary>
+    [Fact]
+    public void UnknownNames_AllKnown_IsEmpty() => Assert.Empty(AsdexConfiguredTaxiways.UnknownNames(SfoSegments(), ["C"]));
+
+    /// <summary>The committed KSFO layout's ASDE-X taxiway segments, as the engine builds them.</summary>
+    private static List<AsdexTaxiwaySegment> SfoSegments()
+    {
+        TestVnasData.EnsureInitialized();
+        return SimulationEngine.BuildAsdexTaxiwaySegments(AsdexHoldBarBuilderTests.SfoLayout());
+    }
 }

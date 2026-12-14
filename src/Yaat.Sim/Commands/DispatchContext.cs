@@ -198,6 +198,14 @@ public sealed record DispatchContext
     public int? LastAltitudeAssignedLaterInBlock { get; internal init; }
 
     /// <summary>
+    /// The altitude (feet) the last CM, DM, forced altitude or expedite to an altitude later in the command's own block assigns
+    /// (<see cref="HoldLegAltitude.LastAssignedFt"/>; a PA does not count), or null when none
+    /// follows: the altitude a <c>HOLDP</c> in the block is held at, which its standard leg is judged at
+    /// (<see cref="HoldLegAltitude"/>; <c>HOLDP SUNOL 184 R, DM 150</c> from 10,000 flies 1½-minute legs).
+    /// </summary>
+    public int? HoldAltitudeLaterInBlock { get; internal init; }
+
+    /// <summary>
     /// The pilot's answers to the REPORT REACHING / LEAVING requests in the transmission's first block, one per report (by
     /// trigger and altitude), decided at issue and carried by the reaction delay now firing
     /// (<see cref="DeferredDispatch.ReportPledges"/>); the handler obeys them. Empty in every later block

@@ -148,8 +148,12 @@ internal static class ApproachDirectCrossings
     /// <summary>A crossing judged at its fix: the restriction written there, or the refusal.</summary>
     internal sealed record Judged(CifpAltitudeRestriction? Altitude, Refusal? Unable);
 
-    /// <summary>The pilot's reason for refusing a speed on final inside 5 nm (7110.65 §5-7-1.b.4).</summary>
-    private const string InsideFinalReason = "we're inside five miles on final";
+    /// <summary>
+    /// The pilot's reason for refusing a speed on final inside the §5-7-1.b.4 window whose limit is <paramref name="limitNm"/>:
+    /// the final approach fix when it is the closer point, else five miles.
+    /// </summary>
+    private static string InsideFinalReason(double limitNm) =>
+        FinalApproachFix.SpeedAdjustLimitIsFaf(limitNm) ? "we're inside the final approach fix" : "we're inside five miles on final";
 
     /// <summary>
     /// The one judgement of a crossing at a fix whose restriction is <paramref name="published"/> (null for none): unable
@@ -159,9 +163,10 @@ internal static class ApproachDirectCrossings
     /// </summary>
     internal static Judged Judge(AircraftState aircraft, Crossing crossing, CifpAltitudeRestriction? published, DispatchContext ctx)
     {
-        if ((crossing.SpeedKts is not null) && (FlightCommandHandler.RefuseInsideFinalGate(aircraft) is not null))
+        if ((crossing.SpeedKts is not null) && (FlightCommandHandler.InsideFinalGate(aircraft) is { } gate))
         {
-            return new Judged(null, SpeedRefusal(crossing.FixName, new PilotSpeechText(InsideFinalReason, InsideFinalReason)));
+            string reason = InsideFinalReason(gate.LimitNm);
+            return new Judged(null, SpeedRefusal(crossing.FixName, new PilotSpeechText(reason, reason)));
         }
 
         if (NavigationCommandHandler.RefuseCrossingSpeed(aircraft, ctx, crossing.SpeedKts, crossing.Altitude.Altitude1Ft) is { } speed)

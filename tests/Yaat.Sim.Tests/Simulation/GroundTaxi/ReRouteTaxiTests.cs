@@ -585,7 +585,7 @@ public class ReRouteTaxiTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// An aircraft held at the Signature ramp edge (every Signature stand its GLF4 fits taken) keeps the pending area through
+    /// An aircraft held at the Signature ramp edge (every Signature stand its A320 fits taken) keeps the pending area through
     /// <c>RTAXI C</c>: the re-route re-resolves <c>@GATE</c> from the remarks, finds the area still full, and ends at the same node.
     /// </summary>
     [Fact]
@@ -630,7 +630,7 @@ public class ReRouteTaxiTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Stopped at the full Signature area's ramp edge, the GLF4 on SIG6 leaves: <c>RTAXI T421</c> re-resolves <c>@GATE</c> to the
+    /// Stopped at the full Signature area's ramp edge, the C172 parked on SIG6 leaves: <c>RTAXI T421</c> re-resolves <c>@GATE</c> to the
     /// freed stand and the route ends there.
     /// </summary>
     [Fact]
@@ -642,7 +642,7 @@ public class ReRouteTaxiTests(ITestOutputHelper output)
         }
 
         AircraftState aircraft = TaxiToRemarkGateTests.StoppedAtFullAreaHold(ground, []);
-        ground.Engine.World.RemoveAircraft("PRK2");
+        ground.Engine.World.RemoveAircraft("PRK1");
 
         CommandResult result = ground.Engine.SendCommand(aircraft.Callsign, "RTAXI T421");
 

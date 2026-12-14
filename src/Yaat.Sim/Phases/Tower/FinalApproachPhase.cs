@@ -169,8 +169,8 @@ public sealed class FinalApproachPhase : Phase
     /// <summary>
     /// Minimum distance-to-threshold (nm) outside which a following aircraft may self-initiate a
     /// shallow spacing S-turn (AIM 4-3-5). Inside this the aircraft is committed to the approach —
-    /// no lateral maneuvering; the FAS/stabilization/go-around logic governs. Matches
-    /// <see cref="SpeedCommandFinalGateNm"/> and the §5-7-1.b.4 no-speed-adjust-inside-5-nm boundary.
+    /// no lateral maneuvering; the FAS/stabilization/go-around logic governs. Matches the five miles of
+    /// <see cref="ApproachGateDatabase.InsideFafCeilingNm"/>, the §5-7-1.b.4 speed window's outer bound.
     /// </summary>
     private const double STurnSpacingFloorNm = 5.0;
 
@@ -309,12 +309,17 @@ public sealed class FinalApproachPhase : Phase
 
     /// <summary>
     /// Cached distance from aircraft to threshold, updated each OnTick.
-    /// Read by CanAcceptCommand to gate speed-class commands inside 5 nm
+    /// Read by CanAcceptCommand to gate speed-class commands inside <see cref="SpeedGateNm"/>
     /// (where the aircraft is committed to the final approach speed).
     /// </summary>
     internal double DistanceToThresholdNm { get; set; } = double.MaxValue;
 
-    private const double SpeedCommandFinalGateNm = 5.0;
+    /// <summary>
+    /// The §5-7-1.b.4 speed window (nm) of this final, <see cref="FinalApproachFix.SpeedAdjustLimitNm"/> cached each OnTick beside
+    /// <see cref="DistanceToThresholdNm"/>: the published FAF or five miles, whichever is closer to the runway. Five miles until the
+    /// first tick, and for a final with no runway.
+    /// </summary>
+    internal double SpeedGateNm { get; set; } = ApproachGateDatabase.InsideFafCeilingNm;
     private bool _noClearanceWarningIssued;
     private bool _noClearanceFlashIssued;
     private bool _interceptChecked;
@@ -447,6 +452,7 @@ public sealed class FinalApproachPhase : Phase
             FlapSet = _flapSet,
             MapDistNm = _mapDistNm,
             DistanceToThresholdNm = DistanceToThresholdNm == double.MaxValue ? null : DistanceToThresholdNm,
+            SpeedGateNm = (SpeedGateNm == ApproachGateDatabase.InsideFafCeilingNm) ? null : SpeedGateNm,
             GsCaptured = _gsCaptured,
             STurnSpacingCooldownSeconds = _sTurnSpacingCooldownSeconds,
             GoAroundRolled = _goAroundRolled,
@@ -492,6 +498,8 @@ public sealed class FinalApproachPhase : Phase
         phase._mapDistNm = dto.MapDistNm;
         // An unticked phase, and a snapshot from before the field, restore the sentinel the speed gate reads as "unknown".
         phase.DistanceToThresholdNm = dto.DistanceToThresholdNm ?? double.MaxValue;
+        // Written only when the FAF is the closer limit; a snapshot without it (and one from before the field) reads five miles.
+        phase.SpeedGateNm = dto.SpeedGateNm ?? ApproachGateDatabase.InsideFafCeilingNm;
         phase._gsCaptured = dto.GsCaptured;
         phase._sTurnSpacingCooldownSeconds = dto.STurnSpacingCooldownSeconds;
         phase._goAroundRolled = dto.GoAroundRolled;
@@ -519,33 +527,9 @@ public sealed class FinalApproachPhase : Phase
             StartWithLateralGateGrace = false;
         }
 
-        // Fly the approach to the landing threshold, not the pavement end: on a displaced end the
-        // glidepath has to reach the surface where landings may begin (AIM 2-3-3.h.2). Falls back to
-        // the pavement threshold when no airport map is loaded.
-        LatLon threshold = LandingThreshold.Resolve(ctx.Runway, ctx.GroundLayout);
-        _thresholdLat = threshold.Lat;
-        _thresholdLon = threshold.Lon;
-        _thresholdElevation = ctx.Runway.ElevationFt;
-        _runwayHeading = ctx.Runway.TrueHeading;
-
-        // Pull the published final approach course and (optional) lateral anchor from the
-        // active approach clearance. The clearance is populated by ApproachCommandHandler
-        // (and the JFAC handler) via FinalApproachCourseExtractor. When the aircraft was
-        // spawned directly into final approach without a clearance, fall back to runway
-        // heading + threshold for both fields.
-        ApproachClearance? clearance = ctx.Aircraft.Phases?.ActiveApproach;
-        _finalApproachCourse = clearance?.FinalApproachCourse ?? _runwayHeading;
-        _anchorLat = clearance?.FinalApproachAnchorLat ?? _thresholdLat;
-        _anchorLon = clearance?.FinalApproachAnchorLon ?? _thresholdLon;
-
-        _gsAngleDeg = GlideSlopeGeometry.AngleForCategory(ctx.Category);
-        _isPatternTraffic = ctx.Aircraft.Phases?.TrafficDirection is not null;
-        _mapDistNm = clearance?.MapDistanceNm ?? 0.5;
-
-        ctx.Targets.TargetTrueHeading = _finalApproachCourse;
-        ctx.Targets.PreferredTurnDirection = null;
-        ctx.Targets.NavigationRoute.Clear();
-        _spacingCeilingKts ??= ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed;
+        ResolveThresholdGeometry(ctx, ctx.Runway);
+        ApproachClearance? clearance = ResolveFinalApproachCourse(ctx);
+        AlignTargetsWithFinal(ctx);
 
         // Lateral intercept only (JFAC/JLOC, no CAPP): keep the aircraft's assigned speed —
         // a localizer join does not start the approach deceleration. OnTick holds altitude
@@ -555,38 +539,88 @@ public sealed class FinalApproachPhase : Phase
             return;
         }
 
-        double approachSpeed = AircraftPerformance.ApproachSpeed(ctx.AircraftType, ctx.Category);
-        double configSpeed = approachSpeed * ConfigSpeedMultiplier;
+        double startDist = StartSpeedSchedule(ctx);
+        EmitOnFinalCheckIn(ctx, clearance, startDist);
+        RollPilotGoAround(ctx);
+    }
+
+    /// <summary>
+    /// Latches the landing threshold, its elevation, the runway heading, the category's glideslope angle and whether the
+    /// aircraft is pattern traffic.
+    /// </summary>
+    private void ResolveThresholdGeometry(PhaseContext ctx, RunwayInfo runway)
+    {
+        // Fly the approach to the landing threshold, not the pavement end: on a displaced end the
+        // glidepath has to reach the surface where landings may begin (AIM 2-3-3.h.2). Falls back to
+        // the pavement threshold when no airport map is loaded.
+        LatLon threshold = LandingThreshold.Resolve(runway, ctx.GroundLayout);
+        _thresholdLat = threshold.Lat;
+        _thresholdLon = threshold.Lon;
+        _thresholdElevation = runway.ElevationFt;
+        _runwayHeading = runway.TrueHeading;
+        _gsAngleDeg = GlideSlopeGeometry.AngleForCategory(ctx.Category);
+        _isPatternTraffic = ctx.Aircraft.Phases?.TrafficDirection is not null;
+    }
+
+    /// <summary>
+    /// Latches the final approach course, its lateral anchor and the MAP distance from the active approach clearance, and
+    /// returns the clearance (null when there is none).
+    /// </summary>
+    private ApproachClearance? ResolveFinalApproachCourse(PhaseContext ctx)
+    {
+        // Pull the published final approach course and (optional) lateral anchor from the
+        // active approach clearance. The clearance is populated by ApproachCommandHandler
+        // (and the JFAC handler) via FinalApproachCourseExtractor. When the aircraft was
+        // spawned directly into final approach without a clearance, fall back to runway
+        // heading + threshold for both fields.
+        ApproachClearance? clearance = ctx.Aircraft.Phases?.ActiveApproach;
+        _finalApproachCourse = clearance?.FinalApproachCourse ?? _runwayHeading;
+        _anchorLat = clearance?.FinalApproachAnchorLat ?? _thresholdLat;
+        _anchorLon = clearance?.FinalApproachAnchorLon ?? _thresholdLon;
+        _mapDistNm = clearance?.MapDistanceNm ?? 0.5;
+        return clearance;
+    }
+
+    /// <summary>Steers onto the final approach course and latches the spacing ceiling from the speed the aircraft brings.</summary>
+    private void AlignTargetsWithFinal(PhaseContext ctx)
+    {
+        ctx.Targets.TargetTrueHeading = _finalApproachCourse;
+        ctx.Targets.PreferredTurnDirection = null;
+        ctx.Targets.NavigationRoute.Clear();
+        _spacingCeilingKts ??= ctx.Targets.TargetSpeed ?? ctx.Aircraft.IndicatedAirspeed;
+    }
+
+    /// <summary>
+    /// Starts the stages of the speed schedule ahead of the bleed when the aircraft starts outside the FAS trigger, and returns
+    /// its distance to the threshold.
+    /// </summary>
+    private double StartSpeedSchedule(PhaseContext ctx)
+    {
+        double fas = FinalApproachSpeedKts(ctx);
         double decelRate = AircraftPerformance.DecelRate(ctx.AircraftType, ctx.Category);
         double reachGate = EffectiveFasReachGateNm(ctx);
 
         double startDist = GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(_thresholdLat, _thresholdLon));
 
-        // Two-stage decel. Inside the FAS trigger: command Vref directly (FAS implies
-        // past the configuration band, so seed _configSet too). Otherwise check the
-        // configuration gate — heavies arriving at 1.6·Vref bleed to 1.3·Vref before
-        // the stabilized window. If already at or below configSpeed (small jets, or
-        // aircraft handed off from InterceptCoursePhase post-1.3·FAS), leave TargetSpeed
-        // alone so OnTick can fire FAS later.
-        double startFasTrigger = ComputeFasTriggerDistanceNm(
-            ctx.Aircraft.IndicatedAirspeed,
-            approachSpeed,
-            ctx.Aircraft.GroundSpeed,
-            decelRate,
-            reachGate
-        );
-        if (startDist <= startFasTrigger)
+        // A start inside the FAS trigger is left to OnTick's FAS stage, which flies Vapp from the tick's context (weather
+        // included), as a crossing into the trigger does; nothing at the start touches an assigned speed. The final gate (the
+        // final approach fix or 5 nm, whichever is closer) releases a plain assignment on the first tick, and a forced one (SPEEDF/SPDN) keeps flying, as the instructor asked.
+        // Outside the trigger only the stages ahead of the bleed start here: heavies arriving at 1.6·Vref bleed to 1.3 × the
+        // phase's approach speed before the stabilized window, and an aircraft already at or below that speed leaves
+        // TargetSpeed alone.
+        double startFasTrigger = ComputeFasTriggerDistanceNm(ctx.Aircraft.IndicatedAirspeed, fas, ctx.Aircraft.GroundSpeed, decelRate, reachGate);
+        if (startDist > startFasTrigger)
         {
-            ctx.Targets.TargetSpeed = approachSpeed;
-            _fasSet = true;
-            _configSet = true;
-            _flapSet = true;
-        }
-        else
-        {
-            TickPreConfigurationStages(ctx, startDist, approachSpeed, decelRate, reachGate);
+            TickPreConfigurationStages(ctx, startDist, fas, decelRate, reachGate);
         }
 
+        LogStart(ctx, startDist, fas);
+        return startDist;
+    }
+
+    private void LogStart(PhaseContext ctx, double startDist, double fas)
+    {
+        double configSpeed = fas * ConfigSpeedMultiplier;
         double startXte = GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, new LatLon(_anchorLat, _anchorLon), _finalApproachCourse);
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -598,55 +632,75 @@ public sealed class FinalApproachPhase : Phase
                 _runwayHeading.Degrees,
                 startDist,
                 ctx.Aircraft.Altitude,
-                approachSpeed,
+                fas,
                 configSpeed,
                 _configSet,
                 _fasSet,
                 startXte
             );
         }
+    }
 
-        // Pilot check-in for aircraft that spawn directly on final. Aircraft that flew the
-        // approach sequence already announced upstream (at parking, on a STAR check-in) — the
-        // HasMadeInitialContact gate excludes them. Pattern traffic is also excluded:
-        // PatternEntryPhase fires its own initial-call (closed-traffic request), and the
-        // uncleared short-final reminder below handles the mid-final pilot speech.
-        string? atAirportId = ctx.Runway?.AirportId ?? clearance?.AirportCode;
-        if (
-            !_isPatternTraffic
-            && ctx.PilotContacts.ResolveFor(ctx.Aircraft, "TWR", atAirportId, ctx.ToEligibilityContext(), true) is { } answering
-            && !answering.HasInitialContact(ctx.Aircraft)
-        )
+    /// <summary>
+    /// Pilot check-in for aircraft that spawn directly on final. Aircraft that flew the
+    /// approach sequence already announced upstream (at parking, on a STAR check-in) — the
+    /// HasMadeInitialContact gate excludes them. Pattern traffic is also excluded:
+    /// PatternEntryPhase fires its own initial-call (closed-traffic request), and the
+    /// uncleared short-final reminder handles the mid-final pilot speech.
+    /// </summary>
+    private void EmitOnFinalCheckIn(PhaseContext ctx, ApproachClearance? clearance, double startDist)
+    {
+        if (_isPatternTraffic)
         {
-            string rwyId = ctx.Runway?.Designator ?? clearance?.RunwayId ?? "the runway";
-            bool ifrWithApch = !ctx.Aircraft.FlightPlan.IsVfr && clearance is not null;
-            int distMiles = (int)Math.Round(startDist);
-            string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
-            PilotSpeechText line = PilotResponder.BuildOnFinal(
-                ctx.Aircraft,
-                rwyId,
-                ifrWithApch,
-                clearance?.ApproachId,
-                distMiles,
-                facilityCallName,
-                ctx.AtisLetter
-            );
-            PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: true);
-            PilotRequestTracker.RecordRequest(
-                ctx.Aircraft,
-                PilotPendingRequestKind.Landing,
-                ctx.ScenarioElapsedSeconds,
-                line,
-                PilotRequestContext.Runway(rwyId, facilityCallName)
-            );
-            answering.MarkInitialContact(ctx.Aircraft);
+            return;
         }
 
+        string? atAirportId = ctx.Runway?.AirportId ?? clearance?.AirportCode;
+        if (
+            (ctx.PilotContacts.ResolveFor(ctx.Aircraft, "TWR", atAirportId, ctx.ToEligibilityContext(), true) is not { } answering)
+            || answering.HasInitialContact(ctx.Aircraft)
+        )
+        {
+            return;
+        }
+
+        QueueOnFinalCall(ctx, clearance, answering, startDist);
+    }
+
+    /// <summary>Transmits the on-final call to <paramref name="answering"/>, records the landing request and marks the contact made.</summary>
+    private static void QueueOnFinalCall(PhaseContext ctx, ApproachClearance? clearance, PilotAnsweringPosition answering, double startDist)
+    {
+        string rwyId = ctx.Runway?.Designator ?? clearance?.RunwayId ?? "the runway";
+        bool ifrWithApch = !ctx.Aircraft.FlightPlan.IsVfr && (clearance is not null);
+        int distMiles = (int)Math.Round(startDist);
+        string facilityCallName = PilotResponder.ResolveAnsweringCallName(answering, "TWR", "tower");
+        PilotSpeechText line = PilotResponder.BuildOnFinal(
+            ctx.Aircraft,
+            rwyId,
+            ifrWithApch,
+            clearance?.ApproachId,
+            distMiles,
+            facilityCallName,
+            ctx.AtisLetter
+        );
+        PilotResponder.QueueSoloPilotTransmission(ctx.Aircraft, line, PilotTransmissionKind.Proactive, initialContact: true);
+        PilotRequestTracker.RecordRequest(
+            ctx.Aircraft,
+            PilotPendingRequestKind.Landing,
+            ctx.ScenarioElapsedSeconds,
+            line,
+            PilotRequestContext.Runway(rwyId, facilityCallName)
+        );
+        answering.MarkInitialContact(ctx.Aircraft);
+    }
+
+    private void RollPilotGoAround(PhaseContext ctx)
+    {
         // Solo-training pilot-decision go-around. Single roll per approach: AI aircraft on
         // final spontaneously break off the approach with a controller-configurable chance.
         // Consumes one value from the deterministic RNG stream — replays regenerate the same
         // outcome because SimulationWorld.Rng state is captured in StateSnapshotDto.
-        if (!_goAroundRolled && ctx.SoloTrainingMode && ctx.SoloGoAroundProbabilityPercent > 0 && ctx.Rng is not null)
+        if ((!_goAroundRolled) && ctx.SoloTrainingMode && (ctx.SoloGoAroundProbabilityPercent > 0) && (ctx.Rng is not null))
         {
             _goAroundRolled = true;
             double roll = ctx.Rng.NextDouble() * 100.0;
@@ -703,10 +757,28 @@ public sealed class FinalApproachPhase : Phase
     /// the aircraft is already established on a parallel final, the controller
     /// switches the assigned runway, and the phase keeps running with shifted
     /// threshold + centerline. The cross-track correction in OnTick converges the
-    /// aircraft onto the new centerline.
+    /// aircraft onto the new centerline. The aircraft's <paramref name="activeScore"/> moves to the new runway when this phase
+    /// has established, the score is for <paramref name="previousRunwayId"/> (the runway the phase flew before the sidestep) and
+    /// its FAF glideslope sample has not been taken yet, so it is sampled at the new runway's FAF. A score already sampled, one
+    /// for another runway, or one an unestablished phase found (left by an earlier approach) is left as it is.
     /// </summary>
-    internal void RetargetRunway(RunwayInfo newRunway, AirportGroundLayout? groundLayout, double gsAngleDeg)
+    internal void RetargetRunway(
+        RunwayInfo newRunway,
+        AirportGroundLayout? groundLayout,
+        double gsAngleDeg,
+        ApproachScore? activeScore,
+        string previousRunwayId
+    )
     {
+        if (
+            (_interceptChecked || SkipInterceptCheck)
+            && (activeScore is { GlideSlopeDeviationAtFafFt: null })
+            && activeScore.RunwayId.Equals(previousRunwayId, StringComparison.Ordinal)
+        )
+        {
+            activeScore.RunwayId = newRunway.Designator;
+        }
+
         LatLon threshold = LandingThreshold.Resolve(newRunway, groundLayout);
         _thresholdLat = threshold.Lat;
         _thresholdLon = threshold.Lon;
@@ -767,6 +839,7 @@ public sealed class FinalApproachPhase : Phase
         }
 
         DistanceToThresholdNm = distNm;
+        SpeedGateNm = SpeedGateFor(ctx);
 
         // JFAC/JLOC lateral intercept without CAPP: track the final approach course but hold
         // the assigned altitude and assigned speed. No approach deceleration here.
@@ -1854,13 +1927,14 @@ public sealed class FinalApproachPhase : Phase
         exempt || (clearance?.InterceptCaptureDistanceNm is not { } vectoredCaptureNm) || (vectoredCaptureNm >= minInterceptNm);
 
     /// <summary>
-    /// Records the approach grade's glideslope offset (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>) on the first tick
-    /// the established aircraft is inside the final approach fix: <see cref="FinalApproachFix.IsInsidePublishedFaf"/>, the
-    /// runway's table FAF (on a visual too) or five miles without one. An aircraft established inside the FAF is sampled on its
-    /// establishment tick. The latch is the score's own field, so it survives a resume (<see cref="SkipInterceptCheck"/>), a
-    /// phase rebuild and a snapshot. Only an established phase samples (its own establishment check done, or a resume copy of
-    /// one), so a score left by an approach broken off outside the FAF is not sampled by a later final that has not
-    /// established; a landed score is no longer the active one.
+    /// Records the approach grade's glideslope offset (<see cref="ApproachScore.GlideSlopeDeviationAtFafFt"/>) on the first tick the
+    /// established aircraft is inside the final approach fix: <see cref="FinalApproachFix.IsInsidePublishedFafOnCourse"/>, within the
+    /// runway's table FAF distance of the landing threshold (on a visual too) or five miles without one, on the cleared final approach
+    /// course (an offset course is sampled where it crosses that distance). An aircraft established inside the FAF is sampled on its
+    /// establishment tick. The latch is the score's own field, so it survives a resume (<see cref="SkipInterceptCheck"/>), a phase rebuild
+    /// and a snapshot. Only an established phase samples (its own establishment check done, or a resume copy of one), so a score left by an
+    /// approach broken off outside the FAF is not sampled by a later final that has not established; a landed score is no longer the active
+    /// one.
     /// </summary>
     private void SampleGlideslopeAtFaf(PhaseContext ctx, double distNm)
     {
@@ -1869,7 +1943,13 @@ public sealed class FinalApproachPhase : Phase
             || (ctx.Aircraft.ActiveApproachScore is not { GlideSlopeDeviationAtFafFt: null } score)
             || (ctx.Runway is not { } runway)
             || !score.RunwayId.Equals(runway.Designator, StringComparison.Ordinal)
-            || !FinalApproachFix.IsInsidePublishedFaf(ctx.Aircraft, runway, ctx.GroundLayout)
+            || !FinalApproachFix.IsInsidePublishedFafOnCourse(
+                ctx.Aircraft,
+                runway,
+                ctx.GroundLayout,
+                new LatLon(_anchorLat, _anchorLon),
+                _finalApproachCourse
+            )
         )
         {
             return;
@@ -2138,22 +2218,33 @@ public sealed class FinalApproachPhase : Phase
         }
 
         // Speed-class commands are additive only when the aircraft is still
-        // outside SpeedCommandFinalGateNm. Inside that gate the aircraft is
+        // outside SpeedGateNm (the FAF or 5 nm, whichever is closer). Inside that gate the aircraft is
         // committed to the final approach speed: the pilot declines ("unable")
         // rather than the approach being torn down. Rejecting — not clearing —
         // keeps the stabilized final intact (a stray RFAS once wiped SWA4587's
         // OAK ILS 30). SPEEDF (handled above) is the controller's explicit override.
         if (IsSpeedFamilyCommand(cmd))
         {
-            return DistanceToThresholdNm > SpeedCommandFinalGateNm
-                ? CommandAcceptance.Allowed
-                : CommandAcceptance.Rejected("unable, inside 5nm final [7110.65 §5-7-1.b.4]");
+            return SpeedFamilyAcceptance();
         }
 
         // Heading / nav / pattern / approach changes all take the aircraft off
         // the stabilized final approach — clear the phase.
         return CommandAcceptance.ClearsPhase;
     }
+
+    /// <summary>
+    /// The speed family's answer: allowed outside <see cref="SpeedGateNm"/>, else the pilot's "unable" naming the closer limit (the
+    /// final approach fix, or 5nm final).
+    /// </summary>
+    private CommandAcceptance SpeedFamilyAcceptance() =>
+        (DistanceToThresholdNm > SpeedGateNm)
+            ? CommandAcceptance.Allowed
+            : CommandAcceptance.Rejected($"unable, inside {FinalApproachFix.SpeedAdjustLimitWords(SpeedGateNm)} [7110.65 §5-7-1.b.4]");
+
+    /// <summary>The §5-7-1.b.4 speed window for the tick's runway; five miles when the context carries none.</summary>
+    private static double SpeedGateFor(PhaseContext ctx) =>
+        (ctx.Runway is { } runway) ? FinalApproachFix.SpeedAdjustLimitNm(runway, ctx.GroundLayout) : ApproachGateDatabase.InsideFafCeilingNm;
 
     protected override List<ClearanceRequirement> CreateRequirements() =>
         // No per-phase requirements — clearance is tracked at PhaseList level

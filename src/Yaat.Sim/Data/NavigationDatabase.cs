@@ -2065,7 +2065,7 @@ public sealed class NavigationDatabase
 
             if (candidates.Count > 0)
             {
-                CifpApproachProcedure best = candidates.OrderBy(a => GetTypePriority(a.TypeCode)).First();
+                CifpApproachProcedure best = candidates.OrderBy(a => CifpParser.ApproachTypeRank(a.TypeCode)).First();
                 return best.ApproachId;
             }
         }
@@ -2151,7 +2151,7 @@ public sealed class NavigationDatabase
         {
             var candidates = approaches
                 .Where(a => a.Runway is not null && a.Runway.Equals(runway, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(a => GetTypePriority(a.TypeCode))
+                .OrderBy(a => CifpParser.ApproachTypeRank(a.TypeCode))
                 .ToList();
 
             result.AddRange(candidates.Select(c => c.ApproachId));
@@ -3817,7 +3817,7 @@ public sealed class NavigationDatabase
 
     /// <summary>
     /// Canonicalizes an approach shorthand prefix for display and prefix-matching: maps a spelled-out
-    /// type word to its single-letter CIFP code (<c>ILS</c>→<c>I</c>, <c>RNAV</c>→<c>H</c>, …) and
+    /// type word to its single-letter CIFP code (<c>ILS</c>→<c>I</c>, <c>RNAV</c>→<c>R</c>, …) and
     /// zero-pads a single-digit runway number (<c>8R</c>→<c>08R</c>) so a FAA-style no-leading-zero
     /// entry aligns with the stored <c>I08R</c> form. Returns the input unchanged when no approach
     /// type prefix is recognized.
@@ -3901,7 +3901,7 @@ public sealed class NavigationDatabase
         [
             ("ILS", 'I'),
             ("LOC", 'L'),
-            ("RNAV", 'H'),
+            ("RNAV", 'R'),
             ("GPS", 'P'),
             ("VOR", 'V'),
             ("NDB", 'N'),
@@ -3950,25 +3950,11 @@ public sealed class NavigationDatabase
         return end == s.Length ? s : s[..end];
     }
 
-    private static int GetTypePriority(char typeCode)
-    {
-        return typeCode switch
-        {
-            'I' => 0, // ILS
-            'L' => 1, // LOC
-            'H' => 2, // RNAV(GPS)
-            'R' => 3, // RNAV
-            'P' => 4, // GPS
-            _ => 10,
-        };
-    }
-
     /// <summary>
     /// Alternate CIFP approach route-type codes to try when the primary type code parsed from the
-    /// shorthand doesn't match a published approach. RNAV shorthand ('H'/'R') alternates within the
-    /// RNAV(GPS)/RNAV pair. A spoken/typed "VOR" maps to 'V', but the FAA CIFP codes straight-in VOR
-    /// approaches to a numbered runway as 'S' (VOR) or 'D' (VOR/DME) — 'V' is reserved for circling
-    /// VOR-A style approaches — so a VOR clearance must also match the 'S'/'D' forms (AIM 1-1-3: VOR,
+    /// shorthand doesn't match a published approach. RNAV shorthand ('R'/'H') alternates within the
+    /// RNAV (GPS)/RNAV (RNP) pair. A spoken/typed "VOR" maps to 'V', but the FAA CIFP codes most VOR
+    /// approaches 'S' (VOR) or 'D' (VOR/DME); 'V' appears on a few, so a VOR clearance must also match the 'S'/'D' forms (AIM 1-1-3: VOR,
     /// VOR/DME and VORTAC are one navigation family). NDB ('N') and NDB/DME ('Q') pair the same way.
     /// Ordered so the straight-in forms win first.
     /// </summary>

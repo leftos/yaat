@@ -44,6 +44,9 @@ public static partial class GroundCommandHandler
     /// <summary>The most a node of a straight run, or of short runs taken as one leg, may lie off the chord its leg flies, feet.</summary>
     private const double PushPastChordFt = 5.0;
 
+    /// <summary>How near the join a reference point counts as at it, feet: no stop line runs from the join to itself.</summary>
+    private const double PushPastAtJoinFt = 0.01;
+
     /// <summary>How far along the push taxiway the stop is searched for, feet.</summary>
     private static double PushPastSearchLimitFt => 2.0 * TugMovePlanner.MaxGoalDistanceFt;
 
@@ -213,9 +216,9 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The stop past X: the first reference-point position along the push taxiway's edges from the join (searched in
     /// <see cref="PushPastSearchStepFt"/> steps from the join, the lined-up stop) with the nose past the fillet tangent and
-    /// the nose and both wingtips (<see cref="AircraftBody.LeadingParts"/>, placed about the reference point on the edge
-    /// that holds it) at least the clearance past X's clearance line, perpendicular to it; the stop is placed
-    /// <see cref="PushPastStopToleranceFt"/> further on. A stop beyond the push taxiway's last edge, or none within
+    /// the nose and both wingtips (<see cref="AircraftBody.LeadingParts"/>, placed about the reference point along the stop
+    /// line there, <see cref="StopLineTravelDeg"/>) at least the clearance past X's clearance line, perpendicular to it; the
+    /// stop is placed <see cref="PushPastStopToleranceFt"/> further on. A stop beyond the push taxiway's last edge, or none within
     /// <see cref="PushPastSearchLimitFt"/>, is <see cref="PushPastStop.BeyondTaxiwayEnd"/>.
     /// </summary>
     /// <param name="line">The push taxiway's line.</param>
@@ -228,7 +231,7 @@ public static partial class GroundCommandHandler
         double clearanceFt = PushPastClearanceFt(past.HalfWidthFt, tangentFt);
         double? referenceAlongFt = ReferenceClearAlongFt(line, past, (clearanceFt, tangentFt), body);
         PushWalkPoint stop = line.At((referenceAlongFt ?? PushPastSearchLimitFt) + PushPastStopToleranceFt);
-        double noseTrueDeg = new TrueHeading(stop.TravelTrueDeg).ToReciprocal().Degrees;
+        double noseTrueDeg = new TrueHeading(StopLineTravelDeg(line, stop)).ToReciprocal().Degrees;
         double noseOffsetFt = body.LengthFt / 2.0;
         return new PushPastStop(line, past, tangentFt, clearanceFt, line.AlongFt(past.Point), stop.Point, noseOffsetFt, noseTrueDeg, stop.From)
         {
@@ -262,8 +265,8 @@ public static partial class GroundCommandHandler
         PushWalkPoint reference
     )
     {
-        // The airframe is straight along the edge that holds the reference point, the nose trailing the tail's travel.
-        double noseDeg = reference.TravelTrueDeg + 180.0;
+        // The airframe lies along the stop line through the reference point, the nose trailing the tail's travel.
+        double noseDeg = StopLineTravelDeg(line, reference) + 180.0;
         LatLon nose = body.PointOf(AircraftBodyPart.Nose, reference.Point, noseDeg);
         double pastFt = GeoMath.AlongTrackDistanceNm(nose, past.Point, new TrueHeading(line.TravelTrueDeg)) * GeoMath.FeetPerNm;
         return (pastFt >= need.TangentFt)
@@ -271,6 +274,16 @@ public static partial class GroundCommandHandler
                 PastClearanceLineFt(line, past, body.PointOf(part, reference.Point, noseDeg)) >= need.ClearanceFt
             );
     }
+
+    /// <summary>
+    /// The tail's direction along the stop line (<see cref="StopLine"/>) for <paramref name="reference"/> taken as the stop,
+    /// over the push taxiway's edges walked from the join through the one that holds it, degrees true; past the taxiway's
+    /// end, the walk's last bearing; at the join (within <see cref="PushPastAtJoinFt"/>), the walk's first bearing there.
+    /// </summary>
+    private static double StopLineTravelDeg(PushPastLine line, PushWalkPoint reference) =>
+        (reference.BeyondEnd || (DistanceFt(reference.Point, line.Join.Position) <= PushPastAtJoinFt))
+            ? reference.TravelTrueDeg
+            : StopLine([.. line.EdgesThrough(reference.From)], reference.Point).BearingDeg;
 
     /// <summary>
     /// A point's perpendicular distance past X's clearance line (<see cref="PerpendicularFt"/>), feet: positive on the
@@ -297,7 +310,7 @@ public static partial class GroundCommandHandler
     private static double ClearanceLineDeg(PushPastLine line, PushPastPoint past) => past.LineTrueDeg ?? (line.TravelTrueDeg + 90.0);
 
     /// <summary>
-    /// The facing re-measured on the push taxiway edge that holds the stop (consult ruling 4): the stop's along-line nose
+    /// The facing re-measured along the stop line at the stop (<see cref="StopLineTravelDeg"/>): the stop's along-line nose
     /// heading is kept when it lies within <see cref="PushPastMaxFacingOffDeg"/> of the facing, else the push is refused.
     /// </summary>
     private static PushPastResolution FacingAtStop(PushPastStop stop, double facingTrueDeg) =>
@@ -515,10 +528,11 @@ public static partial class GroundCommandHandler
     /// the run's chord (a run ends where its next edge would carry a node more than <see cref="PushPastChordFt"/> off its
     /// chord), short runs after the join's taken as one leg on their chord (<see cref="MergeShortRuns"/>). The last run is
     /// re-split at the stop (<see cref="StopLineStart"/>): its nodes back from the stop within <see cref="PushPastChordFt"/>
-    /// of the stop edge's line form the last leg, which flies that line to the stop, so the aircraft ends aligned with the
-    /// centreline there, and its nodes before them one more chord leg. Each leg but the last stops at its turn's lead
-    /// point, R·tan(θ/2) short of its bend node (R the tow's routine turn radius, θ the turn onto the next leg), so the
-    /// turn's arc is centred on the corner; the last stops at the stop. When the join's own stretch to its lead point is
+    /// of the stop line (<see cref="StopLine"/>) form the last leg, which flies that line to the stop, so the aircraft ends
+    /// on the stop line, and its nodes before them one more chord leg; on the chord fallback the last leg may start at the
+    /// chord's first edge instead (<see cref="ChordLegStart"/>). Each leg but the last stops at its
+    /// turn's lead point, R·tan(θ/2) short of its bend node (R the tow's routine turn radius, θ the turn onto the next leg),
+    /// so the turn's arc is centred on the corner; the last stops at the stop. When the join's own stretch to its lead point is
     /// shorter than the tow's line capture (the roll-out radius, <see cref="TugKinematics.RolloutMarginRadii"/> turn
     /// radii), the tow starts on the next leg's line instead. A leg shorter than the leads of its turns in and out is
     /// still flown as planned, with a warning.
@@ -540,8 +554,8 @@ public static partial class GroundCommandHandler
     /// <returns>The legs in tow order.</returns>
     internal static List<PushPastLeg> LegsAlong(IReadOnlyList<PushWalkEdge> edges, LatLon stopAt, double radiusFt, string taxiway)
     {
-        List<PushPastRun> runs = StraightRuns(edges);
-        List<PushPastLeg> legs = RunLegs(runs, stopAt);
+        (List<PushPastRun> runs, PushStopLine stopLine) = StraightRuns(edges, stopAt);
+        List<PushPastLeg> legs = RunLegs(runs, stopLine, stopAt);
         List<PushPastLeg> led = [.. legs.Select((leg, i) => (i < (legs.Count - 1)) ? WithLead(leg, legs[i + 1], radiusFt) : leg)];
         double captureFt = TugKinematics.RolloutMarginRadii * radiusFt;
         List<PushPastLeg> flown = ((led.Count > 1) && (led[0].StretchFt < captureFt)) ? [.. led.Skip(1)] : led;
@@ -578,14 +592,13 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The legs of <paramref name="runs"/>: the join's run on its own, the runs between merged by
     /// <see cref="MergeShortRuns"/> (judged on every node of each run, so no merged leg carries a node of them more than
-    /// <see cref="PushPastChordFt"/> off its chord), each on its chord to its bend node; the last run, from its first node, on
-    /// the line through the edge that holds the stop, to the stop.
+    /// <see cref="PushPastChordFt"/> off its chord), each on its chord to its bend node; the last run, from its first node,
+    /// on the stop line (<see cref="StopLine"/>) to the stop.
     /// </summary>
-    private static List<PushPastLeg> RunLegs(List<PushPastRun> runs, LatLon stopAt)
+    private static List<PushPastLeg> RunLegs(List<PushPastRun> runs, PushStopLine stopLine, LatLon stopAt)
     {
-        PushWalkEdge final = runs[^1].Last;
         GroundNode start = runs[^1].First.From;
-        var last = new PushPastLeg(final.From, final.BearingDeg, DistanceFt(start.Position, stopAt), stopAt) { StartNode = start };
+        var last = new PushPastLeg(stopLine.Through, stopLine.BearingDeg, DistanceFt(start.Position, stopAt), stopAt) { StartNode = start };
         if (runs.Count == 1)
         {
             return [last];
@@ -666,18 +679,23 @@ public static partial class GroundCommandHandler
     private static double DistanceFt(LatLon from, LatLon to) => GeoMath.DistanceNm(from, to) * GeoMath.FeetPerNm;
 
     /// <summary>
-    /// The straight runs of <paramref name="edges"/>: a run takes in the next edge while every node from its first to that
-    /// edge's end lies within <see cref="PushPastChordFt"/> of the chord between them, so a curve drawn as many short edges
-    /// splits where its sagitta passes that; the bound holds however finely it is drawn. The last run is re-split at the
-    /// stop (<see cref="StopLineStart"/>); its piece before the stop edge's line holds the same bound on its own chord, as
-    /// every prefix of a run of two or more edges was checked while the run grew. Each run carries its walked edges.
+    /// The straight runs of <paramref name="edges"/>, and the stop line (<see cref="StopLine"/>) the last leg flies: a run
+    /// takes in the next edge while every node from its first to that edge's end lies within <see cref="PushPastChordFt"/> of
+    /// the chord between them, so a curve drawn as many short edges splits where its sagitta passes that; the bound holds
+    /// however finely it is drawn. On the chord fallback with every node from the chord's first edge to the stop within the
+    /// bound of the chord (<see cref="ChordLegStart"/>), the last leg starts at that edge: the runs before it end there, a run
+    /// that straddles it cut there. Otherwise the last run is re-split at the stop (<see cref="StopLineStart"/>); its piece
+    /// before the stop line holds the same bound on its own chord, as every prefix of a run of two or more edges was checked
+    /// while the run grew. Each run carries its walked edges.
     /// </summary>
-    private static List<PushPastRun> StraightRuns(IReadOnlyList<PushWalkEdge> edges)
+    private static (List<PushPastRun> Runs, PushStopLine StopLine) StraightRuns(IReadOnlyList<PushWalkEdge> edges, LatLon stopAt)
     {
         List<LatLon> nodes = [.. edges.Select(edge => edge.From.Position), edges[^1].To.Position];
+        PushStopLine stopLine = StopLine(edges, stopAt);
+        int? chordStart = ChordLegStart(edges, stopLine, stopAt);
         List<PushPastRun> runs = [];
         int first = 0;
-        for (int next = 1; next < edges.Count; next++)
+        for (int next = 1; next < (chordStart ?? edges.Count); next++)
         {
             if (!WithinChord(nodes.Skip(first).Take(next - first + 2), nodes[first], nodes[next + 1]))
             {
@@ -686,36 +704,100 @@ public static partial class GroundCommandHandler
             }
         }
 
-        int stopLineStart = StopLineStart(edges, first);
-        if (stopLineStart > first)
+        int lastLegStart = chordStart ?? StopLineStart(edges, first, stopLine, stopAt);
+        if (lastLegStart > first)
         {
-            runs.Add(PushPastRun.Of(edges, first, stopLineStart - 1));
+            runs.Add(PushPastRun.Of(edges, first, lastLegStart - 1));
         }
 
-        runs.Add(PushPastRun.Of(edges, stopLineStart, edges.Count - 1));
-        return runs;
+        runs.Add(PushPastRun.Of(edges, lastLegStart, edges.Count - 1));
+        return (runs, stopLine);
     }
+
+    /// <summary>
+    /// Where the last leg starts on the chord fallback (<see cref="PushStopLine.ChordFirstEdge"/>), an index into
+    /// <paramref name="edges"/>: the edge the chord starts at, when every start node from it to the stop lies within
+    /// <see cref="PushPastChordFt"/> of the chord; null when one lies farther off, or the stop line is an edge's own.
+    /// </summary>
+    private static int? ChordLegStart(IReadOnlyList<PushWalkEdge> edges, PushStopLine stopLine, LatLon stopAt) =>
+        (stopLine.ChordFirstEdge is { } chordFirst)
+        && WithinChord(edges.Skip(chordFirst).Select(edge => edge.From.Position), edges[chordFirst].From.Position, stopAt)
+            ? chordFirst
+            : null;
 
     /// <summary>
     /// Where the last leg starts, an index into <paramref name="edges"/>: walking back from the edge that holds the stop to
     /// the last run's first edge, <paramref name="lastRunFirst"/>, the furthest edge whose start node, and every start node
-    /// after it, lies within <see cref="PushPastChordFt"/> of the stop edge's line.
+    /// after it, lies within <see cref="PushPastChordFt"/> of <paramref name="stopLine"/>, measured from the infinite line
+    /// (where <see cref="ChordLegStart"/> measures from the chord's segment); on the chord fallback, reached here
+    /// only when a node from the chord's first edge to the stop lies more than <see cref="PushPastChordFt"/> off the chord
+    /// (<see cref="ChordLegStart"/>), the bound wins: it never goes back past the edge the chord starts at, and may start
+    /// after it. The stop edge's start node and the stop are on the line by construction
+    /// (<see cref="StopLine"/> falls back to the chord to the stop when either is off it), so either off it is a bug.
     /// </summary>
-    private static int StopLineStart(IReadOnlyList<PushWalkEdge> edges, int lastRunFirst)
+    private static int StopLineStart(IReadOnlyList<PushWalkEdge> edges, int lastRunFirst, PushStopLine stopLine, LatLon stopAt)
     {
-        PushWalkEdge stopEdge = edges[^1];
-        var line = new TrueHeading(stopEdge.BearingDeg);
+        var line = new TrueHeading(stopLine.BearingDeg);
         int start = edges.Count - 1;
-        while ((start > lastRunFirst) && (OffLineFt(edges[start - 1].From.Position, stopEdge.From.Position, line) <= PushPastChordFt))
+        double nodeFt = OffLineFt(edges[start].From.Position, stopLine.Through.Position, line);
+        double stopFt = OffLineFt(stopAt, stopLine.Through.Position, line);
+        if ((nodeFt > PushPastChordFt) || (stopFt > PushPastChordFt))
+        {
+            throw new InvalidOperationException(
+                $"the stop edge's start node {edges[start].From.Id} lies {nodeFt:F2} ft off the stop line, the stop {stopFt:F2} ft"
+            );
+        }
+
+        while ((start > lastRunFirst) && OnLine(edges[start - 1].From.Position, stopLine, line))
         {
             start--;
         }
 
-        return start;
+        return (stopLine.ChordFirstEdge is { } chordFirst) ? Math.Max(start, chordFirst) : start;
     }
+
+    /// <summary>
+    /// The line the last leg flies, a point on it and the tail's direction along it: the line of the nearest edge of at least
+    /// <see cref="PushPastChordFt"/> walking back from the stop over <paramref name="walked"/>, the whole walk from the join (a
+    /// shorter stop edge is a stub — a near-duplicate vertex, or a split at a bend — whose own bearing is off the centreline),
+    /// unless that line misses the stop, or a node between that edge and the stop, by more than
+    /// <see cref="PushPastChordFt"/>, when the chord from that edge's start node to the stop is flown instead; when every
+    /// edge is that short, the chord from the walk's first node to the stop.
+    /// </summary>
+    /// <param name="walked">The push taxiway's walked edges in walk order, the last holding the stop.</param>
+    /// <param name="stopAt">The stop.</param>
+    private static PushStopLine StopLine(IReadOnlyList<PushWalkEdge> walked, LatLon stopAt)
+    {
+        for (int i = walked.Count - 1; i >= 0; i--)
+        {
+            if (walked[i].LengthFt >= PushPastChordFt)
+            {
+                LatLon from = walked[i].From.Position;
+                var line = new TrueHeading(walked[i].BearingDeg);
+                bool drifts =
+                    (OffLineFt(stopAt, from, line) > PushPastChordFt)
+                    || walked.Skip(i + 1).Any(edge => OffLineFt(edge.From.Position, from, line) > PushPastChordFt);
+                return drifts
+                    ? new PushStopLine(walked[i].From, GeoMath.BearingTo(from, stopAt), i)
+                    : new PushStopLine(walked[i].From, walked[i].BearingDeg, null);
+            }
+        }
+
+        GroundNode join = walked[0].From;
+        return new PushStopLine(join, GeoMath.BearingTo(join.Position, stopAt), null);
+    }
+
+    private static bool OnLine(LatLon point, PushStopLine line, TrueHeading heading) =>
+        OffLineFt(point, line.Through.Position, heading) <= PushPastChordFt;
 
     private static double OffLineFt(LatLon point, LatLon through, TrueHeading line) =>
         Math.Abs(GeoMath.SignedCrossTrackDistanceNm(point, through, line)) * GeoMath.FeetPerNm;
+
+    /// <summary>The line the last leg of a PUSHP tow flies (<see cref="StopLine"/>): a node on it and the tail's direction along it.</summary>
+    /// <param name="Through">A node on the line.</param>
+    /// <param name="BearingDeg">The tail's direction of travel along the line, degrees true.</param>
+    /// <param name="ChordFirstEdge">The edge the chord fallback starts at, or null when the line is an edge's own.</param>
+    private readonly record struct PushStopLine(GroundNode Through, double BearingDeg, int? ChordFirstEdge);
 
     /// <summary>A straight run of the push taxiway: its walked edges in walk order.</summary>
     private readonly record struct PushPastRun(IReadOnlyList<PushWalkEdge> Edges)
@@ -790,7 +872,7 @@ public static partial class GroundCommandHandler
         {
             Log.LogDebug(
                 "[Pushback] {Callsign}: PUSHP past {Past} on {Twy}: X {AlongFt:F0} ft from join {Join} ({Side}), H {HalfFt:F1} ft,"
-                    + " fillet {TangentFt:F1} ft, clearance {ClearanceFt:F1} ft, line node {LineNode}, nose {Nose:F1}°",
+                    + " fillet {TangentFt:F1} ft, clearance {ClearanceFt:F1} ft, stop edge node {LineNode}, nose {Nose:F1}°",
                 callsign,
                 stop.Past.Label,
                 stop.Line.Taxiway,
@@ -983,7 +1065,7 @@ internal readonly record struct PushWalkEdge(GroundEdge Edge, GroundNode From, d
 }
 
 /// <summary>One line move of a PUSHP tow along the push taxiway (<see cref="GroundCommandHandler.PushPastLegs"/>).</summary>
-/// <param name="LineNode">The node the leg's line runs through: its chord's first node; on the last leg, the stop edge's start.</param>
+/// <param name="LineNode">The node the leg's line runs through: its chord's first node; on the last leg, a node on the stop line.</param>
 /// <param name="TravelTrueDeg">The tail's direction of travel along the line, degrees true.</param>
 /// <param name="LengthFt">How far the leg runs from its start node to its bend node (on the last leg, to the stop), feet.</param>
 /// <param name="StopAt">Where along the line the reference point stops: the turn's lead point, or the stop on the last leg.</param>
@@ -1038,8 +1120,8 @@ internal enum PushPastSide
 /// <param name="AlongFt">X's signed distance from the join in the tail-travel direction, feet.</param>
 /// <param name="StopAt">Where the reference point stops, on the push taxiway's centreline.</param>
 /// <param name="NoseOffsetFt">The nose's distance ahead of the reference point, feet.</param>
-/// <param name="NoseTrueDeg">The facing to end on: along the edge that holds the stop, degrees true.</param>
-/// <param name="LineNode">The node at the start of the edge that holds the stop: the tug's line runs through it.</param>
+/// <param name="NoseTrueDeg">The facing to end on: along the stop line, degrees true.</param>
+/// <param name="LineNode">The node at the start of the edge that holds the stop.</param>
 internal sealed record PushPastStop(
     PushPastLine Line,
     PushPastPoint Past,

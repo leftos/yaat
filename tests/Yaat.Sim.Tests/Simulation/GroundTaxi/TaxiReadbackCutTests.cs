@@ -615,11 +615,12 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The general block path with an unrelated handler readback ahead of the TAXI's: <c>DEPART SUNOL 270, TAXI B C, CROSS 28R</c>
-    /// from the 28L bar still rebuilds the TAXI's route readback, covering the CROSS, and keeps the DEPART's.
+    /// The general block path with a DEPART ahead of the TAXI: <c>DEPART SUNOL 270, TAXI B C, CROSS 28R</c> fired at the 28L bar
+    /// is judged as typed live, so the hold short refuses its driver (the DEPART) with the phase's own text and nothing of the
+    /// block applies.
     /// </summary>
     [Fact]
-    public void BlockApplyAction_UnrelatedReadbackBeforeTaxi_StillRebuildsTheRouteReadback()
+    public void BlockApplyAction_DepartAheadOfTaxiAtTheBar_RefusedWithTheDriverText()
     {
         (_, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
         AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(aircraft.Ground.Layout);
@@ -633,17 +634,60 @@ public class TaxiReadbackCutTests(ITestOutputHelper output)
             new CommandBlock()
         );
 
+        TaxiRoute? routeBefore = aircraft.Ground.AssignedTaxiRoute;
+
         CommandResult result = apply(aircraft, false);
 
-        Assert.True(result.Success, result.Message);
-        foreach (HandlerReadback each in result.PilotReadbacks)
+        Assert.False(result.Success, result.Message);
+        Assert.Equal("aircraft is holding short of 28L/10R; only CROSS/LUAW/CTO/HSC, FOLLOWG, a new TAXI, or DEL apply", result.Message);
+        Assert.Empty(result.PilotReadbacks);
+        Assert.IsType<HoldingShortPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.Same(routeBefore, aircraft.Ground.AssignedTaxiRoute);
+    }
+
+    /// <summary>
+    /// The readback settle with an unrelated handler readback ahead of the TAXI's (<c>DEPART SUNOL 270, TAXI B C, CROSS 28R</c>
+    /// from the 28L bar): the TAXI's route readback is rebuilt in its own place, covering the CROSS, and the DEPART's stays first.
+    /// </summary>
+    [Fact]
+    public void Settle_UnrelatedReadbackBeforeTaxi_RebuildsTheRouteReadbackInItsPlace()
+    {
+        (_, AircraftState aircraft) = StageAt28LBar(AutoCrossRunwayMode.Off);
+        AirportGroundLayout layout = Assert.IsType<AirportGroundLayout>(aircraft.Ground.Layout);
+        List<ParsedCommand> commands = Assert
+            .IsType<CompoundCommand>(CommandParser.ParseCompound("DEPART SUNOL 270, TAXI B C, CROSS 28R").Value)
+            .Blocks[0]
+            .Commands;
+        CommandResult taxi = GroundCommandHandler.TryTaxi(aircraft, Assert.IsType<TaxiCommand>(commands[1]), layout);
+        Assert.True(taxi.Success, taxi.Message);
+        CommandResult cross = GroundCommandHandler.TryCrossRunway(
+            aircraft,
+            Assert.IsType<CrossRunwayCommand>(commands[2]),
+            layout,
+            null,
+            ActiveRunways.Empty
+        );
+        Assert.True(cross.Success, cross.Message);
+        var depart = new HandlerReadback(
+            CanonicalCommandType.DepartFix,
+            new PilotSpeechText("depart SUNOL heading 270", "depart sunol heading two seven zero")
+        );
+        HandlerReadback taxiReadback = Assert.IsType<HandlerReadback>(taxi.PilotReadback);
+        HandlerReadback crossReadback = Assert.IsType<HandlerReadback>(cross.PilotReadback);
+        var settle = new BlockTaxiReadback();
+        settle.Observe(taxi);
+        settle.Observe(cross);
+
+        List<HandlerReadback> settled = settle.Settle([depart, taxiReadback, crossReadback], commands, aircraft);
+
+        foreach (HandlerReadback each in settled)
         {
             output.WriteLine($"readback {each.Command}: {each.Speech.Tts}");
         }
 
-        Assert.Equal(2, result.PilotReadbacks.Count);
-        Assert.Contains(result.PilotReadbacks, r => r.Command == CanonicalCommandType.DepartFix);
-        HandlerReadback route = Assert.Single(result.PilotReadbacks, r => r.Command != CanonicalCommandType.DepartFix);
+        Assert.Equal(2, settled.Count);
+        Assert.Same(depart, settled[0]);
+        HandlerReadback route = settled[1];
         Assert.Same(commands[2], Assert.Single(route.Covers));
         Assert.Equal("taxi via bravo, cross runway two eight left and runway two eight right, hold short of taxiway charlie", route.Speech.Tts);
     }

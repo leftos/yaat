@@ -220,9 +220,10 @@ public static class ArrivalParkingPicker
     }
 
     /// <summary>
-    /// The names of the <paramref name="stands"/> that take the type's wingspan (<see cref="StandFit.MaxWingspanFt"/>), ordinal. A
-    /// sidecar area's <c>maxAdg</c> (<paramref name="overrideAdg"/>) gives every stand the same cap, so it is asked once, which also
-    /// keeps its above-the-ceiling warning to one per area.
+    /// The names of the <paramref name="stands"/> that take the type, ordinal: the type's design group is at most the group of
+    /// the stand's cap (<see cref="StandFit.MaxWingspanFt"/>), so a spacing estimate that lands inside the group's span band
+    /// still takes the type. A sidecar area's <c>maxAdg</c> (<paramref name="overrideAdg"/>) gives every stand the same cap, so
+    /// it is asked once, which also keeps its above-the-ceiling warning to one per area.
     /// </summary>
     /// <param name="aircraftType">The type whose wingspan decides which stands fit.</param>
     /// <param name="layout">The airport's ground layout.</param>
@@ -235,10 +236,34 @@ public static class ArrivalParkingPicker
         List<(GroundNode Node, string Name)> stands
     )
     {
-        double spanFt = AircraftFootprint.ResolveWingspanFt(aircraftType);
+        AirplaneDesignGroup typeGroup = AirplaneDesignGroups.SmallestCoveringSpan(AircraftFootprint.ResolveWingspanFt(aircraftType));
         AirplaneDesignGroup ceiling = AirplaneDesignGroups.AirportCeiling(layout);
         double? areaCapFt = overrideAdg is null ? null : StandFit.MaxWingspanFt(layout, stands[0].Node, ceiling, overrideAdg);
-        return StandNames(stands.Where(s => spanFt <= (areaCapFt ?? StandFit.MaxWingspanFt(layout, s.Node, ceiling, null))));
+        return StandNames(stands.Where(s => TakesGroup(typeGroup, areaCapFt ?? StandFit.MaxWingspanFt(layout, s.Node, ceiling, null))));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="typeGroup"/> fits a stand capped at <paramref name="capFt"/>, by design group; a cap that is not
+    /// finite takes no type.
+    /// </summary>
+    private static bool TakesGroup(AirplaneDesignGroup typeGroup, double capFt) => double.IsFinite(capFt) && (typeGroup <= CapGroup(capFt));
+
+    /// <summary>
+    /// The design group a wingspan cap reads as, inclusively at the ceilings: the smallest group whose span ceiling is at least
+    /// <paramref name="capFt"/>, else the largest. A cap exactly on a ceiling — a sidecar <c>maxAdg</c>'s, or a clamp in
+    /// <see cref="StandFit.MaxWingspanFt"/> — reads as that ceiling's group, never one above it.
+    /// </summary>
+    private static AirplaneDesignGroup CapGroup(double capFt)
+    {
+        foreach (AirplaneDesignGroup group in Enum.GetValues<AirplaneDesignGroup>())
+        {
+            if (capFt <= AirplaneDesignGroups.MaxWingspanFt(group))
+            {
+                return group;
+            }
+        }
+
+        return AirplaneDesignGroup.VI;
     }
 
     /// <summary>The stands' trimmed names, each once, in ordinal order.</summary>

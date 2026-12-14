@@ -575,12 +575,13 @@ The airport argument is ICAO or FAA form.
 `ResolveApproachId(airportCode, shorthand)` maps a terse approach reference to a published approach
 id. It tries an exact id match first, then `ParseShorthand` (`:1851`) which decomposes into `(typeCode, runway, variant)`:
 
-- `TryStripTypePrefix` (`:1901`) recognizes spelled-out prefixes (`ILS`→`I`, `LOC`→`L`, `RNAV`→`H`, `GPS`→`P`, `VOR`→`V`,
+- `TryStripTypePrefix` (`:1901`) recognizes spelled-out prefixes (`ILS`→`I`, `LOC`→`L`, `RNAV`→`R`, then `H`, `GPS`→`P`, `VOR`→`V`,
   `NDB`→`N`, `LDA`→`X`, `TACAN`→`T`, `SDF`→`U`) and the single-letter `{letter}{digit}` form (e.g. `I28R`).
 - With a type code, it matches `TypeCode + Runway (+ optional variant suffix)`. On a miss it tries the **H↔R alternation** (RNAV
-  variants), so `H28R` will fall back to `R28R` and vice-versa.
-- With no type code (a bare runway like `28R`), it returns the best approach for that runway by **type priority** (`GetTypePriority`,
-  `:1949`): ILS < LOC < RNAV(GPS) < RNAV < GPS < everything else.
+  variants), so `H28R` will fall back to `R28R` and vice-versa; the typed `RNAV` shorthand maps to `R` first, then `H` (KOAK `RNAV28L` → `R28LY`). A circling approach carries its real type but resolves only by exact id.
+- With no type code (a bare runway like `28R`), it returns the best approach for that runway by **type priority** (`CifpParser.ApproachTypeRank`, the one table): ILS, LOC, RNAV (GPS), RNAV (RNP), GPS, then everything else.
+
+An approach's type is read from the ARINC 424 route type of its final-approach legs (record column 20), not from the first letter of its id; `CifpParser.ApproachTypeNames` names it (`H` "RNP", `B` "LOC BC", `J` "GLS", `M` and `Y` "MLS").
 
 `ResolveApproachCandidates(airportCode, shorthand)` (`:1148`) is the *multi-result* variant: when a shorthand matches several
 variants (e.g. `I17R` matching both `I17RX` and `I17RZ`), it returns all of them for `ApproachCommandHandler` to disambiguate by

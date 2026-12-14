@@ -35,7 +35,7 @@ These four hook in at four different points:
   (`SimulationEngine.ConflictAlerts` vs `EramConflicts`).
 - **Visual acquisition (field & FOLLOW traffic)** — **PostPhysics**, server-side: the field-acquisition block in
   `TickProcessor` (`~:1232–1360`). Plus a per-aircraft re-check inside the physics step via
-  `PilotObservationUpdater.Update` (step 10 of `FlightPhysics.Update`, runs after `UpdateCommandQueue`) for pending
+  `PilotObservationUpdater.Update` (the last step of `FlightPhysics.Update`, runs after `UpdateCommandQueue`) for pending
   `TrafficAcquisitionObservation` / `FieldAcquisitionObservation` queued by RTIS/RFIS. A traffic lookout ends unsighted
   after 2 minutes of sim time (`TrafficLookoutLifetimeSeconds`), or at touchdown when it was armed airborne, and the
   pilot then keys up once with "still negative contact on that traffic." (callsign in the RPO terminal only); a target
@@ -231,7 +231,7 @@ Every close-range conflict resolves **one-holds-one-goes** (deterministic holder
 | `Converging` | Routes share an upcoming node from different edges — yielder (farther from the node) holds, merge-order leader (nearer) proceeds through first |
 | `Crossing` | Paths cross. `ComputeClosingLimit` clears a mover laterally in two ways: the room along its current direction, and — against a **parked/held** obstacle only — the room along its remaining taxi route (`RouteLateralClearanceFt`: min point-to-segment distance over the next `distFt` + obstacle length of route, arcs read as chords). The route test exists because a mover braked mid-turn points between two alley lanes; without it an aircraft stopped inside a parked neighbour's stop ring (SFO alley lanes ~140 ft apart, B738 beside E75L needs ~131 ft) could never leave. Against a **moving** obstacle the current-direction lateral test runs only when the two are on near-parallel tracks with room to pass — `HasParallelTrackLateralRoom`: tracks within `ParallelTrackToleranceDeg` (20°) of parallel or anti-parallel and each aircraft's offset from the other's track above `RequiredLateralClearanceFt`; the same helper makes `ResolveHeadOn` (the 300 ft, ≥150° head-on hold, which has no lateral test of its own) stand down. 7110.65 has no taxiway-separation paragraph (its §3-1-1 NOTE, AIM 4-3-18.b and AIM 2-3-4.b.1 put wingtip avoidance on the pilot), so `WingtipBufferFt` and the 20° tolerance are detector-frame judgement calls; the helper also looks ahead: each aircraft is projected along the bearing of its current taxi-route segment (its travel direction when it has no route, or when the segment runs more than the tolerance off it — a tow, a finished route), so nose wander inside a lane does not spend the margin (a lane that curves within the horizon is still read as its current segment's chord, and just past a node that chord can be a short fillet piece up to the tolerance off the lane — both err towards losing the bypass, never granting it wrongly), for the longer of the pair's stopping times (ground speed ÷ `CategoryPerformance.TaxiDecelRate`, capped at `ParallelTrackLookAheadCapSeconds` = 12 s), and the bypass holds only while both signed offsets clear the requirement at both ends and neither changes sign — so two tracks converging inside the tolerance, or crossing each other's line within the horizon, lose it while there is still room to brake (an instantaneous test would let two pistons on twin lanes close through a 61 ft requirement with ~95 ft needed to stop). Without it SFO's parallel taxiways A and B (~160 ft apart, passes bottoming out at 238 ft inside the ~255 ft trail ring and the 300 ft head-on ring) crawled and stopped opposite-direction traffic (GC 28/01 bundle). A crossing more than 20° off parallel keeps the straight-line stop/trail rule. A crossing pair's closing direction is the path the aircraft will drive, not its nose (`ClosingDirectionDeg`): the bearing to the point max(half its length, `ClosingLookAheadFloorFt` = 50 ft) ahead along its route (a FOLLOWG follower's follow route, `FollowingPhase.DrivenRouteOf`), clamped to the route's last node, so a nose turned across the taxiway it is leaving does not count as closing. A push leg reads the reverse heading, a pull the heading; a parked or held aircraft has none; a routeless mover keeps its heading; and a degenerate current leg, or one whose far node lies behind the aircraft, falls back to the heading. Against a parked or held obstacle the mover's closing check reads its heading (`ClosingLimitFor`; the route's lateral clearance is checked separately), and the head-on fallback compares current headings |
 
-The navigator reads `Ground.SpeedLimit` via `ClampBySpeedLimit` (`GroundNavigator.cs:2603`) and never overruns it.
+The navigator reads `Ground.SpeedLimit` via `ClampBySpeedLimit` (`GroundNavigator.Speed.cs`) and never overruns it.
 
 Every taxi route the detector reads, for classification, the pair kinds, the give-way point and the look-ahead projection, is `FollowingPhase.DrivenRouteOf(aircraft)`: a `FOLLOWG` follower's follow route or clearing route while a follow is its current phase (null while it has neither), else `Ground.AssignedTaxiRoute`. A follower never drives the assigned route `FOLLOWG` leaves in place.
 
@@ -483,7 +483,7 @@ This split is the central design point and the source of a footgun:
   (`MaintainVisibilityToleranceFactor` — a stateless tracking credit that suppresses threshold chatter, since one tick
   of boundary noise irreversibly cancels a follow), contact is genuinely lost per AIM §5-5-11.a.3's "at all times"
   obligation (fog/haze is weather, not finding-geometry). It **deliberately skips the target-finding geometry**
-  (`BehindOwnship`, `OppositeSideOfRunway`, `OccludedByBank`, the type-based traffic detection range, and the airport
+  (`BehindOwnship` / `AirportBehind`, `OppositeSideOfRunway`, `OccludedByBank`, the type-based traffic detection range, and the airport
   horizon/conspicuity caps). The server calls the airport variant once `Approach.HasReportedFieldInSight` is true, and
   the traffic variant once `Approach.HasReportedTrafficInSight` is true. Rationale: the airport reference point is a
   single lat/lon proxy for a multi-acre polygon; at threshold crossing the ARP falls behind the nose, and a geometric
@@ -572,13 +572,10 @@ Then the ordered failure checks:
 
 1. `InClassA` — altitude ≥ 18000 ft (no visual approaches in Class A, 7110.65 §7-2-1.a).
 2. `AboveCeiling` — at/above any BKN/OVC layer (`FindBindingCeilingAbove`).
-3. `BehindOwnship` — bearing to field outside the ±120° field of view (`AirportForwardHemisphereDeg`; wider than the
-   ±110° traffic gate because a runway complex is visible out the side window without being foveated — AIM §8-1-6.c.2
-   arc plus a full head turn — covering a standard downwind through abeam-the-numbers).
+3. `AirportBehind` — bearing to the field more than 150° off the nose (`AirportViewLimitDeg`) while the aircraft is at least 1.5 NM from it horizontally (`AirportCloseInNm`). The FAA text puts no bearing limit on seeing the airport (AIM 5-4-23.a; 7110.65 7-4-3.a and .f), and a runway complex need not be foveated, so the airport's limit is far wider than the ±110° traffic gate and covers a downwind, abeam the numbers and a look back over the shoulder. Inside 1.5 NM the angle test is skipped: the pilot looks down at the field. Bank occlusion and range still apply there.
 4. `OccludedByBank` — high-wing occlusion during a turn (see below).
 5. `OutOfRange` — `distance > maxRange`.
-6. `OppositeSideOfRunway` (runway variant only) — bearing from airport to aircraft more than ±120° off the runway's
-   reciprocal, i.e. the aircraft would have to overfly the field to reach the approach end.
+6. `OppositeSideOfRunway` (runway variant only) — bearing from airport to aircraft more than ±120° off the runway's reciprocal, i.e. the aircraft would have to overfly the field to reach the approach end. Skipped inside `AirportCloseInNm`, where the aircraft is over or beside the field and that bearing says nothing about its side.
 
 ### The traffic-acquisition ladder — `TryAcquireTraffic`
 
@@ -588,7 +585,7 @@ maximum). Checks in order: `MixedCeiling`
 (`FindObstructingLayerBetween` — a BKN/OVC base strictly between the two altitudes, so one aircraft is above the deck
 and the other below), `BehindOwnship` (±110° — the AIM §8-1-6.c.2 ±100° eyes-only arc plus a ~10° head-turn credit;
 RTIS is an alerted search and the AIM's recommended scan starts "over the left shoulder" (§8-1-6.c.3), but a point
-target must still be foveated, so the credit is smaller than the airport's +20°), `OccludedByBank`, `OutOfRange`.
+target must still be foveated, so its limit is far tighter than the airport's 150°), `OccludedByBank`, `OutOfRange`.
 Level-flight wing occlusion in the 90–110° aft-of-abeam wedge is deliberately un-modeled (no high/low-wing attribute
 exists; AIM §8-1-8.j.1's "lift a wing" maneuver is the real-world mitigation).
 
@@ -707,7 +704,8 @@ here and have `aviation-sim-expert` review against the local FAA references.
 | `ModerateBankAltBuffer` | 500 | ft | Occlusion altitude buffer for moderate banks |
 | `NoseConeDeg` | 10.0 | deg | Target within nose cone is always visible |
 | `TrafficForwardHemisphereDeg` | 110.0 | deg | Traffic scan gate (point target must be in the forward scan) |
-| `AirportForwardHemisphereDeg` | 120.0 | deg | Airport field-of-view gate (AIM §8-1-6.c.2 arc + head turn) |
+| `AirportViewLimitDeg` | 150.0 | deg | Airport view limit off the nose (no FAA bearing limit on seeing the field) |
+| `AirportCloseInNm` | 1.5 | nm | Inside this horizontal distance the airport angle test and the runway-side test are skipped |
 | `SmToNm` | 0.869 | — | Statute-mile → nm for METAR visibility |
 | `MetarParser.UnrestrictedVisibilitySm` | 10.0 | SM | Reported vis at/above is right-censored ("10 or more") → no range cap |
 | `AirportSizeCap` floor/ceiling | 15 / 25 | nm | Conspicuity cap clamp |
@@ -760,7 +758,7 @@ here and have `aviation-sim-expert` review against the local FAA references.
   `Length` is **nm**. Mixing these up is the easiest mistake in this code.
 
 - **`TryMaintainAirportContact` / `TryMaintainTrafficContact` skip the finding-geometry on purpose.** They run weather
-  only: Class A + ceiling (+ the visibility-collapse distance check). Re-adding `BehindOwnship` / `OppositeSideOfRunway` /
+  only: Class A + ceiling (+ the visibility-collapse distance check). Re-adding `BehindOwnship` / `AirportBehind` / `OppositeSideOfRunway` /
   `OccludedByBank` / the type-detection or horizon/conspicuity range caps here regresses the "lost sight of the field at
   threshold crossing" and "lost sight of the traffic when the lead pulls ahead" fixes — the single-point ARP proxy falls
   behind the nose during the flare, and a faster lead legitimately opens the gap beyond its type detection range. The

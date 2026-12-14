@@ -2,16 +2,40 @@
 
 ## Unreleased
 
+### Added
+
+- "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
+- Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
+
 ### Changed
 
+- Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).
+- APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - A go-around on a published missed approach tracks the final approach course to the missed approach point before turning, and an ILS go-around waits for the runway threshold.
 - A missed approach whose first leg goes to a fix turns toward it at the missed approach point once 400 ft above the field, climbing on, instead of flying runway heading to the full altitude.
 - A go-around with only an altitude keeps the published missed approach on every approach that has one, levelling at that altitude.
 - A missed approach turns each leg the way the procedure codes it, the long way round when coded, flying over a fix before a turn of 170° or more, instead of always taking the shorter turn.
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
+- ASDE-X raises one OPP DIR LANDER, under one alert id, for an arrival against an aircraft rolling toward it near its own runway end, matching vNAS.
+- A CAPP on a radar vector holds the heading to the final course with no procedure turn, flying any crossing ahead, and joins even at a steep cut.
 
 ### Fixed
 
+- A vectored approach intercept still closing on the course no longer gives up after a fixed 3 minutes.
+- PUSH onto a taxiway that ends short of the push, such as Oakland stand 24 PUSH TE FACE S, pushes back, turns near the taxiway and pulls onto its end.
+- The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.
+- A wildcard taxi such as "@2*" and a gate-area taxi pick any free stand of the aircraft's design group, so tightly spaced stands like Oakland's take their usual airliners.
+- Speed adjustments on final stop at the final approach fix when it is closer than 5 NM, as 7110.65 5-7-1 says, for SPD, crossing speeds and auto-cancel alike.
+- A visual approach cleared past its join point flies the pattern, or joins on its own heading when that meets the final in time, instead of flying back to a join point behind it.
+- A queued or conditional block whose first command the aircraft cannot take when it fires is refused with the live warning, and the rest is discarded.
+- Re-issuing the same visual approach clearance while pilot reaction delay is on keeps pending WAIT commands, as it does without the delay.
+- Report field in sight (RFIS) works with the field overhead, abeam or up to 150° off the nose, and close in at any bearing.
+- A visual approach cleared from an assigned heading holds that heading until it meets the final at any angle, turning straight in only when already lined up.
+- A hold with an altitude command after it in the same block, such as "HOLDP SUNOL 184 R, DM 150", flies the leg that altitude needs, as drawn.
+- The approach report's separation is measured only to arrivals still on final, not to aircraft that already landed, went around or left.
+- A final approach that starts close in flies the wind-corrected approach speed, and a follower whose lead lands no longer speeds up on the intercept.
+- A PUSHP past a taxiway ends lined up on its centreline even where the drawn layout leaves a short stub edge at the stop.
+- A go-around with a climb in the same block, such as "CM 050, GA" inside the final approach fix, flies one go-around at that altitude.
 - A missed approach climbs to its final holding altitude, holding under an earlier at-or-below altitude until that fix, instead of stopping at the first fix's altitude.
 - Published missed approaches fly VI/CI legs to the intercept and VM/FM legs until vectored, and no longer turn back on an FA leg.
 - Aircraft on an approach or missed approach fly over a fix the procedure publishes as fly-over before turning, instead of turning up to 0.6 NM short of it.
