@@ -68,6 +68,20 @@ public static class TurnShape
     /// </summary>
     public static double InterceptLeadNm(TurnLeadInput turn) =>
         RadiusNm(turn.GroundSpeedKt, turn.TurnRateDegPerSec) + (LeadNm(turn) * Math.Sin(Math.Abs(turn.TurnDeg) * Math.PI / 180.0));
+
+    /// <summary>
+    /// Cross-track distance (nm) from a course at which <paramref name="turn"/> onto it starts when the turn is timed for a cut
+    /// of at most <paramref name="capDeg"/>: R (1 - cos theta_cap) + <see cref="LeadNm(TurnLeadInput)"/> sin theta, with R the
+    /// radius, theta the whole cut and theta_cap = min(theta, cap). A cut over the cap starts its turn late and goes through the
+    /// course by R (cos cap - cos theta) before it corrects back; at or under the cap it rolls out on the course.
+    /// </summary>
+    public static double CappedInterceptLeadNm(TurnLeadInput turn, double capDeg)
+    {
+        double thetaDeg = Math.Abs(turn.TurnDeg);
+        double cappedRad = Math.Min(thetaDeg, capDeg) * Math.PI / 180.0;
+        double radiusNm = RadiusNm(turn.GroundSpeedKt, turn.TurnRateDegPerSec);
+        return (radiusNm * (1.0 - Math.Cos(cappedRad))) + (LeadNm(turn) * Math.Sin(thetaDeg * Math.PI / 180.0));
+    }
 }
 
 /// <summary>

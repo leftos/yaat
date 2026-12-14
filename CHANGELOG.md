@@ -5,6 +5,7 @@
 ### Added
 
 - "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
+- Issuing a CAPP on a vector steeper than 7110.65 allows warns the instructor with the cut and the limit.
 - Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
 
 ### Changed
@@ -13,7 +14,7 @@
 - APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
 - ASDE-X raises one OPP DIR LANDER, under one alert id, for an arrival against an aircraft rolling toward it near its own runway end, matching vNAS.
-- A CAPP on a radar vector holds the heading to the final course with no procedure turn, flying any crossing ahead, and joins even at a steep cut.
+- A CAPP on a radar vector holds its heading to the final, flying any crossing ahead; a cut over 30° overshoots, reported once, then corrects back.
 
 ### Fixed
 

@@ -1904,6 +1904,19 @@ public sealed class FinalApproachPhaseDto : PhaseDto
 
     /// <summary>True once the one-shot pilot-decision go-around roll has been performed or suppressed. Defaults to false.</summary>
     public bool GoAroundRolled { get; init; }
+
+    /// <summary>The side of the course (+1 right, -1 left) an armed overshoot report's join came from; null (left out) when none
+    /// is armed, and in a recording made before the field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? OvershootReportFromSide { get; init; }
+
+    /// <summary>True once the armed join crossed to the far side of the course; null (left out) is false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OvershootCrossed { get; init; }
+
+    /// <summary>True once the pilot reported the overshoot, once per join; null (left out) is false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OvershootReported { get; init; }
 }
 
 public sealed class LandingPhaseDto : PhaseDto
@@ -2509,6 +2522,11 @@ public sealed class InterceptCoursePhaseDto : PhaseDto
     /// <summary>True for a visual approach's join onto the final; null (left out) is any other intercept.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? VisualJoin { get; init; }
+
+    /// <summary>True for a vectored CAPP's join, whose capture arms the final's overshoot report; null (left out) is any other
+    /// intercept, and a recording made before the field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ReportsOvershoot { get; init; }
 }
 
 public sealed class DepartureProcedurePhaseDto : PhaseDto

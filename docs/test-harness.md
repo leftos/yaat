@@ -418,6 +418,8 @@ To sample each physics sub-tick of a second rather than only its end, drive the 
 
 A ground stop test that needs the speed on every sub-tick, or a corner or line-up test that measures the path (`TickUntil` samples once a second, which places an event up to a second of travel off), uses `Helpers/SubTickDriver.cs` (`TickSubTicksUntil(engine, callsign, until, maxSeconds, eachSubTick)`: the same hand-driven sequence, calling back after each sub-tick, returning the aircraft once `until` holds or null) with `Helpers/SpeedLossWatch.cs`, which samples the largest speed lost in one sub-tick. It leaves out only the final take of a stop, from ≤ 3 kt (`TaxiingPhase.StartNodeHoldArmSpeedKts`) to 0, so a dead stop from speed shows.
 
+A test that measures where a phase acts on a capture point (an intercept's turn start, a lead distance) uses `SubTickDriver` too: `TickOneSecond` hides four physics sub-ticks and the phase acts on the state before each one, so a per-second sample places the capture up to a second of travel off. The bare test engine flies `TurnModel.Instant`, so `TurnShape.LeadNm` is 0 there and an intercept's lead is the radius alone. Output a passing test writes reaches the gate log only through `--report-xunit-trx` (see the TRX report row above).
+
 **Raw `GeoJsonParser.Parse` needs the nav DB only for runway crossings.** `GeoJsonParser.Parse(airportId, geoJson, runwayAirportCode)`
 runs `RunwayCrossingDetector.DetectRunwayCrossings`, which reads `NavigationDatabase.Instance` — so a non-null `runwayAirportCode` (e.g.
 `"OAK"`) throws `NavigationDatabase not initialized` in a test that hasn't loaded nav data. A test that only needs the graph or fillet

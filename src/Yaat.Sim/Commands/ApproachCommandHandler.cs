@@ -664,8 +664,10 @@ public static class ApproachCommandHandler
                 ForcedIntercept = cmd.Force,
                 // A usable vector joins the course at its cut rather than busting through, as a JLOC does.
                 RelaxedJoin = vector.Usable,
+                ReportsOvershoot = vector.Usable,
                 TimeoutSeconds = vector.TimeoutSeconds,
             };
+            AdviseSteepVectoredCut(aircraft, vector, immClearance.ApproachId, approachRunway);
             AddVectoredChain(aircraft.Phases, intercept, fixesAhead, aircraft.AircraftType);
 
             StartPhases(aircraft);
@@ -4218,6 +4220,74 @@ public static class ApproachCommandHandler
     {
         /// <summary>Where the vector, flown from <paramref name="position"/>, meets the final course.</summary>
         public LatLon InterceptPointFrom(LatLon position) => GeoMath.ProjectPoint(position, Join.Heading, Join.DistanceToCenterlineNm);
+    }
+
+    /// <summary>
+    /// The instructor's advisory when a usable vector's cut, judged on the track it makes good in the wind, exceeds 7110.65 5-9-2
+    /// TBL 5-9-1 where it meets the final (<see cref="InterceptAngleLimits.MaxAngleForCategory"/>): the aircraft will capture late
+    /// and overshoot. The cut is judged as the intercept judges it: against the final approach course, and against the runway
+    /// number on an aligned straight-in (<see cref="InterceptCoursePhase.AlignedRunwayNumberHeading(string, TrueHeading, double)"/>).
+    /// </summary>
+    private static void AdviseSteepVectoredCut(AircraftState aircraft, CappVector vector, string approachId, RunwayInfo runway)
+    {
+        if (!vector.Usable)
+        {
+            return;
+        }
+
+        TrueHeading track = TrackOnHeading(aircraft, vector.Join.Heading);
+        double cut = track.AbsAngleTo(vector.FinalCourse);
+        if (InterceptCoursePhase.AlignedRunwayNumberHeading(approachId, vector.FinalCourse, aircraft.Declination) is { } rwyMag)
+        {
+            cut = Math.Min(cut, track.ToMagnetic(aircraft.Declination).AbsAngleTo(rwyMag));
+        }
+
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        double limit = InterceptAngleLimits.MaxAngleForCategory(category, DistanceOutsideApproachGateNm(aircraft, vector, runway));
+        if (Math.Round(cut) > limit)
+        {
+            // Only a cut past the flat 30 degrees is a capped join that goes through the course; the close-in row's 20 degrees
+            // can be exceeded by a cut that still rolls out on it.
+            string overshoot = Math.Round(cut) > InterceptCoursePhase.CappedLeadCutDeg ? " — expect overshoot" : "";
+            aircraft.PendingWarnings.Add(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"CAPP {approachId}: {cut:F0}° intercept exceeds 7110.65 5-9-2 TBL 5-9-1 maximum {limit:F0}°{overshoot}"
+                )
+            );
+        }
+    }
+
+    /// <summary>The track <paramref name="heading"/> makes good at the aircraft's true airspeed in its last observed wind.</summary>
+    private static TrueHeading TrackOnHeading(AircraftState aircraft, TrueHeading heading)
+    {
+        double tasKts = WindInterpolator.IasToTas(aircraft.IndicatedAirspeed, aircraft.Altitude);
+        double headingRad = heading.Degrees * (Math.PI / 180.0);
+        double northKts = (tasKts * Math.Cos(headingRad)) + aircraft.WindComponents.N;
+        double eastKts = (tasKts * Math.Sin(headingRad)) + aircraft.WindComponents.E;
+        if ((northKts == 0.0) && (eastKts == 0.0))
+        {
+            return heading;
+        }
+
+        return new TrueHeading(((Math.Atan2(eastKts, northKts) * (180.0 / Math.PI)) + 360.0) % 360.0);
+    }
+
+    /// <summary>
+    /// How far outside the approach gate the vector meets the final, as the final approach grades its capture: the gate is two
+    /// miles inside the runway's minimum intercept distance (7110.65 5-9-1), measured from the landing threshold.
+    /// </summary>
+    private static double DistanceOutsideApproachGateNm(AircraftState aircraft, CappVector vector, RunwayInfo runway)
+    {
+        double displacementFt = LandingThreshold.DisplacementFt(runway, aircraft.Ground.Layout);
+        double minInterceptNm = ApproachGateDatabase.GetMinInterceptDistanceNm(
+            runway.AirportId,
+            runway.Designator,
+            displacementFt / GeoMath.FeetPerNm
+        );
+        double approachGateNm = minInterceptNm - 2.0;
+        LatLon meets = vector.InterceptPointFrom(aircraft.Position);
+        return GeoMath.DistanceNm(meets, LandingThreshold.Resolve(runway, aircraft.Ground.Layout)) - approachGateNm;
     }
 
     /// <summary>The vector a CAPP is judged on, read before the clearance drops the assigned heading.</summary>

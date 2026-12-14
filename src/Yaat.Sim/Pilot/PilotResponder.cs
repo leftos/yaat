@@ -3049,6 +3049,18 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// A vectored CAPP's join cut steep enough to carry the aircraft past full-scale deflection on the far side of the course: the
+    /// pilot says so once and corrects back. Never an unable: the approach stays in force. Without a localizer the call names the
+    /// final approach course.
+    /// </summary>
+    public static PilotSpeechText BuildWentThroughFinalCourse(AircraftState aircraft, bool hasLocalizer)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        string terminal = hasLocalizer ? "went through the localizer, correcting back." : "went through the final approach course, correcting back.";
+        return new PilotSpeechText(terminal, $"{spoken}, {terminal}");
+    }
+
+    /// <summary>
     /// A visual approach's join onto the final never met the centerline in the time its vector predicted, so the pilot asks for
     /// vectors. A visual join has no localizer to name, so the call names the runway's final.
     /// </summary>

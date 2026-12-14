@@ -62,6 +62,12 @@ public sealed class InterceptCoursePhase : Phase
 
     private const double AlreadyOnCourseThresholdNm = 0.15;
     private const double SpeedAnticipationThresholdNm = 2.0;
+
+    /// <summary>
+    /// The cut a vectored CAPP's join times its turn for (7110.65 TBL 5-9-1's 30-degree row): a steeper cut starts the turn late and
+    /// overshoots. A YAAT judgement anchored to that row, not an FAA figure.
+    /// </summary>
+    internal const double CappedLeadCutDeg = 30.0;
     internal const double InterceptSpeedFasMultiplier = 1.3;
 
     /// <summary>How long an intercept is flown before the pilot gives up, unless the install site sets a longer one.</summary>
@@ -118,6 +124,13 @@ public sealed class InterceptCoursePhase : Phase
     public bool RelaxedJoin { get; init; }
 
     /// <summary>
+    /// When true (a CAPP's relaxed join on a usable vector only, never a JFAC/JLOC or a visual join), the capture arms the final
+    /// approach's overshoot report (<see cref="Tower.FinalApproachPhase.ArmOvershootReport"/>): the pilot says once that the join went
+    /// through the localizer when the overshoot passes full-scale deflection.
+    /// </summary>
+    public bool ReportsOvershoot { get; init; }
+
+    /// <summary>
     /// Seconds after which the pilot, never having reached the centerline, asks for vectors. A visual join, a CAPP on a vector,
     /// a PTAC and a JLOC/JFAC set the predicted time to the centerline plus a margin, never under
     /// <see cref="DefaultTimeoutSeconds"/>; every other intercept keeps the default.
@@ -149,6 +162,7 @@ public sealed class InterceptCoursePhase : Phase
                 AssignedInterceptHeading = AssignedInterceptHeading,
                 ForcedIntercept = ForcedIntercept,
                 RelaxedJoin = RelaxedJoin,
+                ReportsOvershoot = ReportsOvershoot,
                 TimeoutSeconds = TimeoutSeconds,
                 VisualJoin = VisualJoin,
             }
@@ -248,10 +262,17 @@ public sealed class InterceptCoursePhase : Phase
 
         ApplyPreFinalSpacing(ctx, crossTrack);
 
-        // Already on the centerline with heading roughly aligned — complete immediately.
-        if ((crossTrack < AlreadyOnCourseThresholdNm) && (ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading) <= maxAlignmentDeg))
+        // Already on the centerline with heading roughly aligned — complete immediately. Not for a vectored CAPP cutting steeper
+        // than CappedLeadCutDeg: it turns at its capped lead, which for a slow aircraft lies inside this band, so capturing here
+        // would start the turn early and fly out the overshoot the join is meant to show.
+        bool cappedJoin = IsCappedJoin(ReportsOvershoot, aircraftHeading.SignedAngleTo(FinalApproachCourse));
+        if (
+            !cappedJoin
+            && (crossTrack < AlreadyOnCourseThresholdNm)
+            && (ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading) <= maxAlignmentDeg)
+        )
         {
-            return Capture(ctx, aircraftHeading, crossTrack, "already on course");
+            return Capture(ctx, aircraftHeading, signedCrossTrack, "already on course");
         }
 
         // Anticipation: compute the turn radius and begin turning before crossing the
@@ -265,8 +286,9 @@ public sealed class InterceptCoursePhase : Phase
         // but assigned 150° vs rwy 120° = 30° (passes, and the aircraft is on the heading the
         // controller gave).
         double turnRate = ctx.Aircraft.Targets.TurnRateOverride ?? AircraftPerformance.TurnRate(ctx.AircraftType, ctx.Category);
-        double leadDistNm = TurnShape.InterceptLeadNm(
-            TurnLeadInput.Of(ctx.Aircraft, aircraftHeading.SignedAngleTo(FinalApproachCourse), turnRate, ctx.Category, ctx.TurnModel)
+        double leadDistNm = CaptureLeadNm(
+            TurnLeadInput.Of(ctx.Aircraft, aircraftHeading.SignedAngleTo(FinalApproachCourse), turnRate, ctx.Category, ctx.TurnModel),
+            ReportsOvershoot
         );
 
         if (crossTrack <= leadDistNm)
@@ -288,7 +310,7 @@ public sealed class InterceptCoursePhase : Phase
 
             if (legalIntercept)
             {
-                return Capture(ctx, aircraftHeading, crossTrack, $"anticipated (lead={leadDistNm:F2}nm)");
+                return Capture(ctx, aircraftHeading, signedCrossTrack, $"anticipated (lead={leadDistNm:F2}nm)");
             }
         }
 
@@ -301,7 +323,7 @@ public sealed class InterceptCoursePhase : Phase
                 double effectiveDiff = ComputeEffectiveHeadingDiff(ctx, ctx.Aircraft.TrueHeading);
                 if (effectiveDiff <= maxAlignmentDeg)
                 {
-                    return Capture(ctx, aircraftHeading, crossTrack, "centerline crossing");
+                    return Capture(ctx, aircraftHeading, signedCrossTrack, "centerline crossing");
                 }
 
                 // Bust-through: heading too far off to capture
@@ -348,6 +370,21 @@ public sealed class InterceptCoursePhase : Phase
     }
 
     /// <summary>
+    /// The cross-track distance at which the turn onto the course starts: a vectored CAPP's join (<paramref name="reportsOvershoot"/>)
+    /// cutting the course at more than <see cref="CappedLeadCutDeg"/> times its turn for that cut
+    /// (<see cref="TurnShape.CappedInterceptLeadNm"/>), so it goes through the course and corrects back; every other turn rolls out
+    /// on the course (<see cref="TurnShape.InterceptLeadNm"/>).
+    /// </summary>
+    private static double CaptureLeadNm(TurnLeadInput turn, bool reportsOvershoot) =>
+        IsCappedJoin(reportsOvershoot, turn.TurnDeg) ? TurnShape.CappedInterceptLeadNm(turn, CappedLeadCutDeg) : TurnShape.InterceptLeadNm(turn);
+
+    /// <summary>
+    /// A vectored CAPP's join (<paramref name="reportsOvershoot"/>) whose turn onto the course (<paramref name="turnDeg"/>, signed)
+    /// is steeper than <see cref="CappedLeadCutDeg"/>: it turns at the capped lead, and the "already on course" band never captures it.
+    /// </summary>
+    private static bool IsCappedJoin(bool reportsOvershoot, double turnDeg) => reportsOvershoot && (Math.Abs(turnDeg) > CappedLeadCutDeg);
+
+    /// <summary>
     /// A follower joining the course (inside <see cref="SpeedAnticipationThresholdNm"/>, once the intercept speed is set)
     /// spaces on its lead by slowing from the intercept speed toward its approach speed.
     /// </summary>
@@ -388,7 +425,7 @@ public sealed class InterceptCoursePhase : Phase
     /// <paramref name="trueHeading"/>. Takes the minimum of: that heading vs the final approach course,
     /// that heading in magnetic vs the runway number, and the controller's assigned magnetic heading vs
     /// the runway number. The two runway-number terms apply only on an aligned straight-in (see
-    /// <see cref="AlignedRunwayNumberHeading"/>); on an offset final the course is the only measure.
+    /// <see cref="AlignedRunwayNumberHeading(PhaseContext)"/>); on an offset final the course is the only measure.
     /// The approach grade judges the capture's angle by the same rule (see <see cref="Capture"/>).
     /// </summary>
     private double ComputeEffectiveHeadingDiff(PhaseContext ctx, TrueHeading trueHeading)
@@ -411,8 +448,9 @@ public sealed class InterceptCoursePhase : Phase
         return effectiveDiff;
     }
 
-    private bool Capture(PhaseContext ctx, TrueHeading aircraftHeading, double crossTrack, string reason)
+    private bool Capture(PhaseContext ctx, TrueHeading aircraftHeading, double signedCrossTrack, string reason)
     {
+        double crossTrack = Math.Abs(signedCrossTrack);
         ctx.Targets.TargetTrueHeading = FinalApproachCourse;
         ctx.Targets.AssignedMagneticHeading = null;
         ctx.Targets.PreferredTurnDirection = null;
@@ -440,6 +478,11 @@ public sealed class InterceptCoursePhase : Phase
             {
                 CheckInterceptLegality(ctx, clearance, captureDistNm);
             }
+        }
+
+        if (ReportsOvershoot)
+        {
+            ArmFinalOvershootReport(ctx, signedCrossTrack);
         }
 
         double headingDiff = aircraftHeading.AbsAngleTo(FinalApproachCourse);
@@ -472,6 +515,16 @@ public sealed class InterceptCoursePhase : Phase
             }
         }
         return true;
+    }
+
+    /// <summary>
+    /// Arms the final approach's overshoot report with the side of the course the join came from: the side of the last tick
+    /// before the capture (a capture at the centerline crossing has already flipped sides), else of this one.
+    /// </summary>
+    private void ArmFinalOvershootReport(PhaseContext ctx, double signedCrossTrack)
+    {
+        int fromSide = Math.Sign(_previousSignedCrossTrack ?? signedCrossTrack);
+        ctx.Aircraft.Phases?.Phases.OfType<Tower.FinalApproachPhase>().FirstOrDefault()?.ArmOvershootReport(fromSide);
     }
 
     /// <summary>
@@ -566,9 +619,9 @@ public sealed class InterceptCoursePhase : Phase
     /// Null when the id carries no parseable runway number (a circling approach such as "VDM-A", or
     /// an unprefixed id).
     /// </summary>
-    private MagneticHeading? RunwayNumberHeading()
+    private static MagneticHeading? RunwayNumberHeading(string? approachId)
     {
-        if (ApproachId is null || RunwayIdentifier.FromApproachId(ApproachId) is not { } designator)
+        if (approachId is null || RunwayIdentifier.FromApproachId(approachId) is not { } designator)
         {
             return null;
         }
@@ -588,14 +641,21 @@ public sealed class InterceptCoursePhase : Phase
     /// Null on an offset final (LDA/SDF/localizer back-course), where the runway number says nothing
     /// about the course the aircraft must intercept, and null when the id carries no runway number.
     /// </summary>
-    private MagneticHeading? AlignedRunwayNumberHeading(PhaseContext ctx)
+    private MagneticHeading? AlignedRunwayNumberHeading(PhaseContext ctx) =>
+        AlignedRunwayNumberHeading(ApproachId, FinalApproachCourse, ctx.Aircraft.Declination);
+
+    /// <summary>
+    /// <see cref="AlignedRunwayNumberHeading(PhaseContext)"/> for <paramref name="approachId"/> onto <paramref name="finalCourse"/>
+    /// at <paramref name="declination"/>: the runway-number heading when the course is an aligned straight-in, else null.
+    /// </summary>
+    internal static MagneticHeading? AlignedRunwayNumberHeading(string? approachId, TrueHeading finalCourse, double declination)
     {
-        if (RunwayNumberHeading() is not { } rwyMag)
+        if (RunwayNumberHeading(approachId) is not { } rwyMag)
         {
             return null;
         }
 
-        MagneticHeading facMag = FinalApproachCourse.ToMagnetic(ctx.Aircraft.Declination);
+        MagneticHeading facMag = finalCourse.ToMagnetic(declination);
         return facMag.AbsAngleTo(rwyMag) <= AlignedFinalToleranceDeg ? rwyMag : null;
     }
 
@@ -688,6 +748,7 @@ public sealed class InterceptCoursePhase : Phase
             ApproachSpeedSet = _approachSpeedSet,
             ForcedIntercept = ForcedIntercept,
             RelaxedJoin = RelaxedJoin,
+            ReportsOvershoot = ReportsOvershoot ? true : null,
             TimeoutSeconds = TimeoutSeconds == DefaultTimeoutSeconds ? null : TimeoutSeconds,
             VisualJoin = VisualJoin ? true : null,
         };
@@ -703,6 +764,7 @@ public sealed class InterceptCoursePhase : Phase
             AssignedInterceptHeading = dto.AssignedInterceptHeadingDeg is { } hdg ? new MagneticHeading(hdg) : null,
             ForcedIntercept = dto.ForcedIntercept,
             RelaxedJoin = dto.RelaxedJoin,
+            ReportsOvershoot = dto.ReportsOvershoot ?? false,
             TimeoutSeconds = dto.TimeoutSeconds ?? DefaultTimeoutSeconds,
             VisualJoin = dto.VisualJoin ?? false,
             Status = (PhaseStatus)dto.Status,
