@@ -2364,6 +2364,23 @@
     "Solo": false
   },
   {
+    "File": "yaat3785-oak-s1-oak7-eval-prep-recording.yaat-bug-report-bundle.zip",
+    "Commands": 400,
+    "ByKind": {
+      "ActiveRunways": 1,
+      "AddAircraft": 1,
+      "Compound": 152,
+      "Delete": 4,
+      "FlightPlan": 3,
+      "SetActivePosition": 3,
+      "Strip": 236
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 3,
+    "Solo": false
+  },
+  {
     "File": "zoa-ncta-non-student-auto-accept-recording.zip",
     "Commands": 106,
     "ByKind": {

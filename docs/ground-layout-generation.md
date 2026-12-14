@@ -318,6 +318,7 @@ File: `src/Yaat.Sim/Data/Airport/StandFit.cs`
 - **Span**: the smallest lateral gap to a counting neighbour, taken as shared by two aircraft of the same span, less the wingtip clearance of the design group the span falls in (10 ft for ADG I and II, 15 ft for III, 25 ft for IV to VI), capped at that group's wingspan ceiling. Never below ADG I's ceiling.
 - **No neighbour**: the airport's ceiling, the design group of its widest runway. The estimate never exceeds that ceiling.
 - **Override**: a sidecar `parkingAreas[].maxAdg` replaces the estimate for the area's stands, above or below it (an override above the airport ceiling is logged and used). See [`ARTCC_CUSTOMIZATION.md`](../ARTCC_CUSTOMIZATION.md).
+- **Pools**: `ArrivalParkingPicker`'s free-stand pools (a wildcard `TAXI … @2*` and a `@GATE` remark area) compare design groups, not raw feet: a type fits a stand when its group (from its wingspan) is at most the stand's group, the smallest group whose wingspan ceiling is at least `MaxWingspanFt` (a cap exactly on a ceiling, as a sidecar `maxAdg` gives, reads as that group). A spacing estimate inside a group's span band therefore still takes that group's types.
 
 The clearances are ICAO Annex 14 stand clearances by code letter, which share ADG I to VI's span bands: industry practice, not an FAA figure.
 

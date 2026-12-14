@@ -16,6 +16,7 @@
 ### Fixed
 
 - The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.
+- A wildcard taxi such as "@2*" and a gate-area taxi pick any free stand of the aircraft's design group, so tightly spaced stands like Oakland's take their usual airliners.
 - Speed adjustments on final stop at the final approach fix when it is closer than 5 NM, as 7110.65 5-7-1 says, for SPD, crossing speeds and auto-cancel alike.
 - A visual approach cleared past its join point flies the pattern, or joins on its own heading when that meets the final in time, instead of flying back to a join point behind it.
 - A queued or conditional block whose first command the aircraft cannot take when it fires is refused with the live warning, and the rest is discarded.

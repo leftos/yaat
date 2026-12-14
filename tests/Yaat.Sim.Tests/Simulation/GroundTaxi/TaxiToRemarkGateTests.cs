@@ -48,28 +48,38 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
     private static readonly string[] SignatureStands = ["SIG1", "SIG2", "SIG3", "SIG4", "SIG5", "SIG6", "SIG7", "SIG8", "SIG9", "SIG10"];
 
     /// <summary>
-    /// The Signature stands whose spacing takes a GLF4's 77.8 ft span: SIG1 (79.0 ft) and SIG6 (79.4 ft); SIG2, the next
-    /// widest, takes 76.5 ft (StandFitTests' SIG estimates).
+    /// The Signature stand whose cap reads group III, so <see cref="MidSpanType"/> (group III) fits it: SIG6 (79.4 ft). SIG1
+    /// caps 79.0 ft, exactly II's ceiling, which reads group II; every other stand caps 76.5 ft or less (StandFitTests' SIG
+    /// estimates).
     /// </summary>
-    private static readonly string[] MidSpanFitting = ["SIG1", "SIG6"];
+    private static readonly string[] MidSpanFitting = ["SIG6"];
 
-    /// <summary>The stand UAL733 in a GLF4 draws from <see cref="MidSpanFitting"/> with nothing taken.</summary>
+    /// <summary>The stand UAL733 in <see cref="MidSpanType"/> draws from <see cref="MidSpanFitting"/> with nothing taken.</summary>
     private const string MidSpanPick = "SIG6";
 
-    /// <summary>The stand UAL733 in an A320, which no Signature stand fits, draws from all of <see cref="SignatureStands"/>.</summary>
+    /// <summary>The stand UAL733 in <see cref="NoFitType"/> draws from all of <see cref="SignatureStands"/>.</summary>
     private const string WholeAreaPick = "SIG9";
 
-    /// <summary>A Gulfstream IV (77.8 ft span): it fits some of the Signature stands, not all of them.</summary>
-    private const string MidSpanType = "GLF4";
+    /// <summary>
+    /// An A320 (117.5 ft span, group III): it fits SIG6, whose cap reads group III, and not the rest of the Signature stands,
+    /// whose caps read group II.
+    /// </summary>
+    private const string MidSpanType = "A320";
+
+    /// <summary>A Gulfstream IV (77.8 ft span, group II): it fits every Signature stand, whose caps read group II or III.</summary>
+    private const string FitsAllType = "GLF4";
+
+    /// <summary>The stand UAL733 draws from all of <see cref="SignatureStands"/> when every one fits it.</summary>
+    private const string FitsAllPick = "SIG9";
+
+    /// <summary>A Boeing 757-200 (134.8 ft span, group IV), which no Signature stand's cap reaches.</summary>
+    private const string NoFitType = "B752";
 
     /// <summary>The type parked on the stands an area test fills.</summary>
     private const string ParkedType = "C172";
 
-    /// <summary>The T421 node a GLF4 holds at when every Signature stand it fits is taken (measured: tail 156 ft from C).</summary>
-    private const int GlfFullAreaHoldNode = 2323;
-
-    /// <summary>The T421 node an A320 holds at when every Signature stand is taken (measured: tail 156 ft from C).</summary>
-    private const int A320FullAreaHoldNode = 2328;
+    /// <summary>The T421 node an A320 holds at when the Signature area is full for it (measured: tail 156 ft from C).</summary>
+    private const int FullAreaHoldNode = 2328;
 
     /// <summary>What the pilot says on stopping at the ramp edge of a full area, its callsign leading.</summary>
     private const string NoParkingReport = "UAL733, holding on T421 at the SIGNATURE ramp, no parking available, request instructions";
@@ -150,11 +160,11 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
             return;
         }
 
-        Park(ground, "PRK1", MidSpanPick);
+        Park(ground, "PRK1", FitsAllPick);
 
-        string picked = ClearToArea(ground, MidSpanType);
+        string picked = ClearToArea(ground, FitsAllType);
 
-        Assert.Equal(Assert.Single(MidSpanFitting, s => s != MidSpanPick), picked);
+        Assert.Equal("SIG8", picked);
     }
 
     /// <summary>
@@ -171,7 +181,7 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
 
         AircraftState aircraft = SpawnHeldAtFullArea(ground);
 
-        AssertHeldAtRampEdge(ground, aircraft, MidSpanType, GlfFullAreaHoldNode);
+        AssertHeldAtRampEdge(ground, aircraft, MidSpanType, FullAreaHoldNode);
     }
 
     /// <summary>Case 3's readback: the area as the remark spells it, as when a stand in it is free.</summary>
@@ -287,8 +297,8 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// UAL733 in a GLF4 on C cleared by <paramref name="command"/> while every fitting stand is taken, then the last fitting
-    /// stand freed by removing the aircraft <see cref="ParkOnEach"/> parked there; every pilot speech UAL733 makes goes to
+    /// UAL733 in <see cref="MidSpanType"/> on C cleared by <paramref name="command"/> while every fitting stand is taken, then the
+    /// last fitting stand freed by removing the aircraft <see cref="ParkOnEach"/> parked there; every pilot speech UAL733 makes goes to
     /// <paramref name="reports"/>.
     /// </summary>
     private static (AircraftState Aircraft, string Freed) ClearedToFullAreaThenFreed(SfoGround ground, string command, List<PilotSpeechText> reports)
@@ -368,12 +378,12 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
             return;
         }
 
-        string picked = ClearToArea(ground, AircraftType);
+        string picked = ClearToArea(ground, NoFitType);
 
         Assert.Equal(WholeAreaPick, picked);
     }
 
-    /// <summary>Case 5: every stand in the area is taken: the A320 holds on T421 too, further along for its longer tail.</summary>
+    /// <summary>Case 5: every stand in the area is taken: the A320 holds on T421 clear of C.</summary>
     [Fact]
     public void TaxiAtGate_ParkingAreaRemark_EveryStandTaken_HoldsOnTheRampLaneClearOfC()
     {
@@ -388,7 +398,7 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
         CommandResult result = ground.Engine.SendCommand(Callsign, "TAXIAUTO @GATE");
 
         Assert.True(result.Success, result.Message);
-        AssertHeldAtRampEdge(ground, aircraft, AircraftType, A320FullAreaHoldNode);
+        AssertHeldAtRampEdge(ground, aircraft, AircraftType, FullAreaHoldNode);
     }
 
     /// <summary>
@@ -419,6 +429,35 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
         AssertRefused(result, aircraft, "UAL733's remarks name parking area NOWHERE, which matches no stand at this airport; name the stand with @");
         Assert.True(controlResult.Success, controlResult.Message);
         Assert.Equal("SIG5", Assert.IsType<TaxiRoute>(controlAircraft.Ground.AssignedTaxiRoute).DestinationParking);
+    }
+
+    /// <summary>
+    /// An area the sidecar authors <c>maxAdg</c> III caps every stand at ADG III's ceiling (118 ft), which reads as group III
+    /// inclusively: a group IV type does not fit it, so the pool falls back to the whole area, while a group III type does.
+    /// </summary>
+    [Fact]
+    public void TaxiAtGate_AreaAuthoredMaxAdgIII_DoesNotFitAGroupIVType()
+    {
+        TestVnasData.EnsureInitialized();
+        if ((TestVnasData.NavigationDb is not { } navDb) || (new TestAirportGroundData().GetLayout("SFO") is not { } layout))
+        {
+            return;
+        }
+
+        var sidecars = new AirportSidecarCatalog([
+            new AirportSidecar("KSFO") { ParkingAreas = [new ParkingAreaAlias("SIGNATURE", ["SIG*"], null) { MaxAdg = AirplaneDesignGroup.III }] },
+        ]);
+        using IDisposable _ = NavigationDatabase.ScopedOverride(navDb.WithAirportSidecars(sidecars));
+
+        ParkingAreaPool? wide = ArrivalParkingPicker.AreaPool(NoFitType, layout, "SIGNATURE");
+        ParkingAreaPool? groupThree = ArrivalParkingPicker.AreaPool(MidSpanType, layout, "SIGNATURE");
+
+        Assert.NotNull(wide);
+        Assert.False(wide.Fits, $"a group IV type fits an area authored maxAdg III: {string.Join(" ", wide.Names)}");
+        Assert.Equal(SignatureStands.Length, wide.Names.Count);
+        Assert.NotNull(groupThree);
+        Assert.True(groupThree.Fits, "a group III type does not fit an area authored maxAdg III");
+        Assert.Equal(SignatureStands.Length, groupThree.Names.Count);
     }
 
     /// <summary>Case 6: an area the airport's sidecar has no entry for matches no stand.</summary>
@@ -704,8 +743,8 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// UAL733 in a GLF4 on C, cleared <c>TAXI C @GATE</c> while every Signature stand it fits is taken: the clearance is accepted
-    /// and the aircraft holds at the area's ramp edge.
+    /// UAL733 in <see cref="MidSpanType"/> on C, cleared <c>TAXI C @GATE</c> while every Signature stand it fits is taken: the
+    /// clearance is accepted and the aircraft holds at the area's ramp edge.
     /// </summary>
     internal static AircraftState SpawnHeldAtFullArea(SfoGround ground)
     {
@@ -734,7 +773,7 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
         int stopped = SfoGroundHarness.TickUntil(ground.Engine, () => aircraft.Phases?.CurrentPhase is HoldingInPositionPhase, 600, null);
         Assert.True(stopped > 0, $"never stopped at the ramp edge: {aircraft.Phases?.CurrentPhase?.Name}");
         Assert.Single(reports, IsNoParkingReport);
-        Assert.Equal(GlfFullAreaHoldNode, Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute).Segments[^1].ToNodeId);
+        Assert.Equal(FullAreaHoldNode, Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute).Segments[^1].ToNodeId);
         return aircraft;
     }
 
@@ -754,7 +793,7 @@ public class TaxiToRemarkGateTests(ITestOutputHelper output)
         TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
         output.WriteLine($"route: {string.Join(" | ", route.Segments.Select(s => $"{s.TaxiwayName}: {s.FromNodeId}->{s.ToNodeId}"))}");
         Assert.Equal("SIGNATURE", route.DestinationParkingArea);
-        Assert.True((route.Segments.Count == 0) || (route.Segments[^1].ToNodeId == GlfFullAreaHoldNode), "the route drives away from the hold");
+        Assert.True((route.Segments.Count == 0) || (route.Segments[^1].ToNodeId == FullAreaHoldNode), "the route drives away from the hold");
 
         int again = SfoGroundHarness.TickUntil(ground.Engine, () => before.Reports.Count(IsNoParkingReport) >= 2, 120, null);
         Assert.True(again > 0, "no second no-parking report");
