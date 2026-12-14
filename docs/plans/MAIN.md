@@ -10,10 +10,10 @@
 
 - [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
   - [/] YAAT-3744 Fly a missed approach leg's coded turn direction instead of the shortest turn · release vNext
-  - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445)
+  - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445) · release vNext
   - [ ] YAAT-3766 Correct a go-around CA or FA first-leg course for wind · release vNext
-- [ ] YAAT-3776 Hold a go-around before the MAP at a maximum altitude published between the FAF and the MAP
-- [ ] YAAT-3780 Fly over a missed-approach fix before a coded near-reversal turn of 170 degrees or more
+  - [ ] YAAT-3788 Fly a published fly-over missed approach fix over, not by
+- [ ] YAAT-3780 Fly over a missed-approach fix before a coded near-reversal turn of 170 degrees or more · release vNext
 
 ## YAATEdit in YAAT
 
@@ -677,13 +677,11 @@
 
 ## Approaches and holds
 
-### 1 Defects (44/63 done)
+### 1 Defects (46/63 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext
 - [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course · release vNext
-- [ ] YAAT-3137 Sample the approach glideslope at the FAF on an offset final course · release vNext
-- [ ] YAAT-3142 Grade a sidestepped approach at the new runway's FAF · release vNext
 - [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix · release vNext
 - [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
@@ -741,7 +739,8 @@
 - [ ] YAAT-3706 Model charted and exception holding speeds (210 icon, charted maxima, 310 climb-in-hold)
 - [ ] YAAT-3759 Fold GA with an altitude on the leading-WAIT and transparent-head routes
 - [ ] YAAT-3778 Scale InterceptCoursePhase's capture lead with the intercept angle
-- [ ] YAAT-3781 Cut a CVA's angled join on the intercept point, not the threshold, and keep an established aircraft over the runway on final · release vNext
+- [ ] YAAT-3782 Name the runway landed on after a sidestep past the FAF sample in the landing report
+- [ ] YAAT-3784 Sample the approach grade at the cleared procedure's FAF, not the runway table's
 
 ## Direct-to, CFIX and crossings on approach
 
@@ -1199,7 +1198,7 @@
 - [ ] YAAT-1497 Latch a live-traffic shadow's landed-on-runway flag at every ASDE-X facility, not only the primary airport
 
 ### 2 Refinements and rulings (1/23 done)
-- [ ] YAAT-1510 Probe vNAS: arrival vs an opposite-direction departure still under 50 kt (OPP DIR TAXI then DEPARTURE) · release vNext
+- [/] YAAT-1510 Probe vNAS: arrival vs an opposite-direction departure still under 50 kt (OPP DIR TAXI then DEPARTURE) · release vNext
 - [ ] YAAT-1980 Count a leaver on the runway until its tail, not its position point, is past the runway edge
 - [ ] YAAT-699 Warn on a landing clearance behind an arrival stopped on the runway
 - [ ] YAAT-1333 Pick a same-runway separation category for types missing from the FAA table (DA62 gets Category III)
@@ -1220,8 +1219,7 @@
 - [ ] YAAT-971 Grade the field advisory's clock and miles in RFIS
 - [ ] YAAT-1992 Score only the student's own commands in solo evaluation, by the recorded issuer flag
 
-### 3 Hygiene and tests (0/2 done)
-- [ ] YAAT-1511 Check asdexLandingTaxiways names against the layout; cache the ASDE-X taxiway segments · release vNext
+### 3 Hygiene and tests (1/2 done)
 - [ ] YAAT-2733 Split SimulationEngine.TickVisualDetection into one method per pass
 
 ### No milestone
@@ -1259,6 +1257,8 @@
 
 ## Bug reports and feature requests
 
+- [/] YAAT-3787 Wildcard taxi to KOAK ramp stands 2* or 3* reports no free stand available · release vNext
+- [ ] YAAT-3786 PUSH TE FACE S from a KOAK ramp stand is refused as running 183 ft past TE · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -1745,10 +1745,9 @@
 - [ ] YAAT-2559 Client driver recording: a recorder that dies before cmd starts ffmpeg ends with a bare exit 255
 - [ ] YAAT-3694 Client-driver: read back set_text after virtual and real typing, not only through ValuePattern
 
-### 2 Refinements and rulings (19/45 done)
+### 2 Refinements and rulings (20/45 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
 - [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
-  - [ ] YAAT-3693 Client-driver: real-mode input safety on a CRC not started by crc_launch (frictions #8, #10, #16) · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
 - [ ] YAAT-991 Client driver: server-side wait on the client log, from a point before the call
@@ -1798,6 +1797,7 @@
 - [ ] YAAT-3681 Guard SessionAdoption's gone-branch unrecord and pin that gone and Unknown entries take no lock
 - [ ] YAAT-3682 Client-driver adoption: keep or drop an entry on blocked, unknown-liveness and malformed-key refusals; one lock wait per run
 - [ ] YAAT-3683 Client-driver attach gate: per-operation launch marker, pid-reuse-safe admission, and tests for its clears
+- [ ] YAAT-3783 Type and click into ERAM and Tower Cab displays through the CRC driver hook
 
 ## Test fixtures and harness
 
@@ -1820,8 +1820,7 @@
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
 - [ ] YAAT-1230 Remove wall-clock time assertions from the yaat and yaat-server tests
 
-### 3 Hygiene and tests (25/62 done)
-- [ ] YAAT-1789 Replay a recording with an unaddressed say again (AGAINU) and assert the same pilot repeats · release vNext
+### 3 Hygiene and tests (26/62 done)
 - [ ] YAAT-3540 Give LinedUpAircraft's OAK 28R the real runway ends
 - [ ] YAAT-893 Prove the navigation database loader's concurrency rulings with tests
 - [ ] YAAT-2448 Make the KDCA LDA offset-course extractor test load a procedure the pinned CIFP has
