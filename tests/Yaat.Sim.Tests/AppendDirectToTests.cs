@@ -31,7 +31,7 @@ public class AppendDirectToTests
         AircraftState aircraft = CreateAircraft();
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("SUNOL", 37.5, -121.8));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -50,7 +50,7 @@ public class AppendDirectToTests
 
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("SUNOL", 37.5, -121.8));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -70,7 +70,7 @@ public class AppendDirectToTests
 
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("FIX1", 37.5, -121.8), ("FIX2", 37.4, -121.7));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new AppendDirectToCommand([new ResolvedFix("FIX1", 37.5, -121.8), new ResolvedFix("FIX2", 37.4, -121.7)], []);
+        var cmd = new AppendDirectToCommand([new ResolvedFix("FIX1", 37.5, -121.8), new ResolvedFix("FIX2", 37.4, -121.7)], [], 2);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -87,7 +87,7 @@ public class AppendDirectToTests
         AircraftState aircraft = CreateAircraft("SUNOL MODESTO OXNARD");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("SUNOL", 37.5, -121.8), ("MODESTO", 37.6, -121.0), ("OXNARD", 34.2, -119.2));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -107,7 +107,7 @@ public class AppendDirectToTests
 
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("MOVDD", 37.6, -122.0), ("SUNOL", 37.5, -121.8), ("MODESTO", 37.6, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], []);
+        var cmd = new AppendDirectToCommand([new ResolvedFix("SUNOL", 37.5, -121.8)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
@@ -161,7 +161,7 @@ public class AppendDirectToTests
     {
         AircraftState aircraft = CreateAircraftFlying("ALTAM");
 
-        CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], []), aircraft);
+        CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], [], 1), aircraft);
 
         Assert.True(result.Success);
         Assert.Equal("Then direct SUNOL; route ALTAM SUNOL", result.Message);
@@ -172,7 +172,7 @@ public class AppendDirectToTests
     {
         AircraftState aircraft = CreateAircraftFlying("ALTAM", "SUNOL TRACY MOD");
 
-        CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], []), aircraft);
+        CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], [], 1), aircraft);
 
         Assert.True(result.Success);
         Assert.Equal("Then direct SUNOL, then filed route; route ALTAM SUNOL TRACY MOD", result.Message);
@@ -183,7 +183,7 @@ public class AppendDirectToTests
     {
         AircraftState aircraft = CreateAircraft();
 
-        CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], []), aircraft);
+        CommandResult result = Dispatch(new AppendDirectToCommand([RealFix("SUNOL")], [], 1), aircraft);
 
         Assert.True(result.Success);
         Assert.Equal("Proceed direct to SUNOL (route SUNOL)", result.Message);

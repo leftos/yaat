@@ -100,13 +100,12 @@ public static class AtpaVolumeGeometry
     /// Returns true if the aircraft position is inside the ATPA volume.
     /// Volume is defined as a rectangle from the runway threshold extending 'length' nm
     /// along the magnetic heading, with widthLeft/widthRight in feet from centerline,
-    /// altitude between floor and ceiling (ft * 100), and ground track within heading deviation.
+    /// altitude between floor and ceiling (feet MSL), and ground track within heading deviation.
     /// </summary>
     public static bool IsInside(AtpaVolumeConfig volume, AircraftState ac)
     {
-        // Altitude check: floor/ceiling are in hundreds of feet
-        int altHundreds = (int)(ac.Altitude / 100);
-        if (altHundreds < volume.Floor || altHundreds > volume.Ceiling)
+        // Altitude check: floor/ceiling are in feet MSL
+        if (ac.Altitude < volume.Floor || ac.Altitude > volume.Ceiling)
         {
             return false;
         }

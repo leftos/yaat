@@ -49,7 +49,7 @@ public class AtpaProcessorConeStateTests
             MagneticHeading = 0,
             MaximumHeadingDeviation = 90,
             Floor = 0,
-            Ceiling = 200,
+            Ceiling = 20000,
             Length = 30,
             WidthLeft = 4000,
             WidthRight = 4000,

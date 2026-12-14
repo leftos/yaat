@@ -25,7 +25,7 @@ public class AtpaVolumeGeometryHeadingTests
             MagneticHeading = 88,
             MaximumHeadingDeviation = 90,
             Floor = 0,
-            Ceiling = 200,
+            Ceiling = 20000,
             Length = 30,
             // Narrow band so the heading source measurably shifts a far-out target's cross-track.
             WidthLeft = 1000,

@@ -1332,7 +1332,7 @@ internal static class FlightCommandHandler
             HashSet<string> programmed = aircraft.GetProgrammedFixes();
             if (programmed.Count > 0)
             {
-                var unprogrammed = cmd.Fixes.Where(f => !programmed.Contains(f.Name)).ToList();
+                var unprogrammed = cmd.Fixes.Take(cmd.TypedFixCount).Where(f => !programmed.Contains(f.Name)).ToList();
                 if (unprogrammed.Count > 0)
                 {
                     string names = FixListCommas(unprogrammed);
@@ -1679,14 +1679,20 @@ internal static class FlightCommandHandler
             },
         };
 
-    internal static CommandResult ApplyTurnDirectTo(List<ResolvedFix> fixes, AircraftState aircraft, bool validateDctFixes, TurnDirection direction)
+    internal static CommandResult ApplyTurnDirectTo(
+        List<ResolvedFix> fixes,
+        AircraftState aircraft,
+        bool validateDctFixes,
+        TurnDirection direction,
+        int typedFixCount
+    )
     {
         if (validateDctFixes)
         {
             HashSet<string> programmed = aircraft.GetProgrammedFixes();
             if (programmed.Count > 0)
             {
-                var unprogrammed = fixes.Where(f => !programmed.Contains(f.Name)).ToList();
+                var unprogrammed = fixes.Take(typedFixCount).Where(f => !programmed.Contains(f.Name)).ToList();
                 if (unprogrammed.Count > 0)
                 {
                     string names = FixListCommas(unprogrammed);
@@ -2359,7 +2365,7 @@ internal static class FlightCommandHandler
             HashSet<string> programmed = aircraft.GetProgrammedFixes();
             if (programmed.Count > 0)
             {
-                var unprogrammed = cmd.Fixes.Where(f => !programmed.Contains(f.Name)).ToList();
+                var unprogrammed = cmd.Fixes.Take(cmd.TypedFixCount).Where(f => !programmed.Contains(f.Name)).ToList();
                 if (unprogrammed.Count > 0)
                 {
                     string badNames = FixListCommas(unprogrammed);

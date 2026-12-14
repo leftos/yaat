@@ -22,6 +22,11 @@
 
 ### Fixed
 
+- Closing, deactivating or disconnecting a CRC position drops the consolidation (CON) overrides naming its sector, unless another controller still works that sector.
+- STARS ATPA cones honour the approach volume's altitude floor and ceiling, so aircraft above or below the volume get no cone.
+- In STARS, typing a callsign and slewing a target with no flight plan files a VFR plan and starts the track, as vNAS does.
+- In STARS, slewing a typed runway such as 29L sets scratchpad 1 instead of ILL POS; only a digit plus letter, like 2B, hands off.
+- DCT, TLDCT, TRDCT and ADCT to a fix on the filed route are no longer refused for the route fixes chained after it, such as a filed STAR's.
 - A vectored approach intercept still closing on the course no longer gives up after a fixed 3 minutes.
 - PUSH onto a taxiway that ends short of the push, such as Oakland stand 24 PUSH TE FACE S, pushes back, turns near the taxiway and pulls onto its end.
 - The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.

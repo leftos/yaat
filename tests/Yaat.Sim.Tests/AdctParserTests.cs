@@ -51,6 +51,7 @@ public class AdctParserTests
         ParseResult<ParsedCommand> cmd = CommandParser.Parse("ADCT SUNOL", aircraftRoute: "SUNOL MODESTO OXNARD");
 
         AppendDirectToCommand adct = Assert.IsType<AppendDirectToCommand>(cmd.Value);
+        Assert.Equal(1, adct.TypedFixCount);
         Assert.Equal(3, adct.Fixes.Count);
         Assert.Equal("SUNOL", adct.Fixes[0].Name);
         Assert.Equal("MODESTO", adct.Fixes[1].Name);

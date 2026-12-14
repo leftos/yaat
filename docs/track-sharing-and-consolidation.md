@@ -353,8 +353,7 @@ Per-track shared state and pointouts do **not** have their own topic — they ri
   (`RoomEngine.cs:1360`); pointout recipient/sender comparison uses the stringified `"{Subset}{SectorId}"` form
   (`TrackEngine.cs:165`). `Tcp` and `TrackOwner` are *different types* — a mismatch in either comparison silently fails to
   transfer/redirect rather than erroring.
-- **Overrides leak unless cleaned up on deactivation/disconnect.** `CleanUpConsolidationOverrides`
-  (`CrcClientState.Session.cs:305`) must call `RemoveOverridesInvolving(tcp.Id)` (sender OR receiver) when a position deactivates.
+- **Overrides leak unless cleaned up when a position is released.** `CrcClientState.CleanUpConsolidationOverrides` calls `RemoveOverridesInvolving(tcp.Id)` (sender OR receiver) for the released position's TCP on the primary's deactivate, a secondary's deactivate or close, and disconnect (`CleanUpReleasedConsolidationOverrides`, run by `CrcWebSocketHandler.ReleaseClient` after the registry drops the client's positions). It removes nothing while another active display still attends that TCP (`PositionRegistry.IsPositionAttended`, as `DropTracksForReleasedPosition` checks), so every caller updates the registry first, and a StarsConsolidation push follows the clean-up so CRC shows the cleaned hierarchy.
   Skip it and a stale override survives for the rest of the room session, silently reshaping the hierarchy.
 - **A circular override is a safety hazard, not just nonsense.** `ResolveOwner` bails out to `null` when its visited set trips, and
   `null` means *"no attended owner"* to `ConsolidationRedirect.TryRedirect` (no redirect) and `PositionRegistry.IsTcpControlledByCrc`

@@ -668,11 +668,13 @@ public static partial class ArtccConfigResolver
 
     /// <summary>
     /// Expands STARS TCP shorthand relative to a sender position:
-    ///   "2B" → "2B"  (full code, returned as-is)
+    ///   "2B" → "2B"  (full code, returned as-is: exactly one subset digit + one sector letter)
     ///   "G"  → "3G"  (letter only → sender's subset + letter)
     ///   "2"  → "2B"  (digit only → unique sector in that subset)
     /// Returns null if the input doesn't match any shorthand pattern or if the
-    /// digit-only form is ambiguous (multiple sectors).
+    /// digit-only form is ambiguous (multiple sectors). Text longer than a TCP code
+    /// ("29L", "12A") is not TCP-shaped and returns null, matching CRC's own reading of a
+    /// TCP entry, so an implied entry such as a runway falls through to the scratchpad.
     /// </summary>
     public static string? ExpandTcpShorthand(this ArtccConfigRoot config, string facilityId, string input, int senderSubset)
     {
@@ -681,7 +683,7 @@ public static partial class ArtccConfigResolver
             return null;
         }
 
-        if (input.Length >= 2 && char.IsLetter(input[^1]) && int.TryParse(input[..^1], out _))
+        if (input.Length == 2 && char.IsAsciiDigit(input[0]) && char.IsLetter(input[1]))
         {
             return input;
         }

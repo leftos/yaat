@@ -4,13 +4,12 @@
 
 ## Do first
 
-- [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
+- [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext+1 — Urgent · Gate, test-all and CI runs
 
 ## Missed approach legs (feat/missed-approach)
 
 - [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
   - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445) · release vNext
-  - [ ] YAAT-3788 Fly a published fly-over missed approach fix over, not by · release vNext
 
 ## YAATEdit in YAAT
 
@@ -649,10 +648,12 @@
 - [ ] YAAT-3623 Use CRC's radar facility for an ATCT position's OpenPositionDto.RadarFacilityId
 - [ ] YAAT-3713 Treat a no-TCP student as signed in outside the coordination flyouts (MenuSession.Acting, SSA, AS combo)
 - [ ] YAAT-3715 AS and scenario load give a no-TCP tower student different position configs
+- [ ] YAAT-3804 Read a digit-sector TCP such as NCT 95 as a handoff in a STARS implied entry
 
 ## Server: coordination, auto-accept and auto-track
 
-### 1 Defects (0/1 done)
+### 1 Defects (0/2 done)
+- [ ] YAAT-3803 Clean up consolidation overrides on a primary position change and on unbinding to the lobby
 
 ### 2 Refinements and rulings (0/0 done)
 
@@ -674,12 +675,11 @@
 
 ## Approaches and holds
 
-### 1 Defects (48/64 done)
+### 1 Defects (49/65 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
-- [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext
-- [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext
-- [/] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
-- [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
+- [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext+1
+- [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext+1
+- [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext+1
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
 - [ ] YAAT-2424 Stop a localizer intercept steepening to about 40 degrees just after capture
 - [ ] YAAT-3147 Keep VerticalSpeed current while ApproachNavigationPhase and LandingPhase move the altitude
@@ -688,8 +688,9 @@
 - [ ] YAAT-2235 Check what a same-field IFR departure does after takeoff under the route-end hold
 - [ ] YAAT-3774 Use a CA or VA first leg's altitude when the missed fixes publish none
 - [ ] YAAT-3791 Predict the intercept timeout for a JLOC/JFAC flown on present heading
+- [ ] YAAT-3793 Report the overshoot of a vectored CAPP that carries a crossing ahead of its join
 
-### 2 Refinements and rulings (5/26 done)
+### 2 Refinements and rulings (5/27 done)
 - [ ] YAAT-1854 Decide what a HOLD or a different approach does to a pending deferred approach clearance
 - [ ] YAAT-329 Add EFC and exit-hold commands, then their Holding quick-list entries
 - [ ] YAAT-839 Treat a part-time tower as closed for visual approach clearances
@@ -710,6 +711,7 @@
 - [ ] YAAT-3754 Keep the intercept spacing ceiling at or above Vapp for slow aircraft in strong gusts
 - [ ] YAAT-3771 Let the approach shorthand name a circling approach (RNAV-A, VOR-A)
 - [ ] YAAT-3773 Rank RNAV (RNP) after conventional approaches for a runway-only shorthand
+- [ ] YAAT-3792 Overshoot a JFAC, JLOC or PTACF join over 30° as a vectored CAPP does
 
 ### 3 Hygiene and tests (3/16 done)
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
@@ -749,11 +751,11 @@
 ### 3 Hygiene and tests (0/0 done)
 
 ### No milestone
-- [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix · release vNext
-- [ ] YAAT-1403 Keep approach transition and last STAR speed true after a later DCT or approach clearance (YAAT-1356 review) · release vNext
-- [ ] YAAT-3209 Carry a CFIX crossing on the right copy when the route names the fix twice · release vNext
-- [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below · release vNext
-- [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach · release vNext
+- [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix · release vNext+1
+- [ ] YAAT-1403 Keep approach transition and last STAR speed true after a later DCT or approach clearance (YAAT-1356 review) · release vNext+1
+- [ ] YAAT-3209 Carry a CFIX crossing on the right copy when the route names the fix twice · release vNext+1
+- [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below · release vNext+1
+- [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach · release vNext+1
 - [ ] YAAT-3202 Keep the hold or approach when a CFIX is issued during it
 - [ ] YAAT-3377 DCT to a fix inside several transitions prefers the one carrying the course reversal
 - [ ] YAAT-3378 A rebuilt approach chain takes JAPP's hold-in-lieu and tries the common legs
@@ -1253,6 +1255,10 @@
 
 ## Bug reports and feature requests
 
+- [ ] YAAT-3802 Join a downwind a given distance from the runway, as a base joins an X-mile final · release vNext
+- [ ] YAAT-3801 ATC-assigned altitude restriction on pattern entry/visual approach · release vNext
+- [ ] YAAT-3800 STARS position list omits the intra-facility routing digit for NCT and BFL positions (FAT APP) · release vNext
+- [/] YAAT-3799 Visual approach 29R at FAT turns back to a downwind instead of joining base (N621RT) · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -1741,7 +1747,7 @@
 
 ### 2 Refinements and rulings (20/45 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
-- [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
+- [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext+1
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
 - [ ] YAAT-991 Client driver: server-side wait on the client log, from a point before the call
@@ -1857,6 +1863,7 @@
 - [ ] YAAT-2838 Assert the Scope viewer is cleared when a scenario unloads
 - [ ] YAAT-2847 Test DispatchCompound with a failing first block end to end
 - [ ] YAAT-2849 Cover RemoveCoordinationAtFloor in a JSON snapshot round trip
+- [ ] YAAT-3805 Share one recording-fixture resolver across the yaat-server replay tests
 
 ## Gate, test-all and CI runs
 
@@ -1865,8 +1872,8 @@
 ### 2 Refinements and rulings (0/0 done)
 
 ### 3 Hygiene and tests (1/3 done)
-- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
-- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
+- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext+1
+- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext+1
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -1889,9 +1896,9 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
-- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
-  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
-  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
+- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext+1
+  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext+1
+  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext+1
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
@@ -2011,7 +2018,7 @@
 - [ ] YAAT-2368 Clear Radar and Ground per-track view state on the instructor's own rewind, as a rewind from another client does
 - [ ] YAAT-853 Refuse a rolling takeoff to a Super or heavy that has no aircraft profile (A388, A225, IL76, KC10)
 - [ ] YAAT-983 Read the active op config's SID top altitude before the others
-- [ ] YAAT-1886 Report the commanded descent rate on a pre-FAF continuous descent (ApproachNavigationPhase snaps VerticalSpeed to 0) · release vNext
+- [ ] YAAT-1886 Report the commanded descent rate on a pre-FAF continuous descent (ApproachNavigationPhase snaps VerticalSpeed to 0) · release vNext+1
 - [ ] YAAT-727 Refuse weather JSON whose root is not an object instead of throwing in a tick
 - [ ] YAAT-715 Make WeatherProfile.SurfaceElevationFt's lazy cache safe across threads
 - [ ] YAAT-263 Solo toggle: a failed SetSoloTrainingMode send is silent
@@ -2024,6 +2031,13 @@
 - [ ] YAAT-3740 Split ApplySettingChange and RecordSeededSessionSettings under the function-length limit
 - [ ] YAAT-3742 Move the older OccupiedRunwayGoAroundTests off the synthetic runway onto real navdata
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
+
+## No project
+
+- [ ] YAAT-3806 DCT to a fix inside a filed STAR is refused as not programmed
+- [ ] YAAT-3807 DCT to a missed-approach fix during the missed is refused as not programmed
+- [ ] YAAT-3808 Terminal flight-plan echo shows ???? for an empty aircraft type
+- [ ] YAAT-3809 Split the STARS implied-entry dispatcher CrcImpliedActionAsync under the size limits
 
 ## Design files
 

@@ -1150,6 +1150,38 @@
     "Solo": false
   },
   {
+    "File": "issue3795-fat-dct-first-route-fix-recording.yaat-bug-report-bundle.zip",
+    "Commands": 195,
+    "ByKind": {
+      "ActiveRunways": 10,
+      "Compound": 115,
+      "Delete": 1,
+      "FlightPlan": 4,
+      "GhostTrack": 1,
+      "TrackOwnership": 64
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 49,
+    "Solo": false
+  },
+  {
+    "File": "issue3796-fat29-stars-implied-entries-recording.yaat-bug-report-bundle.zip",
+    "Commands": 195,
+    "ByKind": {
+      "ActiveRunways": 10,
+      "Compound": 115,
+      "Delete": 1,
+      "FlightPlan": 4,
+      "GhostTrack": 1,
+      "TrackOwnership": 64
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 49,
+    "Solo": false
+  },
+  {
     "File": "issue393-sfo-bare-taxi-runway-recording.zip",
     "Commands": 175,
     "ByKind": {

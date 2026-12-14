@@ -402,7 +402,7 @@ The four candidate filters:
 1. **`AtpaVolumeGeometry.IsInside`** — a threshold-anchored rectangle that extends **OUTBOUND** from the threshold
    (the reciprocal of the approach course — aircraft established on the final sit behind the threshold relative to the
    landing direction; projecting along the course instead excludes every real arrival): altitude between `Floor` and
-   `Ceiling` (**in hundreds of feet** — see footgun), ground track within `MaximumHeadingDeviation` of the volume's true
+   `Ceiling` (**feet MSL**, compared against the aircraft's altitude directly — see footgun), ground track within `MaximumHeadingDeviation` of the volume's true
    approach course, along-track 0..`Length` nm out the final, cross-track within `WidthLeft`/`WidthRight` (**in feet**).
    The true approach course comes from **`VolumeTrueHeadingDeg`**, which resolves the actual runway true heading from the
    configured threshold (the config's `magneticHeading` is rounded to the runway designator, so declination-converting it
@@ -683,7 +683,7 @@ here and have `aviation-sim-expert` review against the local FAA references.
 |---|---|---|---|
 | `ApproachHeadingTolerance` | 30.0 | deg | Established-on-approach track tolerance |
 | `MaxVerticalSpeedFpm` | 100.0 | fpm | Above this VS, aircraft is excluded (still climbing) |
-| `Floor` / `Ceiling` | per-config | **hundreds of ft** | Volume altitude band |
+| `Floor` / `Ceiling` | per-config | **feet MSL** | Volume altitude band, compared directly with aircraft altitude |
 | `WidthLeft` / `WidthRight` | per-config | **feet** | Cross-track half-widths |
 | `Length` | per-config | nm | Along-track length |
 | `MaximumHeadingDeviation` | per-config | deg | Membership track tolerance |
@@ -751,8 +751,8 @@ here and have `aviation-sim-expert` review against the local FAA references.
   owner's code — the same identity model `TrackOwner.IsTcp` uses. Two STARS TCPs sharing a code (a malformed config)
   would be indistinguishable here, the same exposure the monitor/alert cone resolution already has.
 
-- **Altitude units differ per detector.** `AtpaVolumeConfig.Floor`/`Ceiling` are in **hundreds of feet**
-  (`AtpaVolumeGeometry.cs:18` divides aircraft altitude by 100 before comparing); CA thresholds are **raw feet**; cloud
+- **Altitude units differ per detector.** `AtpaVolumeConfig.Floor`/`Ceiling` are **feet MSL**
+  (`AtpaVolumeGeometry.IsInside` compares aircraft altitude against them directly, with no scaling; a hundreds-of-feet reading admitted aircraft far above the real band); CA thresholds are **raw feet**; cloud
   layers are stored **AGL** as `BaseFeetAgl` and must be added to airport elevation to compare against MSL aircraft
   altitude (`FindBindingCeilingAbove` / `FindObstructingLayerBetween`). ATPA `WidthLeft`/`WidthRight` are **feet** while
   `Length` is **nm**. Mixing these up is the easiest mistake in this code.
