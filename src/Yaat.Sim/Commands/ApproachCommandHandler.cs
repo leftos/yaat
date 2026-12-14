@@ -2368,7 +2368,7 @@ public static class ApproachCommandHandler
             ExpandMissedRfArc(result, leg, pos, previousFixPos);
             ExpandMissedAfArc(result, leg, pos, previousFixPos, navDb);
             var fix = new LatLon(pos.Lat, pos.Lon);
-            result.Add(MissedFix(leg, fix, intercept, (intercept is null) ? null : InterceptLeg(intercept, leg, fix, from, frame)));
+            result.Add(MissedFix(leg, fix, intercept, (intercept is null) ? null : InterceptLeg(intercept, leg, fix, from, frame), frame));
             intercept = null;
             previousFixPos = pos;
             from = fix;
@@ -2379,16 +2379,30 @@ public static class ApproachCommandHandler
 
     /// <summary>
     /// A missed leg's fix flown to at <paramref name="at"/>, with the VI or CI leg flown before it, if any, and the turn
-    /// direction coded on each.
+    /// direction coded on each, and the leg's true course when it is a CF (<see cref="CfTrueCourseDeg"/>).
     /// </summary>
-    private static ApproachFix MissedFix(CifpLeg leg, LatLon at, CifpLeg? interceptLeg, MissedApproachInterceptLeg? interceptBefore) =>
+    private static ApproachFix MissedFix(
+        CifpLeg leg,
+        LatLon at,
+        CifpLeg? interceptLeg,
+        MissedApproachInterceptLeg? interceptBefore,
+        CourseFrame frame
+    ) =>
         new(leg.FixIdentifier, at.Lat, at.Lon, leg.Altitude, leg.Speed?.SpeedKts, leg.FixRole, leg.IsFlyOver)
         {
             SpeedType = leg.Speed?.Type ?? CifpSpeedRestrictionType.AtOrBelow,
             InterceptBefore = interceptBefore,
             TurnDirection = CodesTheTurnOntoIt(leg) ? CodedTurn(leg.TurnDirection) : null,
             InterceptTurnDirection = (interceptBefore is null) ? null : CodedTurn(interceptLeg?.TurnDirection),
+            LegTrueCourseDeg = CfTrueCourseDeg(leg, at, frame),
         };
+
+    /// <summary>
+    /// A CF leg's published course as true at <paramref name="fix"/>, converted as <see cref="InterceptLeg"/> converts the course
+    /// into a fix; null for any other leg, or a CF with no course.
+    /// </summary>
+    private static double? CfTrueCourseDeg(CifpLeg leg, LatLon fix, CourseFrame frame) =>
+        ((leg.PathTerminator == CifpPathTerminator.CF) && (leg.OutboundCourse is { } courseDeg)) ? frame.ToTrue(leg, courseDeg, fix).Degrees : null;
 
     /// <summary>
     /// Whether a leg's turn direction codes the turn onto it: not on a hold leg or an RF or AF arc, whose direction is the

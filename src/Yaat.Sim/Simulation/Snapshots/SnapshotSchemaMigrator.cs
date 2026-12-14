@@ -558,6 +558,10 @@ public static class SnapshotSchemaMigrator
         //   climb's course to the bearing from there. All written only when set; an older snapshot reads null, the rejoined
         //   fix's coded turn measured fix to fix and the first leg from the MAP.
 
+        // V61 (no bump): ApproachFixDto.LegTrueCourseDeg added, the true course of the CF leg flown to a missed fix, on which
+        //   the coded turns onto and after that leg are measured; written only when set, and an older snapshot reads null, its
+        //   coded turns measured on the fix-to-fix bearing.
+
         // V61 (no bump): GoAroundPhaseDto.HandsOverAtMissedApproachPoint added, a go-around that hands over to the missed
         //   navigation at the missed approach point; written only when true, and an older snapshot reads false and completes at
         //   its target altitude as before. GoAroundPhaseDto.MapDistanceNm removed: the MAP is a position (MapFixLat, MapFixLon),

@@ -269,6 +269,12 @@ public sealed class ApproachFixDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InterceptTurnDirection { get; init; }
+
+    // The true course of the CF leg flown to the fix on the missed approach. Written only when set; null in an older
+    // snapshot, whose coded turns are measured on the fix-to-fix bearing.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? LegTrueCourseDeg { get; init; }
+
     public required bool IsFaf { get; init; }
     public required int LegType { get; init; }
     public double? ArcCenterLat { get; init; }

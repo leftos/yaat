@@ -18,11 +18,10 @@ namespace Yaat.Sim.Tests;
 /// turn point (the final approach course at the MAP, the course into a fix) to the course flown out of it (the course from
 /// the MAP or the fix, a VI or CI leg's heading), never from the aircraft's heading (KLAS ILS 26L: CA 259 to 3,200, then VI
 /// 080 coded right). A turn outside those bounds, and one with no direction coded, is made the short way. A coded turn the
-/// shorter way is anticipated as any fly-by (KIAD RNAV 12 at ZULKA); a coded turn the longer way at a fix is flown over the
-/// fix first, on a constructed leg (of the missed approaches checked, KOAK RNAV 10L, KDEN RNAV Y 35R, KFCM ILS 10R and KDTA
-/// VOR/DME 17, none codes the longer way at a fix by the fix-to-fix bearing: KDTA's turn at DUDTE reads 179.7 degrees, the
-/// shorter way); a controller's direct, and the turn direction it gives, govern over the coded turn. Each go-around is flown
-/// by a C172 cleared straight in.
+/// shorter way under 170 degrees is anticipated as any fly-by (KIAD RNAV 12 at ZULKA); a coded turn of at least 170 degrees
+/// at a fix is flown over the fix first (KDTA VOR/DME 17 at DUDTE: 218 degrees from CF course to CF course, 179.7 by the
+/// fix-to-fix bearing, which a CF leg's course replaces); a controller's direct, and the turn direction it gives, govern
+/// over the coded turn. Each go-around is flown by a C172 cleared straight in.
 /// </summary>
 public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
 {
@@ -32,6 +31,7 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     private static readonly Stage KfcmI10R = new("KFCM", "10R", "I10R", "STUBR", 2600);
     private static readonly Stage KiadR12 = new("KIAD", "12", "R12", "JETMO", 1700);
     private static readonly Stage KgriI35 = new("KGRI", "35", "I35", "SANCY", 3500);
+    private static readonly Stage KdtaD17 = new("KDTA", "17", "D17", "EACKS", 6500);
 
     /// <summary>Where <see cref="MissedInWind"/> starts the aircraft, inland near Scotts Valley, at 37 N 122 W.</summary>
     private static readonly LatLon WindOrigin = new(37.0, -122.0);
@@ -155,10 +155,75 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// KDTA VOR/DME 17 (CF DUDTE on 165.7 magnetic; CF DTA on 024 coded right): measured on the CF courses the coded right turn
+    /// at DUDTE is about 218 degrees (179.7 by the fix-to-fix bearing), at least 170, so DUDTE is flown over (the aircraft
+    /// passes within 0.2 NM of it), never anticipated, and the turn to DTA is made to the right.
+    /// </summary>
+    [Fact]
+    public void KdtaVorDme17_DudteCodedRightByCourse_IsFlownOver()
+    {
+        (SimulationEngine engine, AircraftState aircraft, _) = GoAroundAt(KdtaD17, 1.0, "C172");
+        LatLon dudte = FixPosition("DUDTE");
+        LatLon dta = FixPosition("DTA");
+        double closestNm = FlyToSequenced(engine, aircraft, "DUDTE", dudte);
+        double turned = TurnTo(engine, aircraft, () => new TrueHeading(GeoMath.BearingTo(aircraft.Position, dta)), maxLeftStepDeg: 0.5);
+
+        output.WriteLine($"closest to DUDTE {closestNm:F2} NM, turned {turned:F0} deg");
+        Assert.True(closestNm <= 0.2, $"passed {closestNm:F2} NM from DUDTE: anticipated, not flown over");
+        Assert.True(turned > 0, $"turned {turned:F0} deg, not to the right");
+    }
+
+    /// <summary>
+    /// A fly-by fix, TURNP, before a TF leg coded right 175 degrees course to course (in on 090, out on 265) in calm air: a
+    /// coded turn of at least 170 degrees, so TURNP is flown over (the aircraft passes within 0.2 NM of it), never anticipated,
+    /// and the turn is made to the right (constructed, as <see cref="MissedInWind"/>).
+    /// </summary>
+    [Fact]
+    public void ACodedTurnOf175AtAFlyBy_IsFlownOver()
+    {
+        LatLon turnFix = GeoMath.ProjectPoint(WindOrigin, new TrueHeading(90.0), 8.0);
+        LatLon next = GeoMath.ProjectPoint(turnFix, new TrueHeading(265.0), 20.0);
+        (SimulationEngine engine, AircraftState aircraft) = MissedInWind(
+            0.0,
+            0.0,
+            new ApproachFix("TURNP", turnFix.Lat, turnFix.Lon),
+            new ApproachFix("NEXTP", next.Lat, next.Lon) { TurnDirection = TurnDirection.Right }
+        );
+
+        double closestNm = FlyToSequenced(engine, aircraft, "TURNP", turnFix);
+        double turned = TurnTo(engine, aircraft, () => new TrueHeading(GeoMath.BearingTo(aircraft.Position, next)), maxLeftStepDeg: 0.5);
+        output.WriteLine($"closest to TURNP {closestNm:F2} NM, turned {turned:F0} deg");
+        Assert.True(closestNm <= 0.2, $"passed {closestNm:F2} NM from TURNP: anticipated, not flown over");
+        Assert.True(turned > 150.0, $"turned {turned:F0} deg, not right as coded");
+    }
+
+    /// <summary>
+    /// A fly-by fix, TURNP, before a TF leg coded right 160 degrees course to course (in on 090, out on 250) in calm air: more
+    /// than 150 degrees, so the right turn is set as TURNP is sequenced, but under 170, so TURNP is anticipated as any fly-by
+    /// (constructed, as <see cref="MissedInWind"/>).
+    /// </summary>
+    [Fact]
+    public void ACodedTurnOf160_IsStillAFlyBy()
+    {
+        LatLon turnFix = GeoMath.ProjectPoint(WindOrigin, new TrueHeading(90.0), 8.0);
+        LatLon next = GeoMath.ProjectPoint(turnFix, new TrueHeading(250.0), 20.0);
+        (SimulationEngine engine, AircraftState aircraft) = MissedInWind(
+            0.0,
+            0.0,
+            new ApproachFix("TURNP", turnFix.Lat, turnFix.Lon),
+            new ApproachFix("NEXTP", next.Lat, next.Lon) { TurnDirection = TurnDirection.Right }
+        );
+
+        double closestNm = FlyToSequenced(engine, aircraft, "TURNP", turnFix);
+        output.WriteLine($"closest to TURNP {closestNm:F2} NM");
+        Assert.True(closestNm > 0.2, $"passed {closestNm:F2} NM from TURNP: flown over, not anticipated");
+        Assert.Equal(TurnDirection.Right, aircraft.Targets.PreferredTurnDirection);
+    }
+
+    /// <summary>
     /// A missed fix followed by a leg coded left, the longer way (240 degrees): the fix is flown over (the aircraft passes
-    /// within 0.2 NM of it) before the turn, which is made to the left, the long way round. Constructed: the CIFP search found no
-    /// real missed leg coded the longer way at a fix that the fix-to-fix bearing judges so (KDTA VOR/DME 17's CF DTA coded right
-    /// is 180 degrees from DUDTE's inbound, a coded turn the shorter way there).
+    /// within 0.2 NM of it) before the turn, which is made to the left, the long way round (constructed, on TF legs; a real CF
+    /// case is KDTA VOR/DME 17 at DUDTE).
     /// </summary>
     [Fact]
     public void ACodedTurnTheLongerWay_IsFlownOverTheFixThenTurnsThatWay()
@@ -610,6 +675,88 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
         Assert.Null(fromOlder.TurnDirection);
         Assert.Null(fromOlder.InterceptTurnDirection);
         Assert.DoesNotContain("TurnDirection", JsonSerializer.Serialize(new ApproachFix("X", 1.0, 2.0).ToSnapshot(), RecordingJsonOptions.Default));
+    }
+
+    /// <summary>
+    /// A fly-by fix, TURNP, the second missed fix, before a leg coded right whose fix-to-fix bearing turns 160 degrees (in on
+    /// 090, out on 250) but whose CF course turns 200 (out on 290): the CF course decides, so TURNP is flown over (the
+    /// aircraft passes within 0.2 NM of it) (constructed, as <see cref="MissedInWind"/>).
+    /// </summary>
+    [Fact]
+    public void ACfCourseOver170WhereTheBearingIsUnder_IsFlownOver()
+    {
+        (SimulationEngine engine, AircraftState aircraft, LatLon turnFix) = SecondFixBefore(250.0, 290.0);
+        double closestNm = FlyToSequenced(engine, aircraft, "TURNP", turnFix);
+        output.WriteLine($"closest to TURNP {closestNm:F2} NM");
+        Assert.True(closestNm <= 0.2, $"passed {closestNm:F2} NM from TURNP: anticipated, not flown over");
+    }
+
+    /// <summary>
+    /// A fly-by fix, TURNP, the second missed fix, before a leg coded right whose fix-to-fix bearing turns 175 degrees (in on
+    /// 090, out on 265) but whose CF course turns 160 (out on 250): the CF course decides, so the right turn is set and TURNP
+    /// is anticipated as any fly-by (constructed, as <see cref="MissedInWind"/>).
+    /// </summary>
+    [Fact]
+    public void ACfCourseUnder170WhereTheBearingIsOver_IsFlownBy()
+    {
+        (SimulationEngine engine, AircraftState aircraft, LatLon turnFix) = SecondFixBefore(265.0, 250.0);
+        double closestNm = FlyToSequenced(engine, aircraft, "TURNP", turnFix);
+        output.WriteLine($"closest to TURNP {closestNm:F2} NM");
+        Assert.True(closestNm > 0.2, $"passed {closestNm:F2} NM from TURNP: flown over, not anticipated");
+        Assert.Equal(TurnDirection.Right, aircraft.Targets.PreferredTurnDirection);
+    }
+
+    /// <summary>
+    /// A missed navigation in calm air over FIRST 5 NM east of <see cref="WindOrigin"/>, TURNP 5 NM east of it, and NEXTP
+    /// 20 NM from TURNP on <paramref name="bearingDeg"/> true, the CF leg to NEXTP coded right on <paramref name="cfCourseDeg"/>
+    /// true (<see cref="ApproachFix.LegTrueCourseDeg"/>).
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft, LatLon TurnFix) SecondFixBefore(double bearingDeg, double cfCourseDeg)
+    {
+        LatLon first = GeoMath.ProjectPoint(WindOrigin, new TrueHeading(90.0), 5.0);
+        LatLon turnFix = GeoMath.ProjectPoint(first, new TrueHeading(90.0), 5.0);
+        LatLon next = GeoMath.ProjectPoint(turnFix, new TrueHeading(bearingDeg), 20.0);
+        (SimulationEngine engine, AircraftState aircraft) = MissedInWind(
+            0.0,
+            0.0,
+            new ApproachFix("FIRST", first.Lat, first.Lon),
+            new ApproachFix("TURNP", turnFix.Lat, turnFix.Lon),
+            new ApproachFix("NEXTP", next.Lat, next.Lon) { TurnDirection = TurnDirection.Right, LegTrueCourseDeg = cfCourseDeg }
+        );
+        return (engine, aircraft, turnFix);
+    }
+
+    /// <summary>
+    /// A snapshot keeps a missed fix's CF course; a fix snapshotted before it was kept restores with none, and a fix with
+    /// none writes none.
+    /// </summary>
+    [Fact]
+    public void Snapshot_KeepsTheLegCourse_AndAnOlderFixReadsNone()
+    {
+        var fix = new ApproachFix("DTA", 37.30, -112.48) { TurnDirection = TurnDirection.Right, LegTrueCourseDeg = 35.5 };
+
+        string json = JsonSerializer.Serialize(fix.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ApproachFix.FromSnapshot(
+            Assert.IsType<ApproachFixDto>(JsonSerializer.Deserialize<ApproachFixDto>(json, RecordingJsonOptions.Default))
+        );
+        Assert.Equal(35.5, restored.LegTrueCourseDeg);
+
+        var older = new ApproachFixDto
+        {
+            Name = "DTA",
+            Lat = 37.30,
+            Lon = -112.48,
+            IsFlyOver = false,
+            IsFaf = false,
+            LegType = 0,
+            IsArc = false,
+        };
+        Assert.Null(ApproachFix.FromSnapshot(older).LegTrueCourseDeg);
+        Assert.Null(fix.FlownDirect().LegTrueCourseDeg);
+        Assert.DoesNotContain(
+            "LegTrueCourseDeg",
+            JsonSerializer.Serialize(new ApproachFix("X", 1.0, 2.0).ToSnapshot(), RecordingJsonOptions.Default)
+        );
     }
 
     /// <summary>
