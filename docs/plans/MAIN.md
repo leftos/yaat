@@ -9,11 +9,8 @@
 ## Missed approach legs (feat/missed-approach)
 
 - [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
-  - [/] YAAT-3744 Fly a missed approach leg's coded turn direction instead of the shortest turn · release vNext
   - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445) · release vNext
-  - [ ] YAAT-3766 Correct a go-around CA or FA first-leg course for wind · release vNext
-  - [ ] YAAT-3788 Fly a published fly-over missed approach fix over, not by
-- [ ] YAAT-3780 Fly over a missed-approach fix before a coded near-reversal turn of 170 degrees or more · release vNext
+  - [ ] YAAT-3788 Fly a published fly-over missed approach fix over, not by · release vNext
 
 ## YAATEdit in YAAT
 
@@ -677,13 +674,11 @@
 
 ## Approaches and holds
 
-### 1 Defects (46/63 done)
+### 1 Defects (48/64 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
 - [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext
 - [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext
-- [ ] YAAT-3134 Skip the procedure turn on CAPP when the aircraft is on a radar vector to the final course · release vNext
-- [ ] YAAT-3208 CAPP on a vector with a crossing at a route fix: keep the heading until intercepting the approach, not fly to the fix · release vNext
-- [ ] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
+- [/] YAAT-3223 A CAPP from a vectored intercept skips InterceptCourse, FinalApproach and Landing with no warning (KMRY I10R) · release vNext
 - [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
 - [ ] YAAT-2424 Stop a localizer intercept steepening to about 40 degrees just after capture
@@ -692,6 +687,7 @@
 - [ ] YAAT-2068 Recompute a hold's leg length and holding speed when its altitude changes
 - [ ] YAAT-2235 Check what a same-field IFR departure does after takeoff under the route-end hold
 - [ ] YAAT-3774 Use a CA or VA first leg's altitude when the missed fixes publish none
+- [ ] YAAT-3791 Predict the intercept timeout for a JLOC/JFAC flown on present heading
 
 ### 2 Refinements and rulings (5/26 done)
 - [ ] YAAT-1854 Decide what a HOLD or a different approach does to a pending deferred approach clearance
@@ -715,7 +711,7 @@
 - [ ] YAAT-3771 Let the approach shorthand name a circling approach (RNAV-A, VOR-A)
 - [ ] YAAT-3773 Rank RNAV (RNP) after conventional approaches for a runway-only shorthand
 
-### 3 Hygiene and tests (3/15 done)
+### 3 Hygiene and tests (3/16 done)
 - [ ] YAAT-841 Tidy the visual-approach and towered-airport code paths after YAAT-828
 - [ ] YAAT-1904 Split FinalApproachPhase.OnTick: extract the vertical-guidance block
 - [ ] YAAT-2307 Split InterceptCoursePhase.OnTick under the 100-line limit
@@ -728,6 +724,7 @@
 - [ ] YAAT-3764 Bring InterceptCoursePhase.OnTick under the 100-line limit
 - [ ] YAAT-3767 Prove VM and VA headings fly with the aircraft declination, not the threshold one
 - [ ] YAAT-3768 Type the missed-approach heading legs by frame instead of a bare double
+- [ ] YAAT-3790 Split ApproachCommandHandler.TryClearedApproachCore under the function-length and complexity limits
 
 ### No milestone
 - [ ] YAAT-3128 Recheck a standing field-in-sight report when a visual is cleared, and void it on a missed approach
@@ -1197,8 +1194,7 @@
 - [ ] YAAT-1502 Rebuild ASDE-X hold bars when a pushed runway footprint changes, not only on a layout or id change
 - [ ] YAAT-1497 Latch a live-traffic shadow's landed-on-runway flag at every ASDE-X facility, not only the primary airport
 
-### 2 Refinements and rulings (1/23 done)
-- [/] YAAT-1510 Probe vNAS: arrival vs an opposite-direction departure still under 50 kt (OPP DIR TAXI then DEPARTURE) · release vNext
+### 2 Refinements and rulings (2/23 done)
 - [ ] YAAT-1980 Count a leaver on the runway until its tail, not its position point, is past the runway edge
 - [ ] YAAT-699 Warn on a landing clearance behind an arrival stopped on the runway
 - [ ] YAAT-1333 Pick a same-runway separation category for types missing from the FAA table (DA62 gets Category III)
@@ -1257,7 +1253,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3786 PUSH TE FACE S from a KOAK ramp stand is refused as running 183 ft past TE · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -1909,12 +1904,13 @@
 
 ## Docs, agent tooling and repo hygiene
 
-### 1 Defects (7/12 done)
+### 1 Defects (7/13 done)
 - [ ] YAAT-2713 Ship the OpenFlights ODbL licence text in every package, as the font licences are
 - [ ] YAAT-1963 Fix yaat-server's docs README entries for docs that live in yaat/docs
 - [ ] YAAT-1097 Make dotnet format style and the build agree on var for a nullable static factory
 - [ ] YAAT-1434 Fix the dead heading anchors in docs/vnas-data-admin/facilities.md and docs/vtdls/vtdls.md
 - [ ] YAAT-1491 Fix the dead links and heading anchors docs-lint reports in docs/crc, euroscope and three subsystem docs
+- [ ] YAAT-3789 Draw LayoutInspector HTML renders to equal scale on both axes
 
 ### 2 Refinements and rulings (1/7 done)
 - [ ] YAAT-1645 Brief rule: find and prove a red-first test's staging before dispatch
