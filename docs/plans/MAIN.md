@@ -10,6 +10,8 @@
 
 - [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
   - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445) · release vNext
+- [ ] YAAT-3815 Altitude-only GA before established on final keeps the published missed and reaches the MAP from the wrong place
+- [ ] YAAT-3816 GA with an assigned altitude below 400 ft AGL never ends its go-around phase
 
 ## YAATEdit in YAAT
 
@@ -151,6 +153,8 @@
 ### No milestone
 - [ ] YAAT-3643 Show STARS special-code labels (EM, RF, HJ) and force a full block for a special code
 - [ ] YAAT-3652 Redraw the Scope entry when an open reposition's first track changes owner kind
+- [/] YAAT-3813 Scope preview: a typed command word acts as its hotkey; only a key press should start MIN, MF, INIT and the other key commands · release vNext
+- [ ] YAAT-3814 Scope keyboard and mouse parity with CRC STARS and ERAM: missing keys, middle click, ERAM picks · release vNext
 
 ## Controller-AI coaching
 
@@ -1257,14 +1261,14 @@
 
 - [ ] YAAT-3802 Join a downwind a given distance from the runway, as a base joins an X-mile final · release vNext
 - [ ] YAAT-3801 ATC-assigned altitude restriction on pattern entry/visual approach · release vNext
-- [ ] YAAT-3800 STARS position list omits the intra-facility routing digit for NCT and BFL positions (FAT APP) · release vNext
-- [/] YAAT-3799 Visual approach 29R at FAT turns back to a downwind instead of joining base (N621RT) · release vNext
+- [/] YAAT-3800 STARS position list omits the intra-facility routing digit for NCT and BFL positions (FAT APP) · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
 - [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
+- [/] YAAT-3811 Browser vStrips goes blank for students about an hour into a session; refresh does not recover (S2-OAK-5) · release vNext
 
 ## Taxi append
 
@@ -2038,6 +2042,8 @@
 - [ ] YAAT-3807 DCT to a missed-approach fix during the missed is refused as not programmed
 - [ ] YAAT-3808 Terminal flight-plan echo shows ???? for an empty aircraft type
 - [ ] YAAT-3809 Split the STARS implied-entry dispatcher CrcImpliedActionAsync under the size limits
+- [ ] YAAT-3810 CVA left-traffic circuit from past the departure end decelerates 1.7 kt/s (KOAK 30)
+- [ ] YAAT-3812 MLT/MRT on a CVA circuit drops the IFR 2,000 ft pattern altitude to the VFR TPA
 
 ## Design files
 
@@ -2071,5 +2077,5 @@
 - [stt-rule-gaps.md](stt-rule-gaps.md) — STT tuning
 - [taxi-append.md](taxi-append.md) — Taxi append
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
-- [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
+- [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT-3813, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
