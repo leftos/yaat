@@ -494,8 +494,41 @@ public sealed class ApproachNavigationPhase : Phase
     /// from the aircraft's heading. <paramref name="coded"/> when the turn made that way is more than
     /// <see cref="MinCodedTurnDeg"/> and at most <see cref="MaxCodedTurnDeg"/>; else null, the aircraft turning the short way.
     /// </summary>
-    private static TurnDirection? CodedTurnSet(TurnDirection coded, double? inDeg, double? outDeg) =>
-        (CodedTurnDeg(coded, inDeg, outDeg) is > MinCodedTurnDeg and <= MaxCodedTurnDeg) ? coded : null;
+    private static TurnDirection? CodedTurnSet(TurnDirection coded, double? inDeg, double? outDeg) => DecideCodedTurn(coded, inDeg, outDeg).Direction;
+
+    /// <summary>
+    /// The turn decision at a turn point, from numbers alone: the direction set for a turn coded <paramref name="coded"/>
+    /// (<see cref="CodedTurnSet"/>'s rule: <paramref name="coded"/> when the turn made that way from the true course in,
+    /// <paramref name="inDeg"/>, to the true course out, <paramref name="outDeg"/>, is more than <see cref="MinCodedTurnDeg"/>
+    /// and at most <see cref="MaxCodedTurnDeg"/>), and whether the turn point is flown over rather than by: a coded turn of
+    /// at least <see cref="FlyOverMinTurnDeg"/> and at most <see cref="MaxCodedTurnDeg"/>. A course unknown (null; the course
+    /// into a fix a controller's direct pointed at) or no coded direction decides neither.
+    /// </summary>
+    internal static CodedTurnDecision DecideCodedTurn(TurnDirection? coded, double? inDeg, double? outDeg)
+    {
+        double? turnDeg = (coded is { } way) ? CodedTurnDeg(way, inDeg, outDeg) : null;
+        TurnDirection? direction = (turnDeg is > MinCodedTurnDeg and <= MaxCodedTurnDeg) ? coded : null;
+        return new CodedTurnDecision(direction, turnDeg is >= FlyOverMinTurnDeg and <= MaxCodedTurnDeg);
+    }
+
+    /// <summary>
+    /// The outcome of <see cref="DecideCodedTurn"/>: the direction set for the turn (null: the short way) and whether the turn
+    /// point is flown over.
+    /// </summary>
+    internal readonly record struct CodedTurnDecision(TurnDirection? Direction, bool FliesOver);
+
+    /// <summary>
+    /// The course of a leg into a fix: its published CF course, <paramref name="cfCourseDeg"/>, when it has one, else the
+    /// bearing to the fix from the fix before it, <paramref name="bearingDeg"/>.
+    /// </summary>
+    internal static double? CfCourseOrBearingDeg(double? cfCourseDeg, double? bearingDeg) => cfCourseDeg ?? bearingDeg;
+
+    /// <summary>
+    /// Whether the turn direction in force, <paramref name="preferred"/>, is cleared as a leg ends: only while it is still the
+    /// direction the phase set, <paramref name="phaseSet"/>; never a controller's, nor one a controller's direct took over
+    /// (<see cref="HandTurnToController"/> leaves the phase none).
+    /// </summary>
+    internal static bool ClearsAtLegEnd(TurnDirection? phaseSet, TurnDirection? preferred) => (phaseSet is { } set) && (preferred == set);
 
     /// <summary>
     /// The direction set for the turn onto the leg into the fix at <paramref name="index"/> the CIFP codes
@@ -513,7 +546,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// phase at (<see cref="_rejoinedFixIndex"/>); the course into it a VI or CI leg intercepted; else the course of the leg into
     /// it (<see cref="LegCourseDeg"/>).
     /// </summary>
-    private double? CourseIntoDeg(int index, PhaseContext ctx) =>
+    internal double? CourseIntoDeg(int index, PhaseContext ctx) =>
         (index == _rejoinedFixIndex) ? null
         : ((_intercept is { Mode: InterceptMode.Course } held) && (held.FixIndex == index) && (Fixes[index].InterceptBefore is { } leg))
             ? leg.InboundCourse.Degrees
@@ -545,8 +578,8 @@ public sealed class ApproachNavigationPhase : Phase
     /// approach's first leg, the bearing to it from where that leg started after a climb leg (<see cref="_firstLegStart"/>),
     /// else from the MAP (<see cref="FirstLegMap"/>), its CF course not read; else null.
     /// </summary>
-    private double? LegCourseDeg(int index, PhaseContext ctx) =>
-        (index > 0) ? (CodedLegCourseDeg(index) ?? GeoMath.BearingTo(FixPosition(index - 1), FixPosition(index)))
+    internal double? LegCourseDeg(int index, PhaseContext ctx) =>
+        (index > 0) ? CfCourseOrBearingDeg(CodedLegCourseDeg(index), GeoMath.BearingTo(FixPosition(index - 1), FixPosition(index)))
         : (_firstLegStart is { } start) ? GeoMath.BearingTo(start, FixPosition(0))
         : (FirstLegMap(ctx) is { } map) ? GeoMath.BearingTo(map, FixPosition(0))
         : null;
@@ -590,7 +623,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     private void EndCodedTurn(PhaseContext ctx)
     {
-        if ((_codedTurn is { } set) && (ctx.Targets.PreferredTurnDirection == set))
+        if (ClearsAtLegEnd(_codedTurn, ctx.Targets.PreferredTurnDirection))
         {
             ctx.Targets.PreferredTurnDirection = null;
         }
@@ -1155,7 +1188,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// it is flown over the fix (<see cref="FliesOverBeforeCodedTurn"/>), or the fix is published fly-over with a leg after it
     /// and is neither the FAF nor the MAP (<see cref="PublishedFlyOverWithALegAfter"/>).
     /// </summary>
-    private bool FlownOverAtPassage(int index, PhaseContext ctx) => FliesOverBeforeCodedTurn(index, ctx) || PublishedFlyOverWithALegAfter(index);
+    private bool FlownOverAtPassage(int index, PhaseContext ctx) => PublishedFlyOverWithALegAfter(index) || FliesOverBeforeCodedTurn(index, ctx);
 
     /// <summary>
     /// Whether <c>Fixes[index]</c> is published fly-over (<see cref="ApproachFix.IsFlyOver"/>) with a leg after it, other than
@@ -1170,12 +1203,13 @@ public sealed class ApproachNavigationPhase : Phase
     /// onto the leg after it: a coded turn of at least <see cref="FlyOverMinTurnDeg"/> and at most
     /// <see cref="MaxCodedTurnDeg"/> is flown over the fix, measured that way from the course flown into the fix
     /// (<see cref="CourseIntoDeg"/>) to the leg's course (<see cref="LegCourseDeg"/>), as <see cref="CodedTurnOnto"/> measures
-    /// it. A fix with a VI or CI leg into it turns onto that leg when the fix before is sequenced, as it codes.
+    /// it (<see cref="DecideCodedTurn"/>). A fix with a VI or CI leg into it turns onto that leg when the fix before is
+    /// sequenced, as it codes.
     /// </summary>
     private bool FliesOverBeforeCodedTurn(int index, PhaseContext ctx) =>
         (index + 1 < Fixes.Count)
         && (Fixes[index + 1] is { InterceptBefore: null, TurnDirection: { } coded })
-        && (CodedTurnDeg(coded, CourseIntoDeg(index, ctx), LegCourseDeg(index + 1, ctx)) is >= FlyOverMinTurnDeg and <= MaxCodedTurnDeg);
+        && DecideCodedTurn(coded, CourseIntoDeg(index, ctx), LegCourseDeg(index + 1, ctx)).FliesOver;
 
     /// <summary>A route target ahead of the fix flown to: its position, fly-over and speed restriction, not its altitude.</summary>
     private static NavigationTarget LookAheadTarget(ApproachFix fix, bool flyOver) =>

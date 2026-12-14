@@ -2282,16 +2282,17 @@ public static class ApproachCommandHandler
     /// The altitude at which the published missed approach's turn begins: the altitude of its first leg when that leg ends at an
     /// altitude (a fix-less CA or VA, or an FA, whose fix is the leg's origin) and the altitude is below the missed-approach
     /// altitude (<see cref="GetMissedApproachAltitude"/> of <paramref name="missedFixes"/>, the procedure's built missed fixes),
-    /// or at it for an FA. The go-around flies the leg (<see cref="GetMissedApproachFirstLegCourse"/>) to it, then turns and
-    /// keeps climbing (KSFO ILS 19L: CA 193.8 to 1,100, then direct PRTLA at 4,000; KCDS VOR 36: FA 352 to 3,400, then direct
-    /// CDS at 3,500). With no missed fixes, the leg's altitude when the procedure ends on a heading or course flown until
-    /// vectored (VM, FM): the go-around climbs to it, and that leg is flown from there (KRFD ILS 7: VA 068 to 3,000, VM 068).
+    /// or at it (KSTL ILS 24: CA 243.8 to 3,000, then direct FTZ and the hold there at 3,000). The go-around flies the leg
+    /// (<see cref="GetMissedApproachFirstLegCourse"/>) to it, then turns and keeps climbing (KSFO ILS 19L: CA 193.8 to 1,100,
+    /// then direct PRTLA at 4,000; KCDS VOR 36: FA 352 to 3,400, then direct CDS at 3,500). With no missed fixes, the leg's
+    /// altitude when the procedure ends on a heading or course flown until vectored (VM, FM): the go-around climbs to it, and
+    /// that leg is flown from there (KRFD ILS 7: VA 068 to 3,000, VM 068).
     /// Null for any other first leg (VI, CI, VM, FM and a fix-bearing leg), with no missed legs, or when the leg's altitude is
     /// above the missed-approach altitude.
     /// </summary>
     internal static int? GetMissedApproachTurnTriggerFt(CifpApproachProcedure procedure, IReadOnlyList<ApproachFix> missedFixes)
     {
-        if (FirstAltitudeTerminatedLeg(procedure) is not { Altitude: { } restriction } first)
+        if (FirstAltitudeTerminatedLeg(procedure) is not { Altitude: { } restriction })
         {
             return null;
         }
@@ -2302,7 +2303,9 @@ public static class ApproachCommandHandler
             return (FinalManualLeg(procedure) is not null) ? legFt : null;
         }
 
-        bool turns = (legFt < missedFt) || ((first.PathTerminator == CifpPathTerminator.FA) && (legFt == missedFt));
+        // FirstAltitudeTerminatedLeg returns only an FA or a fix-less CA or VA, each finishing its climb before the next leg: at
+        // the missed-approach altitude too.
+        bool turns = legFt <= missedFt;
         return turns ? legFt : null;
     }
 
