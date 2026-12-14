@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- Closing, deactivating or disconnecting a CRC position drops the consolidation (CON) overrides naming its sector, unless another controller still works that sector.
 - A vectored approach intercept still closing on the course no longer gives up after a fixed 3 minutes.
 - PUSH onto a taxiway that ends short of the push, such as Oakland stand 24 PUSH TE FACE S, pushes back, turns near the taxiway and pulls onto its end.
 - The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.
