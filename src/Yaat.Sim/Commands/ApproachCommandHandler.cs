@@ -2555,7 +2555,7 @@ public static class ApproachCommandHandler
     /// Whether the clearance has a missed approach to fly: missed fixes or a closing VM or FM leg, on an instrument approach
     /// (a visual approach has no MAP).
     /// </summary>
-    private static bool HasMissedApproachToFly(ApproachClearance clearance) =>
+    internal static bool HasMissedApproachToFly(ApproachClearance clearance) =>
         ((clearance.MissedApproachFixes.Count > 0) || (clearance.MissedApproachFinalHeading is not null))
         && !clearance.ApproachId.StartsWith("VIS", StringComparison.Ordinal);
 

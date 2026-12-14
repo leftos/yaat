@@ -5084,7 +5084,8 @@ internal static class PatternCommandHandler
 
     /// <summary>
     /// The assigned altitude of a go-around that keeps the published missed approach: one with an altitude and no heading,
-    /// runway heading or traffic pattern, on an approach with published missed fixes. The go-around flies the final approach
+    /// runway heading or traffic pattern, on an approach with a published missed approach to fly (missed fixes or a closing VM or FM
+    /// leg, <see cref="ApproachCommandHandler.HasMissedApproachToFly"/>). The go-around flies the final approach
     /// course to the missed approach point, levelling at the assigned altitude throughout (<see cref="LevelAtAssignedAltitude"/>).
     /// When the missed approach turns at its first leg's altitude (<see cref="ApproachClearance.MissedApproachTurnTriggerFt"/>)
     /// it then flies the leg's course to that altitude and turns there; assigned below it, it never turns until climbed
@@ -5096,7 +5097,8 @@ internal static class PatternCommandHandler
         && (ga.AssignedMagneticHeading is null)
         && !ga.RunwayHeading
         && (ga.TrafficPattern is null)
-        && (clearance is { MissedApproachFixes.Count: > 0 })
+        && (clearance is not null)
+        && ApproachCommandHandler.HasMissedApproachToFly(clearance)
             ? assignedFt
             : null;
 

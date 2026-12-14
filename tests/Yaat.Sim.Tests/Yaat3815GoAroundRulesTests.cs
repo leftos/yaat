@@ -302,6 +302,7 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
                 FinalApproachCourse = rwy.TrueHeading,
                 Procedure = procedure,
                 MissedApproachFixes = ApproachCommandHandler.BuildMissedApproachFixes(procedure, rwy),
+                MissedApproachFinalHeading = ApproachCommandHandler.GetMissedApproachFinalHeading(procedure, rwy),
             },
         };
         ac.Phases.Add(new FinalApproachPhase());
@@ -460,5 +461,53 @@ public class Yaat3815GoAroundRulesTests(ITestOutputHelper output)
         GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(ac.Phases.CurrentPhase);
         Assert.Null(ac.Phases.ActiveApproach);
         Assert.NotNull(goAround.AssignedMagneticHeading);
+    }
+
+    /// <summary>
+    /// YAAT-3770: KRFD ILS RWY 7, whose published missed approach is a climb (VA) and a closing heading (VM 068) with no missed
+    /// fixes. An altitude-only go-around (climb and maintain 4,000, go around) inside the FAF keeps that missed approach, as it
+    /// does one with missed fixes: the approach clearance stands, and past the missed approach point the aircraft flies the
+    /// coded VM heading, levelling at 4,000.
+    /// </summary>
+    [Fact]
+    public void AltitudeOnlyGoAround_OnAHeadingOnlyMissed_KeepsThePublishedMissed_AndLevelsAtTheAssignedAltitude()
+    {
+        TestVnasData.EnsureInitialized();
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        SimulationEngine engine = DctKeepsApproachTestKit.NewEngine("RFD");
+        RunwayInfo rwy = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway("KRFD", "07"));
+        var threshold = new LatLon(rwy.ThresholdLatitude, rwy.ThresholdLongitude);
+        LatLon onFinal = GeoMath.ProjectPoint(threshold, rwy.TrueHeading.ToReciprocal(), 2.0);
+        AircraftState ac = ClearedOnFinal(engine, new ApproachAt("KRFD", "07", "I07", onFinal, rwy.AirportElevationFt + 700), null);
+        ApproachClearance approach = ac.Phases!.ActiveApproach!;
+        Assert.Empty(approach.MissedApproachFixes);
+        MissedApproachHeadingLeg vm = Assert.IsType<MissedApproachHeadingLeg>(approach.MissedApproachFinalHeading);
+        Assert.Equal(68.4, vm.Degrees, 1);
+        Assert.False(vm.IsCourse);
+
+        CommandResult result = Dispatch(ac, Parse("CM 040, GA"));
+
+        AssertKeepsThePublishedMissed(ac, result, approach);
+        string callsign = ac.Callsign;
+        for (int t = 1; ac.Phases?.CurrentPhase is not ApproachNavigationPhase { IsMissedApproach: true }; t++)
+        {
+            Assert.True(t < HangGuardSeconds, $"never reached the missed approach: {ac.Phases?.CurrentPhase?.GetType().Name}");
+            engine.TickOneSecond();
+            ac = engine.FindAircraft(callsign) ?? throw new InvalidOperationException($"{callsign} left the world");
+        }
+
+        for (int t = 0; t < 240; t++)
+        {
+            engine.TickOneSecond();
+            ac = engine.FindAircraft(callsign) ?? throw new InvalidOperationException($"{callsign} left the world");
+        }
+
+        double offDeg = Math.Abs((((ac.MagneticHeading.Degrees - vm.Degrees) % 360.0) + 540.0) % 360.0 - 180.0);
+        output.WriteLine(
+            $"heading {ac.MagneticHeading.Degrees:F1} (coded {vm.Degrees:F1}), {ac.Altitude:F0} ft, {ac.Phases?.CurrentPhase?.GetType().Name}"
+        );
+        Assert.True(offDeg <= 5.0, $"flying {ac.MagneticHeading.Degrees:F1}, not the coded VM {vm.Degrees:F1}");
+        Assert.Equal(4000, ac.Targets.AssignedAltitude);
+        Assert.InRange(ac.Altitude, 3950.0, 4050.0);
     }
 }
