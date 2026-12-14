@@ -98,7 +98,7 @@ public class ScopeMeasureToolTests
 
     private static async Task RunEntryAsync(ScopeViewModel scope, string entry)
     {
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
     }
@@ -181,7 +181,7 @@ public class ScopeMeasureToolTests
         try
         {
             AddAircraft(main, "UAL1", 5000);
-            Assert.True(scope.TypeEntryText("*T"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "*T"));
             Assert.True(scope.FillsOnLeftClick("UAL1"));
 
             scope.FillTrack("UAL1");
@@ -209,7 +209,7 @@ public class ScopeMeasureToolTests
         (MainViewModel main, ScopeViewModel scope) = await StarsScopeAsync();
         try
         {
-            Assert.True(scope.TypeEntryText("*T"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "*T"));
             scope.FillPoint(new LatLon(37.6, -122.4), null);
             Assert.Equal(new LatLon(37.6, -122.4), main.Measure.Anchor?.Endpoint.FixedPosition);
 
@@ -328,7 +328,7 @@ public class ScopeMeasureToolTests
         {
             AddAircraft(main, "UAL1", 5000);
             PlaceScopeLine(main, scope);
-            Assert.True(scope.TypeEntryText("*T1"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "*T1"));
 
             scope.FillTrack("UAL1");
 
@@ -624,7 +624,7 @@ public class ScopeMeasureToolTests
         {
             AddAircraft(main, "UAL1", 5000);
             RblPendingAnchor anchor = await AnchorAtOakAsync(main, scope);
-            Assert.True(scope.TypeEntryText("MOD"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MOD"));
             Assert.True(scope.FillsOnLeftClick("UAL1"));
 
             scope.FillTrack("UAL1");
@@ -677,7 +677,7 @@ public class ScopeMeasureToolTests
             Assert.True(scope.StartKeyEntry(Key.F3, KeyModifiers.None));
 
             Assert.Null(main.Measure.Anchor);
-            Assert.Equal("INIT ", scope.EntryText);
+            Assert.Equal("INIT", scope.EntryKey?.Command);
         }
         finally
         {

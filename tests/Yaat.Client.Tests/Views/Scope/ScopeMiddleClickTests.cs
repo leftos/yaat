@@ -76,18 +76,18 @@ public class ScopeMiddleClickTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void StarsTrack_EmptyOrWithText_TogglesHighlight(bool hasText) =>
+    public void StarsTrack_Empty_TogglesHighlight_WithAnEntry_ActsAsALeftClick(bool hasText) =>
         Assert.Equal(
-            ScopeMiddleClickAction.ToggleHighlight,
+            hasText ? ScopeMiddleClickAction.LeftClickTrack : ScopeMiddleClickAction.ToggleHighlight,
             ScopeMiddleClick.OnTrack(ScopeTemplates.StarsId, On(ScopeFieldAction.OpenAltitudeMenu), hasText, ringsArmed: false)
         );
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void EuroScopeTrack_TogglesHighlight(bool hasText) =>
+    public void EuroScopeTrack_Empty_TogglesHighlight_WithAnEntry_ActsAsALeftClick(bool hasText) =>
         Assert.Equal(
-            ScopeMiddleClickAction.ToggleHighlight,
+            hasText ? ScopeMiddleClickAction.LeftClickTrack : ScopeMiddleClickAction.ToggleHighlight,
             ScopeMiddleClick.OnTrack(ScopeTemplates.EuroScopeId, On(ScopeFieldAction.OpenAltitudeMenu), hasText, ringsArmed: false)
         );
 

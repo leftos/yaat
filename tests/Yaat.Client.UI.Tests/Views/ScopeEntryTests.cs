@@ -107,7 +107,7 @@ public class ScopeEntryTests
 
     private static async Task RunEntryAsync(ScopeViewModel scope, string entry)
     {
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
     }
@@ -129,19 +129,19 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
 
-            Assert.True(scope.TypeEntryText("*t1é\t"));
-            Assert.False(scope.TypeEntryText("é"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "*t1é\t"));
+            Assert.False(ScopeKeyedEntry.Type(scope, "é"));
             Assert.Equal("*T1", scope.EntryText);
 
             // A $ entry is a YAAT command: it keeps its text as typed.
             scope.ClearEntry();
-            Assert.True(scope.TypeEntryText("$"));
-            Assert.True(scope.TypeEntryText(" ual1 fh 270é"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$"));
+            Assert.True(ScopeKeyedEntry.Type(scope, " ual1 fh 270é"));
             Assert.Equal("$ ual1 fh 270é", scope.EntryText);
 
             scope.ClearEntry();
             scope.ProfileKind = ScopeProfileKind.Eram;
-            Assert.True(scope.TypeEntryText("qf ual1"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "qf ual1"));
             Assert.Equal("qf ual1", scope.EntryText);
         }
     }
@@ -208,7 +208,7 @@ public class ScopeEntryTests
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         scope.ProfileKind = ScopeProfileKind.Eram;
         AddAircraft(main, "UAL238", 5000);
-        Assert.True(scope.TypeEntryText("$ UAL238 CM 80"));
+        Assert.True(ScopeKeyedEntry.Type(scope, "$ UAL238 CM 80"));
 
         scope.StageEramText("UAL238", "QQ 110 UAL238");
 
@@ -221,7 +221,7 @@ public class ScopeEntryTests
         (MainViewModel main, ScopeViewModel scope) = await OpenScopeAsync();
         scope.ProfileKind = ScopeProfileKind.Eram;
         AddAircraft(main, "UAL238", 5000);
-        Assert.True(scope.TypeEntryText("QU KSFO"));
+        Assert.True(ScopeKeyedEntry.Type(scope, "QU KSFO"));
 
         scope.StageEramText("UAL238", "QS UAL238");
 
@@ -342,7 +342,7 @@ public class ScopeEntryTests
             AddAircraft(main, "UAL238", 5000);
             var slow = new TaskCompletionSource<ScopeEramEntryResultDto>();
             scope.EramEntrySender = _ => slow.Task;
-            Assert.True(scope.TypeEntryText("QQ 250 UAL238"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "QQ 250 UAL238"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
 
@@ -408,7 +408,7 @@ public class ScopeEntryTests
             };
 
             Assert.True(scope.StartKeyEntry(Key.F9, KeyModifiers.None));
-            Assert.True(scope.TypeEntryText("V"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "V"));
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
 
@@ -433,7 +433,7 @@ public class ScopeEntryTests
                 return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
             };
 
-            Assert.True(scope.TypeEntryText("VP N123AB OAK C172 045"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "VP N123AB OAK C172 045"));
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
 
@@ -458,7 +458,7 @@ public class ScopeEntryTests
             };
 
             window.DispatchKey(Key.F9);
-            Assert.True(scope.TypeEntryText("V"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "V"));
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
 
@@ -486,7 +486,7 @@ public class ScopeEntryTests
             };
 
             Assert.True(scope.StartKeyEntry(Key.F9, KeyModifiers.None));
-            Assert.True(scope.TypeEntryText("V"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "V"));
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
 
@@ -565,7 +565,7 @@ public class ScopeEntryTests
             await RunEntryAsync(scope, "VP N123AB OAK C172 045");
             Assert.Equal(ScopeResponseKind.Readout, scope.EntryResponse?.Kind);
 
-            Assert.True(scope.TypeEntryText("A"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "A"));
 
             Assert.Null(scope.EntryResponse);
         }
@@ -587,7 +587,7 @@ public class ScopeEntryTests
                 return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
             };
 
-            Assert.True(scope.TypeEntryText("DA N123AB C172 OAK"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "DA N123AB C172 OAK"));
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
 
@@ -702,7 +702,7 @@ public class ScopeEntryTests
             FocusCanvas(window, view);
 
             window.DispatchKey(Key.F13);
-            Assert.Equal("CO ", scope.EntryText);
+            Assert.Equal("CO", scope.EntryKey?.Command);
             await EnterAsync(window, scope);
 
             Assert.Equal(new ScopeStarsEntryDto("Coordination", "", null, null, null, null), sent);
@@ -732,7 +732,7 @@ public class ScopeEntryTests
                 return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
             };
 
-            Assert.True(scope.TypeEntryText("CO P1"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "CO P1"));
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
 
@@ -797,7 +797,7 @@ public class ScopeEntryTests
             };
 
             Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
-            Assert.True(scope.TypeEntryText("1234"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "1234"));
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
 
@@ -824,7 +824,7 @@ public class ScopeEntryTests
             Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
             scope.LeftClickTrack("AAL1");
             Assert.Null(sent);
-            Assert.Equal("RP AAL1", scope.EntryText);
+            Assert.Equal(("RP", "AAL1"), (scope.EntryKey?.Command, scope.EntryText));
 
             scope.FillPoint(new LatLon(37.5, -122.25), "OAK090010");
             await scope.LastEntryRun;
@@ -884,7 +884,7 @@ public class ScopeEntryTests
             await scope.LastEntryRun;
 
             Assert.Null(sent);
-            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal("RP", scope.EntryKey?.Command);
         }
     }
 
@@ -914,7 +914,7 @@ public class ScopeEntryTests
             await scope.LastEntryRun;
 
             Assert.Null(sent);
-            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal("RP", scope.EntryKey?.Command);
         }
     }
 
@@ -968,7 +968,7 @@ public class ScopeEntryTests
         try
         {
             Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
-            Assert.True(scope.TypeEntryText("1234"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "1234"));
             await LeftClickTrackAsync(scope, "N999");
             scope.ExecuteEntry();
             await scope.LastEntryRun;
@@ -1071,7 +1071,7 @@ public class ScopeEntryTests
             return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
         };
         Assert.True(scope.StartKeyEntry(Key.F2, KeyModifiers.None));
-        Assert.Equal("RP ", scope.EntryText);
+        Assert.Equal("RP", scope.EntryKey?.Command);
         return (main, scope, view, window, stars);
     }
 
@@ -1086,7 +1086,7 @@ public class ScopeEntryTests
             await scope.LastEntryRun;
 
             Assert.Empty(stars);
-            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal("RP", scope.EntryKey?.Command);
         }
         finally
         {
@@ -1102,7 +1102,7 @@ public class ScopeEntryTests
         try
         {
             await LeftClickTrackAsync(scope, "AAL1");
-            Assert.Equal("RP AAL1", scope.EntryText);
+            Assert.Equal(("RP", "AAL1"), (scope.EntryKey?.Command, scope.EntryText));
 
             ClickCanvas(window, view, RpMapPoint, MouseButton.Middle);
             await scope.LastEntryRun;
@@ -1129,7 +1129,7 @@ public class ScopeEntryTests
         {
             Assert.True(scope.FillsOnLeftClick("AAL1"));
             ClickCanvas(window, view, RpTrackAt, MouseButton.Left);
-            Assert.Equal("RP AAL1", scope.EntryText);
+            Assert.Equal(("RP", "AAL1"), (scope.EntryKey?.Command, scope.EntryText));
             Assert.Empty(stars);
 
             Assert.True(scope.FillsOnLeftClick(null));
@@ -1159,7 +1159,7 @@ public class ScopeEntryTests
             await scope.LastEntryRun;
 
             Assert.Empty(stars);
-            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal("RP", scope.EntryKey?.Command);
         }
         finally
         {
@@ -1215,13 +1215,13 @@ public class ScopeEntryTests
                 return Task.FromResult(new ScopeStarsEntryResultDto(true, null, null));
             };
 
-            Assert.True(scope.TypeEntryText("DA N123"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "DA N123"));
             LatLon point = new(37.5, -122.25);
 
             scope.FillPoint(point, "OAK090010");
 
             Assert.Null(sent);
-            Assert.Equal(ScopeEntryFill.Point("DA N123", point, "OAK090010"), scope.EntryText);
+            Assert.Equal(ScopeEntryFill.Point("N123", point, "OAK090010"), scope.EntryText);
         }
     }
 
@@ -1317,7 +1317,7 @@ public class ScopeEntryTests
             scope.ProfileKind = ScopeProfileKind.Stars;
             AddAircraft(main, "UAL1", 5000);
             AircraftModel aal2 = AddAircraft(main, "AAL2", 5000);
-            Assert.True(scope.TypeEntryText("$FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$FH 270"));
             scope.FillTrack("UAL1");
             Assert.Equal("$UAL1 FH 270", scope.EntryText);
             while (scope.BackspaceEntry()) { }
@@ -1380,7 +1380,7 @@ public class ScopeEntryTests
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
             AddAircraft(main, "UAL1", 5000);
-            Assert.True(scope.TypeEntryText("$"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$"));
             scope.FillTrack("UAL1");
             while (scope.BackspaceEntry()) { }
 
@@ -1401,7 +1401,7 @@ public class ScopeEntryTests
             AddAircraft(main, "UAL238", 5000);
             var slow = new TaskCompletionSource<ScopeEramEntryResultDto>();
             scope.EramEntrySender = _ => slow.Task;
-            Assert.True(scope.TypeEntryText("QQ 250 UAL238"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "QQ 250 UAL238"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
 
@@ -1426,7 +1426,7 @@ public class ScopeEntryTests
             scope.ProfileKind = ScopeProfileKind.Eram;
             var slow = new TaskCompletionSource();
             scope.YaatEntrySender = (text, sink, scheme) => text.StartsWith('.') ? main.SendTextAsync(text, sink, scheme) : slow.Task;
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
 
@@ -1452,10 +1452,10 @@ public class ScopeEntryTests
             AddAircraft(main, "UAL238", 5000);
             var slow = new TaskCompletionSource<ScopeEramEntryResultDto>();
             scope.EramEntrySender = _ => slow.Task;
-            Assert.True(scope.TypeEntryText("QQ 250 UAL238"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "QQ 250 UAL238"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
-            Assert.True(scope.TypeEntryText("QQ"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "QQ"));
             Assert.True(scope.ClearEntry());
 
             slow.SetResult(new ScopeEramEntryResultDto(true, ["ACCEPT"], null));
@@ -1482,10 +1482,10 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
-            Assert.True(scope.TypeEntryText("F"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "F"));
 
             slow.SetResult();
             await slowRun;
@@ -1510,7 +1510,7 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
 
@@ -1535,10 +1535,10 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
-            Assert.True(scope.TypeEntryText("F"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "F"));
             Assert.True(scope.ClearEntry());
 
             slow.SetResult();
@@ -1562,7 +1562,7 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
             scope.StageEntry("UAL238", "SPD 250");
@@ -1589,7 +1589,7 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
             Assert.True(scope.WalkEntryHistory(older: true));
@@ -1616,11 +1616,11 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
             Assert.True(scope.StartKeyEntry(Key.F3, KeyModifiers.None));
-            Assert.Equal("INIT ", scope.EntryText);
+            Assert.Equal("INIT", scope.EntryKey?.Command);
 
             slow.SetResult();
             await slowRun;
@@ -1645,10 +1645,10 @@ public class ScopeEntryTests
                 sink.ReportError("Command error: Not connected.");
                 return slow.Task;
             };
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
-            Assert.True(scope.TypeEntryText("Q"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "Q"));
 
             slow.SetResult();
             await slowRun;
@@ -1669,10 +1669,10 @@ public class ScopeEntryTests
             scope.ProfileKind = profile;
             var slow = new TaskCompletionSource();
             scope.YaatEntrySender = (_, _, _) => slow.Task;
-            Assert.True(scope.TypeEntryText("$UAL238 FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$UAL238 FH 270"));
             Assert.True(scope.ExecuteEntry());
             Task slowRun = scope.LastEntryRun;
-            Assert.True(scope.TypeEntryText("Q"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "Q"));
 
             slow.SetResult();
             await slowRun;
@@ -1867,7 +1867,7 @@ public class ScopeEntryTests
         try
         {
             Assert.Same(stars, scope.SelectedAircraft);
-            scope.TypeEntryText("QQ 250");
+            ScopeKeyedEntry.Type(scope, "QQ 250");
             Settle(window);
             Assert.Equal(["QQ 250", "      _"], Lines(view.EntryLayer.EramPreview));
 
@@ -1992,7 +1992,10 @@ public class ScopeEntryTests
 
             await RunEntryAsync(scope, entry);
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, ScopeViewModel.NotSupportedMessage, entry, []), scope.EntryResponse);
+            Assert.Equal(
+                new ScopeEntryResponse(ScopeResponseKind.Error, ScopeViewModel.NotSupportedMessage, ScopeKeyedEntry.Echo(entry), []),
+                scope.EntryResponse
+            );
             Assert.Null(scope.LastSentEntryText);
         }
     }
@@ -2154,7 +2157,7 @@ public class ScopeEntryTests
 
             await RunEntryAsync(scope, entry);
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, entry, []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, ScopeKeyedEntry.Echo(entry), []), scope.EntryResponse);
             Assert.Null(scope.LastSentEntryText);
         }
     }
@@ -2251,7 +2254,7 @@ public class ScopeEntryTests
         {
             await RunEntryAsync(scope, "HND");
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.NoFlight, "HND", []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.NoFlight, "HD", []), scope.EntryResponse);
             Assert.Null(scope.LastSentEntryText);
         }
     }
@@ -2326,7 +2329,7 @@ public class ScopeEntryTests
         (_, ScopeViewModel scope) = await ClickScopeAsync();
         using (scope)
         {
-            Assert.True(scope.TypeEntryText(typed));
+            Assert.True(ScopeKeyedEntry.Type(scope, typed));
             if (middleClick)
             {
                 scope.FillTrackAndRun("UAL238");
@@ -2350,9 +2353,9 @@ public class ScopeEntryTests
         (_, ScopeViewModel scope) = await ClickScopeAsync();
         using (scope)
         {
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
             scope.FillTrack("UAL238");
-            Assert.True(scope.TypeEntryText(" "));
+            Assert.True(ScopeKeyedEntry.Type(scope, " "));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
@@ -2372,10 +2375,10 @@ public class ScopeEntryTests
         (_, ScopeViewModel scope) = await ClickScopeAsync();
         using (scope)
         {
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
             scope.FillTrack("UAL238");
             Assert.True(scope.BackspaceEntry());
-            Assert.True(scope.TypeEntryText("8"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "8"));
             Assert.Equal("4 UAL238", scope.EntryText);
 
             Assert.True(scope.ExecuteEntry());
@@ -2393,7 +2396,7 @@ public class ScopeEntryTests
         (_, ScopeViewModel scope) = await ClickScopeAsync();
         using (scope)
         {
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
             scope.FillTrack("UAL238");
             scope.EntryText = "*J5 UAL238";
 
@@ -2417,7 +2420,7 @@ public class ScopeEntryTests
         {
             await RunEntryAsync(scope, entry);
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, entry, []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, ScopeKeyedEntry.Echo(entry), []), scope.EntryResponse);
             Assert.Null(scope.LastSentEntryText);
         }
     }
@@ -2445,7 +2448,7 @@ public class ScopeEntryTests
             Assert.Equal(sent, scope.LastSentEntryText);
             if (answer is not null)
             {
-                Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, entry, []), scope.EntryResponse);
+                Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, answer, ScopeKeyedEntry.Echo(entry), []), scope.EntryResponse);
             }
         }
     }
@@ -3029,7 +3032,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(key);
 
-            Assert.Equal(word, scope.EntryText);
+            Assert.Equal(word.Trim(), scope.EntryKey?.Command);
         }
         finally
         {
@@ -3048,7 +3051,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F3);
 
-            Assert.Equal("INIT ", scope.EntryText);
+            Assert.Equal("INIT", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3110,7 +3113,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F3, RawInputModifiers.Shift);
 
-            Assert.Equal("CO ", scope.EntryText);
+            Assert.Equal("CO", scope.EntryKey?.Command);
             Assert.Equal([true], handled);
         }
         finally
@@ -3156,7 +3159,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.End);
 
-            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal("MIN", scope.EntryKey?.Command);
             Assert.Equal([true], handled);
         }
         finally
@@ -3176,7 +3179,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.End);
 
-            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal("MIN", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3215,7 +3218,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.End);
 
-            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal("MIN", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3240,7 +3243,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.End);
 
-            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal("MIN", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3265,7 +3268,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F11);
 
-            Assert.Equal("CA ", scope.EntryText);
+            Assert.Equal("CA", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3350,7 +3353,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.End);
 
-            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal("MIN", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3443,7 +3446,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F11);
 
-            Assert.Equal("CA ", scope.EntryText);
+            Assert.Equal("CA", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3520,7 +3523,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(key);
 
-            Assert.Equal(word, scope.EntryText);
+            Assert.Equal(word.Trim(), scope.EntryKey?.Command);
         }
         finally
         {
@@ -3541,7 +3544,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F9);
 
-            Assert.Equal("VP ", scope.EntryText);
+            Assert.Equal("VP", scope.EntryKey?.Command);
             Assert.Equal([true], handled);
         }
         finally
@@ -3563,7 +3566,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F6);
 
-            Assert.Equal("DA ", scope.EntryText);
+            Assert.Equal("DA", scope.EntryKey?.Command);
             Assert.Equal([true], handled);
         }
         finally
@@ -3618,7 +3621,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F13);
 
-            Assert.Equal("CO ", scope.EntryText);
+            Assert.Equal("CO", scope.EntryKey?.Command);
             Assert.Equal([true], handled);
         }
         finally
@@ -3677,7 +3680,7 @@ public class ScopeEntryTests
 
             window.DispatchKey(Key.F2);
 
-            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal("RP", scope.EntryKey?.Command);
             Assert.Equal([true], handled);
         }
         finally
@@ -3767,8 +3770,8 @@ public class ScopeEntryTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.F2, RawInputModifiers.Shift)]
-    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F4, RawInputModifiers.Shift)]
+    [InlineData(Key.F5, RawInputModifiers.Shift)]
     [InlineData(Key.F1, RawInputModifiers.Control)]
     [InlineData(Key.F1, RawInputModifiers.Alt)]
     public async Task AModifiedKey_OnMixed_WithAnEramOwnedTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
@@ -3823,8 +3826,8 @@ public class ScopeEntryTests
     [AvaloniaTheory]
     [InlineData(Key.F3, RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
-    [InlineData(Key.F2, RawInputModifiers.Shift)]
-    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F4, RawInputModifiers.Shift)]
+    [InlineData(Key.F5, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Control)]
     public async Task AModifiedKey_OnMixed_WithNoTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
@@ -3874,8 +3877,8 @@ public class ScopeEntryTests
     [InlineData(Key.F1, RawInputModifiers.Alt)]
     [InlineData(Key.F3, RawInputModifiers.Control)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
-    [InlineData(Key.F2, RawInputModifiers.Shift)]
-    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F4, RawInputModifiers.Shift)]
+    [InlineData(Key.F5, RawInputModifiers.Shift)]
     public async Task AModifiedEramKey_OnEram_LeavesTheEntryAlone(Key key, RawInputModifiers modifiers)
     {
         (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
@@ -3968,7 +3971,7 @@ public class ScopeEntryTests
             window.DispatchKey(Key.End);
 
             Assert.Null(main.Measure.Anchor);
-            Assert.Equal("MIN ", scope.EntryText);
+            Assert.Equal("MIN", scope.EntryKey?.Command);
         }
         finally
         {
@@ -3987,7 +3990,7 @@ public class ScopeEntryTests
         {
             ScopeViewModel scope = vm.PrimaryScope;
             scope.ProfileKind = profile;
-            scope.TypeEntryText("XYZ");
+            ScopeKeyedEntry.Type(scope, "XYZ");
             TextBox box = main.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "CommandInput");
             Assert.True(box.Focus());
             Dispatcher.UIThread.RunJobs();
@@ -4116,7 +4119,7 @@ public class ScopeEntryTests
         (_, ScopeViewModel scope) = await OpenScopeAsync();
         using (scope)
         {
-            scope.TypeEntryText(new string('A', 100));
+            ScopeKeyedEntry.Type(scope, new string('A', 100));
 
             Assert.Equal([new string('A', 30), new string('A', 30), new string('A', 10) + "_"], scope.EntryPreviewLines);
         }
@@ -4324,6 +4327,8 @@ public class ScopeEntryTests
         {
             FocusCanvas(window, view);
             window.DispatchKey(Key.F4, ActionModifier);
+            window.DispatchKey(Key.Enter);
+            await scope.LastEntryRun;
             ScopeEntryResponse? shown = scope.EntryResponse;
             Assert.NotNull(shown);
             List<bool> handled = WatchHandled(view);
@@ -5007,7 +5012,6 @@ public class ScopeEntryTests
             Press(window, Key.Right, 1);
             window.DispatchKey(Key.PageUp, ActionModifier);
             window.DispatchKey(Key.PageDown, ActionModifier);
-            Press(window, Key.Insert, 1);
 
             Assert.Equal([false, false, false, false], handled.Take(4));
             Assert.False(scope.IsEntryInsert);
@@ -5103,7 +5107,7 @@ public class ScopeEntryTests
     }
 
     [AvaloniaFact]
-    public async Task AMidStringEdit_OnMixedWithAStarsOwnedTrack_SeedsTheRp_AndBackspacingOutOfItDropsIt()
+    public async Task AMidStringEdit_OnMixedWithAStarsOwnedTrack_SpellingRp_IsText()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Mixed);
         try
@@ -5115,7 +5119,8 @@ public class ScopeEntryTests
 
             Type(window, "P");
             Assert.Equal("RP 1", scope.EntryText);
-            Assert.StartsWith("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
+            // YAAT-3813: a typed RP is text, never F2's track reposition.
+            Assert.DoesNotContain("STARS RP", Lines(view.EntryLayer.EramPreview)[0], StringComparison.Ordinal);
 
             Press(window, Key.Back, 1);
             Assert.Equal("R 1", scope.EntryText);

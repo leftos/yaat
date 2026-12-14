@@ -4,12 +4,17 @@
 
 ### Added
 
+- ERD and ELD take an optional downwind width after the runway, such as "ERD 29R 3", for that circuit only, read back as "three mile downwind".
+- The Radar adds CRC's LLL, RR, WX and PREF prompt keys, Home for .CONTACTME, Ctrl+F6 for .FP, and ERAM QD and WR.
 - "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
 - Issuing a CAPP on a vector steeper than 7110.65 allows warns the instructor with the cut and the limit.
 - Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
 
 ### Changed
 
+- On the Radar, a STARS middle click with an entry acts as a left click, an ERAM target click with an empty preview inserts its callsign, and a right drag from a track pans.
+- On the Radar, only a key press starts STARS key commands such as MIN, MF and INIT, shown with CRC's prompt; typed words start nothing.
+- ELB and ERB take a final distance only after the runway, such as "ELB 28R 3"; a lone number such as "ELB 4" is a runway.
 - GA is never refused for position: outside the final approach fix the aircraft flies present heading and climbs to at least 2,000 ft above the field.
 - GA inside the final approach fix while still off the course joins the course before flying the published missed approach; a GA altitude under 500 ft above the airport is refused.
 - Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).
@@ -24,7 +29,9 @@
 
 ### Fixed
 
+- A visual approach that enters the pattern keeps its 2,000 ft AGL circuit through MLT, MRT, EXT and PS on the same runway.
 - In the CRC Controller List, another facility's STARS positions show your facility's handoff number before their TCP, such as 11M for NCT from FAT.
+- Browser vStrips and vTDLS keep their room and strips across a dropped connection, remember the chosen bay, and say when the session has expired.
 - Closing, deactivating or disconnecting a CRC position drops the consolidation (CON) overrides naming its sector, unless another controller still works that sector.
 - STARS ATPA cones honour the approach volume's altitude floor and ceiling, so aircraft above or below the volume get no cone.
 - In STARS, typing a callsign and slewing a target with no flight plan files a VFR plan and starts the track, as vNAS does.

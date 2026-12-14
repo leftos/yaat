@@ -16,6 +16,9 @@ namespace Yaat.Client.Views.Scope;
 public sealed partial class ScopeCanvas
 {
     private readonly RightClickGesture _rightClick = new();
+
+    // The aircraft under the right press the gesture records, whose menu its release without a drag opens; null on the map.
+    private string? _rightPressCallsign;
     private readonly RightClickPicker _rightClickPicker = new();
 
     /// <summary>
@@ -76,6 +79,7 @@ public sealed partial class ScopeCanvas
         if (press.Props.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
         {
             _rightClick.Cancel();
+            _rightPressCallsign = null;
         }
 
         if (handled)
@@ -137,9 +141,9 @@ public sealed partial class ScopeCanvas
         return true;
     }
 
-    // A right press no rung above took landed on the map: the gesture is recorded so its release may open the map menu, and
-    // the base canvas starts the pan. A left press no rung above took and no aircraft, block, indicator or bubble under it
-    // clears the selection.
+    // A right press no rung above took landed on the map or on an aircraft (PressAircraftRung): the gesture is recorded so its
+    // release may open the map menu or the aircraft's, and the base canvas starts the pan. A left press no rung above took and
+    // no aircraft, block, indicator or bubble under it clears the selection.
     partial void PressEmptyMap(in ScopePress press, ref bool handled)
     {
         if (handled)
@@ -160,13 +164,16 @@ public sealed partial class ScopeCanvas
         }
     }
 
-    // A right press on the map that did not drag owes it the map menu, at the press position so a pixel of jitter cannot
-    // move it; the release still ends the base canvas's pan. A release another rung took abandons the press.
+    // A right press that did not drag owes the aircraft it landed on its menu, else the map menu, at the press position so a
+    // pixel of jitter cannot move it; the release still ends the base canvas's pan. A release another rung took abandons the
+    // press.
     partial void ReleaseMenuGesture(in ScopeRelease release, ref bool handled)
     {
+        string? callsign = _rightPressCallsign;
         if (handled)
         {
             _rightClick.Cancel();
+            _rightPressCallsign = null;
             return;
         }
 
@@ -175,7 +182,17 @@ public sealed partial class ScopeCanvas
             return;
         }
 
-        if (_rightClick.Release() is { } pressPos)
+        _rightPressCallsign = null;
+        if (_rightClick.Release() is not { } pressPos)
+        {
+            return;
+        }
+
+        if (callsign is not null)
+        {
+            AircraftRightClicked?.Invoke(callsign, pressPos);
+        }
+        else
         {
             MapRightClicked?.Invoke(PointAt(pressPos), pressPos);
         }
@@ -193,8 +210,14 @@ public sealed partial class ScopeCanvas
     }
 
     // A move between a right press and its release: past the drag threshold the press latches as a pan, so its release
-    // opens no menu.
-    partial void MoveMenuGesture(in ScopeMove move) => _rightClick.Move(move.Pos);
+    // opens no menu. With pan and zoom locked nothing pans, so no travel latches and the release still opens the menu.
+    partial void MoveMenuGesture(in ScopeMove move)
+    {
+        if (IsPanZoomEnabled)
+        {
+            _rightClick.Move(move.Pos);
+        }
+    }
 
     partial void DisposeFeatures() => _rightClickPicker.Close();
 }

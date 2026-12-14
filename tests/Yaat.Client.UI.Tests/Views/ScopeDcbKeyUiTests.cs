@@ -13,15 +13,14 @@ using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.Prefs;
-using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Client.Views.Scope.Toolbar.Dcb;
 
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
 /// The STARS DCB keys through the Radar's canvas (CRC's Ctrl+F1 to Ctrl+F11 and Ins): with the Radar focused on a STARS
-/// profile each opens its DCB page, latches its spinner, hides or shows the bar, recentres, seeds its entry word or answers
-/// that YAAT has no such function, and leaves the entry otherwise as it was. Ctrl+F2 then a map number and Enter toggles that
+/// profile each opens its DCB page, hides or shows the bar, recentres, or makes its command pending (MAPS, RR, PREF; LLL and
+/// WX are word keys), and leaves the entry otherwise as it was. Ctrl+F2 then a map number and Enter toggles that
 /// video map. On ERAM, or with the focus outside the Radar, the keys do nothing.
 /// </summary>
 public class ScopeDcbKeyUiTests
@@ -185,7 +184,7 @@ public class ScopeDcbKeyUiTests
             Assert.Equal([true], handled);
             Assert.Equal(StarsDcbPage.Maps, Bar(r).Page);
             Assert.True(r.Vm.IsBarSubmenuOpen);
-            Assert.Equal("MAPS ", r.Vm.EntryText);
+            Assert.Equal("MAPS", r.Vm.EntryKey?.Command);
             return Task.CompletedTask;
         });
 
@@ -264,7 +263,21 @@ public class ScopeDcbKeyUiTests
     public Task CtrlF7_ShowsTheAuxPage() => AssertOpensPage(Key.F7, RawInputModifiers.Control, StarsDcbPage.Aux);
 
     [AvaloniaFact]
-    public Task Insert_OpensThePrefPage() => AssertOpensPage(Key.Insert, RawInputModifiers.None, StarsDcbPage.Pref);
+    public Task Insert_OpensThePrefPage_AndMakesPrefPending() =>
+        RunAsync(r =>
+        {
+            Type(r, "AB");
+            List<bool> handled = WatchHandled(r);
+
+            Press(r, Key.Insert, RawInputModifiers.None);
+
+            Assert.Equal([true], handled);
+            Assert.Equal(StarsDcbPage.Pref, Bar(r).Page);
+            Assert.Equal("PREF", r.Vm.EntryKey?.Prompt);
+            Assert.Equal("", r.Vm.EntryText);
+            Assert.False(r.Vm.IsEntryInsert);
+            return Task.CompletedTask;
+        });
 
     [AvaloniaFact]
     public Task CtrlF7_Twice_ReturnsToTheMainPage() =>
@@ -295,30 +308,22 @@ public class ScopeDcbKeyUiTests
         });
 
     [AvaloniaFact]
-    public Task CtrlF9_LatchesTheRrSpinner_TheWheelStepsIt_AndEscUnlatches() =>
-        RunAsync(r =>
+    public Task CtrlF9_MakesRrPending_LatchesNoSpinner_AndRr5SetsTheSpacing() =>
+        RunAsync(async r =>
         {
             Type(r, "AB");
-            int before = r.Vm.RangeRingSizeNm;
+            r.Vm.RangeRingSizeNm = 10;
 
             Press(r, Key.F9);
 
-            StarsDcbBar bar = Bar(r);
-            DcbTile rr = bar.Tiles[bar.Entries.ToList().FindIndex(e => e.Button == ScopeButtonId.RrSize)];
-            Assert.True(rr.IsLatched);
-            Assert.True(r.Vm.IsBarSpinnerLatched);
-            Assert.Equal("AB", r.Vm.EntryText);
-
-            r.Window.MouseWheel(new Point(600, 400), new Vector(0, 1));
-            Settle(r.Window);
-            Assert.NotEqual(before, r.Vm.RangeRingSizeNm);
-
-            Press(r, Key.Escape, RawInputModifiers.None);
-
-            Assert.False(rr.IsLatched);
+            Assert.Equal("RR", r.Vm.EntryKey?.Prompt);
+            Assert.Equal("", r.Vm.EntryText);
             Assert.False(r.Vm.IsBarSpinnerLatched);
-            Assert.Equal(before, r.Vm.RangeRingSizeNm);
-            return Task.CompletedTask;
+
+            Type(r, "5");
+            await EnterAsync(r);
+
+            Assert.Equal(5, r.Vm.RangeRingSizeNm);
         });
 
     [AvaloniaFact]
@@ -329,14 +334,14 @@ public class ScopeDcbKeyUiTests
 
             Press(r, Key.F10);
 
-            Assert.Equal("RANGE ", r.Vm.EntryText);
+            Assert.Equal("RANGE", r.Vm.EntryKey?.Command);
             return Task.CompletedTask;
         });
 
     [AvaloniaTheory]
-    [InlineData(Key.F4, "LDR")]
+    [InlineData(Key.F4, "LLL")]
     [InlineData(Key.F11, "WX")]
-    public Task AKeyWithNoYaatFunction_AnswersNotSupported_AndLeavesTheEntry(Key key, string label) =>
+    public Task CtrlF4AndCtrlF11_MakeTheirCommandPending(Key key, string prompt) =>
         RunAsync(r =>
         {
             Type(r, "AB");
@@ -345,16 +350,15 @@ public class ScopeDcbKeyUiTests
             Press(r, key);
 
             Assert.Equal([true], handled);
-            Assert.Equal(ScopeResponseKind.Error, r.Vm.EntryResponse?.Kind);
-            Assert.Equal(StarsErrorText.NotSupported, r.Vm.EntryResponse?.Message);
-            Assert.Equal(label, r.Vm.EntryResponse?.Echo);
-            Assert.Equal("AB", r.Vm.EntryText);
+            Assert.Null(r.Vm.EntryResponse);
+            Assert.Equal(prompt, r.Vm.EntryKey?.Prompt);
+            Assert.Equal("", r.Vm.EntryText);
             Assert.Equal(StarsDcbPage.Main, Bar(r).Page);
             return Task.CompletedTask;
         });
 
     [AvaloniaFact]
-    public Task OnEram_TheCtrlFunctionKeys_DoNothing() =>
+    public Task OnEram_TheCtrlFunctionKeys_DoNothing_ExceptCtrlF6_WhichTypesFp() =>
         RunAsync(r =>
         {
             r.Vm.Main.RunScopeCommand(".scope profile eram");
@@ -364,7 +368,7 @@ public class ScopeDcbKeyUiTests
             r.Vm.CenterLat = lat;
             List<bool> handled = WatchHandled(r);
 
-            Key[] keys = [.. Enumerable.Range(0, 11).Select(i => Key.F1 + i)];
+            Key[] keys = [.. Enumerable.Range(0, 11).Select(i => Key.F1 + i).Where(key => key != Key.F6)];
             foreach (Key key in keys)
             {
                 Press(r, key);
@@ -376,21 +380,25 @@ public class ScopeDcbKeyUiTests
             Assert.Null(r.Vm.EntryResponse);
             Assert.False(r.Vm.IsBarHidden);
             Assert.Equal(lat, r.Vm.CenterLat, 6);
+
+            Press(r, Key.F6);
+
+            Assert.Equal(".FP ", r.Vm.EntryText);
             return Task.CompletedTask;
         });
 
     /// <summary>
     /// On Mixed with no track selected the keys act as STARS keys, but the Scope shows the classic bar, not the STARS DCB: a key
-    /// that opens a DCB page or latches its spinner answers NOT SUPPORTED, and Ctrl+F2 still seeds the MAPS entry. Ins is ERAM's
+    /// that opens a DCB page or makes RR pending answers NOT SUPPORTED, and Ctrl+F2 still seeds the MAPS entry. Ins is ERAM's
     /// insert toggle there (ScopeEntryTests); with a STARS-owned track selected it answers NOT SUPPORTED as PREF SET.
     /// </summary>
     [AvaloniaTheory]
-    [InlineData(Key.F2, RawInputModifiers.Control, "MAPS", "MAPS ")]
-    [InlineData(Key.F3, RawInputModifiers.Control, "BRITE", "AB")]
-    [InlineData(Key.F5, RawInputModifiers.Control, "CHAR SIZE", "AB")]
-    [InlineData(Key.F7, RawInputModifiers.Control, "SHIFT", "AB")]
-    [InlineData(Key.F9, RawInputModifiers.Control, "RNG RING", "AB")]
-    public Task OnMixed_ADcbPageOrSpinnerKey_AnswersNotSupported(Key key, RawInputModifiers modifiers, string label, string entry) =>
+    [InlineData(Key.F2, RawInputModifiers.Control, "MAPS", "MAPS", "")]
+    [InlineData(Key.F3, RawInputModifiers.Control, "BRITE", null, "AB")]
+    [InlineData(Key.F5, RawInputModifiers.Control, "CHAR SIZE", null, "AB")]
+    [InlineData(Key.F7, RawInputModifiers.Control, "SHIFT", null, "AB")]
+    [InlineData(Key.F9, RawInputModifiers.Control, "RNG RING", null, "AB")]
+    public Task OnMixed_ADcbPageOrSpinnerKey_AnswersNotSupported(Key key, RawInputModifiers modifiers, string label, string? command, string entry) =>
         RunAsync(r =>
         {
             r.Vm.Main.RunScopeCommand(".scope profile mixed");
@@ -406,7 +414,7 @@ public class ScopeDcbKeyUiTests
             Assert.Equal(ScopeResponseKind.Error, r.Vm.EntryResponse?.Kind);
             Assert.Equal(StarsErrorText.NotSupported, r.Vm.EntryResponse?.Message);
             Assert.Equal(label, r.Vm.EntryResponse?.Echo);
-            Assert.Equal(entry, r.Vm.EntryText);
+            Assert.Equal((command, entry), (r.Vm.EntryKey?.Command, r.Vm.EntryText));
             Assert.False(r.Vm.IsBarSubmenuOpen);
             Assert.False(r.Vm.IsBarSpinnerLatched);
             return Task.CompletedTask;

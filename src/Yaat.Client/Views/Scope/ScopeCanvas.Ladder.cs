@@ -115,7 +115,8 @@ public sealed partial class ScopeCanvas
 
     partial void PressRangeRing(in ScopePress press, ref bool handled);
 
-    // A left or right press on an aircraft (PressAircraft).
+    // A left press on an aircraft (PressAircraft). A right press on one notes the aircraft and goes on to the empty map's rung,
+    // so the base canvas pans: its menu opens on a release without a drag (ReleaseMenuGesture), and a drag only pans.
     private void PressAircraftRung(in ScopePress press, ref bool handled)
     {
         if (handled)
@@ -124,10 +125,13 @@ public sealed partial class ScopeCanvas
         }
 
         PointerUpdateKind kind = press.Props.PointerUpdateKind;
-        if (
-            (kind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.RightButtonPressed)
-            && PressAircraft(kind == PointerUpdateKind.RightButtonPressed, press.Pos, press.Event.KeyModifiers)
-        )
+        if (kind == PointerUpdateKind.RightButtonPressed)
+        {
+            _rightPressCallsign = HitAt(CurrentFrame, press.Pos)?.Callsign;
+            return;
+        }
+
+        if ((kind == PointerUpdateKind.LeftButtonPressed) && PressAircraft(press.Pos, press.Event.KeyModifiers))
         {
             handled = true;
         }

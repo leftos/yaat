@@ -952,7 +952,7 @@ The two-line block the Radar draws for an on-ground aircraft in top-down mode on
 The heading, speed and free-text notes of an ERAM track, entered with `QS`; while any is set the datablock shows the ↴ HSF indicator after the line-3 status and line 4 shows the notes.
 
 **Kind label (Radar)**:
-The words the Preview area shows before the entry to say how it will be read (`$ FH fly heading`, `DOT .scope`, `STARS +100 temporary altitude`); `ScopeEntryClassifier` picks it. A STARS entry's label is `STARS <first word> <gloss>`, an ERAM entry's `ERAM <first word>`; the Scope's STARS entries are read by shape and key words, not by verb.
+The words the Preview area shows before the entry to say how it will be read (`$ FH fly heading`, `DOT .scope`, `STARS +100 temporary altitude`); `ScopeEntryClassifier` picks it. A STARS entry's label is `STARS <first word> <gloss>`, an ERAM entry's `ERAM <first word>`; the Scope's STARS entries are read by shape and by the pending key (a hotkey-started entry), not by verb; a typed word that spells a key command is plain text.
 
 **MCA (Message Composition Area)**:
 ERAM's boxed text entry area at the bottom left of the display; in Radar on ERAM and Mixed, the box under the Response Area that holds the Preview area over the Feedback area.
@@ -1138,6 +1138,9 @@ A Radar key whose readout shows only while the key is held (`ScopeKeyTable.Holds
 
 **Hold short ladder**:
 The Hold short of… designed flyout (`HoldShortLadder`): the aircraft's route from where it is to where it ends as a list of **stops**, each a bar along the route (runway bars two amber lines, taxiway bars teal dashed) with its name, where, distance and `HS` command, nearest first, under a line for the aircraft itself (`now, taxiing on D`) and over a dimmed, unclickable last row for where the route ends (`Spot 5 · route ends here`). Holding short, it starts after the held bar.
+
+**Hotkey-started entry (Radar)**:
+A STARS entry a key press begins (F3 `IC`, F7 `F`, End `MIN`, Ctrl+F10 `RANGE` and the rest of the key table's STARS words): the key makes its command pending (`ScopeViewModel.EntryKey`) and the Preview area draws CRC's prompt apart from the parameters typed after it. Backspace never deletes the prompt, Esc cancels it, and command history recalls the key with the text. Typed words are plain text, so typing `MIN` or `INIT` starts nothing, and ERAM's keys type their word as text instead.
 
 **Landable (runway end) / short runway end**:
 A runway end is landable for a physical aircraft type when its landing distance available is at least 1.15 times the type's landing distance, and short otherwise (`RunwayLandability`); a type with no figure, a helicopter and a `VEH*` type are always landable. The pattern entries' flyout lists landable ends first and marks short ones "short".

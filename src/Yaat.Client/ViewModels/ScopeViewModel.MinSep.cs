@@ -65,9 +65,12 @@ public sealed partial class ScopeViewModel
     /// read in the clicked track's dialect, is <c>MIN</c> with one track, so the click is the second track and runs it.
     /// </summary>
     internal bool CompletesMinSep(string callsign) =>
-        (StarsEntryParser.TryRead(EntryText.Trim()) is { Need: StarsEntryNeed.MinimumSeparation, Callsign: not null, SecondCallsign: null })
+        (
+            StarsEntryParser.TryRead(EntryText.Trim(), _entryKey) is
+            { Need: StarsEntryNeed.MinimumSeparation, Callsign: not null, SecondCallsign: null }
+        )
         && (
-            ScopeEntryClassifier.Classify(EntryText, ProfileKind, OwnerTemplateIdOf(callsign), Main.Preferences.CommandScheme).Kind
+            ScopeEntryClassifier.Classify(EntryText, ProfileKind, OwnerTemplateIdOf(callsign), Main.Preferences.CommandScheme, _entryKey).Kind
             == ScopeEntryKind.Stars
         );
 
@@ -95,14 +98,15 @@ public sealed partial class ScopeViewModel
     /// with a callsign that no click put there (<paramref name="clicks"/>, the entry's click record), it answers FORMAT. The
     /// answer goes to the response.
     /// </summary>
-    /// <returns>False when <paramref name="entry"/> is no <c>MIN</c> entry.</returns>
-    private bool TryRunMinSep(string entry, IReadOnlyList<string> clicks)
+    /// <returns>False when <paramref name="run"/> is no <c>MIN</c> entry.</returns>
+    private bool TryRunMinSep(EntryRun run, IReadOnlyList<string> clicks)
     {
-        if (StarsEntryParser.TryRead(entry) is not { Need: StarsEntryNeed.MinimumSeparation } read)
+        if (StarsEntryParser.TryRead(run.Text, run.Key) is not { Need: StarsEntryNeed.MinimumSeparation } read)
         {
             return false;
         }
 
+        string entry = run.Echo;
         Main.AddHistory("", entry);
         bool slewed = new[] { read.Callsign, read.SecondCallsign }.OfType<string>().SequenceEqual(clicks, StringComparer.OrdinalIgnoreCase);
         string? refusal = read switch

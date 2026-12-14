@@ -37,11 +37,24 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
 
     /// <summary>The key's name as Settings and the docs show it: CRC's key name for an action row, the word for a word row.</summary>
     public string Label { get; init; } = Word?.Trim() ?? "";
+
+    /// <summary>
+    /// The prompt CRC's STARS preview draws for the command the key starts (its PromptLines word), or null for a key that types
+    /// its word as text, as CRC's ERAM keys do. A key with a prompt makes its command pending
+    /// (<see cref="ScopeViewModel.EntryKey"/>): the entry then holds only the parameters typed after it, and the prompt is no text.
+    /// </summary>
+    public string? Prompt { get; init; }
+
+    /// <summary>Whether the prompt is drawn with the first parameter character on its line (CRC's MULTIFUNC <c>F</c>).</summary>
+    public bool PromptTakesFirstCharacter { get; init; }
+
+    /// <summary>The command a pending key entry reads as: the row's word, else (MAPS) its label.</summary>
+    public string Command => (Word ?? Label).Trim();
 }
 
 /// <summary>
 /// What a Radar action key runs: CRC's STARS DCB keys and ERAM's PgUp, PgDn, Ctrl+Shift+B, Ctrl+Shift+O, Ctrl+Shift+D and Ins,
-/// which start no entry word of their own (MAPS also seeds one).
+/// which start no entry word of their own (MAPS, RNG RING and PREF SET also make CRC's MAP, RR and PREF command pending).
 /// </summary>
 internal enum ScopeKeyAction
 {
@@ -54,9 +67,6 @@ internal enum ScopeKeyAction
     /// <summary>BRITE: opens the DCB's BRITE submenu.</summary>
     Brite,
 
-    /// <summary>LDR: no YAAT function; the response area says so.</summary>
-    Leader,
-
     /// <summary>CHAR SIZE: opens the DCB's CHAR SIZE submenu.</summary>
     CharSize,
 
@@ -66,13 +76,12 @@ internal enum ScopeKeyAction
     /// <summary>DCB: hides the bar, or shows it again.</summary>
     Dcb,
 
-    /// <summary>RNG RING: latches the DCB's RR spinner.</summary>
+    /// <summary>
+    /// RNG RING: makes CRC's RR command pending, whose spacing (2, 5, 10 or 20) and Enter set the range ring spacing.
+    /// </summary>
     RangeRing,
 
-    /// <summary>WX: no YAAT function; the response area says so.</summary>
-    Weather,
-
-    /// <summary>PREF SET: opens the DCB's PREF submenu.</summary>
+    /// <summary>PREF SET: opens the DCB's PREF submenu and makes CRC's PREF command pending, whose set name and Enter load that set.</summary>
     PrefSet,
 
     /// <summary>ERAM's PgUp: steps the vector one step longer along YAAT's VECTOR ladder, stopping at its longest.</summary>
@@ -123,28 +132,39 @@ internal static class ScopeKeyTable
 {
     private static readonly ScopeKeyBinding[] Bindings =
     [
-        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars, "RP "),
-        new(Key.F3, KeyModifiers.None, ScopeProfileKind.Stars, "INIT "),
-        new(Key.F4, KeyModifiers.None, ScopeProfileKind.Stars, "TERM "),
-        new(Key.F5, KeyModifiers.None, ScopeProfileKind.Stars, "HND "),
-        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Stars, "DA "),
-        new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF "),
-        new(Key.F9, KeyModifiers.None, ScopeProfileKind.Stars, "VP "),
-        new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA "),
-        new(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true },
-        new(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true },
-        new(Key.End, KeyModifiers.None, ScopeProfileKind.Stars, "MIN "),
-        new(Key.F10, KeyModifiers.Control, ScopeProfileKind.Stars, "RANGE "),
+        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars, "RP ") { Prompt = "RP" },
+        new(Key.F3, KeyModifiers.None, ScopeProfileKind.Stars, "INIT ") { Prompt = "IC" },
+        new(Key.F4, KeyModifiers.None, ScopeProfileKind.Stars, "TERM ") { Prompt = "TC" },
+        new(Key.F5, KeyModifiers.None, ScopeProfileKind.Stars, "HND ") { Prompt = "HD" },
+        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Stars, "DA ") { Prompt = "DA" },
+        new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF ") { Prompt = "F", PromptTakesFirstCharacter = true },
+        new(Key.F9, KeyModifiers.None, ScopeProfileKind.Stars, "VP ") { Prompt = "VP" },
+        new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA ") { Prompt = "CA" },
+        new(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true, Prompt = "RD" },
+        new(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true, Prompt = "RD" },
+        new(Key.End, KeyModifiers.None, ScopeProfileKind.Stars, "MIN ") { Prompt = "MIN" },
+        new(Key.F10, KeyModifiers.Control, ScopeProfileKind.Stars, "RANGE ") { Prompt = "RANGE" },
+        new(Key.F4, KeyModifiers.Control, ScopeProfileKind.Stars, "LLL ") { Prompt = "LLL" },
+        new(Key.F11, KeyModifiers.Control, ScopeProfileKind.Stars, "WX ") { Prompt = "WX" },
+        new(Key.Home, KeyModifiers.None, ScopeProfileKind.Stars, ".CONTACTME "),
+        new(Key.F6, KeyModifiers.Control, ScopeProfileKind.Stars, ".FP "),
         StarsAction(Key.F1, KeyModifiers.Control, ScopeKeyAction.Center, "CNTR"),
-        StarsAction(Key.F2, KeyModifiers.Control, ScopeKeyAction.Maps, "MAPS"),
+        StarsAction(Key.F2, KeyModifiers.Control, ScopeKeyAction.Maps, "MAPS") with
+        {
+            Prompt = "MAP",
+        },
         StarsAction(Key.F3, KeyModifiers.Control, ScopeKeyAction.Brite, "BRITE"),
-        StarsAction(Key.F4, KeyModifiers.Control, ScopeKeyAction.Leader, "LDR"),
         StarsAction(Key.F5, KeyModifiers.Control, ScopeKeyAction.CharSize, "CHAR SIZE"),
         StarsAction(Key.F7, KeyModifiers.Control, ScopeKeyAction.Shift, "SHIFT"),
         StarsAction(Key.F8, KeyModifiers.Control, ScopeKeyAction.Dcb, "DCB"),
-        StarsAction(Key.F9, KeyModifiers.Control, ScopeKeyAction.RangeRing, "RNG RING"),
-        StarsAction(Key.F11, KeyModifiers.Control, ScopeKeyAction.Weather, "WX"),
-        StarsAction(Key.Insert, KeyModifiers.None, ScopeKeyAction.PrefSet, "PREF SET"),
+        StarsAction(Key.F9, KeyModifiers.Control, ScopeKeyAction.RangeRing, "RNG RING") with
+        {
+            Prompt = "RR",
+        },
+        StarsAction(Key.Insert, KeyModifiers.None, ScopeKeyAction.PrefSet, "PREF SET") with
+        {
+            Prompt = "PREF",
+        },
         new(Key.F1, KeyModifiers.None, ScopeProfileKind.Eram, "QF "),
         new(Key.F2, KeyModifiers.None, ScopeProfileKind.Eram, "QP ") { WinsUnownedMixed = true },
         new(Key.F3, KeyModifiers.None, ScopeProfileKind.Eram, "QT "),
@@ -156,6 +176,10 @@ internal static class ScopeKeyTable
         new(Key.F9, KeyModifiers.None, ScopeProfileKind.Eram, "QB ") { WinsUnownedMixed = true },
         new(Key.F1, KeyModifiers.Shift, ScopeProfileKind.Eram, "DM "),
         new(Key.F8, KeyModifiers.Shift, ScopeProfileKind.Eram, "QR "),
+        new(Key.F2, KeyModifiers.Shift, ScopeProfileKind.Eram, "QD "),
+        new(Key.F7, KeyModifiers.Shift, ScopeProfileKind.Eram, "WR "),
+        new(Key.Home, KeyModifiers.None, ScopeProfileKind.Eram, ".CONTACTME ") { WinsUnownedMixed = true },
+        new(Key.F6, KeyModifiers.Control, ScopeProfileKind.Eram, ".FP ") { WinsUnownedMixed = true },
         EramAction(Key.PageUp, KeyModifiers.None, ScopeKeyAction.VectorLonger, "VECTOR LONGER"),
         EramAction(Key.PageDown, KeyModifiers.None, ScopeKeyAction.VectorShorter, "VECTOR SHORTER"),
         EramAction(Key.B, KeyModifiers.Control | KeyModifiers.Shift, ScopeKeyAction.BriteDefault, "BRITE DEFAULT"),

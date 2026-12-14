@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
@@ -812,6 +813,96 @@ public class VStripsViewModelTests
         // With only external bays there is no viewable target — SelectedBay
         // must remain null so the main rack area renders empty.
         Assert.Null(vm.SelectedBay);
+    }
+
+    // ── Bay selection across a config re-apply (YAAT-3811) ───────
+
+    private static void ApplyBayConfigNow(VStripsViewModel vm, FlightStripsConfigDto config)
+    {
+        vm.ApplyBayConfig(config);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static FlightStripsConfigDto ConfigWithoutLocal() =>
+        ConfigWithExternal() with
+        {
+            FacilityId = "FAC1",
+            Bays =
+            [
+                new StripBayConfigDto("bay-nct", "NCT", 3, "NCT", IsExternal: true),
+                new StripBayConfigDto("bay-del", "CLEARANCE", 2, "FAC1", IsExternal: false),
+                new StripBayConfigDto("bay-gnd", "GROUND", 2, "FAC1", IsExternal: false),
+            ],
+        };
+
+    [AvaloniaFact]
+    public async Task ApplyBayConfig_SameFacilityAgain_KeepsTheSelectedBay()
+    {
+        // A rejoin after a reconnect re-applies the same facility's config: the user's bay stays selected rather
+        // than jumping back to the first bay (an empty one at OAK, which made the strips look gone).
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        ApplyBayConfigNow(vm, SimpleConfig());
+        await vm.SelectBayAsync(vm.Bays.Single(b => b.BayId == "bay-loc"));
+
+        ApplyBayConfigNow(vm, SimpleConfig());
+
+        Assert.Equal("bay-loc", vm.SelectedBay?.BayId);
+        Assert.Same(vm.Bays.Single(b => b.BayId == "bay-loc"), vm.SelectedBay);
+        Assert.True(vm.SelectedBay!.IsSelected);
+    }
+
+    [AvaloniaFact]
+    public async Task ApplyBayConfig_SelectedBayGone_SelectsTheFirstOwnBay()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        ApplyBayConfigNow(vm, SimpleConfig());
+        await vm.SelectBayAsync(vm.Bays.Single(b => b.BayId == "bay-loc"));
+
+        ApplyBayConfigNow(vm, ConfigWithoutLocal());
+
+        Assert.Equal("bay-del", vm.SelectedBay?.BayId);
+        Assert.True(vm.SelectedBay!.IsSelected);
+    }
+
+    [AvaloniaFact]
+    public void ApplyBayConfig_FirstApply_RestoresTheSavedBay()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        vm.SavedBayIdForFacility = facilityId => (facilityId == "FAC1") ? "bay-loc" : null;
+
+        ApplyBayConfigNow(vm, SimpleConfig());
+
+        Assert.Equal("bay-loc", vm.SelectedBay?.BayId);
+        Assert.True(vm.SelectedBay!.IsSelected);
+    }
+
+    [AvaloniaFact]
+    public async Task ApplyBayConfig_SelectedBayAndSavedBayDiffer_KeepsTheSelectedBay()
+    {
+        // The bay on screen wins over the saved one: a rejoin must not move the user back to an older saved bay.
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        ApplyBayConfigNow(vm, SimpleConfig());
+        await vm.SelectBayAsync(vm.Bays.Single(b => b.BayId == "bay-loc"));
+        vm.SavedBayIdForFacility = _ => "bay-gnd";
+
+        ApplyBayConfigNow(vm, SimpleConfig());
+
+        Assert.Equal("bay-loc", vm.SelectedBay?.BayId);
+        Assert.True(vm.SelectedBay!.IsSelected);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("bay-nct")]
+    [InlineData("bay-loc")]
+    public void ApplyBayConfig_SavedBayExternalOrGone_SelectsTheFirstOwnBay(string savedBayId)
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)> _) = MakeVm();
+        vm.SavedBayIdForFacility = _ => savedBayId;
+
+        ApplyBayConfigNow(vm, ConfigWithoutLocal());
+
+        Assert.Equal("bay-del", vm.SelectedBay?.BayId);
+        Assert.True(vm.SelectedBay!.IsSelected);
     }
 
     // ── Facility-scoped broadcast filter (Item 3) ────────────────

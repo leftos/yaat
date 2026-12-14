@@ -47,6 +47,7 @@ public partial class ScopeEntryLayer : UserControl
         if (
             e.PropertyName
             is nameof(ScopeViewModel.EntryText)
+                or nameof(ScopeViewModel.EntryKey)
                 or nameof(ScopeViewModel.EntryResponse)
                 or nameof(ScopeViewModel.EntryCaret)
                 or nameof(ScopeViewModel.IsEntryInsert)
@@ -92,7 +93,7 @@ public partial class ScopeEntryLayer : UserControl
 
     private void FillStarsArea(ScopeViewModel vm)
     {
-        if (vm.EntryText.Length == 0)
+        if (!vm.HasEntry)
         {
             FillResponse(vm, StarsArea, StarsText, StarsLineHeight);
             return;

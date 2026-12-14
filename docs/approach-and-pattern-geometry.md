@@ -157,8 +157,12 @@ final. Authored/deconflicted sizes are widened silently; an explicitly commanded
 spoken pilot "unable, can't turn it that tight" transmission from `TrySetPatternSize` (AIM 4-4-1.b — the pilot
 informs ATC when unable; AIM 4-3-5 — no unexpected pattern maneuvers; there is no codified numeric-width
 instruction in 7110.65 §3-8-1, which is why PS needs a non-standard response).
+
+**ELD/ERD downwind width.** `ELD`/`ERD` take an optional width after the runway (`ELD 28R 3`; a lone argument is always a runway; 0.25–10 NM, `DepartureCommandParser.ParsePatternDownwindEntry`): the downwind's offset from the centreline for that circuit only, held on `PhaseList.CircuitDownwindWidthNm` (snapshotted on `PhaseListDto`, omitted when null) and read ahead of `AircraftPattern.SizeOverrideNm` when `PatternCommandHandler` builds the circuit. A width below the turn-radius floor is refused with `PilotResponder.BuildUnableDownwindWidth`, not widened. It survives a same-runway, same-side rebuild (`MLT`/`MRT`, also after `CLAND`; `EXT`) and is cleared by a side or runway change (the current leg still flies to midfield at the width), a `PS`, `PhaseRunner.AppendNextCircuit` and `GoAroundHelper`.
 `Compute` therefore takes the aircraft type and current wind speed (`AircraftState.WindSpeedKts`) — wind inflates
 the planning speeds because the turn triggers anticipate on ground speed.
+
+A CVA that enters the pattern flies its circuit at 2,000 ft AGL, held in `PhaseList.CircuitPatternAltitudeFt` (snapshot field, ft MSL) beside the downwind width: every rebuild of that circuit on the same runway (MLT/MRT on either side, named or bare, EXT, PS, queued-leg refresh) reads it after the controller's own pattern altitude, and a runway change, the next circuit after a touch-and-go and a go-around clear it.
 
 `Compute` takes one `PatternGeometryRequest` (runway, category, type, wind, direction, plus the required size and altitude overrides, airport runways, authored runway, the room's `ActiveRunways` and a `PatternCommanded`), and `ComputeTransition` takes the already-resolved circuit of the pattern runway, so compression is decided once per circuit. An explicit PSIZE skips deconfliction and the floor above: `PatternCompression.ResolveExplicit` flies it as told down to the compressed floor.
 

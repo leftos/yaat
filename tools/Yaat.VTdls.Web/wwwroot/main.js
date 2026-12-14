@@ -20,6 +20,19 @@ globalThis.yaatSetTitle = (title) => {
     document.title = title;
 };
 
+// Called from C# (MainView) via JSImport on a timer and while the hub connection
+// is down: /auth/token re-mints the yaat_session access cookie, which lives an
+// hour, so a reconnect after that is not refused. Returns the HTTP status (401:
+// the session is refused), or 0 when the request got no answer; C# logs it.
+globalThis.yaatRefreshSession = async () => {
+    try {
+        const response = await fetch('/auth/token', { credentials: 'same-origin', cache: 'no-store' });
+        return response.status;
+    } catch {
+        return 0;
+    }
+};
+
 const dotnetRuntime = await dotnet
     .withDiagnosticTracing(false)
     .withApplicationArgumentsFromQuery()

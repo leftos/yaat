@@ -56,6 +56,12 @@ internal sealed record EnterPatternRequest
     /// <summary>How far along final (nm) the entry starts; null for the entry's own default.</summary>
     public required double? FinalDistanceNm { get; init; }
 
+    /// <summary>
+    /// The ELD/ERD downwind width (nm off the runway centreline) for this entry's circuit only; null flies the PS, authored or
+    /// category size.
+    /// </summary>
+    public double? DownwindWidthNm { get; init; }
+
     /// <summary>The room's active runways; an airport that names none counts every runway.</summary>
     public required ActiveRunways ActiveRunways { get; init; }
 
@@ -112,6 +118,16 @@ internal static class PatternCommandHandler
         {
             return new CommandResult(false, "Pattern entry requires the aircraft to be airborne");
         }
+
+        if (RefuseTightDownwindWidth(aircraft, request.DownwindWidthNm) is { } tooTight)
+        {
+            return tooTight;
+        }
+
+        // An ELD/ERD downwind width sizes this entry's circuit only, as an explicit PS would, and is never written to the
+        // aircraft's PS: the next circuit and a go-around are built from aircraft.Pattern again.
+        double? entrySizeNm = SizeWithWidth(aircraft, request.DownwindWidthNm);
+        PatternCommanded entryCommanded = CommandedWithWidth(aircraft, request.DownwindWidthNm);
 
         // Capture the state this entry is compared against before CommitEntryRunway replaces it, so the
         // parallel-runway sidestep detection below can compare current vs target.
@@ -278,7 +294,7 @@ internal static class PatternCommandHandler
                     runway,
                     (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                     category,
-                    aircraft.Pattern.SizeOverrideNm,
+                    entrySizeNm,
                     circuitAltitudeOverrideFt
                 );
                 waypoints = PatternGeometry.Compute(
@@ -289,7 +305,7 @@ internal static class PatternCommandHandler
                         AirportRunways = airportRunways,
                         AuthoredRunway = AuthoredRunway(aircraft, request.GroundLayout, runway),
                         ActiveRunways = request.ActiveRunways,
-                        Commanded = PatternCommanded.Of(aircraft),
+                        Commanded = entryCommanded,
                     }
                 );
             }
@@ -312,7 +328,7 @@ internal static class PatternCommandHandler
                 runway,
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
-                aircraft.Pattern.SizeOverrideNm,
+                entrySizeNm,
                 aircraft.Pattern.AltitudeOverrideFt
             );
             waypoints ??= PatternGeometry.Compute(
@@ -323,7 +339,7 @@ internal static class PatternCommandHandler
                     AirportRunways = airportRunwaysCi,
                     AuthoredRunway = AuthoredRunway(aircraft, request.GroundLayout, runway),
                     ActiveRunways = request.ActiveRunways,
-                    Commanded = PatternCommanded.Of(aircraft),
+                    Commanded = entryCommanded,
                 }
             );
 
@@ -402,7 +418,7 @@ internal static class PatternCommandHandler
                 runway,
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
-                aircraft.Pattern.SizeOverrideNm,
+                entrySizeNm,
                 aircraft.Pattern.AltitudeOverrideFt
             );
             waypoints ??= PatternGeometry.Compute(
@@ -413,7 +429,7 @@ internal static class PatternCommandHandler
                     AirportRunways = airportRunwaysAa,
                     AuthoredRunway = AuthoredRunway(aircraft, request.GroundLayout, runway),
                     ActiveRunways = request.ActiveRunways,
-                    Commanded = PatternCommanded.Of(aircraft),
+                    Commanded = entryCommanded,
                 }
             );
 
@@ -519,7 +535,7 @@ internal static class PatternCommandHandler
                 runway,
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
-                aircraft.Pattern.SizeOverrideNm,
+                entrySizeNm,
                 aircraft.Pattern.AltitudeOverrideFt
             );
             waypoints ??= PatternGeometry.Compute(
@@ -530,7 +546,7 @@ internal static class PatternCommandHandler
                     AirportRunways = airportRunways,
                     AuthoredRunway = AuthoredRunway(aircraft, request.GroundLayout, runway),
                     ActiveRunways = request.ActiveRunways,
-                    Commanded = PatternCommanded.Of(aircraft),
+                    Commanded = entryCommanded,
                 }
             );
             (double eLat, double eLon) = GetEntryPoint(waypoints, PatternEntryLeg.Final, request.FinalDistanceNm, category);
@@ -716,7 +732,7 @@ internal static class PatternCommandHandler
                 runway,
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
-                aircraft.Pattern.SizeOverrideNm,
+                entrySizeNm,
                 circuitAltitudeOverrideFt
             );
             waypoints ??= PatternGeometry.Compute(
@@ -727,7 +743,7 @@ internal static class PatternCommandHandler
                     AirportRunways = airportRunways,
                     AuthoredRunway = AuthoredRunway(aircraft, request.GroundLayout, runway),
                     ActiveRunways = request.ActiveRunways,
-                    Commanded = PatternCommanded.Of(aircraft),
+                    Commanded = entryCommanded,
                 }
             );
         }
@@ -791,7 +807,7 @@ internal static class PatternCommandHandler
             runway,
             (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
             category,
-            aircraft.Pattern.SizeOverrideNm,
+            entrySizeNm,
             circuitAltitudeOverrideFt
         );
         List<Phase> circuitPhases = PatternBuilder.BuildCircuit(
@@ -810,11 +826,16 @@ internal static class PatternCommandHandler
                 AirportRunways = NavigationDatabase.Instance.GetRunways(runway.AirportId),
                 AuthoredRunway = AuthoredRunway(aircraft, request.GroundLayout, runway),
                 ActiveRunways = request.ActiveRunways,
-                Commanded = PatternCommanded.Of(aircraft),
+                Commanded = entryCommanded,
             }
         );
 
-        var phases = new PhaseList { AssignedRunway = runway, ActiveApproach = BuildVisualClearanceForIfr(aircraft, runway) };
+        var phases = new PhaseList
+        {
+            AssignedRunway = runway,
+            ActiveApproach = BuildVisualClearanceForIfr(aircraft, runway),
+            CircuitDownwindWidthNm = request.DownwindWidthNm,
+        };
         NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runway.Designator);
         phases.LandingClearance = standingClearance;
         phases.ClearedRunwayId = standingClearedRunwayId;
@@ -970,7 +991,10 @@ internal static class PatternCommandHandler
                 : $"Enter {(direction == PatternDirection.Left ? "left" : "right")} {request.EntryLeg.ToString().ToLowerInvariant()}";
         string distStr = request.FinalDistanceNm is not null ? $" ({request.FinalDistanceNm:G}nm final)" : "";
         string sideStr = isOnWrongSide ? " (crossing midfield)" : "";
-        return CommandDispatcher.Ok($"{verb}{RunwayClause(aircraft.Phases?.AssignedRunway, request.RunwayId is not null)}{distStr}{sideStr}");
+        string widthStr = request.DownwindWidthNm is { } widthNm ? $", {widthNm.ToString("0.##", CultureInfo.InvariantCulture)} mile downwind" : "";
+        return CommandDispatcher.Ok(
+            $"{verb}{RunwayClause(aircraft.Phases?.AssignedRunway, request.RunwayId is not null)}{distStr}{widthStr}{sideStr}"
+        );
     }
 
     /// <summary>
@@ -1304,7 +1328,10 @@ internal static class PatternCommandHandler
         // was flying decide whether this is a runway switch and, for a crossover, where its current
         // leg runs.
         RunwayInfo? previousAssignedRunway = aircraft.Phases?.AssignedRunway;
-        PatternDirection? previousDirection = aircraft.Phases?.TrafficDirection ?? CurrentLegWaypoints(aircraft.Phases?.CurrentPhase)?.Direction;
+        PatternDirection? previousDirection =
+            aircraft.Phases?.TrafficDirection
+            ?? CurrentLegWaypoints(aircraft.Phases?.CurrentPhase)?.Direction
+            ?? FirstPendingDownwindDirection(aircraft.Phases);
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
 
         if (RefuseBeforeTakeoffClearance(aircraft, newDirection, runwayId) is { } refusal)
@@ -1338,6 +1365,7 @@ internal static class PatternCommandHandler
             NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, resolved.Designator);
             // Changing runway clears altitude override — different runway, different TPA
             aircraft.Pattern.SetAltitudeOverride(null, aircraft.Phases, category);
+            ClearCircuitAltitudeOnRunwayChange(aircraft.Phases, previousAssignedRunway, resolved);
 
             // A landing clearance names a runway (7110.65 §3-10-5), so sending the aircraft around a
             // pattern for a different one voids it — the controller has to clear it again. Without this
@@ -1365,6 +1393,13 @@ internal static class PatternCommandHandler
         }
 
         RunwayInfo runway = aircraft.Phases.AssignedRunway;
+        // An ELD/ERD width stays for this circuit only while it keeps its runway and side; the leg being flown keeps it either way.
+        double? flownWidthNm = aircraft.Phases.CircuitDownwindWidthNm;
+        if (!KeepsCircuitWidth(previousAssignedRunway, previousDirection, runway, newDirection))
+        {
+            aircraft.Phases.CircuitDownwindWidthNm = null;
+        }
+
         IReadOnlyList<RunwayInfo> airportRunways = NavigationDatabase.Instance.GetRunways(runway.AirportId);
         (double? sizeOv, double? altOv) = ResolvePatternOverrides(aircraft, runway, groundLayout);
         PatternWaypoints waypoints = ComputePatternWaypoints(aircraft, runway, newDirection, groundLayout, activeRunways: activeRunways);
@@ -1429,7 +1464,10 @@ internal static class PatternCommandHandler
                 previousDirection ?? newDirection,
                 (previousRunway is not null) && !string.Equals(previousRunway.Designator, runway.Designator, StringComparison.OrdinalIgnoreCase),
                 IsOnWrongSideForPattern(aircraft.Position, runway, newDirection)
-            );
+            )
+            {
+                FlownWidthNm = flownWidthNm,
+            };
 
             List<Phase> rebuiltChain = BuildActiveLegChain(
                 aircraft,
@@ -1507,7 +1545,7 @@ internal static class PatternCommandHandler
                     AirportRunways = airportRunways,
                     AuthoredRunway = AuthoredRunway(aircraft, groundLayout, runway),
                     ActiveRunways = activeRunways,
-                    Commanded = PatternCommanded.Of(aircraft),
+                    Commanded = CircuitCommanded(aircraft),
                 }
             );
             aircraft.Pattern.NoteRunwayCrossing(circuit);
@@ -1647,7 +1685,11 @@ internal static class PatternCommandHandler
         PatternDirection PreviousDirection,
         bool RunwaySwitch,
         bool WrongSide
-    );
+    )
+    {
+        /// <summary>The ELD/ERD downwind width of the leg being flown, before the switch; null for none.</summary>
+        public double? FlownWidthNm { get; init; }
+    }
 
     /// <summary>
     /// The replacement chain for an MLT/MRT issued on an active pattern leg.
@@ -1692,7 +1734,7 @@ internal static class PatternCommandHandler
                         FlownAuthoredRunway = AuthoredRunway(aircraft, groundLayout, flownRunway),
                         PatternAuthoredRunway = AuthoredRunway(aircraft, groundLayout, runway),
                         ActiveRunways = activeRunways,
-                        Commanded = PatternCommanded.Of(aircraft),
+                        Commanded = CircuitCommanded(aircraft),
                     }
                 );
             }
@@ -1826,7 +1868,7 @@ internal static class PatternCommandHandler
             aircraft,
             groundLayout,
             flownRunway,
-            legSwitch.PreviousDirection,
+            legSwitch,
             category,
             airportRunways,
             activeRunways: activeRunways
@@ -1879,7 +1921,7 @@ internal static class PatternCommandHandler
                 AirportRunways = airportRunways,
                 AuthoredRunway = AuthoredRunway(aircraft, groundLayout, runway),
                 ActiveRunways = activeRunways,
-                Commanded = PatternCommanded.Of(aircraft),
+                Commanded = CircuitCommanded(aircraft),
             }
         );
 
@@ -1930,7 +1972,7 @@ internal static class PatternCommandHandler
                 AirportRunways = airportRunways,
                 AuthoredRunway = AuthoredRunway(aircraft, groundLayout, runway),
                 ActiveRunways = activeRunways,
-                Commanded = PatternCommanded.Of(aircraft),
+                Commanded = CircuitCommanded(aircraft),
             }
         );
 
@@ -1942,12 +1984,15 @@ internal static class PatternCommandHandler
         return chain;
     }
 
-    /// <summary>Pattern geometry of the leg the aircraft is flying now, on its own runway and direction.</summary>
+    /// <summary>
+    /// Pattern geometry of the leg the aircraft is flying now, on its own runway and direction, at its ELD/ERD downwind width when
+    /// it has one (<see cref="PatternLegSwitch.FlownWidthNm"/>).
+    /// </summary>
     private static PatternWaypoints ComputeFlownWaypoints(
         AircraftState aircraft,
         AirportGroundLayout? groundLayout,
         RunwayInfo flownRunway,
-        PatternDirection flownDirection,
+        PatternLegSwitch legSwitch,
         AircraftCategory category,
         IReadOnlyList<RunwayInfo>? airportRunways,
         ActiveRunways activeRunways
@@ -1958,21 +2003,25 @@ internal static class PatternCommandHandler
             flownRunway,
             authored,
             category,
-            aircraft.Pattern.SizeOverrideNm,
-            aircraft.Pattern.AltitudeOverrideFt
+            SizeWithWidth(aircraft, legSwitch.FlownWidthNm),
+            CircuitAltitudeOverrideFt(aircraft)
         );
         return PatternGeometry.Compute(
-            new PatternGeometryRequest(flownRunway, category, aircraft.AircraftType, aircraft.WindSpeedKts, flownDirection)
+            new PatternGeometryRequest(flownRunway, category, aircraft.AircraftType, aircraft.WindSpeedKts, legSwitch.PreviousDirection)
             {
                 SizeOverrideNm = sizeOv,
                 AltitudeOverrideFt = altOv,
                 AirportRunways = airportRunways,
                 AuthoredRunway = authored,
                 ActiveRunways = activeRunways,
-                Commanded = PatternCommanded.Of(aircraft),
+                Commanded = CommandedWithWidth(aircraft, legSwitch.FlownWidthNm),
             }
         );
     }
+
+    /// <summary>The side of the first downwind at or after the current phase (an entry leading into it), or null for none.</summary>
+    private static PatternDirection? FirstPendingDownwindDirection(PhaseList? phases) =>
+        phases?.Phases.Skip(Math.Max(phases.CurrentIndex, 0)).OfType<DownwindPhase>().FirstOrDefault()?.Waypoints?.Direction;
 
     /// <summary>The waypoints of an active pattern leg, or null when the phase is not one.</summary>
     private static PatternWaypoints? CurrentLegWaypoints(Phase? phase) =>
@@ -2092,6 +2141,10 @@ internal static class PatternCommandHandler
             LandingClearance = aircraft.Phases.LandingClearance,
             ClearedRunwayId = aircraft.Phases.ClearedRunwayId,
             TrafficDirection = direction,
+            // A same-runway, same-side rebuild keeps this circuit's ELD/ERD width; a side or runway change cleared it already.
+            CircuitDownwindWidthNm = aircraft.Phases.CircuitDownwindWidthNm,
+            // A rebuild of a CVA circuit keeps its IFR pattern altitude; a runway change cleared it already.
+            CircuitPatternAltitudeFt = aircraft.Phases.CircuitPatternAltitudeFt,
         };
         foreach (Phase phase in chain)
         {
@@ -2543,8 +2596,8 @@ internal static class PatternCommandHandler
             runway,
             (groundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
             category,
-            aircraft.Pattern.SizeOverrideNm,
-            aircraft.Pattern.AltitudeOverrideFt
+            CircuitSizeOverrideNm(aircraft),
+            CircuitAltitudeOverrideFt(aircraft)
         );
 
         // Same terminal rule as the entry rebuild: a standing landing clearance decides, then the
@@ -2566,7 +2619,7 @@ internal static class PatternCommandHandler
                 AirportRunways = NavigationDatabase.Instance.GetRunways(runway.AirportId),
                 AuthoredRunway = AuthoredRunway(aircraft, groundLayout, runway),
                 ActiveRunways = activeRunways,
-                Commanded = PatternCommanded.Of(aircraft),
+                Commanded = CircuitCommanded(aircraft),
             }
         );
 
@@ -3451,6 +3504,38 @@ internal static class PatternCommandHandler
         }
     }
 
+    /// <summary>
+    /// The refusal of an ELD/ERD downwind width below the type's commanded floor (the PS floor,
+    /// <see cref="PatternCompression.CommandedFloorNm"/>): the pilot cannot turn a circuit that tight. Null when no width was
+    /// given or it is flyable.
+    /// </summary>
+    private static CommandResult? RefuseTightDownwindWidth(AircraftState aircraft, double? widthNm)
+    {
+        if (widthNm is not { } width)
+        {
+            return null;
+        }
+
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        double floorNm = PatternCompression.CommandedFloorNm(
+            aircraft.AircraftType,
+            category,
+            aircraft.WindSpeedKts,
+            PatternCommanded.Of(aircraft).SpeedKts
+        );
+        if (width >= floorNm)
+        {
+            return null;
+        }
+
+        string widthText = width.ToString("0.##", CultureInfo.InvariantCulture);
+        string floorText = floorNm.ToString("0.0", CultureInfo.InvariantCulture);
+        return new CommandResult(false, $"Unable, can't turn it that tight: {widthText} NM downwind is under the {floorText} NM minimum")
+        {
+            PilotUnable = PilotResponder.BuildUnableDownwindWidth(aircraft, width, floorNm),
+        };
+    }
+
     internal static CommandResult TrySetPatternSize(
         AircraftState aircraft,
         double sizeNm,
@@ -3466,6 +3551,8 @@ internal static class PatternCommandHandler
         }
 
         aircraft.Pattern.SizeOverrideNm = sizeNm;
+        // A PS is the newer instruction: it replaces an ELD/ERD downwind width for the rest of this circuit.
+        aircraft.Phases?.CircuitDownwindWidthNm = null;
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
 
         // A commanded size below the turn-radius flyability floor cannot roll out on final
@@ -3490,7 +3577,7 @@ internal static class PatternCommandHandler
                 (groundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
                 sizeNm,
-                aircraft.Pattern.AltitudeOverrideFt
+                CircuitAltitudeOverrideFt(aircraft)
             );
             PatternWaypoints waypoints = PatternGeometry.Compute(
                 new PatternGeometryRequest(runway, category, aircraft.AircraftType, aircraft.WindSpeedKts, direction)
@@ -4704,7 +4791,7 @@ internal static class PatternCommandHandler
                 AirportRunways = NavigationDatabase.Instance.GetRunways(runway.AirportId),
                 AuthoredRunway = AuthoredRunway(aircraft, groundLayout, runway),
                 ActiveRunways = activeRunways,
-                Commanded = PatternCommanded.Of(aircraft),
+                Commanded = CircuitCommanded(aircraft),
             }
         );
     }
@@ -4789,9 +4876,52 @@ internal static class PatternCommandHandler
             runway,
             AuthoredRunway(aircraft, groundLayout, runway),
             AircraftCategorization.Categorize(aircraft.AircraftType),
-            aircraft.Pattern.SizeOverrideNm,
-            aircraft.Pattern.AltitudeOverrideFt
+            CircuitSizeOverrideNm(aircraft),
+            CircuitAltitudeOverrideFt(aircraft)
         );
+
+    /// <summary>The size this circuit is built at: its ELD/ERD downwind width, else the PS.</summary>
+    private static double? CircuitSizeOverrideNm(AircraftState aircraft) => SizeWithWidth(aircraft, aircraft.Phases?.CircuitDownwindWidthNm);
+
+    /// <summary>
+    /// The altitude this circuit is built at: the controller's pattern altitude, else the IFR visual approach's
+    /// (<see cref="PhaseList.CircuitPatternAltitudeFt"/>).
+    /// </summary>
+    private static double? CircuitAltitudeOverrideFt(AircraftState aircraft) =>
+        aircraft.Pattern.AltitudeOverrideFt ?? aircraft.Phases?.CircuitPatternAltitudeFt;
+
+    /// <summary>
+    /// An IFR visual approach's pattern altitude belongs to the circuit on the runway it entered: a pattern instruction naming a
+    /// different runway drops it, one naming the runway being flown keeps it.
+    /// </summary>
+    private static void ClearCircuitAltitudeOnRunwayChange(PhaseList phases, RunwayInfo? previousRunway, RunwayInfo runway)
+    {
+        if (!string.Equals(previousRunway?.Designator, runway.Designator, StringComparison.OrdinalIgnoreCase))
+        {
+            phases.CircuitPatternAltitudeFt = null;
+        }
+    }
+
+    /// <summary>The controller's pattern instructions for this circuit: an ELD/ERD downwind width counts as an explicit size.</summary>
+    private static PatternCommanded CircuitCommanded(AircraftState aircraft) => CommandedWithWidth(aircraft, aircraft.Phases?.CircuitDownwindWidthNm);
+
+    /// <summary>A circuit's size: <paramref name="widthNm"/> (an ELD/ERD downwind width) when given, else the PS.</summary>
+    private static double? SizeWithWidth(AircraftState aircraft, double? widthNm) => widthNm ?? aircraft.Pattern.SizeOverrideNm;
+
+    /// <summary>The standing pattern instructions, with <paramref name="widthNm"/> (an ELD/ERD downwind width) as an explicit size.</summary>
+    private static PatternCommanded CommandedWithWidth(AircraftState aircraft, double? widthNm) =>
+        widthNm is null ? PatternCommanded.Of(aircraft) : PatternCommanded.Of(aircraft) with { SizeIsExplicit = true };
+
+    /// <summary>Whether a pattern direction change keeps the circuit's ELD/ERD width: the same runway, on the same side.</summary>
+    private static bool KeepsCircuitWidth(
+        RunwayInfo? previousRunway,
+        PatternDirection? previousDirection,
+        RunwayInfo runway,
+        PatternDirection newDirection
+    ) =>
+        (previousDirection == newDirection)
+        && (previousRunway is not null)
+        && string.Equals(previousRunway.Designator, runway.Designator, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Apply a parallel-runway sidestep on an active FinalApproachPhase: retarget the

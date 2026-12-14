@@ -1,6 +1,8 @@
+using Avalonia.Input;
 using Xunit;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Entries;
+using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Sim.Commands;
 
 namespace Yaat.Client.Tests.Views.Scope;
@@ -11,6 +13,49 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// </summary>
 public class StarsEntryParserTests
 {
+    // The key each STARS key command's word stands for in these entries (YAAT-3813: only a key starts a key command).
+    private static readonly Dictionary<string, (Key Key, KeyModifiers Modifiers)> KeyOfWord = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RP"] = (Key.F2, KeyModifiers.None),
+        ["INIT"] = (Key.F3, KeyModifiers.None),
+        ["TERM"] = (Key.F4, KeyModifiers.None),
+        ["HND"] = (Key.F5, KeyModifiers.None),
+        ["DA"] = (Key.F6, KeyModifiers.None),
+        ["MF"] = (Key.F7, KeyModifiers.None),
+        ["VP"] = (Key.F9, KeyModifiers.None),
+        ["CA"] = (Key.F11, KeyModifiers.None),
+        ["CO"] = (Key.F13, KeyModifiers.None),
+        ["MIN"] = (Key.End, KeyModifiers.None),
+        ["RANGE"] = (Key.F10, KeyModifiers.Control),
+    };
+
+    /// <summary>
+    /// An entry written as a key command's word and its parameters, as the user enters it: the STARS key that starts the command
+    /// and the parameters typed after it; an entry led by no key command's word is typed whole, with no key.
+    /// </summary>
+    internal static (string Parameters, ScopeKeyBinding? Key) Keyed(string entry)
+    {
+        string trimmed = entry.Trim();
+        int space = trimmed.IndexOf(' ');
+        string word = (space < 0) ? trimmed : trimmed[..space];
+        string parameters = (space < 0) ? "" : trimmed[(space + 1)..];
+        if (string.Equals(word, "MAPS", StringComparison.OrdinalIgnoreCase))
+        {
+            return (parameters, ScopeKeyTable.Actions.First(row => row.Action == ScopeKeyAction.Maps));
+        }
+
+        return KeyOfWord.TryGetValue(word, out (Key Key, KeyModifiers Modifiers) chord)
+            ? (parameters, ScopeKeyTable.Find(chord.Key, chord.Modifiers, ScopeProfileKind.Stars))
+            : (entry, null);
+    }
+
+    // Reads entry as the user enters it (Keyed).
+    private static StarsEntryRead? Read(string entry)
+    {
+        (string parameters, ScopeKeyBinding? key) = Keyed(entry);
+        return StarsEntryParser.TryRead(parameters, key);
+    }
+
     [Theory]
     [InlineData("++100", "CRUISE 100", "++100", "cruise altitude")]
     [InlineData("+100", "TEMPALT 100", "+100", "temporary altitude")]
@@ -69,7 +114,7 @@ public class StarsEntryParserTests
     [InlineData("*P29", ".scope rings cone 29", "*P29", "cone")]
     public void ASupportedEntry_TranslatesToItsYaatCommand(string entry, string translation, string firstWord, string gloss)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.True(read.Supported);
         Assert.Equal(translation, read.Translation);
@@ -82,7 +127,7 @@ public class StarsEntryParserTests
     [InlineData("HND UAL238", "UAL238 ACCEPT", "UAL238")]
     public void BareHnd_AcceptsAHandoff_NeverCancelsOne(string entry, string translation, string? callsign)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.Equal(translation, read.Translation);
         Assert.Equal(StarsEntryNeed.HandoffAccept, read.Need);
@@ -98,7 +143,7 @@ public class StarsEntryParserTests
     [InlineData("*P9.9", false, ScopeRingTool.Cone)]
     public void TpaEntries_NeedTheSelectedTrack(string entry, bool removal, ScopeRingTool ring)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.True(read.Supported);
         Assert.Equal(removal ? StarsEntryNeed.RingRemoval : StarsEntryNeed.RingPlacement, read.Need);
@@ -108,7 +153,7 @@ public class StarsEntryParserTests
     [Fact]
     public void BareMfR_NeedsTheSelectedTrack()
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead("MF R"));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read("MF R"));
 
         Assert.True(read.Supported);
         Assert.Equal(".scope ptl", read.Translation);
@@ -151,7 +196,7 @@ public class StarsEntryParserTests
     [InlineData("MF TV", "MF")]
     public void AStarsEntryWithNoYaatCommand_IsNotSupported(string entry, string firstWord)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.False(read.Supported);
         Assert.Null(read.Translation);
@@ -171,7 +216,7 @@ public class StarsEntryParserTests
     [InlineData("D+")]
     public void TheQuicklookShape_IsNotSupported(string entry)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.False(read.Supported);
         Assert.Null(read.Error);
@@ -202,7 +247,7 @@ public class StarsEntryParserTests
     [InlineData("MAPS 3 4")]
     public void AnEntryCrcAnswersFormat_IsRefusedWithFormat(string entry)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.False(read.Supported);
         Assert.Equal(StarsErrorText.Format, read.Error);
@@ -218,7 +263,7 @@ public class StarsEntryParserTests
     [InlineData("maps 120", 120)]
     public void MapsAndAMapNumber_IsTheScopesMapToggle(string entry, int starsId)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.True(read.Supported);
         Assert.Equal("MAPS", read.FirstWord);
@@ -235,7 +280,7 @@ public class StarsEntryParserTests
     [InlineData("MF L3 12", "12")]
     public void MfLeaderForAnId_LeavesTheTrackToTheScope(string entry, string id)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.Equal(StarsEntryNeed.LeaderForTrack, read.Need);
         Assert.Equal(id, read.TrackId);
@@ -250,7 +295,7 @@ public class StarsEntryParserTests
     [InlineData("RANGE 256.5")]
     [InlineData("RANGE NaN")]
     [InlineData("RANGE Infinity")]
-    public void ARangeOutsideItsLimits_IsRangeLimit(string entry) => Assert.Equal(StarsErrorText.RangeLimit, StarsEntryParser.TryRead(entry)?.Error);
+    public void ARangeOutsideItsLimits_IsRangeLimit(string entry) => Assert.Equal(StarsErrorText.RangeLimit, Read(entry)?.Error);
 
     /// <summary>
     /// A bare digit and <c>MF L&lt;d&gt;</c> set the slewed track's leader direction. With nothing slewed, CRC's meaning (quicklook,
@@ -264,7 +309,7 @@ public class StarsEntryParserTests
     [InlineData("MF L5", "LDR 5", StarsErrorText.Format)]
     public void ABareDigitOrMfLDigit_IsTheSlewedTracksLeaderDirection(string entry, string translation, string withoutSlew)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.Equal(translation, read.Translation);
         Assert.Equal(withoutSlew, read.WithoutSlew);
@@ -278,13 +323,11 @@ public class StarsEntryParserTests
     [InlineData("*P2.5")]
     [InlineData("**")]
     [InlineData("MF L33")]
-    public void AnEntryNeedingASlew_IsFormatWithoutOne(string entry) =>
-        Assert.Equal(StarsErrorText.Format, StarsEntryParser.TryRead(entry)?.WithoutSlew);
+    public void AnEntryNeedingASlew_IsFormatWithoutOne(string entry) => Assert.Equal(StarsErrorText.Format, Read(entry)?.WithoutSlew);
 
     /// <summary>Bare <c>**</c> converts the slewed track's point-out to us, else force-quicklooks it to our own position.</summary>
     [Fact]
-    public void BareStarStar_NeedsTheSlewedTracksPointOutState() =>
-        Assert.Equal(StarsEntryNeed.ConvertPointoutOrQuicklook, StarsEntryParser.TryRead("**")?.Need);
+    public void BareStarStar_NeedsTheSlewedTracksPointOutState() => Assert.Equal(StarsEntryNeed.ConvertPointoutOrQuicklook, Read("**")?.Need);
 
     [Theory]
     [InlineData("MIN", null, null)]
@@ -292,7 +335,7 @@ public class StarsEntryParserTests
     [InlineData("min ual1 dal2", "UAL1", "DAL2")]
     public void Min_ReadsAsTheMinSepEntry_WithItsTypedTracks(string entry, string? first, string? second)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.True(read.Supported);
         Assert.Equal("MIN", read.FirstWord);
@@ -312,7 +355,7 @@ public class StarsEntryParserTests
     [InlineData("*TX/", "*TX/")]
     public void AnyStarTEntry_ReadsAsTheRangeBearingLineEntry(string entry, string firstWord)
     {
-        StarsEntryRead read = Assert.IsType<StarsEntryRead>(StarsEntryParser.TryRead(entry));
+        StarsEntryRead read = Assert.IsType<StarsEntryRead>(Read(entry));
 
         Assert.True(read.Supported);
         Assert.Equal(StarsEntryNeed.RangeBearingLine, read.Need);
@@ -412,7 +455,7 @@ public class StarsEntryParserTests
     [InlineData("1000")]
     [InlineData("ABCD*")]
     [InlineData("")]
-    public void TextWithNoStarsShape_IsNoStarsEntry(string entry) => Assert.Null(StarsEntryParser.TryRead(entry));
+    public void TextWithNoStarsShape_IsNoStarsEntry(string entry) => Assert.Null(Read(entry));
 
     [Theory]
     [InlineData("VP V", "V")]
@@ -420,7 +463,7 @@ public class StarsEntryParserTests
     [InlineData("vp t", "T")]
     public void VpAndAVoiceLetter_IsTheVfrPlanFunctionOnTheSlew(string entry, string translation)
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+        StarsEntryRead? read = Read(entry);
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("VfrPlan", read?.ServerType);
@@ -435,7 +478,7 @@ public class StarsEntryParserTests
     [InlineData("VP VR", "VR")]
     public void VpAndAnyOtherText_SendsTheTextAsTheVfrPlanParameter(string entry, string translation)
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+        StarsEntryRead? read = Read(entry);
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("VfrPlan", read?.ServerType);
@@ -448,7 +491,7 @@ public class StarsEntryParserTests
     [Fact]
     public void BareVp_IsFormat()
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead("VP");
+        StarsEntryRead? read = Read("VP");
 
         Assert.Equal(StarsErrorText.Format, read?.Error);
         Assert.False(read?.Supported);
@@ -461,7 +504,7 @@ public class StarsEntryParserTests
     [InlineData("DA V", "V")]
     public void DaAndAnyText_SendsTheTextAsTheFlightDataParameter(string entry, string translation)
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+        StarsEntryRead? read = Read(entry);
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("FlightData", read?.ServerType);
@@ -476,7 +519,7 @@ public class StarsEntryParserTests
     [InlineData("rp ab12", "AB12")]
     public void RpAndAFlid_SendsTheFlidAsTheTrackRepositionParameter(string entry, string translation)
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+        StarsEntryRead? read = Read(entry);
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("TrackReposition", read?.ServerType);
@@ -490,7 +533,7 @@ public class StarsEntryParserTests
     [Fact]
     public void BareRp_IsTheTrackRepositionFunctionWithNoParameter()
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead("RP");
+        StarsEntryRead? read = Read("RP");
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("TrackReposition", read?.ServerType);
@@ -501,7 +544,7 @@ public class StarsEntryParserTests
     [Fact]
     public void BareDa_IsFormat()
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead("DA");
+        StarsEntryRead? read = Read("DA");
 
         Assert.Equal(StarsErrorText.Format, read?.Error);
         Assert.False(read?.Supported);
@@ -514,7 +557,7 @@ public class StarsEntryParserTests
     [Fact]
     public void Da_WithFields_IsTheStarsFlightDataFunction_AndThePilotDaNeedsItsDollar()
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead("DA 1234 AB C172 050 V");
+        StarsEntryRead? read = Read("DA 1234 AB C172 050 V");
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("FlightData", read?.ServerType);
@@ -533,7 +576,7 @@ public class StarsEntryParserTests
     [InlineData("CO P1 TE", "P1 TE")]
     public void Co_AndAnyText_SendsTheTextAsTheCoordinationParameter(string entry, string parameter)
     {
-        StarsEntryRead? read = StarsEntryParser.TryRead(entry);
+        StarsEntryRead? read = Read(entry);
 
         Assert.Equal(StarsEntryNeed.ServerCommand, read?.Need);
         Assert.Equal("Coordination", read?.ServerType);
@@ -557,7 +600,7 @@ public class StarsEntryParserTests
     public void Un_IsTheUnpauseAlias_AndBareUn_ReadsAsRejectPointOut()
     {
         Assert.Equal(CanonicalCommandType.Unpause, CommandSchemeParser.Parse("UN", CommandScheme.Default())?.Type);
-        Assert.Equal("PORJ", StarsEntryParser.TryRead("UN")?.Translation);
+        Assert.Equal("PORJ", Read("UN")?.Translation);
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Commands.Arguments;
 using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
@@ -567,7 +568,7 @@ internal static class DepartureCommandParser
     }
 
     /// <summary>
-    /// Disambiguates a single argument as runway or no-arg for ELD/ERD/EF.
+    /// Disambiguates a single argument as runway or no-arg for EF.
     /// </summary>
     internal static PR ParsePatternRunwayEntry(string? arg, Func<string?, ParsedCommand> factory)
     {
@@ -586,10 +587,48 @@ internal static class DepartureCommandParser
         return PR.Ok(factory(token.ToUpperInvariant()));
     }
 
+    /// <summary>The narrowest downwind width ELD/ERD take, in NM (the PS range).</summary>
+    internal const double MinDownwindWidthNm = 0.25;
+
+    /// <summary>The widest downwind width ELD/ERD take, in NM (the PS range).</summary>
+    internal const double MaxDownwindWidthNm = 10.0;
+
     /// <summary>
-    /// Disambiguates arguments for ELB/ERB: [runway] [distance].
-    /// Single arg: runway if contains L/C/R suffix or is exactly 2 digits,
-    /// distance if numeric with optional decimal. Two args: runway then distance.
+    /// Disambiguates arguments for ELD/ERD: [runway [width]]. A lone argument is always the runway (upper-cased, checked at
+    /// dispatch); a width comes only after a runway and must lie in <see cref="MinDownwindWidthNm"/>..<see cref="MaxDownwindWidthNm"/>.
+    /// </summary>
+    internal static PR ParsePatternDownwindEntry(string? arg, bool right)
+    {
+        string[] tokens = (arg ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return tokens.Length switch
+        {
+            0 => PR.Ok(DownwindEntry(right, null, null)),
+            1 => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null)),
+            2 => DownwindWidthEntry(right, tokens[0].ToUpperInvariant(), tokens[1]),
+            _ => PR.Fail($"invalid downwind entry args '{arg}'"),
+        };
+    }
+
+    private static PR DownwindWidthEntry(bool right, string? runwayId, string widthArg)
+    {
+        if (
+            !double.TryParse(widthArg, NumberStyles.Float, CultureInfo.InvariantCulture, out double width)
+            || (width < MinDownwindWidthNm)
+            || (width > MaxDownwindWidthNm)
+        )
+        {
+            return PR.Fail($"invalid downwind width '{widthArg}' (0.25 to 10 NM)");
+        }
+
+        return PR.Ok(DownwindEntry(right, runwayId, width));
+    }
+
+    private static ParsedCommand DownwindEntry(bool right, string? runwayId, double? widthNm) =>
+        right ? new EnterRightDownwindCommand(runwayId, widthNm) : new EnterLeftDownwindCommand(runwayId, widthNm);
+
+    /// <summary>
+    /// Disambiguates arguments for ELB/ERB: [runway [distance]]. A lone argument is always the runway (upper-cased, checked at
+    /// dispatch), so ELB 4 is runway 4; a final distance comes only after a runway.
     /// </summary>
     internal static PR ParsePatternBaseEntry(string? arg, bool right = false)
     {
@@ -600,20 +639,15 @@ internal static class DepartureCommandParser
 
         string[] tokens = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
+        if (tokens.Length == 0)
+        {
+            return PR.Ok(right ? new EnterRightBaseCommand() : new EnterLeftBaseCommand());
+        }
+
         if (tokens.Length == 1)
         {
-            string token = tokens[0].Trim();
-            if (CommandParser.IsRunwayArg(token))
-            {
-                return PR.Ok(right ? new EnterRightBaseCommand(token.ToUpperInvariant()) : new EnterLeftBaseCommand(token.ToUpperInvariant()));
-            }
-
-            if (double.TryParse(token, out double dist) && dist > 0)
-            {
-                return PR.Ok(right ? new EnterRightBaseCommand(FinalDistanceNm: dist) : new EnterLeftBaseCommand(FinalDistanceNm: dist));
-            }
-
-            return PR.Fail($"invalid base entry arg '{arg}'");
+            string runwayId = tokens[0].ToUpperInvariant();
+            return PR.Ok(right ? new EnterRightBaseCommand(runwayId) : new EnterLeftBaseCommand(runwayId));
         }
 
         if (tokens.Length == 2)

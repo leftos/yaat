@@ -679,8 +679,8 @@ public static class CommandDescriber
             LandAndHoldShortCommand cmd => $"LAHSO {cmd.CrossingRunwayId}",
             CancelLandingClearanceCommand => "CLC",
             GoAroundCommand ga => FormatGaCanonical(ga),
-            EnterLeftDownwindCommand eld => eld.RunwayId is not null ? $"ELD {eld.RunwayId}" : "ELD",
-            EnterRightDownwindCommand erd => erd.RunwayId is not null ? $"ERD {erd.RunwayId}" : "ERD",
+            EnterLeftDownwindCommand eld => DescribePatternBase("ELD", eld.RunwayId, eld.DownwindWidthNm),
+            EnterRightDownwindCommand erd => DescribePatternBase("ERD", erd.RunwayId, erd.DownwindWidthNm),
             EnterLeftCrosswindCommand elc => elc.RunwayId is not null ? $"ELC {elc.RunwayId}" : "ELC",
             EnterRightCrosswindCommand erc => erc.RunwayId is not null ? $"ERC {erc.RunwayId}" : "ERC",
             EnterLeftBaseCommand elb => DescribePatternBase("ELB", elb.RunwayId, elb.FinalDistanceNm),
@@ -1235,8 +1235,10 @@ public static class CommandDescriber
             LandAndHoldShortCommand cmd => $"Cleared to land, hold short runway {RunwayIdentifier.ToDisplayDesignator(cmd.CrossingRunwayId)}",
             CancelLandingClearanceCommand => "Cancel landing clearance",
             GoAroundCommand ga => DescribeGaNatural(ga),
-            EnterLeftDownwindCommand eld => DescribePatternEntryNatural("left downwind", eld.RunwayId, null),
-            EnterRightDownwindCommand erd => DescribePatternEntryNatural("right downwind", erd.RunwayId, null),
+            EnterLeftDownwindCommand eld => DescribePatternEntryNatural("left downwind", eld.RunwayId, null)
+                + DownwindWidthNatural(eld.DownwindWidthNm),
+            EnterRightDownwindCommand erd => DescribePatternEntryNatural("right downwind", erd.RunwayId, null)
+                + DownwindWidthNatural(erd.DownwindWidthNm),
             EnterLeftCrosswindCommand elc => DescribePatternEntryNatural("left crosswind", elc.RunwayId, null),
             EnterRightCrosswindCommand erc => DescribePatternEntryNatural("right crosswind", erc.RunwayId, null),
             EnterLeftBaseCommand elb => DescribePatternEntryNatural("left base", elb.RunwayId, elb.FinalDistanceNm),
@@ -2316,21 +2318,21 @@ public static class CommandDescriber
         };
     }
 
-    private static string DescribePatternBase(string verb, string? runwayId, double? distNm)
-    {
-        var parts = new List<string> { verb };
-        if (runwayId is not null)
+    /// <summary>
+    /// ELB/ERB/ELD/ERD in canonical form: the verb, the runway, then the final distance or downwind width. A distance or width is
+    /// written only after a runway, since a lone argument always parses as the runway.
+    /// </summary>
+    private static string DescribePatternBase(string verb, string? runwayId, double? distNm) =>
+        (runwayId, distNm) switch
         {
-            parts.Add(runwayId);
-        }
+            (null, _) => verb,
+            (_, null) => $"{verb} {runwayId}",
+            _ => $"{verb} {runwayId} {distNm.Value.ToString("G", CultureInfo.InvariantCulture)}",
+        };
 
-        if (distNm is not null)
-        {
-            parts.Add(distNm.Value.ToString("G", CultureInfo.InvariantCulture));
-        }
-
-        return string.Join(' ', parts);
-    }
+    /// <summary>The " (3nm downwind)" suffix of an ELD/ERD that carries a downwind width; empty without one.</summary>
+    private static string DownwindWidthNatural(double? widthNm) =>
+        widthNm is { } w ? $" ({w.ToString("G", CultureInfo.InvariantCulture)}nm downwind)" : "";
 
     private static string DescribePatternEntryNatural(string legName, string? runwayId, double? distNm)
     {

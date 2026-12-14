@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
@@ -10,7 +11,8 @@ namespace Yaat.Client.Views.Scope;
 /// track whose owner kind is <paramref name="OwnerTemplateId"/> (which picks the dialect on Mixed), with the user's command
 /// <paramref name="Scheme"/>.
 /// </summary>
-internal readonly record struct ScopeEntryContext(ScopeProfileKind Profile, string? OwnerTemplateId, CommandScheme Scheme);
+/// <param name="Key">The STARS key command pending, whose parameters the entry is; null for a typed entry.</param>
+internal readonly record struct ScopeEntryContext(ScopeProfileKind Profile, string? OwnerTemplateId, CommandScheme Scheme, ScopeKeyBinding? Key);
 
 /// <summary>
 /// The text a click fills into the Scope's preview. A track: in a <c>$</c> YAAT command (<see cref="ScopeEntryClassifier"/>),
@@ -35,7 +37,9 @@ internal static class ScopeEntryFill
             return callsign;
         }
 
-        if (ScopeEntryClassifier.Classify(trimmed, context.Profile, context.OwnerTemplateId, context.Scheme).Kind != ScopeEntryKind.Pilot)
+        if (
+            ScopeEntryClassifier.Classify(trimmed, context.Profile, context.OwnerTemplateId, context.Scheme, context.Key).Kind != ScopeEntryKind.Pilot
+        )
         {
             return EndsWithCallsign(trimmed, callsign) ? trimmed : $"{trimmed} {callsign}";
         }

@@ -50,13 +50,6 @@ internal static class ScopeEntryClassifier
 
     private const string OverridePrefix = "** ";
 
-    /// <summary>
-    /// The STARS entry words that read as STARS on Mixed while no track decides the dialect: min sep (ERAM has no MIN), the VFR
-    /// plan (F9's VP, which ERAM's VP verb would otherwise take), the flight data entry (F6's DA) and the track reposition (F2's
-    /// RP), which ERAM has no verb for.
-    /// </summary>
-    private static readonly HashSet<string> StarsOnlyWords = new(StringComparer.OrdinalIgnoreCase) { "MIN", "VP", "DA", "RP" };
-
     /// <summary>The leading characters of an implied ERAM VCI toggle: <c>//{FLID}</c>.</summary>
     private const string VciPrefix = "//";
 
@@ -76,9 +69,20 @@ internal static class ScopeEntryClassifier
     /// <paramref name="ownerTemplateId"/> the owner kind of the track the entry is for (which picks the dialect on Mixed or EuroScope), and a
     /// <c>$</c> entry's command read in <paramref name="scheme"/>, the user's command scheme.
     /// </summary>
-    public static ScopeEntryReading Classify(string text, ScopeProfileKind profile, string? ownerTemplateId, CommandScheme scheme)
+    public static ScopeEntryReading Classify(
+        string text,
+        ScopeProfileKind profile,
+        string? ownerTemplateId,
+        CommandScheme scheme,
+        ScopeKeyBinding? key
+    )
     {
         string trimmed = text.Trim();
+        if (key is not null)
+        {
+            return ReadKeyStarted(trimmed, profile, ownerTemplateId, key);
+        }
+
         if (trimmed.Length == 0)
         {
             return new ScopeEntryReading(ScopeEntryKind.None, "", trimmed, true);
@@ -94,8 +98,25 @@ internal static class ScopeEntryClassifier
             return ReadYaat(trimmed[1..].TrimStart(), scheme);
         }
 
+        // A typed word is never a key command, so it never picks a key's dialect on Mixed.
         string verb = FirstWord(trimmed);
-        return ReadDialect(trimmed, verb, DialectOf(profile, ownerTemplateId, verb));
+        return ReadDialect(trimmed, verb, DialectOf(profile, ownerTemplateId, null));
+    }
+
+    /// <summary>
+    /// An entry whose STARS key command is pending (YAAT-3813), <paramref name="parameters"/> the text typed after the key: in the
+    /// STARS dialect it reads as the key's command; where the track picks ERAM on Mixed, as the command's word and the
+    /// parameters typed there would.
+    /// </summary>
+    private static ScopeEntryReading ReadKeyStarted(string parameters, ScopeProfileKind profile, string? ownerTemplateId, ScopeKeyBinding key)
+    {
+        if (DialectOf(profile, ownerTemplateId, key.Dialect) == ScopeProfileKind.Stars)
+        {
+            return (StarsEntryParser.TryRead(parameters, key) is { } stars) ? ReadStars(stars) : Nothing;
+        }
+
+        string text = $"{key.Command} {parameters}".TrimEnd();
+        return ReadDialect(text, key.Command, ScopeProfileKind.Eram);
     }
 
     /// <summary>
@@ -113,18 +134,15 @@ internal static class ScopeEntryClassifier
     }
 
     /// <summary>
-    /// The dialect an entry reads in: on Mixed, the owner kind of the track the entry is for decides it, so a
-    /// STARS-owned track (<paramref name="ownerTemplateId"/> is <see cref="ScopeTemplates.StarsId"/>) reads as STARS; a
-    /// <c>MIN</c>, <c>VP</c>, <c>DA</c> or <c>RP</c> entry with no track yet reads as STARS too (<see cref="StarsOnlyWords"/>); else the
-    /// profile's own.
+    /// The dialect an entry reads in: on Mixed, the owner kind of the track the entry is for decides it, so a STARS-owned track
+    /// (<paramref name="ownerTemplateId"/> is <see cref="ScopeTemplates.StarsId"/>) reads as STARS; with no track, a pending key
+    /// command reads in its key's dialect (<paramref name="keyDialect"/>, YAAT-3813); else the profile's own.
     /// </summary>
-    internal static ScopeProfileKind DialectOf(ScopeProfileKind profile, string? ownerTemplateId, string verb) =>
-        (
-            (profile == ScopeProfileKind.Mixed)
-            && ((ownerTemplateId == ScopeTemplates.StarsId) || ((ownerTemplateId is null) && StarsOnlyWords.Contains(verb)))
-        )
-            ? ScopeProfileKind.Stars
-            : profile;
+    internal static ScopeProfileKind DialectOf(ScopeProfileKind profile, string? ownerTemplateId, ScopeProfileKind? keyDialect) =>
+        (profile != ScopeProfileKind.Mixed) ? profile
+        : (ownerTemplateId == ScopeTemplates.StarsId) ? ScopeProfileKind.Stars
+        : ((ownerTemplateId is null) && (keyDialect is { } dialect)) ? dialect
+        : profile;
 
     /// <summary>
     /// Reads <paramref name="trimmed"/> in the profile's dialect: a STARS entry on STARS; on ERAM, Mixed and EuroScope, a verb
@@ -136,12 +154,26 @@ internal static class ScopeEntryClassifier
     {
         if (profile == ScopeProfileKind.Stars)
         {
-            return (StarsEntryParser.TryRead(trimmed) is { } stars) ? ReadStars(stars) : Nothing;
+            return (StarsEntryParser.TryRead(trimmed, null) is { } stars) ? ReadStars(stars) : Nothing;
         }
 
-        bool eram = EramEntryVerbs.All.Contains(verb.ToUpperInvariant()) || IsImpliedEramShape(trimmed, verb) || IsImpliedFlidEntry(trimmed);
+        string upperVerb = verb.ToUpperInvariant();
+        bool eram =
+            EramEntryVerbs.All.Contains(upperVerb)
+            || UnsupportedEramVerbs.Contains(upperVerb)
+            || IsImpliedEramShape(trimmed, verb)
+            || IsImpliedFlidEntry(trimmed);
         return eram ? ReadEram(trimmed, verb) : Nothing;
     }
+
+    // The ERAM verbs CRC's keys type that YAAT has no function for (IsUnsupportedEramEntry).
+    private static readonly string[] UnsupportedEramVerbs = ["QD", "WR"];
+
+    /// <summary>
+    /// Whether <paramref name="entry"/> is led by an ERAM verb CRC's keys type that YAAT has no function for (Shift+F2's QD,
+    /// Shift+F7's WR): it reads as an ERAM entry, which Enter answers NOT SUPPORTED without sending.
+    /// </summary>
+    internal static bool IsUnsupportedEramEntry(string entry) => UnsupportedEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
 
     private static ScopeEntryReading ReadEram(string trimmed, string verb) =>
         new(ScopeEntryKind.Eram, $"ERAM {verb.ToUpperInvariant()}", trimmed, true);

@@ -182,6 +182,13 @@ public static class PhraseologyVerbalizer
             );
         }
 
+        // ELD/ERD with a downwind width read back as the plain entry, then the width ("…, three mile downwind").
+        if (DownwindWidthOf(cmd) is ({ } widthNm, { } plainEntry))
+        {
+            string? entry = VerbalizeCore(plainEntry, request, fmt, out offeredQuietRows);
+            return entry is null ? null : $"{entry}, {fmt.Miles(widthNm)} mile downwind";
+        }
+
         if (RenderDirectClause(cmd, fmt) is { } direct)
         {
             return direct;
@@ -1884,6 +1891,34 @@ public static class PhraseologyVerbalizer
         return remainder == 0 ? $"{leading} hundred" : $"{leading} {TwoDigitWords(remainder)}";
     }
 
+    /// <summary>The downwind width of an ELD/ERD that carries one, with the same entry without it; null otherwise.</summary>
+    private static (double WidthNm, ParsedCommand PlainEntry)? DownwindWidthOf(ParsedCommand cmd) =>
+        cmd switch
+        {
+            EnterLeftDownwindCommand { DownwindWidthNm: { } w } eld => (w, eld with { DownwindWidthNm = null }),
+            EnterRightDownwindCommand { DownwindWidthNm: { } w } erd => (w, erd with { DownwindWidthNm = null }),
+            _ => null,
+        };
+
+    /// <summary>
+    /// A distance in NM rounded to two decimals, whole miles spoken digit by digit (7110.65 2-4-17): 3 → "three", 10 → "one zero",
+    /// 2.5 → "two point five", 0.25 → "point two five".
+    /// </summary>
+    public static string MilesWords(double nm)
+    {
+        double rounded = Math.Round(nm, 2);
+        int whole = (int)Math.Floor(rounded);
+        int hundredths = (int)Math.Round((rounded - whole) * 100);
+        if (hundredths == 0)
+        {
+            return DigitsWords(whole);
+        }
+
+        string digits = hundredths.ToString("D2", CultureInfo.InvariantCulture).TrimEnd('0');
+        string fraction = "point " + string.Join(' ', digits.Select(SpellDigit));
+        return whole == 0 ? fraction : $"{DigitsWords(whole)} {fraction}";
+    }
+
     public static string MachWords(double mach)
     {
         // 0.78 → "point seven eight"; 1.5 → "one point five".
@@ -2588,6 +2623,9 @@ public static class PhraseologyVerbalizer
         /// <summary>The busy group form of a speed, from the same value as <see cref="Speed"/>.</summary>
         public abstract string SpeedGroup(int knots);
         public abstract string Mach(double mach);
+
+        /// <summary>A distance in NM: "three", "two point five" spoken; "3", "2.5" on the terminal.</summary>
+        public abstract string Miles(double nm);
         public abstract string Fix(string fix);
         public abstract string FixSequence(IEnumerable<ResolvedFix> fixes);
         public abstract string Taxiway(string tw);
@@ -2626,6 +2664,8 @@ public static class PhraseologyVerbalizer
         public override string SpeedGroup(int knots) => SpeedGroupWords(knots);
 
         public override string Mach(double mach) => MachWords(mach);
+
+        public override string Miles(double nm) => MilesWords(nm);
 
         public override string Fix(string fix) => SpellFix(fix);
 
@@ -2678,6 +2718,8 @@ public static class PhraseologyVerbalizer
         public override string SpeedGroup(int knots) => Speed(knots);
 
         public override string Mach(double mach) => mach.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+        public override string Miles(double nm) => nm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
         public override string Fix(string fix) => FixDisplayText(fix);
 

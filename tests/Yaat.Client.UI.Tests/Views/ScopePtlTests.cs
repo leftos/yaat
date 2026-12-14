@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Entries;
@@ -44,7 +45,7 @@ public class ScopePtlTests
 
     private static async Task RunEntryAsync(ScopeViewModel scope, string entry)
     {
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
     }
@@ -232,7 +233,7 @@ public class ScopePtlTests
 
             await RunEntryAsync(scope, "MF R N123AB");
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "MF R N123AB", []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "FR N123AB", []), scope.EntryResponse);
             Assert.Null(scope.LastSentEntryText);
             Assert.Empty(scope.LocalPtlCallsigns);
         }
@@ -272,7 +273,7 @@ public class ScopePtlTests
 
             await RunEntryAsync(scope, "MF R");
 
-            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "MF R", []), scope.EntryResponse);
+            Assert.Equal(new ScopeEntryResponse(ScopeResponseKind.Error, StarsErrorText.Format, "FR", []), scope.EntryResponse);
             Assert.Null(scope.LastSentEntryText);
             Assert.Empty(scope.LocalPtlCallsigns);
         }

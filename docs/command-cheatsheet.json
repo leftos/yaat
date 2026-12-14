@@ -153,9 +153,9 @@
       "id": "pattern",
       "name": "Pattern",
       "rows": [
-        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy]" },
+        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy [width NM 0.25-10]]; width is for this circuit only" },
         { "verb": "ELC / ERC", "aliases": [], "description": "Enter L/R crosswind [rwy]" },
-        { "verb": "ELB / ERB", "aliases": [], "description": "Enter L/R base [rwy] [dist]" },
+        { "verb": "ELB / ERB", "aliases": [], "description": "Enter L/R base [rwy [dist]]" },
         { "verb": "EF", "aliases": [], "description": "Make straight-in [rwy]" },
         { "verb": "MLT / MRT", "aliases": [], "description": "Make L/R traffic [rwy]; on the ground before CTO refused (use CTO MLT)" },
         { "verb": "TC", "aliases": [], "description": "Turn crosswind" },

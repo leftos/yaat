@@ -323,6 +323,10 @@ public static class PhaseRunner
     /// </summary>
     private static List<Phase> AppendNextCircuit(PhaseContext ctx, PhaseList phases, Phase current, PatternDirection dir, RunwayInfo flownRunway)
     {
+        // An ELD/ERD downwind width was for the circuit just flown; this one (after a touch-and-go or a go-around) is normal size.
+        phases.CircuitDownwindWidthNm = null;
+        // So was an IFR visual approach's pattern altitude: the next circuit is flown at the VFR pattern altitude.
+        phases.CircuitPatternAltitudeFt = null;
         RunwayInfo runway = phases.PatternRunway ?? flownRunway;
         IReadOnlyList<RunwayInfo> airportRunways = Data.NavigationDatabase.Instance.GetRunways(runway.AirportId);
         // Resolve authored pattern data from the context's resolved ground layout (which falls

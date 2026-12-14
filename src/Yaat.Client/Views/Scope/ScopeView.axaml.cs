@@ -103,6 +103,7 @@ public partial class ScopeView : UserControl
         Canvas.AircraftFillRequested += OnAircraftFillRequested;
         Canvas.MapFillRequested += OnMapFillRequested;
         Canvas.FillsOnLeftClick = callsign => (DataContext is ScopeViewModel vm) && vm.FillsOnLeftClick(callsign);
+        Canvas.InsertsPickOnLeftClick = () => (DataContext is ScopeViewModel vm) && vm.InsertsPickOnLeftClick;
         Canvas.EntryTakesMeasurePress = () => (DataContext is ScopeViewModel vm) && vm.RangeBearingEntryTakesPress;
         Canvas.EntryTextInput += OnCanvasTextInput;
         Canvas.EntryKeyDown += OnCanvasKeyDown;
@@ -438,8 +439,10 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A key the profile's key table binds starts its entry (F2, F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
-    // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins; ERAM's PgUp, PgDn,
+    // A key the profile's key table binds starts its entry (F2 (RP), F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO),
+    // End for MIN, Ctrl+F10 (RANGE), Ctrl+F4 (LLL), Ctrl+F11 (WX), Home (.CONTACTME) and Ctrl+F6 (.FP) on STARS; F1-F9, Shift+F1,
+    // Shift+F2 (QD), Shift+F7 (WR), Shift+F8, Home (.CONTACTME) and Ctrl+F6 (.FP) on ERAM) or runs its action (CRC's STARS DCB
+    // keys, Ctrl+F1, F2, F3, F5, F7, F8 and F9 and Ins; ERAM's PgUp, PgDn,
     // Ctrl+Shift+B, Ctrl+Shift+O and Ins; Ctrl+Shift+D's press is only taken, OnCanvasKeyUp runs it); a key the table binds nowhere,
     // or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
@@ -1107,11 +1110,14 @@ public partial class ScopeView : UserControl
             return;
         }
 
-        bool hasText = vm.EntryText.Length > 0;
+        bool hasText = vm.HasEntry;
         switch (ScopeMiddleClick.OnTrack(vm.MiddleClickTemplateId(ac, hasText), hit, hasText, vm.IsRingToolArmed))
         {
             case ScopeMiddleClickAction.ToggleHighlight:
                 vm.ToggleHighlight(callsign);
+                break;
+            case ScopeMiddleClickAction.LeftClickTrack:
+                OnAircraftFillRequested(callsign);
                 break;
             case ScopeMiddleClickAction.FillTrackAndExecute:
                 vm.FillTrackAndRun(callsign);
@@ -1133,10 +1139,7 @@ public partial class ScopeView : UserControl
     {
         if (
             (DataContext is ScopeViewModel vm)
-            && (
-                ScopeMiddleClick.OnMap(vm.IsEramEntryLayout, vm.EntryText.Length > 0, vm.IsRingToolArmed)
-                == ScopeMiddleClickAction.FillPointAndExecute
-            )
+            && (ScopeMiddleClick.OnMap(vm.IsEramEntryLayout, vm.HasEntry, vm.IsRingToolArmed) == ScopeMiddleClickAction.FillPointAndExecute)
         )
         {
             if (!vm.FillPoint(point, DescribePoint(vm, point)))
@@ -1146,8 +1149,9 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A left click on a track with text in the preview: a STARS entry that takes one clicked track runs on it, as CRC's does,
-    // else the track fills the entry (the second track of a MIN entry runs it); the track is selected.
+    // A left click on a track with text in the preview, a middle click on a STARS or EuroScope one with any entry, or a left
+    // click on an ERAM target with an empty preview, which puts its callsign there: a STARS entry that takes one clicked track
+    // runs on it, as CRC's does, else the track fills the entry (the second track of a MIN entry runs it); the track is selected.
     private void OnAircraftFillRequested(string callsign)
     {
         if (DataContext is ScopeViewModel vm)
