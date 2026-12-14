@@ -1261,7 +1261,6 @@
 - [/] YAAT-3799 Visual approach 29R at FAT turns back to a downwind instead of joining base (N621RT) · release vNext
 - [/] YAAT-3798 STARS: typing a callsign and slewing its target does not place a data block (N320L at FAT) · release vNext
 - [/] YAAT-3797 STARS ATPA cone shows for aircraft far apart vertically or not on final (FAT) · release vNext
-- [/] YAAT-3795 DCT to a FAT departure first route fix is refused; only DCTF works (N500RB) · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -2034,6 +2033,13 @@
 - [ ] YAAT-3740 Split ApplySettingChange and RecordSeededSessionSettings under the function-length limit
 - [ ] YAAT-3742 Move the older OccupiedRunwayGoAroundTests off the synthetic runway onto real navdata
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
+
+## No project
+
+- [ ] YAAT-3806 DCT to a fix inside a filed STAR is refused as not programmed
+- [ ] YAAT-3807 DCT to a missed-approach fix during the missed is refused as not programmed
+- [ ] YAAT-3808 Terminal flight-plan echo shows ???? for an empty aircraft type
+- [ ] YAAT-3809 Split the STARS implied-entry dispatcher CrcImpliedActionAsync under the size limits
 
 ## Design files
 
