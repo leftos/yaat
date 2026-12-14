@@ -432,9 +432,17 @@ public record CancelLandingClearanceCommand : ParsedCommand;
 public record ForceLandingCommand : ParsedCommand;
 
 // Pattern commands
-public record EnterLeftDownwindCommand(string? RunwayId = null) : ParsedCommand;
+/// <summary>
+/// ELD: enter a left downwind; <paramref name="DownwindWidthNm"/> sets the downwind's offset from the centreline for this circuit
+/// only.
+/// </summary>
+public record EnterLeftDownwindCommand(string? RunwayId = null, double? DownwindWidthNm = null) : ParsedCommand;
 
-public record EnterRightDownwindCommand(string? RunwayId = null) : ParsedCommand;
+/// <summary>
+/// ERD: enter a right downwind; <paramref name="DownwindWidthNm"/> sets the downwind's offset from the centreline for this circuit
+/// only.
+/// </summary>
+public record EnterRightDownwindCommand(string? RunwayId = null, double? DownwindWidthNm = null) : ParsedCommand;
 
 public record EnterLeftCrosswindCommand(string? RunwayId = null) : ParsedCommand;
 

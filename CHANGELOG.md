@@ -4,6 +4,7 @@
 
 ### Added
 
+- ERD and ELD take an optional downwind width, such as "ERD 29R 3", for that circuit only, read back as "three mile downwind".
 - "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
 - Issuing a CAPP on a vector steeper than 7110.65 allows warns the instructor with the cut and the limit.
 - Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.

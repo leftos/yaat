@@ -649,10 +649,10 @@ public static class CommandRegistry
 
     private static CommandDefinition[] PatternCommands() =>
         [
-            PatternEntry(EnterLeftDownwind, "Enter Left Downwind", CommandDimension.Lateral, ["ELD"]),
-            PatternEntry(EnterRightDownwind, "Enter Right Downwind", CommandDimension.Lateral, ["ERD"]),
-            PatternEntry(EnterLeftCrosswind, "Enter Left Crosswind", CommandDimension.Lateral, ["ELC"]),
-            PatternEntry(EnterRightCrosswind, "Enter Right Crosswind", CommandDimension.Lateral, ["ERC"]),
+            PatternEntry(EnterLeftDownwind, "Enter Left Downwind", CommandDimension.Lateral, ["ELD"], takesDownwindWidth: true),
+            PatternEntry(EnterRightDownwind, "Enter Right Downwind", CommandDimension.Lateral, ["ERD"], takesDownwindWidth: true),
+            PatternEntry(EnterLeftCrosswind, "Enter Left Crosswind", CommandDimension.Lateral, ["ELC"], takesDownwindWidth: false),
+            PatternEntry(EnterRightCrosswind, "Enter Right Crosswind", CommandDimension.Lateral, ["ERC"], takesDownwindWidth: false),
             Cmd(
                 EnterLeftBase,
                 "Enter Left Base",
@@ -679,7 +679,7 @@ public static class CommandRegistry
                     O("Runway + Distance", [R("runway", "runway designator"), R("distance", "nm from threshold")], "Enter right base at distance"),
                 ]
             ),
-            PatternEntry(EnterFinal, "Enter Final", CommandDimension.Lateral, ["EF"]),
+            PatternEntry(EnterFinal, "Enter Final", CommandDimension.Lateral, ["EF"], takesDownwindWidth: false),
             Cmd(
                 MakeLeftTraffic,
                 "Make Left Traffic",
@@ -3102,18 +3102,27 @@ public static class CommandRegistry
     }
 
     /// <summary>
-    /// A pattern entry is a tower clearance: it takes every axis when it fires, while it waits only the lateral plan.
+    /// A pattern entry is a tower clearance: it takes every axis when it fires, while it waits only the lateral plan. ELD/ERD
+    /// (<paramref name="takesDownwindWidth"/>) also take a downwind width, with or without the runway.
     /// </summary>
-    private static CommandDefinition PatternEntry(CanonicalCommandType type, string label, CommandDimension queuedDimension, string[] aliases)
+    private static CommandDefinition PatternEntry(
+        CanonicalCommandType type,
+        string label,
+        CommandDimension queuedDimension,
+        string[] aliases,
+        bool takesDownwindWidth
+    )
     {
-        return new CommandDefinition(
-            type,
-            label,
-            "Pattern",
-            false,
-            aliases,
-            [O(null, [], $"{label} for current runway"), O("Runway", [R("runway", "runway designator")], $"{label} for runway")]
-        )
+        CommandOverload[] overloads = takesDownwindWidth
+            ?
+            [
+                O(null, [], $"{label} for current runway"),
+                O("Runway", [R("runway", "runway designator")], $"{label} for runway"),
+                O("Runway + Width", [R("runway", "runway designator"), R("width", "nm off the centreline")], $"{label} at that width"),
+                O("Width", [R("width", "nm off the centreline")], $"{label} at that width for current runway"),
+            ]
+            : [O(null, [], $"{label} for current runway"), O("Runway", [R("runway", "runway designator")], $"{label} for runway")];
+        return new CommandDefinition(type, label, "Pattern", false, aliases, overloads)
         {
             ProducesPilotUnable = true,
             QueuedDimension = queuedDimension,

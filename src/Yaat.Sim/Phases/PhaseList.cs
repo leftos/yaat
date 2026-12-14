@@ -335,6 +335,13 @@ public sealed class PhaseList
     public PatternDirection? TrafficDirection { get; set; }
 
     /// <summary>
+    /// The ELD/ERD downwind width (nm off the centreline) of the circuit being flown: set by the entry, read ahead of
+    /// <see cref="AircraftPattern.SizeOverrideNm"/> when this circuit's legs are rebuilt on the same runway and side (MLT/MRT,
+    /// EXT), and cleared by the next circuit, a go-around's circuit, a side or runway change and a PS. Null for none.
+    /// </summary>
+    public double? CircuitDownwindWidthNm { get; set; }
+
+    /// <summary>
     /// The runway the <em>next</em> circuit is built for — what <c>PhaseRunner</c>'s auto-cycle reads
     /// (<c>PatternRunway ?? AssignedRunway</c>). Its relationship to <see cref="AssignedRunway"/> depends
     /// on how it was set:
@@ -893,6 +900,7 @@ public sealed class PhaseList
                     : null,
             TrafficDirection = dto.TrafficDirection.HasValue ? (PatternDirection)dto.TrafficDirection.Value : null,
             PatternRunway = dto.PatternRunway is not null ? RunwayInfo.FromSnapshot(dto.PatternRunway) : null,
+            CircuitDownwindWidthNm = dto.CircuitDownwindWidthNm,
             TransitionPatternAltitude = dto.TransitionPatternAltitude is { } deferred ? new DeferredPatternAltitude(deferred.AltitudeFt) : null,
             DepartureRunway = dto.DepartureRunway is not null ? RunwayInfo.FromSnapshot(dto.DepartureRunway) : null,
             ActiveApproach = dto.ActiveApproach is not null ? ApproachClearance.FromSnapshot(dto.ActiveApproach) : null,
@@ -1074,6 +1082,7 @@ public sealed class PhaseList
             ReportedNoExitAhead = ReportedNoExitAhead,
             NoExitReachTestActive = NoExitReachTestActive,
             PreClearedCrossing = PreClearedCrossing,
+            CircuitDownwindWidthNm = CircuitDownwindWidthNm,
             RequestedExitIsCrossSide = ((CrossExitPreference is not null) && ReferenceEquals(CrossExitPreference, RequestedExit)) ? true : null,
             StoredTaxiDestinationRunway = StoredTaxiDestinationRunway,
             RequestedExitIsTaxiImplied = ((TaxiImpliedExit is not null) && ReferenceEquals(TaxiImpliedExit, RequestedExit)) ? true : null,

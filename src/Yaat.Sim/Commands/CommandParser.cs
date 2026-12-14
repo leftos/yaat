@@ -927,8 +927,8 @@ public static class CommandParser
             CancelLandingClearance when arg is null => PR.Ok(new CancelLandingClearanceCommand()),
             ForceLanding when arg is null => PR.Ok(new ForceLandingCommand()),
             // Pattern
-            EnterLeftDownwind => DepartureCommandParser.ParsePatternRunwayEntry(arg, rwy => new EnterLeftDownwindCommand(rwy)),
-            EnterRightDownwind => DepartureCommandParser.ParsePatternRunwayEntry(arg, rwy => new EnterRightDownwindCommand(rwy)),
+            EnterLeftDownwind => DepartureCommandParser.ParsePatternDownwindEntry(arg, right: false),
+            EnterRightDownwind => DepartureCommandParser.ParsePatternDownwindEntry(arg, right: true),
             EnterLeftCrosswind => DepartureCommandParser.ParsePatternRunwayEntry(arg, rwy => new EnterLeftCrosswindCommand(rwy)),
             EnterRightCrosswind => DepartureCommandParser.ParsePatternRunwayEntry(arg, rwy => new EnterRightCrosswindCommand(rwy)),
             EnterLeftBase => DepartureCommandParser.ParsePatternBaseEntry(arg),

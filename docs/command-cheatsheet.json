@@ -153,7 +153,7 @@
       "id": "pattern",
       "name": "Pattern",
       "rows": [
-        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy]" },
+        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy] [width NM 0.25-10]; width is for this circuit only" },
         { "verb": "ELC / ERC", "aliases": [], "description": "Enter L/R crosswind [rwy]" },
         { "verb": "ELB / ERB", "aliases": [], "description": "Enter L/R base [rwy] [dist]" },
         { "verb": "EF", "aliases": [], "description": "Make straight-in [rwy]" },

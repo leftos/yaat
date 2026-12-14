@@ -1,3 +1,4 @@
+using System.Globalization;
 using Yaat.Sim.Commands.Arguments;
 using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
@@ -567,7 +568,7 @@ internal static class DepartureCommandParser
     }
 
     /// <summary>
-    /// Disambiguates a single argument as runway or no-arg for ELD/ERD/EF.
+    /// Disambiguates a single argument as runway or no-arg for EF.
     /// </summary>
     internal static PR ParsePatternRunwayEntry(string? arg, Func<string?, ParsedCommand> factory)
     {
@@ -585,6 +586,58 @@ internal static class DepartureCommandParser
         // Treat the argument as a runway identifier
         return PR.Ok(factory(token.ToUpperInvariant()));
     }
+
+    /// <summary>The narrowest downwind width ELD/ERD take, in NM (the PS range).</summary>
+    internal const double MinDownwindWidthNm = 0.25;
+
+    /// <summary>The widest downwind width ELD/ERD take, in NM (the PS range).</summary>
+    internal const double MaxDownwindWidthNm = 10.0;
+
+    /// <summary>
+    /// Disambiguates arguments for ELD/ERD: [runway] [width]. Single arg: runway when <see cref="CommandParser.IsRunwayArg"/>
+    /// says so, else a number with a decimal point or up to the widest width is the downwind width, else the token is taken as a
+    /// runway as before. Two args: runway then width.
+    /// A width outside <see cref="MinDownwindWidthNm"/>..<see cref="MaxDownwindWidthNm"/> fails.
+    /// </summary>
+    internal static PR ParsePatternDownwindEntry(string? arg, bool right)
+    {
+        string[] tokens = (arg ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return tokens.Length switch
+        {
+            0 => PR.Ok(DownwindEntry(right, null, null)),
+            1 when CommandParser.IsRunwayArg(tokens[0]) => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null)),
+            1 when IsDownwindWidthToken(tokens[0]) => DownwindWidthEntry(right, null, tokens[0]),
+            1 => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null)),
+            2 => DownwindWidthEntry(right, tokens[0].ToUpperInvariant(), tokens[1]),
+            _ => PR.Fail($"invalid downwind entry args '{arg}'"),
+        };
+    }
+
+    /// <summary>
+    /// A lone ELD/ERD argument that reads as a width: a decimal number (never a runway, so "ELD 12.5" is a width out of range), or a
+    /// whole number no wider than <see cref="MaxDownwindWidthNm"/>. A larger whole number ("ERD 288") stays a runway argument, passed
+    /// through for the runway check as before.
+    /// </summary>
+    private static bool IsDownwindWidthToken(string token) =>
+        double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+        && (token.Contains('.') || (value <= MaxDownwindWidthNm));
+
+    private static PR DownwindWidthEntry(bool right, string? runwayId, string widthArg)
+    {
+        if (
+            !double.TryParse(widthArg, NumberStyles.Float, CultureInfo.InvariantCulture, out double width)
+            || (width < MinDownwindWidthNm)
+            || (width > MaxDownwindWidthNm)
+        )
+        {
+            return PR.Fail($"invalid downwind width '{widthArg}' (0.25 to 10 NM)");
+        }
+
+        return PR.Ok(DownwindEntry(right, runwayId, width));
+    }
+
+    private static ParsedCommand DownwindEntry(bool right, string? runwayId, double? widthNm) =>
+        right ? new EnterRightDownwindCommand(runwayId, widthNm) : new EnterLeftDownwindCommand(runwayId, widthNm);
 
     /// <summary>
     /// Disambiguates arguments for ELB/ERB: [runway] [distance].

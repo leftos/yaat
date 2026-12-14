@@ -4130,6 +4130,24 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// The refusal of an ELD/ERD downwind width tighter than the type can turn: the tightest it can fly, rounded up to the tenth.
+    /// </summary>
+    public static PilotSpeechText BuildUnableDownwindWidth(AircraftState aircraft, double requestedNm, double floorNm)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        double tightestNm = Math.Ceiling((floorNm * 10.0) - 1e-9) / 10.0;
+        string miles = PhraseologyVerbalizer.MilesWords(tightestNm);
+        string compact = tightestNm.ToString("0.0", CultureInfo.InvariantCulture);
+        return new PilotSpeechText(
+            $"unable, can't turn it that tight, {compact} mile downwind is the tightest we can do.",
+            $"{spoken}, unable, can't turn it that tight, {miles} mile downwind is the tightest we can do."
+        )
+        {
+            RpoTerminal = $"unable {requestedNm:G} NM downwind, {compact} NM is the tightest for turn radius.",
+        };
+    }
+
+    /// <summary>
     /// Advisory for a pattern the type cannot compress clear of another runway: the aircraft flies its normal pattern and
     /// never refuses. Solo pilots say so; the RPO terminal carries the tightest size that could be asked for.
     /// </summary>
