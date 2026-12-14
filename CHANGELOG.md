@@ -13,9 +13,11 @@
 - APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.
 - ASDE-X raises one OPP DIR LANDER, under one alert id, for an arrival against an aircraft rolling toward it near its own runway end, matching vNAS.
+- A CAPP on a radar vector holds the heading to the final course with no procedure turn, flying any crossing ahead, and joins even at a steep cut.
 
 ### Fixed
 
+- A vectored approach intercept still closing on the course no longer gives up after a fixed 3 minutes.
 - The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.
 - A wildcard taxi such as "@2*" and a gate-area taxi pick any free stand of the aircraft's design group, so tightly spaced stands like Oakland's take their usual airliners.
 - Speed adjustments on final stop at the final approach fix when it is closer than 5 NM, as 7110.65 5-7-1 says, for SPD, crossing speeds and auto-cancel alike.

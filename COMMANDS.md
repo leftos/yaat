@@ -1662,7 +1662,9 @@ Approach clearances use FAA [CIFP](#glossary) procedure data. Approach IDs can b
 
 **Heading intercept (implied PTAC):** When an aircraft is being vectored (has an assigned heading **and no nav route**) and you issue a bare `CAPP` (no AT/DCT fix), the aircraft maintains its present heading and intercepts the final approach course — equivalent to an implied PTAC.
 
-A hold clears the assigned heading when it starts, so an aircraft in a hold has no vector to intercept from. If the aircraft has a nav route (e.g. you previously issued `DCT FIX`), CAPP builds the published procedure instead. AT/DCT fixes always override heading intercept.
+A hold clears the assigned heading when it starts, so an aircraft in a hold has no vector to intercept from. If the aircraft has a nav route (e.g. you previously issued `DCT FIX`) and its heading meets the final approach course at more than 90°, CAPP builds the published procedure instead. A heading that meets the course at 90° or less stays a vector even with a route (a `CFIX` puts one there): the aircraft builds no procedure turn or hold-in-lieu, joins the course at its cut like `JLOC` rather than busting through at 30°, and flies a `CFIX` crossing at an approach fix on the final ahead of the join after the intercept; a crossing at a fix the join is already past is dropped. AT/DCT fixes always override heading intercept, and a `CAPP DCT` to the procedure turn's fix still flies the course reversal.
+
+The pilot asks for vectors when a `CAPP` on a vector, `PTAC`, `JFAC` or `JLOC` has not reached the centreline after the turn onto the heading, plus the time to the centreline, plus the larger of 60 s and 25% of that time, never under 180 s.
 
 **Re-clearing the approach already cleared:** a plain `CAPP` (no `AT`/`DCT`/altitude, not `CAPPF`; bare, it means the active approach unless `EAPP` named a different one or a visual) for the approach the aircraft is already cleared for continues it where it is: on final, intercepting, flying the approach's fixes, or in a hold-in-lieu or procedure turn. It does not restart at the filed transition, fly another circuit or warn "approach cancelled by CAPP".
 

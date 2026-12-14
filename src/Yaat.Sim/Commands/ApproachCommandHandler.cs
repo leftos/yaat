@@ -47,6 +47,21 @@ public static class ApproachCommandHandler
     /// <summary>The margin a visual join's timeout adds to its predicted time to the centerline.</summary>
     private const double VisualJoinTimeoutMarginSeconds = 60.0;
 
+    /// <summary>The least margin a vectored intercept's timeout adds to its predicted time to the centerline. A YAAT judgement.</summary>
+    private const double VectoredInterceptMinMarginSeconds = 60.0;
+
+    /// <summary>The share of its predicted time to the centerline a vectored intercept's timeout adds as margin. A YAAT judgement.</summary>
+    private const double VectoredInterceptMarginFraction = 0.25;
+
+    /// <summary>The steepest cut onto the final course at which a CAPP's vector is held to it (7110.65 5-9-2 caps it lower).</summary>
+    private const double MaxUsableVectorCutDeg = 90.0;
+
+    /// <summary>
+    /// Cross-track from the final course within which an approach fix counts as on it, for a vectored CAPP's crossings. A YAAT
+    /// judgement, not an FAA figure.
+    /// </summary>
+    private const double OnFinalCourseToleranceNm = 0.5;
+
     /// <summary>How far out the extended centerline reaches when judging whether an assigned heading meets it.</summary>
     private const double ExtendedCenterlineNm = 30.0;
 
@@ -510,13 +525,22 @@ public static class ApproachCommandHandler
         // ClearExistingPhases, which can drop the assigned heading before the clearance does.
         MagneticHeading? interceptHeading = aircraft.Targets.AssignedMagneticHeading;
         bool isOnAssignedHeading = interceptHeading is not null;
+        // A usable vector holds its heading to the final course: no course reversal; only crossings ahead of the join are flown
+        // (AIM 5-4-9.a).
+        CappVector vector = JudgeCappVector(
+            cmd,
+            aircraft,
+            finalCourse,
+            facResult.AnchorOr(new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude))
+        );
 
         // A transition that ends with HF/HM/HA carries a hold-in-lieu of procedure turn at
         // the IAF. The deferred path stores fixes in NavigationRoute as a plain sequence,
         // which cannot express a holding pattern, so we force immediate activation and let
         // the immediate path insert a HoldingPatternPhase (mirroring JAPP).
         bool transitionHasHilpt =
-            transition is not null
+            !vector.Usable
+            && transition is not null
             && transition.Legs.Any(l => l.PathTerminator is CifpPathTerminator.HF or CifpPathTerminator.HM or CifpPathTerminator.HA);
 
         // Procedure turn (PI leg) — engage per AIM 5-4-9.1 unless an exclusion applies.
@@ -543,15 +567,13 @@ public static class ApproachCommandHandler
             && procedure.ProcedureTurnLeg is not null
             && procedure.ProcedureTurnLeg.FixIdentifier.Equals(cmd.DctFix, StringComparison.OrdinalIgnoreCase);
         // A usable assigned heading is the one the intercept is judged from, as a visual join judges it.
-        double interceptAngleDeg = JudgedJoinHeading(
-            aircraft,
-            finalCourse,
-            facResult.AnchorOr(new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude))
-        )
-            .Heading.AbsAngleTo(finalCourse);
+        double interceptAngleDeg = vector.Join.Heading.AbsAngleTo(finalCourse);
         bool interceptTooSteep = interceptAngleDeg > 90.0 && transition is not null;
         bool needsProcedureTurn =
-            procedure.ProcedureTurnLeg is not null && !transitionIsNoPt && (transitionContainsPi || dctMatchesPtAnchor || interceptTooSteep);
+            !vector.Usable
+            && procedure.ProcedureTurnLeg is not null
+            && !transitionIsNoPt
+            && (transitionContainsPi || dctMatchesPtAnchor || interceptTooSteep);
 
         // Deferred approach: when the STAR delivers to a transition connecting fix,
         // store the clearance as pending and append approach fixes to the nav route.
@@ -611,11 +633,14 @@ public static class ApproachCommandHandler
         bool hasNavRoute = aircraft.Targets.NavigationRoute.Count > 0;
 
         // Implied PTAC: no AT/DCT fix, aircraft is on vectors (no nav route, on assigned
-        // heading) → intercept on present heading. Aircraft with a navigation route are
-        // not vectored — they're navigating direct to a fix, so CAPP must build the
-        // published procedure (and engage course reversal if needed).
-        if (!hasAtOrDctFix && isOnAssignedHeading && !hasNavRoute)
+        // heading) → intercept on present heading. A usable vector holds its heading to the final
+        // course even with a route (a CFIX puts one there); the route's crossings at approach fixes
+        // the vector still reaches are flown after the intercept. Any other aircraft with a navigation
+        // route is navigating direct to a fix, so CAPP builds the published procedure (and engages
+        // course reversal if needed).
+        if (vector.Usable || (!hasAtOrDctFix && isOnAssignedHeading && !hasNavRoute))
         {
+            List<ApproachFix>? fixesAhead = vector.Usable ? FixesAheadOfIntercept(approachFixes, aircraft, vector, transmissionId) : null;
             aircraft.Targets.NavigationRoute.Clear();
 
             // The intercept's threshold is the landing threshold: its distance is scored against the
@@ -629,20 +654,19 @@ public static class ApproachCommandHandler
                 aircraft.NoteControllerAltitudeCommand();
             }
 
-            aircraft.Phases.Add(
-                new InterceptCoursePhase
-                {
-                    FinalApproachCourse = finalCourse,
-                    ThresholdLat = interceptThreshold.Lat,
-                    ThresholdLon = interceptThreshold.Lon,
-                    ApproachId = immClearance.ApproachId,
-                    AssignedInterceptHeading = interceptHeading,
-                    ForcedIntercept = cmd.Force,
-                }
-            );
-            aircraft.Phases.Add(new FinalApproachPhase());
-            bool isHeliIntercept = AircraftCategorization.Categorize(aircraft.AircraftType) == AircraftCategory.Helicopter;
-            aircraft.Phases.Add(isHeliIntercept ? new HelicopterLandingPhase() : new LandingPhase());
+            var intercept = new InterceptCoursePhase
+            {
+                FinalApproachCourse = finalCourse,
+                ThresholdLat = interceptThreshold.Lat,
+                ThresholdLon = interceptThreshold.Lon,
+                ApproachId = immClearance.ApproachId,
+                AssignedInterceptHeading = interceptHeading,
+                ForcedIntercept = cmd.Force,
+                // A usable vector joins the course at its cut rather than busting through, as a JLOC does.
+                RelaxedJoin = vector.Usable,
+                TimeoutSeconds = vector.TimeoutSeconds,
+            };
+            AddVectoredChain(aircraft.Phases, intercept, fixesAhead, aircraft.AircraftType);
 
             StartPhases(aircraft);
             return new CommandResult(true, FallbackRsp("Cleared", procedure, cmd.Force));
@@ -1005,6 +1029,12 @@ public static class ApproachCommandHandler
                 ApproachId = clearance.ApproachId,
                 AssignedInterceptHeading = new MagneticHeading(heading),
                 ForcedIntercept = cmd.Forced,
+                TimeoutSeconds = VectoredInterceptTimeoutSeconds(
+                    aircraft,
+                    new MagneticHeading(heading),
+                    finalCourse,
+                    facResult.AnchorOr(interceptThreshold)
+                ),
             }
         );
         aircraft.Phases.Add(new FinalApproachPhase());
@@ -3870,9 +3900,16 @@ public static class ApproachCommandHandler
     /// (drawn <see cref="ExtendedCenterlineNm"/> out from the anchor) ahead, on the approach side of the anchor. An aircraft
     /// still turning onto its vector is judged by the vector. Read before an approach clearance nulls the assigned heading.
     /// </summary>
-    private static JoinBasis JudgedJoinHeading(AircraftState aircraft, TrueHeading finalCourse, LatLon anchor)
+    private static JoinBasis JudgedJoinHeading(AircraftState aircraft, TrueHeading finalCourse, LatLon anchor) =>
+        JudgedJoinHeading(aircraft, aircraft.Targets.AssignedMagneticHeading, finalCourse, anchor);
+
+    /// <summary>
+    /// The heading a join onto a final course is judged from when the pilot holds <paramref name="vector"/>, as
+    /// <see cref="JudgedJoinHeading(AircraftState, TrueHeading, LatLon)"/> judges the assigned heading.
+    /// </summary>
+    private static JoinBasis JudgedJoinHeading(AircraftState aircraft, MagneticHeading? vector, TrueHeading finalCourse, LatLon anchor)
     {
-        if (aircraft.Targets.AssignedMagneticHeading is not { } assigned)
+        if (vector is not { } assigned)
         {
             return new JoinBasis(aircraft.TrueHeading, null, 0.0);
         }
@@ -4146,6 +4183,107 @@ public static class ApproachCommandHandler
         double turnSeconds = TurnToVectorDeg(aircraft, join.Heading) / AircraftPerformance.TurnRate(aircraft.AircraftType, category);
         double legSeconds = join.DistanceToCenterlineNm / Math.Max(aircraft.GroundSpeed, 1.0) * 3600.0;
         return Math.Max(InterceptCoursePhase.DefaultTimeoutSeconds, turnSeconds + legSeconds + VisualJoinTimeoutMarginSeconds);
+    }
+
+    /// <summary>
+    /// How long a vectored intercept (a CAPP on a vector, a PTAC, a JLOC or JFAC) is flown before the pilot asks for vectors:
+    /// the turn onto the vector at the type's turn rate, plus the leg along it to the centerline at the ground speed (the
+    /// indicated airspeed before the aircraft has one), plus a margin of <see cref="VectoredInterceptMarginFraction"/> of
+    /// that time and at least <see cref="VectoredInterceptMinMarginSeconds"/>; never less than the intercept's default. A
+    /// heading that misses the centerline predicts no leg, so its intercept keeps the default.
+    /// </summary>
+    private static double VectoredInterceptTimeoutSeconds(AircraftState aircraft, JoinBasis join)
+    {
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        double turnSeconds = TurnToVectorDeg(aircraft, join.Heading) / AircraftPerformance.TurnRate(aircraft.AircraftType, category);
+        double speedKts = (aircraft.GroundSpeed > 1.0) ? aircraft.GroundSpeed : Math.Max(aircraft.IndicatedAirspeed, 1.0);
+        double predictedSeconds = turnSeconds + (join.DistanceToCenterlineNm / speedKts * 3600.0);
+        double marginSeconds = Math.Max(VectoredInterceptMinMarginSeconds, predictedSeconds * VectoredInterceptMarginFraction);
+        return Math.Max(InterceptCoursePhase.DefaultTimeoutSeconds, predictedSeconds + marginSeconds);
+    }
+
+    /// <summary>
+    /// <see cref="VectoredInterceptTimeoutSeconds(AircraftState, JoinBasis)"/> for an intercept flown on <paramref name="vector"/>
+    /// onto the final course through <paramref name="anchor"/>.
+    /// </summary>
+    internal static double VectoredInterceptTimeoutSeconds(AircraftState aircraft, MagneticHeading? vector, TrueHeading finalCourse, LatLon anchor) =>
+        VectoredInterceptTimeoutSeconds(aircraft, JudgedJoinHeading(aircraft, vector, finalCourse, anchor));
+
+    /// <summary>
+    /// A CAPP's vector: its join basis; whether it is usable, that is a usable assigned heading meeting the final course at
+    /// <see cref="MaxUsableVectorCutDeg"/> or less with no DCT or AT fix in the clearance; the intercept's timeout; and the
+    /// final course line it is judged against.
+    /// </summary>
+    private readonly record struct CappVector(JoinBasis Join, bool Usable, double TimeoutSeconds, LatLon Anchor, TrueHeading FinalCourse)
+    {
+        /// <summary>Where the vector, flown from <paramref name="position"/>, meets the final course.</summary>
+        public LatLon InterceptPointFrom(LatLon position) => GeoMath.ProjectPoint(position, Join.Heading, Join.DistanceToCenterlineNm);
+    }
+
+    /// <summary>The vector a CAPP is judged on, read before the clearance drops the assigned heading.</summary>
+    private static CappVector JudgeCappVector(ClearedApproachCommand cmd, AircraftState aircraft, TrueHeading finalCourse, LatLon anchor)
+    {
+        JoinBasis join = JudgedJoinHeading(aircraft, finalCourse, anchor);
+        bool usable =
+            (join.UsableAssigned is not null)
+            && (cmd.DctFix is null)
+            && (cmd.AtFix is null)
+            && (join.Heading.AbsAngleTo(finalCourse) <= MaxUsableVectorCutDeg);
+        return new CappVector(join, usable, VectoredInterceptTimeoutSeconds(aircraft, join), anchor, finalCourse);
+    }
+
+    /// <summary>
+    /// The approach fixes a usable vector still reaches: from the first fix on the final course (within
+    /// <see cref="OnFinalCourseToleranceNm"/>) ahead of where the vector meets it, with the controller's crossings carried
+    /// onto them (<see cref="CarryControllerCrossings"/>); null when none is carried there, so the intercept hands straight
+    /// to the final approach. A crossing at a fix the join is already past is dropped, with a log line naming the fix.
+    /// </summary>
+    private static List<ApproachFix>? FixesAheadOfIntercept(List<ApproachFix> fixes, AircraftState aircraft, CappVector vector, int transmissionId)
+    {
+        List<ApproachFix> carried = CarryControllerCrossings(fixes, aircraft.Targets.NavigationRoute, transmissionId);
+        double interceptAlongNm = GeoMath.AlongTrackDistanceNm(vector.InterceptPointFrom(aircraft.Position), vector.Anchor, vector.FinalCourse);
+        int first = fixes.FindIndex(f => IsOnFinalAhead(f, vector, interceptAlongNm));
+        int start = (first < 0) ? fixes.Count : first;
+        for (int i = 0; i < start; i++)
+        {
+            if (!ReferenceEquals(carried[i], fixes[i]) && Log.IsEnabled(LogLevel.Information))
+            {
+                Log.LogInformation(
+                    "[CAPP] {Callsign}: crossing at {Fix} dropped: the vector does not reach it before the join",
+                    aircraft.Callsign,
+                    fixes[i].Name
+                );
+            }
+        }
+
+        bool crossingAhead = Enumerable.Range(start, fixes.Count - start).Any(i => !ReferenceEquals(carried[i], fixes[i]));
+        return crossingAhead ? carried.GetRange(start, fixes.Count - start) : null;
+    }
+
+    /// <summary>Whether <paramref name="fix"/> lies on the final course, nearer the anchor than the vector's join.</summary>
+    private static bool IsOnFinalAhead(ApproachFix fix, CappVector vector, double interceptAlongNm)
+    {
+        var position = new LatLon(fix.Latitude, fix.Longitude);
+        return (Math.Abs(GeoMath.SignedCrossTrackDistanceNm(position, vector.Anchor, vector.FinalCourse)) <= OnFinalCourseToleranceNm)
+            && (GeoMath.AlongTrackDistanceNm(position, vector.Anchor, vector.FinalCourse) > interceptAlongNm);
+    }
+
+    /// <summary>
+    /// A vectored CAPP's chain: the intercept; the approach fixes still ahead with a crossing to fly when there are any, started
+    /// at the first fix not yet passed at the capture, so a fix the join went by is sequenced without a turn back; then the
+    /// final approach and the landing.
+    /// </summary>
+    private static void AddVectoredChain(PhaseList phases, InterceptCoursePhase intercept, List<ApproachFix>? fixesAhead, string aircraftType)
+    {
+        phases.Add(intercept);
+        if (fixesAhead is not null)
+        {
+            phases.Add(new ApproachNavigationPhase { Fixes = fixesAhead, ResumeFromFixIndex = 0 });
+        }
+
+        phases.Add(new FinalApproachPhase());
+        bool isHeli = AircraftCategorization.Categorize(aircraftType) == AircraftCategory.Helicopter;
+        phases.Add(isHeli ? new HelicopterLandingPhase() : new LandingPhase());
     }
 
     /// <summary>The degrees the aircraft turns onto <paramref name="vector"/>: the given turn direction's way, else the short way.</summary>

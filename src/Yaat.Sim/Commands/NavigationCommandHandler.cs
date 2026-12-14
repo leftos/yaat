@@ -2331,6 +2331,12 @@ internal static class NavigationCommandHandler
             ApproachId = resolvedId,
             AssignedInterceptHeading = interceptHeading,
             RelaxedJoin = true,
+            TimeoutSeconds = ApproachCommandHandler.VectoredInterceptTimeoutSeconds(
+                aircraft,
+                interceptHeading,
+                finalCourse,
+                facResult.AnchorOr(interceptThreshold)
+            ),
         };
 
         var finalPhase = new FinalApproachPhase();
