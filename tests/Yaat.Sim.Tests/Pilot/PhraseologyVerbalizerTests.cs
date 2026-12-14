@@ -181,7 +181,7 @@ public class PhraseologyVerbalizerTests
             "DCT" => new DirectToCommand(fixes, [], fixes.Count),
             "TLDCT" => new TurnLeftDirectToCommand(fixes, [], fixes.Count),
             "TRDCT" => new TurnRightDirectToCommand(fixes, [], fixes.Count),
-            "ADCT" => new AppendDirectToCommand(fixes, []),
+            "ADCT" => new AppendDirectToCommand(fixes, [], fixes.Count),
             "TAXI" => new TaxiCommand([], [], Expedite: false, "1L"),
             "RNS" => new ResumeNormalSpeedCommand(),
             "RPS" => new ResumePublishedSpeedCommand(),

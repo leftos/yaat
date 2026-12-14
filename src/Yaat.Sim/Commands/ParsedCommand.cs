@@ -148,7 +148,9 @@ public record DirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes
 /// route's remainder the parser appends follows them.</summary>
 public record ForceDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes, int TypedFixCount) : ParsedCommand;
 
-public record AppendDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
+/// <summary>An append direct to the typed fixes. <see cref="TypedFixCount"/> is how many of <see cref="Fixes"/> the controller typed; the filed
+/// route's remainder the parser appends follows them.</summary>
+public record AppendDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes, int TypedFixCount) : ParsedCommand;
 
 public record AppendForceDirectToCommand(List<ResolvedFix> Fixes, List<string> SkippedFixes) : ParsedCommand;
 

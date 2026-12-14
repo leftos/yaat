@@ -1634,12 +1634,13 @@ public static class CommandParser
             return PR.Fail(fail!);
         }
 
+        int typedFixCount = resolved.Count;
         if (aircraftRoute is not null)
         {
             RouteChainer.AppendRouteRemainder(resolved, aircraftRoute);
         }
 
-        return PR.Ok(new AppendDirectToCommand(resolved, []));
+        return PR.Ok(new AppendDirectToCommand(resolved, [], typedFixCount));
     }
 
     private static PR ParseAppendForceDirectTo(string? arg, string? aircraftRoute, FixResolutionContext ctx)

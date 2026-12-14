@@ -118,12 +118,12 @@ public static partial class CommandDispatcher
                 return FlightCommandHandler.ApplyAppendForceDirectTo(cmd, aircraft);
             case TurnLeftDirectToCommand cmd:
                 return EndingPublishedSpeedFloor(
-                    FlightCommandHandler.ApplyTurnDirectTo(cmd.Fixes, aircraft, validateDctFixes, TurnDirection.Left),
+                    FlightCommandHandler.ApplyTurnDirectTo(cmd.Fixes, aircraft, validateDctFixes, TurnDirection.Left, cmd.TypedFixCount),
                     aircraft
                 );
             case TurnRightDirectToCommand cmd:
                 return EndingPublishedSpeedFloor(
-                    FlightCommandHandler.ApplyTurnDirectTo(cmd.Fixes, aircraft, validateDctFixes, TurnDirection.Right),
+                    FlightCommandHandler.ApplyTurnDirectTo(cmd.Fixes, aircraft, validateDctFixes, TurnDirection.Right, cmd.TypedFixCount),
                     aircraft
                 );
 

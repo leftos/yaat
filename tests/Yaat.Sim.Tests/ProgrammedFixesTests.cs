@@ -243,7 +243,7 @@ public class ProgrammedFixesTests
         AircraftState aircraft = MakeAircraft(route: "SUNOL MODESTO OXNARD");
         NavigationDatabase navDb = TestNavDbFactory.WithFixes(("RANDOM", 37.0, -121.0));
         using IDisposable _ = NavigationDatabase.ScopedOverride(navDb);
-        var cmd = new AppendDirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], []);
+        var cmd = new AppendDirectToCommand([new ResolvedFix("RANDOM", 37.0, -121.0)], [], 1);
 
         CommandResult result = CommandDispatcher.Dispatch(cmd, aircraft, TestDispatch.Context(Random.Shared));
 
