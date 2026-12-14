@@ -1261,7 +1261,6 @@
 
 - [ ] YAAT-3802 Join a downwind a given distance from the runway, as a base joins an X-mile final · release vNext
 - [ ] YAAT-3801 ATC-assigned altitude restriction on pattern entry/visual approach · release vNext
-- [/] YAAT-3800 STARS position list omits the intra-facility routing digit for NCT and BFL positions (FAT APP) · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
