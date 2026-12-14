@@ -1257,7 +1257,6 @@
 
 ## Bug reports and feature requests
 
-- [/] YAAT-3787 Wildcard taxi to KOAK ramp stands 2* or 3* reports no free stand available · release vNext
 - [ ] YAAT-3786 PUSH TE FACE S from a KOAK ramp stand is refused as running 183 ft past TE · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
