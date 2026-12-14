@@ -64,4 +64,21 @@ public class GoAroundReadbackTests
         Assert.Equal("go around, fly heading 270", terminal);
         Assert.DoesNotContain("traffic", terminal);
     }
+
+    /// <summary>A go-around altitude below 500 ft above the airport: the pilot says the altitude as a readback does and asks for higher.</summary>
+    [Fact]
+    public void GoAroundAltitudeTooLow_PilotAsksForHigher()
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = "N98W",
+            AircraftType = "C172",
+            Altitude = 600,
+        };
+
+        PilotSpeechText unable = PilotResponder.BuildUnableGoAroundTooLow(aircraft, 300);
+
+        Assert.Equal($"unable, {PhraseologyVerbalizer.CompactAltitude(300)} is too low for the go-around, request higher.", unable.Terminal);
+        Assert.EndsWith($", unable, {PhraseologyVerbalizer.AltitudeWords(300)} is too low for the go-around, request higher.", unable.Tts);
+    }
 }

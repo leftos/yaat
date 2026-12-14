@@ -3951,17 +3951,18 @@ internal static class PatternCommandHandler
     /// </summary>
     private static CommandResult? LowApproachRestrictionTooLow(RunwayInfo runway, ArmedClearance armed)
     {
-        if ((armed.AtOrAboveFt is not { } restriction) || (restriction >= runway.AirportElevationFt + 500.0))
+        if ((armed.AtOrAboveFt is not { } restriction) || (restriction >= runway.AirportElevationFt + MinimumAltitudeAboveAirportFt))
         {
             return null;
         }
 
         // The lowest whole-foot restriction the check above accepts: 509 at OAK (field 9 ft).
-        int min = (int)Math.Ceiling(runway.AirportElevationFt + 500.0);
+        int min = (int)Math.Ceiling(runway.AirportElevationFt + MinimumAltitudeAboveAirportFt);
         string typed = armed.AtOrAboveText ?? restriction.ToString(CultureInfo.InvariantCulture);
         return new CommandResult(
             false,
-            $"LA {typed}: a restricted low approach must be at least 500 ft above the airport ({min} or higher) — 7110.65 3-10-10"
+            $"LA {typed}: a restricted low approach must be at least {MinimumAboveAirportWords} ft above the airport ({min} or higher)"
+                + " — 7110.65 3-10-10"
         );
     }
 
@@ -4892,6 +4893,15 @@ internal static class PatternCommandHandler
     private static void EnsurePatternMode(AircraftState aircraft) =>
         aircraft.Phases!.TrafficDirection = GoAroundHelper.ResolvePatternIntent(aircraft) ?? PatternDirection.Left;
 
+    /// <summary>
+    /// The least height above the airport a restricted low approach (7110.65 3-10-10) or a go-around altitude may be: below it
+    /// either is refused.
+    /// </summary>
+    internal const double MinimumAltitudeAboveAirportFt = 500.0;
+
+    /// <summary><see cref="MinimumAltitudeAboveAirportFt"/> as the refusals print it (whole feet).</summary>
+    private static readonly string MinimumAboveAirportWords = MinimumAltitudeAboveAirportFt.ToString("0", CultureInfo.InvariantCulture);
+
     /// <summary>The least height above the field a go-around with an instruction and no altitude climbs to on an approach.</summary>
     private const double InstructedGoAroundMinimumAglFt = 2000.0;
 
@@ -4974,35 +4984,27 @@ internal static class PatternCommandHandler
 
     internal static CommandResult TryGoAround(GoAroundCommand ga, AircraftState aircraft, AirportGroundLayout? groundLayout)
     {
-        if (aircraft.Phases is null || aircraft.Phases.IsComplete)
+        if ((aircraft.Phases is null) || aircraft.Phases.IsComplete)
         {
             return new CommandResult(false, "Go around not applicable");
+        }
+
+        // Judged before anything applies, so a refused go-around leaves the aircraft, and the block carrying it, untouched.
+        if (GoAroundAltitudeTooLow(ga, aircraft) is { } tooLow)
+        {
+            return tooLow;
         }
 
         // A controller-commanded go-around always overrides a CLANDF forced landing, and with it the forced
         // landing's firm airborne deceleration.
         ForcedLandingProfile.EndForcedLanding(aircraft);
 
-        if (ga.TrafficPattern is { } patDir)
+        // Read back as the controller said it; flown as the pilot must fly it from where the aircraft is.
+        string readback = GoAroundReadback(ga);
+        ga = AsFlownOutsideTheFaf(ga, aircraft, groundLayout ?? aircraft.Ground.Layout);
+        if (ApplyGoAroundTrafficPattern(ga, aircraft) is { } patternRefusal)
         {
-            // Traffic pattern direction only applies to VFR, visual approach, or already-in-pattern aircraft
-            bool canSetPattern =
-                aircraft.FlightPlan.IsVfr
-                || (aircraft.Phases.TrafficDirection is not null)
-                || (aircraft.Phases.ActiveApproach?.ApproachId.StartsWith("VIS", StringComparison.Ordinal) == true);
-            if (!canSetPattern)
-            {
-                return new CommandResult(false, "Traffic pattern direction not applicable for IFR aircraft");
-            }
-
-            aircraft.Phases.TrafficDirection = patDir;
-            aircraft.Pattern.TrafficDirection = patDir;
-
-            // Set pattern altitude override if provided (e.g., GA MLT 15)
-            if (ga.TargetAltitude is not null)
-            {
-                aircraft.Pattern.SetAltitudeOverride(ga.TargetAltitude, aircraft.Phases, AircraftCategorization.Categorize(aircraft.AircraftType));
-            }
+            return patternRefusal;
         }
 
         bool hasAtcOverride = (ga.AssignedMagneticHeading is not null) || ga.RunwayHeading || (ga.TargetAltitude is not null);
@@ -5018,16 +5020,100 @@ internal static class PatternCommandHandler
             aircraft.Phases.TrafficDirection = GoAroundHelper.ResolvePatternIntent(aircraft);
         }
 
-        bool isGaPattern = aircraft.Phases.TrafficDirection is not null;
-        int? keptMissedFt = isGaPattern ? null : KeptPublishedMissed(ga, aircraft.Phases.ActiveApproach);
+        InstallGoAround(ga, aircraft, groundLayout, hasAtcOverride);
+        return CommandDispatcher.Ok(readback);
+    }
+
+    /// <summary>
+    /// The go-around as flown outside the final approach fix (<see cref="OutsideTheFinalApproachFixRunway"/>), where the published
+    /// missed approach does not start from where the aircraft is: never refused, it ends the approach, flying the given heading
+    /// (or runway heading), else the present heading, to the given altitude, else the higher of the present altitude and
+    /// <see cref="InstructedGoAroundMinimumAglFt"/> above the airport. A go-around with a traffic-pattern direction, or one
+    /// anywhere else, is returned as given.
+    /// </summary>
+    private static GoAroundCommand AsFlownOutsideTheFaf(GoAroundCommand ga, AircraftState aircraft, AirportGroundLayout? groundLayout)
+    {
+        if ((ga.TrafficPattern is not null) || (OutsideTheFinalApproachFixRunway(aircraft, groundLayout) is not { } runway))
+        {
+            return ga;
+        }
+
+        double floorFt = Math.Max(aircraft.Altitude, runway.AirportElevationFt + InstructedGoAroundMinimumAglFt);
+        return ga with
+        {
+            AssignedMagneticHeading = ga.AssignedMagneticHeading ?? (ga.RunwayHeading ? null : aircraft.MagneticHeading),
+            TargetAltitude = ga.TargetAltitude ?? (int)Math.Ceiling(floorFt),
+        };
+    }
+
+    /// <summary>
+    /// The assigned runway of an aircraft cleared for an instrument approach and flying one of its legs (an approach phase)
+    /// outside the published final approach fix: in the procedure turn or the hold-in-lieu, which fly away from or around the
+    /// fix, or on any other approach leg further out along the final approach course than the cleared procedure's FAF
+    /// (<see cref="FinalApproachFix.IsWithinFafDistanceOnCourse"/>, however far off the course). Null inside that distance (the
+    /// go-around joins the course to the MAP), on a visual approach (no final approach fix), with no approach clearance, another
+    /// phase, or no assigned runway to measure from.
+    /// </summary>
+    internal static RunwayInfo? OutsideTheFinalApproachFixRunway(AircraftState aircraft, AirportGroundLayout? groundLayout)
+    {
+        if (aircraft.Phases is not { ActiveApproach: { } clearance, CurrentPhase: { } current, AssignedRunway: { } runway })
+        {
+            return null;
+        }
+
+        bool outside =
+            ApproachAltitudeHold.IsApproachPhase(current)
+            && !VisualApproachHelper.IsOnVisualApproach(aircraft)
+            && (
+                (current is ProcedureTurnPhase or HoldingPatternPhase)
+                || !FinalApproachFix.IsWithinFafDistanceOnCourse(aircraft, runway, groundLayout, clearance)
+            );
+        return outside ? runway : null;
+    }
+
+    /// <summary>
+    /// A go-around's traffic-pattern direction (and the pattern altitude given with it, e.g. GA MLT 15), set on the aircraft;
+    /// the refusal when the aircraft is IFR on an instrument approach and not already in a pattern. Null with no direction.
+    /// </summary>
+    private static CommandResult? ApplyGoAroundTrafficPattern(GoAroundCommand ga, AircraftState aircraft)
+    {
+        if (ga.TrafficPattern is not { } patDir)
+        {
+            return null;
+        }
+
+        // Traffic pattern direction only applies to VFR, visual approach, or already-in-pattern aircraft
+        PhaseList phases = aircraft.Phases!;
+        bool canSetPattern =
+            aircraft.FlightPlan.IsVfr
+            || (phases.TrafficDirection is not null)
+            || (phases.ActiveApproach?.ApproachId.StartsWith("VIS", StringComparison.Ordinal) == true);
+        if (!canSetPattern)
+        {
+            return new CommandResult(false, "Traffic pattern direction not applicable for IFR aircraft");
+        }
+
+        phases.TrafficDirection = patDir;
+        aircraft.Pattern.TrafficDirection = patDir;
+        if (ga.TargetAltitude is not null)
+        {
+            aircraft.Pattern.SetAltitudeOverride(ga.TargetAltitude, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Builds and installs the go-around phase, with the published missed approach behind it when it is flown, and ends the
+    /// approach clearance when the controller's instruction replaces the approach.
+    /// </summary>
+    private static void InstallGoAround(GoAroundCommand ga, AircraftState aircraft, AirportGroundLayout? groundLayout, bool hasAtcOverride)
+    {
+        PhaseList phases = aircraft.Phases!;
+        bool isGaPattern = phases.TrafficDirection is not null;
         // No route to the room's active runways: this handler is not given the dispatch context.
         PhaseContext gaCtx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty, groundLayout ?? aircraft.Ground.Layout);
-
-        // Build MAP phases for instrument approaches without an ATC override — an assigned
-        // heading or altitude replaces the published missed approach, except an altitude alone (KeptPublishedMissed).
-        List<Phase> missedApproachPhases =
-            (!isGaPattern && (!hasAtcOverride || (keptMissedFt is not null))) ? ApproachCommandHandler.BuildMissedApproachPhases(aircraft) : [];
-        keptMissedFt = (missedApproachPhases.Count > 0) ? keptMissedFt : null;
+        (List<Phase> missedApproachPhases, int? keptMissedFt) = MissedApproachPhasesFor(ga, aircraft, isGaPattern, hasAtcOverride);
 
         (int? climbOutFt, int? climbBeyondTriggerFt, bool handsOver) = GoAroundHelper.ResolveMissedApproachClimbOut(
             gaCtx,
@@ -5045,7 +5131,7 @@ internal static class PatternCommandHandler
             ClimbBeyondTriggerFt = climbBeyondTriggerFt,
             HandsOverAtMissedApproachPoint = handsOver,
             ReenterPattern = isGaPattern,
-            NextLandingFullStop = GoAroundHelper.CaptureLandingFullStopIntent(aircraft.Phases),
+            NextLandingFullStop = GoAroundHelper.CaptureLandingFullStopIntent(phases),
         };
 
         GoAroundHelper.InstallGoAroundPhases(gaCtx, goAround, missedApproachPhases);
@@ -5058,10 +5144,57 @@ internal static class PatternCommandHandler
         // bare go-around keeps it for the missed-approach phases that fly its published procedure.
         if ((hasAtcOverride && (keptMissedFt is null)) || (ga.TrafficPattern is not null))
         {
-            aircraft.Phases.ActiveApproach = null;
+            phases.ActiveApproach = null;
+        }
+    }
+
+    /// <summary>
+    /// The published missed approach phases the go-around flies, with the altitude it keeps them at: built for an instrument
+    /// approach without an ATC override — an assigned heading or altitude replaces the published missed approach, except an
+    /// altitude alone (<see cref="KeptPublishedMissed"/>) — and none in a pattern. The kept altitude is null when no missed
+    /// phases could be built.
+    /// </summary>
+    private static (List<Phase> Phases, int? KeptMissedFt) MissedApproachPhasesFor(
+        GoAroundCommand ga,
+        AircraftState aircraft,
+        bool isGaPattern,
+        bool hasAtcOverride
+    )
+    {
+        int? keptMissedFt = isGaPattern ? null : KeptPublishedMissed(ga, aircraft.Phases!.ActiveApproach);
+        List<Phase> missedApproachPhases =
+            (!isGaPattern && (!hasAtcOverride || (keptMissedFt is not null))) ? ApproachCommandHandler.BuildMissedApproachPhases(aircraft) : [];
+        return (missedApproachPhases, (missedApproachPhases.Count > 0) ? keptMissedFt : null);
+    }
+
+    /// <summary>
+    /// The refusal of a go-around whose altitude is below <see cref="MinimumAltitudeAboveAirportFt"/> above the assigned
+    /// runway's airport (the restricted low approach minimum, 7110.65 3-10-10, applied to the go-around altitude): the
+    /// instructor's line names the lowest altitude accepted (the airport elevation plus 500 ft, as whole feet), and the pilot
+    /// asks for higher. Null with no altitude, no assigned runway to measure from, or an altitude high enough.
+    /// </summary>
+    private static CommandResult? GoAroundAltitudeTooLow(GoAroundCommand ga, AircraftState aircraft)
+    {
+        if ((ga.TargetAltitude is not { } altitudeFt) || (aircraft.Phases?.AssignedRunway is not { } runway))
+        {
+            return null;
         }
 
-        return CommandDispatcher.Ok(GoAroundReadback(ga));
+        double floorFt = runway.AirportElevationFt + MinimumAltitudeAboveAirportFt;
+        if (altitudeFt >= floorFt)
+        {
+            return null;
+        }
+
+        int min = (int)Math.Ceiling(floorFt);
+        PilotSpeechText unable = PilotResponder.BuildUnableGoAroundTooLow(aircraft, altitudeFt);
+        return new CommandResult(
+            false,
+            $"GA {altitudeFt}: a go-around altitude must be at least {MinimumAboveAirportWords} ft above the airport ({min} or higher)"
+        )
+        {
+            PilotUnable = unable,
+        };
     }
 
     /// <summary>The go-around's readback: the instruction with its traffic pattern, heading and altitude.</summary>

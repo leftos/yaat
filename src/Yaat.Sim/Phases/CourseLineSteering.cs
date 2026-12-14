@@ -21,10 +21,22 @@ public static class CourseLineSteering
     /// <param name="anchor">Any point on the course line, usually the fix the course runs to or from.</param>
     /// <param name="course">The course to track (true).</param>
     /// <returns>The true heading to fly: the course when on the line, up to <see cref="MaxInterceptDeg"/> off it otherwise.</returns>
-    public static TrueHeading HeadingToward(LatLon position, LatLon anchor, TrueHeading course)
+    public static TrueHeading HeadingToward(LatLon position, LatLon anchor, TrueHeading course) =>
+        HeadingToward(position, anchor, course, MaxInterceptDeg);
+
+    /// <summary>
+    /// <see cref="HeadingToward(LatLon, LatLon, TrueHeading)"/> with the largest cut onto the line given:
+    /// <paramref name="maxInterceptDeg"/> in place of <see cref="MaxInterceptDeg"/>.
+    /// </summary>
+    /// <param name="position">The aircraft's position.</param>
+    /// <param name="anchor">Any point on the course line.</param>
+    /// <param name="course">The course to track (true).</param>
+    /// <param name="maxInterceptDeg">The largest cut onto the course line, in degrees.</param>
+    /// <returns>The true heading to fly: the course when on the line, up to <paramref name="maxInterceptDeg"/> off it otherwise.</returns>
+    public static TrueHeading HeadingToward(LatLon position, LatLon anchor, TrueHeading course, double maxInterceptDeg)
     {
         double signedCrossTrackNm = GeoMath.SignedCrossTrackDistanceNm(position, anchor, course);
-        double correction = Math.Clamp(signedCrossTrackNm * CrossTrackGainDegPerNm, -MaxInterceptDeg, MaxInterceptDeg);
+        double correction = Math.Clamp(signedCrossTrackNm * CrossTrackGainDegPerNm, -maxInterceptDeg, maxInterceptDeg);
         return new TrueHeading(course.Degrees - correction);
     }
 }

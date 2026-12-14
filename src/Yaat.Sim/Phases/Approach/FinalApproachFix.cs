@@ -1,21 +1,27 @@
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Sim.Phases.Approach;
 
 /// <summary>
-/// Whether an aircraft on an instrument approach to a runway is inside the final approach fix: established on the
-/// final — out on the approach side of the threshold (<see cref="AirborneFollowHelper.AlongFinalNm"/> at or beyond
-/// zero) and within <see cref="AirborneFollowHelper.OnFinalMaxCrossTrackNm"/> of the extended centerline — and no
-/// further out than a limit measured to the landing threshold (the pavement threshold plus the published displacement,
-/// the datum the approach is flown on). Off the final (abeam, out on a feeder, past the threshold) is outside it
-/// (7110.65 §5-7-1.b.4: inside the final approach fix <em>on final</em>). The tests share the approach-side check and differ in
-/// the limit and the course they measure the cross-track from:
+/// Whether an aircraft on an instrument approach to a runway is inside the final approach fix. The banded tests
+/// (<see cref="IsInside"/>, <see cref="IsInsidePublishedFaf"/>, <see cref="IsInsidePublishedFafOnCourse"/>) require it established
+/// on the final — out on the approach side of the threshold (<see cref="AirborneFollowHelper.AlongFinalNm"/> at or beyond zero)
+/// and within <see cref="AirborneFollowHelper.OnFinalMaxCrossTrackNm"/> of the course — and no further out than a limit measured
+/// to the landing threshold (the pavement threshold plus the published displacement, the datum the approach is flown on); off
+/// the final (abeam, out on a feeder, past the threshold) is outside them (7110.65 §5-7-1.b.4: inside the final approach fix
+/// <em>on final</em>). <see cref="IsWithinFafDistanceOnCourse"/> is distance only, with no band. The tests differ in the limit
+/// and the course they measure from:
 /// <list type="bullet">
 /// <item><see cref="IsInside"/> limits to <see cref="ApproachGateDatabase.InsideFafLimitNm"/>, the published FAF capped at
 /// five miles: the speed rule's test (7110.65 §5-7-1.b.4) and the cross-runway FOLLOW refusal's.</item>
 /// <item><see cref="IsInsidePublishedFaf"/> limits to the published FAF distance uncapped (five miles when the runway has no
-/// published FAF): the test the approach altitude hold and the bare go-around refusal read.</item>
+/// published FAF): the test the approach altitude hold reads.</item>
+/// <item><see cref="IsWithinFafDistanceOnCourse"/> measures along the cleared final approach course from the landing threshold
+/// against the cleared procedure's own FAF (the runway table's, then five miles, when it has none), however far off the
+/// course: the test the outside-FAF go-around fill reads.</item>
 /// <item><see cref="IsInsidePublishedFafOnCourse"/> measures the cross-track from the cleared final approach course and the
 /// distance as the straight line to the landing threshold, against the same uncapped FAF distance: the approach grade's FAF
 /// glideslope sampler.</item>
@@ -34,6 +40,47 @@ public static class FinalApproachFix
     /// </summary>
     public static bool IsInsidePublishedFaf(AircraftState aircraft, RunwayInfo runway, AirportGroundLayout? layout) =>
         IsInsideWithin(aircraft, runway, layout, fafNm => fafNm ?? ApproachGateDatabase.InsideFafCeilingNm);
+
+    /// <summary>
+    /// Whether the aircraft is no further out along <paramref name="clearance"/>'s final approach course, measured from the
+    /// landing threshold (<see cref="LandingThreshold.Resolve(RunwayInfo, AirportGroundLayout?)"/>), than the cleared
+    /// procedure's own final approach fix — the runway table's FAF distance when the procedure has none, then
+    /// <see cref="ApproachGateDatabase.InsideFafCeilingNm"/> — however far off the course, and anywhere short of or past the
+    /// threshold. An offset final (an LDA course) is so measured along its own course, not the runway centerline.
+    /// </summary>
+    public static bool IsWithinFafDistanceOnCourse(
+        AircraftState aircraft,
+        RunwayInfo runway,
+        AirportGroundLayout? layout,
+        ApproachClearance clearance
+    )
+    {
+        LatLon landing = LandingThreshold.Resolve(runway, layout);
+        double outNm = -GeoMath.AlongTrackDistanceNm(aircraft.Position, landing, clearance.FinalApproachCourse);
+        return outNm <= FafDistanceOnCourseNm(runway, layout, clearance, landing);
+    }
+
+    /// <summary>
+    /// The cleared procedure's FAF distance out along its final approach course from <paramref name="landing"/>; with no
+    /// procedure FAF, the runway table's FAF distance to the landing threshold, then <see cref="ApproachGateDatabase.InsideFafCeilingNm"/>.
+    /// </summary>
+    private static double FafDistanceOnCourseNm(RunwayInfo runway, AirportGroundLayout? layout, ApproachClearance clearance, LatLon landing)
+    {
+        CifpApproachProcedure? procedure =
+            clearance.Procedure ?? NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId);
+        double? procedureFafNm =
+            ((procedure is not null) && (ApproachFinalCrossings.FafPosition(procedure) is { } faf))
+                ? -GeoMath.AlongTrackDistanceNm(faf, landing, clearance.FinalApproachCourse)
+                : null;
+        // A FAF that resolves at or behind the landing threshold on the course is not where the procedure codes it (a fix
+        // name resolved elsewhere): the runway's own figure stands in.
+        if (procedureFafNm is > 0.0)
+        {
+            return procedureFafNm.Value;
+        }
+
+        return PublishedFafNm(runway, DisplacementNm(runway, layout)) ?? ApproachGateDatabase.InsideFafCeilingNm;
+    }
 
     /// <summary>
     /// The approach grade's FAF sampler test: out on the approach side of the threshold, within

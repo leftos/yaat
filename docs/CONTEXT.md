@@ -698,7 +698,7 @@ A controller's altitude (CM, DM, forced altitude, `EXP <alt>`) given outside the
 Taking the boundary hold out of the list (`PhaseList.LiftHold`) for the span of a controller command or the engine's visual-reference loss pass, so the held phase is `CurrentPhase` while it is judged; `PutBackHold` restores the hold only if the held phase survived (docs/phases.md, *A boundary hold in front of a running phase*).
 
 **Inside the FAF**:
-Established on the final and no further out than a limit measured to the landing threshold. For the speed gate and the FOLLOW refusal the limit is the published FAF capped at 5 NM (`FinalApproachFix.IsInside`); for the altitude hold and the bare-go-around refusal it is the published FAF uncapped (`FinalApproachFix.IsInsidePublishedFaf`, docs/approach-and-pattern-geometry.md).
+Established on the final and no further out than a limit measured to the landing threshold. For the speed gate and the FOLLOW refusal the limit is the published FAF capped at 5 NM (`FinalApproachFix.IsInside`); for the altitude hold it is the published FAF uncapped (`FinalApproachFix.IsInsidePublishedFaf`, docs/approach-and-pattern-geometry.md). The go-around's rule is distance only (`FinalApproachFix.IsWithinFafDistanceOnCourse`).
 
 **Pattern compression**:
 A traffic pattern flown narrower, at slower speeds and a 25° bank, because its normal size would cross another active runway; all or nothing, and only down to the type's compressed floor (`PatternCompression`, docs/approach-and-pattern-geometry.md, *Pattern compression*).

@@ -443,6 +443,10 @@ internal static class ApproachFinalCrossings
         return null;
     }
 
+    /// <summary>The position of <paramref name="procedure"/>'s final approach fix; null when it codes none or its fix does not resolve.</summary>
+    internal static LatLon? FafPosition(CifpApproachProcedure procedure) =>
+        (FafIndex(procedure) is { } faf) ? PositionOf(procedure.CommonLegs[faf]) : null;
+
     private static LatLon? PositionOf(CifpLeg leg) =>
         (leg.ResolveFixPosition(NavigationDatabase.Instance) is { } position) ? new LatLon(position.Lat, position.Lon) : null;
 

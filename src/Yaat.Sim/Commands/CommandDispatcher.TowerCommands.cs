@@ -377,11 +377,6 @@ public static partial class CommandDispatcher
                     return new CommandResult(false, gaGate.Reason ?? "unable to go around from the current phase");
                 }
 
-                if (RefuseBareGoAroundOutsideFaf(ga, aircraft, currentPhase, ctx) is { } outsideFafRefusal)
-                {
-                    return outsideFafRefusal;
-                }
-
                 return PatternCommandHandler.TryGoAround(ga, aircraft, ctx.GroundLayout);
 
             // Pattern entry commands

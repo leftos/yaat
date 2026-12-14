@@ -203,7 +203,7 @@ A bare `WAIT` / `WaitDistance` returns `null` (it only queues a pause, so the ap
 
 The verdict is read by the same rule on the transparent fast path (`ApplyTransparentCommand`), for a parallel sibling (`ApplyParallelSibling`) and for a fired block (`ApplyBlockCommand`, which `BuildApplyAction` calls per command); a cancel is dry-run first (`RefusedApproachCancel`) so an unable leaves the approach, phases and queue untouched.
 
-A bare `GA` outside the published final approach fix is refused in `TryApplyTowerCommandCore` by `RefuseBareGoAroundOutsideFaf`. See [phases.md](phases.md#commands-on-an-aircraft-cleared-for-an-approach).
+A `GA` is never refused for position: outside the published final approach fix `PatternCommandHandler.TryGoAround` flies it off the approach (`AsFlownOutsideTheFaf`), and an altitude below field elevation plus 500 ft is refused whole (`GoAroundAltitudeTooLow`). See [phases.md](phases.md#commands-on-an-aircraft-cleared-for-an-approach).
 
 **Supersede on the phase path.** When the gate lets a compound through, `DispatchWithPhase` clears queued work only for a compound of more than one block (the clear by axis of the main path) or a single block that is a *fresh* ground-movement clearance: `TAXI`, `TAXIAUTO`, `RTAXI`, `PUSH`, `PUSHM`, `PUSHP` and their forced forms (`IsFreshGroundMovementClearance`); for an `RTAXI` the dispatcher clears the phase chain but keeps the stored departure clearance for the handler to carry or void.
 

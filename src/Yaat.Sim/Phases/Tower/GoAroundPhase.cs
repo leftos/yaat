@@ -29,6 +29,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     internal const double NoTurnAgl = 400.0;
     private const double SelfClearAgl = 2000.0;
 
+    /// <summary>The largest cut onto the final approach course a go-around joining it before the MAP takes, in degrees.</summary>
+    private const double MaxJoinCutDeg = 30.0;
+
     private double _fieldElevation;
     private TrueHeading _runwayTrueHeading;
     private bool _headingAssigned;
@@ -354,9 +357,10 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     }
 
     /// <summary>
-    /// The course the go-around flies. Waiting for the missed approach point, the final approach course held as a track in
-    /// the wind until the MAP (AIM 5-4-21.b, AIM 5-5-5.a.4: the procedure is flown to the MAP before any turn), then the first
-    /// leg's course when it turns at a coded altitude (a CA or FA course held as a track in the wind, a VA heading as it is),
+    /// The course the go-around flies. Waiting for the missed approach point, the final approach course joined
+    /// (<see cref="JoiningTrackDeg"/>) and held as a track in the wind until the MAP (AIM 5-4-21.b, AIM 5-5-5.a.4: the
+    /// procedure is flown to the MAP before any turn), then the first leg's course when it turns at a coded altitude (a CA or
+    /// FA course held as a track in the wind, a VA heading as it is),
     /// else the runway heading (on the hand-over path, flown past the MAP only while below <see cref="NoTurnAgl"/>); with no MAP
     /// to wait for, the runway heading.
     /// </summary>
@@ -369,11 +373,29 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
 
         if (!IsAtOrPastMissedApproachPoint(ctx))
         {
-            double correction = FlightPhysics.WindCorrectionAngleDeg(ctx.Aircraft, ctx.Weather, inbound.Degrees, ctx.ScenarioElapsedSeconds);
-            return new TrueHeading(inbound.Degrees + correction);
+            double track = JoiningTrackDeg(ctx, inbound);
+            double correction = FlightPhysics.WindCorrectionAngleDeg(ctx.Aircraft, ctx.Weather, track, ctx.ScenarioElapsedSeconds);
+            return new TrueHeading(track + correction);
         }
 
         return (_legTrueCourse is { } leg) ? ApproachNavigationPhase.HeadingFlown(ctx, leg, _legIsCourse) : _runwayTrueHeading;
+    }
+
+    /// <summary>
+    /// The track (true degrees) that joins the final approach course through the missed approach point and holds it: the
+    /// course, cut toward it in proportion to the cross-track error
+    /// (<see cref="CourseLineSteering.HeadingToward(LatLon, LatLon, TrueHeading, double)"/>),
+    /// the cut never more than <see cref="MaxJoinCutDeg"/>, so a go-around begun off the course while intercepting completes the intercept and
+    /// flies the procedure to the MAP (AIM 5-4-21.b) rather than a parallel track. The course itself with no MAP position.
+    /// </summary>
+    private double JoiningTrackDeg(PhaseContext ctx, TrueHeading inbound)
+    {
+        if (_mapFix is not { } mapFix)
+        {
+            return inbound.Degrees;
+        }
+
+        return CourseLineSteering.HeadingToward(ctx.Aircraft.Position, mapFix, inbound, MaxJoinCutDeg).Degrees;
     }
 
     /// <summary>

@@ -376,6 +376,8 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
         using RecordingArchive archive = session.Archive;
         // Flown as VFR, so its go-around re-enters the pattern (an IFR one flies the missed approach).
         session.Aircraft().FlightPlan.FlightRules = "VFR";
+        // Restored 0.3 NM outside SLACK, the R11L FAF, where a GA flies present heading: fly inside it first.
+        TickInsideTheFaf(session);
         CommandResult goAround = session.Engine.SendCommand("N172YY", "GA");
         Assert.True(goAround.Success, goAround.Message);
 
@@ -445,6 +447,30 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
         };
     }
 
+    /// <summary>Ticks the restored aircraft may take to fly inside the final approach fix before the test calls it hung.</summary>
+    private const int InsideFafHangSeconds = 300;
+
+    /// <summary>
+    /// Ticks the restored aircraft until it is inside the final approach fix, where a go-around keeps the published missed
+    /// approach (<see cref="PatternCommandHandler.OutsideTheFinalApproachFixRunway"/> finds no runway), failing as hung.
+    /// </summary>
+    private static void TickInsideTheFaf(Session session)
+    {
+        session.TickUntil(
+            a =>
+            {
+                Assert.True(
+                    (a.Phases is { ActiveApproach: not null, CurrentPhase: { } phase }) && ApproachAltitudeHold.IsApproachPhase(phase),
+                    $"left the approach before the FAF: on {a.Phases?.CurrentPhase?.Name}"
+                );
+                return PatternCommandHandler.OutsideTheFinalApproachFixRunway(a, a.Ground.Layout) is null;
+            },
+            InsideFafHangSeconds
+        );
+        AircraftState aircraft = session.Aircraft();
+        Assert.True(PatternCommandHandler.OutsideTheFinalApproachFixRunway(aircraft, aircraft.Ground.Layout) is null, "hung: never inside the FAF");
+    }
+
     /// <summary>
     /// A go-around flown unattended (recorded actions would intervene) until the published missed approach is the current
     /// phase, which is returned.
@@ -456,6 +482,8 @@ public sealed class Yaat2299ReclearedWhileEstablishedTests(ITestOutputHelper out
             PutBackMissedApproachData(session);
         }
 
+        // Restored 0.3 NM outside SLACK, the R11L FAF, where a GA flies present heading: fly inside it first.
+        TickInsideTheFaf(session);
         CommandResult goAround = session.Engine.SendCommand(callsign, "GA");
         Assert.True(goAround.Success, goAround.Message);
         session.TickUntil(a => a.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 600);

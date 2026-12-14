@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
-using Yaat.Sim.Phases.Tower;
-using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Commands;
 
@@ -785,58 +783,6 @@ public static partial class CommandDispatcher
     /// </summary>
     internal static CanonicalCommandType PhaseGateType(CanonicalCommandType cmd) =>
         cmd == CanonicalCommandType.FollowForce ? CanonicalCommandType.Follow : cmd;
-
-    /// <summary>
-    /// The pilot's refusal of a bare go-around (no heading, runway heading, altitude or traffic-pattern direction) on an
-    /// instrument approach leg outside the published final approach fix, where the published missed approach does not start
-    /// from here: "unable go-around, {where}, request vectors". Null when the go-around stands: no approach clearance, another
-    /// phase, an instruction given, a visual approach, inside the FAF, or no assigned runway to measure from.
-    /// </summary>
-    private static CommandResult? RefuseBareGoAroundOutsideFaf(GoAroundCommand ga, AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
-    {
-        if ((aircraft.Phases?.ActiveApproach is null) || !ApproachAltitudeHold.IsApproachPhase(currentPhase) || GivesGoAroundInstruction(ga))
-        {
-            return null;
-        }
-
-        // A visual approach has no final approach fix and no published missed approach: a go-around ends it from anywhere.
-        if (VisualApproachHelper.IsOnVisualApproach(aircraft))
-        {
-            return null;
-        }
-
-        if (aircraft.Phases?.AssignedRunway is not { } runway)
-        {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "{Callsign}: bare go-around on {Phase} with no assigned runway; the outside-FAF refusal does not apply",
-                    aircraft.Callsign,
-                    currentPhase.Name
-                );
-            }
-
-            return null;
-        }
-
-        if (FinalApproachFix.IsInsidePublishedFaf(aircraft, runway, ctx.GroundLayout))
-        {
-            return null;
-        }
-
-        string where = currentPhase switch
-        {
-            ProcedureTurnPhase => "we're in the procedure turn",
-            HoldingPatternPhase => "we're in the hold",
-            _ => "we're outside the final approach fix",
-        };
-        PilotSpeechText unable = PilotResponder.BuildUnableGoAroundRequestVectors(aircraft, where);
-        return new CommandResult(false, unable.Terminal) { PilotUnable = unable };
-    }
-
-    /// <summary>A go-around that carries an instruction: a heading, runway heading, an altitude or a traffic-pattern direction.</summary>
-    private static bool GivesGoAroundInstruction(GoAroundCommand ga) =>
-        (ga.AssignedMagneticHeading is not null) || ga.RunwayHeading || (ga.TargetAltitude is not null) || (ga.TrafficPattern is not null);
 
     private static bool IsPhaseTransparentCommand(CanonicalCommandType cmd) =>
         cmd switch

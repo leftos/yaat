@@ -7,23 +7,19 @@ using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
-using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Simulation;
 
 /// <summary>
-/// A bare WAIT on an approach leg keeps the approach; a bare go-around outside the final approach fix is refused with the
-/// pilot's "unable go-around, {where}, request vectors" and keeps the approach, whether issued now or fired later from a WAIT
-/// or a condition; a go-around with a heading or an altitude is accepted anywhere and ends the approach clearance; a bare
-/// go-around inside the final approach fix still flies the missed approach. Real KOAK, KCCR and KACV navdata.
+/// A bare WAIT on an approach leg keeps the approach; a go-around outside the final approach fix is never refused: it ends the
+/// approach and flies the given heading, else the present heading, to the given altitude, else the higher of the present
+/// altitude and 2,000 ft above the airport, whether issued now or fired later from a WAIT or a condition; a bare go-around
+/// inside the final approach fix still flies the missed approach. Real KOAK, KCCR and KACV navdata.
 /// </summary>
 public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
 {
     private const string Callsign = "APCH1";
-    private const string InProcedureTurn = "unable go-around, we're in the procedure turn, request vectors.";
-    private const string InHold = "unable go-around, we're in the hold, request vectors.";
-    private const string OutsideFaf = "unable go-around, we're outside the final approach fix, request vectors.";
 
     /// <summary>The approach leg an aircraft is flying when the command arrives.</summary>
     public enum ApproachLeg
@@ -190,7 +186,10 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
 
     private static DispatchContext Context() => TestDispatch.Context(new SerializableRandom(42));
 
-    private static bool InsideFaf(AircraftState ac) => FinalApproachFix.IsInside(ac, ac.Phases!.AssignedRunway!, null);
+    /// <summary>
+    /// Inside the FAF as the go-around reads it: <see cref="PatternCommandHandler.OutsideTheFinalApproachFixRunway"/> finds no runway.
+    /// </summary>
+    private static bool InsideFaf(AircraftState ac) => PatternCommandHandler.OutsideTheFinalApproachFixRunway(ac, null) is null;
 
     private CommandResult Dispatch(AircraftState ac, CompoundCommand compound, DispatchContext ctx)
     {
@@ -223,13 +222,23 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
         Assert.DoesNotContain(ac.PendingWarnings, w => w.Contains("cancelled by", StringComparison.Ordinal));
     }
 
-    private static void AssertRefused(CommandResult result, string terminal)
+    /// <summary>The higher of the aircraft's altitude and 2,000 ft above its assigned runway's airport, as whole feet.</summary>
+    private static int PresentOrTwoThousandAboveTheAirport(AircraftState ac) =>
+        (int)Math.Ceiling(Math.Max(ac.Altitude, ac.Phases!.AssignedRunway!.AirportElevationFt + 2000.0));
+
+    /// <summary>
+    /// The go-around was accepted, ended the approach clearance and flies <paramref name="heading"/> (magnetic) to
+    /// <paramref name="altitudeFt"/>.
+    /// </summary>
+    private static void AssertGoesAroundOnHeadingAndEndsTheApproach(AircraftState ac, CommandResult result, MagneticHeading heading, int altitudeFt)
     {
-        Assert.False(result.Success);
-        Assert.Equal(terminal, result.Message);
-        PilotSpeechText unable = Assert.IsType<PilotSpeechText>(result.PilotUnable);
-        Assert.Equal(terminal, unable.Terminal);
-        Assert.EndsWith($", {terminal}", unable.Tts);
+        Assert.True(result.Success, result.Message);
+        GoAroundPhase goAround = Assert.IsType<GoAroundPhase>(ac.Phases!.CurrentPhase);
+        Assert.Null(ac.Phases.ActiveApproach);
+        Assert.DoesNotContain(ac.Phases.Phases, p => p is ApproachNavigationPhase { IsMissedApproach: true });
+        MagneticHeading flown = Assert.IsType<MagneticHeading>(goAround.AssignedMagneticHeading);
+        Assert.Equal(heading.Degrees, flown.Degrees, 6);
+        Assert.Equal(altitudeFt, goAround.TargetAltitude);
     }
 
     // ─── A bare WAIT keeps the approach ───
@@ -269,30 +278,142 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
         AssertApproachKept(ac, phases, current, approach);
     }
 
-    // ─── A bare go-around outside the FAF is refused ───
+    // ─── A go-around outside the FAF is never refused ───
 
-    public static TheoryData<ApproachLeg, string> BareGoAroundOutsideTheFaf() =>
-        new()
-        {
-            { ApproachLeg.ProcedureTurn, InProcedureTurn },
-            { ApproachLeg.HoldInLieu, InHold },
-            { ApproachLeg.InterceptCourse, OutsideFaf },
-            { ApproachLeg.ApproachNavigation, OutsideFaf },
-            { ApproachLeg.FinalOutsideFaf, OutsideFaf },
-        };
+    public static TheoryData<ApproachLeg> OutsideTheFaf() =>
+        [ApproachLeg.ProcedureTurn, ApproachLeg.HoldInLieu, ApproachLeg.InterceptCourse, ApproachLeg.FinalOutsideFaf];
 
-    /// <summary>Outside the FAF a bare go-around has no published missed approach to fly from here: the pilot asks for vectors.</summary>
+    /// <summary>
+    /// Outside the FAF a bare go-around ends the approach and flies the present heading to the higher of the present altitude
+    /// and 2,000 ft above the airport.
+    /// </summary>
     [Theory]
-    [MemberData(nameof(BareGoAroundOutsideTheFaf))]
-    public void BareGoAround_OutsideTheFaf_IsRefusedAndKeepsTheApproach(ApproachLeg leg, string terminal)
+    [MemberData(nameof(OutsideTheFaf))]
+    public void BareGoAround_OutsideTheFaf_FliesPresentHeading_AndEndsTheApproach(ApproachLeg leg)
     {
-        (AircraftState ac, PhaseList phases, Phase current, ApproachClearance approach) = Establish(leg);
+        (AircraftState ac, _, _, _) = Establish(leg);
         Assert.False(InsideFaf(ac));
+        (MagneticHeading heading, int altitudeFt) = (ac.MagneticHeading, PresentOrTwoThousandAboveTheAirport(ac));
 
         CommandResult result = Dispatch(ac, "GA");
 
-        AssertRefused(result, terminal);
-        AssertApproachKept(ac, phases, current, approach);
+        AssertGoesAroundOnHeadingAndEndsTheApproach(ac, result, heading, altitudeFt);
+        Assert.Equal("Go around", result.Message);
+    }
+
+    /// <summary>Ticks a flown go-around may take before the test calls it hung.</summary>
+    private const int HangGuardTicks = 300;
+
+    /// <summary>
+    /// Outside the FAF a bare go-around, ticked on a scenario engine, targets the magnetic heading it had at issue (turned true)
+    /// and the higher of its altitude and 2,000 ft above the airport, and flies them: its heading settles on the target, it
+    /// never descends, and it reaches the target altitude, the aircraft moving all the while. The KOAK final, low, climbs to
+    /// 2,000 ft above the field; the KCCR procedure turn at 6,000, already above that, targets its own altitude and holds it.
+    /// </summary>
+    [Theory]
+    [InlineData(ApproachLeg.FinalOutsideFaf, "OAK", true)]
+    [InlineData(ApproachLeg.ProcedureTurn, "CCR", false)]
+    public void BareGoAround_OutsideTheFaf_FliesPresentHeadingAndTheClimb_WhenTicked(ApproachLeg leg, string airport, bool climbsToFieldPlus2000)
+    {
+        _ = BuildEngine();
+        SimulationEngine engine = DctKeepsApproachTestKit.NewEngine(airport);
+        AircraftState ac = OnLeg(engine, leg);
+        Assert.False(InsideFaf(ac));
+        (MagneticHeading heading, int altitudeFt, double startFt, LatLon start) = (
+            ac.MagneticHeading,
+            PresentOrTwoThousandAboveTheAirport(ac),
+            ac.Altitude,
+            ac.Position
+        );
+        TrueHeading targetTrue = heading.ToTrue(ac.Declination);
+
+        Assert.True(Dispatch(ac, "GA").Success);
+
+        string callsign = ac.Callsign;
+        double offDeg = double.MaxValue;
+        int expectedFt = climbsToFieldPlus2000
+            ? (int)Math.Ceiling(ac.Phases!.AssignedRunway!.AirportElevationFt + 2000.0)
+            : (int)Math.Ceiling(startFt);
+        Assert.Equal(expectedFt, altitudeFt);
+        int goAroundTicks = 0;
+        for (int t = 1; (t <= 30) || (offDeg > 1.0) || (ac.Altitude < altitudeFt - 50); t++)
+        {
+            Assert.True(
+                t <= HangGuardTicks,
+                $"heading {ac.TrueHeading.Degrees:F1} for {targetTrue.Degrees:F1}, {ac.Altitude:F0} ft for {altitudeFt}: never settled"
+            );
+            // A tick the go-around phase ran; one already at its target (the KCCR row) completes on its first.
+            goAroundTicks += (ac.Phases?.CurrentPhase is GoAroundPhase) ? 1 : 0;
+            engine.TickOneSecond();
+            ac = engine.FindAircraft(callsign) ?? throw new InvalidOperationException($"{callsign} left the world");
+            Assert.True(ac.Altitude >= startFt - 50, $"t={t}: descended to {ac.Altitude:F0} from {startFt:F0}");
+            // The go-around's heading stands after it completes (nothing follows it once the approach has ended); its altitude
+            // target is the go-around's until then, and cleared, the aircraft level there, once it completes.
+            TrueHeading target = Assert.IsType<TrueHeading>(ac.Targets.TargetTrueHeading);
+            Assert.True(target.AbsAngleTo(targetTrue) <= 0.5, $"t={t}: target heading {target.Degrees:F1}, not {targetTrue.Degrees:F1}");
+            Assert.True(
+                (ac.Targets.TargetAltitude is null) || (ac.Targets.TargetAltitude == altitudeFt),
+                $"t={t}: target altitude {ac.Targets.TargetAltitude}, not {altitudeFt}"
+            );
+
+            offDeg = ac.TrueHeading.AbsAngleTo(targetTrue);
+        }
+
+        output.WriteLine($"heading {ac.TrueHeading.Degrees:F1} on {targetTrue.Degrees:F1}, {ac.Altitude:F0} ft for {altitudeFt}");
+        Assert.True(goAroundTicks >= 1, "never flew a tick in the go-around phase");
+        Assert.True(GeoMath.DistanceNm(start, ac.Position) > 0.5, "the aircraft never moved: the engine did not tick it");
+    }
+
+    public static TheoryData<ApproachLeg, bool> AltitudeOnlyGoAroundOutsideTheFaf()
+    {
+        var data = new TheoryData<ApproachLeg, bool>();
+        foreach (ApproachLeg leg in new[] { ApproachLeg.ProcedureTurn, ApproachLeg.InterceptCourse, ApproachLeg.FinalOutsideFaf })
+        {
+            data.Add(leg, false);
+            data.Add(leg, true);
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// Outside the FAF a go-around with an altitude alone (its own, or a climb-and-maintain folded into it) ends the approach and
+    /// flies the present heading to that altitude: the published missed approach is kept only inside the FAF.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AltitudeOnlyGoAroundOutsideTheFaf))]
+    public void AltitudeOnlyGoAround_OutsideTheFaf_FliesPresentHeading_AtTheGivenAltitude(ApproachLeg leg, bool climbMaintainFolded)
+    {
+        (AircraftState ac, _, _, _) = Establish(leg);
+        Assert.False(InsideFaf(ac));
+        MagneticHeading heading = ac.MagneticHeading;
+        CompoundCommand command = climbMaintainFolded
+            ? Parse("CM 070, GA")
+            : new CompoundCommand([new ParsedBlock(null, [new GoAroundCommand(null, 7000, null, RunwayHeading: false)])]);
+
+        CommandResult result = Dispatch(ac, command, Context());
+
+        AssertGoesAroundOnHeadingAndEndsTheApproach(ac, result, heading, 7000);
+    }
+
+    /// <summary>
+    /// On the approach navigation leg within the published FAF's distance along the final (off the course, not yet on final), a
+    /// bare go-around is inside the FAF: it keeps the approach and queues the published missed approach. The join to the course
+    /// is proven by
+    /// <see cref="Yaat3815GoAroundRulesTests.BareGoAround_InsideTheFafOffTheCourse_JoinsTheCourseToTheMap_ThenFliesThePublishedMissed"/>.
+    /// </summary>
+    [Fact]
+    public void BareGoAround_OnApproachNavigationWithinTheFafDistance_FliesTheMissedApproach()
+    {
+        (AircraftState ac, _, _, ApproachClearance approach) = Establish(ApproachLeg.ApproachNavigation);
+        Assert.True(InsideFaf(ac));
+
+        CommandResult result = Dispatch(ac, "GA");
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<GoAroundPhase>(ac.Phases!.CurrentPhase);
+        Assert.Same(approach, ac.Phases.ActiveApproach);
+        Assert.Contains(ac.Phases.Phases, p => p is ApproachNavigationPhase { IsMissedApproach: true });
     }
 
     /// <summary>Inside the FAF a bare go-around still flies the published missed approach.</summary>
@@ -314,7 +435,7 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
     public void BareGoAround_OnVisualApproachOutsideFiveMiles_GoesAround()
     {
         AircraftState ac = OnVisualApproach(AddOnFinal(BuildEngine(), 6.0));
-        Assert.False(InsideFaf(ac));
+        Assert.False(FinalApproachFix.IsInside(ac, ac.Phases!.AssignedRunway!, null));
 
         CommandResult result = Dispatch(ac, "GA");
 
@@ -501,33 +622,33 @@ public class ApproachGoAroundAndWaitTests(ITestOutputHelper output)
         return ac;
     }
 
-    // ─── A queued or conditional bare go-around refuses the same way when it fires ───
+    // ─── A queued or conditional bare go-around outside the FAF flies the present heading when it fires ───
 
-    /// <summary>A bare go-around behind a WAIT is accepted as a deferral, then refused when it fires outside the FAF.</summary>
+    /// <summary>A bare go-around behind a WAIT fires outside the FAF as a typed one does: present heading, approach ended.</summary>
     [Fact]
-    public void BareGoAround_FiredFromWait_OutsideTheFaf_IsRefusedAndKeepsTheApproach()
+    public void BareGoAround_FiredFromWait_OutsideTheFaf_FliesPresentHeading_AndEndsTheApproach()
     {
-        (AircraftState ac, PhaseList phases, Phase current, ApproachClearance approach) = Establish(ApproachLeg.ProcedureTurn);
+        (AircraftState ac, _, _, _) = Establish(ApproachLeg.ProcedureTurn);
         Assert.True(Dispatch(ac, "WAIT 5; GA").Success);
         DeferredDispatch deferred = Assert.Single(ac.DeferredDispatches);
+        (MagneticHeading heading, int altitudeFt) = (ac.MagneticHeading, PresentOrTwoThousandAboveTheAirport(ac));
 
         CommandResult fired = Dispatch(ac, deferred.Payload, Context() with { PreserveConditionals = true });
 
-        AssertRefused(fired, InProcedureTurn);
-        AssertApproachKept(ac, phases, current, approach);
+        AssertGoesAroundOnHeadingAndEndsTheApproach(ac, fired, heading, altitudeFt);
     }
 
-    /// <summary>A bare go-around queued behind a condition is refused when its block fires outside the FAF.</summary>
+    /// <summary>A bare go-around queued behind a condition fires outside the FAF as a typed one does: present heading, approach ended.</summary>
     [Fact]
-    public void BareGoAround_FiredFromCondition_OutsideTheFaf_IsRefusedAndKeepsTheApproach()
+    public void BareGoAround_FiredFromCondition_OutsideTheFaf_FliesPresentHeading_AndEndsTheApproach()
     {
-        (AircraftState ac, PhaseList phases, Phase current, ApproachClearance approach) = Establish(ApproachLeg.ProcedureTurn);
+        (AircraftState ac, _, _, _) = Establish(ApproachLeg.ProcedureTurn);
         Assert.True(Dispatch(ac, "AT CCR GA").Success);
         CommandBlock block = Assert.Single(ac.Queue.Blocks);
+        (MagneticHeading heading, int altitudeFt) = (ac.MagneticHeading, PresentOrTwoThousandAboveTheAirport(ac));
 
         CommandResult fired = block.ApplyAction!(ac, true);
 
-        AssertRefused(fired, InProcedureTurn);
-        AssertApproachKept(ac, phases, current, approach);
+        AssertGoesAroundOnHeadingAndEndsTheApproach(ac, fired, heading, altitudeFt);
     }
 }

@@ -717,7 +717,7 @@ While it is set, `ApproachNavigationPhase.ApplyContinuousDescentTarget`, `Proced
 
 `FinalApproachFix` (`src/Yaat.Sim/Phases/Approach/FinalApproachFix.cs`) shares one established-on-the-final check (along-final at or beyond the threshold, within `OnFinalMaxCrossTrackNm` of the centerline, distance to the landing threshold) and differs in the distance limit.
 
-`IsInside` limits to `ApproachGateDatabase.InsideFafLimitNm`, the published FAF capped at 5 nm: the speed rule's test (7110.65 §5-7-1.b.4) and the cross-runway `FOLLOW` refusal's. `IsInsidePublishedFaf` limits to the published FAF distance uncapped (`ApproachGateDatabase.InsideFafCeilingNm` when the runway has none): the altitude hold's and the bare-go-around refusal's test, so an aircraft between 5 nm and a farther FAF is still outside.
+`IsInside` limits to `ApproachGateDatabase.InsideFafLimitNm`, the published FAF capped at 5 nm: the speed rule's test (7110.65 §5-7-1.b.4) and the cross-runway `FOLLOW` refusal's. `IsInsidePublishedFaf` limits to the published FAF distance uncapped (`ApproachGateDatabase.InsideFafCeilingNm` when the runway has none): the altitude hold's test, so an aircraft between 5 nm and a farther FAF is still outside. The go-around's rule is `IsWithinFafDistanceOnCourse`: distance only, along the cleared procedure's final approach course from the landing threshold (past the threshold counts as inside), within the procedure's own FAF distance, else the runway's published FAF distance, else 5 nm.
 
 `ApproachGateDatabase.ScopedOverride` swaps in a per-async-context gate table for a test, leaving the process-wide one alone.
 
@@ -1605,7 +1605,7 @@ HoldingPatternPhase.cs         # AIM 5-3-8 holding with entry determination; Max
 ProcedureTurnPhase.cs          # AIM 5-4-9 procedure turn (PI leg): outbound on FAC reciprocal → 45° offset → 180° turn back (~225° toward the barb side from the outbound radial's distance cap) → intercept inbound. Engaged by CAPP when DCT matches PT anchor or intercept angle > 90°; altitude: entry altitude after a published lead leg, else a held altitude to the fix, then the minimum
 ApproachClearance.cs           # Record on PhaseList storing active approach state + pre-built MAP fixes; AltitudeHeldUntilEstablished flags a controller's altitude held outside the FAF
 ApproachAltitudeHold.cs        # A controller's CM/DM/forced altitude on an approach leg outside the published FAF: keeps the approach, held until established (glideslope capture or next fix); IsApproachPhase, IsOutsideFaf, HoldIfOutsideFaf, HoldAssignedOrPresentAltitude, HoldPresentAltitude, Release
-FinalApproachFix.cs            # Inside-the-FAF tests: IsInside (FAF capped at 5 nm; speed gate, FOLLOW refusal) and IsInsidePublishedFaf (uncapped; altitude hold, bare-GA refusal)
+FinalApproachFix.cs            # Inside-the-FAF tests: IsInside (FAF capped at 5 nm; speed gate, FOLLOW refusal) and IsInsidePublishedFaf (uncapped; altitude hold) and IsWithinFafDistanceOnCourse (distance along the cleared course; go-around rule)
 
 # Phases/Pattern/
 UpwindPhase / CrosswindPhase / DownwindPhase / BasePhase / PatternEntryPhase

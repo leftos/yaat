@@ -10,6 +10,8 @@
 
 ### Changed
 
+- GA is never refused for position: outside the final approach fix the aircraft flies present heading and climbs to at least 2,000 ft above the field.
+- GA inside the final approach fix while still off the course joins the course before flying the published missed approach; a GA altitude under 500 ft above the airport is refused.
 - Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).
 - APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - A go-around on a published missed approach tracks the final approach course to the missed approach point before turning, and an ILS go-around waits for the runway threshold.

@@ -3074,16 +3074,17 @@ public static partial class PilotResponder
     }
 
     /// <summary>
-    /// A bare go-around issued outside the final approach fix: the published missed approach does not start from where the
-    /// aircraft is, so the pilot refuses and asks for a vector, following the AIM §5-5-16.a.1 unable → reason → request
-    /// structure. <paramref name="where"/> is the reason clause ("we're in the procedure turn", "we're in the hold",
-    /// "we're outside the final approach fix").
+    /// A go-around altitude below 500 ft above the airport: the pilot refuses it and asks for higher, following the AIM
+    /// §5-5-16.a.1 unable → reason → request structure, the altitude said as the go-around readback says altitudes.
     /// </summary>
-    public static PilotSpeechText BuildUnableGoAroundRequestVectors(AircraftState aircraft, string where)
+    public static PilotSpeechText BuildUnableGoAroundTooLow(AircraftState aircraft, int altitudeFt)
     {
         string spoken = SpokenOwnCallsign(aircraft);
-        string terminal = $"unable go-around, {where}, request vectors.";
-        return new PilotSpeechText(terminal, $"{spoken}, {terminal}");
+        const string reason = "is too low for the go-around, request higher.";
+        return new PilotSpeechText(
+            $"unable, {PhraseologyVerbalizer.CompactAltitude(altitudeFt)} {reason}",
+            $"{spoken}, unable, {PhraseologyVerbalizer.AltitudeWords(altitudeFt)} {reason}"
+        );
     }
 
     /// <summary>

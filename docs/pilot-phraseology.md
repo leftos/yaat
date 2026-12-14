@@ -337,9 +337,9 @@ Grouped by trigger. All return `PilotSpeechText`; follow/traffic builders set `R
 
   `BuildMaximumForwardSpeed` (`SMAX`, 7110.65 §5-7-2 "MAINTAIN MAXIMUM FORWARD SPEED": the pilot reads back the instruction, which has no number: *maximum forward speed.* in both the terminal and spoken forms).
 
-  `BuildUnableGoAroundRequestVectors` (a bare `GA` outside the published final approach fix on an instrument approach: *unable go-around, we're in the procedure turn, request vectors.*, or *…we're in the hold…*, or *…we're outside the final approach fix…*).
+  `BuildUnableGoAroundTooLow` (a `GA` altitude below field elevation plus 500 ft, folded `CM`, `WAIT-` and condition-fired included: *unable, 3,000 is too low for the go-around, request higher.*, with {altitude} the one given).
 
-  The published missed approach does not start from where the aircraft is, so the pilot refuses and asks for a vector in the AIM §5-5-16.a.1 unable, reason, request structure. `CommandDispatcher.RefuseBareGoAroundOutsideFaf` sets it as `CommandResult.PilotUnable`.
+  A go-around is never refused for position, so the old "unable go-around, request vectors" refusal is gone: outside the final approach fix the pilot reads back plain "Go around". `PatternCommandHandler.GoAroundAltitudeTooLow` sets the refusal as `CommandResult.PilotUnable`; the instructor sees "GA {ft}: a go-around altitude must be at least 500 ft above the airport ({min} or higher)".
 
   `MissingReadbackClause` routes the commands that had no rule: `BuildDescendViaClause` (`DVIA`, `DVXM`), `BuildJoinRadialClause` (`JRADO`/`JRADI`), the `JAWY` line, `BuildJoinFinalApproachCourseClause` (`JFAC`), `BuildHoldingPatternClause` (`HOLDP`) and the `RWY` line. It runs before the rule path in `BuildClause`, so a null (no STAR, no active approach) falls to the verbalizer and no readback.
 
