@@ -47,7 +47,6 @@ public class ScopeKeyTableTests
     [InlineData(Key.F3)]
     [InlineData(Key.F4)]
     [InlineData(Key.F5)]
-    [InlineData(Key.F6)]
     [InlineData(Key.F7)]
     [InlineData(Key.F8)]
     [InlineData(Key.F9)]
@@ -57,13 +56,15 @@ public class ScopeKeyTableTests
         Assert.Null(ScopeKeyTable.Find(key, KeyModifiers.Alt, ScopeProfileKind.Eram));
     }
 
+    // Ctrl+F6 is ERAM's .FP; Alt+F6 binds nothing.
+    [Fact]
+    public void OnEram_AltF6FindsNothing() => Assert.Null(ScopeKeyTable.Find(Key.F6, KeyModifiers.Alt, ScopeProfileKind.Eram));
+
     [Theory]
-    [InlineData(Key.F2)]
     [InlineData(Key.F3)]
     [InlineData(Key.F4)]
     [InlineData(Key.F5)]
     [InlineData(Key.F6)]
-    [InlineData(Key.F7)]
     [InlineData(Key.F9)]
     public void OnEram_ShiftOnEveryKeyWithoutAShiftRow_FindsNothing(Key key) =>
         Assert.Null(ScopeKeyTable.Find(key, KeyModifiers.Shift, ScopeProfileKind.Eram));
@@ -74,7 +75,7 @@ public class ScopeKeyTableTests
     public void OnEram_TheStarsOnlyKeys_FindNothing(Key key) => Assert.Null(ScopeKeyTable.Find(key, KeyModifiers.None, ScopeProfileKind.Eram));
 
     [Theory]
-    [InlineData(Key.F4)]
+    [InlineData(Key.F5)]
     [InlineData(Key.End)]
     public void WithAModifier_TheBareRowIsNotFound(Key key)
     {
@@ -88,7 +89,6 @@ public class ScopeKeyTableTests
     [Theory]
     [InlineData(Key.F1)]
     [InlineData(Key.F8)]
-    [InlineData(Key.Home)]
     [InlineData(Key.PageUp)]
     public void AnUnboundKey_FindsNothing(Key key) => Assert.Null(ScopeKeyTable.Find(key, KeyModifiers.None, ScopeProfileKind.Stars));
 
@@ -134,8 +134,8 @@ public class ScopeKeyTableTests
         Assert.Equal([ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F8, KeyModifiers.None));
         Assert.Equal([ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F1, KeyModifiers.Shift));
         Assert.Equal([ScopeProfileKind.Stars], ScopeKeyTable.DialectsOf(Key.F3, KeyModifiers.Shift));
-        Assert.Empty(ScopeKeyTable.DialectsOf(Key.F2, KeyModifiers.Shift));
-        Assert.Empty(ScopeKeyTable.DialectsOf(Key.F7, KeyModifiers.Shift));
+        Assert.Equal([ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F2, KeyModifiers.Shift));
+        Assert.Equal([ScopeProfileKind.Eram], ScopeKeyTable.DialectsOf(Key.F7, KeyModifiers.Shift));
     }
 
     [Fact]
@@ -245,12 +245,10 @@ public class ScopeKeyTableTests
             (Key.F1, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Center, "CNTR"),
             (Key.F2, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Maps, "MAPS"),
             (Key.F3, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Brite, "BRITE"),
-            (Key.F4, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Leader, "LDR"),
             (Key.F5, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.CharSize, "CHAR SIZE"),
             (Key.F7, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Shift, "SHIFT"),
             (Key.F8, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Dcb, "DCB"),
             (Key.F9, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.RangeRing, "RNG RING"),
-            (Key.F11, KeyModifiers.Control, ScopeProfileKind.Stars, ScopeKeyAction.Weather, "WX"),
             (Key.Insert, KeyModifiers.None, ScopeProfileKind.Stars, ScopeKeyAction.PrefSet, "PREF SET"),
             (Key.PageUp, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.VectorLonger, "VECTOR LONGER"),
             (Key.PageDown, KeyModifiers.None, ScopeProfileKind.Eram, ScopeKeyAction.VectorShorter, "VECTOR SHORTER"),

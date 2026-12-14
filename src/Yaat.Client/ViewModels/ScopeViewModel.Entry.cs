@@ -5,10 +5,12 @@ using Microsoft.Extensions.Logging;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.Views;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.FieldMenus;
+using Yaat.Client.Views.Scope.Prefs;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Client.Views.Scope.Toolbar.Dcb;
@@ -74,6 +76,9 @@ public sealed partial class ScopeViewModel
     internal const int FeedbackLineCap = 5;
 
     internal const string NotSupportedMessage = StarsErrorText.NotSupported;
+
+    /// <summary>ERAM's answer to <c>.FP</c> with a callsign no aircraft has (the server's ERAM FLID NOT STORED).</summary>
+    internal const string FlidNotStoredMessage = "FLID NOT STORED";
 
     /// <summary>The answer to an entry that reads as neither a STARS or ERAM entry nor a <c>$</c> YAAT command.</summary>
     internal const string FormatMessage = "FORMAT - $ FOR A YAAT COMMAND";
@@ -452,9 +457,11 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Starts the entry a Radar key binds: STARS binds F2 (RP), F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO), and End
-    /// for MIN; ERAM binds F1-F9 and Shift+F1 and Shift+F8. The seed starts in place of what the preview held and drops a pending
-    /// <c>*T</c> anchor, as CRC's ResetInput does. The dialect is the profile's own; on Mixed it is the selected track's owner's,
+    /// Starts the entry a Radar key binds: STARS binds F2 (RP), F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO), End
+    /// for MIN, Ctrl+F10 (RANGE), Ctrl+F4 (LLL), Ctrl+F11 (WX), Home (.CONTACTME) and Ctrl+F6 (.FP); ERAM binds F1-F9, Shift+F1,
+    /// Shift+F2 (QD), Shift+F7 (WR), Shift+F8, Home (.CONTACTME) and Ctrl+F6 (.FP). The seed starts in place of what the preview
+    /// held and drops a pending <c>*T</c> anchor, as CRC's ResetInput does. The dialect is the profile's own; on Mixed it is the
+    /// selected track's owner's,
     /// and with no track selected or an unowned one a key only one dialect binds acts in that dialect, F9 (QB), F6 (QU) and F2 (QP) act in
     /// ERAM's, and F13 and Shift+F3 start nothing.
     /// </summary>
@@ -501,13 +508,13 @@ public sealed partial class ScopeViewModel
     }
 
     /// <summary>
-    /// Runs the action a Radar action key binds (<see cref="ScopeKeyTable.FindAction"/>): CRC's STARS DCB keys, Ctrl+F1 to
-    /// Ctrl+F11 and Ins, and ERAM's PgUp and PgDn (the vector one step longer or shorter), Ctrl+Shift+B (the default
+    /// Runs the action a Radar action key binds (<see cref="ScopeKeyTable.FindAction"/>): CRC's STARS DCB keys, Ctrl+F1, F2, F3,
+    /// F5, F7, F8 and F9 and Ins, and ERAM's PgUp and PgDn (the vector one step longer or shorter), Ctrl+Shift+B (the default
     /// brightness), Ctrl+Shift+O (the next RDB offset), Ctrl+Shift+D (the next declutter level) and Ins (insert or overstrike),
     /// by the same dialect rule as <see cref="StartKeyEntry"/>. A key that fires on its release (Ctrl+Shift+D) is only taken
-    /// here, its press and repeats running nothing; <see cref="RunKeyRelease"/> runs it. Only MAPS touches the entry, which it seeds with
-    /// <c>MAPS</c>; the others leave it as it was. With no STARS DCB on the Scope (the Mixed profile's classic bar) a key that
-    /// opens a DCB page or latches its spinner answers NOT SUPPORTED, as LDR and WX do.
+    /// here, its press and repeats running nothing; <see cref="RunKeyRelease"/> runs it. MAPS, RNG RING and PREF SET make CRC's
+    /// MAP, RR and PREF command pending in place of the entry; the others leave it as it was. With no STARS DCB on the Scope (the
+    /// Mixed profile's classic bar) a key that opens a DCB page or makes RR or PREF pending answers NOT SUPPORTED.
     /// </summary>
     /// <returns>False when the key's dialect binds it no action.</returns>
     internal bool RunKeyAction(Key key, KeyModifiers modifiers)
@@ -595,8 +602,8 @@ public sealed partial class ScopeViewModel
         }
     }
 
-    // A STARS DCB key: its pages and spinner through the bar's requests, CNTR and DCB directly, and an answer in the response
-    // area for the keys YAAT has no function for.
+    // A STARS DCB key: its pages through the bar's requests, CNTR and DCB directly, MAPS, RNG RING and PREF SET as pending
+    // commands, and an answer in the response area for a key YAAT has no function for.
     private void RunStarsAction(ScopeKeyAction action, string label)
     {
         if (DcbPageOf(action) is { } page)
@@ -617,7 +624,8 @@ public sealed partial class ScopeViewModel
                 SetBarHidden(!IsBarHidden);
                 break;
             case ScopeKeyAction.RangeRing:
-                LatchBarSpinner(ScopeButtonId.RrSize, label);
+            case ScopeKeyAction.PrefSet:
+                StartDcbPrompt(action, label);
                 break;
             default:
                 AnswerKey(KeyError(NotSupportedMessage, label));
@@ -625,14 +633,13 @@ public sealed partial class ScopeViewModel
         }
     }
 
-    // The DCB page a STARS key opens (BRITE, CHAR SIZE, SHIFT's Aux, PREF SET), or null for a key that opens none.
+    // The DCB page a STARS key opens (BRITE, CHAR SIZE, SHIFT's Aux), or null for a key that opens none.
     private static StarsDcbPage? DcbPageOf(ScopeKeyAction action) =>
         action switch
         {
             ScopeKeyAction.Brite => StarsDcbPage.Brite,
             ScopeKeyAction.CharSize => StarsDcbPage.CharSize,
             ScopeKeyAction.Shift => StarsDcbPage.Aux,
-            ScopeKeyAction.PrefSet => StarsDcbPage.Pref,
             _ => null,
         };
 
@@ -664,16 +671,20 @@ public sealed partial class ScopeViewModel
         }
     }
 
-    // Asks the STARS DCB to latch the spinner of id; with no STARS DCB on the Scope the key named label answers NOT SUPPORTED.
-    private void LatchBarSpinner(ScopeButtonId id, string label)
+    // RNG RING and PREF SET: on the STARS DCB the key makes CRC's RR or PREF command pending, PREF SET also opening the DCB's
+    // PREF page; with no STARS DCB on the Scope the key named label answers NOT SUPPORTED.
+    private void StartDcbPrompt(ScopeKeyAction action, string label)
     {
-        if (HasStarsDcb)
-        {
-            RequestBarLatch(id);
-        }
-        else
+        if (!HasStarsDcb)
         {
             AnswerKey(KeyError(NotSupportedMessage, label));
+            return;
+        }
+
+        SeedKeyEntry(ScopeKeyTable.Actions.First(row => row.Action == action));
+        if (action == ScopeKeyAction.PrefSet)
+        {
+            RequestBarPage(StarsDcbPage.Pref);
         }
     }
 
@@ -1089,8 +1100,8 @@ public sealed partial class ScopeViewModel
             return;
         }
 
-        // MIN runs on the Scope (ScopeViewModel.MinSep.cs) and sends nothing; so does MAPS and a map number.
-        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (TryRunMinSep(run, clicks) || TryRunMapToggle(run)))
+        // MIN, MAPS and a map number, RR, WX, PREF, .FP and .CONTACTME run on the Scope and send nothing (TryRunOnScope).
+        if (TryRunOnScope(run, reading, clicks))
         {
             return;
         }
@@ -1111,6 +1122,121 @@ public sealed partial class ScopeViewModel
         }
 
         await SendEntryAsync(run.Echo, sendText, SendSchemeFor(reading.Kind), seq);
+    }
+
+    // An entry the Scope runs itself, sending nothing: a supported STARS MIN (ScopeViewModel.MinSep.cs), MAPS and a map number,
+    // RR, WX and PREF (TryRunScopeKeyCommand); and the dot commands CRC's Home and Ctrl+F6 type (TryRunScopeDot).
+    private bool TryRunOnScope(EntryRun run, ScopeEntryReading reading, IReadOnlyList<string> clicks) =>
+        reading.Kind switch
+        {
+            ScopeEntryKind.Stars when reading.Supported => TryRunMinSep(run, clicks) || TryRunMapToggle(run) || TryRunScopeKeyCommand(run),
+            ScopeEntryKind.Dot => TryRunScopeDot(run),
+            _ => false,
+        };
+
+    /// <summary>
+    /// Runs CRC's RR, WX and PREF key commands on the Scope, sending nothing: RR's spacing and WX's A or C through their
+    /// <c>.scope</c> command, and PREF's set by name or, bare, its DCB page (<see cref="LoadPrefSetByKey"/>).
+    /// </summary>
+    /// <returns>False when the entry is none of these.</returns>
+    private bool TryRunScopeKeyCommand(EntryRun run)
+    {
+        if (
+            StarsEntryParser.TryRead(run.Text, run.Key)
+            is not { Need: StarsEntryNeed.ScopeCommand or StarsEntryNeed.PrefSetLoad, Translation: { } command } read
+        )
+        {
+            return false;
+        }
+
+        Main.AddHistory("", run.Echo);
+        string? refusal = null;
+        if (read.Need == StarsEntryNeed.PrefSetLoad)
+        {
+            refusal = LoadPrefSetByKey(read.PrefSetName);
+        }
+        else
+        {
+            // RR's and WX's .scope command refuses nothing: the parser reads only values it takes.
+            RunCommand(command);
+        }
+
+        ShowResponse(OnScopeAnswer(refusal, run.Echo));
+        return true;
+    }
+
+    // The answer to an entry run on the Scope: its refusal, else ACCEPT.
+    private static ScopeEntryResponse OnScopeAnswer(string? refusal, string echo) =>
+        (refusal is null) ? new ScopeEntryResponse(ScopeResponseKind.Accept, AcceptMessage, echo, []) : KeyError(refusal, echo);
+
+    // PREF: the set named name loads through .scope pref load and the DCB leaves its PREF page, as CRC's PREF finishes its DCB
+    // function; ILL PREFSET for a name no set of the position's facility has, or a facility id no pref-set folder can carry;
+    // with no name the DCB's PREF page opens.
+    private string? LoadPrefSetByKey(string? name)
+    {
+        if (name is null)
+        {
+            RequestBarPage(StarsDcbPage.Pref);
+            return null;
+        }
+
+        string? facility = Viewer.EramFacilityId;
+        if (
+            !ScopePrefSetStore.TryNormalizeName(name, out string? normalized)
+            || !ScopePrefSetStore.IsSafeFacility(facility)
+            || (PrefStore?.FindSet(facility, normalized) is null)
+        )
+        {
+            return StarsErrorText.IllegalPrefSet;
+        }
+
+        RunCommand($".scope pref load {normalized}");
+        if (IsBarSubmenuOpen)
+        {
+            LeaveBarSubmenus();
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Runs the dot commands CRC's Home and Ctrl+F6 type on the Scope, sending nothing: <c>.CONTACTME</c> answers NOT SUPPORTED
+    /// (YAAT has no contact-me message), and <c>.FP</c> opens the flight plan editor (<see cref="OpenFlightPlan"/>).
+    /// </summary>
+    /// <returns>False for any other dot command, which is sent as typed.</returns>
+    private bool TryRunScopeDot(EntryRun run)
+    {
+        string[] words = run.Text.ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words is not [".CONTACTME" or ".FP", ..])
+        {
+            return false;
+        }
+
+        Main.AddHistory("", run.Echo);
+        ShowResponse(OnScopeAnswer((words[0] == ".FP") ? OpenFlightPlan(words) : NotSupportedMessage, run.Echo));
+        return true;
+    }
+
+    // .FP [callsign]: the flight plan editor opens for the callsign's aircraft, else the selected one's, as Ctrl+click on its
+    // track opens it; a callsign no aircraft has answers NO FLIGHT on the STARS layout and ERAM's FLID NOT STORED on the
+    // others; no callsign with nothing selected, or more than one word, answers FORMAT.
+    private string? OpenFlightPlan(string[] words)
+    {
+        AircraftModel? aircraft = words switch
+        {
+            [_] => Main.SelectedAircraft,
+            [_, var callsign] => FindAircraft(callsign),
+            _ => null,
+        };
+        if (aircraft is not null)
+        {
+            FlightPlanEditorManager.Open(aircraft, Main);
+            return null;
+        }
+
+        return (words.Length != 2) ? StarsErrorText.Format
+            : IsEramEntryLayout ? FlidNotStoredMessage
+            : StarsErrorText.NoFlight;
     }
 
     /// <summary>
@@ -1330,6 +1456,12 @@ public sealed partial class ScopeViewModel
     private async Task RunEramEntryAsync(string entry, string? pickedCallsign, int seq)
     {
         Main.AddHistory("", entry);
+        if (ScopeEntryClassifier.IsUnsupportedEramEntry(entry))
+        {
+            Answer(seq, KeyError(NotSupportedMessage, entry));
+            return;
+        }
+
         Func<ScopeEramEntryDto, Task<ScopeEramEntryResultDto>> send = EramEntrySender ?? Main.SendScopeEramEntryAsync;
         try
         {

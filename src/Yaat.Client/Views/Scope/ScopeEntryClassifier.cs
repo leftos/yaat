@@ -157,9 +157,23 @@ internal static class ScopeEntryClassifier
             return (StarsEntryParser.TryRead(trimmed, null) is { } stars) ? ReadStars(stars) : Nothing;
         }
 
-        bool eram = EramEntryVerbs.All.Contains(verb.ToUpperInvariant()) || IsImpliedEramShape(trimmed, verb) || IsImpliedFlidEntry(trimmed);
+        string upperVerb = verb.ToUpperInvariant();
+        bool eram =
+            EramEntryVerbs.All.Contains(upperVerb)
+            || UnsupportedEramVerbs.Contains(upperVerb)
+            || IsImpliedEramShape(trimmed, verb)
+            || IsImpliedFlidEntry(trimmed);
         return eram ? ReadEram(trimmed, verb) : Nothing;
     }
+
+    // The ERAM verbs CRC's keys type that YAAT has no function for (IsUnsupportedEramEntry).
+    private static readonly string[] UnsupportedEramVerbs = ["QD", "WR"];
+
+    /// <summary>
+    /// Whether <paramref name="entry"/> is led by an ERAM verb CRC's keys type that YAAT has no function for (Shift+F2's QD,
+    /// Shift+F7's WR): it reads as an ERAM entry, which Enter answers NOT SUPPORTED without sending.
+    /// </summary>
+    internal static bool IsUnsupportedEramEntry(string entry) => UnsupportedEramVerbs.Contains(FirstWord(entry.Trim()).ToUpperInvariant());
 
     private static ScopeEntryReading ReadEram(string trimmed, string verb) =>
         new(ScopeEntryKind.Eram, $"ERAM {verb.ToUpperInvariant()}", trimmed, true);

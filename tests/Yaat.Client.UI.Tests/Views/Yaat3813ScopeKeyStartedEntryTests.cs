@@ -224,6 +224,8 @@ public class Yaat3813ScopeKeyStartedEntryTests
     [InlineData(Key.F3, KeyModifiers.Shift, "RD")]
     [InlineData(Key.End, KeyModifiers.None, "MIN")]
     [InlineData(Key.F10, KeyModifiers.Control, "RANGE")]
+    [InlineData(Key.F4, KeyModifiers.Control, "LLL")]
+    [InlineData(Key.F11, KeyModifiers.Control, "WX")]
     public async Task EachKey_DrawsCrcsPrompt(Key key, KeyModifiers modifiers, string prompt)
     {
         (_, ScopeViewModel scope) = await StarsScopeAsync();

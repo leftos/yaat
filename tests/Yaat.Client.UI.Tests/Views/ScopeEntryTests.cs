@@ -3770,8 +3770,8 @@ public class ScopeEntryTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.F2, RawInputModifiers.Shift)]
-    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F4, RawInputModifiers.Shift)]
+    [InlineData(Key.F5, RawInputModifiers.Shift)]
     [InlineData(Key.F1, RawInputModifiers.Control)]
     [InlineData(Key.F1, RawInputModifiers.Alt)]
     public async Task AModifiedKey_OnMixed_WithAnEramOwnedTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
@@ -3826,8 +3826,8 @@ public class ScopeEntryTests
     [AvaloniaTheory]
     [InlineData(Key.F3, RawInputModifiers.Shift)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
-    [InlineData(Key.F2, RawInputModifiers.Shift)]
-    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F4, RawInputModifiers.Shift)]
+    [InlineData(Key.F5, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Shift)]
     [InlineData(Key.End, RawInputModifiers.Control)]
     public async Task AModifiedKey_OnMixed_WithNoTrackSelected_PassesOn(Key key, RawInputModifiers modifiers)
@@ -3877,8 +3877,8 @@ public class ScopeEntryTests
     [InlineData(Key.F1, RawInputModifiers.Alt)]
     [InlineData(Key.F3, RawInputModifiers.Control)]
     [InlineData(Key.F3, RawInputModifiers.Alt)]
-    [InlineData(Key.F2, RawInputModifiers.Shift)]
-    [InlineData(Key.F7, RawInputModifiers.Shift)]
+    [InlineData(Key.F4, RawInputModifiers.Shift)]
+    [InlineData(Key.F5, RawInputModifiers.Shift)]
     public async Task AModifiedEramKey_OnEram_LeavesTheEntryAlone(Key key, RawInputModifiers modifiers)
     {
         (_, ScopeViewModel scope, ScopeView view, Window window) = await ShowScopeAsync(ScopeProfileKind.Eram);
@@ -4327,6 +4327,8 @@ public class ScopeEntryTests
         {
             FocusCanvas(window, view);
             window.DispatchKey(Key.F4, ActionModifier);
+            window.DispatchKey(Key.Enter);
+            await scope.LastEntryRun;
             ScopeEntryResponse? shown = scope.EntryResponse;
             Assert.NotNull(shown);
             List<bool> handled = WatchHandled(view);
@@ -5010,7 +5012,6 @@ public class ScopeEntryTests
             Press(window, Key.Right, 1);
             window.DispatchKey(Key.PageUp, ActionModifier);
             window.DispatchKey(Key.PageDown, ActionModifier);
-            Press(window, Key.Insert, 1);
 
             Assert.Equal([false, false, false, false], handled.Take(4));
             Assert.False(scope.IsEntryInsert);

@@ -64,6 +64,18 @@ internal enum StarsEntryNeed
     /// dispatch as the function named by <see cref="StarsEntryRead.ServerType"/>, with the translation as the parameter text.
     /// </summary>
     ServerCommand,
+
+    /// <summary>
+    /// CRC's RR and WX key commands with a value YAAT takes (a spacing of 2, 5, 10 or 20; A or C): the translation is the
+    /// <c>.scope rr size</c> or <c>.scope wx</c> command the Scope runs on itself, never sent.
+    /// </summary>
+    ScopeCommand,
+
+    /// <summary>
+    /// CRC's PREF key command: with a name (<see cref="StarsEntryRead.PrefSetName"/>) the Scope loads that pref set; bare, it
+    /// opens the DCB's PREF page. Run on the Scope, never sent.
+    /// </summary>
+    PrefSetLoad,
 }
 
 /// <summary>What a <c>*T</c> entry, or the entry completing a pending line, does by CRC's grammar.</summary>
@@ -150,6 +162,9 @@ internal sealed record StarsEntryRead(string FirstWord, string? Translation, str
 
     /// <summary>The map number typed after a <c>MAPS</c> entry (<see cref="StarsEntryNeed.MapToggle"/>), or null.</summary>
     public int? MapId { get; init; }
+
+    /// <summary>The pref set name typed after a <c>PREF</c> entry (<see cref="StarsEntryNeed.PrefSetLoad"/>), or null.</summary>
+    public string? PrefSetName { get; init; }
 
     /// <summary>The second callsign typed after a <c>MIN</c> entry, or null.</summary>
     public string? SecondCallsign { get; init; }
@@ -444,8 +459,52 @@ internal static partial class StarsEntryParser
             "RP" => ReadReposition(words),
             "CO" => ReadCoordination(words),
             "UN" => ReadUn(words),
+            "LLL" => Refused(words[0], StarsErrorText.NotSupported),
+            "RNG RING" => ReadRangeRingSpacing(words),
+            "WX" => ReadWeather(words),
+            "PREF SET" => ReadPrefSet(words),
             _ => null,
         };
+
+    // RR: CRC's Ctrl+F9 range ring spacing, one of 2, 5, 10 or 20 NM (CRC refuses 15, which YAAT's RR spinner offers), set on
+    // the Scope through .scope rr size; anything else is FORMAT. The key's command word is its DCB label, RNG RING.
+    private static StarsEntryRead ReadRangeRingSpacing(string[] words) =>
+        (words is [_, "2" or "5" or "10" or "20"])
+            ? ScopeCommand(words[0], $".scope rr size {words[1]}", "range ring spacing")
+            : Refused(words[0], StarsErrorText.Format);
+
+    // WX: CRC's Ctrl+F11 weather command. A (all levels) and C (clear) turn YAAT's one weather overlay on and off through
+    // .scope wx; a level, 1-6 with an optional E or I, has no YAAT function (YAAT draws no single levels); anything else is FORMAT.
+    private static StarsEntryRead ReadWeather(string[] words) =>
+        words switch
+        {
+            [_, "A"] => ScopeCommand(words[0], ".scope wx on", "weather"),
+            [_, "C"] => ScopeCommand(words[0], ".scope wx off", "weather"),
+            [_, var level] when WeatherLevel().IsMatch(level) => Refused(words[0], StarsErrorText.NotSupported),
+            _ => Refused(words[0], StarsErrorText.Format),
+        };
+
+    // PREF: CRC's Ins pref set command. A name loads that set on the Scope; a number (CRC's set index) has no YAAT function;
+    // bare it opens the DCB's PREF page; more than one word is FORMAT. The key's command word is its DCB label, PREF SET.
+    private static StarsEntryRead ReadPrefSet(string[] words) =>
+        words switch
+        {
+            [_] => new StarsEntryRead(words[0], "", "pref set") { Need = StarsEntryNeed.PrefSetLoad },
+            [_, var index] when index.All(char.IsAsciiDigit) => Refused(words[0], StarsErrorText.NotSupported),
+            [_, var name] => new StarsEntryRead(words[0], $".scope pref load {name}", "pref set")
+            {
+                Need = StarsEntryNeed.PrefSetLoad,
+                PrefSetName = name,
+            },
+            _ => Refused(words[0], StarsErrorText.Format),
+        };
+
+    private static StarsEntryRead ScopeCommand(string first, string command, string gloss) =>
+        new(first, command, gloss) { Need = StarsEntryNeed.ScopeCommand };
+
+    // A WX level: 1-6, then E (enhanced) or I (intense) or neither.
+    [GeneratedRegex("^[1-6][EI]?$")]
+    private static partial Regex WeatherLevel();
 
     // MIN [callsign [callsign]]: the Scope's min-sep readout, the callsigns the clicked tracks filled in (the Scope answers
     // FORMAT for a typed one, as CRC's MIN takes no text); anything else is FORMAT. The translation is the entry as typed,

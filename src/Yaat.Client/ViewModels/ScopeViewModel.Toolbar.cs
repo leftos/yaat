@@ -73,9 +73,6 @@ public sealed partial class ScopeViewModel
     /// </summary>
     internal event EventHandler<StarsDcbPage>? BarPageRequested;
 
-    /// <summary>Raised by a Radar DCB key for the STARS DCB to latch the spinner tile of a Scope button, as a press on it does.</summary>
-    internal event EventHandler<ScopeButtonId>? BarLatchRequested;
-
     /// <summary>Raised by <see cref="LeaveBarSubmenus"/>: each bar on the Scope leaves what it holds open as it does on a hide.</summary>
     internal event EventHandler? BarSubmenusLeaving;
 
@@ -96,9 +93,6 @@ public sealed partial class ScopeViewModel
 
     // Asks the STARS DCB to show page (BarPageRequested).
     private void RequestBarPage(StarsDcbPage page) => BarPageRequested?.Invoke(this, page);
-
-    // Asks the STARS DCB to latch the spinner tile of id (BarLatchRequested).
-    private void RequestBarLatch(ScopeButtonId id) => BarLatchRequested?.Invoke(this, id);
 
     /// <summary>The wheel accumulator of the spinner with <paramref name="id"/>, made on first use.</summary>
     internal ScrollStepAccumulator SpinnerScroll(ScopeButtonId id)

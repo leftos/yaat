@@ -438,8 +438,10 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A key the profile's key table binds starts its entry (F2, F3, F4, F5, F6, F7, F9, F11, F13, Shift+F3, End and Ctrl+F10 on STARS;
-    // F1-F9, Shift+F1 and Shift+F8 on ERAM) or runs its action (CRC's STARS DCB keys, Ctrl+F1 to Ctrl+F11 and Ins; ERAM's PgUp, PgDn,
+    // A key the profile's key table binds starts its entry (F2 (RP), F3, F4, F5, F6 (DA), F7, F9 (VP), F11, F13 and Shift+F3 (CO),
+    // End for MIN, Ctrl+F10 (RANGE), Ctrl+F4 (LLL), Ctrl+F11 (WX), Home (.CONTACTME) and Ctrl+F6 (.FP) on STARS; F1-F9, Shift+F1,
+    // Shift+F2 (QD), Shift+F7 (WR), Shift+F8, Home (.CONTACTME) and Ctrl+F6 (.FP) on ERAM) or runs its action (CRC's STARS DCB
+    // keys, Ctrl+F1, F2, F3, F5, F7, F8 and F9 and Ins; ERAM's PgUp, PgDn,
     // Ctrl+Shift+B, Ctrl+Shift+O and Ins; Ctrl+Shift+D's press is only taken, OnCanvasKeyUp runs it); a key the table binds nowhere,
     // or with another modifier, passes on. On macOS Cmd reads as Ctrl, as the Radar's other action chords do.
     private static bool RunScopeKey(ScopeViewModel vm, KeyEventArgs e)
