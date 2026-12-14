@@ -1,4 +1,3 @@
-using System.Globalization;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -47,10 +46,12 @@ public class PushTaxiwayTailFacingTests
     /// <c>PUSH Y FACE S</c> off C8 has to turn the nose from 339° to south onto Y's line past its north end. LayoutInspector
     /// probe (<c>--airport SFO --distance 962 481</c>): "Distance #962 → #481: 249.3 ft (0.0410 nm) straight-line, bearing
     /// 192.2°" — gate C8 (#962, hdg 339) to Y's north end at Y/BC (#481). The best line capture swings the B739's centre
-    /// past Y's centreline by more than half its 117 ft span, so the push is refused for overshooting Y.
+    /// past Y's centreline by more than half its 117 ft span, past Y's north end, so the planner stops it on that dead end
+    /// with a faced push-pull instead (YAAT-3786, accepted by the owner): Push Straight 70 ft, Push TurnTo 137 ft, Pull
+    /// ViaLine 126 ft, ending nose 209.0°.
     /// </summary>
     [Fact]
-    public void PushOntoY_FromC8_FaceSouth_RefusedForOvershootingY()
+    public void PushOntoY_FromC8_FaceSouth_PlansAPushPullOntoY()
     {
         AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("SFO");
         if (layout is null)
@@ -58,19 +59,29 @@ public class PushTaxiwayTailFacingTests
             return;
         }
 
-        (CommandResult result, _) = PushFromC8(layout, "PUSH Y FACE S");
+        (CommandResult result, AircraftState ac) = PushFromC8(layout, "PUSH Y FACE S");
 
-        Assert.False(result.Success, $"PUSH Y FACE S off C8 was accepted: {result.Message}");
-        const string Prefix = "Unable, the move to taxiway Y would take the aircraft ";
-        string message = result.Message ?? "";
-        Assert.StartsWith(Prefix, message, StringComparison.Ordinal);
-        Assert.EndsWith(" ft past taxiway Y. To force it: PUSHF Y FACE S", message, StringComparison.Ordinal);
-        double overshootFt = double.Parse(
-            message[Prefix.Length..message.IndexOf(" ft past", StringComparison.Ordinal)],
-            CultureInfo.InvariantCulture
+        Assert.True(result.Success, $"PUSH Y FACE S off C8 was refused: {result.Message}");
+        Assert.Equal("Push onto Y, face south", result.Message);
+        List<TugMove> moves = [.. Assert.IsType<PhaseList>(ac.Phases).Phases.OfType<PushbackPhase>().Select(p => p.Move)];
+        TugSimulation flown = TugKinematics.Simulate(
+            new PushbackPose(ac.Position, ac.TrueHeading.Degrees),
+            moves,
+            AircraftFootprint.FromType(ac.AircraftType),
+            TugMovePlanner.StepFt
         );
-        double halfSpanFt = TugPathCheck.MaxTaxiwayOvershootFt(AircraftFootprint.FromType("B739"));
-        Assert.True(overshootFt > halfSpanFt, $"the premise: the {overshootFt} ft overshoot is over the B739's {halfSpanFt:F1} ft half-span");
+        (PushbackLegKind Kind, TugMoveShape Shape, double Ft)[] expected =
+        [
+            (PushbackLegKind.Push, TugMoveShape.Straight, 70.0),
+            (PushbackLegKind.Push, TugMoveShape.TurnTo, 137.0),
+            (PushbackLegKind.Pull, TugMoveShape.ViaLine, 126.0),
+        ];
+        Assert.Equal(expected.Select(e => (e.Kind, e.Shape)), moves.Select(m => (m.Kind, m.Shape)));
+        Assert.All(expected.Zip(flown.Moves), p => Assert.InRange(p.Second.PathLengthFt, p.First.Ft - 2.0, p.First.Ft + 2.0));
+        Assert.Equal(1, moves.Zip(moves.Skip(1)).Count(p => p.First.Kind != p.Second.Kind));
+        Assert.InRange(TugMovePlanner.AbsDiffDeg(flown.End.NoseTrueDeg, 209.0), 0.0, 1.0);
+        double fromDeadEndFt = GeoMath.DistanceNm(layout.Nodes[481].Position, flown.End.Position) * GeoMath.FeetPerNm;
+        Assert.True(fromDeadEndFt <= 3.0, $"the push-pull ended {fromDeadEndFt:F1} ft from Y's dead end #481");
     }
 
     private static (CommandResult Result, AircraftState Aircraft) PushFromC8(AirportGroundLayout layout, string command)

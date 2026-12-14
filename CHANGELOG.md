@@ -18,6 +18,7 @@
 ### Fixed
 
 - A vectored approach intercept still closing on the course no longer gives up after a fixed 3 minutes.
+- PUSH onto a taxiway that ends short of the push, such as Oakland stand 24 PUSH TE FACE S, pushes back, turns near the taxiway and pulls onto its end.
 - The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.
 - A wildcard taxi such as "@2*" and a gate-area taxi pick any free stand of the aircraft's design group, so tightly spaced stands like Oakland's take their usual airliners.
 - Speed adjustments on final stop at the final approach fix when it is closer than 5 NM, as 7110.65 5-7-1 says, for SPD, crossing speeds and auto-cancel alike.

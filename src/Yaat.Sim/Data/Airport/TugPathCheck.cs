@@ -24,7 +24,17 @@ internal enum TugPathSeverity
 /// <param name="Severity">The rule the refusal comes from.</param>
 /// <param name="Message">What the controller sees.</param>
 /// <param name="Taxiway">The taxiway a taxiway-overshoot or movement-area refusal names; null for every other rule.</param>
-internal readonly record struct TugPathRefusal(TugPathSeverity Severity, string Message, string? Taxiway);
+/// <param name="PastEnd">
+/// The end of the taxiway a taxiway-overshoot refusal's farthest reach ran past, when that reach was measured past an end
+/// of the taxiway's charted polyline; null for a reach past the centreline abeam it, a tow measured on the extended line
+/// from beyond the end it started past, and every other rule.
+/// </param>
+internal readonly record struct TugPathRefusal(TugPathSeverity Severity, string Message, string? Taxiway, TugTaxiwayEndPast? PastEnd);
+
+/// <summary>A taxiway end a move ran past: the charted end point and the direction out past it along the end edge's line.</summary>
+/// <param name="End">The charted end: the end node, or the corner the fillet pass rounded off there.</param>
+/// <param name="OutwardTrueDeg">The direction out past the end along the end edge's line, degrees true.</param>
+internal readonly record struct TugTaxiwayEndPast(LatLon End, double OutwardTrueDeg);
 
 /// <summary>How the flown-path check judges a goal's taxiways.</summary>
 /// <param name="ExemptNames">Pavement the movement-area rule lets the fuselage cross.</param>
@@ -564,7 +574,12 @@ public sealed class TugPathCheck
             {
                 if (SideWithinRunway(FootprintSides(pose), runway))
                 {
-                    return new TugPathRefusal(TugPathSeverity.Runway, $"Unable, {subject} would put the aircraft on runway {runway.Name}", null);
+                    return new TugPathRefusal(
+                        TugPathSeverity.Runway,
+                        $"Unable, {subject} would put the aircraft on runway {runway.Name}",
+                        null,
+                        null
+                    );
                 }
             }
         }
@@ -647,7 +662,7 @@ public sealed class TugPathCheck
         {
             if (SideCrossesAny(FootprintSides(pose), _holdEdges))
             {
-                return new TugPathRefusal(TugPathSeverity.HoldingPosition, $"Unable, {subject} reaches a runway holding position", null);
+                return new TugPathRefusal(TugPathSeverity.HoldingPosition, $"Unable, {subject} reaches a runway holding position", null, null);
             }
         }
 
@@ -685,7 +700,12 @@ public sealed class TugPathCheck
             {
                 if (NearestCornerFt(pose, _nearPieces) < limitFt)
                 {
-                    return new TugPathRefusal(TugPathSeverity.HoldingPosition, $"Unable, {subject} moves deeper toward runway {band.Name}", null);
+                    return new TugPathRefusal(
+                        TugPathSeverity.HoldingPosition,
+                        $"Unable, {subject} moves deeper toward runway {band.Name}",
+                        null,
+                        null
+                    );
                 }
             }
         }
@@ -919,7 +939,7 @@ public sealed class TugPathCheck
 
         LogCrossing(subject, poses[^1], under);
         _named.Add(under.Name);
-        return new TugPathRefusal(TugPathSeverity.MovementArea, $"Unable, {markedPoint} is on taxiway {under.Name}", under.Name);
+        return new TugPathRefusal(TugPathSeverity.MovementArea, $"Unable, {markedPoint} is on taxiway {under.Name}", under.Name, null);
     }
 
     /// <summary>
@@ -947,7 +967,8 @@ public sealed class TugPathCheck
             var crossing = new TugPathRefusal(
                 TugPathSeverity.MovementArea,
                 $"Unable, {sample.Subject} would put the aircraft on taxiway {edge.Name}",
-                edge.Name
+                edge.Name,
+                null
             );
             if (StopsAt(crossing, all))
             {
@@ -1025,15 +1046,15 @@ public sealed class TugPathCheck
 
         Pt start = poses[0].Position;
         bool measuredOnTheLine = StaysWithinTheStartsOverrun(poses, centreline);
-        (double PastFt, LocalPose Pose) farthest = (0.0, poses[0]);
+        (double PastFt, LocalPose Pose, TaxiwayEnd? End) farthest = (0.0, poses[0], null);
         foreach (LocalPose pose in poses)
         {
-            double pastFt = measuredOnTheLine
-                ? PastCentrelineLineFt(pose.Position, start, centreline)
-                : PastCentrelineFt(pose.Position, start, centreline);
+            (double pastFt, TaxiwayEnd? end) = measuredOnTheLine
+                ? (PastCentrelineLineFt(pose.Position, start, centreline), null)
+                : PastCentreline(pose.Position, start, centreline);
             if (pastFt > farthest.PastFt)
             {
-                farthest = (pastFt, pose);
+                farthest = (pastFt, pose, end);
             }
         }
 
@@ -1056,10 +1077,15 @@ public sealed class TugPathCheck
             ? new TugPathRefusal(
                 TugPathSeverity.TaxiwayOvershoot,
                 $"Unable, {subject} would take the aircraft {farthest.PastFt:F0} ft past taxiway {taxiway}",
-                taxiway
+                taxiway,
+                farthest.End is { } passed ? EndPast(passed) : null
             )
             : null;
     }
+
+    /// <summary>A taxiway end in the local frame as the geographic end and outward direction a refusal records.</summary>
+    private TugTaxiwayEndPast EndPast(TaxiwayEnd end) =>
+        new(Geo(end.Node), new TrueHeading(Math.Atan2(end.Outward.X, end.Outward.Y) / DegToRad).Degrees);
 
     /// <summary>
     /// How far <paramref name="point"/> lies past the centreline, feet, measured against the taxiway's charted polyline
@@ -1068,15 +1094,21 @@ public sealed class TugPathCheck
     /// <paramref name="point"/> is on the far side of that edge's line from <paramref name="start"/> (see
     /// <see cref="OnFarSide"/>), else zero.
     /// </summary>
-    private static double PastCentrelineFt(Pt point, Pt start, List<EdgeSegment> centreline)
+    private static double PastCentrelineFt(Pt point, Pt start, List<EdgeSegment> centreline) => PastCentreline(point, start, centreline).PastFt;
+
+    /// <summary>
+    /// <see cref="PastCentrelineFt"/> with the end of the taxiway the distance was measured past, or null when it was
+    /// measured abeam the centreline.
+    /// </summary>
+    private static (double PastFt, TaxiwayEnd? End) PastCentreline(Pt point, Pt start, List<EdgeSegment> centreline)
     {
         (EdgeSegment nearest, double nearestFt) = NearestEdge(point, centreline);
         if (PastEnd(point, nearest, centreline) is { } pastEnd)
         {
-            return pastEnd.OverrunFt;
+            return (pastEnd.OverrunFt, pastEnd.End);
         }
 
-        return OnFarSide(point, start, nearest) ? nearestFt : 0.0;
+        return (OnFarSide(point, start, nearest) ? nearestFt : 0.0, null);
     }
 
     /// <summary>

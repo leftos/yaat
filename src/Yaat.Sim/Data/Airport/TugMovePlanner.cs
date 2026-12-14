@@ -783,6 +783,12 @@ public sealed record ResolvedTugGoal
     public bool PassThrough { get; init; }
 
     /// <summary>
+    /// The goal is the faced stop inside a taxiway's dead end that a taxiway-line push running past that end is planned
+    /// onto instead; off a stand it also gets the T3N push-near candidates.
+    /// </summary>
+    internal bool DeadEndStop { get; init; }
+
+    /// <summary>
     /// Taxiway names the movement-area check lets the fuselage cross: the taxiway behind the stand a plan starts on. A
     /// taxiway goal is judged by its overshoot instead (<see cref="OvershootTaxiways"/>); its own taxiway here only keeps
     /// it out of the swept-pavement debug log. A node goal's own taxiways are not exempt by name: they are judged by
@@ -1052,6 +1058,12 @@ internal sealed class TugCandidate
     /// end on the stop with the facing.
     /// </summary>
     internal bool IsForcedFallback { get; init; }
+
+    /// <summary>
+    /// A T3N push-near candidate (<c>TugPlanBuilder.PushNearCandidates</c>), which ranks above any other candidate with as
+    /// many reversals; only a dead-end stop's goal (<see cref="ResolvedTugGoal.DeadEndStop"/>) has them.
+    /// </summary>
+    internal bool PushNear { get; init; }
 
     internal IReadOnlyList<TugMoveTrace> Traces => _traces;
 
@@ -1812,12 +1824,7 @@ internal sealed class TugPlanBuilder
         if (best is null)
         {
             hintMissed = tally.HintDropped;
-            refusal = Refusal(goal, tally);
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug("Tug {Subject}: refused: {Refusal}", goal.Subject, refusal);
-            }
-            return false;
+            return TryDeadEndStop(goal, candidates, tally, offStand, out refusal);
         }
 
         refusal = string.Empty;
@@ -1839,6 +1846,77 @@ internal sealed class TugPlanBuilder
         Commit(best, goal);
         return true;
     }
+
+    /// <summary>
+    /// When a goal kept no candidate: the plan onto its dead-end stop (<see cref="DeadEndStopGoal"/>) when it has one and
+    /// a candidate onto it is kept; else the goal's refusal stands.
+    /// </summary>
+    private bool TryDeadEndStop(ResolvedTugGoal goal, List<TugCandidate> candidates, TugChoiceTally tally, bool offStand, out string refusal)
+    {
+        if ((DeadEndStopGoal(goal, candidates, tally) is { } deadEnd) && TryPlanResolved(deadEnd, offStand, out _, out _))
+        {
+            refusal = string.Empty;
+            return true;
+        }
+
+        refusal = Refusal(goal, tally);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Tug {Subject}: refused: {Refusal}", goal.Subject, refusal);
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The faced stop a taxiway-line push is planned onto when its one push was refused for running past an end of the
+    /// goal's taxiway (<see cref="PassedEnd"/>): on the charted end the flown-path check measured the overrun from, facing
+    /// the goal's facing snapped to the end edge's line there. Null for any other goal or refusal.
+    /// </summary>
+    private static ResolvedTugGoal? DeadEndStopGoal(ResolvedTugGoal goal, List<TugCandidate> candidates, TugChoiceTally tally)
+    {
+        if (PassedEnd(goal, candidates, tally) is not { } end)
+        {
+            return null;
+        }
+
+        double facingDeg =
+            TugMovePlanner.AbsDiffDeg(end.OutwardTrueDeg, goal.FacingTrueDeg) <= AheadDeg
+                ? end.OutwardTrueDeg
+                : new TrueHeading(end.OutwardTrueDeg).ToReciprocal().Degrees;
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "Tug {Subject}: the push runs past {Taxiway}'s end at {End}; planning a stop there facing {FacingDeg:F0}°",
+                goal.Subject,
+                goal.Goal.TaxiwayName,
+                end.End,
+                facingDeg
+            );
+        }
+
+        return goal with
+        {
+            Shape = TugGoalShape.Faced,
+            Stop = end.End,
+            FacingTrueDeg = facingDeg,
+            DeadEndStop = true,
+        };
+    }
+
+    /// <summary>
+    /// The end of the goal's own taxiway a taxiway-line goal's one push (<see cref="SingleCandidate"/>: no stop past a point,
+    /// no facing taxiway) was refused for running past, as the flown-path check recorded it
+    /// (<see cref="TugPathRefusal.PastEnd"/>); null for any other goal, or a refusal measured abeam the taxiway.
+    /// </summary>
+    private static TugTaxiwayEndPast? PassedEnd(ResolvedTugGoal goal, List<TugCandidate> candidates, TugChoiceTally tally) =>
+        (goal.Shape == TugGoalShape.TaxiwayLine)
+        && (goal.Goal.StopAt is null)
+        && (goal.Goal.ThenAlong.Count == 0)
+        && (candidates is [{ FacingJunction: null }])
+        && (tally.PathRefusal is { Severity: TugPathSeverity.TaxiwayOvershoot, Taxiway: { } overshot, PastEnd: { } end })
+        && string.Equals(overshot, goal.Goal.TaxiwayName, StringComparison.OrdinalIgnoreCase)
+            ? end
+            : null;
 
     /// <summary>
     /// A forced tow's last resort when a faced goal kept no candidate, no candidate was refused by the flown-path check and
@@ -2583,12 +2661,14 @@ internal sealed class TugPlanBuilder
     }
 
     /// <summary>
-    /// <see cref="Choose"/>'s ranking (<see cref="IsBetter"/>) with one key between the reversal count and the rest: a
-    /// candidate staying out of the empty stands' footprints (<see cref="StaysOutOfEmptyStands"/>) beats one entering them.
+    /// <see cref="Choose"/>'s ranking (<see cref="IsBetter"/>) with one key added after the reversal count and the T3N
+    /// push-near preference (<see cref="RanksByReversalsThenPushNear"/>), before the rest: a candidate staying out of the
+    /// empty stands' footprints (<see cref="StaysOutOfEmptyStands"/>) beats one entering them. So a T3N candidate outranks
+    /// any other with as many reversals even when it enters an empty stand the other stays out of.
     /// </summary>
     private bool IsBetterClear(ResolvedTugGoal goal, bool offStand, TugCandidate candidate, TugCandidate? best)
     {
-        if ((best is null) || (candidate.Reversals != best.Reversals))
+        if ((best is null) || (candidate.Reversals != best.Reversals) || (candidate.PushNear != best.PushNear))
         {
             return IsBetter(goal, offStand, candidate, best);
         }
@@ -3071,6 +3151,7 @@ internal sealed class TugPlanBuilder
                 return true;
             case TugGoalShape.Faced:
                 candidates = FacedCandidates(goal, pushOff);
+                candidates.AddRange(PushNearCandidates(goal, standPushOff));
                 return true;
             case TugGoalShape.TaxiwayLine when TaxiwayLineCandidates(goal, pushOff) is { Count: > 0 } lined:
                 candidates = lined;
@@ -3120,6 +3201,87 @@ internal sealed class TugPlanBuilder
         }
 
         return candidates;
+    }
+
+    /// <summary>
+    /// T3N, push-near, for a dead-end stop's goal off a stand (<see cref="ResolvedTugGoal.DeadEndStop"/>): the lead is the
+    /// stand push-off and a straight push on along the push-back heading to the push-near point (<see cref="PushNearPoint"/>),
+    /// built as a to-node move (<see cref="TryToNodeCandidate"/>); then each faced template from there. Nothing for any other
+    /// goal, or when there is no push-near point.
+    /// </summary>
+    private List<TugCandidate> PushNearCandidates(ResolvedTugGoal goal, TugMove? standPushOff)
+    {
+        if (!goal.DeadEndStop || (standPushOff is null) || (PushNearPoint(goal) is not { } near))
+        {
+            return [];
+        }
+
+        if (!TryToNodeCandidate(goal with { Stop = near }, standPushOff, out List<TugCandidate> leads, out _) || !leads[0].Flyable)
+        {
+            return [];
+        }
+
+        TugCandidate lead = leads[0];
+        return [.. FacedCandidatesFrom(lead, goal).Select(arrival => Joined(lead, arrival))];
+    }
+
+    /// <summary>The least closing rate on the goal's line, ft per ft of push, the push-near point is found for.</summary>
+    private const double MinClosingRate = 0.1;
+
+    /// <summary>
+    /// The point on the push-back ray from the stand where the reference point is one routine turn radius from the goal's
+    /// line, or — when the ray moves away from the line — the ray's closest approach to the stop, and never past that closest
+    /// approach; null when the ray runs too nearly parallel to the line (closing at under 0.1 ft per foot, as
+    /// <see cref="LaneCrossingFt"/> takes it) or the point lies within the stand push-off.
+    /// </summary>
+    private LatLon? PushNearPoint(ResolvedTugGoal goal)
+    {
+        TrueHeading travel = new TrueHeading(_end.NoseTrueDeg).ToReciprocal();
+        var line = new TrueHeading(goal.FacingTrueDeg);
+        double OffLineFt(LatLon point) => GeoMath.SignedCrossTrackDistanceNm(point, goal.Stop, line) * GeoMath.FeetPerNm;
+        double offFt = OffLineFt(_end.Position);
+        double closingPerFt = -Math.Sign(offFt) * (OffLineFt(GeoMath.ProjectPoint(_end.Position, travel, 1.0 / GeoMath.FeetPerNm)) - offFt);
+        double radiusFt = TugKinematics.TurnRadiusFt(_request.Footprint, tight: false);
+        double closestFt = TugMovePlanner.AlongFt(goal.Stop, _end.Position, travel.Degrees);
+        if (Math.Abs(closingPerFt) < MinClosingRate)
+        {
+            return null;
+        }
+
+        double alongFt = Math.Min(closingPerFt > 0.0 ? (Math.Abs(offFt) - radiusFt) / closingPerFt : closestFt, closestFt);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Tug {Subject}: push-near point {AlongFt:F1} ft back along the stand heading", goal.Subject, alongFt);
+        }
+
+        return alongFt > (_request.Footprint.LengthFt / 2.0) ? GeoMath.ProjectPoint(_end.Position, travel, alongFt / GeoMath.FeetPerNm) : null;
+    }
+
+    /// <summary>The faced-goal candidates (<see cref="FacedCandidates"/>) built from where <paramref name="lead"/> ends.</summary>
+    private List<TugCandidate> FacedCandidatesFrom(TugCandidate lead, ResolvedTugGoal goal)
+    {
+        (PushbackPose end, PushbackLegKind? lastKind) = (_end, _lastKind);
+        (_end, _lastKind) = (lead.End, lead.LastKind);
+        try
+        {
+            return FacedCandidates(goal, pushOff: null);
+        }
+        finally
+        {
+            (_end, _lastKind) = (end, lastKind);
+        }
+    }
+
+    /// <summary>A T3N candidate: <paramref name="lead"/>'s moves, then <paramref name="arrival"/>'s, flown from the plan's end.</summary>
+    private TugCandidate Joined(TugCandidate lead, TugCandidate arrival)
+    {
+        var joined = new TugCandidate($"T3N push-near, {arrival.Template}", _request.Footprint, _end, _lastKind) { PushNear = true };
+        foreach (TugMoveTrace trace in lead.Traces.Concat(arrival.Traces))
+        {
+            joined.Add(trace.Move);
+        }
+
+        return joined;
     }
 
     /// <summary>
@@ -4665,9 +4827,9 @@ internal sealed class TugPlanBuilder
             return IsShorterTow(candidate, best);
         }
 
-        if (candidate.Reversals != best.Reversals)
+        if (RanksByReversalsThenPushNear(candidate, best) is { } first)
         {
-            return candidate.Reversals < best.Reversals;
+            return first;
         }
 
         if (IsLaneGoal(goal, offStand))
@@ -4685,6 +4847,18 @@ internal sealed class TugPlanBuilder
 
         return candidate.PathLengthFt < best.PathLengthFt;
     }
+
+    /// <summary>
+    /// The first ranking keys: fewer reversals, then — with as many — a T3N push-near candidate over any other; null when
+    /// both tie. In the keep off the movement area this comes ahead of the empty-stands key (<see cref="IsBetterClear"/>).
+    /// With parked neighbours the room comes first: the T3N preference applies only among the candidates the
+    /// clearance-band room filter (<see cref="BestWithinClearanceBand"/>) and the taxiway-clearance key of the keep off the
+    /// movement area (<see cref="KeepOffTheMovementArea"/>) leave.
+    /// </summary>
+    private static bool? RanksByReversalsThenPushNear(TugCandidate candidate, TugCandidate best) =>
+        (candidate.Reversals != best.Reversals) ? candidate.Reversals < best.Reversals
+        : (candidate.PushNear != best.PushNear) ? candidate.PushNear
+        : null;
 
     /// <summary>
     /// How forced fallback candidates rank against each other: the shorter tow, then the fewer reversals. The fallback
@@ -4937,7 +5111,12 @@ internal sealed class TugPlanBuilder
                         foul.AlongFt
                     );
                 }
-                return new TugPathRefusal(TugPathSeverity.ParkedNeighbour, $"Unable, {goal.Subject} would swing into {neighbour.Describe()}", null);
+                return new TugPathRefusal(
+                    TugPathSeverity.ParkedNeighbour,
+                    $"Unable, {goal.Subject} would swing into {neighbour.Describe()}",
+                    null,
+                    null
+                );
             }
         }
 
