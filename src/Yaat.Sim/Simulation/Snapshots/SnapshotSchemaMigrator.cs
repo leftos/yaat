@@ -563,6 +563,10 @@ public static class SnapshotSchemaMigrator
         //   its target altitude as before. GoAroundPhaseDto.MapDistanceNm removed: the MAP is a position (MapFixLat, MapFixLon),
         //   the runway threshold for a runway-fix MAP. An older snapshot carrying it (a MapInboundCourseDeg with no MapFixLat)
         //   takes the runway threshold as the MAP on its first tick after the restore.
+
+        // V61 (no bump): GoAroundPhaseDto.LegIsCourse added, the first missed leg's LegTrueCourseDeg is a CA or FA course, flown
+        //   past the MAP as a track corrected for the wind; written only when true, and an older snapshot reads null and flies
+        //   the leg as a heading, uncorrected, as before.
         if ((snapshot.SchemaVersion < 61) && (snapshot.Scenario is { } scenario))
         {
             AutoGoAroundReasons legacy = AutoGoAroundReasonsExtensions.SimDefault;

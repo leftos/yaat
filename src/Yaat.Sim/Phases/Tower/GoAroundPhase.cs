@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -60,6 +61,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             MapFixLon = _mapFix?.Lon,
             MapInboundCourseDeg = _mapInboundCourse?.Degrees,
             LegTrueCourseDeg = _legTrueCourse?.Degrees,
+            LegIsCourse = _legIsCourse ? true : null,
         };
 
     public static GoAroundPhase FromSnapshot(GoAroundPhaseDto dto)
@@ -85,6 +87,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         phase._mapInboundCourse = dto.MapInboundCourseDeg is { } inbound ? TrueHeading.FromSnapshot(inbound) : null;
         phase._mapFromThreshold = (phase._mapInboundCourse is not null) && (phase._mapFix is null);
         phase._legTrueCourse = dto.LegTrueCourseDeg is { } leg ? TrueHeading.FromSnapshot(leg) : null;
+        phase._legIsCourse = dto.LegIsCourse == true;
         return phase;
     }
 
@@ -136,6 +139,14 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     /// declination as the go-around starts, as an assigned heading is); null otherwise, when the runway heading is flown.
     /// </summary>
     private TrueHeading? _legTrueCourse;
+
+    /// <summary>
+    /// Whether <see cref="_legTrueCourse"/> is a course (a CA or FA leg), flown past the MAP as a track corrected for the wind:
+    /// ARINC 424 codes a CA or FA leg as a course, tracked, and a VA leg as a heading, flown uncorrected, and the missed
+    /// approach's obstacle protection lies only along its segment (AIM 5-4-21.h). False for a VA heading, and on a go-around
+    /// restored from a snapshot without the flag.
+    /// </summary>
+    private bool _legIsCourse;
 
     /// <summary>
     /// When true, the aircraft re-enters the traffic pattern after the go-around climb.
@@ -297,6 +308,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     {
         ApproachClearance? clearance = ctx.Aircraft.Phases?.ActiveApproach;
         _legTrueCourse = clearance?.MissedApproachFirstLegCourse?.TrueDirection(ctx.Aircraft.Declination);
+        _legIsCourse = clearance?.MissedApproachFirstLegCourse?.IsCourse == true;
         _mapInboundCourse = clearance?.FinalApproachCourse ?? _runwayTrueHeading;
         CifpApproachProcedure? procedure =
             clearance?.Procedure
@@ -344,8 +356,9 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
     /// <summary>
     /// The course the go-around flies. Waiting for the missed approach point, the final approach course held as a track in
     /// the wind until the MAP (AIM 5-4-21.b, AIM 5-5-5.a.4: the procedure is flown to the MAP before any turn), then the first
-    /// leg's course when it turns at a coded altitude, else the runway heading (on the hand-over path, flown past the MAP only
-    /// while below <see cref="NoTurnAgl"/>); with no MAP to wait for, the runway heading.
+    /// leg's course when it turns at a coded altitude (a CA or FA course held as a track in the wind, a VA heading as it is),
+    /// else the runway heading (on the hand-over path, flown past the MAP only while below <see cref="NoTurnAgl"/>); with no MAP
+    /// to wait for, the runway heading.
     /// </summary>
     private TrueHeading GoAroundCourse(PhaseContext ctx)
     {
@@ -360,7 +373,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
             return new TrueHeading(inbound.Degrees + correction);
         }
 
-        return _legTrueCourse ?? _runwayTrueHeading;
+        return (_legTrueCourse is { } leg) ? ApproachNavigationPhase.HeadingFlown(ctx, leg, _legIsCourse) : _runwayTrueHeading;
     }
 
     /// <summary>
@@ -425,6 +438,7 @@ public sealed class GoAroundPhase : Phase, IPendingPursuitClimb
         _mapFix = null;
         _mapInboundCourse = null;
         _legTrueCourse = null;
+        _legIsCourse = false;
         _mapFromThreshold = false;
         AssignedMagneticHeading = null;
         _headingAssigned = false;

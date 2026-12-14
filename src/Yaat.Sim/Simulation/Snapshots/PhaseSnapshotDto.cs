@@ -1464,6 +1464,11 @@ public sealed class GoAroundPhaseDto : PhaseDto
     /// <summary>The missed approach's first-leg course (true) the go-around flies to its turn; written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? LegTrueCourseDeg { get; init; }
+
+    /// <summary>The first-leg course is a course (a CA or FA leg), flown as a track corrected for the wind; written only when true,
+    /// and absent reads as a heading flown as it is, as a snapshot taken before it existed flew it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegIsCourse { get; init; }
 }
 
 public sealed class HelicopterTakeoffPhaseDto : PhaseDto

@@ -611,7 +611,7 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>A heading as it is; a course as the heading that holds it as a track in the wind.</summary>
-    private static TrueHeading HeadingFlown(PhaseContext ctx, TrueHeading headingOrCourse, bool isCourse) =>
+    internal static TrueHeading HeadingFlown(PhaseContext ctx, TrueHeading headingOrCourse, bool isCourse) =>
         isCourse
             ? new TrueHeading(
                 headingOrCourse.Degrees
