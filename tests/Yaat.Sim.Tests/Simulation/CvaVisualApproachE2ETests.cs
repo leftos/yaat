@@ -112,8 +112,8 @@ public class CvaVisualApproachE2ETests(ITestOutputHelper output)
 
         var phaseTypes = aircraft.Phases.Phases.Select(p => p.GetType()).ToList();
         output.WriteLine($"Phases after CVA: [{string.Join(", ", phaseTypes.Select(t => t.Name))}]");
-        Assert.Contains(typeof(PatternEntryPhase), phaseTypes);
-        Assert.Contains(typeof(DownwindPhase), phaseTypes);
+        Assert.DoesNotContain(typeof(PatternEntryPhase), phaseTypes);
+        Assert.Equal(typeof(DownwindPhase), phaseTypes[0]);
         Assert.Contains(typeof(BasePhase), phaseTypes);
         Assert.Contains(typeof(FinalApproachPhase), phaseTypes);
         Assert.Contains(typeof(LandingPhase), phaseTypes);

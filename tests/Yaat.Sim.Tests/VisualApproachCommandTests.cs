@@ -70,10 +70,11 @@ public class VisualApproachCommandTests : IDisposable
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void Cva_StraightInHeadingPastTheThreshold_EntersThePattern()
+    public void Cva_StraightInHeadingPastTheThreshold_JoinsTheDownwindAhead()
     {
         // Heading 280 along runway heading 280 → angle off = 0°, but the default position lies west of the 28R threshold:
-        // past it, the final is behind the aircraft, so the visual is a pattern entry whatever the heading.
+        // past it, the final is behind the aircraft, so the visual is a pattern entry whatever the heading. The lead-in
+        // entry lies behind, so none is flown: the downwind ahead is joined.
         AircraftState aircraft = MakeAircraft(heading: 280);
         aircraft.Approach.HasReportedFieldInSight = true;
         var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
@@ -85,8 +86,8 @@ public class VisualApproachCommandTests : IDisposable
         Assert.Equal("VIS28R", aircraft.Phases.ActiveApproach!.ApproachId);
 
         var phases = aircraft.Phases.Phases.Where(p => p.Status is PhaseStatus.Active or PhaseStatus.Pending).ToList();
-        Assert.IsType<PatternEntryPhase>(phases[0]);
-        Assert.Contains(phases, p => p is DownwindPhase);
+        Assert.DoesNotContain(phases, p => p is PatternEntryPhase);
+        Assert.IsType<DownwindPhase>(phases[0]);
         Assert.Contains(phases, p => p is FinalApproachPhase);
         Assert.Contains(phases, p => p is LandingPhase);
     }
@@ -96,9 +97,10 @@ public class VisualApproachCommandTests : IDisposable
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void Cva_AngledHeadingPastTheThreshold_EntersThePattern()
+    public void Cva_AngledHeadingPastTheThreshold_JoinsTheDownwindAhead()
     {
         // Heading 220° against runway heading 280° → 60° off, but past the 28R threshold: a pattern entry, no angled join.
+        // The lead-in entry lies behind, so none is flown: the downwind ahead is joined.
         AircraftState aircraft = MakeAircraft(heading: 220);
         aircraft.Approach.HasReportedFieldInSight = true;
         var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
@@ -106,7 +108,8 @@ public class VisualApproachCommandTests : IDisposable
 
         Assert.True(result.Success);
         var phases = aircraft.Phases!.Phases.Where(p => p.Status is PhaseStatus.Active or PhaseStatus.Pending).ToList();
-        Assert.IsType<PatternEntryPhase>(phases[0]);
+        Assert.DoesNotContain(phases, p => p is PatternEntryPhase);
+        Assert.IsType<DownwindPhase>(phases[0]);
         Assert.DoesNotContain(phases, p => p is ApproachNavigationPhase);
         Assert.Contains(phases, p => p is FinalApproachPhase);
     }

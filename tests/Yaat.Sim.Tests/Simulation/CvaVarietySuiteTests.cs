@@ -245,8 +245,8 @@ public sealed partial class CvaVarietySuiteTests
             AltitudeAglFt = 3000,
             IasKts = 200,
         },
-        // Downwind from midfield (half of 28R, 0.45 nm) to the base turn 45 degrees past the threshold (1 nm), base 1 nm,
-        // final 1 nm.
+        // Downwind from midfield (half of 28R, 0.45 nm) to the base about 1.4 nm past the threshold (the stabilization gate
+        // floor), base 1 nm, final about 1.4 nm.
         Oak28R(6, "left downwind 1 nm abeam midfield", -1.0) with
         {
             HeadingOffsetDeg = 180,
@@ -254,7 +254,7 @@ public sealed partial class CvaVarietySuiteTests
             Pattern = true,
             PatternLegsNm = 3.5,
         },
-        // As case 6 on the right at 1.5 nm: downwind 0.45 + 1.5, base 1.5, final 1.5.
+        // As case 6 on the right at 1.5 nm: downwind 0.45 + about 1.4, base 1.5, final about 1.4.
         Oak28R(7, "right downwind 1.5 nm abeam midfield", 1.5) with
         {
             HeadingOffsetDeg = 180,
@@ -306,7 +306,8 @@ public sealed partial class CvaVarietySuiteTests
             Pattern = true,
             PatternLegsNm = 11.0,
         },
-        // Downwind past the field: 5 nm to the departure end, the runway (1.7 nm), 6 nm to the base; base 1.5; final 6.
+        // Downwind past the field: 5 nm to the departure end, the runway (1.7 nm), 6 nm to the base; base 1.5; final 6. On the
+        // centerline the pattern takes the runway's standard side: left traffic for KOAK 30, which has no L/R sibling.
         Oak30(12, "5 nm past the departure end, inbound on the reciprocal", "B738", CvaCategory.Jet) with
         {
             AlongNm = -5,
@@ -385,7 +386,7 @@ public sealed partial class CvaVarietySuiteTests
             Pattern = true,
             PatternLegsNm = 9.5,
         },
-        // Base at 45 degrees past the threshold: downwind 1.5 nm, base 1.5 nm, final 1.5 nm.
+        // Base about 1.4 nm past the threshold (the stabilization gate floor): downwind about 1.4 nm, base 1.5 nm, final about 1.4 nm.
         Oak28R(21, "abeam the threshold on downwind, 1.5 nm lateral", -1.5) with
         {
             HeadingOffsetDeg = 180,
@@ -426,14 +427,6 @@ public sealed partial class CvaVarietySuiteTests
         ),
         [4] = new("(YAAT-3153) B738 on its own 30 degree join slows 2.0 kt/s on the path", ["MaxDecelKtsPerSec"]),
         [5] = new("(YAAT-3153) DH8D from a base position slows 2.1 kt/s on the path", ["MaxDecelKtsPerSec"]),
-        [6] = new(
-            "(YAAT-3156) C172 left downwind for 28R passes the 300 ft gate still 59 deg off the final course",
-            ["GateTrackErrorDeg", "GateCrossTrackNm", "GateBankDeg"]
-        ),
-        [7] = new(
-            "(YAAT-3156, YAAT-3158) C172 right downwind for 28R passes the 300 ft gate still 58 deg off the final course; 639 fpm at touchdown",
-            ["GateTrackErrorDeg", "GateCrossTrackNm", "GateBankDeg", "TouchdownSinkFpmMax"]
-        ),
         [8] = new(
             "(YAAT-3154, YAAT-3153) DH8D from a 3 nm left base overshoots the centerline and passes the 500 ft gate 18 deg off course at 19 deg bank",
             ["GateTrackErrorDeg", "GateBankDeg", "MaxBankBelowGateDeg", "CenterlineOvershootNm", "MaxDecelKtsPerSec"]
@@ -460,7 +453,10 @@ public sealed partial class CvaVarietySuiteTests
                 "MaxDecelKtsPerSec",
             ]
         ),
-        [12] = new("(YAAT-3153) B738 from behind the runway slows 1.7 kt/s on the path", ["MaxDecelKtsPerSec"]),
+        [12] = new(
+            "(YAAT-3158, YAAT-3810) B738 from behind the runway, on left traffic, touches down at 690 fpm and slows 1.7 kt/s on the path",
+            ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
+        ),
         [13] = new(
             "(YAAT-3153, YAAT-3158) DH8D from beyond the far end slows 1.9 kt/s on the path and touches down at 649 fpm",
             ["MaxDecelKtsPerSec", "TouchdownSinkFpmMax"]
@@ -478,10 +474,6 @@ public sealed partial class CvaVarietySuiteTests
         [20] = new(
             "(YAAT-3158, YAAT-3153) B738 from downwind abeam the threshold touches down at 672 fpm and slows 1.7 kt/s on the path",
             ["TouchdownSinkFpmMax", "MaxDecelKtsPerSec"]
-        ),
-        [21] = new(
-            "(YAAT-3156) C172 abeam the 28R threshold on downwind has the field in sight, then passes the gate 58 deg off the final course",
-            ["GateTrackErrorDeg", "GateCrossTrackNm", "GateBankDeg"]
         ),
         [22] = new(
             "(YAAT-3778, YAAT-3153) B738 on FH for a 60 degree join starts InterceptCoursePhase's full-radius capture lead "

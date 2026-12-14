@@ -2199,6 +2199,11 @@ public sealed class DownwindPhaseDto : PhaseDto
     /// while the follow is still on it. Written only when set; null (omitted) otherwise and in snapshots predating the field.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LastExtendedLeadCallsign { get; init; }
+
+    /// <summary>The altitude a CVA-built downwind holds until abeam in place of pattern altitude. Written only when set; null
+    /// (omitted) otherwise and in snapshots predating the field, which target pattern altitude.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HoldAltitudeUntilAbeamFt { get; init; }
 }
 
 public sealed class UpwindPhaseDto : PhaseDto

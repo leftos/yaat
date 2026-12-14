@@ -113,17 +113,20 @@ public sealed class Yaat3107JoinFromAssignedHeadingTests
         AssertStraightIn(ac);
     }
 
-    /// <summary>Row 7: a usable assigned heading more than 90 degrees off the final enters the pattern.</summary>
+    /// <summary>
+    /// Row 7: a usable assigned heading more than 90 degrees off the final enters the pattern. Judged from that heading the
+    /// lead-in entry lies behind, so the aircraft, beyond the base distance, turns base ahead (case B).
+    /// </summary>
     [Fact]
-    public void Row07_UsableAssignedHeadingBeyond90_PatternEntry()
+    public void Row07_UsableAssignedHeadingBeyond90_BaseAhead()
     {
         (SimulationEngine engine, AircraftState ac) = Build(new Setup(290));
 
         CommandResult result = engine.SendCommand(Callsign, "FH 180, CVA 29R");
 
         Assert.True(result.Success, result.Message);
-        Phase first = Phases(ac)[0];
-        Assert.True(first is PatternEntryPhase or DownwindPhase, $"first phase {first.GetType().Name}");
+        Assert.DoesNotContain(Phases(ac), p => p is PatternEntryPhase);
+        Assert.IsType<BasePhase>(Phases(ac)[0]);
     }
 
     /// <summary>Row 8: the pattern-entry ceiling gate judges the same heading, so the angled join is accepted at a low deck.</summary>
