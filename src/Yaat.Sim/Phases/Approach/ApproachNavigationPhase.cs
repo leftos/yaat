@@ -914,7 +914,7 @@ public sealed class ApproachNavigationPhase : Phase
     /// Hands the turn to a controller's direct: the coded turn this phase set is forgotten, so it is never cleared as this
     /// phase's, and the turn direction stands as the controller leaves it.
     /// </summary>
-    internal void HandTurnToController() => _codedTurn = null;
+    private void HandTurnToController() => _codedTurn = null;
 
     /// <summary>
     /// Gives each fix whose speed a crossing stamped (<see cref="ApproachFix.SpeedTransmissionId"/>) back the speed the
@@ -1185,31 +1185,70 @@ public sealed class ApproachNavigationPhase : Phase
 
     /// <summary>
     /// Whether the fix at <paramref name="index"/> is flown over the fix rather than by it: the coded turn onto the leg after
-    /// it is flown over the fix (<see cref="FliesOverBeforeCodedTurn"/>), or the fix is published fly-over with a leg after it
-    /// and is neither the FAF nor the MAP (<see cref="PublishedFlyOverWithALegAfter"/>).
+    /// it is flown over the fix, or the fix is published fly-over with a leg after it and is neither the FAF nor the MAP
+    /// (<see cref="DecideFixPassage"/>).
     /// </summary>
-    private bool FlownOverAtPassage(int index, PhaseContext ctx) => PublishedFlyOverWithALegAfter(index) || FliesOverBeforeCodedTurn(index, ctx);
+    private bool FlownOverAtPassage(int index, PhaseContext ctx) => DecideFixPassage(FixPassageInputsAt(index, ctx)).FlownOver;
 
     /// <summary>
-    /// Whether <c>Fixes[index]</c> is published fly-over (<see cref="ApproachFix.IsFlyOver"/>) with a leg after it, other than
-    /// the FAF or the MAP: the approach clearance forces those fly-over, and they keep the <see cref="FixArrivalThresholdNm"/>
-    /// line.
+    /// The inputs of the fly-over decision at <c>Fixes[index]</c> (<see cref="DecideFixPassage"/>): the fix's published
+    /// fly-over flag, whether a leg follows it, its role, and the coded turn onto that leg
+    /// (<see cref="ApproachFix.TurnDirection"/>) measured from the course into this fix (<see cref="CourseIntoDeg"/>) to that
+    /// leg's course (<see cref="LegCourseDeg"/>). A leg into the next fix that is a VI or CI intercept carries no coded turn
+    /// (<see cref="ApproachFix.InterceptBefore"/>); a fix with no leg after it has no turn either.
     /// </summary>
-    private bool PublishedFlyOverWithALegAfter(int index) =>
-        (index + 1 < Fixes.Count) && Fixes[index].IsFlyOver && (Fixes[index].Role is not (CifpFixRole.FAF or CifpFixRole.MAP));
+    private FixPassageInputs FixPassageInputsAt(int index, PhaseContext ctx)
+    {
+        ApproachFix fix = Fixes[index];
+        if (index + 1 >= Fixes.Count)
+        {
+            return new FixPassageInputs(fix.IsFlyOver, false, fix.Role, null, null, null);
+        }
+
+        ApproachFix next = Fixes[index + 1];
+        bool readsTurn = (next.InterceptBefore is null) && (next.TurnDirection is not null);
+        return new FixPassageInputs(
+            fix.IsFlyOver,
+            true,
+            fix.Role,
+            readsTurn ? next.TurnDirection : null,
+            readsTurn ? CourseIntoDeg(index, ctx) : null,
+            readsTurn ? LegCourseDeg(index + 1, ctx) : null
+        );
+    }
 
     /// <summary>
-    /// Whether the fix at <paramref name="index"/> is flown over for the coded turn (<see cref="ApproachFix.TurnDirection"/>)
-    /// onto the leg after it: a coded turn of at least <see cref="FlyOverMinTurnDeg"/> and at most
-    /// <see cref="MaxCodedTurnDeg"/> is flown over the fix, measured that way from the course flown into the fix
-    /// (<see cref="CourseIntoDeg"/>) to the leg's course (<see cref="LegCourseDeg"/>), as <see cref="CodedTurnOnto"/> measures
-    /// it (<see cref="DecideCodedTurn"/>). A fix with a VI or CI leg into it turns onto that leg when the fix before is
-    /// sequenced, as it codes.
+    /// The inputs of the pure fly-over decision at a fix (<see cref="DecideFixPassage"/>): whether the fix is published
+    /// fly-over, whether a leg follows it, its role, the coded turn onto that leg (null with none, or a VI or CI intercept
+    /// into it) and the true courses into the fix and onto the leg after it in degrees.
     /// </summary>
-    private bool FliesOverBeforeCodedTurn(int index, PhaseContext ctx) =>
-        (index + 1 < Fixes.Count)
-        && (Fixes[index + 1] is { InterceptBefore: null, TurnDirection: { } coded })
-        && DecideCodedTurn(coded, CourseIntoDeg(index, ctx), LegCourseDeg(index + 1, ctx)).FliesOver;
+    internal readonly record struct FixPassageInputs(
+        bool IsFlyOver,
+        bool HasLegAfter,
+        CifpFixRole Role,
+        TurnDirection? Coded,
+        double? InDeg,
+        double? OutDeg
+    );
+
+    /// <summary>
+    /// The fly-over decision at a fix: whether it is flown over rather than by (a published fly-over fix with a leg after it
+    /// other than the FAF or the MAP, or the coded turn onto the leg after it flown over the fix, <see cref="DecideCodedTurn"/>).
+    /// </summary>
+    internal readonly record struct FixPassageDecision(bool FlownOver);
+
+    /// <summary>
+    /// The fly-over decision at a fix from values alone (<see cref="FixPassageInputs"/>): a published fly-over fix with a leg
+    /// after it other than the FAF or the MAP, or the coded turn onto the leg after it measured from
+    /// <see cref="FixPassageInputs.InDeg"/> to <see cref="FixPassageInputs.OutDeg"/> (<see cref="DecideCodedTurn"/>) flown
+    /// over the fix; no turn is read without a leg after the fix.
+    /// </summary>
+    internal static FixPassageDecision DecideFixPassage(FixPassageInputs inputs)
+    {
+        bool published = inputs.HasLegAfter && inputs.IsFlyOver && (inputs.Role is not (CifpFixRole.FAF or CifpFixRole.MAP));
+        CodedTurnDecision turn = inputs.HasLegAfter ? DecideCodedTurn(inputs.Coded, inputs.InDeg, inputs.OutDeg) : default;
+        return new FixPassageDecision(published || turn.FliesOver);
+    }
 
     /// <summary>A route target ahead of the fix flown to: its position, fly-over and speed restriction, not its altitude.</summary>
     private static NavigationTarget LookAheadTarget(ApproachFix fix, bool flyOver) =>

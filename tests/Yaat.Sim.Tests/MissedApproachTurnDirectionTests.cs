@@ -369,6 +369,22 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
         );
 
     /// <summary>
+    /// A published fly-over fix before a leg coded right 272 degrees course to course (in on 090, out on 002), just over the
+    /// cap, tested on the pure decision (no real procedure combines a published fly-over fix with a coded turn past the cap):
+    /// the published fly-over fix is flown over even though the turn past the cap sets no direction.
+    /// </summary>
+    [Fact]
+    public void APublishedFlyOverFixJustPastTheCap_TurnsTheShortWayAndIsFlownOver()
+    {
+        Assert.Equal(
+            new ApproachNavigationPhase.FixPassageDecision(FlownOver: true),
+            ApproachNavigationPhase.DecideFixPassage(
+                new ApproachNavigationPhase.FixPassageInputs(true, true, CifpFixRole.None, TurnDirection.Right, 90.0, 2.0)
+            )
+        );
+    }
+
+    /// <summary>
     /// A leg coded left the long way, 265 degrees course to course (in on 090, out on 185), under the cap, tested on the pure
     /// decision (no real coded turn comes near the cap): the fix is flown over and the left turn set, the long-way decision the
     /// courses', never the heading a crosswind crabs past the 270 cap.
@@ -400,13 +416,11 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Mid a coded left turn, a controller's "turn left direct" to the fix just flown over hands the turn to the controller
-    /// (the phase keeps none), tested on the pure decision (no real flown-over missed fix is also a fix of its approach, so no
-    /// real refly direct is accepted): the phase ending never clears the controller's left turn, the same way as the coded
-    /// one, where the coded turn the phase set is cleared.
+    /// Whether the turn direction in force is cleared as a leg ends, tested on the pure decision: only while it is still the
+    /// direction the phase set; never a controller's.
     /// </summary>
     [Fact]
-    public void AControllersSameWayTurnOnAReflyDirect_SurvivesThePhaseEnding()
+    public void ClearsAtLegEnd_ClearsTheCodedTurnItSet_NeverAControllers()
     {
         Assert.False(ApproachNavigationPhase.ClearsAtLegEnd(null, TurnDirection.Left));
         Assert.True(ApproachNavigationPhase.ClearsAtLegEnd(TurnDirection.Left, TurnDirection.Left));
@@ -460,24 +474,28 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A leg whose fix is sequenced before its coded turn is done ends that turn: the direction the phase set is cleared, so
-    /// the next leg, coded none, turns the short way. A controller's turn direction given with a direct is never cleared.
+    /// KDTA VOR/DME 17, past DUDTE on the coded right turn to DTA: the leg to DTA sequenced before the turn is done ends the
+    /// coded turn the phase set, clearing it; a controller's direct to DTA, the leg sequenced there, never clears the
+    /// controller's right turn.
     /// </summary>
     [Fact]
     public void ALegEndedMidTurn_ClearsTheCodedTurnItSet_NeverAControllers()
     {
-        (AircraftState aircraft, ApproachNavigationPhase nav, PhaseContext ctx) = MissedNavigationOnALine(null);
-        Assert.Equal(TurnDirection.Left, ctx.Targets.PreferredTurnDirection);
-
-        aircraft.Position = At(nav.Fixes[0]);
+        (_, AircraftState aircraft) = MidTheCodedRightTurnAfterDudte();
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases!.CurrentPhase);
+        Assert.Equal(TurnDirection.Right, aircraft.Targets.PreferredTurnDirection);
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        aircraft.Position = PastFix(aircraft, "DTA", 0.3);
         nav.OnTick(ctx);
-        Assert.Equal(1, nav.CurrentFixIndex);
+        Assert.Equal(2, nav.CurrentFixIndex);
         Assert.Null(ctx.Targets.PreferredTurnDirection);
 
-        (aircraft, nav, ctx) = MissedNavigationOnALine(null);
-        nav.RejoinAt(1, ctx);
-        ctx.Targets.PreferredTurnDirection = TurnDirection.Right;
-        aircraft.Position = At(nav.Fixes[1]);
+        (SimulationEngine engine, aircraft) = MidTheCodedRightTurnAfterDudte();
+        Send(engine, aircraft, "TRDCT DTA");
+        nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases!.CurrentPhase);
+        Assert.Equal(TurnDirection.Right, aircraft.Targets.PreferredTurnDirection);
+        ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        aircraft.Position = PastFix(aircraft, "DTA", 0.3);
         nav.OnTick(ctx);
         Assert.Equal(2, nav.CurrentFixIndex);
         Assert.Equal(TurnDirection.Right, ctx.Targets.PreferredTurnDirection);
@@ -685,63 +703,77 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The missed navigation ended (its phases cleared) while the coded turn it set is still being flown: the direction is
-    /// cleared with it, never left to turn the next thing flown the coded way.
+    /// KDTA VOR/DME 17, gone around and past DUDTE mid the coded right turn to DTA, the phases ended there (cleared): the
+    /// direction the phase set is cleared with it, never left to turn the next thing flown the coded way.
     /// </summary>
     [Fact]
     public void EndingThePhaseMidCodedTurn_ClearsTheCodedDirection()
     {
-        (AircraftState aircraft, _, PhaseContext ctx) = MissedNavigationOnALine(null);
-        Assert.Equal(TurnDirection.Left, ctx.Targets.PreferredTurnDirection);
+        (_, AircraftState aircraft) = MidTheCodedRightTurnAfterDudte();
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        Assert.Equal(TurnDirection.Right, ctx.Targets.PreferredTurnDirection);
 
         aircraft.Phases!.Clear(ctx);
         Assert.Null(ctx.Targets.PreferredTurnDirection);
     }
 
     /// <summary>
-    /// A missed navigation snapshotted mid coded turn and restored still knows the turn as its own: the leg ended, the
-    /// direction is cleared.
+    /// KDTA VOR/DME 17, gone around and past DUDTE mid the coded right turn: the navigation snapshotted and restored still
+    /// knows the turn as its own, so when the leg ends at DTA mid turn the direction is cleared.
     /// </summary>
     [Fact]
     public void ACodedTurn_SurvivesAPhaseSnapshotRoundTrip()
     {
-        (AircraftState aircraft, ApproachNavigationPhase nav, PhaseContext ctx) = MissedNavigationOnALine(null);
-        Assert.Equal(TurnDirection.Left, ctx.Targets.PreferredTurnDirection);
+        (_, AircraftState aircraft) = MidTheCodedRightTurnAfterDudte();
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases!.CurrentPhase);
+        Assert.Equal(TurnDirection.Right, aircraft.Targets.PreferredTurnDirection);
 
         string json = JsonSerializer.Serialize(Assert.IsType<ApproachNavigationPhaseDto>(nav.ToSnapshot()), RecordingJsonOptions.Default);
         var restored = ApproachNavigationPhase.FromSnapshot(
             Assert.IsType<ApproachNavigationPhaseDto>(JsonSerializer.Deserialize<ApproachNavigationPhaseDto>(json, RecordingJsonOptions.Default))
         );
-        aircraft.Position = new LatLon(nav.Fixes[0].Latitude, nav.Fixes[0].Longitude);
+        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
+        aircraft.Position = PastFix(aircraft, "DTA", 0.3);
         restored.OnTick(ctx);
-        Assert.Equal(1, restored.CurrentFixIndex);
+        Assert.Equal(2, restored.CurrentFixIndex);
         Assert.Null(ctx.Targets.PreferredTurnDirection);
     }
 
     /// <summary>
-    /// A missed navigation's rejoined fix, and where its first leg started after a climb leg, survive a phase snapshot round
-    /// trip; a snapshot taken before they were kept restores neither.
+    /// KGRI ILS 35, gone around and handed to the missed navigation past the CA climb's 3,600 (where its first leg starts),
+    /// a direct to GRI rejoins at it: the rejoined fix and where the first leg started survive a phase snapshot round trip;
+    /// a snapshot from a phase that has neither (KDTA VOR/DME 17, no climb leg, no rejoin) restores neither.
     /// </summary>
     [Fact]
     public void TheRejoinedFixAndTheFirstLegStart_SurviveAPhaseSnapshotRoundTrip()
     {
-        (AircraftState aircraft, ApproachNavigationPhase nav, PhaseContext ctx) = MissedNavigationOnALine(new MissedApproachHeadingLeg(300.0, true));
+        (SimulationEngine engine, AircraftState aircraft, _) = GoAroundAt(KgriI35, 1.0, "C172");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 900);
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases!.CurrentPhase);
         LatLon start = aircraft.Position;
-        nav.RejoinAt(1, ctx);
+        Assert.Equal("GRI", nav.Fixes[1].Name);
+        nav.RejoinAt(1, CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty));
+        ApproachNavigationPhaseDto before = Assert.IsType<ApproachNavigationPhaseDto>(nav.ToSnapshot());
+        double startLat = Assert.IsType<double>(before.FirstLegStartLat);
+        double startLon = Assert.IsType<double>(before.FirstLegStartLon);
+        Assert.Equal(1, before.RejoinedFixIndex);
+        double startOffNm = GeoMath.DistanceNm(new LatLon(startLat, startLon), start);
+        output.WriteLine($"first leg started {startOffNm:F3} NM from where the missed navigation started");
+        Assert.True(startOffNm < 0.5, $"the first leg started {startOffNm:F2} NM from where the missed navigation started");
 
-        string json = JsonSerializer.Serialize(Assert.IsType<ApproachNavigationPhaseDto>(nav.ToSnapshot()), RecordingJsonOptions.Default);
+        string json = JsonSerializer.Serialize(before, RecordingJsonOptions.Default);
         var restored = ApproachNavigationPhase.FromSnapshot(
             Assert.IsType<ApproachNavigationPhaseDto>(JsonSerializer.Deserialize<ApproachNavigationPhaseDto>(json, RecordingJsonOptions.Default))
         );
         ApproachNavigationPhaseDto again = Assert.IsType<ApproachNavigationPhaseDto>(restored.ToSnapshot());
         Assert.Equal(1, again.RejoinedFixIndex);
-        Assert.Equal(start.Lat, again.FirstLegStartLat);
-        Assert.Equal(start.Lon, again.FirstLegStartLon);
+        Assert.Equal(startLat, again.FirstLegStartLat);
+        Assert.Equal(startLon, again.FirstLegStartLon);
 
-        string older = JsonSerializer.Serialize(
-            Assert.IsType<ApproachNavigationPhaseDto>(MissedNavigationOnALine(null).Nav.ToSnapshot()),
-            RecordingJsonOptions.Default
-        );
+        (SimulationEngine kdtaEngine, AircraftState kdtaAircraft, _) = GoAroundAt(KdtaD17, 1.0, "C172");
+        TickUntil(kdtaEngine, kdtaAircraft, () => kdtaAircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 900);
+        ApproachNavigationPhase plain = Assert.IsType<ApproachNavigationPhase>(kdtaAircraft.Phases!.CurrentPhase);
+        string older = JsonSerializer.Serialize(Assert.IsType<ApproachNavigationPhaseDto>(plain.ToSnapshot()), RecordingJsonOptions.Default);
         Assert.DoesNotContain("RejoinedFixIndex", older);
         Assert.DoesNotContain("FirstLegStart", older);
         var fromOlder = ApproachNavigationPhase.FromSnapshot(
@@ -851,79 +883,15 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <see cref="MissedNavigationFrom"/> over three fixes 5 NM apart on a line east from 37 N 122 W, its clearance's missed
-    /// approach first flying <paramref name="firstLegCourse"/> when given.
+    /// The point <paramref name="nm"/> past the fix named <paramref name="fix"/> along the aircraft's first route target's
+    /// inbound course, the course it flies over the fix on.
     /// </summary>
-    private static (AircraftState Aircraft, ApproachNavigationPhase Nav, PhaseContext Ctx) MissedNavigationOnALine(
-        MissedApproachHeadingLeg? firstLegCourse
-    )
+    private static LatLon PastFix(AircraftState aircraft, string fix, double nm)
     {
-        var first = new LatLon(37.0, -122.0);
-        LatLon second = GeoMath.ProjectPoint(first, new TrueHeading(90.0), 5.0);
-        return MissedNavigationFrom(first, second, GeoMath.ProjectPoint(second, new TrueHeading(90.0), 5.0), firstLegCourse);
-    }
-
-    /// <summary>
-    /// Clears <paramref name="aircraft"/> for a constructed approach that names no procedure in the navigation data, flown on
-    /// <paramref name="finalCourseDeg"/> true to a runway whose threshold, the MAP its missed approach starts at, is
-    /// <paramref name="map"/>, its missed approach first flying <paramref name="firstLegCourse"/> when given.
-    /// </summary>
-    private static void ClearedFrom(AircraftState aircraft, LatLon map, double finalCourseDeg, MissedApproachHeadingLeg? firstLegCourse)
-    {
-        string designator = $"{(((int)Math.Round(finalCourseDeg / 10.0) + 35) % 36) + 1:00}";
-        LatLon end = GeoMath.ProjectPoint(map, new TrueHeading(finalCourseDeg), 1.0);
-        aircraft.Phases!.AssignedRunway = TestRunwayFactory.Make(designator, "KTEST", map.Lat, map.Lon, end.Lat, end.Lon, finalCourseDeg);
-        aircraft.Phases.ActiveApproach = new ApproachClearance
-        {
-            ApproachId = $"R{designator}",
-            AirportCode = "KTEST",
-            RunwayId = designator,
-            FinalApproachCourse = new TrueHeading(finalCourseDeg),
-            MissedApproachFirstLegCourse = firstLegCourse,
-            TransitionName = null,
-        };
-    }
-
-    /// <summary>
-    /// A missed navigation started over three fixes on a line east, the first flown to on a leg coded left, by an aircraft
-    /// 3 NM west of the first heading 300 true, cleared for a constructed approach whose final approach course is 300 and whose
-    /// MAP is where the aircraft is (<see cref="ClearedFrom"/>): the coded left turn, 210 degrees from that course to the
-    /// course from the MAP to the first fix, is set as it starts. With <paramref name="firstLegCourse"/>, the clearance's
-    /// missed approach first flies it (<see cref="ClearedFrom"/>).
-    /// </summary>
-    private static (AircraftState Aircraft, ApproachNavigationPhase Nav, PhaseContext Ctx) MissedNavigationFrom(
-        LatLon first,
-        LatLon second,
-        LatLon third,
-        MissedApproachHeadingLeg? firstLegCourse
-    )
-    {
-        var aircraft = new AircraftState
-        {
-            Callsign = "N123",
-            AircraftType = "C172",
-            TrueHeading = new TrueHeading(300.0),
-            Altitude = 3000,
-            IndicatedAirspeed = 100,
-            Position = GeoMath.ProjectPoint(first, new TrueHeading(270.0), 3.0),
-            FlightPlan = new AircraftFlightPlan { Destination = "KTEST" },
-            Phases = new PhaseList(),
-        };
-        ClearedFrom(aircraft, aircraft.Position, 300.0, firstLegCourse);
-        var nav = new ApproachNavigationPhase
-        {
-            Fixes =
-            [
-                new ApproachFix("FIRST", first.Lat, first.Lon) { TurnDirection = TurnDirection.Left },
-                new ApproachFix("SECOND", second.Lat, second.Lon),
-                new ApproachFix("THIRD", third.Lat, third.Lon),
-            ],
-            IsMissedApproach = true,
-        };
-        aircraft.Phases.Add(nav);
-        PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
-        aircraft.Phases.Start(ctx);
-        return (aircraft, nav, ctx);
+        NavigationTarget target = aircraft.Targets.NavigationRoute[0];
+        Assert.Equal(fix, target.Name);
+        double course = Assert.IsType<double>(target.InboundCourseTrueDeg);
+        return GeoMath.ProjectPoint(FixPosition(fix), new TrueHeading(course), nm);
     }
 
     /// <summary>

@@ -376,13 +376,6 @@ internal static class ApproachDirectTo
 
         phases.SkipAheadTo(end, ctx);
 
-        // With no lead-ins the re-flown navigation runs now: the turn is the controller's, never cleared as a coded one it set
-        // as it started, as at a rejoin.
-        if ((plan.LeadIns.Count == 0) && (phases.CurrentPhase is ApproachNavigationPhase reflown))
-        {
-            reflown.HandTurnToController();
-        }
-
         // Set after the missed navigation ends, which clears the coded turn it set, and the re-flown one starts: the
         // controller's turn governs.
         aircraft.Targets.PreferredTurnDirection = plan.Turn;
