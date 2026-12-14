@@ -708,19 +708,52 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>The snapshot's opposite-direction pair memory, grouped by facility; an empty or missing list restores none.</summary>
-    private static ImmutableSortedDictionary<string, ImmutableSortedSet<string>> RestoreAsdexOppDirPairs(List<AsdexOppDirPairDto>? pairDtos)
+    private ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, AsdexOppDirRaise?>> RestoreAsdexOppDirPairs(
+        List<AsdexOppDirPairDto>? pairDtos
+    )
     {
-        ImmutableSortedDictionary<string, ImmutableSortedSet<string>>.Builder restored = ImmutableSortedDictionary.CreateBuilder<
-            string,
-            ImmutableSortedSet<string>
-        >(StringComparer.Ordinal);
+        ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, AsdexOppDirRaise?>>.Builder restored =
+            ImmutableSortedDictionary.CreateBuilder<string, ImmutableSortedDictionary<string, AsdexOppDirRaise?>>(StringComparer.Ordinal);
         foreach (IGrouping<string, AsdexOppDirPairDto> facility in (pairDtos ?? []).GroupBy(dto => dto.FacilityId, StringComparer.Ordinal))
         {
-            restored[facility.Key] = facility.Select(dto => dto.PairKey).ToImmutableSortedSet(StringComparer.Ordinal);
+            restored[facility.Key] = facility.ToImmutableSortedDictionary(dto => dto.PairKey, RaiseOf, StringComparer.Ordinal);
         }
 
         return restored.ToImmutable();
     }
+
+    /// <summary>
+    /// The raise a snapshot pair carries, or null when it lacks any part of one (a snapshot that predates it) or holds one
+    /// the detector cannot use: a kind that is not an opposite-direction kind, or a first callsign that is not one of the
+    /// pair key's. An unusable raise is logged; either way the detector works the pair out afresh.
+    /// </summary>
+    private AsdexOppDirRaise? RaiseOf(AsdexOppDirPairDto dto)
+    {
+        if (dto is not { Kind: { } kind, FirstCallsign: { } first, OrdinalFirstIsUser: { } firstIsUser, OrdinalSecondIsUser: { } secondIsUser })
+        {
+            return null;
+        }
+
+        bool oppDirKind = kind is AsdexAlertKind.OppDirTaxi or AsdexAlertKind.OppDirDeparture or AsdexAlertKind.OppDirLander;
+        string[] callsigns = dto.PairKey[(dto.PairKey.LastIndexOf('|') + 1)..].Split(',');
+        if (!oppDirKind || !callsigns.Contains(first, StringComparer.Ordinal))
+        {
+            _logger.LogWarning(
+                "ASDE-X facility {FacilityId} pair {PairKey}: snapshot raise ({Kind}, {FirstCallsign}) is unusable; restoring the pair with none",
+                dto.FacilityId,
+                dto.PairKey,
+                kind,
+                first
+            );
+            return null;
+        }
+
+        return new AsdexOppDirRaise(kind, first, firstIsUser, secondIsUser);
+    }
+
+    /// <summary>True when two pair memories hold the same keys, each with an equal remembered raise.</summary>
+    private static bool SamePairs(ImmutableSortedDictionary<string, AsdexOppDirRaise?> a, ImmutableSortedDictionary<string, AsdexOppDirRaise?> b) =>
+        (a.Count == b.Count) && a.All(entry => b.TryGetValue(entry.Key, out AsdexOppDirRaise? other) && Equals(entry.Value, other));
 
     /// <summary>
     /// Folds one facility's detector findings for this tick into its standing set and tells the host what moved. An
@@ -731,9 +764,9 @@ public sealed partial class SimulationEngine
     /// </summary>
     private void ApplyAsdexDetection(SimScenarioState scenario, string facilityId, AsdexDetection detection, IHostConsumers host)
     {
-        ImmutableSortedDictionary<string, ImmutableSortedSet<string>> allPairs = scenario.AsdexOppDirPairs;
-        ImmutableSortedSet<string> pairs = allPairs.GetValueOrDefault(facilityId) ?? AsdexDetection.NoOppDirPairs;
-        if (!pairs.SetEquals(detection.OppDirPairs))
+        ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, AsdexOppDirRaise?>> allPairs = scenario.AsdexOppDirPairs;
+        ImmutableSortedDictionary<string, AsdexOppDirRaise?> pairs = allPairs.GetValueOrDefault(facilityId) ?? AsdexDetection.NoOppDirPairs;
+        if (!SamePairs(pairs, detection.OppDirPairs))
         {
             scenario.AsdexOppDirPairs =
                 (detection.OppDirPairs.Count > 0) ? allPairs.SetItem(facilityId, detection.OppDirPairs) : allPairs.Remove(facilityId);

@@ -99,6 +99,14 @@ public static class AsdexRunwayUsers
     public const double OppDirTaxiMinGroundSpeedKts = 5;
 
     /// <summary>
+    /// How far past its own landing threshold an aircraft on the ground moving toward an arrival over the runway may be and
+    /// still draw OPP DIR LANDER, moving at <see cref="OppDirTaxiMinGroundSpeedKts"/> or more. A YAAT judgement inside the
+    /// bracket measured on vNAS Test (OPP DIR LANDER at about 1,024 ft, OPP DIR DEPARTURE at about 2,180 ft); no
+    /// publication states a value.
+    /// </summary>
+    public const double OppDirLanderRegionFt = 1500;
+
+    /// <summary>
     /// How far beyond the departure end of at least one of two runways their centrelines may meet and the runways still converge: 1 NM, the
     /// distance within which 7110.65 §3-9-9.b treats nonintersecting runways whose extended centrelines cross as intersecting.
     /// </summary>
@@ -196,7 +204,8 @@ public static class AsdexRunwayUsers
     /// Ranks aircraft for an alert by their <paramref name="roles"/>: arrivals, then departures, then the rest; within a role
     /// the faster over the ground, then the ordinal-first callsign, so the order never depends on the aircraft list's. The
     /// detector orders an alert's callsigns (and so its second line) at detect time in the stored order (this ranking, except
-    /// OPP DIR DEPARTURE, departure first, and OPP DIR LANDER, the rolled-out lander first); the server reads that stored
+    /// OPP DIR DEPARTURE, departure first, and OPP DIR LANDER, the rolled-out lander first, or the arrival first against a
+    /// ground mover with no Arrival or Departure role); the server reads that stored
     /// order, never re-ranking, to find the runway end for the first line and aural name, so line 1's end and line 2's first aircraft
     /// belong to the same aircraft.
     /// </summary>
@@ -329,6 +338,12 @@ public static class AsdexRunwayUsers
         double pastB = PastLandingThresholdFt(b, axis);
         return (pastA != pastB) ? (pastA > pastB) : (StringComparer.Ordinal.Compare(a.Callsign, b.Callsign) < 0);
     }
+
+    /// <summary>
+    /// True when the aircraft is no more than <see cref="OppDirLanderRegionFt"/> past its own landing threshold (the frame of
+    /// <see cref="PastLandingThresholdFt"/>); one behind a displaced threshold, a negative distance, counts as inside.
+    /// </summary>
+    internal static bool WithinOppDirLanderRegion(AircraftState ac, AsdexRunwayAxis axis) => PastLandingThresholdFt(ac, axis) <= OppDirLanderRegionFt;
 
     /// <summary>How far the aircraft is past its landing threshold: from end 1 when it moves toward end 2, else from end 2.</summary>
     private static double PastLandingThresholdFt(AircraftState ac, AsdexRunwayAxis axis)

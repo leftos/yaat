@@ -34,7 +34,9 @@ public enum AsdexAlertKind
     OppDirDeparture = 5,
 
     /// <summary>
-    /// Two arrivals using the runway head on, the one further into its landing first (<see cref="AsdexRunwayUsers.LandedFurther"/>).
+    /// Two arrivals using the runway head on, the one further into its landing first (<see cref="AsdexRunwayUsers.LandedFurther"/>);
+    /// or an arrival against an aircraft on the ground moving toward it within <see cref="AsdexRunwayUsers.OppDirLanderRegionFt"/>
+    /// of its own landing threshold, the arrival first when the other has no Arrival or Departure role.
     /// </summary>
     OppDirLander = 6,
 
@@ -111,14 +113,24 @@ public sealed record AsdexSafetyAlert(
 );
 
 /// <summary>
+/// What a remembered opposite-direction pair was last raised with: the alert kind, the callsign named first, and whether
+/// each aircraft, in ordinal callsign order, was a runway user over the footprint at that raise. The pair keeps the kind and
+/// order, and so its alert id, until an aircraft that was a runway user stops being one (the id rule measured on vNAS Test,
+/// YAAT-1510).
+/// </summary>
+public sealed record AsdexOppDirRaise(AsdexAlertKind Kind, string FirstCallsign, bool OrdinalFirstIsUser, bool OrdinalSecondIsUser);
+
+/// <summary>
 /// One facility's detection for a tick: the alerts its runways and taxiways raise, and the opposite-direction pair memory
 /// to pass to the next tick's <see cref="AsdexSafetyLogicDetector.Detect"/> (ordinal-sorted pair keys, each a runway id and
-/// the pair's ordinal callsigns, "28L|DAL2988,DAL530").
+/// the pair's ordinal callsigns, "28L|DAL2988,DAL530", each with what the pair was last raised with, or null when that is
+/// not known, as for a pair restored from a snapshot that predates it).
 /// </summary>
-public sealed record AsdexDetection(IReadOnlyList<AsdexSafetyAlert> Alerts, ImmutableSortedSet<string> OppDirPairs)
+public sealed record AsdexDetection(IReadOnlyList<AsdexSafetyAlert> Alerts, ImmutableSortedDictionary<string, AsdexOppDirRaise?> OppDirPairs)
 {
     /// <summary>No pair remembered: what a facility with no opposite-direction history reads as.</summary>
-    public static ImmutableSortedSet<string> NoOppDirPairs { get; } = ImmutableSortedSet.Create<string>(StringComparer.Ordinal);
+    public static ImmutableSortedDictionary<string, AsdexOppDirRaise?> NoOppDirPairs { get; } =
+        ImmutableSortedDictionary.Create<string, AsdexOppDirRaise?>(StringComparer.Ordinal);
 
     /// <summary>Nothing raised and nothing remembered: a facility with no configuration or no runways.</summary>
     public static AsdexDetection None { get; } = new([], NoOppDirPairs);
@@ -128,7 +140,7 @@ public sealed record AsdexDetection(IReadOnlyList<AsdexSafetyAlert> Alerts, Immu
 /// What <see cref="AsdexSafetyLogicDetector.Detect"/> reads besides the runways and aircraft: whether only closed-runway
 /// alerts are raised (the LIMITED configuration), and the pair memory the previous tick's detection returned.
 /// </summary>
-public sealed record AsdexDetectionInputs(bool ClosedRunwayAlertsOnly, ImmutableSortedSet<string> OppDirPairs);
+public sealed record AsdexDetectionInputs(bool ClosedRunwayAlertsOnly, ImmutableSortedDictionary<string, AsdexOppDirRaise?> OppDirPairs);
 
 /// <summary>
 /// Per-tick classifier for ASDE-X Safety Logic alerts, a pure function of the world and the previous tick's
@@ -149,8 +161,10 @@ public sealed record AsdexDetectionInputs(bool ClosedRunwayAlertsOnly, Immutable
 /// (<see cref="PairKind"/>; two departures head on, or a user whose role is Other, fall back to RWY OCCUPIED, which was
 /// not measured). The pair is then remembered: while both stay on the runway it raises no RWY OCCUPIED (vNAS raised
 /// nothing after OPP DIR TAXI cleared at the turn-off), and it raises an opposite-direction alert again if it heads
-/// opposite again. A remembered pair is forgotten the first tick either aircraft no longer occupies that runway's
-/// footprint, or the runway is not evaluated (an inhibited aircraft, a closed or unconfigured runway, LIMITED).
+/// opposite again. The memory holds the kind and order the pair was raised with, and the pair is raised with them, under
+/// one id, until an aircraft that was a runway user stops being one (<see cref="AsdexOppDirRaise"/>). A remembered pair is
+/// forgotten the first tick either aircraft no longer occupies that runway's footprint, or the runway is not evaluated (an
+/// inhibited aircraft, a closed or unconfigured runway, LIMITED).
 ///
 /// Two runway users on different open runways raise CONVERGING, as measured on vNAS Test (probe README:305-313): an
 /// arrival against a departure, or two arrivals (7110.65 §3-6-4.c.3), when the centrelines cross ahead of both
@@ -232,8 +246,7 @@ public static class AsdexSafetyLogicDetector
     )
     {
         bool closedRunwayAlertsOnly = inputs.ClosedRunwayAlertsOnly;
-        ImmutableSortedSet<string> oppDirPairs = inputs.OppDirPairs;
-        var memory = new PairMemory(oppDirPairs, ImmutableSortedSet.CreateBuilder<string>(StringComparer.Ordinal));
+        var memory = new PairMemory(inputs.OppDirPairs, ImmutableSortedDictionary.CreateBuilder<string, AsdexOppDirRaise?>(StringComparer.Ordinal));
         // Individually-inhibited targets (square drawn around them in CRC) take part in no alert.
         var candidates = aircraft.Where(ac => !ac.Stars.AsdexAlertsInhibited).ToList();
         IReadOnlyList<AsdexRunwaySurface> surfaces = runways.Surfaces;
@@ -273,7 +286,16 @@ public static class AsdexSafetyLogicDetector
     }
 
     /// <summary>The pair memory the previous tick returned, and the one this tick builds from the pairs it sees.</summary>
-    private readonly record struct PairMemory(ImmutableSortedSet<string> Prior, ImmutableSortedSet<string>.Builder Next);
+    private readonly record struct PairMemory(
+        ImmutableSortedDictionary<string, AsdexOppDirRaise?> Prior,
+        ImmutableSortedDictionary<string, AsdexOppDirRaise?>.Builder Next
+    );
+
+    /// <summary>
+    /// A claimant (<paramref name="User"/>) and another aircraft on the runway that head toward each other, whether the other
+    /// is a claimant too, and the kind <see cref="PairKind"/> gives the pair this tick.
+    /// </summary>
+    private readonly record struct OppDirPair(AircraftState User, AircraftState Other, bool OtherIsClaimant, AsdexAlertKind Kind);
 
     /// <summary>
     /// The alerts a runway raises this tick from its <paramref name="users"/>: on a closed runway, one closed-runway alert
@@ -294,11 +316,10 @@ public static class AsdexSafetyLogicDetector
             return users.OrderBy(ac => ac, first).Select(ac => ClosedRunwayAlert(runway, ac, roles[ac]));
         }
 
-        RetainOccupyingPairs(runway, candidates, memory);
-
         // An occupied runway needs its user over the footprint: an airborne arrival raises it at the threshold crossing.
         // Ranked by role (AsdexRunwayUsers.First), so a pair's first aircraft is the one using the runway.
         var claimants = users.Where(ac => AsdexRunwayUsers.IsOverFootprint(ac, runway.Runway)).OrderBy(ac => ac, first).ToList();
+        RetainOccupyingPairs(runway, candidates, claimants, memory);
         if (claimants.Count == 0)
         {
             return [];
@@ -312,8 +333,9 @@ public static class AsdexSafetyLogicDetector
     /// One alert per pair of a claimant and another aircraft on the runway in its path (<see cref="InPath"/>), each pair once:
     /// a pair of two claimants is raised from the higher-ranked one, which comes first. A pair heading toward each other
     /// along the runway raises an opposite-direction alert in place of RWY OCCUPIED (<see cref="PairKind"/>) and is
-    /// remembered; a remembered pair that would read RWY OCCUPIED raises nothing and stays remembered. Every pair key this
-    /// tick sees is the next memory's candidate, so a pair the detector no longer sees on this runway is forgotten.
+    /// remembered with its kind and order (<see cref="RememberedOppDirAlert"/>); a remembered pair that would read RWY
+    /// OCCUPIED raises nothing and stays remembered (<see cref="CarriedRaise"/>). Every pair key this tick sees is the next
+    /// memory's candidate, so a pair the detector no longer sees on this runway is forgotten.
     /// </summary>
     private static List<AsdexSafetyAlert> OccupiedRunwayAlerts(
         AsdexRunwaySurface runway,
@@ -338,12 +360,11 @@ public static class AsdexSafetyLogicDetector
                 AsdexAlertKind kind = PairKind(runway.Axis, user, other, otherIsClaimant, roles);
                 if (kind != AsdexAlertKind.OccupiedRunway)
                 {
-                    memory.Next.Add(pairKey);
-                    alerts.Add(OppDirAlert(runway, kind, user, other, roles));
+                    alerts.Add(RememberedOppDirAlert(runway, pairKey, new OppDirPair(user, other, otherIsClaimant, kind), roles, memory));
                 }
-                else if (memory.Prior.Contains(pairKey))
+                else if (memory.Prior.TryGetValue(pairKey, out AsdexOppDirRaise? remembered))
                 {
-                    memory.Next.Add(pairKey);
+                    memory.Next[pairKey] = CarriedRaise(remembered, user, other, rankedClaimants);
                 }
                 else if (InPath(runway.Axis, user, other, otherIsClaimant))
                 {
@@ -364,9 +385,76 @@ public static class AsdexSafetyLogicDetector
         AsdexRunwayUsers.HasAhead(user, other, axis) || (otherIsClaimant && AsdexRunwayUsers.HasAhead(other, user, axis));
 
     /// <summary>
+    /// The opposite-direction alert for a pair heading toward each other, and the pair's memory for the next tick. A pair
+    /// remembered with a kind and order, in which no aircraft that was a runway user (a claimant) at that raise has stopped
+    /// being one, is raised with them, so it keeps one id while an aircraft becomes a user or lifts off; otherwise the kind
+    /// and order are worked out afresh (<see cref="OppDirAlert"/>), under a new id when the kind changed. Either way the pair
+    /// is remembered with the kind and order raised and each aircraft's runway-user state now.
+    /// </summary>
+    private static AsdexSafetyAlert RememberedOppDirAlert(
+        AsdexRunwaySurface runway,
+        string pairKey,
+        OppDirPair pair,
+        IReadOnlyDictionary<AircraftState, AsdexRunwayUserRole> roles,
+        PairMemory memory
+    )
+    {
+        bool userIsOrdinalFirst = StringComparer.Ordinal.Compare(pair.User.Callsign, pair.Other.Callsign) < 0;
+        bool ordinalFirstIsUser = userIsOrdinalFirst || pair.OtherIsClaimant;
+        bool ordinalSecondIsUser = !userIsOrdinalFirst || pair.OtherIsClaimant;
+        AsdexSafetyAlert alert =
+            (memory.Prior.GetValueOrDefault(pairKey) is { } remembered) && !StoppedBeingUser(remembered, ordinalFirstIsUser, ordinalSecondIsUser)
+                ? BuildAlert(
+                    remembered.Kind,
+                    runway,
+                    (remembered.FirstCallsign == pair.User.Callsign) ? [pair.User, pair.Other] : [pair.Other, pair.User],
+                    OppDirText(remembered.Kind),
+                    goAround: false
+                )
+                : OppDirAlert(runway, pair.Kind, pair.User, pair.Other, roles);
+        memory.Next[pairKey] = new AsdexOppDirRaise(alert.Kind, alert.Callsigns[0], ordinalFirstIsUser, ordinalSecondIsUser);
+        return alert;
+    }
+
+    /// <summary>
+    /// A remembered raise carried to the next tick with no opposite-direction alert raised for the pair: kept while every
+    /// aircraft it records as a runway user is still a claimant, else null (the key stays, so RWY OCCUPIED stays
+    /// suppressed), so the pair's next raise is worked out afresh rather than revive a kind whose user stopped.
+    /// </summary>
+    private static AsdexOppDirRaise? CarriedRaise(
+        AsdexOppDirRaise? remembered,
+        AircraftState a,
+        AircraftState b,
+        IReadOnlyCollection<AircraftState> claimants
+    )
+    {
+        if (remembered is null)
+        {
+            return null;
+        }
+
+        (AircraftState ordinalFirst, AircraftState ordinalSecond) = (StringComparer.Ordinal.Compare(a.Callsign, b.Callsign) < 0) ? (a, b) : (b, a);
+        return StoppedBeingUser(remembered, claimants.Contains(ordinalFirst), claimants.Contains(ordinalSecond)) ? null : remembered;
+    }
+
+    /// <summary>True when an aircraft of a remembered pair that was a runway user at its last raise is no longer one.</summary>
+    private static bool StoppedBeingUser(AsdexOppDirRaise remembered, bool ordinalFirstIsUser, bool ordinalSecondIsUser) =>
+        (remembered.OrdinalFirstIsUser && !ordinalFirstIsUser) || (remembered.OrdinalSecondIsUser && !ordinalSecondIsUser);
+
+    /// <summary>The third line of an opposite-direction alert of <paramref name="kind"/>.</summary>
+    private static string OppDirText(AsdexAlertKind kind) =>
+        kind switch
+        {
+            AsdexAlertKind.OppDirDeparture => OppDirDepartureText,
+            AsdexAlertKind.OppDirLander => OppDirLanderText,
+            AsdexAlertKind.OppDirTaxi => OppDirTaxiText,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not an opposite-direction alert kind"),
+        };
+
+    /// <summary>
     /// The opposite-direction alert for one pair of a claimant (<paramref name="user"/>) and another aircraft on the runway:
-    /// a departure names the departure first, a lander the one further into its landing
-    /// (<see cref="AsdexRunwayUsers.LandedFurther"/>), and a taxi the claimant.
+    /// a departure names the departure first, a lander the claimant when the other is not a runway user by role, else the
+    /// one further into its landing (<see cref="AsdexRunwayUsers.LandedFurther"/>), and a taxi the claimant.
     /// </summary>
     private static AsdexSafetyAlert OppDirAlert(
         AsdexRunwaySurface runway,
@@ -374,36 +462,26 @@ public static class AsdexSafetyLogicDetector
         AircraftState user,
         AircraftState other,
         IReadOnlyDictionary<AircraftState, AsdexRunwayUserRole> roles
-    ) =>
-        kind switch
+    )
+    {
+        bool userFirst = kind switch
         {
-            AsdexAlertKind.OppDirDeparture => BuildAlert(
-                kind,
-                runway,
-                // First ranks an arrival before a departure, so the claimant is normally the arrival; the check guards a change to that ranking.
-                (roles[user] == AsdexRunwayUserRole.Departure)
-                    ? [user, other]
-                    : [other, user],
-                OppDirDepartureText,
-                goAround: false
-            ),
-            AsdexAlertKind.OppDirLander => BuildAlert(
-                kind,
-                runway,
-                AsdexRunwayUsers.LandedFurther(user, other, runway.Axis) ? [user, other] : [other, user],
-                OppDirLanderText,
-                goAround: false
-            ),
-            AsdexAlertKind.OppDirTaxi => BuildAlert(kind, runway, [user, other], OppDirTaxiText, goAround: false),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not an opposite-direction alert kind"),
+            // First ranks an arrival before a departure, so the claimant is normally the arrival; the check guards a change to that ranking.
+            AsdexAlertKind.OppDirDeparture => roles[user] == AsdexRunwayUserRole.Departure,
+            AsdexAlertKind.OppDirLander => !IsRunwayUserRole(roles[other]) || AsdexRunwayUsers.LandedFurther(user, other, runway.Axis),
+            _ => true,
         };
+        return BuildAlert(kind, runway, userFirst ? [user, other] : [other, user], OppDirText(kind), goAround: false);
+    }
 
     /// <summary>
     /// The kind of a pair's alert: a pair heading toward each other along the runway
     /// (<see cref="AsdexRunwayUsers.HeadsOpposite"/>) is an opposite-direction departure when both use it, one as a departure
     /// and one as an arrival; an opposite-direction lander when both use it as arrivals; and an opposite-direction taxi when
     /// the other only occupies it, moving at <see cref="AsdexRunwayUsers.OppDirTaxiMinGroundSpeedKts"/> or more (all three
-    /// measured on vNAS Test). Two departures head on, or a user whose role is Other, fall back to RWY OCCUPIED (not
+    /// measured on vNAS Test). Ahead of those, an arrival claimant against an aircraft on the ground moving toward it near its
+    /// own landing threshold is an opposite-direction lander, the other's role aside (<see cref="IsLanderRegionPair"/>).
+    /// Two departures head on, or a user whose role is Other, fall back to RWY OCCUPIED (not
     /// measured), as does any other pair, a stopped occupant included; RWY OCCUPIED is raised only for a pair in path
     /// (<see cref="InPath"/>).
     /// </summary>
@@ -420,6 +498,11 @@ public static class AsdexSafetyLogicDetector
             return AsdexAlertKind.OccupiedRunway;
         }
 
+        if (IsLanderRegionPair(axis, user, other, roles))
+        {
+            return AsdexAlertKind.OppDirLander;
+        }
+
         if (!otherIsClaimant)
         {
             return (other.GroundSpeed >= AsdexRunwayUsers.OppDirTaxiMinGroundSpeedKts) ? AsdexAlertKind.OppDirTaxi : AsdexAlertKind.OccupiedRunway;
@@ -434,6 +517,26 @@ public static class AsdexSafetyLogicDetector
             _ => AsdexAlertKind.OccupiedRunway,
         };
     }
+
+    /// <summary>
+    /// True when an arrival claimant heads toward an aircraft on the ground moving at
+    /// <see cref="AsdexRunwayUsers.OppDirTaxiMinGroundSpeedKts"/> or more no further than
+    /// <see cref="AsdexRunwayUsers.OppDirLanderRegionFt"/> past its own landing threshold: vNAS raised OPP DIR LANDER for such a
+    /// pair whether the other was a taxi or a departure below or above 50 kt (YAAT-1510). The caller has checked the heading.
+    /// </summary>
+    private static bool IsLanderRegionPair(
+        AsdexRunwayAxis axis,
+        AircraftState user,
+        AircraftState other,
+        IReadOnlyDictionary<AircraftState, AsdexRunwayUserRole> roles
+    ) =>
+        (roles[user] == AsdexRunwayUserRole.Arrival)
+        && other.IsOnGround
+        && (other.GroundSpeed >= AsdexRunwayUsers.OppDirTaxiMinGroundSpeedKts)
+        && AsdexRunwayUsers.WithinOppDirLanderRegion(other, axis);
+
+    /// <summary>True for the roles of a runway user, arrival or departure.</summary>
+    private static bool IsRunwayUserRole(AsdexRunwayUserRole role) => role is AsdexRunwayUserRole.Arrival or AsdexRunwayUserRole.Departure;
 
     /// <summary>The closed-runway alert for one aircraft using a closed runway: an arrival (by role) is told to go around.</summary>
     private static AsdexSafetyAlert ClosedRunwayAlert(AsdexRunwaySurface runway, AircraftState user, AsdexRunwayUserRole role)
@@ -495,7 +598,8 @@ public static class AsdexSafetyLogicDetector
         // The id names the aircraft in ordinal order, so a pair keeps one id however its ranking moves from tick to tick
         // (a speed crossover, a touchdown): the broadcaster diffs by id, and vNAS sends an alert once. The callsigns and
         // the second line keep the stored order (the First ranking, except OPP DIR DEPARTURE, departure first, and OPP DIR
-        // LANDER, the rolled-out lander first); a standing alert is never rewritten.
+        // LANDER, the rolled-out lander first, or the arrival first against a ground mover with no Arrival or Departure role);
+        // a standing alert is never rewritten.
         var callsigns = involved.Select(ac => ac.Callsign).ToList();
         string id = $"{kind}|{AlertKeyBody(runway, callsigns)}";
         return new AsdexSafetyAlert(
@@ -679,9 +783,15 @@ public static class AsdexSafetyLogicDetector
     /// Keeps every remembered pair on this open runway whose two aircraft both still occupy its footprint, user or not (two
     /// aircraft below their rolling speeds, <see cref="AsdexRunwayUsers.ArrivalRollingSpeedKts"/> or
     /// <see cref="AsdexRunwayUsers.DepartureRollingSpeedKts"/>, included): a pair is forgotten only once one of the two leaves
-    /// the runway.
+    /// the runway. Its remembered raise is carried only while every aircraft it records as a runway user is still one of
+    /// <paramref name="claimants"/> (<see cref="CarriedRaise"/>).
     /// </summary>
-    private static void RetainOccupyingPairs(AsdexRunwaySurface runway, IReadOnlyList<AircraftState> candidates, PairMemory memory)
+    private static void RetainOccupyingPairs(
+        AsdexRunwaySurface runway,
+        IReadOnlyList<AircraftState> candidates,
+        IReadOnlyCollection<AircraftState> claimants,
+        PairMemory memory
+    )
     {
         var occupants = candidates.Where(ac => AsdexRunwayUsers.Occupies(ac, runway.Runway)).ToList();
         for (int i = 0; i < occupants.Count; i++)
@@ -689,9 +799,9 @@ public static class AsdexSafetyLogicDetector
             for (int j = i + 1; j < occupants.Count; j++)
             {
                 string pairKey = AlertKeyBody(runway, [occupants[i].Callsign, occupants[j].Callsign]);
-                if (memory.Prior.Contains(pairKey))
+                if (memory.Prior.TryGetValue(pairKey, out AsdexOppDirRaise? remembered))
                 {
-                    memory.Next.Add(pairKey);
+                    memory.Next[pairKey] = CarriedRaise(remembered, occupants[i], occupants[j], claimants);
                 }
             }
         }
