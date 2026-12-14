@@ -1365,6 +1365,7 @@ internal static class PatternCommandHandler
             NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, resolved.Designator);
             // Changing runway clears altitude override — different runway, different TPA
             aircraft.Pattern.SetAltitudeOverride(null, aircraft.Phases, category);
+            ClearCircuitAltitudeOnRunwayChange(aircraft.Phases, previousAssignedRunway, resolved);
 
             // A landing clearance names a runway (7110.65 §3-10-5), so sending the aircraft around a
             // pattern for a different one voids it — the controller has to clear it again. Without this
@@ -2003,7 +2004,7 @@ internal static class PatternCommandHandler
             authored,
             category,
             SizeWithWidth(aircraft, legSwitch.FlownWidthNm),
-            aircraft.Pattern.AltitudeOverrideFt
+            CircuitAltitudeOverrideFt(aircraft)
         );
         return PatternGeometry.Compute(
             new PatternGeometryRequest(flownRunway, category, aircraft.AircraftType, aircraft.WindSpeedKts, legSwitch.PreviousDirection)
@@ -2142,6 +2143,8 @@ internal static class PatternCommandHandler
             TrafficDirection = direction,
             // A same-runway, same-side rebuild keeps this circuit's ELD/ERD width; a side or runway change cleared it already.
             CircuitDownwindWidthNm = aircraft.Phases.CircuitDownwindWidthNm,
+            // A rebuild of a CVA circuit keeps its IFR pattern altitude; a runway change cleared it already.
+            CircuitPatternAltitudeFt = aircraft.Phases.CircuitPatternAltitudeFt,
         };
         foreach (Phase phase in chain)
         {
@@ -2594,7 +2597,7 @@ internal static class PatternCommandHandler
             (groundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
             category,
             CircuitSizeOverrideNm(aircraft),
-            aircraft.Pattern.AltitudeOverrideFt
+            CircuitAltitudeOverrideFt(aircraft)
         );
 
         // Same terminal rule as the entry rebuild: a standing landing clearance decides, then the
@@ -3574,7 +3577,7 @@ internal static class PatternCommandHandler
                 (groundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
                 sizeNm,
-                aircraft.Pattern.AltitudeOverrideFt
+                CircuitAltitudeOverrideFt(aircraft)
             );
             PatternWaypoints waypoints = PatternGeometry.Compute(
                 new PatternGeometryRequest(runway, category, aircraft.AircraftType, aircraft.WindSpeedKts, direction)
@@ -4873,11 +4876,30 @@ internal static class PatternCommandHandler
             AuthoredRunway(aircraft, groundLayout, runway),
             AircraftCategorization.Categorize(aircraft.AircraftType),
             CircuitSizeOverrideNm(aircraft),
-            aircraft.Pattern.AltitudeOverrideFt
+            CircuitAltitudeOverrideFt(aircraft)
         );
 
     /// <summary>The size this circuit is built at: its ELD/ERD downwind width, else the PS.</summary>
     private static double? CircuitSizeOverrideNm(AircraftState aircraft) => SizeWithWidth(aircraft, aircraft.Phases?.CircuitDownwindWidthNm);
+
+    /// <summary>
+    /// The altitude this circuit is built at: the controller's pattern altitude, else the IFR visual approach's
+    /// (<see cref="PhaseList.CircuitPatternAltitudeFt"/>).
+    /// </summary>
+    private static double? CircuitAltitudeOverrideFt(AircraftState aircraft) =>
+        aircraft.Pattern.AltitudeOverrideFt ?? aircraft.Phases?.CircuitPatternAltitudeFt;
+
+    /// <summary>
+    /// An IFR visual approach's pattern altitude belongs to the circuit on the runway it entered: a pattern instruction naming a
+    /// different runway drops it, one naming the runway being flown keeps it.
+    /// </summary>
+    private static void ClearCircuitAltitudeOnRunwayChange(PhaseList phases, RunwayInfo? previousRunway, RunwayInfo runway)
+    {
+        if (!string.Equals(previousRunway?.Designator, runway.Designator, StringComparison.OrdinalIgnoreCase))
+        {
+            phases.CircuitPatternAltitudeFt = null;
+        }
+    }
 
     /// <summary>The controller's pattern instructions for this circuit: an ELD/ERD downwind width counts as an explicit size.</summary>
     private static PatternCommanded CircuitCommanded(AircraftState aircraft) => CommandedWithWidth(aircraft, aircraft.Phases?.CircuitDownwindWidthNm);

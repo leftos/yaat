@@ -221,6 +221,8 @@ internal static class GoAroundHelper
 
         // An ELD/ERD downwind width was for the circuit this go-around abandons; the next circuit is normal size.
         phaseList.CircuitDownwindWidthNm = null;
+        // So was an IFR visual approach's pattern altitude.
+        phaseList.CircuitPatternAltitudeFt = null;
 
         // An altitude assigned before the go-around is no altitude for the missed approach, which climbs to the published
         // missed-approach altitude (AIM 5-5-5.a.4): it is cleared, so an altitude the controller gives with the go-around or

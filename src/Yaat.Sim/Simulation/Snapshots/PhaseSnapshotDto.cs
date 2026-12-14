@@ -31,6 +31,12 @@ public sealed class PhaseListDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? CircuitDownwindWidthNm { get; init; }
 
+    // The IFR visual approach's pattern altitude for the circuit being flown (PhaseList.CircuitPatternAltitudeFt). Not `required`:
+    // absent on older snapshots, where none is set; and not written while null, so a snapshot with none — every snapshot 0 —
+    // serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? CircuitPatternAltitudeFt { get; init; }
+
     // The option modifier's altitude change deferred to the runway-transition circuit (PhaseList.TransitionPatternAltitude). Not
     // `required`: absent on older snapshots, where none is armed; and not written while null, so a snapshot with none armed — every
     // snapshot 0 — serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).

@@ -1467,6 +1467,8 @@ public static class ApproachCommandHandler
             PatternDirection direction = CvaPatternEntry.PatternSide(aircraft, approachRunway, cmd.TrafficDirection);
 
             double ifrPatternAltMsl = approachRunway.AirportElevationFt + IfrVisualDownwindAltAglFt;
+            // The circuit keeps this altitude through its rebuilds (MLT/MRT, EXT, PS) without it becoming a commanded one.
+            aircraft.Phases.CircuitPatternAltitudeFt = ifrPatternAltMsl;
             // The authored size/altitude are deliberately bypassed above, but the threshold displacement
             // is not an override — it is where the runway's landing surface starts, so the ground runway
             // is still supplied for it.

@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- A visual approach that enters the pattern keeps its 2,000 ft AGL circuit through MLT, MRT, EXT and PS on the same runway.
 - In the CRC Controller List, another facility's STARS positions show your facility's handoff number before their TCP, such as 11M for NCT from FAT.
 - Browser vStrips and vTDLS keep their room and strips across a dropped connection, remember the chosen bay, and say when the session has expired.
 - Closing, deactivating or disconnecting a CRC position drops the consolidation (CON) overrides naming its sector, unless another controller still works that sector.

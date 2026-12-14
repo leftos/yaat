@@ -333,8 +333,8 @@ public sealed class Yaat3799CvaPatternEntryCaseTests
         DownwindPhase rebuilt = Assert.Single(Phases(Aircraft(engine)).OfType<DownwindPhase>());
         Assert.NotSame(cva, rebuilt);
         Assert.Null(rebuilt.HoldAltitudeUntilAbeamFt);
-        double rebuiltPatternFt = Fat29R.AirportElevationFt + CategoryPerformance.PatternAltitudeAgl(AircraftCategorization.Categorize("C172"));
-        Assert.Equal(rebuiltPatternFt, rebuilt.Waypoints!.PatternAltitude, 1.0);
+        // The rebuild keeps the CVA circuit's IFR pattern altitude (YAAT-3812).
+        Assert.Equal(ifrPatternFt, rebuilt.Waypoints!.PatternAltitude, 1.0);
         Assert.NotEqual(startFt, rebuilt.Waypoints!.PatternAltitude, 1.0);
     }
 
