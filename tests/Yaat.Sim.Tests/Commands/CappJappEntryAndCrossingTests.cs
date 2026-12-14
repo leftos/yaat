@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -21,7 +22,7 @@ namespace Yaat.Sim.Tests.Commands;
 /// 5-4-7.f); a transition coding the same fix twice yields it once; a CAPP to the IAF anchoring a hold-in-lieu flies one
 /// circuit on reaching it, a straight-in clearance or a radar vector to final none (AIM 5-4-9.a).
 /// </summary>
-public class CappJappEntryAndCrossingTests
+public class CappJappEntryAndCrossingTests(ITestOutputHelper output)
 {
     [Fact]
     public void Capp_CrossingAtKlide_IsFlownNearTheAltitude()
@@ -202,6 +203,404 @@ public class CappJappEntryAndCrossingTests
         InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(aircraft.Phases?.CurrentPhase);
         TickUntil(engine, () => intercept.Status != PhaseStatus.Active, 900);
         Assert.Equal(PhaseStatus.Completed, intercept.Status);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a CAPP on a 60-degree vector far from the approach gate is issued past TBL 5-9-1's 30-degree row (7110.65
+    /// 5-9-2), so the instructor is advised once, at the issue.
+    /// </summary>
+    [Fact]
+    public void Capp_VectoredSixtyDegreeCut_AdvisesTheInstructorAtIssue()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnASixtyDegreeVector();
+
+        Send(engine, aircraft, "CAPP I10R");
+
+        string advisory = Assert.Single(aircraft.PendingWarnings, w => w.StartsWith("CAPP ", StringComparison.Ordinal));
+        Assert.Contains("exceeds 7110.65 5-9-2 TBL 5-9-1 maximum 30°", advisory, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a vectored CAPP cutting the final at 60 degrees starts its turn at the 30-degree turn's lead (TurnShape.CappedInterceptLeadNm),
+    /// so it goes through the course by R (cos 30 - cos theta), R the turn radius at the capture, and corrects back. The pilot says so
+    /// once only when that overshoot passes full-scale deflection (FinalApproachPhase.OvershootReportThresholdFt) where it peaks.
+    /// </summary>
+    [Fact]
+    public void Capp_VectoredSixtyDegreeCut_OvershootsByTheCappedLeadGeometry()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnASixtyDegreeVector();
+
+        Send(engine, aircraft, "CAPP I10R");
+        JoinFlown join = FlyTheVectoredJoin(engine, aircraft);
+        output.WriteLine(
+            $"A: peak {join.PeakFarSideFt:F0} ft, O {join.PredictedOvershootFt:F0} ft, ratio {join.PeakFarSideFt / join.PredictedOvershootFt:F2}"
+        );
+
+        Assert.True(
+            (join.PeakFarSideFt >= 0.8 * join.PredictedOvershootFt) && (join.PeakFarSideFt <= 1.2 * join.PredictedOvershootFt),
+            $"peak far-side offset {join.PeakFarSideFt:F0} ft, predicted {join.PredictedOvershootFt:F0} ft"
+        );
+        Assert.Equal(join.PeakFarSideFt > join.PeakFullScaleFt ? 1 : 0, join.Reports);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a vectored CAPP cutting the final at 60 degrees starts its turn where TurnShape.CappedInterceptLeadNm puts it,
+    /// within one physics sub-tick's travel, not at the 0.15 nm "already on course" band that a slow aircraft's capped lead
+    /// lies inside.
+    /// </summary>
+    [Fact]
+    public void Capp_VectoredSixtyDegreeCut_CapturesAtTheCappedLead()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnASixtyDegreeVector();
+        Send(engine, aircraft, "CAPP I10R");
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(aircraft.Phases?.CurrentPhase);
+        var threshold = new LatLon(intercept.ThresholdLat, intercept.ThresholdLon);
+        TrueHeading course = intercept.FinalApproachCourse;
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        double turnRate = AircraftPerformance.TurnRate(aircraft.AircraftType, category);
+        TurnModel turnModel = engine.Scenario!.TurnModel;
+        double crossTrackFt = double.NaN;
+        double stepFt = double.NaN;
+        double leadFt = double.NaN;
+
+        AircraftState? captured = SubTickDriver.TickSubTicksUntil(
+            engine,
+            aircraft.Callsign,
+            ac => ac.Phases?.CurrentPhase is FinalApproachPhase,
+            600,
+            ac =>
+            {
+                if (ac.Phases?.CurrentPhase is not InterceptCoursePhase)
+                {
+                    return;
+                }
+
+                double nowFt = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(ac.Position, threshold, course)) * GeoMath.FeetPerNm;
+                stepFt = crossTrackFt - nowFt;
+                crossTrackFt = nowFt;
+                var turn = TurnLeadInput.Of(ac, ac.TrueHeading.SignedAngleTo(course), turnRate, category, turnModel);
+                leadFt = TurnShape.CappedInterceptLeadNm(turn, 30.0) * GeoMath.FeetPerNm;
+            }
+        );
+
+        Assert.NotNull(captured);
+        Assert.True(
+            (crossTrackFt <= leadFt) && (crossTrackFt > leadFt - stepFt),
+            $"captured {crossTrackFt:F0} ft off the course; capped lead {leadFt:F0} ft, one sub-tick closes {stepFt:F0} ft"
+        );
+    }
+
+    /// <summary>
+    /// YAAT-3223: a 737 at 210 kt on a vector cutting the final at 85 degrees takes the vectored chain (the instructor is
+    /// advised), overshoots by about R (cos 30 - cos 85), well past full scale, and the pilot reports it once.
+    /// </summary>
+    [Fact]
+    public void Capp_VectoredEightyFiveDegreeCutJet_ReportsTheOvershootOnce()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnAnEightyFiveDegreeVectorJet();
+
+        Send(engine, aircraft, "CAPP I10R");
+        Assert.Single(aircraft.PendingWarnings, w => w.StartsWith("CAPP ", StringComparison.Ordinal));
+        JoinFlown join = FlyTheVectoredJoin(engine, aircraft);
+        output.WriteLine(
+            $"B: peak {join.PeakFarSideFt:F0} ft, O {join.PredictedOvershootFt:F0} ft, ratio {join.PeakFarSideFt / join.PredictedOvershootFt:F2}"
+        );
+
+        Assert.True(
+            join.PeakFarSideFt >= 0.8 * join.PredictedOvershootFt,
+            $"peak far-side offset {join.PeakFarSideFt:F0} ft, predicted {join.PredictedOvershootFt:F0} ft"
+        );
+        Assert.Equal(1, join.Reports);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a CAPP on a 30-degree vector more than two miles from the approach gate is within TBL 5-9-1: no advisory,
+    /// and its join does not overshoot past full scale, so the pilot reports nothing.
+    /// </summary>
+    [Fact]
+    public void Capp_ThirtyDegreeVector_NoAdvisoryNoReport()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnAVectorFarFromTheFinal();
+        var heard = new List<string>();
+        SubscribeToPilotReports(engine, (_, text) => heard.Add(text));
+
+        Send(engine, aircraft, "CAPP I10R");
+
+        Assert.DoesNotContain(aircraft.PendingWarnings, w => w.StartsWith("CAPP ", StringComparison.Ordinal));
+        TickThroughTheFinal(engine, aircraft);
+        Assert.DoesNotContain(heard, h => h.Contains(OvershootReport, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// YAAT-3223: a JLOC on the same 60-degree vector joins at its cut too, but only the vectored CAPP reports the overshoot.
+    /// </summary>
+    [Fact]
+    public void Jloc_SixtyDegreeVector_ReportsNoOvershoot()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnASixtyDegreeVector();
+        var heard = new List<string>();
+        SubscribeToPilotReports(engine, (_, text) => heard.Add(text));
+
+        Send(engine, aircraft, "JLOC 10R");
+
+        Assert.DoesNotContain(aircraft.PendingWarnings, w => w.StartsWith("CAPP ", StringComparison.Ordinal));
+        TickThroughTheFinal(engine, aircraft);
+        Assert.DoesNotContain(heard, h => h.Contains(OvershootReport, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// YAAT-3223: the vectored join's report flag and the final's overshoot latch survive a snapshot; a snapshot made before
+    /// the fields reads none of them.
+    /// </summary>
+    [Fact]
+    public void OvershootReportFields_RoundTripThroughTheSnapshot()
+    {
+        InterceptCoursePhase Intercept(bool reports) =>
+            new()
+            {
+                FinalApproachCourse = new TrueHeading(110.7),
+                ThresholdLat = 36.59,
+                ThresholdLon = -121.86,
+                AssignedInterceptHeading = new MagneticHeading(160),
+                RelaxedJoin = true,
+                ReportsOvershoot = reports,
+            };
+        InterceptCoursePhaseDto vectored = RoundTrip<InterceptCoursePhaseDto>(Intercept(true).ToSnapshot());
+        Assert.True(vectored.ReportsOvershoot);
+        Assert.True(InterceptCoursePhase.FromSnapshot(vectored).ReportsOvershoot);
+        InterceptCoursePhaseDto older = RoundTrip<InterceptCoursePhaseDto>(Intercept(false).ToSnapshot());
+        Assert.Null(older.ReportsOvershoot);
+        Assert.False(InterceptCoursePhase.FromSnapshot(older).ReportsOvershoot);
+
+        var armed = new FinalApproachPhase();
+        armed.ArmOvershootReport(-1);
+        string armedJson = JsonSerializer.Serialize<PhaseDto>(armed.ToSnapshot(), RecordingJsonOptions.Default);
+        JsonObject node = Assert.IsType<JsonObject>(JsonNode.Parse(armedJson));
+        string sideKey = node.Select(p => p.Key).Single(k => k.Equals("OvershootReportFromSide", StringComparison.OrdinalIgnoreCase));
+        string Cased(string name) => char.IsLower(sideKey[0]) ? char.ToLowerInvariant(name[0]) + name[1..] : name;
+        node[Cased("OvershootCrossed")] = true;
+        node[Cased("OvershootReported")] = true;
+        FinalApproachPhaseDto latched = Assert.IsType<FinalApproachPhaseDto>(
+            JsonSerializer.Deserialize<PhaseDto>(node.ToJsonString(), RecordingJsonOptions.Default)
+        );
+        FinalApproachPhaseDto restored = Assert.IsType<FinalApproachPhaseDto>(FinalApproachPhase.FromSnapshot(latched).ToSnapshot());
+        Assert.Equal(-1, restored.OvershootReportFromSide);
+        Assert.True(restored.OvershootCrossed);
+        Assert.True(restored.OvershootReported);
+
+        FinalApproachPhaseDto plain = RoundTrip<FinalApproachPhaseDto>(new FinalApproachPhase().ToSnapshot());
+        Assert.Null(plain.OvershootReportFromSide);
+        FinalApproachPhaseDto plainRestored = Assert.IsType<FinalApproachPhaseDto>(FinalApproachPhase.FromSnapshot(plain).ToSnapshot());
+        Assert.Null(plainRestored.OvershootReportFromSide);
+        Assert.Null(plainRestored.OvershootCrossed);
+        Assert.Null(plainRestored.OvershootReported);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a CAPP on a 25-degree vector meeting the final less than two miles outside the approach gate exceeds TBL 5-9-1's
+    /// 20-degree close-in row, so the instructor is advised, but a cut of 30 degrees or less is not a capped join: the advisory
+    /// does not expect an overshoot. The 60-degree cut's advisory does.
+    /// </summary>
+    [Fact]
+    public void Capp_TwentyFiveDegreeCutNearTheGate_AdvisesWithoutExpectingAnOvershoot()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = OnATwentyFiveDegreeVectorNearTheGate();
+
+        Send(engine, aircraft, "CAPP I10R");
+
+        string advisory = Assert.Single(aircraft.PendingWarnings, w => w.StartsWith("CAPP ", StringComparison.Ordinal));
+        Assert.Contains("exceeds 7110.65 5-9-2 TBL 5-9-1 maximum 20°", advisory, StringComparison.Ordinal);
+        Assert.EndsWith("maximum 20°", advisory, StringComparison.Ordinal);
+
+        (SimulationEngine steepEngine, AircraftState steep) = OnASixtyDegreeVector();
+        Send(steepEngine, steep, "CAPP I10R");
+        string steepAdvisory = Assert.Single(steep.PendingWarnings, w => w.StartsWith("CAPP ", StringComparison.Ordinal));
+        Assert.EndsWith(" — expect overshoot", steepAdvisory, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a back course's localizer antenna is not at the far end of the landing runway, so its overshoot threshold uses
+    /// the fallback half-angle.
+    /// </summary>
+    [Fact]
+    public void OvershootReportThreshold_BackCourse_UsesTheFallbackHalfAngle()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("MRY", "10R") ?? throw new InvalidOperationException("KMRY 10R missing");
+        const double fromAntennaFt = 30000.0;
+
+        double thresholdFt = FinalApproachPhase.OvershootReportThresholdFt(runway, fromAntennaFt, "B28L");
+
+        Assert.Equal(fromAntennaFt * Math.Tan(FinalApproachPhase.DefaultFullScaleHalfAngleDeg * Math.PI / 180.0), thresholdFt, 6);
+    }
+
+    /// <summary>
+    /// YAAT-3223: a sidestep or retarget moves the final's anchor, so it ends the armed join's overshoot report.
+    /// </summary>
+    [Fact]
+    public void RetargetRunway_DisarmsTheOvershootReport()
+    {
+        RunwayInfo runway = NavigationDatabase.Instance.GetRunway("MRY", "10R") ?? throw new InvalidOperationException("KMRY 10R missing");
+        var phase = new FinalApproachPhase();
+        phase.ArmOvershootReport(-1);
+
+        phase.RetargetRunway(runway, null, 3.0, null, "10L");
+
+        FinalApproachPhaseDto dto = Assert.IsType<FinalApproachPhaseDto>(phase.ToSnapshot());
+        Assert.Null(dto.OvershootReportFromSide);
+    }
+
+    private static T RoundTrip<T>(PhaseDto dto)
+        where T : PhaseDto =>
+        Assert.IsType<T>(
+            JsonSerializer.Deserialize<PhaseDto>(JsonSerializer.Serialize(dto, RecordingJsonOptions.Default), RecordingJsonOptions.Default)
+        );
+
+    private const string OvershootReport = "went through the localizer, correcting back";
+
+    /// <summary>
+    /// N739TW on a vector cutting the KMRY 10R final at 25 degrees, four miles north of it, meeting it one mile outside the
+    /// approach gate.
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) OnATwentyFiveDegreeVectorNearTheGate()
+    {
+        CifpApproachProcedure procedure = KmryI10r();
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        RunwayInfo runway = navDb.GetRunway("MRY", "10R") ?? throw new InvalidOperationException("KMRY 10R missing");
+        FinalApproachCourseResult fac = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Targets.NavigationRoute.Clear();
+        SimulationEngine engine = NewEngine("KMRY");
+        engine.World.AddAircraft(aircraft);
+        engine.TickOneSecond();
+        double displacementNm = LandingThreshold.DisplacementFt(runway, aircraft.Ground.Layout) / GeoMath.FeetPerNm;
+        double gateNm = ApproachGateDatabase.GetMinInterceptDistanceNm(runway.AirportId, runway.Designator, displacementNm) - 2.0;
+        LatLon threshold = LandingThreshold.Resolve(runway, aircraft.Ground.Layout);
+        LatLon meet = GeoMath.ProjectPoint(threshold, fac.Course.ToReciprocal(), gateNm + 1.0);
+        var heading = new TrueHeading(fac.Course.Degrees + 25.0);
+        aircraft.Position = GeoMath.ProjectPoint(meet, heading.ToReciprocal(), 4.0 / Math.Sin(25.0 * Math.PI / 180.0));
+        aircraft.TrueHeading = heading;
+        aircraft.Targets.AssignedMagneticHeading = heading.ToMagnetic(aircraft.Declination);
+        return (engine, aircraft);
+    }
+
+    /// <summary>N739TW eight miles north of the final, on a 160 vector: 60 degrees off runway 10.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) OnASixtyDegreeVector()
+    {
+        (double Lat, double Lon) zebed = Assert.NotNull(NavigationDatabase.Instance.GetFixPosition("ZEBED"));
+        LatLon onFinal = GeoMath.ProjectPoint(new LatLon(zebed.Lat, zebed.Lon), new TrueHeading(290.7), 6.0);
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Position = GeoMath.ProjectPoint(onFinal, new TrueHeading(0), 8.0);
+        aircraft.TrueHeading = new TrueHeading(173);
+        aircraft.Targets.NavigationRoute.Clear();
+        aircraft.Targets.AssignedMagneticHeading = new MagneticHeading(160);
+        SimulationEngine engine = NewEngine("KMRY");
+        engine.World.AddAircraft(aircraft);
+        return (engine, aircraft);
+    }
+
+    /// <summary>
+    /// SWA3223, a 737 four miles north of the KMRY 10R final at 210 kt groundspeed, on a vector cutting the final course at 85
+    /// degrees that meets it ten miles from the threshold.
+    /// </summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) OnAnEightyFiveDegreeVectorJet()
+    {
+        CifpApproachProcedure procedure = KmryI10r();
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        RunwayInfo runway = navDb.GetRunway("MRY", "10R") ?? throw new InvalidOperationException("KMRY 10R missing");
+        FinalApproachCourseResult fac = FinalApproachCourseExtractor.Extract(procedure, runway, navDb);
+        LatLon meet = GeoMath.ProjectPoint(new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude), fac.Course.ToReciprocal(), 10.0);
+        var heading = new TrueHeading(fac.Course.Degrees + 85.0);
+        LatLon start = GeoMath.ProjectPoint(meet, heading.ToReciprocal(), 4.0 / Math.Sin(85.0 * Math.PI / 180.0));
+        AircraftState aircraft = N739tw(fromSouthEastOfZebed: false);
+        aircraft.Callsign = "SWA3223";
+        aircraft.AircraftType = "B738";
+        aircraft.Targets.NavigationRoute.Clear();
+        SimulationEngine engine = NewEngine("KMRY");
+        engine.World.AddAircraft(aircraft);
+        engine.TickOneSecond();
+        aircraft.Position = start;
+        aircraft.TrueHeading = heading;
+        aircraft.Targets.AssignedMagneticHeading = heading.ToMagnetic(aircraft.Declination);
+        aircraft.IndicatedAirspeed = WindInterpolator.TasToIas(210.0, aircraft.Altitude);
+        aircraft.Targets.TargetSpeed = aircraft.IndicatedAirspeed;
+        return (engine, aircraft);
+    }
+
+    /// <summary>
+    /// What a vectored join flew after its capture: the farthest offset on the far side of the course, full-scale deflection
+    /// where it peaked, the overshoot the capped lead predicts, and how many times the pilot reported going through.
+    /// </summary>
+    private sealed record JoinFlown(double PeakFarSideFt, double PeakFullScaleFt, double PredictedOvershootFt, int Reports);
+
+    /// <summary>
+    /// Ticks a CAPP's intercept through its capture and the final. The predicted overshoot is R (cos 30 - cos theta), R the turn
+    /// radius at the capture tick's groundspeed and turn rate and theta its cut.
+    /// </summary>
+    private static JoinFlown FlyTheVectoredJoin(SimulationEngine engine, AircraftState aircraft)
+    {
+        var reportTicks = new HashSet<int>();
+        int tick = 0;
+        SubscribeToPilotReports(
+            engine,
+            (callsign, text) =>
+            {
+                if ((callsign == aircraft.Callsign) && text.Contains(OvershootReport, StringComparison.Ordinal))
+                {
+                    reportTicks.Add(tick);
+                }
+            }
+        );
+        InterceptCoursePhase intercept = Assert.IsType<InterceptCoursePhase>(aircraft.Phases?.CurrentPhase);
+        RunwayInfo runway = aircraft.Phases?.AssignedRunway ?? throw new InvalidOperationException("no assigned runway");
+        var threshold = new LatLon(intercept.ThresholdLat, intercept.ThresholdLon);
+        var antenna = new LatLon(runway.EndLatitude, runway.EndLongitude);
+        TrueHeading course = intercept.FinalApproachCourse;
+        double fromSide = Math.Sign(GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, threshold, course));
+        double turnRate = AircraftPerformance.TurnRate(aircraft.AircraftType, AircraftCategorization.Categorize(aircraft.AircraftType));
+        double? predictedFt = null;
+        double peakFt = 0.0;
+        double peakFullScaleFt = 0.0;
+        for (; (tick < 900) && (aircraft.Phases?.CurrentPhase is InterceptCoursePhase or FinalApproachPhase); tick++)
+        {
+            bool intercepting = aircraft.Phases?.CurrentPhase is InterceptCoursePhase;
+            double cutRad = aircraft.TrueHeading.AbsAngleTo(course) * Math.PI / 180.0;
+            double groundSpeedKt = aircraft.GroundSpeed;
+            engine.TickOneSecond();
+            if (intercepting && (aircraft.Phases?.CurrentPhase is FinalApproachPhase))
+            {
+                double radiusFt = TurnShape.RadiusNm(groundSpeedKt, turnRate) * GeoMath.FeetPerNm;
+                predictedFt = radiusFt * (Math.Cos(30.0 * Math.PI / 180.0) - Math.Cos(cutRad));
+            }
+
+            double farFt = -fromSide * GeoMath.SignedCrossTrackDistanceNm(aircraft.Position, threshold, course) * GeoMath.FeetPerNm;
+            if ((predictedFt is not null) && (farFt > peakFt))
+            {
+                peakFt = farFt;
+                double fromAntennaFt = GeoMath.DistanceNm(aircraft.Position, antenna) * GeoMath.FeetPerNm;
+                peakFullScaleFt = FinalApproachPhase.OvershootReportThresholdFt(runway, fromAntennaFt, hasLocalizer: true);
+            }
+        }
+
+        double predicted =
+            predictedFt ?? throw new InvalidOperationException($"never captured in {tick} s (ended in {aircraft.Phases?.CurrentPhase?.Name})");
+        return new JoinFlown(peakFt, peakFullScaleFt, predicted, reportTicks.Count);
+    }
+
+    /// <summary>Every channel a pilot report reaches: a warning, pilot speech (its RPO text) and a terminal line.</summary>
+    private static void SubscribeToPilotReports(SimulationEngine engine, Action<string, string> heard)
+    {
+        engine.WarningEmitted += (callsign, warning) => heard(callsign, warning);
+        engine.PilotSpeechEmitted += (callsign, speech) => heard(callsign, speech.TerminalForRpo);
+        engine.TerminalEntryEmitted += entry => heard(entry.Callsign, entry.Message);
+    }
+
+    /// <summary>Ticks while the aircraft intercepts and flies the final, at most fifteen minutes.</summary>
+    private static void TickThroughTheFinal(SimulationEngine engine, AircraftState aircraft)
+    {
+        for (int t = 0; (t < 900) && (aircraft.Phases?.CurrentPhase is InterceptCoursePhase or FinalApproachPhase); t++)
+        {
+            engine.TickOneSecond();
+        }
     }
 
     /// <summary>

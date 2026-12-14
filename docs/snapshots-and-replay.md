@@ -104,6 +104,8 @@ No schema bump: nothing is given up in snapshot 0, whose hash yaat-server pins. 
 
 `InterceptCoursePhaseDto.TimeoutSeconds` (double?) and `VisualJoin` (bool?), both `WhenWritingNull`, carry `InterceptCoursePhase.TimeoutSeconds` and `VisualJoin`: a visual approach's join onto the final, whose timeout is its predicted time to the centerline plus a margin and whose timeout call names the runway's final. Every other intercept writes neither, so older snapshots and their hashes are unchanged and restore the 180 s default and the localizer wording; no schema bump.
 
+`InterceptCoursePhaseDto.ReportsOvershoot` (bool?) marks a vectored CAPP's join, and `FinalApproachPhaseDto.OvershootReportFromSide` (int?, +1 right, -1 left), `OvershootCrossed` and `OvershootReported` (bool?) carry its armed overshoot report. All are `WhenWritingNull`, written only when set, so older snapshots and their hashes are unchanged and restore with no report armed; no schema bump.
+
 `StateSnapshotDto.FrequencyTransmissions` (`List<FrequencyTransmissionDto>?` of `{Start, Duration}`, `WhenWritingNull`) carries the active frequency's `FrequencyActivityMeter` intervals in recorded order, so a rewind or restore resumes in the load band the run was in ([solo-training-pilot-speech.md](solo-training-pilot-speech.md) § the activity meter).
 
 `CaptureSnapshot` writes it only when the meter holds a transmission, so a snapshot of a silent frequency omits the field and the pinned snapshot-zero hash stays put.

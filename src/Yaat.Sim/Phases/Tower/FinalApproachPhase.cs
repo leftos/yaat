@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -304,6 +305,36 @@ public sealed class FinalApproachPhase : Phase
     /// </summary>
     private double _lateralGateGraceSec;
 
+    /// <summary>
+    /// The side of the final approach course (+1 right, -1 left, as <see cref="GeoMath.SignedCrossTrackDistanceNm(LatLon, LatLon, TrueHeading)"/>
+    /// signs it) a vectored CAPP's join came from, armed at its capture (<see cref="ArmOvershootReport"/>); 0 when no overshoot report
+    /// is armed, or the join is over.
+    /// </summary>
+    private int _overshootFromSide;
+
+    /// <summary>True once the armed join crossed to the far side of the course.</summary>
+    private bool _overshootCrossed;
+
+    /// <summary>True once the pilot reported the overshoot: once per join.</summary>
+    private bool _overshootReported;
+
+    /// <summary>
+    /// Half the localizer's course width at the landing threshold (700 ft full width, AIM 1-1-9.b.2): full-scale deflection's
+    /// half-angle is atan(this / runway length) from the antenna at the far end of the runway.
+    /// </summary>
+    private const double LocalizerHalfWidthAtThresholdFt = 350.0;
+
+    /// <summary>
+    /// Full-scale half-angle without a localizer or a runway length to derive it from. A YAAT judgement, not an FAA figure.
+    /// </summary>
+    internal const double DefaultFullScaleHalfAngleDeg = 2.5;
+
+    /// <summary>
+    /// Track off the course within which an armed join counts as rolled out on its own side, short of an overshoot. A YAAT
+    /// judgement, not an FAA figure.
+    /// </summary>
+    private const double OvershootRolloutTrackDeg = 5.0;
+
     private double _gsAngleDeg;
     private bool _goAroundTriggered;
 
@@ -459,6 +490,9 @@ public sealed class FinalApproachPhase : Phase
             LateralOffCourseSeconds = _lateralOffCourseSec,
             LateralGateGraceSeconds = _lateralGateGraceSec,
             SpacingCeilingKts = _spacingCeilingKts,
+            OvershootReportFromSide = _overshootFromSide == 0 ? null : _overshootFromSide,
+            OvershootCrossed = _overshootCrossed ? true : null,
+            OvershootReported = _overshootReported ? true : null,
         };
 
     public static FinalApproachPhase FromSnapshot(FinalApproachPhaseDto dto)
@@ -506,6 +540,9 @@ public sealed class FinalApproachPhase : Phase
         phase._lateralOffCourseSec = dto.LateralOffCourseSeconds ?? 0;
         phase._lateralGateGraceSec = dto.LateralGateGraceSeconds ?? 0;
         phase._spacingCeilingKts = dto.SpacingCeilingKts;
+        phase._overshootFromSide = dto.OvershootReportFromSide ?? 0;
+        phase._overshootCrossed = dto.OvershootCrossed ?? false;
+        phase._overshootReported = dto.OvershootReported ?? false;
         return phase;
     }
 
@@ -795,6 +832,9 @@ public sealed class FinalApproachPhase : Phase
         // establish before it may judge the alignment.
         _lateralOffCourseSec = 0;
         _lateralGateGraceSec = LateralGateRetargetGraceSec;
+
+        // The anchor moved: the armed join's overshoot report is over.
+        _overshootFromSide = 0;
     }
 
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
@@ -1047,6 +1087,7 @@ public sealed class FinalApproachPhase : Phase
         double signedXte = GeoMath.SignedCrossTrackDistanceNm(ctx.Aircraft.Position, lateralAnchor, lateralCourse);
         double absXte = Math.Abs(signedXte);
         _lastGuidanceXteNm = signedXte;
+        CheckOvershootReport(ctx, signedXte, lateralCourse);
 
         // Turn radius in nm: R = V_kts / (ω_deg/s × 20π)
         double turnRate = _isPatternTraffic
@@ -1860,6 +1901,123 @@ public sealed class FinalApproachPhase : Phase
         score.GlideSlopeDeviationAtInterceptFt = clearance.InterceptCaptureGsDeviationFt;
         score.InterceptAltitudeFt = clearance.InterceptCaptureAltitudeFt;
         score.MinGlideSlopeInterceptAltitudeFt = clearance.InterceptCaptureMinGsInterceptFt;
+    }
+
+    /// <summary>
+    /// Arms the overshoot report for a vectored CAPP's join that came from <paramref name="fromSide"/> of the course (its sign:
+    /// +1 right, -1 left): the pilot reports once when the join carries the aircraft past full-scale deflection on the far side.
+    /// </summary>
+    internal void ArmOvershootReport(int fromSide)
+    {
+        _overshootFromSide = Math.Sign(fromSide);
+        _overshootCrossed = false;
+        _overshootReported = false;
+    }
+
+    /// <summary>
+    /// The armed join's overshoot check, on the guidance cross-track: on the far side of the course past
+    /// <see cref="OvershootReportThresholdFt"/>, the pilot reports once. The join is over, and the report disarmed, once the
+    /// aircraft is back on its own side after crossing, or its track has rolled out on the course on either side (judged after the
+    /// far side's threshold check for the tick).
+    /// </summary>
+    private void CheckOvershootReport(PhaseContext ctx, double signedXteNm, TrueHeading course)
+    {
+        if ((_overshootFromSide == 0) || _overshootReported)
+        {
+            return;
+        }
+
+        bool rolledOut = ctx.Aircraft.TrueTrack.AbsAngleTo(course) <= OvershootRolloutTrackDeg;
+        if (signedXteNm * _overshootFromSide >= 0)
+        {
+            if (_overshootCrossed || rolledOut)
+            {
+                _overshootFromSide = 0;
+            }
+
+            return;
+        }
+
+        _overshootCrossed = true;
+        RunwayInfo? runway = ctx.Aircraft.Phases?.AssignedRunway;
+        string? approachId = ctx.Aircraft.Phases?.ActiveApproach?.ApproachId;
+        double thresholdFt = OvershootReportThresholdFt(runway, DistanceFromAntennaFt(ctx, runway), approachId);
+        double offsetFt = Math.Abs(signedXteNm) * GeoMath.FeetPerNm;
+        if (offsetFt > thresholdFt)
+        {
+            _overshootReported = true;
+            ReportOvershoot(ctx, signedXteNm, HasLocalizer(approachId), thresholdFt);
+        }
+        else if (rolledOut)
+        {
+            _overshootFromSide = 0;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="OvershootReportThresholdFt(RunwayInfo?, double, bool)"/> for the approach <paramref name="approachId"/>: a back course
+    /// (route type B) uses the fallback half-angle, its antenna not being at the far end of the landing runway.
+    /// </summary>
+    internal static double OvershootReportThresholdFt(RunwayInfo? runway, double distanceFromAntennaFt, string? approachId) =>
+        OvershootReportThresholdFt(runway, distanceFromAntennaFt, HasLocalizer(approachId) && !approachId!.StartsWith('B'));
+
+    /// <summary>
+    /// How far past the course, on the far side, a vectored CAPP's join goes before the pilot reports going through it: full-scale
+    /// deflection <paramref name="distanceFromAntennaFt"/> from the localizer antenna, half-angle atan(350 ft / runway length)
+    /// (AIM 1-1-9.b.2), or <see cref="DefaultFullScaleHalfAngleDeg"/> with no runway length or no localizer.
+    /// </summary>
+    internal static double OvershootReportThresholdFt(RunwayInfo? runway, double distanceFromAntennaFt, bool hasLocalizer)
+    {
+        double lengthFt = runway?.PavementLengthFt ?? 0.0;
+        double halfAngleRad =
+            (hasLocalizer && (lengthFt > 0.0))
+                ? Math.Atan(LocalizerHalfWidthAtThresholdFt / lengthFt)
+                : DefaultFullScaleHalfAngleDeg * (Math.PI / 180.0);
+        return distanceFromAntennaFt * Math.Tan(halfAngleRad);
+    }
+
+    /// <summary>
+    /// Distance from the localizer antenna, at the far end of the landing runway; from the threshold without a runway.
+    /// </summary>
+    private double DistanceFromAntennaFt(PhaseContext ctx, RunwayInfo? runway) =>
+        (
+            runway is null
+                ? GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(_thresholdLat, _thresholdLon))
+                : GeoMath.DistanceNm(ctx.Aircraft.Position, new LatLon(runway.EndLatitude, runway.EndLongitude))
+        ) * GeoMath.FeetPerNm;
+
+    /// <summary>
+    /// Whether the approach has a localizer, by its ARINC 424 route type: ILS (I), localizer (L), localizer back course (B) or
+    /// LDA (X). An SDF's fixed course width is not a localizer's, so it reads as none, as does every other approach.
+    /// </summary>
+    internal static bool HasLocalizer(string? approachId) => approachId is { Length: > 0 } id && (id[0] is 'I' or 'L' or 'B' or 'X');
+
+    /// <summary>
+    /// The pilot's one overshoot report, routed as the intercept's unable calls are; the RPO line adds the approach and how far
+    /// off course, left or right, the aircraft is.
+    /// </summary>
+    private static void ReportOvershoot(PhaseContext ctx, double signedXteNm, bool hasLocalizer, double thresholdFt)
+    {
+        string label = ctx.Aircraft.Phases?.ActiveApproach?.ApproachId ?? "approach";
+        int offsetFt = (int)Math.Round(Math.Abs(signedXteNm) * GeoMath.FeetPerNm);
+        string side = signedXteNm > 0 ? "right" : "left";
+        PilotSpeechText said = PilotResponder.BuildWentThroughFinalCourse(ctx.Aircraft, hasLocalizer);
+        PilotSpeechText text = said with
+        {
+            RpoTerminal = string.Create(CultureInfo.InvariantCulture, $"{said.Terminal.TrimEnd('.')} — {label}, {offsetFt} ft {side} of course."),
+        };
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation(
+                "[FinalApproach] {Callsign}: overshoot {Offset} ft {Side} of course past full scale {Threshold:F0} ft: reported",
+                ctx.Aircraft.Callsign,
+                offsetFt,
+                side,
+                thresholdFt
+            );
+        }
+
+        PilotResponder.RouteByTunedPosition(ctx.Aircraft, PilotReportRouting.From(ctx), text);
     }
 
     /// <summary>True for an approach with a glideslope the intercept is graded against: an ILS or GLS (an id starting I or J).</summary>

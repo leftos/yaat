@@ -182,7 +182,8 @@ public class Yaat2371CappCrossingAtIafTests
         Assert.DoesNotContain(aircraft.Phases!.Phases.OfType<ApproachNavigationPhase>(), n => !n.IsMissedApproach);
         Assert.Contains(log.Lines, l => l.Contains("crossing at KLIDE dropped", StringComparison.Ordinal));
         double worstDeg = WorstOffCourseAfterJoiningDeg(engine, aircraft, course);
-        Assert.True(worstDeg <= 30.0, $"the aircraft turned {worstDeg:F0} degrees off the localizer after joining it");
+        // A capped vectored join overshoots and corrects back across the localizer (YAAT-3223); turning back to KLIDE would be far past 45 degrees.
+        Assert.True(worstDeg <= 45.0, $"the aircraft turned {worstDeg:F0} degrees off the localizer after joining it");
     }
 
     /// <summary>
