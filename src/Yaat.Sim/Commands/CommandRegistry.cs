@@ -3103,7 +3103,7 @@ public static class CommandRegistry
 
     /// <summary>
     /// A pattern entry is a tower clearance: it takes every axis when it fires, while it waits only the lateral plan. ELD/ERD
-    /// (<paramref name="takesDownwindWidth"/>) also take a downwind width, with or without the runway.
+    /// (<paramref name="takesDownwindWidth"/>) also take a downwind width after the runway.
     /// </summary>
     private static CommandDefinition PatternEntry(
         CanonicalCommandType type,
@@ -3119,7 +3119,6 @@ public static class CommandRegistry
                 O(null, [], $"{label} for current runway"),
                 O("Runway", [R("runway", "runway designator")], $"{label} for runway"),
                 O("Runway + Width", [R("runway", "runway designator"), R("width", "nm off the centreline")], $"{label} at that width"),
-                O("Width", [R("width", "nm off the centreline")], $"{label} at that width for current runway"),
             ]
             : [O(null, [], $"{label} for current runway"), O("Runway", [R("runway", "runway designator")], $"{label} for runway")];
         return new CommandDefinition(type, label, "Pattern", false, aliases, overloads)

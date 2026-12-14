@@ -35,13 +35,51 @@ public sealed class Yaat3802DownwindWidthTests(ITestOutputHelper output)
         Assert.Equal(3.0, erd.DownwindWidthNm);
     }
 
-    [Fact]
-    public void Eld_WidthOnly_ParsesWidthWithNoRunway()
+    [Theory]
+    [InlineData("ELD 3", "3")]
+    [InlineData("ERD 4", "4")]
+    [InlineData("ELD 12.5", "12.5")]
+    [InlineData("ERD 288", "288")]
+    public void DownwindEntry_LoneArgument_IsAlwaysTheRunway(string input, string runway)
     {
-        EnterLeftDownwindCommand eld = Assert.IsType<EnterLeftDownwindCommand>(Parse("ELD 3"));
-        Assert.Null(eld.RunwayId);
-        Assert.Equal(3.0, eld.DownwindWidthNm);
+        ParsedCommand cmd = Parse(input);
+        (string? runwayId, double? width) = cmd switch
+        {
+            EnterLeftDownwindCommand eld => (eld.RunwayId, eld.DownwindWidthNm),
+            EnterRightDownwindCommand erd => (erd.RunwayId, erd.DownwindWidthNm),
+            _ => throw new InvalidOperationException(cmd.GetType().Name),
+        };
+        Assert.Equal(runway, runwayId);
+        Assert.Null(width);
     }
+
+    [Theory]
+    [InlineData("ELB", null, null)]
+    [InlineData("ELB 28R", "28R", null)]
+    [InlineData("ELB 4", "4", null)]
+    [InlineData("ELB 04", "04", null)]
+    [InlineData("ELB 3.5", "3.5", null)]
+    [InlineData("ELB 28R 3", "28R", 3.0)]
+    [InlineData("ELB 28R 2.5", "28R", 2.5)]
+    [InlineData("ERB 4", "4", null)]
+    public void BaseEntry_DistanceOnlyAfterARunway(string input, string? runway, double? distance)
+    {
+        ParsedCommand cmd = Parse(input);
+        (string? runwayId, double? dist) = cmd switch
+        {
+            EnterLeftBaseCommand elb => (elb.RunwayId, elb.FinalDistanceNm),
+            EnterRightBaseCommand erb => (erb.RunwayId, erb.FinalDistanceNm),
+            _ => throw new InvalidOperationException(cmd.GetType().Name),
+        };
+        Assert.Equal(runway, runwayId);
+        Assert.Equal(distance, dist);
+    }
+
+    [Theory]
+    [InlineData("ELB 28R 0")]
+    [InlineData("ELB 28R 3 X")]
+    [InlineData("ERD 29R 3 X")]
+    public void PatternEntry_BadDistanceOrExtraArgument_FailsToParse(string input) => Assert.False(CommandParser.Parse(input).IsSuccess);
 
     [Fact]
     public void Erd_RunwayOnly_ParsesRunwayWithNoWidth()
@@ -80,14 +118,14 @@ public sealed class Yaat3802DownwindWidthTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Eld3_JetWithPs15_FliesThreeMilesThisCircuit_ThenThePsAfter()
+    public void Eld29L3_JetWithPs15_FliesThreeMilesThisCircuit_ThenThePsAfter()
     {
         RunwayInfo rwy = Fat("29L");
         (SimulationEngine engine, AircraftState ac) = Airborne("C56X", rwy, PatternDirection.Left, 180, 3.0);
         ac.Pattern.SizeOverrideNm = 1.5;
 
-        CommandResult result = engine.SendCommand(Callsign, "ELD 3");
-        output.WriteLine($"ELD 3 -> {result.Success} {result.Message}");
+        CommandResult result = engine.SendCommand(Callsign, "ELD 29L 3");
+        output.WriteLine($"ELD 29L 3 -> {result.Success} {result.Message}");
         Assert.True(result.Success, result.Message);
         Assert.Equal(1.5, ac.Pattern.SizeOverrideNm);
 
@@ -130,41 +168,16 @@ public sealed class Yaat3802DownwindWidthTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData("ELD 4", 4.0)]
-    [InlineData("ELD 0.5", 0.5)]
-    public void Eld_LoneNumberUpToTen_IsAWidth(string input, double expected)
-    {
-        EnterLeftDownwindCommand eld = Assert.IsType<EnterLeftDownwindCommand>(Parse(input));
-        Assert.Null(eld.RunwayId);
-        Assert.Equal(expected, eld.DownwindWidthNm);
-    }
-
-    [Fact]
-    public void Erd_LoneWholeNumberOverTen_StaysARunwayArgument()
-    {
-        EnterRightDownwindCommand erd = Assert.IsType<EnterRightDownwindCommand>(Parse("ERD 288"));
-        Assert.Equal("288", erd.RunwayId);
-        Assert.Null(erd.DownwindWidthNm);
-    }
-
-    [Fact]
-    public void Eld_LoneDecimalOverTen_IsAWidthOutOfRange()
-    {
-        ParseResult<ParsedCommand> result = CommandParser.Parse("ELD 12.5");
-        Assert.False(result.IsSuccess);
-        Assert.Contains("invalid downwind width '12.5' (0.25 to 10 NM)", result.Reason, StringComparison.Ordinal);
-    }
-
-    [Theory]
     [InlineData(2.999, "enter right downwind runway two nine right, three mile downwind")]
     [InlineData(10.0, "enter right downwind runway two nine right, one zero mile downwind")]
     public void Readback_RoundsTheWidth_AndSpeaksWholeMilesAsDigits(double widthNm, string expected) =>
         Assert.Equal(expected, PhraseologyVerbalizer.Verbalize(new EnterRightDownwindCommand("29R", widthNm)));
 
     [Theory]
-    [InlineData("ELD 10.0", "ELD 10.0")]
-    [InlineData("ELD 3", "ELD 3.0")]
     [InlineData("ERD 29R 3", "ERD 29R 3")]
+    [InlineData("ELD 28L 2.5", "ELD 28L 2.5")]
+    [InlineData("ELB 28R 2.5", "ELB 28R 2.5")]
+    [InlineData("ERB 4", "ERB 4")]
     public void Describe_RoundTripsTheWidth(string input, string canonical)
     {
         ParsedCommand cmd = Parse(input);
@@ -173,9 +186,20 @@ public sealed class Yaat3802DownwindWidthTests(ITestOutputHelper output)
         Assert.Equal(cmd, Parse(described));
     }
 
-    [Fact]
-    public void ExpandMultiCommand_EldRunwayThenHeading_StillSplits() =>
-        Assert.Equal("ELD 28R, FH 270", CommandSchemeParser.ExpandMultiCommand("ELD 28R FH 270"));
+    [Theory]
+    [InlineData("ELD 28R FH 270", "ELD 28R, FH 270")]
+    [InlineData("ELB 28R FH 270", "ELB 28R, FH 270")]
+    public void ExpandMultiCommand_EntryRunwayThenHeading_StillSplits(string input, string expected) =>
+        Assert.Equal(expected, CommandSchemeParser.ExpandMultiCommand(input));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Describe_WidthWithNoRunway_IsDropped_SinceALoneArgumentIsARunway(bool right)
+    {
+        ParsedCommand cmd = right ? new EnterRightBaseCommand(null, 3.0) : new EnterLeftDownwindCommand(null, 3.0);
+        Assert.Equal(right ? "ERB" : "ELD", CommandDescriber.DescribeCommand(cmd));
+    }
 
     [Fact]
     public void QueuedBehindDct_KeepsTheWidth()

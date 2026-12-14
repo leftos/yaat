@@ -594,10 +594,8 @@ internal static class DepartureCommandParser
     internal const double MaxDownwindWidthNm = 10.0;
 
     /// <summary>
-    /// Disambiguates arguments for ELD/ERD: [runway] [width]. Single arg: runway when <see cref="CommandParser.IsRunwayArg"/>
-    /// says so, else a number with a decimal point or up to the widest width is the downwind width, else the token is taken as a
-    /// runway as before. Two args: runway then width.
-    /// A width outside <see cref="MinDownwindWidthNm"/>..<see cref="MaxDownwindWidthNm"/> fails.
+    /// Disambiguates arguments for ELD/ERD: [runway [width]]. A lone argument is always the runway (upper-cased, checked at
+    /// dispatch); a width comes only after a runway and must lie in <see cref="MinDownwindWidthNm"/>..<see cref="MaxDownwindWidthNm"/>.
     /// </summary>
     internal static PR ParsePatternDownwindEntry(string? arg, bool right)
     {
@@ -605,22 +603,11 @@ internal static class DepartureCommandParser
         return tokens.Length switch
         {
             0 => PR.Ok(DownwindEntry(right, null, null)),
-            1 when CommandParser.IsRunwayArg(tokens[0]) => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null)),
-            1 when IsDownwindWidthToken(tokens[0]) => DownwindWidthEntry(right, null, tokens[0]),
             1 => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null)),
             2 => DownwindWidthEntry(right, tokens[0].ToUpperInvariant(), tokens[1]),
             _ => PR.Fail($"invalid downwind entry args '{arg}'"),
         };
     }
-
-    /// <summary>
-    /// A lone ELD/ERD argument that reads as a width: a decimal number (never a runway, so "ELD 12.5" is a width out of range), or a
-    /// whole number no wider than <see cref="MaxDownwindWidthNm"/>. A larger whole number ("ERD 288") stays a runway argument, passed
-    /// through for the runway check as before.
-    /// </summary>
-    private static bool IsDownwindWidthToken(string token) =>
-        double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-        && (token.Contains('.') || (value <= MaxDownwindWidthNm));
 
     private static PR DownwindWidthEntry(bool right, string? runwayId, string widthArg)
     {
@@ -640,9 +627,8 @@ internal static class DepartureCommandParser
         right ? new EnterRightDownwindCommand(runwayId, widthNm) : new EnterLeftDownwindCommand(runwayId, widthNm);
 
     /// <summary>
-    /// Disambiguates arguments for ELB/ERB: [runway] [distance].
-    /// Single arg: runway if contains L/C/R suffix or is exactly 2 digits,
-    /// distance if numeric with optional decimal. Two args: runway then distance.
+    /// Disambiguates arguments for ELB/ERB: [runway [distance]]. A lone argument is always the runway (upper-cased, checked at
+    /// dispatch), so ELB 4 is runway 4; a final distance comes only after a runway.
     /// </summary>
     internal static PR ParsePatternBaseEntry(string? arg, bool right = false)
     {
@@ -653,20 +639,15 @@ internal static class DepartureCommandParser
 
         string[] tokens = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
+        if (tokens.Length == 0)
+        {
+            return PR.Ok(right ? new EnterRightBaseCommand() : new EnterLeftBaseCommand());
+        }
+
         if (tokens.Length == 1)
         {
-            string token = tokens[0].Trim();
-            if (CommandParser.IsRunwayArg(token))
-            {
-                return PR.Ok(right ? new EnterRightBaseCommand(token.ToUpperInvariant()) : new EnterLeftBaseCommand(token.ToUpperInvariant()));
-            }
-
-            if (double.TryParse(token, out double dist) && dist > 0)
-            {
-                return PR.Ok(right ? new EnterRightBaseCommand(FinalDistanceNm: dist) : new EnterLeftBaseCommand(FinalDistanceNm: dist));
-            }
-
-            return PR.Fail($"invalid base entry arg '{arg}'");
+            string runwayId = tokens[0].ToUpperInvariant();
+            return PR.Ok(right ? new EnterRightBaseCommand(runwayId) : new EnterLeftBaseCommand(runwayId));
         }
 
         if (tokens.Length == 2)

@@ -4,7 +4,7 @@
 
 ### Added
 
-- ERD and ELD take an optional downwind width, such as "ERD 29R 3", for that circuit only, read back as "three mile downwind".
+- ERD and ELD take an optional downwind width after the runway, such as "ERD 29R 3", for that circuit only, read back as "three mile downwind".
 - "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
 - Issuing a CAPP on a vector steeper than 7110.65 allows warns the instructor with the cut and the limit.
 - Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
@@ -12,6 +12,7 @@
 ### Changed
 
 - On the Radar, only a key press starts STARS key commands such as MIN, MF and INIT, shown with CRC's prompt; typed words start nothing.
+- ELB and ERB take a final distance only after the runway, such as "ELB 28R 3"; a lone number such as "ELB 4" is a runway.
 - Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).
 - APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - ASDE-X counts a landing aircraft as a runway user until it slows below 60 kt, matching vNAS; departures still count from 50 kt.

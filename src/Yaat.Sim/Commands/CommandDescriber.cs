@@ -679,8 +679,8 @@ public static class CommandDescriber
             LandAndHoldShortCommand cmd => $"LAHSO {cmd.CrossingRunwayId}",
             CancelLandingClearanceCommand => "CLC",
             GoAroundCommand ga => FormatGaCanonical(ga),
-            EnterLeftDownwindCommand eld => DescribeDownwindEntry("ELD", eld.RunwayId, eld.DownwindWidthNm),
-            EnterRightDownwindCommand erd => DescribeDownwindEntry("ERD", erd.RunwayId, erd.DownwindWidthNm),
+            EnterLeftDownwindCommand eld => DescribePatternBase("ELD", eld.RunwayId, eld.DownwindWidthNm),
+            EnterRightDownwindCommand erd => DescribePatternBase("ERD", erd.RunwayId, erd.DownwindWidthNm),
             EnterLeftCrosswindCommand elc => elc.RunwayId is not null ? $"ELC {elc.RunwayId}" : "ELC",
             EnterRightCrosswindCommand erc => erc.RunwayId is not null ? $"ERC {erc.RunwayId}" : "ERC",
             EnterLeftBaseCommand elb => DescribePatternBase("ELB", elb.RunwayId, elb.FinalDistanceNm),
@@ -2318,31 +2318,16 @@ public static class CommandDescriber
         };
     }
 
-    private static string DescribePatternBase(string verb, string? runwayId, double? distNm)
-    {
-        var parts = new List<string> { verb };
-        if (runwayId is not null)
-        {
-            parts.Add(runwayId);
-        }
-
-        if (distNm is not null)
-        {
-            parts.Add(distNm.Value.ToString("G", CultureInfo.InvariantCulture));
-        }
-
-        return string.Join(' ', parts);
-    }
-
     /// <summary>
-    /// ELD/ERD in canonical form. A width with no runway is written with a decimal point ("ELD 10.0") so it re-parses as a width,
-    /// never as runway 10.
+    /// ELB/ERB/ELD/ERD in canonical form: the verb, the runway, then the final distance or downwind width. A distance or width is
+    /// written only after a runway, since a lone argument always parses as the runway.
     /// </summary>
-    private static string DescribeDownwindEntry(string verb, string? runwayId, double? widthNm) =>
-        (runwayId, widthNm) switch
+    private static string DescribePatternBase(string verb, string? runwayId, double? distNm) =>
+        (runwayId, distNm) switch
         {
-            (null, { } w) => $"{verb} {w.ToString("0.0#", CultureInfo.InvariantCulture)}",
-            _ => DescribePatternBase(verb, runwayId, widthNm),
+            (null, _) => verb,
+            (_, null) => $"{verb} {runwayId}",
+            _ => $"{verb} {runwayId} {distNm.Value.ToString("G", CultureInfo.InvariantCulture)}",
         };
 
     /// <summary>The " (3nm downwind)" suffix of an ELD/ERD that carries a downwind width; empty without one.</summary>
