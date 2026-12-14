@@ -1259,7 +1259,6 @@
 - [ ] YAAT-3801 ATC-assigned altitude restriction on pattern entry/visual approach · release vNext
 - [ ] YAAT-3800 STARS position list omits the intra-facility routing digit for NCT and BFL positions (FAT APP) · release vNext
 - [/] YAAT-3799 Visual approach 29R at FAT turns back to a downwind instead of joining base (N621RT) · release vNext
-- [/] YAAT-3798 STARS: typing a callsign and slewing its target does not place a data block (N320L at FAT) · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
