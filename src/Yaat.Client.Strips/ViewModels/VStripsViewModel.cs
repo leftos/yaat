@@ -77,6 +77,13 @@ public partial class VStripsViewModel : ObservableObject
     [ObservableProperty]
     private StripBayViewModel? _selectedBay;
 
+    /// <summary>
+    /// The bay id the host saved for a facility (the web app keeps one per facility in the browser's localStorage), or
+    /// null. A bay config consults it when the bay selected before it is not in the new config, so a reload returns to
+    /// the bay the user last had; an external or missing bay falls through to the first own bay. Null skips it.
+    /// </summary>
+    public Func<string, string?>? SavedBayIdForFacility { get; set; }
+
     [ObservableProperty]
     private StripItemViewModel? _selectedStrip;
 
@@ -333,10 +340,22 @@ public partial class VStripsViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The bay a config apply selects: the bay selected before it when the new config still has it, else the bay the
+    /// host saved for the facility (<see cref="SavedBayIdForFacility"/>), else the first own bay. Only own bays qualify.
+    /// </summary>
+    private StripBayViewModel? ChooseInitialBay(string? previousBayId, string facilityId) =>
+        OwnBay(previousBayId) ?? OwnBay(SavedBayIdForFacility?.Invoke(facilityId)) ?? Bays.FirstOrDefault(b => !b.IsExternal);
+
+    private StripBayViewModel? OwnBay(string? bayId) =>
+        ((bayId is not null) && _baysById.TryGetValue(bayId, out StripBayViewModel? bay) && (!bay.IsExternal)) ? bay : null;
+
     public void ApplyBayConfig(FlightStripsConfigDto? config)
     {
         Dispatcher.UIThread.Post(() =>
         {
+            // Read before the bays go: a re-apply of the same facility (a rejoin after a reconnect) keeps this bay.
+            string? previousBayId = SelectedBay?.BayId;
             Bays.Clear();
             _baysById.Clear();
             SelectedBay = null;
@@ -382,12 +401,12 @@ public partial class VStripsViewModel : ObservableObject
                 _baysById[bayDto.Id] = bayVm;
             }
 
-            // Initial selection must be an own bay — external bays are
+            // The selection must be an own bay — external bays are
             // push-only drop-zones (see SelectBayAsync).
-            StripBayViewModel? firstOwnBay = Bays.FirstOrDefault(b => !b.IsExternal);
-            if (firstOwnBay is not null)
+            StripBayViewModel? initialBay = ChooseInitialBay(previousBayId, config.FacilityId);
+            if (initialBay is not null)
             {
-                SelectedBay = firstOwnBay;
+                SelectedBay = initialBay;
                 SelectedBay.IsSelected = true;
             }
 

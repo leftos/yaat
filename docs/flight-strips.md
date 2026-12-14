@@ -464,6 +464,8 @@ ReplaceAll` silently drops any id it can't resolve in the VM's `_items`
 lookup — racks render empty rather than erroring when the item DTOs were
 never seeded.
 
+**Browser reconnect.** `tools/Yaat.VStrips.Web` (and `Yaat.VTdls.Web`) join the room on the new connection themselves: SignalR's automatic reconnect lands in the lobby only, so `MainView` rejoins the last room on `Reconnected` (the join resends the strips) and, after `Closed` (the automatic reconnect gave up), refreshes the session, connects again every 5 s and rejoins, or looks the room up again when none was joined. `VStripsViewModel` keeps its racks while `Reconnecting`, and `ApplyBayConfig` keeps the selected bay across the rejoin. While the connection is down the page calls `yaatRefreshSession` (`wwwroot/main.js`, which returns the HTTP status of `/auth/token`) every 5 s; a 401 stops the retries with "Session expired — reload this page and sign in". The browser saves the selected bay per facility in localStorage (`yaat.vstrips.bay.{facilityId}`) and `ChooseInitialBay` restores it through `SavedBayIdForFacility` when the previous bay is not in the new config.
+
 ## Commands
 
 Defined in `src/Yaat.Sim/Commands/`:
@@ -1233,7 +1235,7 @@ Services/
   YaatStripsHubJsonContext.cs   # Source-generated JsonSerializerContext for the strip DTO subset. Inserted into the JsonHubProtocol resolver chain by both ServerConnection (alongside YaatHubJsonContext) and BrowserStripsTransport (alone).
 
 ViewModels/
-  VStripsViewModel.cs           # Root vStrips VM; manages strip bays, items, rack state. Ctor takes IStripsTransport + send-command delegate + Func<string>? getUserInitials. SendStripInkAsync sends one pen stroke; InkColourIndex is the picked pen colour.
+  VStripsViewModel.cs           # Root vStrips VM; manages strip bays, items, rack state. Ctor takes IStripsTransport + send-command delegate + Func<string>? getUserInitials. SendStripInkAsync sends one pen stroke; InkColourIndex is the picked pen colour. SavedBayIdForFacility is the host's saved bay lookup used by ChooseInitialBay.
   StripItemViewModel.cs         # Per-strip observable model: flight data, annotations, Ink (the decoded pen ink, cached per byte array)
   StripBayViewModel.cs          # Per-bay container: list of strips, visibility state
   StripRackViewModel.cs         # Rack (visual height) management per bay; IsAutoSorted mirrors the server's RACKSORT flag from each full-state broadcast
@@ -1275,8 +1277,8 @@ WebAssembly Avalonia client for flight strips. Hosted by yaat-server at `/vstrip
 ```
 Program.cs                       # Entry point. Wires SimLog to ConsoleLineLoggerProvider (browser DevTools console). Stores window.location.search + window.location.origin on App so MainView can decide live-connect vs. offline spike.
 App.axaml(.cs)                   # XAML app root. Holds LocationSearch/LocationOrigin static strings populated by Program.Main.
-MainView.axaml(.cs)              # Root view. Hosts VStripsView, handles auto-join via BrowserStripsTransport, surfaces the missing-identity landing form, and saves the bay zoom to localStorage (once per pinch) and restores it at start.
-BrowserStorage.cs                # JSImport wrapper over the browser's localStorage (GetItem, SetItem); holds the saved bay zoom ("yaat.vstrips.zoomPercent").
+MainView.axaml(.cs)              # Root view. Hosts VStripsView, handles auto-join via BrowserStripsTransport, surfaces the missing-identity landing form, saves the bay zoom to localStorage (once per pinch) and restores it at start, saves the selected bay per facility, rejoins the room after a reconnect and refreshes the session cookie while the connection is down.
+BrowserStorage.cs                # JSImport wrapper over the browser's localStorage (GetItem, SetItem); holds the saved bay zoom ("yaat.vstrips.zoomPercent") and the saved bay per facility ("yaat.vstrips.bay.{facilityId}").
 wwwroot/index.html               # WASM host page; loaded by yaat-server's static-file middleware at /vstrips/.
 wwwroot/main.js                  # Boot script — passes window.location.search + origin into the WASM Main args.
 wwwroot/app.css                  # Page chrome (status footer, landing form) and the touch rule (touch-action none, no long-press callout, no text selection, no overscroll) that keeps the browser from scrolling or zooming the page under a drag (vTDLS's app.css carries the same rule).
