@@ -44,7 +44,7 @@ public class AtpaProcessorExclusionTests
             MagneticHeading = 0,
             MaximumHeadingDeviation = 30,
             Floor = 0,
-            Ceiling = 200,
+            Ceiling = 20000,
             Length = 10,
             WidthLeft = 6076,
             WidthRight = 6076,
