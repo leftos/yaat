@@ -103,6 +103,7 @@ public partial class ScopeView : UserControl
         Canvas.AircraftFillRequested += OnAircraftFillRequested;
         Canvas.MapFillRequested += OnMapFillRequested;
         Canvas.FillsOnLeftClick = callsign => (DataContext is ScopeViewModel vm) && vm.FillsOnLeftClick(callsign);
+        Canvas.InsertsPickOnLeftClick = () => (DataContext is ScopeViewModel vm) && vm.InsertsPickOnLeftClick;
         Canvas.EntryTakesMeasurePress = () => (DataContext is ScopeViewModel vm) && vm.RangeBearingEntryTakesPress;
         Canvas.EntryTextInput += OnCanvasTextInput;
         Canvas.EntryKeyDown += OnCanvasKeyDown;
@@ -1115,6 +1116,9 @@ public partial class ScopeView : UserControl
             case ScopeMiddleClickAction.ToggleHighlight:
                 vm.ToggleHighlight(callsign);
                 break;
+            case ScopeMiddleClickAction.LeftClickTrack:
+                OnAircraftFillRequested(callsign);
+                break;
             case ScopeMiddleClickAction.FillTrackAndExecute:
                 vm.FillTrackAndRun(callsign);
                 break;
@@ -1145,8 +1149,9 @@ public partial class ScopeView : UserControl
         }
     }
 
-    // A left click on a track with text in the preview: a STARS entry that takes one clicked track runs on it, as CRC's does,
-    // else the track fills the entry (the second track of a MIN entry runs it); the track is selected.
+    // A left click on a track with text in the preview, a middle click on a STARS or EuroScope one with any entry, or a left
+    // click on an ERAM target with an empty preview, which puts its callsign there: a STARS entry that takes one clicked track
+    // runs on it, as CRC's does, else the track fills the entry (the second track of a MIN entry runs it); the track is selected.
     private void OnAircraftFillRequested(string callsign)
     {
         if (DataContext is ScopeViewModel vm)

@@ -9,6 +9,11 @@ internal enum ScopeMiddleClickAction
     /// <summary>Toggles the clicked block's highlight on this Scope.</summary>
     ToggleHighlight,
 
+    /// <summary>
+    /// Does what a left click on the track does with the entry in the preview (<see cref="ViewModels.ScopeViewModel.LeftClickTrack"/>).
+    /// </summary>
+    LeftClickTrack,
+
     /// <summary>Fills the clicked track into the entry and runs it.</summary>
     FillTrackAndExecute,
 
@@ -34,8 +39,9 @@ public readonly record struct ScopeMiddleHit(bool OnEramFieldA, ScopeFieldAction
 /// The row a middle click on the Scope takes. On a track the row is picked by the template the caller resolves for it
 /// (<see cref="ScopeOwnerKind.Resolve"/>): the profile's with text in the preview, the block's with none. ERAM fills the track
 /// into a non-empty preview and runs it; with an empty preview an ERAM block's Field A runs <c>QF</c>, and its HSF indicator,
-/// VCI cell or a field with an action does what a plain left click does there; STARS or EuroScope toggles the block's
-/// highlight whatever the preview holds (strict CRC). On the map the row is picked by the entry layout: ERAM (and Mixed) fills
+/// VCI cell or a field with an action does what a plain left click does there. STARS or EuroScope, as CRC's STARS does, acts
+/// as a left click on the track with text or a pending key in the preview (F3 then a middle click initiates control), and
+/// toggles the block's highlight with an empty preview. On the map the row is picked by the entry layout: ERAM (and Mixed) fills
 /// the point into a non-empty preview and runs it. The armed Rings tool takes every middle click for nothing.
 /// </summary>
 internal static class ScopeMiddleClick
@@ -53,7 +59,7 @@ internal static class ScopeMiddleClick
 
         if (trackTemplateId != ScopeTemplates.EramId)
         {
-            return ScopeMiddleClickAction.ToggleHighlight;
+            return hasText ? ScopeMiddleClickAction.LeftClickTrack : ScopeMiddleClickAction.ToggleHighlight;
         }
 
         if (hasText)

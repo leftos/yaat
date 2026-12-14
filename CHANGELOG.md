@@ -12,6 +12,7 @@
 
 ### Changed
 
+- On the Radar, a STARS middle click with an entry acts as a left click, an ERAM target click with an empty preview inserts its callsign, and a right drag from a track pans.
 - On the Radar, only a key press starts STARS key commands such as MIN, MF and INIT, shown with CRC's prompt; typed words start nothing.
 - ELB and ERB take a final distance only after the runway, such as "ELB 28R 3"; a lone number such as "ELB 4" is a runway.
 - Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).

@@ -250,6 +250,43 @@ public class ScopePanZoomLockTests
         }
     }
 
+    [AvaloniaFact]
+    public void Locked_ARightPressOnATrack_ThatMoves_StillOpensTheAircraftMenu()
+    {
+        (MainViewModel main, ScopeView view, Window window) = ShowScope();
+        try
+        {
+            main.RunScopeCommand(".scope lock on");
+            var at = new Point(400, 300);
+            (double lat, double lon) = view.Canvas.Viewport.ScreenToLatLon((float)at.X, (float)at.Y);
+            main.Aircraft.Add(
+                new Models.AircraftModel
+                {
+                    Callsign = "UAL238",
+                    AircraftType = "B738",
+                    FiledAircraftType = "B738",
+                    FlightRules = "IFR",
+                    TransponderMode = "C",
+                    Altitude = 5000,
+                    GroundSpeed = 250,
+                    Position = new Sim.LatLon(lat, lon),
+                }
+            );
+            Dispatcher.UIThread.RunJobs();
+            Point start = view.Canvas.TranslatePoint(at, window) ?? at;
+
+            RightDrag(window, start, new Vector(6, 0));
+
+            Assert.NotNull(view.ActiveContextMenu);
+            view.ActiveContextMenu?.Close();
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static void RightDrag(Window window, Point from, Vector by)
     {
         window.MouseDown(from, MouseButton.Right);

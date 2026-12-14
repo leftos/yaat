@@ -573,6 +573,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     internal Func<string?, bool>? FillsOnLeftClick { get; set; }
 
     /// <summary>
+    /// Asked on a left click on a target drawn with the ERAM template (not on its block):
+    /// true raises <see cref="AircraftFillRequested"/> in place of <see cref="AircraftLeftClicked"/>, so the track's callsign goes
+    /// in the empty preview as CRC's ERAM inserts a pick.
+    /// </summary>
+    internal Func<bool>? InsertsPickOnLeftClick { get; set; }
+
+    /// <summary>
     /// Asked at a plain left press while the measuring tool is armed: true leaves the press to the entry's fill
     /// (<see cref="FillsOnLeftClick"/>) instead of picking an endpoint, as a STARS <c>*T</c> entry in the preview takes it as its
     /// slew whatever armed the tool. Null never does.
@@ -1179,14 +1186,13 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             ? pending
             : null;
 
-    // A left or right press on an aircraft: the right opens its menu, the left selects it (OnLeftPressed), or on a VCI cell, lit
-    // or not, runs its toggle, or that of an HSF indicator over it in the same tier or above (ScopeFrame.IndicatorPickAt, which
-    // leaves a plain track's cell under a dwell-locked block to the block). False off any aircraft. A left press carries its
-    // modifiers to FieldClicked.
-    private bool PressAircraft(bool right, Point pos, KeyModifiers modifiers)
+    // A left press on an aircraft: selects it (OnLeftPressed), or on a VCI cell, lit or not, runs its toggle, or that of an HSF
+    // indicator over it in the same tier or above (ScopeFrame.IndicatorPickAt, which leaves a plain track's cell under a
+    // dwell-locked block to the block). False off any aircraft. The press carries its modifiers to FieldClicked.
+    private bool PressAircraft(Point pos, KeyModifiers modifiers)
     {
         ScopeFrame frame = CurrentFrame;
-        if (!right && (frame.IndicatorPickAt((float)pos.X, (float)pos.Y) is { } pick))
+        if (frame.IndicatorPickAt((float)pos.X, (float)pos.Y) is { } pick)
         {
             FieldClicked?.Invoke(pick.Aircraft.Callsign, pick.Action, pos, modifiers);
             return true;
@@ -1197,15 +1203,7 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
             return false;
         }
 
-        if (right)
-        {
-            AircraftRightClicked?.Invoke(hit.Callsign, pos);
-        }
-        else
-        {
-            OnLeftPressed(frame, hit, pos, modifiers);
-        }
-
+        OnLeftPressed(frame, hit, pos, modifiers);
         return true;
     }
 
@@ -1293,7 +1291,8 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
     // FieldClicked, with the press's modifiers, anything else AircraftLeftClicked.
     private void OnLeftPressed(ScopeFrame frame, AircraftModel hit, Point pos, KeyModifiers modifiers)
     {
-        if (IsEramCallsignOf(frame, hit, (float)pos.X, (float)pos.Y))
+        bool onFieldA = IsEramCallsignOf(frame, hit, (float)pos.X, (float)pos.Y);
+        if (onFieldA)
         {
             AircraftDwellLockToggleRequested?.Invoke(hit.Callsign);
             // The lock is drawn from the frame, so the next one reads the toggled state.
@@ -1306,11 +1305,22 @@ public sealed partial class ScopeCanvas : MapCanvasBase, IDisposable
         {
             FieldClicked?.Invoke(hit.Callsign, action, pos, modifiers);
         }
+        else if (InsertsPickAt(frame, hit, pos))
+        {
+            AircraftFillRequested?.Invoke(hit.Callsign);
+        }
         else
         {
             AircraftLeftClicked?.Invoke(hit.Callsign);
         }
     }
+
+    // Whether a left press at pos on hit, already known to be off any field with an action, puts its callsign in the empty preview:
+    // only on the target of a track drawn with the ERAM template, never on its block (a press there selects or drags the block).
+    private bool InsertsPickAt(ScopeFrame frame, AircraftModel hit, Point pos) =>
+        (frame.BlockAt((float)pos.X, (float)pos.Y) is null)
+        && (frame.TemplateIdOf(hit) == ScopeTemplates.EramId)
+        && (InsertsPickOnLeftClick?.Invoke() == true);
 
     /// <summary>
     /// The action of the field under the point when it is on <paramref name="selected"/>'s block, else

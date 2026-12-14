@@ -19,9 +19,10 @@ using Yaat.Sim;
 namespace Yaat.Client.UI.Tests.Views;
 
 /// <summary>
-/// A middle click on a Scope block runs a typed ERAM entry for the track, or toggles a STARS block's highlight whatever the
-/// preview holds; a left click with text in the preview fills the track into it, opening no menu and toggling no lock; with
-/// an empty preview a left click still opens the field's menu, and on an ERAM block's HSF indicator or VCI cell runs its toggle.
+/// A middle click on a Scope block runs a typed ERAM entry for the track, or on a STARS block acts as a left click with an entry
+/// in the preview and toggles its highlight with none; a left click with text in the preview fills the track into it, opening
+/// no menu and toggling no lock; with an empty preview a left click still opens the field's menu, and on an ERAM block's HSF
+/// indicator or VCI cell runs its toggle.
 /// </summary>
 public class ScopeMiddleClickTests
 {
@@ -220,7 +221,7 @@ public class ScopeMiddleClickTests
     }
 
     [AvaloniaFact]
-    public async Task OnMixed_AMiddleClickOnAStarsOwnedTrack_TogglesItsHighlight_AndSendsNothing()
+    public async Task OnMixed_AMiddleClickOnAStarsOwnedTrack_WithText_ActsAsALeftClick_AndSendsNothing()
     {
         (ScopeViewModel scope, ScopeView view, Window window, AircraftModel stars) = await ShowAsync(ScopeTemplates.MixedId, "QQ 250");
         try
@@ -235,9 +236,10 @@ public class ScopeMiddleClickTests
             Dispatcher.UIThread.RunJobs();
 
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
+            await scope.LastEntryRun;
 
-            Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
-            Assert.Equal("QQ 250", scope.EntryText);
+            Assert.DoesNotContain("UAL238", scope.DataBlockState.HighlightedCallsigns);
+            Assert.Equal("QQ 250 UAL238", scope.EntryText);
             Assert.Empty(eramSends);
             Assert.Null(scope.LastSentEntryText);
         }
@@ -248,7 +250,7 @@ public class ScopeMiddleClickTests
     }
 
     [AvaloniaFact]
-    public async Task OnMixed_AMiddleClickOnAnUnownedTrackAt40Nm_TogglesItsHighlight_AndSendsNothing()
+    public async Task OnMixed_AMiddleClickOnAnUnownedTrackAt40Nm_WithText_ActsAsALeftClick_AndSendsNothing()
     {
         (ScopeViewModel scope, ScopeView view, Window window, _) = await ShowAsync(ScopeTemplates.MixedId, "QQ 250");
         try
@@ -264,9 +266,10 @@ public class ScopeMiddleClickTests
             Dispatcher.UIThread.RunJobs();
 
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
+            await scope.LastEntryRun;
 
-            Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
-            Assert.Equal("QQ 250", scope.EntryText);
+            Assert.DoesNotContain("UAL238", scope.DataBlockState.HighlightedCallsigns);
+            Assert.Equal("QQ 250 UAL238", scope.EntryText);
             Assert.Empty(eramSends);
             Assert.Null(scope.LastSentEntryText);
         }
@@ -350,7 +353,7 @@ public class ScopeMiddleClickTests
     }
 
     [AvaloniaFact]
-    public async Task StarsBlockMiddleClick_TogglesTheHighlight_WithAndWithoutText()
+    public async Task StarsBlockMiddleClick_TogglesTheHighlight_WithAnEmptyPreview_AndFillsTheTrack_WithText()
     {
         (ScopeViewModel scope, ScopeView view, Window window, _) = await ShowAsync(ScopeTemplates.StarsId, "");
         try
@@ -361,8 +364,8 @@ public class ScopeMiddleClickTests
             ScopeKeyedEntry.Type(scope, "$FH 270");
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
 
-            Assert.DoesNotContain("UAL238", scope.DataBlockState.HighlightedCallsigns);
-            Assert.Equal("$FH 270", scope.EntryText);
+            Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
+            Assert.Equal("$UAL238 FH 270", scope.EntryText);
             Assert.Null(scope.EntryResponse);
         }
         finally

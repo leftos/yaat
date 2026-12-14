@@ -860,10 +860,19 @@ public sealed partial class ScopeViewModel
     /// <summary>
     /// Appends the clicked point to the entry: <paramref name="frd"/> when known, else its ERAM lat/long. A <c>*T</c> entry takes
     /// it as its slew, and an open RP of clicked tracks as its location (<see cref="TryCompleteRepositionAt"/>).
+    /// A dot command ignores the point, as CRC's does: the entry stays as it is.
     /// </summary>
-    /// <returns>True when the RP took the point, sent or kept open, so there is nothing left for Enter to run.</returns>
+    /// <returns>
+    /// True when the RP took the point, sent or kept open, or a dot command ignored it, so there is nothing left for a middle
+    /// click to run.
+    /// </returns>
     internal bool FillPoint(LatLon point, string? frd)
     {
+        if (EntryText.TrimStart().StartsWith('.'))
+        {
+            return true;
+        }
+
         if (TryRunRangeBearingSlew(RblEndpoint.AtPoint(point, frd ?? "")))
         {
             return false;
@@ -907,6 +916,12 @@ public sealed partial class ScopeViewModel
             || RangeBearingEntryTakesPress
             || ScopeEntryFill.ChangesTrack(EntryText, callsign, FillContext(callsign), IsKnownCallsign)
         );
+
+    /// <summary>
+    /// Whether a left click on an ERAM target or block, off its Field A and any field with an action, puts the track's callsign in
+    /// the preview, as CRC's ERAM inserts a pick: the preview empty, no key pending, the Rings tool not armed.
+    /// </summary>
+    internal bool InsertsPickOnLeftClick => !HasEntry && !IsRingToolArmed;
 
     private bool IsKnownCallsign(string word) => Main.Aircraft.Any(a => string.Equals(a.Callsign, word, StringComparison.OrdinalIgnoreCase));
 
