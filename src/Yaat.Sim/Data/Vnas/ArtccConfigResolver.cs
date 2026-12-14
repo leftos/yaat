@@ -392,6 +392,35 @@ public static partial class ArtccConfigResolver
     }
 
     /// <summary>
+    /// Encodes the STARS interfacility handoff ID a controller in <paramref name="viewerFacilityId"/> uses for the TCP
+    /// <paramref name="subset"/><paramref name="sectorId"/> of <paramref name="targetFacilityId"/>: the handoff number the
+    /// viewer facility's <c>starsHandoffIds</c> gives the target facility, followed by the TCP, without the leading delta
+    /// (seen from FAT, NCT's 1M is <c>11M</c>). The inverse of <see cref="ResolveStarsHandoffCode"/>, which takes the same
+    /// string after the delta's backtick. Returns null when the target is the viewer's own facility or the viewer facility
+    /// lists no handoff number for it.
+    /// </summary>
+    public static string? FormatStarsHandoffId(
+        this ArtccConfigRoot config,
+        string viewerFacilityId,
+        string targetFacilityId,
+        int subset,
+        string sectorId
+    )
+    {
+        if (string.Equals(viewerFacilityId, targetFacilityId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        StarsHandoffIdConfig? handoff = config
+            .FindFacility(viewerFacilityId)
+            ?.StarsConfiguration?.StarsHandoffIds?.Find(h => string.Equals(h.FacilityId, targetFacilityId, StringComparison.Ordinal));
+        return handoff is null
+            ? null
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{handoff.HandoffNumber}{subset}{sectorId}");
+    }
+
+    /// <summary>
     /// Resolves an ERAM→STARS handoff code like <c>Q2B</c> to the receiving <see cref="TrackOwner"/>. The
     /// leading character is the neighboring STARS facility's single-character handoff id (from the ERAM
     /// facility's <c>eramConfiguration.neighboringStarsConfigurations</c> — e.g. NCT → "Q"); the remainder

@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- In the CRC Controller List, another facility's STARS positions show your facility's handoff number before their TCP, such as 11M for NCT from FAT.
 - Closing, deactivating or disconnecting a CRC position drops the consolidation (CON) overrides naming its sector, unless another controller still works that sector.
 - STARS ATPA cones honour the approach volume's altitude floor and ceiling, so aircraft above or below the volume get no cone.
 - In STARS, typing a callsign and slewing a target with no flight plan files a VFR plan and starts the track, as vNAS does.
