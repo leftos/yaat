@@ -679,6 +679,7 @@ This is a different "four" than the *simulation* spawn queues that [scenario-loa
 - **A delta-prefixed implied entry is an interfacility handoff, not a scratchpad.** After normalization, a leading backtick on an implied slew (e.g. `` `3`` → FAT, `` `31H`` → FAT Chandler) decodes via the sender facility's `starsHandoffIds` (`ArtccConfigResolver.ResolveStarsHandoffCode`) and initiates a handoff — it must never fall through to the `SP1` primary-scratchpad write.
 
   `ResolveTcpToOwner` chains `ResolveTcpCode → ResolveEramCode → ResolveStarsHandoffCode` so the canonical `HO `{code}` resolves the same way the inbound implied path routes it. A delta entry that doesn't decode returns `ILL POS`.
+- **An implied entry is a TCP handoff only with TCP shape.** Without a delta, an implied slew is read as a handoff only when the text is one subset digit plus one sector letter (`2B`), as CRC's own client reads it (`ArtccConfigResolver.ExpandTcpShorthand` returns null for anything longer); a runway such as `29L` or `12A` falls through to scratchpad 1. A TCP-shaped entry that names no TCP is still `ILL POS` (`CrcImpliedTcpShapeTests`).
 - **Mid-session subscribers see only initial data + future deltas.** If your "update" only fires through change tracking, late joiners get whatever `BuildInitialData` returns — extend both.
 - **`SysUid` is not the CID.** It's a signed 32-bit hash CRC computes client-side. Don't try to map it back to a VATSIM CID.
 - **MessagePack `[Key]` is positional and load-bearing.** Renumbering breaks every connected CRC client. Always append.
