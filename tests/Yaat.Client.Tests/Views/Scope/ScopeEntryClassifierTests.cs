@@ -1,5 +1,6 @@
 using Xunit;
 using Yaat.Client.Views.Scope;
+using Yaat.Client.Views.Scope.Entries;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Sim.Commands;
 
@@ -12,8 +13,42 @@ namespace Yaat.Client.Tests.Views.Scope;
 /// </summary>
 public class ScopeEntryClassifierTests
 {
-    private static ScopeEntryReading Read(string text, ScopeProfileKind profile) =>
-        ScopeEntryClassifier.Classify(text, profile, null, CommandScheme.Default());
+    // Reads text as the user enters it (StarsEntryParserTests.Keyed): a leading key command's word by its STARS key, the rest
+    // typed after it, where that key starts the command on this Scope (STARS; on Mixed with a STARS-owned track, or with none
+    // when only STARS binds the key); otherwise all typed.
+    private static ScopeEntryReading ClassifyKeyed(string text, ScopeProfileKind profile, string? ownerTemplateId, CommandScheme scheme)
+    {
+        (string parameters, ScopeKeyBinding? key) = StarsEntryParserTests.Keyed(text);
+        bool pressable =
+            (key is not null)
+            && (
+                (profile == ScopeProfileKind.Stars)
+                || (
+                    (profile == ScopeProfileKind.Mixed)
+                    && (
+                        (ownerTemplateId == ScopeTemplates.StarsId)
+                        || ((ownerTemplateId is null) && (ScopeKeyTable.UnownedMixedDialectOf(key.Key, key.Modifiers) == ScopeProfileKind.Stars))
+                    )
+                )
+            );
+        return pressable
+            ? ScopeEntryClassifier.Classify(parameters, profile, ownerTemplateId, scheme, key)
+            : ScopeEntryClassifier.Classify(text, profile, ownerTemplateId, scheme, null);
+    }
+
+    // Reads text as its STARS key command pending with no track selected (YAAT-3813: such a key reads in its own dialect),
+    // whether or not the profile's key would start it there.
+    private static ScopeEntryReading ReadPendingKey(string entry, ScopeProfileKind profile)
+    {
+        (string parameters, ScopeKeyBinding? key) = StarsEntryParserTests.Keyed(entry);
+        return ScopeEntryClassifier.Classify(parameters, profile, null, CommandScheme.Default(), key);
+    }
+
+    // Reads text as typed, with no key.
+    private static ScopeEntryReading ReadTyped(string text, ScopeProfileKind profile) =>
+        ScopeEntryClassifier.Classify(text, profile, null, CommandScheme.Default(), null);
+
+    private static ScopeEntryReading Read(string text, ScopeProfileKind profile) => ClassifyKeyed(text, profile, null, CommandScheme.Default());
 
     // A user scheme with TRACK renamed to TRK.
     private static CommandScheme TrkScheme()
@@ -28,7 +63,7 @@ public class ScopeEntryClassifierTests
     [Fact]
     public void ADollarEntry_InTheUsersOwnVerb_ReadsAsThatCommand()
     {
-        ScopeEntryReading reading = ScopeEntryClassifier.Classify("$ TRK UAL238", ScopeProfileKind.Stars, null, TrkScheme());
+        ScopeEntryReading reading = ClassifyKeyed("$ TRK UAL238", ScopeProfileKind.Stars, null, TrkScheme());
 
         Assert.Equal(new ScopeEntryReading(ScopeEntryKind.Pilot, $"$ TRK {TrackGloss}", "TRK UAL238", true), reading);
     }
@@ -36,7 +71,7 @@ public class ScopeEntryClassifierTests
     [Fact]
     public void ADollarEntry_InAVerbTheUserRenamed_ReadsWithNoCommandGloss()
     {
-        ScopeEntryReading reading = ScopeEntryClassifier.Classify("$ TRACK UAL238", ScopeProfileKind.Stars, null, TrkScheme());
+        ScopeEntryReading reading = ClassifyKeyed("$ TRACK UAL238", ScopeProfileKind.Stars, null, TrkScheme());
 
         Assert.Equal(new ScopeEntryReading(ScopeEntryKind.Pilot, "$ TRACK", "TRACK UAL238", true), reading);
     }
@@ -190,7 +225,7 @@ public class ScopeEntryClassifierTests
     // The selected track's owner decides the dialect on Mixed (a STARS-owned track reads STARS entries).
 
     private static ScopeEntryReading ReadWithSelected(string text, ScopeProfileKind profile, string ownerTemplateId) =>
-        ScopeEntryClassifier.Classify(text, profile, ownerTemplateId, CommandScheme.Default());
+        ClassifyKeyed(text, profile, ownerTemplateId, CommandScheme.Default());
 
     [Fact]
     public void Qq_OnMixed_WithAStarsOwnedTrackSelected_ReadsAsNothing() =>
@@ -216,7 +251,7 @@ public class ScopeEntryClassifierTests
     [InlineData("RD", ScopeProfileKind.Mixed)]
     [InlineData("FP", ScopeProfileKind.Mixed)]
     public void ASharedVerb_OnEramAndMixed_ReadsAsEram(string verb, ScopeProfileKind profile) =>
-        AssertReads(Read($"{verb} UAL238", profile), ScopeEntryKind.Eram, $"ERAM {verb}");
+        AssertReads(ReadTyped($"{verb} UAL238", profile), ScopeEntryKind.Eram, $"ERAM {verb}");
 
     [Theory]
     [InlineData("$CA", "$ CA")]
@@ -401,53 +436,43 @@ public class ScopeEntryClassifierTests
     [InlineData("VP")]
     [InlineData("VP V")]
     [InlineData("VP N123AB OAK C172 045")]
-    public void Vp_OnMixed_WithNoOwner_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Mixed).Kind);
+    public void Vp_OnMixed_WithNoOwner_ReadsAsStars(string entry) =>
+        Assert.Equal(ScopeEntryKind.Stars, ReadPendingKey(entry, ScopeProfileKind.Mixed).Kind);
 
     [Fact]
     public void Vp_OnMixed_ForAStarsOwnedTrack_ReadsAsStars_AndForAnEramOwnedOne_IsNoStarsEntry()
     {
-        Assert.Equal(
-            ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("VP V", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
-        );
-        Assert.NotEqual(
-            ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("VP V", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
-        );
+        Assert.Equal(ScopeEntryKind.Stars, ClassifyKeyed("VP V", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind);
+        Assert.NotEqual(ScopeEntryKind.Stars, ClassifyKeyed("VP V", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind);
     }
 
     [Theory]
     [InlineData("DA")]
     [InlineData("DA N123AB C172 OAK")]
-    public void Da_OnMixed_WithNoOwner_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Mixed).Kind);
+    public void Da_OnMixed_WithNoOwner_ReadsAsStars(string entry) =>
+        Assert.Equal(ScopeEntryKind.Stars, ReadPendingKey(entry, ScopeProfileKind.Mixed).Kind);
 
     [Fact]
     public void Da_OnMixed_ForAStarsOwnedTrack_ReadsAsStars_AndForAnEramOwnedOne_IsNoStarsEntry()
     {
         Assert.Equal(
             ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("DA N123AB C172 OAK", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
+            ClassifyKeyed("DA N123AB C172 OAK", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
         );
         Assert.Equal(
             ScopeEntryKind.None,
-            ScopeEntryClassifier.Classify("DA N123AB C172 OAK", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
+            ClassifyKeyed("DA N123AB C172 OAK", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
         );
     }
 
     /// <summary>CO is ERAM's conflict suppress too: on Mixed an ERAM-owned track reads it in ERAM's dialect.</summary>
     [Fact]
     public void Co_OnMixed_WithAnEramOwnedTrack_ReadsAsEram() =>
-        Assert.Equal(
-            ScopeEntryKind.Eram,
-            ScopeEntryClassifier.Classify("CO AAL123", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
-        );
+        Assert.Equal(ScopeEntryKind.Eram, ClassifyKeyed("CO AAL123", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind);
 
     [Fact]
     public void Co_OnMixed_WithAStarsOwnedTrack_ReadsAsStars() =>
-        Assert.Equal(
-            ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("CO AAL123", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
-        );
+        Assert.Equal(ScopeEntryKind.Stars, ClassifyKeyed("CO AAL123", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind);
 
     [Theory]
     [InlineData("CO")]
@@ -457,31 +482,23 @@ public class ScopeEntryClassifierTests
     [Theory]
     [InlineData("RP")]
     [InlineData("RP 1234")]
-    public void Rp_OnMixed_WithNoOwner_ReadsAsStars(string entry) => Assert.Equal(ScopeEntryKind.Stars, Read(entry, ScopeProfileKind.Mixed).Kind);
+    public void Rp_OnMixed_WithNoOwner_ReadsAsStars(string entry) =>
+        Assert.Equal(ScopeEntryKind.Stars, ReadPendingKey(entry, ScopeProfileKind.Mixed).Kind);
 
     [Fact]
     public void Rp_OnMixed_ForAStarsOwnedTrack_ReadsAsStars() =>
-        Assert.Equal(
-            ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("RP 1234", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
-        );
+        Assert.Equal(ScopeEntryKind.Stars, ClassifyKeyed("RP 1234", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind);
 
     [Fact]
     public void BareMin_OnMixed_ReadsAsStars() => Assert.Equal(ScopeEntryKind.Stars, Read("MIN", ScopeProfileKind.Mixed).Kind);
 
     [Fact]
     public void Min_OnMixed_ForAStarsOwnedTrack_ReadsAsStars() =>
-        Assert.Equal(
-            ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("MIN UAL1", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind
-        );
+        Assert.Equal(ScopeEntryKind.Stars, ClassifyKeyed("MIN UAL1", ScopeProfileKind.Mixed, ScopeTemplates.StarsId, CommandScheme.Default()).Kind);
 
     [Fact]
     public void Min_OnMixed_ForAnEramOwnedTrack_IsNoStarsEntry() =>
-        Assert.NotEqual(
-            ScopeEntryKind.Stars,
-            ScopeEntryClassifier.Classify("MIN UAL1", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind
-        );
+        Assert.NotEqual(ScopeEntryKind.Stars, ClassifyKeyed("MIN UAL1", ScopeProfileKind.Mixed, ScopeTemplates.EramId, CommandScheme.Default()).Kind);
 
     [Fact]
     public void Min_OnEram_IsNoStarsEntry() => Assert.NotEqual(ScopeEntryKind.Stars, Read("MIN UAL1 DAL2", ScopeProfileKind.Eram).Kind);

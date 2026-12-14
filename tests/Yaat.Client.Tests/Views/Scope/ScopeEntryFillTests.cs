@@ -17,7 +17,7 @@ public class ScopeEntryFillTests
     private static bool Known(string callsign) => callsign.ToUpperInvariant() is "AAL1" or "UAL238";
 
     private static ScopeEntryContext Context(ScopeProfileKind profile, string? ownerTemplateId) =>
-        new(profile, ownerTemplateId, CommandScheme.Default());
+        new(profile, ownerTemplateId, CommandScheme.Default(), null);
 
     private static string FillTrack(string entry, ScopeProfileKind profile) => ScopeEntryFill.Track(entry, "UAL238", Context(profile, null), Known);
 

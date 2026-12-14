@@ -9,7 +9,8 @@ namespace Yaat.Client.ViewModels;
 /// <summary>
 /// The Scope's side of the distance measuring tool. The lines live in the shared <see cref="RangeBearingViewState"/>
 /// (<see cref="MainViewModel.Measure"/>): session state in the one 15-slot pool, never saved, kept while the primary Scope's pop-out is closed
-/// (an extra Scope window drops its own when it closes) and not cleared with the Scope's per-track state. A line or anchor taken here belongs to this Scope window and renders only here. Feedback
+/// (an extra Scope window drops its own when it closes) and not cleared with the Scope's per-track state.
+/// A line or anchor taken here belongs to this Scope window and renders only here. Feedback
 /// for a pointer or Ctrl+M action the Scope itself starts also shows in the Scope's response, and the status line shows the
 /// feedback of those actions and of the dot commands, whichever surface started them. A <c>*T</c> entry answers as CRC's
 /// preview does: a typed <c>*T</c> entry, or one slewed by a click, shows nothing on success in either the Scope's response or
@@ -166,10 +167,10 @@ public sealed partial class ScopeViewModel
     /// Esc's measure step when the entry is empty and the response showing is the one <see cref="ArmMeasure"/> wrote: the prompt
     /// counts as measure state, so one press takes it and cancels the Scope's measurement (<see cref="CancelMeasure"/>).
     /// </summary>
-    /// <returns>False when the entry holds text or the response is not the tool's own.</returns>
+    /// <returns>False when the entry holds text or a pending key command, or the response is not the tool's own.</returns>
     public bool TakeMeasurePrompt()
     {
-        if ((EntryText.Length > 0) || (EntryResponse is null) || !ReferenceEquals(EntryResponse, _measureResponse))
+        if (HasEntry || (EntryResponse is null) || !ReferenceEquals(EntryResponse, _measureResponse))
         {
             return false;
         }
@@ -182,7 +183,7 @@ public sealed partial class ScopeViewModel
 
     /// <summary>The <c>*T</c> entry the preview holds, read by CRC's grammar, while it reads as a STARS entry; null otherwise.</summary>
     private StarsRblEntry? RangeBearingEntryTyped =>
-        (EntryReading.Kind == ScopeEntryKind.Stars) ? StarsEntryParser.ReadRangeBearing(EntryText) : null;
+        ((_entryKey is null) && (EntryReading.Kind == ScopeEntryKind.Stars)) ? StarsEntryParser.ReadRangeBearing(EntryText) : null;
 
     /// <summary>
     /// Whether the anchor a <c>*T</c> entry on this Scope started still waits for the entry that completes it: the store's
@@ -259,7 +260,7 @@ public sealed partial class ScopeViewModel
         }
 
         string entry = EntryText.Trim();
-        TakeEntry(entry);
+        TakeEntry(new EntryRun(entry, _entryKey, EntryEcho(entry, _entryKey)));
         _entrySeq++;
         bool anchors = !pending && (typed?.Action == StarsRblAction.Bare);
         AnswerRangeBearing(entry, anchors ? StartRangeBearingAnchor(slewed) : StarsErrorText.Format);

@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Xunit;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope.Profiles;
 using static Yaat.Client.UI.Tests.Helpers.ScopeTestFixture;
@@ -30,7 +31,7 @@ public class ScopeCaInhibitResponseTests
             return Task.CompletedTask;
         };
 
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
 
@@ -52,7 +53,7 @@ public class ScopeCaInhibitResponseTests
             return Task.CompletedTask;
         };
 
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
 
@@ -75,7 +76,7 @@ public class ScopeCaInhibitResponseTests
             return Task.CompletedTask;
         };
 
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
 

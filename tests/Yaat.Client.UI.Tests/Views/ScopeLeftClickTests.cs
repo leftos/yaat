@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Client.Views.Scope;
@@ -128,7 +129,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -146,7 +147,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText(".FF"));
+            Assert.True(ScopeKeyedEntry.Type(scope, ".FF"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -164,7 +165,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddStarsOwned(main, "AAL1");
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -182,7 +183,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddEramOwned(main, "AAL1");
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -202,7 +203,7 @@ public class ScopeLeftClickTests
         {
             scope.DatablockKind = ScopeDatablockKind.EuroScope;
             AddStarsOwned(main, "AAL1");
-            Assert.True(scope.TypeEntryText("4"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "4"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -220,7 +221,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddEramOwned(main, "AAL1");
-            Assert.True(scope.TypeEntryText(".FF"));
+            Assert.True(ScopeKeyedEntry.Type(scope, ".FF"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -238,7 +239,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText("."));
+            Assert.True(ScopeKeyedEntry.Type(scope, "."));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -256,7 +257,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "UAL238", 5000);
-            Assert.True(scope.TypeEntryText("QQ 250"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "QQ 250"));
             Assert.Equal(ScopeEntryKind.Eram, scope.EntryReading.Kind);
 
             scope.LeftClickTrack("UAL238");
@@ -276,7 +277,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText("$FH 270"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "$FH 270"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -288,20 +289,20 @@ public class ScopeLeftClickTests
 
     /// <summary>A STARS entry with no YAAT command and the implied <c>*</c> run nothing on the click: they fill and wait.</summary>
     [AvaloniaTheory]
-    [InlineData("*")]
-    [InlineData("MAPS")]
-    public async Task AnUnsupportedStarsEntry_FillsOnly(string typed)
+    [InlineData("*", null, "* AAL1")]
+    [InlineData("MAPS", "MAPS", "AAL1")]
+    public async Task AnUnsupportedStarsEntry_FillsOnly(string typed, string? command, string entry)
     {
         (MainViewModel main, ScopeViewModel scope) = await ScopeAsync(ScopeProfileKind.Stars);
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText(typed));
+            Assert.True(ScopeKeyedEntry.Type(scope, typed));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
 
-            Assert.Equal($"{typed} AAL1", scope.EntryText);
+            Assert.Equal((command, entry), (scope.EntryKey?.Command, scope.EntryText));
             Assert.Null(scope.LastSentEntryText);
             Assert.Null(scope.EntryResponse);
         }
@@ -318,7 +319,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText("+"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "+"));
 
             scope.LeftClickTrack("AAL1");
             await scope.LastEntryRun;
@@ -337,7 +338,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "UAL1", 5000);
-            Assert.True(scope.TypeEntryText("*T"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "*T"));
 
             scope.LeftClickTrack("UAL1");
 
@@ -363,11 +364,11 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
 
             scope.LeftClickTrack("UAL1");
 
-            Assert.Equal("MIN UAL1", scope.EntryText);
+            Assert.Equal(("MIN", "UAL1"), (scope.EntryKey?.Command, scope.EntryText));
             Assert.Null(scope.MinSep);
             Assert.Null(scope.EntryResponse);
 
@@ -398,7 +399,7 @@ public class ScopeLeftClickTests
                 targeted = main.SelectedAircraft?.Callsign;
                 return Task.CompletedTask;
             };
-            Assert.True(scope.TypeEntryText("MF Y"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y"));
 
             scope.LeftClickTrack(clicked.Callsign);
             await scope.LastEntryRun;
@@ -419,7 +420,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText("MF Y AAL1"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y AAL1"));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
@@ -437,7 +438,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "DAL2", 5000);
-            Assert.True(scope.TypeEntryText("MF Y UAL238"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y UAL238"));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
@@ -455,7 +456,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             main.SelectedAircraft = AddAircraft(main, "DAL2", 6000);
-            Assert.True(scope.TypeEntryText("MF Y ABCD"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y ABCD"));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
@@ -473,7 +474,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             main.SelectedAircraft = AddAircraft(main, "DAL2", 6000);
-            Assert.True(scope.TypeEntryText("MF Y UAL238"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y UAL238"));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
@@ -495,7 +496,7 @@ public class ScopeLeftClickTests
         {
             AddAircraft(main, "DAL2", 5000);
             main.SelectedAircraft = AddAircraft(main, "UAL5", 6000);
-            Assert.True(scope.TypeEntryText("MF Y AB"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y AB"));
 
             scope.FillTrackAndRun("DAL2");
             await scope.LastEntryRun;
@@ -513,7 +514,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "DAL2", 5000);
-            Assert.True(scope.TypeEntryText("MF Y"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y"));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
@@ -534,7 +535,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "AAL1", 5000);
-            Assert.True(scope.TypeEntryText("MF Y AAL1"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y AAL1"));
 
             scope.FillTrackAndRun("AAL1");
             await scope.LastEntryRun;
@@ -552,7 +553,7 @@ public class ScopeLeftClickTests
         using (scope)
         {
             AddAircraft(main, "DAL2", 5000);
-            Assert.True(scope.TypeEntryText("MF Y 12"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MF Y 12"));
 
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;

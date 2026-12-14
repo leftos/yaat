@@ -104,7 +104,7 @@ public sealed partial class ScopeViewModel
     private bool _isEntryInsert;
 
     /// <summary>The row of <see cref="EntryPreviewLines"/> the ERAM caret is drawn on: its line less the window's first.</summary>
-    internal int EntryCaretRow => (EntryCaret / EntryLineWidth) - EramWindowStart;
+    internal int EntryCaretRow => CaretLine - EramWindowStart;
 
     /// <summary>The column the ERAM caret is drawn under on its row.</summary>
     internal int EntryCaretColumn => EntryCaret % EntryLineWidth;
@@ -113,12 +113,19 @@ public sealed partial class ScopeViewModel
     internal string EntryCaretGlyph => IsEntryInsert ? InsertCaret : Caret;
 
     // The first entry line the ERAM preview shows: the PreviewLineCap lines end at the caret's line.
-    private int EramWindowStart => Math.Max(0, (EntryCaret / EntryLineWidth) - (PreviewLineCap - 1));
+    private int EramWindowStart => Math.Max(0, CaretLine - (PreviewLineCap - 1));
+
+    // The ERAM preview line the caret is on: its line of the entry, after a pending command's prompt line.
+    private int CaretLine => (EntryCaret / EntryLineWidth) + PromptLines.Count;
+
+    // A pending command's prompt line, which the ERAM layout draws apart from the entry; none for a typed entry.
+    private IReadOnlyList<string> PromptLines => (_entryKey?.Prompt is { } prompt) ? [prompt] : [];
 
     /// <summary>How many entries the Scope's own history keeps, as the main command box does.</summary>
     private const int EntryHistoryCap = 50;
 
-    private readonly List<string> _entryHistory = [];
+    // Each line is the entry run, with the key command it ran under (null for a typed entry), which a recall makes pending again.
+    private readonly List<(string Text, ScopeKeyBinding? Key)> _entryHistory = [];
 
     // The history line Up/Down shows, or -1 when the entry is not a recalled one.
     private int _entryHistoryIndex = -1;
@@ -152,6 +159,29 @@ public sealed partial class ScopeViewModel
     private bool _repositionOpen;
     private string? _repositionSeedOwnerTemplateId;
 
+    // The STARS key command pending (YAAT-3813), as CRC's StartCommand sets it: the key's row, whose prompt the preview draws and
+    // whose command the entry reads as, EntryText then holding only the parameters typed after it. Null for a typed entry, whose
+    // first word is text, so a typed word that spells a key command is no key command. Only Esc, a run, a recalled or staged
+    // entry and another key take it down; Backspace never deletes the prompt.
+    private ScopeKeyBinding? _entryKey;
+
+    // The pending command of the half-typed entry the first Up left (_savedEntry), which Down past the newest line puts back.
+    private ScopeKeyBinding? _savedEntryKey;
+
+    /// <summary>The STARS key command pending, or null for a typed entry (CRC's implied entry).</summary>
+    internal ScopeKeyBinding? EntryKey => _entryKey;
+
+    /// <summary>Whether the preview holds an entry: typed text, or a pending key command (whose parameters may still be empty).</summary>
+    internal bool HasEntry => (EntryText.Length > 0) || (_entryKey is not null);
+
+    // Sets the pending key command (null for none) and re-reads whether the entry is an open RP.
+    private void SetEntryKey(ScopeKeyBinding? key)
+    {
+        _entryKey = key;
+        SeedRepositionOwner(EntryText);
+        OnPropertyChanged(nameof(EntryKey));
+    }
+
     partial void OnEntryTextChanged(string value)
     {
         // STARS keeps its caret after the text; ERAM and Mixed keep theirs, inside the text.
@@ -167,7 +197,7 @@ public sealed partial class ScopeViewModel
     // never reaches here, so neither the click nor the selection change it makes moves the RP's dialect.
     private void SeedRepositionOwner(string value)
     {
-        bool reposition = StarsEntryParser.TryRead(value.Trim()) is { ServerType: StarsEntryParser.TrackRepositionType };
+        bool reposition = StarsEntryParser.TryRead(value.Trim(), _entryKey) is { ServerType: StarsEntryParser.TrackRepositionType };
         if (reposition && !_repositionOpen)
         {
             _repositionSeedOwnerTemplateId = SelectedOwnerTemplateId;
@@ -188,7 +218,7 @@ public sealed partial class ScopeViewModel
     // An open RP's owner kind: its first clicked track's when it has one (RepositionSlewsOf, forms 2 and 3), else the selection's
     // when its RP word went in.
     private string? RepositionOwnerTemplateId =>
-        (RepositionSlewsOf(EntryText, _clickSlews) is [var first, ..]) ? OwnerTemplateIdOf(first) : _repositionSeedOwnerTemplateId;
+        (RepositionSlewsOf(EntryText, _clickSlews, _entryKey) is [var first, ..]) ? OwnerTemplateIdOf(first) : _repositionSeedOwnerTemplateId;
 
     // Records a click on callsign whose fill (fill) wrote the entry, and whether that fill changed it.
     private void FillFromClick(string callsign, Action fill)
@@ -209,6 +239,26 @@ public sealed partial class ScopeViewModel
 
     /// <summary>A STARS entry's slew: the track it acts on, the entry text without a clicked callsign, and whether a click gave it.</summary>
     private readonly record struct ScopeSlew(AircraftModel? Aircraft, string Text, bool Clicked);
+
+    /// <summary>
+    /// One entry as Enter runs it: its text (a pending key command's parameters, else the whole entry), the pending command's key
+    /// (null for a typed entry), and the entry as the history and the response echo it (<see cref="EntryEcho"/>).
+    /// </summary>
+    private readonly record struct EntryRun(string Text, ScopeKeyBinding? Key, string Echo)
+    {
+        // The entry as an ERAM reading sends it: a pending command's word, then its parameters.
+        public string Sent => (Key is null) ? Text : $"{Key.Command} {Text}".TrimEnd();
+    }
+
+    // An entry as the history and the response echo it: a pending command's prompt, then its parameters (MULTIFUNC's F glued to
+    // them, as CRC's preview draws it); a typed entry as typed.
+    private static string EntryEcho(string text, ScopeKeyBinding? key) =>
+        key switch
+        {
+            { Prompt: { } prompt, PromptTakesFirstCharacter: true } => prompt + text,
+            { Prompt: { } prompt } => $"{prompt} {text}".TrimEnd(),
+            _ => text,
+        };
 
     // The number of the latest entry run, bumped as each starts, as a measure prompt shows (ScopeViewModel.Measure.cs) and at a
     // STARS entry's first key; a run answers only while its number is still the latest, so a slow answer never overwrites a
@@ -234,12 +284,12 @@ public sealed partial class ScopeViewModel
 
     /// <summary>How the entry being typed reads: in the selected track's dialect, an open RP in its own (<see cref="EntryOwnerFor"/>).</summary>
     internal ScopeEntryReading EntryReading =>
-        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(SelectedOwnerTemplateId), Main.Preferences.CommandScheme);
+        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(SelectedOwnerTemplateId), Main.Preferences.CommandScheme, _entryKey);
 
     // How a click on the track callsign reads the entry it fills: in its owner's dialect (an open RP's own: EntryOwnerFor), with
     // the user's command scheme.
     private ScopeEntryContext FillContext(string callsign) =>
-        new(ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme);
+        new(ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme, _entryKey);
 
     /// <summary>
     /// The owner kind of the selected track (<see cref="ScopeOwnerKind.TemplateIdFor"/>), which picks an entry's dialect on a
@@ -261,13 +311,26 @@ public sealed partial class ScopeViewModel
     /// characters as its marks.
     /// </summary>
     internal IReadOnlyList<string> EntryPreviewLines =>
-        (EntryText.Length == 0) ? [] : (IsEramEntryLayout ? EramPreviewLines() : [.. Wrap(EntryText + Caret).TakeLast(PreviewLineCap)]);
+        !HasEntry ? [] : (IsEramEntryLayout ? EramPreviewLines() : [.. StarsPreviewLines().TakeLast(PreviewLineCap)]);
+
+    // The STARS preview's lines: a pending command's prompt on a line of its own (MULTIFUNC's F with the first parameter
+    // character, as CRC's preview area draws it), then the parameters and the caret, wrapped.
+    private List<string> StarsPreviewLines()
+    {
+        string text = EntryText + Caret;
+        return _entryKey switch
+        {
+            { Prompt: { } prompt, PromptTakesFirstCharacter: true } => [prompt + text[..1], .. Wrap(text[1..])],
+            { Prompt: { } prompt } => [prompt, .. Wrap(text)],
+            _ => [.. Wrap(text)],
+        };
+    }
 
     // The ERAM preview's lines: the entry's, with an empty one for a caret past the last, from EramWindowStart.
     private List<string> EramPreviewLines()
     {
-        List<string> lines = [.. Wrap(EntryDisplayText)];
-        while (lines.Count <= (EntryCaret / EntryLineWidth))
+        List<string> lines = [.. PromptLines, .. Wrap(EntryDisplayText)];
+        while (lines.Count <= CaretLine)
         {
             lines.Add("");
         }
@@ -398,22 +461,42 @@ public sealed partial class ScopeViewModel
     /// <returns>False when the key's dialect binds it no word, as for another key or a modifier.</returns>
     internal bool StartKeyEntry(Key key, KeyModifiers modifiers)
     {
-        if ((ScopeKeyDialect(key, modifiers) is not { } dialect) || (ScopeKeyTable.Find(key, modifiers, dialect) is not { Word: { } word }))
+        if ((ScopeKeyDialect(key, modifiers) is not { } dialect) || (ScopeKeyTable.Find(key, modifiers, dialect) is not { Word: not null } row))
         {
             return false;
         }
 
-        SeedKeyEntry(word);
+        SeedKeyEntry(row);
         return true;
     }
 
-    // Starts word in place of what the preview held, dropping a pending *T anchor, as CRC's ResetInput does.
-    private void SeedKeyEntry(string word)
+    /// <summary>
+    /// The row a Radar key binds in its dialect, by <see cref="StartKeyEntry"/>'s rule: its word row, else its action row; null
+    /// when the key's dialect binds it nothing.
+    /// </summary>
+    internal ScopeKeyBinding? KeyRowFor(Key key, KeyModifiers modifiers) =>
+        (ScopeKeyDialect(key, modifiers) is { } dialect)
+            ? (ScopeKeyTable.Find(key, modifiers, dialect) ?? ScopeKeyTable.FindAction(key, modifiers, dialect))
+            : null;
+
+    // Starts the entry row's key begins in place of what the preview held, dropping a pending *T anchor, as CRC's ResetInput
+    // does: a STARS key with a prompt makes its command pending (CRC's StartCommand), the entry then holding only the parameters
+    // typed after it; any other key types its word as text, as CRC's ERAM keys do.
+    private void SeedKeyEntry(ScopeKeyBinding row)
     {
         ResetRangeBearingEntry();
         ClearEntry();
         IsEntryInsert = false;
-        SetEntry(word);
+        if (row.Prompt is null)
+        {
+            SetEntry(row.Word ?? "");
+        }
+        else
+        {
+            _entrySeq++;
+            SetEntryKey(row);
+        }
+
         _entryHistoryIndex = -1;
     }
 
@@ -564,7 +647,7 @@ public sealed partial class ScopeViewModel
     // MAPS: seeds the MAPS entry, then opens the DCB's MAPS page (or answers that there is no STARS DCB to open it on).
     private void StartMapsEntry(string label)
     {
-        SeedKeyEntry("MAPS ");
+        SeedKeyEntry(ScopeKeyTable.Actions.First(row => row.Action == ScopeKeyAction.Maps));
         ShowBarPage(StarsDcbPage.Maps, label);
     }
 
@@ -649,6 +732,7 @@ public sealed partial class ScopeViewModel
     /// </summary>
     internal void StageEntry(string callsign, string command)
     {
+        SetEntryKey(null);
         SetEntry(ScopeEntryStaging.Text(EntryText, callsign, command, Main.Preferences.CommandScheme));
         _entryHistoryIndex = -1;
     }
@@ -661,6 +745,7 @@ public sealed partial class ScopeViewModel
     internal void StageEramText(string callsign, string entry)
     {
         EntryResponse = null;
+        SetEntryKey(null);
         SetEntry(entry);
         _pickedCallsign = callsign;
         _entryHistoryIndex = -1;
@@ -722,22 +807,28 @@ public sealed partial class ScopeViewModel
 
     // Whether a left click on callsign runs the entry at once, as CRC's HandleItemClicked does, rather than filling it: it is
     // no entry that waits for a second click, and it takes one clicked track.
-    private bool RunsOnLeftClick(string callsign) => (EntryText.Length > 0) && !AwaitsSecondClick && TakesOneClickedTrack(callsign);
+    private bool RunsOnLeftClick(string callsign) => HasEntry && !AwaitsSecondClick && TakesOneClickedTrack(callsign);
 
     // Whether the entry takes the click and waits for another one (CRC's CurrentCommandRequiresTwoClickedItems): a *T line,
     // whose press is its slew, MIN, whose second clicked track runs it, and an RP with no FLID and no track yet, whose second
     // click (a track, or the map: TryCompleteRepositionAt) runs it.
     private bool AwaitsSecondClick =>
         RangeBearingEntryTakesPress
-        || (StarsEntryParser.ReadRangeBearing(EntryText) is not null)
-        || (StarsEntryParser.TryRead(EntryText.Trim()) is { Need: StarsEntryNeed.MinimumSeparation })
-        || (RepositionSlewsOf(EntryText, _clickSlews) is { Count: 0 });
+        || ((_entryKey is null) && (StarsEntryParser.ReadRangeBearing(EntryText) is not null))
+        || (StarsEntryParser.TryRead(EntryText.Trim(), _entryKey) is { Need: StarsEntryNeed.MinimumSeparation })
+        || (RepositionSlewsOf(EntryText, _clickSlews, _entryKey) is { Count: 0 });
 
     // Whether the entry takes one clicked track and runs: a supported STARS entry read in the clicked track's dialect (an open
     // RP's own: EntryOwnerFor), or a dot command with text after the dot on a display that reads STARS for that track (a lone dot
     // names no command).
     private bool TakesOneClickedTrack(string callsign) =>
-        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme) switch
+        ScopeEntryClassifier.Classify(
+            EntryText,
+            ProfileKind,
+            EntryOwnerFor(OwnerTemplateIdOf(callsign)),
+            Main.Preferences.CommandScheme,
+            _entryKey
+        ) switch
         {
             { Kind: ScopeEntryKind.Stars, Supported: true } => true,
             { Kind: ScopeEntryKind.Dot } when EntryText.Trim().Length > 1 => ReadsStarsAt(callsign),
@@ -747,7 +838,7 @@ public sealed partial class ScopeViewModel
     // Whether a dot command typed here reads on a STARS display, by the classifier's own dialect rule (DialectOf): a dot
     // command names no verb, so none of the rule's verb cases apply.
     private bool ReadsStarsAt(string callsign) =>
-        ScopeEntryClassifier.DialectOf(ProfileKind, OwnerTemplateIdOf(callsign), "") == ScopeProfileKind.Stars;
+        ScopeEntryClassifier.DialectOf(ProfileKind, OwnerTemplateIdOf(callsign), null) == ScopeProfileKind.Stars;
 
     /// <summary>
     /// The owner kind of the track <paramref name="callsign"/> names (<see cref="ScopeOwnerKind.TemplateIdFor"/>), which a click on
@@ -783,6 +874,7 @@ public sealed partial class ScopeViewModel
     /// </summary>
     internal void RunQuickFlight(string callsign)
     {
+        SetEntryKey(null);
         SetEntry($"QF {callsign}");
         _pickedCallsign = callsign;
         _entryHistoryIndex = -1;
@@ -796,7 +888,7 @@ public sealed partial class ScopeViewModel
     /// (<see cref="RangeBearingEntryTakesPress"/>) or a fill that would change the entry (<see cref="ScopeEntryFill.ChangesTrack"/>).
     /// </summary>
     internal bool FillsOnLeftClick(string? callsign) =>
-        (EntryText.Length > 0)
+        HasEntry
         && !IsRingToolArmed
         && (
             (callsign is null)
@@ -841,13 +933,15 @@ public sealed partial class ScopeViewModel
             {
                 _savedEntry = EntryText;
                 _savedPickedCallsign = _pickedCallsign;
+                _savedEntryKey = _entryKey;
             }
 
+            SetEntryKey(null);
             _pickedCallsign = null;
             IsEntryInsert = false;
 
             _entryHistoryIndex = (_entryHistoryIndex < 0) ? (_entryHistory.Count - 1) : Math.Max(0, _entryHistoryIndex - 1);
-            SetEntry(_entryHistory[_entryHistoryIndex]);
+            RecallHistoryLine(_entryHistory[_entryHistoryIndex]);
             return true;
         }
 
@@ -856,21 +950,32 @@ public sealed partial class ScopeViewModel
             return false;
         }
 
+        SetEntryKey(null);
         _pickedCallsign = null;
         IsEntryInsert = false;
         _entryHistoryIndex++;
         if (_entryHistoryIndex < _entryHistory.Count)
         {
-            SetEntry(_entryHistory[_entryHistoryIndex]);
+            RecallHistoryLine(_entryHistory[_entryHistoryIndex]);
             return true;
         }
 
         _entryHistoryIndex = -1;
         SetEntry(_savedEntry);
+        SetEntryKey(_savedEntryKey);
+        _savedEntryKey = null;
         _pickedCallsign = _savedPickedCallsign;
         _savedEntry = "";
         _savedPickedCallsign = null;
         return true;
+    }
+
+    // Puts a history line back in the preview: its text, and the key command it ran under pending again (a typed line has none).
+    private void RecallHistoryLine((string Text, ScopeKeyBinding? Key) line)
+    {
+        SetEntryKey(null);
+        SetEntry(line.Text);
+        SetEntryKey(line.Key);
     }
 
     /// <summary>Ctrl+R on ERAM and Mixed: puts the last entry back in the preview.</summary>
@@ -882,7 +987,7 @@ public sealed partial class ScopeViewModel
             return false;
         }
 
-        SetEntry(_entryHistory[^1]);
+        RecallHistoryLine(_entryHistory[^1]);
         IsEntryInsert = false;
         _pickedCallsign = null;
         _entryHistoryIndex = -1;
@@ -910,11 +1015,12 @@ public sealed partial class ScopeViewModel
     public bool ClearEntry()
     {
         IsEntryInsert = false;
-        if ((EntryText.Length == 0) && (EntryResponse is null))
+        if ((EntryText.Length == 0) && (EntryResponse is null) && (_entryKey is null))
         {
             return false;
         }
 
+        SetEntryKey(null);
         EntryText = "";
         EntryResponse = null;
         _pickedCallsign = null;
@@ -935,7 +1041,7 @@ public sealed partial class ScopeViewModel
     private bool RunEntry(string? ownerTemplateId)
     {
         string entry = EntryText.Trim();
-        if (entry.Length == 0)
+        if ((entry.Length == 0) && (_entryKey is null))
         {
             IsEntryInsert = false;
             return AnswerEmptyRangeBearingEntry();
@@ -943,13 +1049,13 @@ public sealed partial class ScopeViewModel
 
         // An unsupported STARS entry and an entry that reads as nothing send nothing but still run, to be answered; so does any
         // entry while a *T anchor waits for its completion.
-        ScopeEntryReading reading = ScopeEntryClassifier.Classify(entry, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme);
+        ScopeEntryReading reading = ScopeEntryClassifier.Classify(entry, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme, _entryKey);
         if ((reading.Kind is not (ScopeEntryKind.Stars or ScopeEntryKind.None)) && (reading.SendText.Length == 0) && !HasRangeBearingEntryPending)
         {
             return false;
         }
 
-        LastEntryRun = RunEntryAsync(entry, ownerTemplateId, ++_entrySeq);
+        LastEntryRun = RunEntryAsync(new EntryRun(entry, _entryKey, EntryEcho(entry, _entryKey)), ownerTemplateId, ++_entrySeq);
         return true;
     }
 
@@ -962,47 +1068,49 @@ public sealed partial class ScopeViewModel
         }
     }
 
-    private async Task RunEntryAsync(string entry, string? ownerTemplateId, int seq)
+    // Runs the entry run, read in the dialect the owner kind ownerTemplateId picks on Mixed; the run numbered seq.
+    private async Task RunEntryAsync(EntryRun run, string? ownerTemplateId, int seq)
     {
-        ScopeEntryReading reading = ScopeEntryClassifier.Classify(entry, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme);
+        string entry = run.Text;
+        ScopeEntryReading reading = ScopeEntryClassifier.Classify(entry, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme, run.Key);
         IReadOnlyList<string> clicks = [.. _clickSlews];
-        ScopeSlew? clicked = ClickedSlew(entry, clicks);
-        string? pickedCallsign = TakeEntry(entry);
+        ScopeSlew? clicked = ClickedSlew(run, clicks);
+        string? pickedCallsign = TakeEntry(run);
 
         // A *T entry, and any entry completing a *T anchor, runs on the Scope (ScopeViewModel.Measure.cs) and sends nothing.
-        if (TryRunRangeBearingEntry(entry, reading))
+        if (TryRunRangeBearingEntry(run.Echo, reading))
         {
             return;
         }
 
         if (reading.Kind == ScopeEntryKind.Eram)
         {
-            await RunEramEntryAsync(entry, pickedCallsign, seq);
+            await RunEramEntryAsync(run.Sent, pickedCallsign, seq);
             return;
         }
 
         // MIN runs on the Scope (ScopeViewModel.MinSep.cs) and sends nothing; so does MAPS and a map number.
-        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (TryRunMinSep(entry, clicks) || TryRunMapToggle(entry)))
+        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (TryRunMinSep(run, clicks) || TryRunMapToggle(run)))
         {
             return;
         }
 
         // A function the server runs as CRC's STARS does goes to its STARS dispatch.
-        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (StarsServerEntry(entry, clicked, clicks) is { } serverEntry))
+        if ((reading.Kind == ScopeEntryKind.Stars) && reading.Supported && (StarsServerEntry(run, clicked, clicks) is { } serverEntry))
         {
-            await RunStarsServerEntryAsync(entry, serverEntry, seq);
+            await RunStarsServerEntryAsync(run.Echo, serverEntry, seq);
             return;
         }
 
-        (string? sendText, string? refusal) = ResolveEntry(entry, reading, clicked, ownerTemplateId);
+        (string? sendText, string? refusal) = ResolveEntry(run, reading, clicked, ownerTemplateId);
         if (sendText is null)
         {
-            Main.AddHistory("", entry);
-            Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, refusal ?? "", entry, []));
+            Main.AddHistory("", run.Echo);
+            Answer(seq, new ScopeEntryResponse(ScopeResponseKind.Error, refusal ?? "", run.Echo, []));
             return;
         }
 
-        await SendEntryAsync(entry, sendText, SendSchemeFor(reading.Kind), seq);
+        await SendEntryAsync(run.Echo, sendText, SendSchemeFor(reading.Kind), seq);
     }
 
     /// <summary>
@@ -1011,13 +1119,14 @@ public sealed partial class ScopeViewModel
     /// map has answers <see cref="StarsErrorText.IllegalMap"/>, and the MAPS page stays open.
     /// </summary>
     /// <returns>False when <paramref name="entry"/> is no <c>MAPS</c> entry with a map number.</returns>
-    private bool TryRunMapToggle(string entry)
+    private bool TryRunMapToggle(EntryRun run)
     {
-        if (StarsEntryParser.TryRead(entry) is not { Need: StarsEntryNeed.MapToggle, MapId: { } mapId })
+        if (StarsEntryParser.TryRead(run.Text, run.Key) is not { Need: StarsEntryNeed.MapToggle, MapId: { } mapId })
         {
             return false;
         }
 
+        string entry = run.Echo;
         Main.AddHistory("", entry);
         if (!ToggleMapByStarsId(mapId))
         {
@@ -1036,10 +1145,15 @@ public sealed partial class ScopeViewModel
 
     // A STARS entry ending in the callsign a click filled runs without it, on that track (CRC's slew); any other on the
     // selected aircraft.
-    private (string? Text, string? Refusal) ResolveEntry(string entry, ScopeEntryReading reading, ScopeSlew? clicked, string? ownerTemplateId) =>
+    private (string? Text, string? Refusal) ResolveEntry(EntryRun run, ScopeEntryReading reading, ScopeSlew? clicked, string? ownerTemplateId) =>
         (clicked is { } slew)
-            ? ResolveSendText(slew.Text, ScopeEntryClassifier.Classify(slew.Text, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme), slew)
-            : ResolveSendText(entry, reading, new ScopeSlew(Main.SelectedAircraft, entry, false));
+            ? ResolveSendText(
+                slew.Text,
+                ScopeEntryClassifier.Classify(slew.Text, ProfileKind, ownerTemplateId, Main.Preferences.CommandScheme, run.Key),
+                slew,
+                run.Key
+            )
+            : ResolveSendText(run.Text, reading, new ScopeSlew(Main.SelectedAircraft, run.Text, false), run.Key);
 
     /// <summary>
     /// The slew a click gave <paramref name="entry"/>: when its last word is the callsign the last click filled, and the entry
@@ -1047,22 +1161,36 @@ public sealed partial class ScopeViewModel
     /// whose CRC form ends in a slew (one with an answer for no slew, bare <c>HND</c>, bare <c>*J</c>/<c>*P</c>, or a server
     /// function), that track and the entry without its callsign; null otherwise, so a typed trailing callsign reads as typed.
     /// </summary>
-    private ScopeSlew? ClickedSlew(string entry, IReadOnlyList<string> clicks)
+    private ScopeSlew? ClickedSlew(EntryRun run, IReadOnlyList<string> clicks)
     {
-        int space = entry.LastIndexOf(' ');
-        if ((space < 0) || (clicks.Count == 0) || !string.Equals(entry[(space + 1)..], clicks[^1], StringComparison.OrdinalIgnoreCase))
+        if ((clicks.Count == 0) || (WithoutClickedCallsign(run, clicks[^1]) is not { } rest))
         {
             return null;
         }
 
-        // The last word is the click's own only when its fill appended it: a click on a track the entry already names leaves the
-        // entry as it was, and that word stays part of the entry's text.
-        string rest = _lastFillChanged ? entry[..space].TrimEnd() : entry;
         string callsign = clicks[^1];
         bool stars =
-            ScopeEntryClassifier.Classify(rest, ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme).Kind
+            ScopeEntryClassifier.Classify(rest, ProfileKind, EntryOwnerFor(OwnerTemplateIdOf(callsign)), Main.Preferences.CommandScheme, run.Key).Kind
             == ScopeEntryKind.Stars;
-        return (stars && EndsInSlew(StarsEntryParser.TryRead(rest)) && (FindAircraft(callsign) is { } ac)) ? new ScopeSlew(ac, rest, true) : null;
+        return (stars && EndsInSlew(StarsEntryParser.TryRead(rest, run.Key)) && (FindAircraft(callsign) is { } ac))
+            ? new ScopeSlew(ac, rest, true)
+            : null;
+    }
+
+    // The entry without its last word when that word is callsign, the last click's: a pending key command's parameters may be
+    // the callsign alone, the command then the rest. The last word is the click's own only when its fill appended it: a click on
+    // a track the entry already names leaves the entry as it was, and that word stays the entry's text. Null when the last word
+    // is not callsign.
+    private string? WithoutClickedCallsign(EntryRun run, string callsign)
+    {
+        string entry = run.Text;
+        int space = entry.LastIndexOf(' ');
+        if (((space < 0) && (run.Key is null)) || !string.Equals(entry[(space + 1)..], callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return _lastFillChanged ? entry[..Math.Max(space, 0)].TrimEnd() : entry;
     }
 
     // Whether a STARS entry's CRC form ends in a slew, or takes an optional one (a server function other than CO, whose flight
@@ -1083,9 +1211,9 @@ public sealed partial class ScopeViewModel
         (kind == ScopeEntryKind.Stars) ? CommandScheme.Default() : Main.Preferences.CommandScheme;
 
     // Puts the entry Enter ran in the Scope's history and empties the preview; returns the clicked track the entry held.
-    private string? TakeEntry(string entry)
+    private string? TakeEntry(EntryRun run)
     {
-        _entryHistory.Add(entry);
+        _entryHistory.Add((run.Text, run.Key));
         if (_entryHistory.Count > EntryHistoryCap)
         {
             _entryHistory.RemoveAt(0);
@@ -1094,6 +1222,8 @@ public sealed partial class ScopeViewModel
         _entryHistoryIndex = -1;
         _savedEntry = "";
         _savedPickedCallsign = null;
+        _savedEntryKey = null;
+        SetEntryKey(null);
         string? pickedCallsign = _pickedCallsign;
         _pickedCallsign = null;
         EntryText = "";
@@ -1105,19 +1235,19 @@ public sealed partial class ScopeViewModel
     // with no YAAT command CRC's category where CRC refuses it (StarsRefusal), else NOT SUPPORTED. A $ command sends as it reads:
     // a clicked track is in its text already (the click fill wrote it), and one naming no callsign is for the selected aircraft,
     // which SendTextAsync supplies.
-    private (string? Text, string? Refusal) ResolveSendText(string entry, ScopeEntryReading reading, ScopeSlew slew) =>
+    private (string? Text, string? Refusal) ResolveSendText(string entry, ScopeEntryReading reading, ScopeSlew slew, ScopeKeyBinding? key) =>
         reading.Kind switch
         {
             ScopeEntryKind.None => (null, FormatMessage),
-            _ when !reading.Supported => (null, StarsRefusal(entry, slew.Aircraft)),
-            ScopeEntryKind.Stars => ResolveStarsEntry(entry, reading.SendText, slew),
+            _ when !reading.Supported => (null, StarsRefusal(entry, slew.Aircraft, key)),
+            ScopeEntryKind.Stars => ResolveStarsEntry(entry, reading.SendText, slew, key),
             _ => (reading.SendText, null),
         };
 
     // The answer to a STARS entry with no YAAT command: CRC's category where CRC refuses it, else, with no slewed aircraft, its
     // answer for no slew, else NOT SUPPORTED.
-    private static string StarsRefusal(string entry, AircraftModel? slewed) =>
-        StarsEntryParser.TryRead(entry) switch
+    private static string StarsRefusal(string entry, AircraftModel? slewed, ScopeKeyBinding? key) =>
+        StarsEntryParser.TryRead(entry, key) switch
         {
             { Error: { } error } => error,
             { WithoutSlew: { } withoutSlew } when slewed is null => withoutSlew,
@@ -1230,14 +1360,14 @@ public sealed partial class ScopeViewModel
     // letter: WithoutSlew) takes the clicked track, else the selected one, as every Scope slew entry does; with neither it is
     // null, so ResolveEntry answers its WithoutSlew and nothing is sent. An RP of clicked tracks only (clicks, the entry's click
     // record) sends them as its two slews, never as text. Null for any other entry.
-    private ScopeStarsEntryDto? StarsServerEntry(string entry, ScopeSlew? clicked, IReadOnlyList<string> clicks)
+    private ScopeStarsEntryDto? StarsServerEntry(EntryRun run, ScopeSlew? clicked, IReadOnlyList<string> clicks)
     {
-        if (RepositionSlewsOf(entry, clicks) is { } slews)
+        if (RepositionSlewsOf(run.Text, clicks, run.Key) is { } slews)
         {
             return RepositionEntry(slews, null);
         }
 
-        if (StarsEntryParser.TryRead(clicked?.Text ?? entry) is not { Need: StarsEntryNeed.ServerCommand, ServerType: { } type } read)
+        if (StarsEntryParser.TryRead(clicked?.Text ?? run.Text, run.Key) is not { Need: StarsEntryNeed.ServerCommand, ServerType: { } type } read)
         {
             return null;
         }
@@ -1250,10 +1380,10 @@ public sealed partial class ScopeViewModel
     // The clicked tracks of an RP entry whose text after the word is only the tracks its clicks filled, in order (CRC's slew
     // forms 2 and 3: no track yet, a first slew, or both); null for any other entry, an RP with a typed FLID included (form 1,
     // which runs on its one clicked track as any server function does).
-    private static IReadOnlyList<string>? RepositionSlewsOf(string entry, IReadOnlyList<string> clicks) =>
+    private static IReadOnlyList<string>? RepositionSlewsOf(string entry, IReadOnlyList<string> clicks, ScopeKeyBinding? key) =>
         (
             (clicks.Count <= 2)
-            && (StarsEntryParser.TryRead(entry.Trim()) is { ServerType: StarsEntryParser.TrackRepositionType } read)
+            && (StarsEntryParser.TryRead(entry.Trim(), key) is { ServerType: StarsEntryParser.TrackRepositionType } read)
             && (read.Translation ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).SequenceEqual(clicks, StringComparer.OrdinalIgnoreCase)
         )
             ? clicks
@@ -1276,17 +1406,18 @@ public sealed partial class ScopeViewModel
     // nothing sent. False for any other entry, whose click fills the point as before.
     private bool TryCompleteRepositionAt(LatLon point)
     {
-        if ((RepositionSlewsOf(EntryText, _clickSlews) is not { } slews) || !RepositionReadsStars)
+        if ((RepositionSlewsOf(EntryText, _clickSlews, _entryKey) is not { } slews) || !RepositionReadsStars)
         {
             return false;
         }
 
         if (slews.Count == 1)
         {
-            string entry = EntryText.Trim();
+            string text = EntryText.Trim();
+            var run = new EntryRun(text, _entryKey, EntryEcho(text, _entryKey));
             ScopeStarsEntryDto dto = RepositionEntry(slews, point);
-            TakeEntry(entry);
-            LastEntryRun = RunStarsServerEntryAsync(entry, dto, ++_entrySeq);
+            TakeEntry(run);
+            LastEntryRun = RunStarsServerEntryAsync(run.Echo, dto, ++_entrySeq);
         }
 
         return true;
@@ -1295,7 +1426,7 @@ public sealed partial class ScopeViewModel
     // Whether the RP entry reads as STARS in its own dialect (EntryOwnerFor): its first slew's owner's, else the selection's when
     // its RP word went in.
     private bool RepositionReadsStars =>
-        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(SelectedOwnerTemplateId), Main.Preferences.CommandScheme).Kind
+        ScopeEntryClassifier.Classify(EntryText, ProfileKind, EntryOwnerFor(SelectedOwnerTemplateId), Main.Preferences.CommandScheme, _entryKey).Kind
         == ScopeEntryKind.Stars;
 
     // A STARS function the server runs, the run numbered seq: in the history as typed, then to the server's STARS dispatch. An
@@ -1351,9 +1482,9 @@ public sealed partial class ScopeViewModel
     /// aircraft has that callsign (<see cref="StarsEntryRead.TranslationWithoutSlew"/>).
     /// </summary>
     /// <returns>The text to send, or null and the refusal to answer with.</returns>
-    private (string? Text, string? Refusal) ResolveStarsEntry(string entry, string translation, ScopeSlew slew)
+    private (string? Text, string? Refusal) ResolveStarsEntry(string entry, string translation, ScopeSlew slew, ScopeKeyBinding? key)
     {
-        if (StarsEntryParser.TryRead(entry) is not { } read)
+        if (StarsEntryParser.TryRead(entry, key) is not { } read)
         {
             return (translation, null);
         }

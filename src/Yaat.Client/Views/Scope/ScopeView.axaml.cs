@@ -1107,7 +1107,7 @@ public partial class ScopeView : UserControl
             return;
         }
 
-        bool hasText = vm.EntryText.Length > 0;
+        bool hasText = vm.HasEntry;
         switch (ScopeMiddleClick.OnTrack(vm.MiddleClickTemplateId(ac, hasText), hit, hasText, vm.IsRingToolArmed))
         {
             case ScopeMiddleClickAction.ToggleHighlight:
@@ -1133,10 +1133,7 @@ public partial class ScopeView : UserControl
     {
         if (
             (DataContext is ScopeViewModel vm)
-            && (
-                ScopeMiddleClick.OnMap(vm.IsEramEntryLayout, vm.EntryText.Length > 0, vm.IsRingToolArmed)
-                == ScopeMiddleClickAction.FillPointAndExecute
-            )
+            && (ScopeMiddleClick.OnMap(vm.IsEramEntryLayout, vm.HasEntry, vm.IsRingToolArmed) == ScopeMiddleClickAction.FillPointAndExecute)
         )
         {
             if (!vm.FillPoint(point, DescribePoint(vm, point)))

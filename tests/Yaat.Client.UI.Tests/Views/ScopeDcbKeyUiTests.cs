@@ -185,7 +185,7 @@ public class ScopeDcbKeyUiTests
             Assert.Equal([true], handled);
             Assert.Equal(StarsDcbPage.Maps, Bar(r).Page);
             Assert.True(r.Vm.IsBarSubmenuOpen);
-            Assert.Equal("MAPS ", r.Vm.EntryText);
+            Assert.Equal("MAPS", r.Vm.EntryKey?.Command);
             return Task.CompletedTask;
         });
 
@@ -329,7 +329,7 @@ public class ScopeDcbKeyUiTests
 
             Press(r, Key.F10);
 
-            Assert.Equal("RANGE ", r.Vm.EntryText);
+            Assert.Equal("RANGE", r.Vm.EntryKey?.Command);
             return Task.CompletedTask;
         });
 
@@ -385,12 +385,12 @@ public class ScopeDcbKeyUiTests
     /// insert toggle there (ScopeEntryTests); with a STARS-owned track selected it answers NOT SUPPORTED as PREF SET.
     /// </summary>
     [AvaloniaTheory]
-    [InlineData(Key.F2, RawInputModifiers.Control, "MAPS", "MAPS ")]
-    [InlineData(Key.F3, RawInputModifiers.Control, "BRITE", "AB")]
-    [InlineData(Key.F5, RawInputModifiers.Control, "CHAR SIZE", "AB")]
-    [InlineData(Key.F7, RawInputModifiers.Control, "SHIFT", "AB")]
-    [InlineData(Key.F9, RawInputModifiers.Control, "RNG RING", "AB")]
-    public Task OnMixed_ADcbPageOrSpinnerKey_AnswersNotSupported(Key key, RawInputModifiers modifiers, string label, string entry) =>
+    [InlineData(Key.F2, RawInputModifiers.Control, "MAPS", "MAPS", "")]
+    [InlineData(Key.F3, RawInputModifiers.Control, "BRITE", null, "AB")]
+    [InlineData(Key.F5, RawInputModifiers.Control, "CHAR SIZE", null, "AB")]
+    [InlineData(Key.F7, RawInputModifiers.Control, "SHIFT", null, "AB")]
+    [InlineData(Key.F9, RawInputModifiers.Control, "RNG RING", null, "AB")]
+    public Task OnMixed_ADcbPageOrSpinnerKey_AnswersNotSupported(Key key, RawInputModifiers modifiers, string label, string? command, string entry) =>
         RunAsync(r =>
         {
             r.Vm.Main.RunScopeCommand(".scope profile mixed");
@@ -406,7 +406,7 @@ public class ScopeDcbKeyUiTests
             Assert.Equal(ScopeResponseKind.Error, r.Vm.EntryResponse?.Kind);
             Assert.Equal(StarsErrorText.NotSupported, r.Vm.EntryResponse?.Message);
             Assert.Equal(label, r.Vm.EntryResponse?.Echo);
-            Assert.Equal(entry, r.Vm.EntryText);
+            Assert.Equal((command, entry), (r.Vm.EntryKey?.Command, r.Vm.EntryText));
             Assert.False(r.Vm.IsBarSubmenuOpen);
             Assert.False(r.Vm.IsBarSpinnerLatched);
             return Task.CompletedTask;

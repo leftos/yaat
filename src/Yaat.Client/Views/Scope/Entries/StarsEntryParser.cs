@@ -267,10 +267,19 @@ internal static partial class StarsEntryParser
     [GeneratedRegex(@"^[A-Z0-9]{1,3}$")]
     private static partial Regex TcpShape();
 
-    /// <summary>Reads <paramref name="trimmed"/> as a STARS entry.</summary>
+    /// <summary>
+    /// Reads <paramref name="trimmed"/> as a STARS entry. With <paramref name="key"/>, the STARS key whose command is pending
+    /// (YAAT-3813), the text is that command's parameters and the entry reads as the command; with none, the text is an implied
+    /// entry, whose first word is text even when it spells a key command (<c>MIN</c>, <c>INIT</c>, <c>MF</c>): only a key starts one.
+    /// </summary>
     /// <returns>The reading, or null when the text is no STARS entry.</returns>
-    public static StarsEntryRead? TryRead(string trimmed)
+    public static StarsEntryRead? TryRead(string trimmed, ScopeKeyBinding? key)
     {
+        if (key is not null)
+        {
+            return ReadKeyStarted(trimmed.Trim().ToUpperInvariant(), key);
+        }
+
         if ((trimmed.Length == 0) || trimmed.StartsWith(Override, StringComparison.Ordinal))
         {
             return null;
@@ -283,8 +292,16 @@ internal static partial class StarsEntryParser
             '+' => ReadPlus(upper, words),
             '*' => ReadStar(upper, words),
             '/' => Unsupported(words[0]),
-            _ => ReadKeyWord(words) ?? ReadBare(upper, words),
+            // No key binds UN, so it is read as typed.
+            _ => ((words[0] == "UN") ? ReadUn(words) : null) ?? ReadBare(upper, words),
         };
+    }
+
+    // A pending key command: the key's command, then the parameters typed after it.
+    private static StarsEntryRead? ReadKeyStarted(string parameters, ScopeKeyBinding key)
+    {
+        string[] words = [key.Command.ToUpperInvariant(), .. parameters.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+        return ReadKeyWord(words) ?? ReadBare(string.Join(' ', words), words);
     }
 
     /// <summary>

@@ -210,7 +210,7 @@ public class ScopeKeyGateTests
 
             main.DispatchKey(Key.F9);
 
-            Assert.Equal("VP ", scope.EntryText);
+            Assert.Equal("VP", scope.EntryKey?.Command);
         }
         finally
         {
@@ -229,7 +229,7 @@ public class ScopeKeyGateTests
 
             main.DispatchKey(Key.F6);
 
-            Assert.Equal("DA ", scope.EntryText);
+            Assert.Equal("DA", scope.EntryKey?.Command);
         }
         finally
         {
@@ -248,7 +248,7 @@ public class ScopeKeyGateTests
 
             main.DispatchKey(Key.F13);
 
-            Assert.Equal("CO ", scope.EntryText);
+            Assert.Equal("CO", scope.EntryKey?.Command);
         }
         finally
         {
@@ -267,7 +267,7 @@ public class ScopeKeyGateTests
 
             main.DispatchKey(Key.F2);
 
-            Assert.Equal("RP ", scope.EntryText);
+            Assert.Equal("RP", scope.EntryKey?.Command);
         }
         finally
         {

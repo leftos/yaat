@@ -36,7 +36,7 @@ public class ScopeEntryStagingTests
         string staged = ScopeEntryStaging.Text("", "UAL1", command, CommandScheme.Default());
 
         Assert.Equal($"$ UAL1 {command}", staged);
-        ScopeEntryReading reading = ScopeEntryClassifier.Classify(staged, profile, null, CommandScheme.Default());
+        ScopeEntryReading reading = ScopeEntryClassifier.Classify(staged, profile, null, CommandScheme.Default(), null);
         Assert.Equal(ScopeEntryKind.Pilot, reading.Kind);
         Assert.Equal($"UAL1 {command}", reading.SendText);
     }
@@ -50,7 +50,7 @@ public class ScopeEntryStagingTests
         string staged = ScopeEntryStaging.Text("", "UAL1", "SPD 250", scheme);
 
         Assert.Equal("$ UAL1 VEL 250", staged);
-        ScopeEntryReading reading = ScopeEntryClassifier.Classify(staged, ScopeProfileKind.Stars, null, scheme);
+        ScopeEntryReading reading = ScopeEntryClassifier.Classify(staged, ScopeProfileKind.Stars, null, scheme, null);
         Assert.Equal(ScopeEntryKind.Pilot, reading.Kind);
         Assert.Equal("UAL1 VEL 250", reading.SendText);
     }

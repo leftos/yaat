@@ -37,6 +37,19 @@ internal sealed record ScopeKeyBinding(Key Key, KeyModifiers Modifiers, ScopePro
 
     /// <summary>The key's name as Settings and the docs show it: CRC's key name for an action row, the word for a word row.</summary>
     public string Label { get; init; } = Word?.Trim() ?? "";
+
+    /// <summary>
+    /// The prompt CRC's STARS preview draws for the command the key starts (its PromptLines word), or null for a key that types
+    /// its word as text, as CRC's ERAM keys do. A key with a prompt makes its command pending
+    /// (<see cref="ScopeViewModel.EntryKey"/>): the entry then holds only the parameters typed after it, and the prompt is no text.
+    /// </summary>
+    public string? Prompt { get; init; }
+
+    /// <summary>Whether the prompt is drawn with the first parameter character on its line (CRC's MULTIFUNC <c>F</c>).</summary>
+    public bool PromptTakesFirstCharacter { get; init; }
+
+    /// <summary>The command a pending key entry reads as: the row's word, else (MAPS) its label.</summary>
+    public string Command => (Word ?? Label).Trim();
 }
 
 /// <summary>
@@ -123,20 +136,23 @@ internal static class ScopeKeyTable
 {
     private static readonly ScopeKeyBinding[] Bindings =
     [
-        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars, "RP "),
-        new(Key.F3, KeyModifiers.None, ScopeProfileKind.Stars, "INIT "),
-        new(Key.F4, KeyModifiers.None, ScopeProfileKind.Stars, "TERM "),
-        new(Key.F5, KeyModifiers.None, ScopeProfileKind.Stars, "HND "),
-        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Stars, "DA "),
-        new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF "),
-        new(Key.F9, KeyModifiers.None, ScopeProfileKind.Stars, "VP "),
-        new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA "),
-        new(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true },
-        new(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true },
-        new(Key.End, KeyModifiers.None, ScopeProfileKind.Stars, "MIN "),
-        new(Key.F10, KeyModifiers.Control, ScopeProfileKind.Stars, "RANGE "),
+        new(Key.F2, KeyModifiers.None, ScopeProfileKind.Stars, "RP ") { Prompt = "RP" },
+        new(Key.F3, KeyModifiers.None, ScopeProfileKind.Stars, "INIT ") { Prompt = "IC" },
+        new(Key.F4, KeyModifiers.None, ScopeProfileKind.Stars, "TERM ") { Prompt = "TC" },
+        new(Key.F5, KeyModifiers.None, ScopeProfileKind.Stars, "HND ") { Prompt = "HD" },
+        new(Key.F6, KeyModifiers.None, ScopeProfileKind.Stars, "DA ") { Prompt = "DA" },
+        new(Key.F7, KeyModifiers.None, ScopeProfileKind.Stars, "MF ") { Prompt = "F", PromptTakesFirstCharacter = true },
+        new(Key.F9, KeyModifiers.None, ScopeProfileKind.Stars, "VP ") { Prompt = "VP" },
+        new(Key.F11, KeyModifiers.None, ScopeProfileKind.Stars, "CA ") { Prompt = "CA" },
+        new(Key.F13, KeyModifiers.None, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true, Prompt = "RD" },
+        new(Key.F3, KeyModifiers.Shift, ScopeProfileKind.Stars, "CO ") { OwnedTrackOnlyOnMixed = true, Prompt = "RD" },
+        new(Key.End, KeyModifiers.None, ScopeProfileKind.Stars, "MIN ") { Prompt = "MIN" },
+        new(Key.F10, KeyModifiers.Control, ScopeProfileKind.Stars, "RANGE ") { Prompt = "RANGE" },
         StarsAction(Key.F1, KeyModifiers.Control, ScopeKeyAction.Center, "CNTR"),
-        StarsAction(Key.F2, KeyModifiers.Control, ScopeKeyAction.Maps, "MAPS"),
+        StarsAction(Key.F2, KeyModifiers.Control, ScopeKeyAction.Maps, "MAPS") with
+        {
+            Prompt = "MAP",
+        },
         StarsAction(Key.F3, KeyModifiers.Control, ScopeKeyAction.Brite, "BRITE"),
         StarsAction(Key.F4, KeyModifiers.Control, ScopeKeyAction.Leader, "LDR"),
         StarsAction(Key.F5, KeyModifiers.Control, ScopeKeyAction.CharSize, "CHAR SIZE"),

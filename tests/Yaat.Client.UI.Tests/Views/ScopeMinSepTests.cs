@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Scope;
 using Yaat.Client.Views.Scope.Entries;
@@ -45,7 +46,7 @@ public class ScopeMinSepTests
 
     private static async Task RunEntryAsync(ScopeViewModel scope, string entry)
     {
-        Assert.True(scope.TypeEntryText(entry));
+        Assert.True(ScopeKeyedEntry.Type(scope, entry));
         Assert.True(scope.ExecuteEntry());
         await scope.LastEntryRun;
     }
@@ -53,7 +54,7 @@ public class ScopeMinSepTests
     // MIN, then a click on track a and one on track b, which runs it.
     private static async Task PairByClicksAsync(ScopeViewModel scope, string a, string b)
     {
-        Assert.True(scope.TypeEntryText("MIN"));
+        Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
         scope.FillTrack(a);
         scope.FillTrackFromClick(b);
         await scope.LastEntryRun;
@@ -70,7 +71,7 @@ public class ScopeMinSepTests
         try
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText(typed));
+            Assert.True(ScopeKeyedEntry.Type(scope, typed));
             if (clicked is null)
             {
                 Assert.True(scope.ExecuteEntry());
@@ -101,7 +102,7 @@ public class ScopeMinSepTests
         {
             AddConvergingPair(main, "UAL1", "DAL2");
             AddConvergingPair(main, "SWA3", "AAL4");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             for (int i = 0; i < 4; i++)
             {
@@ -130,9 +131,9 @@ public class ScopeMinSepTests
             AddConvergingPair(main, "UAL1", "DAL2");
             await PairByClicksAsync(scope, "UAL1", "DAL2");
             Assert.NotNull(scope.MinSep);
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
-            while (scope.EntryText.Length > "MIN".Length)
+            while (scope.EntryText.Length > 0)
             {
                 Assert.True(scope.BackspaceEntry());
             }
@@ -181,12 +182,12 @@ public class ScopeMinSepTests
             AircraftModel b = AddOnScreen(main, view.Canvas, "DAL2", new Point(500, 260), 270);
             Settle(window);
             FocusCanvas(window, view);
-            window.KeyTextInput("MIN");
+            Assert.True(scope.StartKeyEntry(Key.End, KeyModifiers.None));
             Settle(window);
 
             ClickTrack(window, view, a);
             Assert.Null(scope.MinSep);
-            Assert.Equal("MIN UAL1", scope.EntryText);
+            Assert.Equal(("MIN", "UAL1"), (scope.EntryKey?.Command, scope.EntryText));
 
             ClickTrack(window, view, b);
             await scope.LastEntryRun;
@@ -211,7 +212,7 @@ public class ScopeMinSepTests
             AircraftModel a = AddOnScreen(main, view.Canvas, "UAL1", new Point(300, 200), 90);
             Settle(window);
             FocusCanvas(window, view);
-            window.KeyTextInput("MIN");
+            Assert.True(scope.StartKeyEntry(Key.End, KeyModifiers.None));
             Settle(window);
 
             ClickTrack(window, view, a);
@@ -281,7 +282,7 @@ public class ScopeMinSepTests
         try
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             main.OnAircraftDeleted("DAL2");
             Dispatcher.UIThread.RunJobs();
@@ -309,7 +310,7 @@ public class ScopeMinSepTests
         try
         {
             (_, AircraftModel b) = AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             b.IsOnGround = true;
 
@@ -333,7 +334,7 @@ public class ScopeMinSepTests
         try
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             main.OnAircraftDeleted("DAL2");
             Dispatcher.UIThread.RunJobs();
@@ -358,7 +359,7 @@ public class ScopeMinSepTests
         try
         {
             (_, AircraftModel b) = AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             b.IsOnGround = true;
 
@@ -381,7 +382,7 @@ public class ScopeMinSepTests
         try
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
 
             Assert.True(scope.ExecuteEntry());
@@ -404,7 +405,7 @@ public class ScopeMinSepTests
         try
         {
             (AircraftModel a, _) = AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             a.IsOnGround = true;
 
@@ -513,7 +514,7 @@ public class ScopeMinSepTests
         try
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
             main.OnAircraftDeleted("UAL1");
             Dispatcher.UIThread.RunJobs();
@@ -538,7 +539,7 @@ public class ScopeMinSepTests
         try
         {
             AddConvergingPair(main, "UAL1", "DAL2");
-            Assert.True(scope.TypeEntryText("MIN"));
+            Assert.True(ScopeKeyedEntry.Type(scope, "MIN"));
             scope.FillTrack("UAL1");
 
             scope.FillTrackAndRun("UAL1");
@@ -576,7 +577,7 @@ public class ScopeMinSepTests
             AddConvergingPair(main, "UAL1", "DAL2");
             scope.EramEntrySender = _ => Task.FromResult(new ScopeEramEntryResultDto(false, ["REJECT"], null));
 
-            scope.TypeEntryText("MIN UAL1 DAL2");
+            ScopeKeyedEntry.Type(scope, "MIN UAL1 DAL2");
             scope.ExecuteEntry();
             await scope.LastEntryRun;
 

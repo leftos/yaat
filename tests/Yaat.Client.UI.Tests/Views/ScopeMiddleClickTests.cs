@@ -54,7 +54,7 @@ public class ScopeMiddleClickTests
 
         AircraftModel ac = AddAt(main, view.Canvas, "UAL238", 300f, 300f);
         main.SelectedAircraft = null;
-        scope.TypeEntryText(entry);
+        ScopeKeyedEntry.Type(scope, entry);
         Dispatcher.UIThread.RunJobs();
         return (scope, view, window, ac);
     }
@@ -358,7 +358,7 @@ public class ScopeMiddleClickTests
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
             Assert.Contains("UAL238", scope.DataBlockState.HighlightedCallsigns);
 
-            scope.TypeEntryText("$FH 270");
+            ScopeKeyedEntry.Type(scope, "$FH 270");
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Middle, "UAL238");
 
             Assert.DoesNotContain("UAL238", scope.DataBlockState.HighlightedCallsigns);
@@ -533,7 +533,7 @@ public class ScopeMiddleClickTests
             List<ScopeEramEntryDto> sent = CaptureEramSends(scope);
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
-            scope.TypeEntryText("QQ 250");
+            ScopeKeyedEntry.Type(scope, "QQ 250");
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Left, "UAL238");
             Press(window, Key.Up);
             Assert.Equal("QT UAL238", scope.EntryText);
@@ -560,7 +560,7 @@ public class ScopeMiddleClickTests
             List<ScopeEramEntryDto> sent = CaptureEramSends(scope);
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
-            scope.TypeEntryText("QQ 250");
+            ScopeKeyedEntry.Type(scope, "QQ 250");
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Left, "UAL238");
             Press(window, Key.Up);
             Assert.Equal("QT UAL238", scope.EntryText);
@@ -586,7 +586,7 @@ public class ScopeMiddleClickTests
             List<ScopeEramEntryDto> sent = CaptureEramSends(scope);
             Assert.True(scope.ExecuteEntry());
             await scope.LastEntryRun;
-            scope.TypeEntryText("QQ 250");
+            ScopeKeyedEntry.Type(scope, "QQ 250");
             ClickField(window, view.Canvas, ScopeFieldSlot.Callsign, MouseButton.Left, "UAL238");
             Press(window, Key.R, ActionModifier);
             Assert.Equal("QT UAL238", scope.EntryText);
@@ -727,12 +727,12 @@ public class ScopeMiddleClickTests
         try
         {
             scope.ProfileKind = ScopeProfileKind.Stars;
-            scope.TypeEntryText("HND");
+            ScopeKeyedEntry.Type(scope, "HND");
             Dispatcher.UIThread.RunJobs();
 
             ClickCanvas(window, view.Canvas, EmptyMap, MouseButton.Middle);
 
-            Assert.Equal("HND", scope.EntryText);
+            Assert.Equal(("HND", ""), (scope.EntryKey?.Command, scope.EntryText));
             Assert.Null(scope.EntryResponse);
         }
         finally
