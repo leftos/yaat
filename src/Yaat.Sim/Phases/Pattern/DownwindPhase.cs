@@ -89,7 +89,14 @@ public sealed class DownwindPhase : Phase
     /// The altitude this leg climbs or descends to when it starts: a controller altitude it carries, else pattern altitude;
     /// null without waypoints.
     /// </summary>
-    internal double? PlannedLegAltitudeFt => _controllerAltitudeFt ?? Waypoints?.PatternAltitude;
+    internal double? PlannedLegAltitudeFt => _controllerAltitudeFt ?? HoldAltitudeUntilAbeamFt ?? Waypoints?.PatternAltitude;
+
+    /// <summary>
+    /// The altitude a CVA-built downwind (case C, or a wrong-side rejoin) holds until abeam the threshold in place of pattern
+    /// altitude: the aircraft's own when cleared, so it neither climbs back to pattern altitude nor descends early. Null for
+    /// every other pattern user, which targets pattern altitude.
+    /// </summary>
+    public double? HoldAltitudeUntilAbeamFt { get; set; }
 
     /// <summary>
     /// The controller-armed <c>REPORT MIDFIELD</c> report has been voiced on this lap's downwind (once per circuit). A
@@ -255,7 +262,7 @@ public sealed class DownwindPhase : Phase
     /// <summary>
     /// The leg's opening altitude targets. A short approach armed before the leg descends at once; a leg resumed after a
     /// boundary hold with a controller altitude from the leg it replaces holds that altitude (AIM 4-4-10.a); otherwise the leg
-    /// targets pattern altitude.
+    /// targets pattern altitude, or the CVA hold (<see cref="HoldAltitudeUntilAbeamFt"/>) when one is set.
     /// </summary>
     private void ApplyStartAltitudeTargets(PhaseContext ctx, PatternWaypoints waypoints, double startAlongTrack)
     {
@@ -278,11 +285,12 @@ public sealed class DownwindPhase : Phase
             return;
         }
 
-        // Target pattern altitude. If still above TPA (e.g., from a high pattern entry),
-        // continue descending at the pattern rate instead of using the slower default.
-        ctx.Targets.TargetAltitude = waypoints.PatternAltitude;
+        // Target pattern altitude, or the altitude a CVA-built leg holds to abeam. If still above it (e.g., from a high
+        // pattern entry), continue descending at the pattern rate instead of using the slower default.
+        double legAltitudeFt = HoldAltitudeUntilAbeamFt ?? waypoints.PatternAltitude;
+        ctx.Targets.TargetAltitude = legAltitudeFt;
         ctx.Targets.DesiredVerticalRate =
-            (ctx.Aircraft.Altitude > waypoints.PatternAltitude + 100) ? -CategoryPerformance.PatternDescentRate(ctx.Category) : null;
+            (ctx.Aircraft.Altitude > legAltitudeFt + 100) ? -CategoryPerformance.PatternDescentRate(ctx.Category) : null;
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -442,8 +450,8 @@ public sealed class DownwindPhase : Phase
     }
 
     /// <summary>
-    /// Abeam the approach end: pattern altitude is held to here (AC 90-66B §11.5), so the test has no along-track
-    /// slop. Returns true on the tick the threshold is first reached.
+    /// Abeam the approach end: pattern altitude (or a CVA-built leg's <see cref="HoldAltitudeUntilAbeamFt"/>) is held to
+    /// here (AC 90-66B §11.5), so the test has no along-track slop. Returns true on the tick the threshold is first reached.
     /// </summary>
     private bool HandleAbeam(PhaseContext ctx, double aircraftAlongTrack)
     {
@@ -676,6 +684,7 @@ public sealed class DownwindPhase : Phase
         {
             Waypoints = Waypoints,
             IsExtended = IsExtended,
+            HoldAltitudeUntilAbeamFt = HoldAltitudeUntilAbeamFt,
             MidfieldReportIssued = MidfieldReportIssued,
             _followExtensionWarningIssued = _followExtensionWarningIssued,
         };
@@ -773,10 +782,12 @@ public sealed class DownwindPhase : Phase
     }
 
     /// <summary>
-    /// A held downwind past abeam flies level: a hold in force at abeam keeps pattern altitude, and one that begins
-    /// mid-descent levels off where it is; a controller altitude issued on this leg is the level instead. The level is
+    /// A held downwind past abeam flies level at the lower of its present altitude and pattern altitude: a hold in force at
+    /// abeam keeps pattern altitude (a CVA-built leg held above it descends to it, below it stays where it is), and one that
+    /// begins mid-descent levels off where it is; a controller altitude issued on this leg is the level instead. The level is
     /// latched on the first held tick and only a new controller altitude moves it, so the pattern never ratchets it and
-    /// never commands a climb back up the pattern. Before abeam the leg already targets pattern altitude.
+    /// never commands a climb back up the pattern. Before abeam the leg targets pattern altitude, or the CVA hold
+    /// (<see cref="HoldAltitudeUntilAbeamFt"/>) when one is set.
     /// </summary>
     private void HoldLevelPastAbeam(PhaseContext ctx)
     {
@@ -1097,6 +1108,7 @@ public sealed class DownwindPhase : Phase
             FollowExtensionWarningIssued = _followExtensionWarningIssued,
             LastExtendedLeadAlongTrackNm = _lastExtendedLeadAlongTrack,
             LastExtendedLeadCallsign = _lastExtendedLeadCallsign,
+            HoldAltitudeUntilAbeamFt = HoldAltitudeUntilAbeamFt,
         };
 
     public static DownwindPhase FromSnapshot(DownwindPhaseDto dto)
@@ -1108,6 +1120,7 @@ public sealed class DownwindPhase : Phase
             ShortApproachArmed = dto.ShortApproachArmed,
             RejoinTrack = dto.RejoinTrack ?? false,
             ExitAtMidfield = dto.ExitAtMidfield ?? false,
+            HoldAltitudeUntilAbeamFt = dto.HoldAltitudeUntilAbeamFt,
             LateralOffset = dto.LateralOffsetTargetNm is { } target
                 ? new PatternLateralOffsetState
                 {

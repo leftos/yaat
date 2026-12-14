@@ -584,6 +584,9 @@ public static class SnapshotSchemaMigrator
         // V61 (no bump): FinalApproachPhaseDto.SpeedGateNm added, the §5-7-1.b.4 speed window the final gates speed commands at;
         //   written only when the published FAF is closer than five miles, so an older snapshot reads null and restores five miles.
 
+        // V61 (no bump): DownwindPhaseDto.HoldAltitudeUntilAbeamFt added, the altitude a CVA-built downwind holds until abeam in
+        //   place of pattern altitude; written only when set, so an older snapshot reads null and the leg targets pattern altitude.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

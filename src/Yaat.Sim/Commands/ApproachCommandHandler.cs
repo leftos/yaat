@@ -7,7 +7,6 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
-using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -1467,7 +1466,7 @@ public static class ApproachCommandHandler
             // conflict with low approaches / departures / arrivals on parallel runways,
             // so we skip the runway-deconfliction step that VFR pattern entry uses.
             // Authored size/altitude overrides also bypassed: those are tuned for VFR.
-            PatternDirection direction = cmd.TrafficDirection ?? DeterminePatternDirection(aircraft, approachRunway);
+            PatternDirection direction = CvaPatternEntry.PatternSide(aircraft, approachRunway, cmd.TrafficDirection);
 
             double ifrPatternAltMsl = approachRunway.AirportElevationFt + IfrVisualDownwindAltAglFt;
             // The authored size/altitude are deliberately bypassed above, but the threshold displacement
@@ -1486,72 +1485,32 @@ public static class ApproachCommandHandler
                 }
             );
 
-            List<Phase> circuitPhases = PatternBuilder.BuildCircuit(
-                new PatternCircuitRequest
+            // The entry itself (YAAT-3799 owner rule): no target behind the aircraft, by case A-D (CvaPatternEntry).
+            List<Phase> circuitPhases = CvaPatternEntry.BuildPhases(
+                new CvaPatternEntryRequest
                 {
-                    Runway = approachRunway,
-                    Category = category,
-                    AircraftType = aircraft.AircraftType,
-                    WindSpeedKt = aircraft.WindSpeedKts,
-                    Direction = direction,
-                    EntryLeg = PatternEntryLeg.Downwind,
-                    TouchAndGo = false,
-                    FinalDistanceNm = null,
-                    PatternSizeNm = null,
-                    AltitudeOverrideFt = ifrPatternAltMsl,
-                    AirportRunways = null,
-                    AuthoredRunway = authoredRunway,
-                    ActiveRunways = ctx.ActiveRunways,
-                    Commanded = PatternCommanded.Of(aircraft),
+                    Aircraft = aircraft,
+                    JoinHeading = join.Heading,
+                    Waypoints = waypoints,
+                    Circuit = new PatternCircuitRequest
+                    {
+                        Runway = approachRunway,
+                        Category = category,
+                        AircraftType = aircraft.AircraftType,
+                        WindSpeedKt = aircraft.WindSpeedKts,
+                        Direction = direction,
+                        EntryLeg = PatternEntryLeg.Downwind,
+                        TouchAndGo = false,
+                        FinalDistanceNm = null,
+                        PatternSizeNm = null,
+                        AltitudeOverrideFt = ifrPatternAltMsl,
+                        AirportRunways = null,
+                        AuthoredRunway = authoredRunway,
+                        ActiveRunways = ctx.ActiveRunways,
+                        Commanded = PatternCommanded.Of(aircraft),
+                    },
                 }
             );
-
-            // Check if the aircraft is already established on the downwind leg.
-            // If so, start DownwindPhase directly — the along-track checks work
-            // correctly when the aircraft is near the track. If NOT on the downwind,
-            // insert a PatternEntryPhase to navigate there first.
-            double crossTrack = GeoMath.SignedCrossTrackDistanceNm(
-                aircraft.Position,
-                new LatLon(waypoints.DownwindAbeamLat, waypoints.DownwindAbeamLon),
-                waypoints.DownwindHeading
-            );
-            double headingDiff = join.Heading.AbsAngleTo(waypoints.DownwindHeading);
-            bool isOnDownwind = (Math.Abs(crossTrack) < 0.5) && (headingDiff < 45);
-
-            if (!aircraft.IsOnGround && !isOnDownwind)
-            {
-                double distToEntry = GeoMath.DistanceNm(aircraft.Position, new LatLon(waypoints.DownwindAbeamLat, waypoints.DownwindAbeamLon));
-
-                if (distToEntry > 1.0)
-                {
-                    TrueHeading reverseDownwind = waypoints.DownwindHeading.ToReciprocal();
-                    (double Lat, double Lon) leadIn = GeoMath.ProjectPoint(
-                        waypoints.DownwindAbeamLat,
-                        waypoints.DownwindAbeamLon,
-                        reverseDownwind,
-                        1.5
-                    );
-
-                    aircraft.Phases.Add(
-                        new PatternEntryPhase
-                        {
-                            EntryLat = waypoints.DownwindAbeamLat,
-                            EntryLon = waypoints.DownwindAbeamLon,
-                            PatternAltitude = waypoints.PatternAltitude,
-                            Kind = PatternEntryPhase.ClassifyDownwindEntry(
-                                aircraft.Position,
-                                aircraft.TrueTrack,
-                                new LatLon(approachRunway.ThresholdLatitude, approachRunway.ThresholdLongitude),
-                                approachRunway.TrueHeading,
-                                waypoints.DownwindHeading,
-                                waypoints.Direction
-                            ),
-                            LeadInLat = leadIn.Lat,
-                            LeadInLon = leadIn.Lon,
-                        }
-                    );
-                }
-            }
 
             foreach (Phase phase in circuitPhases)
             {
@@ -1856,24 +1815,6 @@ public static class ApproachCommandHandler
         // Project back from threshold along the reciprocal of the runway heading
         TrueHeading reciprocal = runway.TrueHeading.ToReciprocal();
         return GeoMath.ProjectPoint(runway.ThresholdLatitude, runway.ThresholdLongitude, reciprocal, distanceNm);
-    }
-
-    private static PatternDirection DeterminePatternDirection(AircraftState aircraft, RunwayInfo runway)
-    {
-        // Determine which side of the runway the aircraft is on. SignedCrossTrack
-        // is positive when the aircraft is right of the runway heading direction.
-        // Match the pattern to the aircraft's current side: aircraft on the right
-        // → right traffic (all right turns, downwind on the right side of the
-        // extended centerline); aircraft on the left → left traffic. Picking the
-        // opposite side would route the aircraft through the runway centerline
-        // (and any active departure corridor) on its way to the downwind.
-        double crossTrack = GeoMath.SignedCrossTrackDistanceNm(
-            aircraft.Position,
-            new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude),
-            runway.TrueHeading
-        );
-
-        return crossTrack >= 0 ? PatternDirection.Right : PatternDirection.Left;
     }
 
     // --- Shared helpers ---

@@ -765,6 +765,22 @@
     "Solo": false
   },
   {
+    "File": "issue1454-fat-cva-29r-downwind-backtrack-recording.yaat-bug-report-bundle.zip",
+    "Commands": 195,
+    "ByKind": {
+      "ActiveRunways": 10,
+      "Compound": 115,
+      "Delete": 1,
+      "FlightPlan": 4,
+      "GhostTrack": 1,
+      "TrackOwnership": 64
+    },
+    "Unparsed": [],
+    "ReactionDelayed": 0,
+    "AsPrefixed": 49,
+    "Solo": false
+  },
+  {
     "File": "issue154-vfr-cold-calls-recording.zip",
     "Commands": 37,
     "ByKind": {

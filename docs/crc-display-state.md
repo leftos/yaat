@@ -51,7 +51,7 @@ A client holds each topic once: a repeat `Subscribe` for a topic it already hold
 
 Subscribers receive `Receive<Topic>` (updates) and `Delete<Topic>` (removals). Categories:
 
-- **Position / Consolidation**: `OpenPositions`, `StarsConsolidation`.
+- **Position / Consolidation**: `OpenPositions`, `StarsConsolidation`. The Controller List's handoff string depends on the viewer: the topic's facility is CRC's primary facility, and `CrcBroadcastService.BuildOpenPositionsData` (and the single-position build in `CrcClientState.Session.cs`) resolves it with `ArtccConfigService.ResolveStarsViewer`, null for a facility with no STARS configuration. `ArtccConfigService.BuildOpenPositionDto` gives a position whose TCP belongs to another STARS facility, one the viewer facility's `starsHandoffIds` lists, the interfacility handoff ID (`ArtccConfigResolver.FormatStarsHandoffId`: handoff number, subset, sector, so FAT sees NCT's 1M as `11M`, a tower on its parent TRACON's TCP by the TRACON's number, a ZLA BFL position as `21N`) as its only valid handoff string. An own-facility position, a facility the viewer lists no number for, an unresolved TCP and a non-STARS viewer keep the bare `{subset}{sectorId}` (ERAM positions `C{sector}`).
 - **STARS**: `StarsTracks`, `StarsLineNumbers`, `StarsShortTermConflicts` (ATPA), `StarsCoordination`.
 - **ERAM**: `EramTargets`, `EramDataBlocks`, `EramTracks`, `EramSectorConfiguration`, `EramRouteLines`, `EramShortTermConflicts`, `EramCrrGroups`.
 - **ASDEX**: `AsdexTargets`, `AsdexTracks`, `AsdexTempData`, `AsdexTempDataPresets`, `AsdexSafetyLogicConfiguration`, `AsdexHoldBars`, `AsdexAlerts`.
