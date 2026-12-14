@@ -127,6 +127,18 @@ With `PhaseList.ActiveApproach` set, a command on one of them is kept, held, can
 
   The heading (VI, magnetic, turned true with the aircraft's declination as FH does) or course (CI) is flown until the inbound course to the fix is intercepted, with the turn's lead, then that course is tracked to the fix. A leg that can never intercept goes direct to the fix, decided on its first tick, and a VI still on its heading once abeam the fix goes direct. A DCT/DCTF to a missed fix flies direct, never the VI/CI into it.
 
+  A turn direction the CIFP codes on a missed leg governs the turn onto that leg, the long way round if need be (KLAS ILS 26L and 26R: CA 259 to 3,200, then VI 080 coded right, through north): `ApproachFix.TurnDirection` for the leg to a fix, `ApproachFix.InterceptTurnDirection` for a VI or CI leg flown on its heading.
+
+  The coded direction applies only while the turn made that way, measured course to course (the course flown into the leg's start to the leg's course, never the aircraft's heading), is more than 150 degrees and at most 270 (`MinCodedTurnDeg`, `MaxCodedTurnDeg`); at 150 or less the short turn already is the coded way, and beyond 270, as with none coded, the aircraft turns the short way, so a fix almost straight ahead coded the other way never sets off an orbit. The first missed leg after a CA, VA or FA climb is measured from the climb's course to the bearing from where the missed navigation starts (KGRI ILS 35 turns left to GRI). It is set once as the leg starts (`ApproachNavigationPhase.TurnOntoLeg`, `StartInterceptLeg`) as `ControlTargets.PreferredTurnDirection`, which the physics clears when the heading is reached.
+
+  A leg that ends before its coded turn is done (its fix sequenced mid-turn, a VI or CI leg turned to its course or direct) clears the direction the phase set (`EndCodedTurn`), never one a controller gave.
+
+  A hold or RF/AF arc leg's direction is the hold's or the arc's, never read as a turn onto the leg. At a TF or DF fix whose next leg is coded to turn the long way (more than 180 and at most 270 degrees from the course into the fix, judged on the bearing from fix to fix) the fix is flown over, its route target tracked on that course and sequenced at its passage, then the turn is made; a coded turn the shorter way is anticipated as any fly-by.
+
+  The go-around's 400 ft floor delays the coded turn, never changes it.
+
+  A controller's DCT/DCTF to a missed fix drops the coded turn onto that fix (`ApproachFix.FlownDirect`; P/CG FLY HEADING): the aircraft turns the short way there, or the way a `TLDCT`/`TRDCT` gives, and the coded turn onto the fix after it is measured fix to fix from the rejoined fix (`RejoinedFixIndex`). A snapshot carries both directions (`ApproachFixDto`), the phase's coded turn, the rejoined fix and where the first leg started after a climb (`ApproachNavigationPhaseDto`); an older one reads none and turns the short way, the first leg measured from the MAP.
+
   A VM or FM closing leg is flown after the last missed fix until the controller vectors (`FlyFinalHeading`), with no hold armed and only the normal missed-approach report; a VM heading is magnetic, an FM course is true by the published declination.
 - **`CLAND, EXP 030`:** the expedite's altitude follows the altitude rule above, as `EXP 030` alone: inside the FAF it cancels the approach, outside it the altitude is held until established.
 

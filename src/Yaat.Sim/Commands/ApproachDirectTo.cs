@@ -369,13 +369,23 @@ internal static class ApproachDirectTo
         int end = MissedChainEnd(phases);
         phases.Phases.InsertRange(end, missed);
         aircraft.Targets.AssignedMagneticHeading = null;
-        aircraft.Targets.PreferredTurnDirection = plan.Turn;
         if (phases.CurrentPhase is HoldingPatternPhase hold)
         {
             hold.RecordFixPassed(aircraft.Targets);
         }
 
         phases.SkipAheadTo(end, ctx);
+
+        // With no lead-ins the re-flown navigation runs now: the turn is the controller's, never cleared as a coded one it set
+        // as it started, as at a rejoin.
+        if ((plan.LeadIns.Count == 0) && (phases.CurrentPhase is ApproachNavigationPhase reflown))
+        {
+            reflown.HandTurnToController();
+        }
+
+        // Set after the missed navigation ends, which clears the coded turn it set, and the re-flown one starts: the
+        // controller's turn governs.
+        aircraft.Targets.PreferredTurnDirection = plan.Turn;
     }
 
     /// <summary>
@@ -543,7 +553,6 @@ internal static class ApproachDirectTo
     {
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
         aircraft.Targets.AssignedMagneticHeading = null;
-        aircraft.Targets.PreferredTurnDirection = plan.Turn;
         if (plan.PhaseIndex > phases.CurrentIndex)
         {
             phases.SkipAheadTo(plan.PhaseIndex, ctx);
@@ -552,6 +561,9 @@ internal static class ApproachDirectTo
         ApproachNavigationPhase nav =
             (ApproachNavigationPhase?)phases.CurrentPhase ?? throw new InvalidOperationException("no missed navigation to re-point");
         nav.RejoinAt(plan.FixIndex, ctx);
+
+        // Set after the missed navigation starts, whose first leg would turn the coded way: the controller's turn governs.
+        aircraft.Targets.PreferredTurnDirection = plan.Turn;
     }
 
     /// <summary>The chain before the direct, for the crossings' unables: their fixes flown on it, and the fixes ahead on it.</summary>
@@ -1058,9 +1070,9 @@ internal static class ApproachDirectTo
             !missed
             && (!IsCurrentFix(phases, plan.LeadIns[0].Fix.Name) || (phases.CurrentPhase is ApproachNavigationPhase { KeepsAltitudeHold: true }));
         List<ApproachFix> restFixes = [.. target.Fixes.Skip(plan.FixIndex)];
-        if (restFixes is [{ InterceptBefore: not null } first, ..])
+        if (restFixes is [{ } first, ..])
         {
-            restFixes[0] = first with { InterceptBefore = null };
+            restFixes[0] = first.FlownDirect();
         }
 
         var rest = new ApproachNavigationPhase
@@ -1072,13 +1084,15 @@ internal static class ApproachDirectTo
         List<ApproachFix> ahead = missed ? MissedAheadFixes(phases) : FixesAhead(phases);
         phases.Phases.InsertRange(plan.PhaseIndex + 1, [.. LeadInPhases(plan.LeadIns, false, ahead, missed), rest]);
         aircraft.Targets.AssignedMagneticHeading = null;
-        aircraft.Targets.PreferredTurnDirection = plan.Turn;
         if (phases.CurrentPhase is HoldingPatternPhase hold)
         {
             hold.RecordFixPassed(aircraft.Targets);
         }
 
         phases.SkipAheadTo(plan.PhaseIndex + 1, ctx);
+
+        // Set after the phase left behind ends, which clears a coded turn it set: the controller's turn governs.
+        aircraft.Targets.PreferredTurnDirection = plan.Turn;
         if (offTheRoute)
         {
             ApproachAltitudeHold.HoldAssignedOrPresentAltitude(aircraft);

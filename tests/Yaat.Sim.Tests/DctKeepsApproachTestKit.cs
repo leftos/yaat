@@ -18,6 +18,77 @@ namespace Yaat.Sim.Tests;
 /// </summary>
 internal static class DctKeepsApproachTestKit
 {
+    /// <summary>A procedure flown straight in: its airport, runway and approach, and its final approach fix with that fix's altitude.</summary>
+    internal sealed record Stage(string Airport, string RunwayId, string ApproachId, string Faf, int FafAltitudeFt);
+
+    /// <summary>
+    /// A <paramref name="type"/> 4 NM before <paramref name="stage"/>'s final approach fix on the runway's course at the fix's
+    /// altitude, IFR, inbound to the fix and expecting the approach; not yet in an engine.
+    /// </summary>
+    internal static (AircraftState Aircraft, RunwayInfo Runway) StraightInAircraft(Stage stage, string type)
+    {
+        TestVnasData.EnsureInitialized();
+        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway(stage.Airport, stage.RunwayId));
+        LatLon faf = FixPosition(stage.Faf);
+        LatLon position = GeoMath.ProjectPoint(faf, new TrueHeading((runway.TrueHeading.Degrees + 180.0) % 360.0), 4.0);
+        var aircraft = new AircraftState
+        {
+            Callsign = "N739TW",
+            AircraftType = type,
+            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, faf)),
+            Altitude = stage.FafAltitudeFt,
+            IndicatedAirspeed = 100,
+            Position = position,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KPAO",
+                Destination = stage.Airport,
+                Route = stage.Faf,
+            },
+        };
+        aircraft.FlightPlan.FlightRules = "IFR";
+        aircraft.Targets.AssignedAltitude = stage.FafAltitudeFt;
+        aircraft.Targets.TargetAltitude = stage.FafAltitudeFt;
+        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = stage.Faf, Position = faf });
+        aircraft.Approach.Expected = stage.ApproachId;
+        aircraft.HasMadeInitialContact = true;
+        aircraft.HasControllerAcknowledgedInitialContact = true;
+        return (aircraft, runway);
+    }
+
+    /// <summary>The aircraft of <see cref="StraightInAircraft"/> in a new engine, cleared straight in.</summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft, RunwayInfo Runway) ClearedStraightIn(Stage stage, string type)
+    {
+        (AircraftState aircraft, RunwayInfo runway) = StraightInAircraft(stage, type);
+        SimulationEngine engine = NewEngine(stage.Airport[1..]);
+        engine.World.AddAircraft(aircraft);
+        Send(engine, aircraft, $"CAPPSI {stage.ApproachId}");
+        return (engine, aircraft, runway);
+    }
+
+    /// <summary>
+    /// The aircraft of <see cref="ClearedStraightIn"/>, landing cleared, <paramref name="toThresholdNm"/> before the threshold
+    /// along the runway (negative: past it).
+    /// </summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft, RunwayInfo Runway) ShortFinal(Stage stage, double toThresholdNm, string type)
+    {
+        (SimulationEngine engine, AircraftState aircraft, RunwayInfo runway) = ClearedStraightIn(stage, type);
+        var threshold = new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude);
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is FinalApproachPhase, 900);
+        Send(engine, aircraft, "CLAND");
+        TickUntil(engine, aircraft, () => -GeoMath.AlongTrackDistanceNm(aircraft.Position, threshold, runway.TrueHeading) <= toThresholdNm, 900);
+        return (engine, aircraft, runway);
+    }
+
+    /// <summary>The aircraft of <see cref="ShortFinal"/>, gone around there.</summary>
+    internal static (SimulationEngine Engine, AircraftState Aircraft, RunwayInfo Runway) GoAroundAt(Stage stage, double toThresholdNm, string type)
+    {
+        (SimulationEngine engine, AircraftState aircraft, RunwayInfo runway) = ShortFinal(stage, toThresholdNm, type);
+        Send(engine, aircraft, "GA");
+        Assert.IsType<GoAroundPhase>(aircraft.Phases?.CurrentPhase);
+        return (engine, aircraft, runway);
+    }
+
     /// <summary>A controller's crossing restriction as the chain stores it: its kind and altitude, stamped ATC.</summary>
     internal static CifpAltitudeRestriction Atc(CifpAltitudeRestrictionType kind, int feet) =>
         new(kind, feet) { Source = CifpAltitudeRestrictionSource.Atc };

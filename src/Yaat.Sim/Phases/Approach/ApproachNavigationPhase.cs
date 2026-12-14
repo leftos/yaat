@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation.Snapshots;
@@ -28,6 +29,35 @@ public sealed class ApproachNavigationPhase : Phase
     /// such leg starts. Kept in a snapshot; one from before it was kept restores null, and the leg decides it anew.
     /// </summary>
     private (int FixIndex, InterceptMode Mode)? _intercept;
+
+    /// <summary>
+    /// The coded turn direction this phase set for the leg it flies (<see cref="SetCodedTurn"/>), cleared as that leg ends
+    /// (<see cref="EndCodedTurn"/>); null when it set none, or a controller's direct took the turn over.
+    /// </summary>
+    private TurnDirection? _codedTurn;
+
+    /// <summary>
+    /// Set by <see cref="RejoinAt"/>. When the direct of an AT-fix trigger fired while <see cref="SequenceCurrentFix"/> runs
+    /// points this phase at a fix, that sequencing sets no coded turn, the controller's turn governing. Each sequencing clears
+    /// it as it starts, then reads and clears it once the fix's triggers have fired; a <see cref="RejoinAt"/> outside sequencing
+    /// leaves it set until the next sequencing clears it. Never kept in a snapshot: only the sequencing that clears it reads it.
+    /// </summary>
+    private bool _rejoinedThisSequence;
+
+    /// <summary>
+    /// The fix a controller's direct last pointed this phase at (<see cref="RejoinAt"/>): the course flown into it is the
+    /// direct's, unknown to the coding, so <see cref="CourseIntoDeg"/> reads none there and no coded turn is set at it. Kept
+    /// for the phase's life, a later direct replacing it, and in a snapshot; one from before it was kept restores null.
+    /// </summary>
+    private int? _rejoinedFixIndex;
+
+    /// <summary>
+    /// Where the aircraft was as the missed approach's first leg started after a CA, VA or FA climb
+    /// (<see cref="ApproachClearance.MissedApproachFirstLegCourse"/>): the first leg's course is the bearing from it to the
+    /// first fix, and the course into it the climb's (<see cref="LegCourseDeg"/>, <see cref="CourseIntoStartDeg"/>). Null
+    /// otherwise, the first leg measured from the MAP; kept in a snapshot, one from before it was kept restores null.
+    /// </summary>
+    private LatLon? _firstLegStart;
 
     /// <summary>
     /// The most a follower's pre-final spacing lets it fly: latched as the target (or, with none, the airspeed) the first
@@ -127,6 +157,7 @@ public sealed class ApproachNavigationPhase : Phase
         if (_currentFixIndex < Fixes.Count)
         {
             NavigateToCurrentFix(ctx);
+            TurnOntoLeg(ctx);
         }
 
         if (Log.IsEnabled(LogLevel.Debug))
@@ -142,18 +173,16 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
-    /// The sequenced fixes as this missed navigation starts: cleared when the phase directly before it in the list is not a
-    /// missed navigation or missed hold (the missed approach's first leg); otherwise only its own fixes are forgotten.
+    /// The sequenced fixes as this missed navigation starts: cleared on the missed approach's first leg
+    /// (<see cref="IsFirstMissedLeg"/>), which records where it starts after a climb leg (<see cref="_firstLegStart"/>);
+    /// otherwise only its own fixes are forgotten.
     /// </summary>
     private void StartMissedSequence(PhaseContext ctx)
     {
-        bool laterLeg =
-            (ctx.Aircraft.Phases is { } phases)
-            && (phases.Phases.IndexOf(this) is var at and > 0)
-            && (phases.Phases[at - 1] is ApproachNavigationPhase { IsMissedApproach: true } or HoldingPatternPhase { IsMissedApproachHold: true });
-        if (!laterLeg)
+        if (IsFirstMissedLeg(ctx))
         {
             ctx.Targets.ClearSequencedFixes();
+            _firstLegStart = (ctx.Aircraft.Phases?.ActiveApproach?.MissedApproachFirstLegCourse is not null) ? ctx.Aircraft.Position : null;
             return;
         }
 
@@ -162,6 +191,18 @@ public sealed class ApproachNavigationPhase : Phase
             ctx.Targets.ForgetFix(fix.Name);
         }
     }
+
+    /// <summary>
+    /// Whether this is the missed approach's first leg, flown on from the MAP: missed navigation with no missed navigation or
+    /// missed hold directly before it in the phase list.
+    /// </summary>
+    private bool IsFirstMissedLeg(PhaseContext ctx) =>
+        IsMissedApproach
+        && !(
+            (ctx.Aircraft.Phases is { } phases)
+            && (phases.Phases.IndexOf(this) is var at and > 0)
+            && (phases.Phases[at - 1] is ApproachNavigationPhase { IsMissedApproach: true } or HoldingPatternPhase { IsMissedApproachHold: true })
+        );
 
     /// <summary>
     /// The fix the phase starts at: a resume after S-turns starts at its fix and skips the fixes passed since; after a
@@ -295,8 +336,9 @@ public sealed class ApproachNavigationPhase : Phase
     }
 
     /// <summary>
-    /// Whether the fix flown to is reached this tick: a fly-by fix with a following fix and a turn worth anticipating once the
-    /// aircraft is past it along the next leg, inside its anticipation distance; any other within
+    /// Whether the fix flown to is reached this tick: a fix before a leg coded to turn the long way round once passed along
+    /// the course it is flown over on (<see cref="LongWayCourseFlown"/>); a fly-by fix with a following fix and a turn worth
+    /// anticipating once the aircraft is past it along the next leg, inside its anticipation distance; any other within
     /// <see cref="FixArrivalThresholdNm"/>.
     /// </summary>
     private bool ShouldSequenceCurrentFix(PhaseContext ctx)
@@ -304,6 +346,11 @@ public sealed class ApproachNavigationPhase : Phase
         ApproachFix fix = Fixes[_currentFixIndex];
         var fixPosition = new LatLon(fix.Latitude, fix.Longitude);
         double dist = GeoMath.DistanceNm(ctx.Aircraft.Position, fixPosition);
+        if (LongWayCourseFlown(ctx, fix) is { } course)
+        {
+            return GeoMath.AlongTrackDistanceNmRaw(ctx.Aircraft.Position, fixPosition, course) >= 0;
+        }
+
         if ((_currentFixIndex >= Fixes.Count - 1) || fix.IsFlyOver)
         {
             return dist < FixArrivalThresholdNm;
@@ -347,7 +394,11 @@ public sealed class ApproachNavigationPhase : Phase
             );
         }
 
+        // The coded turn onto the next leg, decided once as the fix is sequenced (CodedTurnOnto).
+        TurnDirection? codedNext = CodedTurnOnto(_currentFixIndex + 1, ctx);
+        _rejoinedThisSequence = false;
         _currentFixIndex++;
+        EndCodedTurn(ctx);
 
         // A missed fix flown is behind the aircraft: a crossing there is unable as passed. The approach's own fixes are
         // left to the route's sequencing as before.
@@ -361,6 +412,8 @@ public sealed class ApproachNavigationPhase : Phase
 
         // Fire any AT fix triggers in the command queue for this fix
         FlightPhysics.NotifyFixSequenced(ctx.Aircraft, fix.Name);
+        bool rejoined = _rejoinedThisSequence;
+        _rejoinedThisSequence = false;
 
         // A block that trigger fired may have ended this phase (a direct re-pointing the approach past it, a clear): it
         // flies nothing more.
@@ -375,8 +428,160 @@ public sealed class ApproachNavigationPhase : Phase
         }
 
         NavigateToCurrentFix(ctx);
+        if (!rejoined && (codedNext is { } coded))
+        {
+            SetCodedTurn(ctx, coded);
+        }
+
         return null;
     }
+
+    /// <summary>
+    /// As the phase starts, the turn onto the leg to the fix flown to made the way the CIFP codes it
+    /// (<see cref="CodedTurnOnto"/>), the long way round if need be: set once as the leg starts, as a controller's turn
+    /// direction is, and cleared by the physics when the heading is reached. A fix with a VI or CI leg into it turns onto that
+    /// leg's heading instead (<see cref="StartInterceptLeg"/>); one a controller's direct points at (<see cref="RejoinAt"/>)
+    /// never turns the coded way.
+    /// </summary>
+    private void TurnOntoLeg(PhaseContext ctx)
+    {
+        if (CodedTurnOnto(_currentFixIndex, ctx) is { } coded)
+        {
+            SetCodedTurn(ctx, coded);
+        }
+    }
+
+    /// <summary>
+    /// The largest turn made the way a missed leg codes it, in degrees: beyond it the aircraft turns the short way, the coded
+    /// direction not applied (a YAAT convention, settled with the owner).
+    /// </summary>
+    private const double MaxCodedTurnDeg = 270.0;
+
+    /// <summary>
+    /// The smallest turn the coded direction is set for, in degrees, exclusive: at this or less the shorter turn already is the
+    /// coded way, with margin, so nothing is set (a YAAT judgement call, no FAA number).
+    /// </summary>
+    private const double MinCodedTurnDeg = 150.0;
+
+    /// <summary>
+    /// The turn from <paramref name="fromDeg"/> to <paramref name="toDeg"/> made the <paramref name="coded"/> way, in degrees
+    /// [0, 360); null when either is unknown.
+    /// </summary>
+    private static double? CodedTurnDeg(TurnDirection coded, double? fromDeg, double? toDeg)
+    {
+        if ((fromDeg is not { } from) || (toDeg is not { } to))
+        {
+            return null;
+        }
+
+        double rightDeg = (((to - from) % 360.0) + 360.0) % 360.0;
+        return (coded == TurnDirection.Right) ? rightDeg : ((360.0 - rightDeg) % 360.0);
+    }
+
+    /// <summary>
+    /// The one measure of every coded turn: the direction a turn coded <paramref name="coded"/> is set to, from the true course
+    /// flown into the turn point, <paramref name="inDeg"/>, to the true course flown out of it, <paramref name="outDeg"/>, never
+    /// from the aircraft's heading. <paramref name="coded"/> when the turn made that way is more than
+    /// <see cref="MinCodedTurnDeg"/> and at most <see cref="MaxCodedTurnDeg"/>; else null, the aircraft turning the short way.
+    /// </summary>
+    private static TurnDirection? CodedTurnSet(TurnDirection coded, double? inDeg, double? outDeg) =>
+        (CodedTurnDeg(coded, inDeg, outDeg) is > MinCodedTurnDeg and <= MaxCodedTurnDeg) ? coded : null;
+
+    /// <summary>
+    /// The direction set for the turn onto the leg into the fix at <paramref name="index"/> the CIFP codes
+    /// (<see cref="ApproachFix.TurnDirection"/>; <see cref="CodedTurnSet"/>): from the course into the leg's start
+    /// (<see cref="CourseIntoStartDeg"/>) to the leg's course (<see cref="LegCourseDeg"/>). Null past the last fix, for a fix
+    /// with a VI or CI leg into it (<see cref="StartInterceptLeg"/>), or with no direction coded.
+    /// </summary>
+    private TurnDirection? CodedTurnOnto(int index, PhaseContext ctx) =>
+        ((index < Fixes.Count) && (Fixes[index] is { InterceptBefore: null, TurnDirection: { } coded }))
+            ? CodedTurnSet(coded, CourseIntoStartDeg(index, ctx), LegCourseDeg(index, ctx))
+            : null;
+
+    /// <summary>
+    /// The true course flown into the fix at <paramref name="index"/>: none into the fix a controller's direct pointed this
+    /// phase at (<see cref="_rejoinedFixIndex"/>); the course into it a VI or CI leg intercepted; else the course of the leg into
+    /// it (<see cref="LegCourseDeg"/>).
+    /// </summary>
+    private double? CourseIntoDeg(int index, PhaseContext ctx) =>
+        (index == _rejoinedFixIndex) ? null
+        : ((_intercept is { Mode: InterceptMode.Course } held) && (held.FixIndex == index) && (Fixes[index].InterceptBefore is { } leg))
+            ? leg.InboundCourse.Degrees
+        : LegCourseDeg(index, ctx);
+
+    /// <summary>
+    /// The true course flown into the start of the leg to the fix at <paramref name="index"/>: into the fix before it
+    /// (<see cref="CourseIntoDeg"/>); for the first fix of the missed approach's first leg, the course flown into it
+    /// (<see cref="FirstLegCourseInDeg"/>); else null.
+    /// </summary>
+    private double? CourseIntoStartDeg(int index, PhaseContext ctx) =>
+        (index > 0) ? CourseIntoDeg(index - 1, ctx)
+        : (IsFirstMissedLeg(ctx) && (ctx.Aircraft.Phases?.ActiveApproach is { } clearance)) ? FirstLegCourseInDeg(clearance, ctx)
+        : null;
+
+    /// <summary>
+    /// The true course flown into the missed approach's first leg: after a CA, VA or FA climb (<see cref="_firstLegStart"/>),
+    /// the climb leg's course (<see cref="ApproachClearance.MissedApproachFirstLegCourse"/>, turned true as the go-around flies
+    /// it); else the final approach course flown to the MAP (<see cref="ApproachClearance.FinalApproachCourse"/>).
+    /// </summary>
+    private double FirstLegCourseInDeg(ApproachClearance clearance, PhaseContext ctx) =>
+        ((_firstLegStart is not null) && (clearance.MissedApproachFirstLegCourse is { } climb))
+            ? climb.TrueDirection(ctx.Aircraft.Declination).Degrees
+            : clearance.FinalApproachCourse.Degrees;
+
+    /// <summary>
+    /// The true course of the leg into the fix at <paramref name="index"/>: the bearing to it from the fix before it; for the
+    /// first fix of the missed approach's first leg, from where that leg started after a climb leg
+    /// (<see cref="_firstLegStart"/>), else from the MAP (<see cref="FirstLegMap"/>); else null.
+    /// </summary>
+    private double? LegCourseDeg(int index, PhaseContext ctx) =>
+        (index > 0) ? GeoMath.BearingTo(FixPosition(index - 1), FixPosition(index))
+        : (_firstLegStart is { } start) ? GeoMath.BearingTo(start, FixPosition(0))
+        : (FirstLegMap(ctx) is { } map) ? GeoMath.BearingTo(map, FixPosition(0))
+        : null;
+
+    /// <summary>
+    /// The MAP the missed approach's first leg starts at, read as the go-around reads it for its MAP gate: the procedure's named
+    /// MAP fix (<see cref="ApproachCommandHandler.ExtractNamedMapFixPosition"/>), else the context runway's threshold. Null on
+    /// any later leg, or with neither.
+    /// </summary>
+    private LatLon? FirstLegMap(PhaseContext ctx)
+    {
+        if (!IsFirstMissedLeg(ctx) || (ctx.Aircraft.Phases?.ActiveApproach is not { } clearance))
+        {
+            return null;
+        }
+
+        CifpApproachProcedure? procedure =
+            clearance.Procedure ?? NavigationDatabase.Instance.GetApproach(clearance.AirportCode, clearance.ApproachId);
+        LatLon? named = (procedure is not null) ? ApproachCommandHandler.ExtractNamedMapFixPosition(procedure) : null;
+        return named ?? ((ctx.Runway is { } runway) ? new LatLon(runway.ThresholdLatitude, runway.ThresholdLongitude) : null);
+    }
+
+    /// <summary>Sets <paramref name="coded"/> as the turn onto the leg starting and remembers it as this phase's.</summary>
+    private void SetCodedTurn(PhaseContext ctx, TurnDirection coded)
+    {
+        ctx.Targets.PreferredTurnDirection = coded;
+        _codedTurn = coded;
+    }
+
+    /// <summary>
+    /// Ends the coded turn this phase set as its leg ends (a fix sequenced, a VI or CI leg turned to its course or direct)
+    /// before the physics has spent it, so the next leg turns its own way: cleared only while it is still the direction this
+    /// phase set, never a controller's.
+    /// </summary>
+    private void EndCodedTurn(PhaseContext ctx)
+    {
+        if ((_codedTurn is { } set) && (ctx.Targets.PreferredTurnDirection == set))
+        {
+            ctx.Targets.PreferredTurnDirection = null;
+        }
+
+        _codedTurn = null;
+    }
+
+    /// <summary>The phase ended mid coded turn never leaves the direction it set (<see cref="EndCodedTurn"/>).</summary>
+    public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus) => EndCodedTurn(ctx);
 
     /// <summary>
     /// On the missed approach, the closing VM heading or FM course past the last missed fix
@@ -449,9 +654,14 @@ public sealed class ApproachNavigationPhase : Phase
     /// </summary>
     private (InterceptMode Mode, bool Changed) AdvanceIntercept(PhaseContext ctx, MissedApproachInterceptLeg leg)
     {
-        InterceptMode was = ((_intercept is { } held) && (held.FixIndex == _currentFixIndex)) ? held.Mode : StartIntercept(ctx, leg);
+        InterceptMode was = ((_intercept is { } held) && (held.FixIndex == _currentFixIndex)) ? held.Mode : StartInterceptLeg(ctx, leg);
         InterceptMode mode = (was == InterceptMode.Heading) ? AfterHeadingTick(ctx, leg) : was;
         _intercept = (_currentFixIndex, mode);
+        if (mode != was)
+        {
+            EndCodedTurn(ctx);
+        }
+
         if ((mode != was) && Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
@@ -476,6 +686,28 @@ public sealed class ApproachNavigationPhase : Phase
         return geometry.Reached ? InterceptMode.Course
             : (geometry.AlongTrackNm >= 0) ? InterceptMode.Direct
             : InterceptMode.Heading;
+    }
+
+    /// <summary>
+    /// Starts the VI or CI leg into the fix flown to (<see cref="StartIntercept"/>): flown on its heading or course, the turn
+    /// onto it is made the way the CIFP codes it (<see cref="ApproachFix.InterceptTurnDirection"/>), the long way round if
+    /// need be, when that turn from the course into the leg's start (<see cref="CourseIntoStartDeg"/>) to its heading or
+    /// course as published, never wind-corrected, is set (<see cref="CodedTurnSet"/>): set once as the leg starts and cleared
+    /// by the physics when the heading is reached.
+    /// </summary>
+    private InterceptMode StartInterceptLeg(PhaseContext ctx, MissedApproachInterceptLeg leg)
+    {
+        InterceptMode mode = StartIntercept(ctx, leg);
+        if (
+            (mode == InterceptMode.Heading)
+            && (Fixes[_currentFixIndex].InterceptTurnDirection is { } coded)
+            && (CodedTurnSet(coded, CourseIntoStartDeg(_currentFixIndex, ctx), leg.TrueDirection(ctx.Aircraft.Declination).Degrees) is { } set)
+        )
+        {
+            SetCodedTurn(ctx, set);
+        }
+
+        return mode;
     }
 
     /// <summary>
@@ -613,6 +845,12 @@ public sealed class ApproachNavigationPhase : Phase
         ArgumentOutOfRangeException.ThrowIfNegative(fixIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(fixIndex, Fixes.Count);
         _currentFixIndex = fixIndex;
+
+        // A controller's direct: the turn is the controller's from here, never cleared as this phase's coded one, nor overwritten
+        // by the coded turn of a fix being sequenced as it is given (an AT-fix trigger's direct).
+        HandTurnToController();
+        _rejoinedThisSequence = true;
+        _rejoinedFixIndex = fixIndex;
         if (IsMissedApproach && (Fixes[fixIndex].InterceptBefore is not null))
         {
             _intercept = (fixIndex, InterceptMode.Direct);
@@ -620,6 +858,12 @@ public sealed class ApproachNavigationPhase : Phase
 
         NavigateToCurrentFix(ctx);
     }
+
+    /// <summary>
+    /// Hands the turn to a controller's direct: the coded turn this phase set is forgotten, so it is never cleared as this
+    /// phase's, and the turn direction stands as the controller leaves it.
+    /// </summary>
+    internal void HandTurnToController() => _codedTurn = null;
 
     /// <summary>
     /// Gives each fix whose speed a crossing stamped (<see cref="ApproachFix.SpeedTransmissionId"/>) back the speed the
@@ -819,15 +1063,7 @@ public sealed class ApproachNavigationPhase : Phase
         bool overflyLast = pastHold.Count > 0;
 
         ctx.Targets.NavigationRoute.Clear();
-        ctx.Targets.NavigationRoute.Add(
-            new NavigationTarget
-            {
-                Name = fix.Name,
-                Position = new LatLon(fix.Latitude, fix.Longitude),
-                IsFlyOver = overflyLast && (_currentFixIndex == Fixes.Count - 1),
-                InboundCourseTrueDeg = InterceptedCourseDeg(),
-            }
-        );
+        ctx.Targets.NavigationRoute.Add(CurrentFixTarget(ctx, fix, overflyLast && (_currentFixIndex == Fixes.Count - 1)));
 
         // Add remaining fixes so UpdateSpeedPlanning can scan ahead for speed constraints.
         // Only SpeedRestriction is set — the phase handles altitude constraints itself.
@@ -854,6 +1090,58 @@ public sealed class ApproachNavigationPhase : Phase
             _spacingCeilingKts = speed;
         }
     }
+
+    /// <summary>
+    /// The route target of the fix flown to: flown over when <paramref name="flyOver"/>, or before a leg coded to turn the long
+    /// way round, then on a course and turned at its passage (<see cref="LongWayInboundDeg"/>); else on the intercepted course
+    /// into it, if any.
+    /// </summary>
+    private NavigationTarget CurrentFixTarget(PhaseContext ctx, ApproachFix fix, bool flyOver)
+    {
+        double? longWayCourse = LongWayInboundDeg(ctx);
+        return new NavigationTarget
+        {
+            Name = fix.Name,
+            Position = new LatLon(fix.Latitude, fix.Longitude),
+            IsFlyOver = (longWayCourse is not null) || flyOver,
+            InboundCourseTrueDeg = longWayCourse ?? InterceptedCourseDeg(),
+        };
+    }
+
+    /// <summary>
+    /// The true course the fix flown to is flown over on when the turn onto the leg after it is coded the long way round
+    /// (<see cref="TurnsTheLongWayAfter"/>): the intercepted course into it, else the bearing to it from where the aircraft is.
+    /// Null for any other fix, flown by or over as published.
+    /// </summary>
+    private double? LongWayInboundDeg(PhaseContext ctx) =>
+        TurnsTheLongWayAfter(_currentFixIndex, ctx)
+            ? (InterceptedCourseDeg() ?? GeoMath.BearingTo(ctx.Aircraft.Position, FixPosition(_currentFixIndex)))
+            : null;
+
+    /// <summary>
+    /// The course the route flies over the fix flown to on (<see cref="LongWayInboundDeg"/>) while the turn after it is coded
+    /// the long way round: the fix is sequenced at its passage along that course, never anticipated. Null otherwise.
+    /// </summary>
+    private double? LongWayCourseFlown(PhaseContext ctx, ApproachFix fix) =>
+        (
+            (ctx.Targets.NavigationRoute is [{ IsFlyOver: true, InboundCourseTrueDeg: { } course } target, ..])
+            && (target.Name == fix.Name)
+            && TurnsTheLongWayAfter(_currentFixIndex, ctx)
+        )
+            ? course
+            : null;
+
+    /// <summary>
+    /// Whether the leg after the fix at <paramref name="index"/> is coded to turn onto (<see cref="ApproachFix.TurnDirection"/>)
+    /// the long way round: the turn that way from the course flown into the fix (<see cref="CourseIntoDeg"/>) to the leg's
+    /// course (<see cref="LegCourseDeg"/>), the measure <see cref="CodedTurnOnto"/> sets it on, is more than 180 degrees and no
+    /// more than <see cref="MaxCodedTurnDeg"/>. A coded turn the shorter way, or past that, is anticipated as any fly-by. A fix
+    /// with a VI or CI leg into it turns onto that leg when the fix before is sequenced, as it codes.
+    /// </summary>
+    private bool TurnsTheLongWayAfter(int index, PhaseContext ctx) =>
+        (index + 1 < Fixes.Count)
+        && (Fixes[index + 1] is { InterceptBefore: null, TurnDirection: { } coded })
+        && (CodedTurnDeg(coded, CourseIntoDeg(index, ctx), LegCourseDeg(index + 1, ctx)) is > 180.0 and <= MaxCodedTurnDeg);
 
     /// <summary>A route target ahead of the fix flown to: its position, fly-over and speed restriction, not its altitude.</summary>
     private static NavigationTarget LookAheadTarget(ApproachFix fix, bool flyOver) =>
@@ -1389,6 +1677,10 @@ public sealed class ApproachNavigationPhase : Phase
             ResumeFromFixIndex = ResumeFromFixIndex,
             InterceptFixIndex = _intercept?.FixIndex,
             InterceptMode = _intercept?.Mode.ToString(),
+            CodedTurn = (int?)_codedTurn,
+            RejoinedFixIndex = _rejoinedFixIndex,
+            FirstLegStartLat = _firstLegStart?.Lat,
+            FirstLegStartLon = _firstLegStart?.Lon,
         };
 
     public static ApproachNavigationPhase FromSnapshot(ApproachNavigationPhaseDto dto)
@@ -1409,9 +1701,15 @@ public sealed class ApproachNavigationPhase : Phase
             _currentFixIndex = dto.CurrentFixIndex,
             _spacingCeilingKts = dto.SpacingCeilingKts,
             _intercept = InterceptFromSnapshot(dto),
+            _codedTurn = (TurnDirection?)dto.CodedTurn,
+            _rejoinedFixIndex = dto.RejoinedFixIndex,
+            _firstLegStart = FirstLegStartFromSnapshot(dto),
         };
         return phase;
     }
+
+    private static LatLon? FirstLegStartFromSnapshot(ApproachNavigationPhaseDto dto) =>
+        ((dto.FirstLegStartLat is { } lat) && (dto.FirstLegStartLon is { } lon)) ? new LatLon(lat, lon) : null;
 
     private static (int FixIndex, InterceptMode Mode)? InterceptFromSnapshot(ApproachNavigationPhaseDto dto) =>
         ((dto.InterceptFixIndex is { } fixIndex) && Enum.TryParse(dto.InterceptMode, out InterceptMode mode)) ? (fixIndex, mode) : null;
@@ -1481,6 +1779,26 @@ public sealed record ApproachFix(
     /// </summary>
     public MissedApproachInterceptLeg? InterceptBefore { get; init; }
 
+    /// <summary>
+    /// On the missed approach, the turn direction the CIFP codes on the leg flown to this fix: the turn onto that leg is made
+    /// this way, the long way round if need be (<see cref="ApproachNavigationPhase"/>). Null with none coded, on a hold or arc
+    /// leg (whose direction is the hold's or the arc's), on a fix a controller's direct flies to, and on every approach fix.
+    /// </summary>
+    public TurnDirection? TurnDirection { get; init; }
+
+    /// <summary>
+    /// On the missed approach, the turn direction the CIFP codes on the VI or CI leg flown before this fix
+    /// (<see cref="InterceptBefore"/>): the turn onto its heading or course is made this way. Null with none coded, and on a fix
+    /// a controller's direct flies to.
+    /// </summary>
+    public TurnDirection? InterceptTurnDirection { get; init; }
+
+    /// <summary>
+    /// This fix as a controller's direct flies to it: directly, with no VI or CI leg into it and no coded turn onto its leg
+    /// (P/CG FLY HEADING); the controller's own turn direction, if any, governs.
+    /// </summary>
+    public ApproachFix FlownDirect() => this with { InterceptBefore = null, TurnDirection = null, InterceptTurnDirection = null };
+
     public ApproachFixDto ToSnapshot() =>
         new()
         {
@@ -1504,6 +1822,8 @@ public sealed record ApproachFix(
             InterceptHeadingDeg = InterceptBefore?.Degrees,
             InterceptIsCourse = InterceptBefore?.IsCourse,
             InterceptInboundCourseDeg = InterceptBefore?.InboundCourse.Degrees,
+            TurnDirection = (int?)TurnDirection,
+            InterceptTurnDirection = (int?)InterceptTurnDirection,
             IsFaf = Role == CifpFixRole.FAF,
             LegType = 0,
             IsArc = false,
@@ -1538,6 +1858,8 @@ public sealed record ApproachFix(
                 (dto.InterceptHeadingDeg is { } headingDeg) && (dto.InterceptInboundCourseDeg is { } inboundDeg)
                     ? new MissedApproachInterceptLeg(headingDeg, dto.InterceptIsCourse == true, TrueHeading.FromSnapshot(inboundDeg))
                     : null,
+            TurnDirection = (TurnDirection?)dto.TurnDirection,
+            InterceptTurnDirection = (TurnDirection?)dto.InterceptTurnDirection,
         };
 }
 

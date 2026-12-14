@@ -365,7 +365,7 @@ An older snapshot's `GoAroundPhaseDto.MapDistanceNm` (removed) is ignored: a go-
 
 `ApproachClearanceDto.MissedApproachFirstLegMagneticHeadingDeg` (optional) carries a VA first leg's magnetic heading (`MissedApproachFirstLegCourseDeg` stays the true course and reads as one on a snapshot that predates it), `ApproachClearanceDto.MissedApproachFinalHeadingDeg` and `MissedApproachFinalIsCourse` the closing VM or FM leg, `ApproachFixDto.InterceptHeadingDeg`, `InterceptIsCourse` and `InterceptInboundCourseDeg` a VI or CI leg riding on the fix,
 
-and `ApproachNavigationPhaseDto.InterceptFixIndex` and `InterceptMode` how that leg's intercept stands; all optional, no schema bump.
+and `ApproachNavigationPhaseDto.InterceptFixIndex` and `InterceptMode` how that leg's intercept stands; `ApproachFixDto.TurnDirection` and `InterceptTurnDirection` (a `TurnDirection` value) the turn direction the CIFP codes on the missed leg to the fix and on the VI or CI leg before it, and `ApproachNavigationPhaseDto.CodedTurn` the one the phase set for the leg it flies, `RejoinedFixIndex` the fix a controller's direct pointed it at, `FirstLegStartLat` and `FirstLegStartLon` where the first missed leg started after a CA, VA or FA climb; all optional and written only when set (an older snapshot reads none: missed turns made the short way, the first leg measured from the MAP), no schema bump.
 
 A crossing also carries its slice segment and the pose that segment was set up at (`CrossingRunwayPhaseDto.CrossingRouteSegmentIndex`, `SegmentSetup*`), and a runway exit whose route cannot be rebuilt drops the navigator it was restored with.
 

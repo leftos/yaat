@@ -2368,7 +2368,7 @@ public static class ApproachCommandHandler
             ExpandMissedRfArc(result, leg, pos, previousFixPos);
             ExpandMissedAfArc(result, leg, pos, previousFixPos, navDb);
             var fix = new LatLon(pos.Lat, pos.Lon);
-            result.Add(MissedFix(leg, fix, (intercept is null) ? null : InterceptLeg(intercept, leg, fix, from, frame)));
+            result.Add(MissedFix(leg, fix, intercept, (intercept is null) ? null : InterceptLeg(intercept, leg, fix, from, frame)));
             intercept = null;
             previousFixPos = pos;
             from = fix;
@@ -2377,12 +2377,34 @@ public static class ApproachCommandHandler
         return result;
     }
 
-    /// <summary>A missed leg's fix flown to at <paramref name="at"/>, with the VI or CI leg flown before it, if any.</summary>
-    private static ApproachFix MissedFix(CifpLeg leg, LatLon at, MissedApproachInterceptLeg? interceptBefore) =>
+    /// <summary>
+    /// A missed leg's fix flown to at <paramref name="at"/>, with the VI or CI leg flown before it, if any, and the turn
+    /// direction coded on each.
+    /// </summary>
+    private static ApproachFix MissedFix(CifpLeg leg, LatLon at, CifpLeg? interceptLeg, MissedApproachInterceptLeg? interceptBefore) =>
         new(leg.FixIdentifier, at.Lat, at.Lon, leg.Altitude, leg.Speed?.SpeedKts, leg.FixRole, leg.IsFlyOver)
         {
             SpeedType = leg.Speed?.Type ?? CifpSpeedRestrictionType.AtOrBelow,
             InterceptBefore = interceptBefore,
+            TurnDirection = CodesTheTurnOntoIt(leg) ? CodedTurn(leg.TurnDirection) : null,
+            InterceptTurnDirection = (interceptBefore is null) ? null : CodedTurn(interceptLeg?.TurnDirection),
+        };
+
+    /// <summary>
+    /// Whether a leg's turn direction codes the turn onto it: not on a hold leg or an RF or AF arc, whose direction is the
+    /// hold's or the arc's.
+    /// </summary>
+    private static bool CodesTheTurnOntoIt(CifpLeg leg) =>
+        leg.PathTerminator
+            is not (CifpPathTerminator.HA or CifpPathTerminator.HF or CifpPathTerminator.HM or CifpPathTerminator.RF or CifpPathTerminator.AF);
+
+    /// <summary>A CIFP turn direction: 'L' left, 'R' right, anything else none.</summary>
+    private static TurnDirection? CodedTurn(char? code) =>
+        code switch
+        {
+            'L' => TurnDirection.Left,
+            'R' => TurnDirection.Right,
+            _ => null,
         };
 
     /// <summary>The position of a missed leg's fix flown to; null for a leg with no fix, a procedure turn, or one unresolved.</summary>
@@ -2555,15 +2577,15 @@ public static class ApproachCommandHandler
         && !clearance.ApproachId.StartsWith("VIS", StringComparison.Ordinal);
 
     /// <summary>
-    /// The missed navigation from the fix at <paramref name="fromFixIndex"/>, its first fix's VI or CI leg dropped unless
-    /// <paramref name="flyFirstIntercept"/>.
+    /// The missed navigation from the fix at <paramref name="fromFixIndex"/>, its first fix flown to directly, its VI or CI leg
+    /// and coded turn dropped (<see cref="ApproachFix.FlownDirect"/>), unless <paramref name="flyFirstIntercept"/>.
     /// </summary>
     private static ApproachNavigationPhase MissedNavigation(ApproachClearance clearance, int fromFixIndex, bool flyFirstIntercept)
     {
         List<ApproachFix> fixes = [.. clearance.MissedApproachFixes.Skip(fromFixIndex)];
-        if (!flyFirstIntercept && (fixes is [{ InterceptBefore: not null } first, ..]))
+        if (!flyFirstIntercept && (fixes is [{ } first, ..]))
         {
-            fixes[0] = first with { InterceptBefore = null };
+            fixes[0] = first.FlownDirect();
         }
 
         return new ApproachNavigationPhase { Fixes = fixes, IsMissedApproach = true };

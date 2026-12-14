@@ -261,6 +261,14 @@ public sealed class ApproachFixDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? InterceptInboundCourseDeg { get; init; }
+
+    // The turn direction (a TurnDirection) coded on the missed leg flown to the fix, and on the VI or CI leg flown before
+    // it. Written only when set; null in an older snapshot, whose missed turns are made the short way.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TurnDirection { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? InterceptTurnDirection { get; init; }
     public required bool IsFaf { get; init; }
     public required int LegType { get; init; }
     public double? ArcCenterLat { get; init; }
@@ -2507,6 +2515,27 @@ public sealed class ApproachNavigationPhaseDto : PhaseDto
     /// recordings made before the field deserialize cleanly and read null: the restored leg decides it anew.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? InterceptMode { get; init; }
+
+    /// <summary>The coded turn direction (a TurnDirection) the phase set for the leg it flies, until that leg ends. Optional and
+    /// written only when set, so recordings made before the field deserialize cleanly and read null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CodedTurn { get; init; }
+
+    /// <summary>The fix index a controller's direct last pointed the phase at, where no coded turn is set. Optional and
+    /// written only when set, so recordings made before the field deserialize cleanly and read null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RejoinedFixIndex { get; init; }
+
+    /// <summary>The latitude where the missed approach's first leg started after a climb leg, its course measured from there
+    /// (with <see cref="FirstLegStartLon"/>). Optional and written only when set, so recordings made before the field
+    /// deserialize cleanly and read null: the first leg is measured from the MAP.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? FirstLegStartLat { get; init; }
+
+    /// <summary>The longitude of that start (with <see cref="FirstLegStartLat"/>). Optional and written only when set, so
+    /// recordings made before the field deserialize cleanly and read null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? FirstLegStartLon { get; init; }
 }
 
 public sealed class InterceptCoursePhaseDto : PhaseDto

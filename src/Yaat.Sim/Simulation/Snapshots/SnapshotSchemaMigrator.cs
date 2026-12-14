@@ -548,6 +548,16 @@ public static class SnapshotSchemaMigrator
         //   (magnetic) or FM course (true). All written only when set; an older snapshot reads null, its missed fixes flown to
         //   directly and its missed approach ending at its last fix.
 
+        // V61 (no bump): ApproachFixDto.TurnDirection and InterceptTurnDirection added, the turn direction coded on the leg
+        //   flown to a missed fix and on the VI or CI leg flown before it; written only when set, and an older snapshot reads
+        //   null, its missed turns made the short way. ApproachNavigationPhaseDto.CodedTurn added, the coded turn direction the
+        //   missed navigation set for the leg it flies, cleared as that leg ends; written only when set, and an older snapshot
+        //   reads null, leaving a direction set before it to the physics. ApproachNavigationPhaseDto.RejoinedFixIndex added, the
+        //   fix a controller's direct pointed the missed navigation at, where no coded turn is set; and FirstLegStartLat and
+        //   FirstLegStartLon, where the first missed leg started after a CA, VA or FA climb, its coded turn measured from the
+        //   climb's course to the bearing from there. All written only when set; an older snapshot reads null, the rejoined
+        //   fix's coded turn measured fix to fix and the first leg from the MAP.
+
         // V61 (no bump): GoAroundPhaseDto.HandsOverAtMissedApproachPoint added, a go-around that hands over to the missed
         //   navigation at the missed approach point; written only when true, and an older snapshot reads false and completes at
         //   its target altitude as before. GoAroundPhaseDto.MapDistanceNm removed: the MAP is a position (MapFixLat, MapFixLon),

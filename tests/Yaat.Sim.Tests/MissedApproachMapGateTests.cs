@@ -360,32 +360,7 @@ public class MissedApproachMapGateTests(ITestOutputHelper output)
         double toThresholdNm
     )
     {
-        TestVnasData.EnsureInitialized();
-        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway(airport, runwayId));
-        LatLon fafAt = FixPosition(faf);
-        LatLon position = GeoMath.ProjectPoint(fafAt, new TrueHeading((runway.TrueHeading.Degrees + 180.0) % 360.0), 4.0);
-        var aircraft = new AircraftState
-        {
-            Callsign = "N739TW",
-            AircraftType = "C172",
-            TrueHeading = new TrueHeading(GeoMath.BearingTo(position, fafAt)),
-            Altitude = fafAltitudeFt,
-            IndicatedAirspeed = 100,
-            Position = position,
-            FlightPlan = new AircraftFlightPlan
-            {
-                Departure = "KPAO",
-                Destination = airport,
-                Route = faf,
-            },
-        };
-        aircraft.FlightPlan.FlightRules = "IFR";
-        aircraft.Targets.AssignedAltitude = fafAltitudeFt;
-        aircraft.Targets.TargetAltitude = fafAltitudeFt;
-        aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = faf, Position = fafAt });
-        aircraft.Approach.Expected = approachId;
-        aircraft.HasMadeInitialContact = true;
-        aircraft.HasControllerAcknowledgedInitialContact = true;
+        (AircraftState aircraft, RunwayInfo runway) = StraightInAircraft(new Stage(airport, runwayId, approachId, faf, fafAltitudeFt), "C172");
         SimulationEngine engine = NewEngine(airport[1..]);
         engine.World.AddAircraft(aircraft);
         Send(engine, aircraft, $"CAPP {approachId}");
