@@ -290,6 +290,7 @@ public class SentPdcAltitudeTests
     [InlineData("CLIMB VIA SID EXCPT MTN 7000", 7000)]
     [InlineData("CLIMB VIA SID EXP MTN 4000", 4000)]
     [InlineData("CLIMB VIA SID EXPT MAINTAIN 5000", 5000)]
+    [InlineData("CLIMB VIA SID EXC MAINT 7,000FT", 7000)]
     public void SentExceptMaintainSpellings_LevelAtTheirAltitude(string climbvia, int altitudeFt)
     {
         Departure dep = AtSfo();
@@ -310,6 +311,61 @@ public class SentPdcAltitudeTests
         TdlsDepartureAltitude resolved = Assert.IsType<ArtccConfigRoot>(TestArtccConfig.LoadZla()).GetSidDepartureAltitude(airport, route);
 
         Assert.Equal(TdlsDepartureAltitude.ClimbVia(altitudeFt), resolved);
+    }
+
+    /// <summary>
+    /// The TDLS maintain spellings found in the live vNAS configs read as a maintain: a leading MAINTAIN, a thousands comma,
+    /// a trailing period and a space before FT, as well as the bare spellings already accepted.
+    /// </summary>
+    [Theory]
+    [InlineData("MAINTAIN 5000", 5000)]
+    [InlineData("maintain 8000", 8000)]
+    [InlineData("MAINTAIN 5000FT", 5000)]
+    [InlineData("MAINTAIN 5000 FT", 5000)]
+    [InlineData("MAINTAIN 10000.", 10000)]
+    [InlineData("10,000FT", 10000)]
+    [InlineData("9,000", 9000)]
+    [InlineData("MAINTAIN 17,000", 17000)]
+    [InlineData("MAINTAIN FL190", 19000)]
+    [InlineData("5000", 5000)]
+    [InlineData("5000FT", 5000)]
+    [InlineData("FL190", 19000)]
+    public void SentMaintainSpellings_ReadAsMaintain(string initialAlt, int altitudeFt) =>
+        Assert.Equal(TdlsDepartureAltitude.Maintain(altitudeFt), ArtccConfigResolver.GetSentPdcDepartureAltitude(null, initialAlt));
+
+    /// <summary>
+    /// Text that names no TDLS maintain altitude reads as none: blank and placeholder fields, a bare MAINTAIN, zero,
+    /// malformed thousands groups, trailing words, a range and an altitude too large for an int.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("- - - -")]
+    [InlineData("MAINTAIN")]
+    [InlineData("MAINTAIN 0")]
+    [InlineData("MAINTAINED 5000")]
+    [InlineData("5000-6000")]
+    [InlineData("MAINTAIN 5000 EXCEPT 3000")]
+    [InlineData("5,0")]
+    [InlineData("1,00")]
+    [InlineData("CLIMB VIA SID")]
+    [InlineData("99999999999")]
+    public void UnreadableMaintainTexts_ReadAsNone(string initialAlt) =>
+        Assert.Equal(TdlsDepartureAltitude.None, ArtccConfigResolver.GetSentPdcDepartureAltitude(null, initialAlt));
+
+    /// <summary>
+    /// The MAINTAIN-prefixed initial altitudes in the committed ZLA snapshot read as a maintain on their SID transitions.
+    /// </summary>
+    [Theory]
+    [InlineData("KBUR", "VNY4 TWINE", 4000)]
+    [InlineData("KBUR", "ELMOO9 ELMOO", 5000)]
+    [InlineData("KSNA", "ANAHM2 HEC", 2000)]
+    [InlineData("KSAN", "BRDR7 IPL", 8000)]
+    [InlineData("KLAS", "HOOVR8 BAVPE", 7000)]
+    public void FacilityDefault_ZlaMaintainSpellings_ReadAsMaintain(string airport, string route, int altitudeFt)
+    {
+        TdlsDepartureAltitude resolved = Assert.IsType<ArtccConfigRoot>(TestArtccConfig.LoadZla()).GetSidDepartureAltitude(airport, route);
+
+        Assert.Equal(TdlsDepartureAltitude.Maintain(altitudeFt), resolved);
     }
 
     /// <summary>A second PDC, sent once the first item expired and a fresh one was queued, replaces the first one's altitude.</summary>

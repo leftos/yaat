@@ -1889,6 +1889,13 @@ public static partial class ArtccConfigResolver
     [GeneratedRegex(@"\bEX(?:C(?:EPT|PT)?|PT?)\s+(?:MAINT(?:AIN)?|MTN)\s+(\S+)", RegexOptions.IgnoreCase)]
     private static partial Regex ExceptMaintainRegex();
 
+    /// <summary>
+    /// A TDLS maintain altitude: feet ("5000", "10,000", "5000FT", "5000 FT") or a flight level ("FL190"), optionally with
+    /// a leading MAINTAIN and a trailing period; group <c>level</c> is a flight level, group <c>feet</c> feet.
+    /// </summary>
+    [GeneratedRegex(@"^(?:MAINTAIN\s+)?(?:FL(?<level>\d{1,3})|(?<feet>\d{1,3}(?:,\d{3})+|\d+)\s*(?:FT)?)\.?$", RegexOptions.IgnoreCase)]
+    private static partial Regex TdlsAltitudeRegex();
+
     private static TdlsConfig? FindTdlsConfigForAirport(FacilityConfig facility, string normalizedAirport)
     {
         if (facility.TdlsConfiguration is not null && NormalizeFaaAirport(facility.Id).Equals(normalizedAirport, StringComparison.OrdinalIgnoreCase))
@@ -1910,6 +1917,11 @@ public static partial class ArtccConfigResolver
 
     private static string NormalizeFaaAirport(string airportId) => airportId.Length == 4 && (airportId[0] is 'K' or 'k') ? airportId[1..] : airportId;
 
+    /// <summary>
+    /// The feet of a TDLS altitude in any spelling the live configs use: full feet ("5000", "10,000", "5000FT", "5000 FT"),
+    /// a flight level ("FL190"), or either with a leading MAINTAIN or a trailing period; null for blank, zero, malformed or
+    /// out-of-range text.
+    /// </summary>
     private static int? ParseTdlsAltitudeFt(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -1917,19 +1929,26 @@ public static partial class ArtccConfigResolver
             return null;
         }
 
-        // TDLS altitudes are published as full feet ("4000", "5000", sometimes "4000FT") or as a flight level ("FL190").
-        ReadOnlySpan<char> span = raw.AsSpan().Trim();
-        if (span.StartsWith("FL", StringComparison.OrdinalIgnoreCase))
+        Match match = TdlsAltitudeRegex().Match(raw.Trim());
+        if (!match.Success)
         {
-            return int.TryParse(span[2..], NumberStyles.None, CultureInfo.InvariantCulture, out int level) && (level > 0) ? level * 100 : null;
+            return null;
         }
 
-        if (span.EndsWith("FT", StringComparison.OrdinalIgnoreCase))
+        if (match.Groups["level"].Success)
         {
-            span = span[..^2].Trim();
+            return int.TryParse(match.Groups["level"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int level) && (level > 0)
+                ? level * 100
+                : null;
         }
 
-        return int.TryParse(span, out int ft) && (ft > 0) ? ft : null;
+        string feet = match.Groups["feet"].Value.Replace(",", "", StringComparison.Ordinal);
+        if (!int.TryParse(feet, NumberStyles.None, CultureInfo.InvariantCulture, out int altitude))
+        {
+            return null;
+        }
+
+        return altitude > 0 ? altitude : null;
     }
 }
 
