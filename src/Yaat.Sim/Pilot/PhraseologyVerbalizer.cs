@@ -5,6 +5,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Speech;
 
@@ -1111,7 +1112,8 @@ public static class PhraseologyVerbalizer
     /// same start: the first uncleared hold short that stops the aircraft, the destination runway's own bar skipped. Null when
     /// the walk reaches the route's end, or a bar of <see cref="TaxiRouteReadbackInputs.UnclearedBars"/> ends it.
     /// </summary>
-    internal static HoldShortPoint? RouteReadbackStop(TaxiRouteReadbackInputs inputs) => WalkToFirstStop(inputs, WalkStart(inputs), false, []).Stop;
+    internal static HoldShortPoint? RouteReadbackStop(TaxiRouteReadbackInputs inputs) =>
+        WalkFromStart(inputs, WalkStart(inputs), null, false, []).Stop;
 
     /// <summary>The segment a route readback's walk starts on: <see cref="TaxiRouteReadbackInputs.StartSegment"/>, at least 0.</summary>
     private static int WalkStart(TaxiRouteReadbackInputs inputs) => Math.Max(0, inputs.StartSegment);
@@ -1132,7 +1134,7 @@ public static class PhraseologyVerbalizer
         int start = WalkStart(inputs);
         List<RunwayCrossing> crossings = StartNodeCrossings(inputs, start, released);
         int startCrossings = crossings.Count;
-        (HoldShortPoint? stop, int lastSegment, bool endsAtUnclearedBar) = WalkToFirstStop(inputs, start, stopAtDestinationRunway, crossings);
+        (HoldShortPoint? stop, int lastSegment, bool endsAtUnclearedBar) = WalkFromStart(inputs, start, released, stopAtDestinationRunway, crossings);
         return new TaxiRouteClauses(
             RenderRouteLegs(inputs, lastSegment, fmt),
             [.. crossings.Take(startCrossings).Select(c => c with { Runway = $"runway {fmt.Runway(c.Runway)}" })],
@@ -1173,6 +1175,45 @@ public static class PhraseologyVerbalizer
         }
 
         return crossings;
+    }
+
+    /// <summary>
+    /// The bar segment <paramref name="start"/> of <paramref name="route"/> leaves from when it ends the no-destination route
+    /// there (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>) or is the controller's explicit hold short of a runway, and
+    /// <paramref name="readCleared"/> does not read it as cleared: the aircraft holds short at it, so a readback stops before
+    /// anything past it. Null otherwise.
+    /// </summary>
+    internal static HoldShortPoint? HeldStartBar(TaxiRoute route, int start, Func<HoldShortPoint, bool> readCleared) =>
+        start >= route.Segments.Count
+            ? null
+            : route.HoldShortPoints.Find(h =>
+                (h.NodeId == route.Segments[start].FromNodeId) && StopsAtStart(h) && (h.TargetName is { Length: > 0 }) && !readCleared(h)
+            );
+
+    private static bool StopsAtStart(HoldShortPoint bar) =>
+        bar.EndsNoDestinationRoute || ((bar.Reason == HoldShortReason.ExplicitHoldShort) && HoldingShortPhase.ProtectsRunway(bar));
+
+    /// <summary>
+    /// <see cref="WalkToFirstStop"/>, stopping first at a held start bar (<see cref="HeldStartBar"/>), <paramref name="released"/>
+    /// read as cleared. A route held at its start bar reads the leg leaving the bar, the taxiway the aircraft is on, as the same
+    /// TAXI from one edge earlier does; so does one whose free-space approach leg, which names no taxiway, ends at that bar.
+    /// </summary>
+    private static (HoldShortPoint? Stop, int LastSegment, bool EndsAtUnclearedBar) WalkFromStart(
+        TaxiRouteReadbackInputs inputs,
+        int start,
+        HoldShortPoint? released,
+        bool stopAtDestinationRunway,
+        List<RunwayCrossing> crossings
+    )
+    {
+        if (HeldStartBar(inputs.Route, start, h => IsReadCleared(inputs, h) || ReferenceEquals(h, released)) is { } startBar)
+        {
+            return inputs.UnclearedBars.Any(bar => ReferenceEquals(bar, startBar)) ? (null, start, true) : (startBar, start, false);
+        }
+
+        (HoldShortPoint? stop, int last, bool endsAtUnclearedBar) = WalkToFirstStop(inputs, start, stopAtDestinationRunway, crossings);
+        bool atStartBar = (stop is { EndsNoDestinationRoute: true }) && (last + 1 < inputs.Route.Segments.Count);
+        return (stop, atStartBar ? last + 1 : last, endsAtUnclearedBar);
     }
 
     /// <summary>

@@ -1677,10 +1677,16 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The index of the segment ending at the first hold short the TAXI readback stops at
     /// (<see cref="PhraseologyVerbalizer.RenderRouteToFirstStop"/>): an uncleared named one, or one of
-    /// <paramref name="unclearedBars"/>, other than the destination runway's own bar; the segment count when none.
+    /// <paramref name="unclearedBars"/>, other than the destination runway's own bar; the segment count when none. -1 when the
+    /// readback stops at the bar the route starts on (<see cref="PhraseologyVerbalizer.HeldStartBar"/>).
     /// </summary>
     private static int FirstStopSegment(TaxiRoute route, IReadOnlyCollection<HoldShortPoint> unclearedBars)
     {
+        if (PhraseologyVerbalizer.HeldStartBar(route, 0, hs => IsReadCleared(hs, unclearedBars)) is not null)
+        {
+            return -1;
+        }
+
         for (int i = 0; i < route.Segments.Count; i++)
         {
             int node = route.Segments[i].ToNodeId;
@@ -1909,9 +1915,15 @@ public static partial class GroundCommandHandler
         return null;
     }
 
-    /// <summary>Whether <paramref name="next"/>, an uncleared hold short ahead, is reached before <paramref name="released"/>.</summary>
+    /// <summary>
+    /// Whether <paramref name="next"/>, an uncleared hold short ahead, is reached before <paramref name="released"/>; never when
+    /// the current segment leaves the released bar.
+    /// </summary>
     private static bool StopsBefore(TaxiRoute route, HoldShortPoint? next, HoldShortPoint released) =>
-        (next is not null) && !ReferenceEquals(next, released) && (route.SegmentIndexAhead(next.NodeId) < route.SegmentIndexAhead(released.NodeId));
+        (next is not null)
+        && !ReferenceEquals(next, released)
+        && !IsAtCurrentSegmentStart(route, released)
+        && (route.SegmentIndexAhead(next.NodeId) < route.SegmentIndexAhead(released.NodeId));
 
     /// <summary>
     /// The clearance's taxiways after the last one the route drives (<see cref="TaxiRoute.ClearanceTaxiways"/>), by the same rule
@@ -5491,33 +5503,115 @@ public static partial class GroundCommandHandler
             return keep;
         }
 
-        var runwayBars = complete.HoldShortPoints.Where(IsRunwayHold).Select(h => h.NodeId).ToHashSet();
-        int barKeep = -1;
-        RunwayIdentifier? barRunway = null;
-        bool onPavementSinceBar = false;
-        for (int i = 0; i < keep; i++)
-        {
-            int nodeId = complete.Segments[i].ToNodeId;
-            GroundNode? node = layout.Nodes.GetValueOrDefault(nodeId);
-            if (runwayBars.Contains(nodeId))
-            {
-                (barKeep, onPavementSinceBar) = (HoldShortAnnotator.IsBarLeavingRunway(layout, complete.Segments[i]) ? -1 : i + 1, false);
-                barRunway = node?.RunwayId;
-                continue;
-            }
-
-            bool centreline = IsOnRunwayCentreline(node);
-            barKeep = (barKeep > 0) && onPavementSinceBar && !centreline && (node?.Type == GroundNodeType.RunwayHoldShort) ? -1 : barKeep;
-            onPavementSinceBar |=
-                centreline || ((barRunway is { } crossed) && HoldShortAnnotator.VirtualSegmentCrossesRunway(layout, complete.Segments[i], crossed));
-        }
-
+        int barKeep = NearSideBarKeep(complete, layout, keep, initialBar: null);
         if (barKeep > 0)
         {
             return barKeep;
         }
 
         return IsOnRunwayCentreline(layout.Nodes.GetValueOrDefault(complete.Segments[keep - 1].ToNodeId)) ? -1 : keep;
+    }
+
+    /// <summary>
+    /// True when <paramref name="complete"/>'s first node carries a <see cref="HoldShortReason.RunwayCrossing"/> hold and the
+    /// near-side bar its first <paramref name="keep"/> segments resolve to, seeded with that bar, is the start bar itself: a
+    /// destination-less route that begins on a runway bar is held there, as one beginning one edge earlier is
+    /// (<see cref="HoldShortBeforeTaxiway"/>).
+    /// </summary>
+    internal static bool CutLandsOnStartBar(TaxiRoute complete, AirportGroundLayout layout, int keep)
+    {
+        if ((complete.Segments.Count == 0) || (keep <= 0))
+        {
+            return false;
+        }
+
+        int startNodeId = complete.Segments[0].FromNodeId;
+        HoldShortPoint? startBar = complete.HoldShortPoints.FirstOrDefault(h =>
+            (h.NodeId == startNodeId) && (h.Reason == HoldShortReason.RunwayCrossing)
+        );
+        return (startBar is not null) && (NearSideBarKeep(complete, layout, keep, startBar) == 0);
+    }
+
+    /// <summary>
+    /// The segment count that ends at the near-side runway bar on the first <paramref name="keep"/> segments of
+    /// <paramref name="complete"/>, counting the start bar <paramref name="initialBar"/> (the route's first node, when given) as
+    /// 0; -1 when the cut is past the bar or it was invalidated by crossing its runway to another bar.
+    /// </summary>
+    private static int NearSideBarKeep(TaxiRoute complete, AirportGroundLayout layout, int keep, HoldShortPoint? initialBar)
+    {
+        var runwayBars = complete.HoldShortPoints.Where(IsRunwayHold).Select(h => h.NodeId).ToHashSet();
+        var state = NearSideBarState.Start(runwayBars, initialBar, layout);
+        int limit = Math.Min(keep, complete.Segments.Count);
+        for (int i = 0; i < limit; i++)
+        {
+            state = StepNearSideBar(state, complete.Segments[i], layout, i);
+        }
+
+        return state.BarKeep;
+    }
+
+    private static NearSideBarState StepNearSideBar(NearSideBarState state, TaxiRouteSegment segment, AirportGroundLayout layout, int index)
+    {
+        GroundNode? node = layout.Nodes.GetValueOrDefault(segment.ToNodeId);
+        if (state.RunwayBars.Contains(segment.ToNodeId))
+        {
+            return AtNearSideBar(state, layout, segment, node, index);
+        }
+
+        bool centreline = IsOnRunwayCentreline(node);
+        bool dropBar = (state.BarKeep >= 0) && state.OnPavementSinceBar && !centreline && (node?.Type == GroundNodeType.RunwayHoldShort);
+        bool onPavement = state.OnPavementSinceBar || CrossesRunwayPavement(state.BarRunway, layout, segment, centreline);
+        return state with { BarKeep = dropBar ? -1 : state.BarKeep, OnPavementSinceBar = onPavement };
+    }
+
+    private static NearSideBarState AtNearSideBar(
+        NearSideBarState state,
+        AirportGroundLayout layout,
+        TaxiRouteSegment segment,
+        GroundNode? node,
+        int index
+    )
+    {
+        bool leaving = HoldShortAnnotator.IsBarLeavingRunway(layout, segment);
+        if (leaving && PreservesSeededStartBar(state, node))
+        {
+            return state;
+        }
+
+        return state with
+        {
+            BarKeep = leaving ? -1 : index + 1,
+            OnPavementSinceBar = false,
+            BarRunway = node?.RunwayId,
+        };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="node"/>, a bar the route leaves a runway by, is a far-side bar of the seeded start bar's own
+    /// runway, reached with no pavement seen crossed since the start bar: the start bar stays the route's near-side bar. A route
+    /// seen to cross the runway drops it, as it drops a bar reached by a segment.
+    /// </summary>
+    private static bool PreservesSeededStartBar(NearSideBarState state, GroundNode? node) =>
+        (state.BarKeep == 0)
+        && !state.OnPavementSinceBar
+        && (state.BarRunway is { } seeded)
+        && (node?.RunwayId is { } barRunway)
+        && seeded.Equals(barRunway);
+
+    private static bool CrossesRunwayPavement(RunwayIdentifier? barRunway, AirportGroundLayout layout, TaxiRouteSegment segment, bool centreline) =>
+        centreline || ((barRunway is { } crossed) && HoldShortAnnotator.VirtualSegmentCrossesRunway(layout, segment, crossed));
+
+    private readonly record struct NearSideBarState(HashSet<int> RunwayBars, int BarKeep, RunwayIdentifier? BarRunway, bool OnPavementSinceBar)
+    {
+        public static NearSideBarState Start(HashSet<int> runwayBars, HoldShortPoint? initialBar, AirportGroundLayout layout)
+        {
+            if (initialBar is not { } bar)
+            {
+                return new NearSideBarState(runwayBars, -1, null, false);
+            }
+
+            return new NearSideBarState(runwayBars, 0, layout.Nodes.GetValueOrDefault(bar.NodeId)?.RunwayId, false);
+        }
     }
 
     private static bool IsOnRunwayCentreline(GroundNode? node) => (node is not null) && AirportGroundLayout.HasRunwayCenterlineEdge(node);
@@ -9323,8 +9417,11 @@ public static partial class GroundCommandHandler
     /// route that starts at the bar the aircraft stands at).
     /// </summary>
     private static bool IsBarStillToCross(TaxiRoute route, HoldShortPoint hs) =>
-        (route.SegmentIndexAhead(hs.NodeId) != int.MaxValue)
-        || ((route.CurrentSegmentIndex < route.Segments.Count) && (route.Segments[route.CurrentSegmentIndex].FromNodeId == hs.NodeId));
+        (route.SegmentIndexAhead(hs.NodeId) != int.MaxValue) || IsAtCurrentSegmentStart(route, hs);
+
+    /// <summary>Whether <paramref name="hs"/> lies at the node the aircraft's current segment on <paramref name="route"/> leaves from.</summary>
+    private static bool IsAtCurrentSegmentStart(TaxiRoute route, HoldShortPoint hs) =>
+        (route.CurrentSegmentIndex < route.Segments.Count) && (route.Segments[Math.Max(0, route.CurrentSegmentIndex)].FromNodeId == hs.NodeId);
 
     /// <summary>
     /// The OK of a route pre-clearance: held at another bar the aircraft goes nowhere yet; rolling, it reads on from the first
@@ -10230,9 +10327,7 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// Bare <c>CROSS</c> (no runway argument). Clears exactly one — the next
     /// uncleared hold-short — either the current <see cref="HoldingShortPhase"/>
-    /// or the first uncleared point ahead on the taxi route. Rejects when that
-    /// hold-short is the destination runway (use CTO/LUAW) and when there is no
-    /// remaining uncleared hold-short.
+    /// or the next one on the taxi route (<see cref="TryPreClearNextHoldShort"/>).
     /// </summary>
     private static CommandResult TryCrossNextHoldShort(
         AircraftState aircraft,
@@ -10281,9 +10376,26 @@ public static partial class GroundCommandHandler
             return new CommandResult(false, "No taxi route assigned");
         }
 
+        return TryPreClearNextHoldShort(aircraft, cross, route, layout, activeRunways);
+    }
+
+    /// <summary>
+    /// Bare <c>CROSS</c> while rolling: clears the next uncleared hold-short on <paramref name="route"/>, the bar the current
+    /// segment leaves from included (<see cref="HeldBarAtCurrentSegmentStart"/>), with the far bar of the runway it crosses
+    /// (<see cref="ClearFarBarOf"/>). Rejects when that hold-short is the destination runway (use CTO/LUAW) and when there is no
+    /// remaining uncleared hold-short.
+    /// </summary>
+    private static CommandResult TryPreClearNextHoldShort(
+        AircraftState aircraft,
+        CrossRunwayCommand cross,
+        TaxiRoute route,
+        AirportGroundLayout? layout,
+        ActiveRunways activeRunways
+    )
+    {
         // Route order, not HoldShortPoints list order: a hold short added while taxiing is appended to the list, so a
         // list-order pick can name a bar the aircraft reaches later than the one it added.
-        HoldShortPoint? next = route.NextUnclearedHoldShortAhead();
+        HoldShortPoint? next = HeldBarAtCurrentSegmentStart(route) ?? route.NextUnclearedHoldShortAhead();
         if (next is null)
         {
             return new CommandResult(false, "No upcoming hold-short to cross");
@@ -10295,6 +10407,7 @@ public static partial class GroundCommandHandler
         }
 
         next.IsCleared = true;
+        ClearFarBarOf(route, next, ResolvedLayout(aircraft, layout));
         return CommandDispatcher.Ok(DescribeHoldShortRelease(aircraft, next.TargetName, ResolvedLayout(aircraft, layout), activeRunways)) with
         {
             PilotReadback = CrossContinuationReadback(
@@ -10305,6 +10418,31 @@ public static partial class GroundCommandHandler
                 layout
             ),
         };
+    }
+
+    /// <summary>
+    /// The uncleared hold short at the node the current segment of <paramref name="route"/> leaves from: the bar a route starts
+    /// on, still ahead of the aircraft's nose. Null when there is none, and for a destination runway's bar.
+    /// </summary>
+    private static HoldShortPoint? HeldBarAtCurrentSegmentStart(TaxiRoute route) =>
+        route.HoldShortPoints.Find(hs => !hs.IsCleared && (hs.Reason != HoldShortReason.DestinationRunway) && IsAtCurrentSegmentStart(route, hs));
+
+    /// <summary>
+    /// Clears the next hold short past <paramref name="crossed"/>, a bar just cleared, when it is the bar <paramref name="route"/>
+    /// leaves the same runway by, the controller's own hold short of that runway included: one crossing, so the aircraft never
+    /// stops on the runway at its far bar.
+    /// </summary>
+    private static void ClearFarBarOf(TaxiRoute route, HoldShortPoint crossed, AirportGroundLayout? layout)
+    {
+        if (
+            (layout is not null)
+            && (route.NextUnclearedHoldShortAhead() is { Reason: HoldShortReason.RunwayCrossing or HoldShortReason.ExplicitHoldShort } far)
+            && (far.TargetName == crossed.TargetName)
+            && HoldShortAnnotator.IsBarLeavingRunway(layout, route.Segments[route.SegmentIndexAhead(far.NodeId)])
+        )
+        {
+            far.IsCleared = true;
+        }
     }
 
     /// <summary>

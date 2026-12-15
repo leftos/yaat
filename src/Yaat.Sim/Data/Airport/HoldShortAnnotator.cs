@@ -636,21 +636,7 @@ public static class HoldShortAnnotator
         switch (plan.Outcome)
         {
             case ExplicitHoldShortOutcome.ReArm when plan.Existing is { } existing:
-                existing.Reason = HoldShortReason.ExplicitHoldShort;
-                existing.IsCleared = false;
-                existing.ClearedByAutoCross = false;
-                // A re-armed bar is a fresh instruction: its envelope window is judged again, and a window stop moved for the old
-                // one is placed afresh. An unable bar keeps its moved stop, which is where the aircraft can stop.
-                existing.WindowJudged = false;
-                if (!existing.Unable)
-                {
-                    existing.StopMoved = false;
-                }
-
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[HoldShortAnnotator] Explicit HS {Target}: re-armed hold-short at node {NodeId}", target, existing.NodeId);
-                }
+                ReArm(route, existing, target);
                 break;
 
             case ExplicitHoldShortOutcome.Add:
@@ -673,6 +659,35 @@ public static class HoldShortAnnotator
             case ExplicitHoldShortOutcome.NotOnRoute:
             default:
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Re-arms <paramref name="existing"/> as the controller's own hold short. A bar the route goes on past no longer ends a
+    /// no-destination route (<see cref="HoldShortPoint.EndsNoDestinationRoute"/>), so a CROSS releases it like any mid-route hold;
+    /// the hold at the route's last node still does.
+    /// </summary>
+    private static void ReArm(TaxiRoute route, HoldShortPoint existing, HoldShortTarget target)
+    {
+        existing.Reason = HoldShortReason.ExplicitHoldShort;
+        existing.IsCleared = false;
+        existing.ClearedByAutoCross = false;
+        if ((route.Segments.Count > 0) && (route.Segments[^1].ToNodeId != existing.NodeId))
+        {
+            existing.EndsNoDestinationRoute = false;
+        }
+
+        // A re-armed bar is a fresh instruction: its envelope window is judged again, and a window stop moved for the old
+        // one is placed afresh. An unable bar keeps its moved stop, which is where the aircraft can stop.
+        existing.WindowJudged = false;
+        if (!existing.Unable)
+        {
+            existing.StopMoved = false;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[HoldShortAnnotator] Explicit HS {Target}: re-armed hold-short at node {NodeId}", target, existing.NodeId);
         }
     }
 

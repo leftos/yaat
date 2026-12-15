@@ -644,9 +644,9 @@ public static class RouteMaterialiser
     /// <summary>
     /// When the route begins ON a runway hold-short bar and goes on to cross that runway, annotate
     /// the start bar as the crossing's entry side and seed it so the far-side bar is dropped as its
-    /// exit pair. The aircraft is already standing at the holding position, so that bar — not the
-    /// one across the runway — is where "hold short of X" applies; binding the far bar instead would
-    /// send the aircraft over the runway to reach its own hold-short (issue #316).
+    /// exit pair. The aircraft may be standing at the holding position or up to an edge length short
+    /// of it, so that bar — not the one across the runway — is where "hold short of X" applies;
+    /// binding the far bar instead would send the aircraft over the runway to reach its own hold-short.
     ///
     /// A route that begins at a single-sided exit bar (just vacated the runway and never crosses it
     /// again) is not a crossing: its next hold-short is a genuine new entry. Its start bar is still the route's hold for

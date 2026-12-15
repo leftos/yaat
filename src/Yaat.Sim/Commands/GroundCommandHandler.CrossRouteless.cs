@@ -382,11 +382,15 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Whether <paramref name="hs"/> is the runway bar ahead that a destination-less route ends at: a CROSS of it extends the route
-    /// across, since the route was issued only up to it.
+    /// Whether <paramref name="hs"/> is the runway bar ahead that a destination-less route ends at, its last segment ending at
+    /// the bar: a CROSS of it extends the route across, since the route was issued only up to it.
     /// </summary>
     private static bool IsRouteEndBarAhead(TaxiRoute route, HoldShortPoint hs) =>
-        hs.EndsNoDestinationRoute && (hs.Reason == HoldShortReason.RunwayCrossing) && (route.SegmentIndexAhead(hs.NodeId) != int.MaxValue);
+        hs.EndsNoDestinationRoute
+        && (hs.Reason == HoldShortReason.RunwayCrossing)
+        && (route.Segments.Count > 0)
+        && (route.Segments[^1].ToNodeId == hs.NodeId)
+        && (route.SegmentIndexAhead(hs.NodeId) != int.MaxValue);
 
     /// <summary>
     /// <c>CROSS</c> of the runway bar a destination-less route ends at, before the aircraft reaches it: the route is extended across

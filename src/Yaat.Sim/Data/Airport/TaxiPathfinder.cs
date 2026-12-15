@@ -146,6 +146,11 @@ public static class TaxiPathfinder
         var cut = new Commands.GroundCommandHandler.TaxiwayCut(terminus, _ => advisory, EndsNoDestinationRoute: true);
         if (Commands.GroundCommandHandler.HoldShortBeforeTaxiway(route, layout, fromIndex, cut) is { } held)
         {
+            if (Commands.GroundCommandHandler.CutLandsOnStartBar(route, layout, held.Segments.Count))
+            {
+                MarkStartBarEndsRoute(held);
+            }
+
             return held;
         }
 
@@ -159,7 +164,29 @@ public static class TaxiPathfinder
             );
         }
         route.Warnings.Remove(advisory);
+        if (Commands.GroundCommandHandler.CutLandsOnStartBar(route, layout, route.Segments.Count))
+        {
+            MarkStartBarEndsRoute(route);
+        }
+
         return route;
+    }
+
+    /// <summary>
+    /// Marks the hold on <paramref name="route"/>'s start node, a runway crossing bar ending the destination-less route, so
+    /// auto-cross leaves it held.
+    /// </summary>
+    private static void MarkStartBarEndsRoute(TaxiRoute route)
+    {
+        if ((route.Segments.Count == 0) || (route.GetHoldShortAt(route.Segments[0].FromNodeId) is not { } startBar))
+        {
+            return;
+        }
+
+        if (startBar.Reason == HoldShortReason.RunwayCrossing)
+        {
+            startBar.EndsNoDestinationRoute = true;
+        }
     }
 
     /// <summary>

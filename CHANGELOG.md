@@ -28,6 +28,7 @@
 - A direct to the fix where a STAR transition or airway starts flies all of it, and DCTF with a crossing keeps the filed route.
 - A direct onto the filed STAR flies its published speeds without a descend via, as OC does.
 - Arrivals spawned on a STAR fly the speeds and crossings of the transition they join, and start no lower than its first crossing.
+- A TAXI given at or just short of a runway holds short of it until CROSS, instead of crossing it uncleared.
 
 ## v0.21.5-beta [2026/12/14]
 
