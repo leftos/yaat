@@ -388,7 +388,8 @@ changed, so the debrief result is memoized behind a 64-bit FNV-1a structural has
 folds in, for every active aircraft, its callsign / cid / `AircraftType` / `FlightPlan.Departure` /
 `FlightPlan.Destination` / `CompletionReason` / `CompletionDetail` / spawn & completion times; for every completed
 record its callsign / completion time / reason; the primary airport; and for every timeline event its `Id` /
-`Severity` / `IsActive`. If the hash matches the previous call, `_lastDebriefs` is returned unchanged. The invariant:
+`Severity` / `IsActive`, and for every callsign the `Id` of its winning top finding (`TopFinding`, shared with
+`BuildDebriefRow`; its tie-break reads `ExposureSeconds`, which is not hashed because it grows every tick). If the hash matches the previous call, `_lastDebriefs` is returned unchanged. The invariant:
 **every field `BuildDebriefRow` reads must be in the hash**, or a changed-but-unhashed field returns a stale cached
 debrief.
 
@@ -426,7 +427,7 @@ in `SameRunwaySeparationTracker.Reset` leaks across scenarios.
   while the finding is active. Because the loss is exposure-weighted, a once-`Safety` finding keeps bleeding points
   until it deactivates.
 - **The FNV debrief cache trap.** `ComputeDebriefInputsHash` must hash *every* field `BuildDebriefRow` reads (type,
-  filed endpoints, completion reason/detail, plus each timeline event's Id/severity/active flag). Add a field to the
+  filed endpoints, completion reason/detail, plus each timeline event's Id/severity/active flag and each callsign's top finding). Add a field to the
   debrief row without adding it to the hash and `BuildReport` returns a stale cached list.
 - **Two `OperationKind` enums.** The public `Training.OperationKind` (`Unknown/Departure/Arrival/Transit`, a UX label
   from the filed plan) is unrelated to the tracker's private `OperationKind` (`Departure/Landing`, the runway state

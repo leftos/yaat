@@ -5,6 +5,7 @@
 ### Fixed
 
 - RTIS with a clock position, such as "RTIS 3 5 N C172", is sent as typed even when live callsigns contain that number.
+- An aircraft's solo debrief note names its current top finding when a longer-running one overtakes it.
 
 ## v0.21.5-beta [2026/12/14]
 

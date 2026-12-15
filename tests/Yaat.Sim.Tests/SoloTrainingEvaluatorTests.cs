@@ -2270,6 +2270,53 @@ public sealed class SoloTrainingEvaluatorTests
         Assert.Single(report.ActiveEvents, e => e.Category == SoloTrainingEventCategory.RunwayWake);
     }
 
+    [Fact]
+    public void Debrief_TopFindingFlipsByExposure_NoteMustNotBeStale()
+    {
+        AircraftState x = CreateAircraft("NX", "C172", flightRules: "IFR", new LatLon(37.6213, -122.3790), altitude: 5000, isOnGround: false);
+        AircraftState y = CreateAircraft(
+            "NY",
+            "C172",
+            flightRules: "IFR",
+            GeoMath.ProjectPoint(x.Position, new TrueHeading(90), 2.5),
+            altitude: 5000,
+            isOnGround: false
+        );
+        AircraftState z = CreateAircraft("NZ", "C172", flightRules: "VFR", x.Position, altitude: 5000, isOnGround: false);
+        var evaluator = new SoloTrainingEvaluator();
+        var debriefContext = new AircraftDebriefContext([x, z], [], "SFO");
+
+        evaluator.Evaluate([x, y], scenarioElapsedSeconds: 0, AirspaceDatabase.Default);
+        evaluator.Evaluate([x, y, z], scenarioElapsedSeconds: 50, AirspaceDatabase.Default);
+        evaluator.Evaluate([x, z], scenarioElapsedSeconds: 60, AirspaceDatabase.Default);
+        SoloTrainingReportData first = evaluator.BuildReport(true, 60, new ApproachReportData([], [], 60, "N/A"), debriefContext);
+
+        AircraftDebriefData firstRow = Assert.Single(first.AircraftDebriefs, r => r.Callsign == "NX");
+        Assert.StartsWith("Safety: IFR radar separation loss", firstRow.CoachingNote);
+
+        evaluator.Evaluate([x, z], scenarioElapsedSeconds: 120, AirspaceDatabase.Default);
+        SoloTrainingReportData second = evaluator.BuildReport(true, 120, new ApproachReportData([], [], 120, "N/A"), debriefContext);
+
+        AircraftDebriefData secondRow = Assert.Single(second.AircraftDebriefs, r => r.Callsign == "NX");
+        Assert.StartsWith("Safety: Class B", secondRow.CoachingNote);
+    }
+
+    [Fact]
+    public void BuildReport_ActiveFindingGrowsWithoutWinnerChange_ReusesCachedDebriefList()
+    {
+        (AircraftState x, AircraftState y) = CreateConflictingIfrPair();
+        var evaluator = new SoloTrainingEvaluator();
+        var debriefContext = new AircraftDebriefContext([x, y], [], "SFO");
+
+        evaluator.Evaluate([x, y], scenarioElapsedSeconds: 60, AirspaceDatabase.Default);
+        SoloTrainingReportData first = evaluator.BuildReport(true, 60, new ApproachReportData([], [], 60, "N/A"), debriefContext);
+
+        evaluator.Evaluate([x, y], scenarioElapsedSeconds: 61, AirspaceDatabase.Default);
+        SoloTrainingReportData second = evaluator.BuildReport(true, 61, new ApproachReportData([], [], 61, "N/A"), debriefContext);
+
+        Assert.Same(first.AircraftDebriefs, second.AircraftDebriefs);
+    }
+
     private static AircraftState CreateAircraft(
         string callsign,
         string type,

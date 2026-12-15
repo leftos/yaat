@@ -500,12 +500,6 @@ public sealed class SoloTrainingEvaluator
             return [];
         }
 
-        long hash = ComputeDebriefInputsHash(timeline, debriefContext);
-        if (_lastDebriefs is not null && _lastDebriefHash == hash)
-        {
-            return _lastDebriefs;
-        }
-
         // Group findings by participating callsign. SoloTrainingEvent.Callsigns lists every
         // aircraft involved in the finding, so the same finding shows up in both aircraft's
         // debrief blocks (which is what we want — separation losses are shared blame).
@@ -525,6 +519,12 @@ public sealed class SoloTrainingEvaluator
                 }
                 list.Add(ev);
             }
+        }
+
+        long hash = ComputeDebriefInputsHash(timeline, debriefContext, findingsByCallsign);
+        if (_lastDebriefs is not null && _lastDebriefHash == hash)
+        {
+            return _lastDebriefs;
         }
 
         var results = new List<AircraftDebriefData>(debriefContext.ActiveAircraft.Count + debriefContext.CompletedAircraft.Count);
@@ -573,8 +573,14 @@ public sealed class SoloTrainingEvaluator
     // it matches the previous call, the cached result list can be reused. Must cover
     // every field BuildDebriefForActive / BuildDebriefForCompleted consume — including
     // AircraftType and FlightPlan.Departure/Destination, which drive OperationKind
-    // classification and the displayed route.
-    private static long ComputeDebriefInputsHash(IReadOnlyList<SoloTrainingEvent> timeline, AircraftDebriefContext debriefContext)
+    // classification and the displayed route, and each callsign's winning top finding
+    // (TopFinding), whose Id drives the coaching note. ExposureSeconds is deliberately
+    // not hashed: it grows every tick while a finding stays active.
+    private static long ComputeDebriefInputsHash(
+        IReadOnlyList<SoloTrainingEvent> timeline,
+        AircraftDebriefContext debriefContext,
+        Dictionary<string, List<SoloTrainingEvent>> findingsByCallsign
+    )
     {
         // FNV-1a 64-bit basis / prime. Order-sensitive within each input list; we don't
         // need order-independence since the inputs are produced in a stable order.
@@ -614,6 +620,13 @@ public sealed class SoloTrainingEvaluator
                 h = CombineString(h, ev.Id);
                 h = Combine(h, (ulong)ev.Severity);
                 h = Combine(h, ev.IsActive ? 1UL : 0UL);
+            }
+
+            h = Combine(h, (ulong)findingsByCallsign.Count);
+            foreach (KeyValuePair<string, List<SoloTrainingEvent>> entry in findingsByCallsign)
+            {
+                h = CombineString(h, entry.Key);
+                h = CombineString(h, TopFinding(entry.Value)?.Id);
             }
 
             return (long)h;
@@ -701,7 +714,6 @@ public sealed class SoloTrainingEvaluator
         int coach = 0;
         int warning = 0;
         int safety = 0;
-        SoloTrainingEvent? topFinding = null;
         var findingIds = new List<string>(findings.Count);
 
         foreach (SoloTrainingEvent f in findings)
@@ -734,16 +746,9 @@ public sealed class SoloTrainingEvaluator
                     safety++;
                     break;
             }
-
-            // Top finding = highest severity, breaking ties by longest active exposure (most
-            // recent activity if both inactive). Mirrors the ordering used for the ActiveEvents
-            // pane so the coaching note matches what the controller sees at the top.
-            if (topFinding is null || CompareForTop(f, topFinding) > 0)
-            {
-                topFinding = f;
-            }
         }
 
+        SoloTrainingEvent? topFinding = TopFinding(findings);
         string note = AircraftDebriefCoachingTemplates.Build(operation, completionReason, completionDetail, topFinding, findings.Count);
 
         return new AircraftDebriefData(
@@ -766,6 +771,23 @@ public sealed class SoloTrainingEvaluator
             note,
             findingIds
         );
+    }
+
+    // Top finding = highest severity, breaking ties by longest active exposure (most recent
+    // activity if both inactive). Mirrors the ordering used for the ActiveEvents pane so the
+    // coaching note matches what the controller sees at the top. Shared with the debrief cache
+    // hash so the hash and the row always pick the same winner.
+    private static SoloTrainingEvent? TopFinding(List<SoloTrainingEvent> findings)
+    {
+        SoloTrainingEvent? topFinding = null;
+        foreach (SoloTrainingEvent f in findings)
+        {
+            if (topFinding is null || CompareForTop(f, topFinding) > 0)
+            {
+                topFinding = f;
+            }
+        }
+        return topFinding;
     }
 
     private static int CompareForTop(SoloTrainingEvent candidate, SoloTrainingEvent incumbent)
