@@ -158,8 +158,19 @@ public sealed class ScenarioArwyTriggersTests
         Assert.False(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY OAK 28R", 0)), "OAK", ["OAK", "SFO"]));
 
     [Fact]
-    public void CoversPrompt_NoPrimaryAndNothingOffered_NotCovered() =>
-        Assert.False(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY OAK 28R", 0)), null, []));
+    public void CoversPrompt_NoPrimaryAndNothingOffered_Covered() =>
+        Assert.True(ScenarioArwyTriggers.CoversPrompt(AtStart(("ARWY OAK 28R", 0)), null, []));
+
+    [Fact]
+    public void CoversPrompt_NoTriggersAndNoAirport_Covered()
+    {
+        Assert.True(ScenarioArwyTriggers.CoversPrompt(ActiveRunways.Empty, null, []));
+        Assert.True(ScenarioArwyTriggers.CoversPrompt(ActiveRunways.Empty, " ", []));
+    }
+
+    [Fact]
+    public void CoversPrompt_NoPrimaryButAnOfferedAirportNotSet_NotCovered() =>
+        Assert.False(ScenarioArwyTriggers.CoversPrompt(ActiveRunways.Empty, null, ["SFO"]));
 
     [Fact]
     public void StartingRunways_NoSidecar_TriggerThenRoomDefault()

@@ -72,7 +72,8 @@ public static class ScenarioArwyTriggers
     /// <summary>
     /// Whether the runways a scenario's start-time <c>ARWY</c> triggers set answer the mentor's active-runways load prompt:
     /// the primary airport and every airport the prompt offers each have runways in <paramref name="atStart"/>. The prompt
-    /// is all or nothing, since it always shows the primary airport's row; with no airport to cover it is still asked.
+    /// is all or nothing, since it always shows the primary airport's row; with no airport to ask about there is nothing to
+    /// show, so it counts as answered.
     /// </summary>
     /// <param name="atStart">The runways the scenario's start-time <c>ARWY</c> triggers set (<see cref="AtStart"/>).</param>
     /// <param name="primaryAirportId">The scenario's primary airport; null or blank adds no airport.</param>
@@ -84,7 +85,7 @@ public static class ScenarioArwyTriggers
         ArgumentNullException.ThrowIfNull(offeredAirports);
         List<string> asked = [.. string.IsNullOrWhiteSpace(primaryAirportId) ? offeredAirports : offeredAirports.Prepend(primaryAirportId)];
         var covered = new HashSet<string>(atStart.Airports, StringComparer.Ordinal);
-        return (asked.Count > 0) && asked.All(airport => covered.Contains(NavigationDatabase.NormalizeAirport(airport)));
+        return asked.All(airport => covered.Contains(NavigationDatabase.NormalizeAirport(airport)));
     }
 
     /// <summary>

@@ -11,6 +11,7 @@
 
 - RTIS with a clock position, such as "RTIS 3 5 N C172", is sent as typed even when live callsigns contain that number.
 - An aircraft's solo debrief note names its current top finding when a longer-running one overtakes it.
+- Loading a centre scenario that names no airport no longer opens an Active Runways prompt that can only be cancelled.
 - Dropping a blank strip into another vStrips rack moves it, with its text and ink, instead of leaving a copy behind.
 - TAXI follows each taxiway as drawn at airports such as ATL, LAX, MDW and SEA, and holds short on both names of a shared taxiway.
 - A scenario's ARWY trigger set for after the start now changes the room's active runways at its time, and again after a restart.
