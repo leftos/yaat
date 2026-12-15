@@ -91,20 +91,26 @@ public class OakCrossingHoldClearanceTests(ITestOutputHelper output, OakPrefixFi
     }
 
     /// <summary>
-    /// Held short of 28R/10L on J on the way to 28L, a bare <c>CTO</c> departs the crossed runway from J, and the readback names
-    /// the departure point as a named-runway CTO there does.
+    /// Held short of 28R on the way to 28L, a bare <c>CTO</c>, <c>CTOMLT</c> or <c>LUAW</c> is judged as one for the assigned runway
+    /// 28L: the pilot says unable to cross 28R and nothing changes.
     /// </summary>
-    [Fact]
-    public void CrossingHoldOf28R_BareCto_Departs28RAtJ()
+    [Theory]
+    [InlineData("CTO")]
+    [InlineData("CTOMLT")]
+    [InlineData("LUAW")]
+    public void CrossingHoldOf28R_BareTakeoffOrLineUp_SaysUnableNeedToCross28R(string command)
     {
         SimulationEngine engine = EngineHoldingShortOfRunway("TAXI D J RWY 28L", HoldShortReason.RunwayCrossing);
+        HoldingShortPhase holding = Assert.IsType<HoldingShortPhase>(engine.FindAircraft(Callsign)!.Phases?.CurrentPhase);
 
-        CommandResult cto = SendCto(engine, "CTO");
+        CommandResult result = AssertRefusedSaying(engine, command, ", unable, need to cross runway two eight right");
 
-        Output.WriteLine($"[CTO] assigned={engine.FindAircraft(Callsign)!.Phases?.AssignedRunway?.Designator}");
-        AssertReadsBack28RAtJ(engine, cto);
-        AircraftState rolling = TickUntil(engine, a => a.Phases?.CurrentPhase is TakeoffPhase, NamedRunwayTakeoffLimitSeconds, "in TakeoffPhase");
-        Assert.Equal("28R", rolling.Phases?.AssignedRunway?.Designator);
+        Assert.Equal("unable, need to cross runway 28R", result.PilotUnable?.Terminal);
+        TickUnableHoldCheck(engine);
+        AircraftState after = engine.FindAircraft(Callsign)!;
+        Assert.Same(holding, after.Phases?.CurrentPhase);
+        Assert.Equal("28L", after.Phases?.AssignedRunway?.Designator);
+        Assert.Null(after.Phases?.DepartureClearance);
     }
 
     /// <summary>
@@ -158,6 +164,26 @@ public class OakCrossingHoldClearanceTests(ITestOutputHelper output, OakPrefixFi
         HoldingShortPhase holding = AssertHeldShortOfExplicitRunwayHold(engine);
 
         CommandResult result = AssertRefusedSaying(engine, "CTO 28L", ", unable, need to cross runway two eight right");
+
+        Assert.Equal("unable, need to cross runway 28R", result.PilotUnable?.Terminal);
+        TickUnableHoldCheck(engine);
+        AircraftState after = engine.FindAircraft(Callsign)!;
+        Assert.Same(holding, after.Phases?.CurrentPhase);
+        Assert.Equal("28L", after.Phases?.AssignedRunway?.Designator);
+        Assert.Null(after.Phases?.DepartureClearance);
+    }
+
+    /// <summary>
+    /// Held short of 28R on J, a crossing on the way to 28L that the controller re-armed with <c>HS 28R</c>: a bare <c>CTO</c> is
+    /// judged as one for 28L, so the pilot says unable to cross 28R and nothing changes.
+    /// </summary>
+    [Fact]
+    public void ExplicitHsCrossingHoldOf28R_BareCto_SaysUnableNeedToCross28R()
+    {
+        SimulationEngine engine = EngineHoldingShortOfRunway("TAXI D J HS 28R RWY 28L", HoldShortReason.ExplicitHoldShort);
+        HoldingShortPhase holding = AssertHeldShortOfExplicitRunwayHold(engine);
+
+        CommandResult result = AssertRefusedSaying(engine, "CTO", ", unable, need to cross runway two eight right");
 
         Assert.Equal("unable, need to cross runway 28R", result.PilotUnable?.Terminal);
         TickUnableHoldCheck(engine);
@@ -433,6 +459,23 @@ public class OakCrossingHoldClearanceTests(ITestOutputHelper output, OakPrefixFi
         SimulationEngine engine = EngineHoldingShortOfRunway("TAXI D J RWY 28L", HoldShortReason.RunwayCrossing);
 
         CommandResult cto = SendCto(engine, "CROSS 28R, CTO 28L");
+
+        Assert.Contains("28L", cto.PilotReadback?.Speech.Terminal ?? "");
+        Assert.DoesNotContain("cleared for takeoff runway 28R", cto.PilotReadback?.Speech.Terminal ?? "");
+        AircraftState airborne = TickUntil(engine, a => !a.IsOnGround, CtoToTakeoffLimitSeconds, "airborne");
+        Assert.Equal("28L", airborne.Phases?.AssignedRunway?.Designator);
+    }
+
+    /// <summary>
+    /// At the crossing hold of 28R on the way to 28L (<c>TAXI D J RWY 28L</c>), <c>CROSS 28R, CTO</c> in one block crosses 28R and
+    /// departs 28L: the crossing is applied first, so the bare takeoff clearance has nothing left to cross.
+    /// </summary>
+    [Fact]
+    public void CrossingHoldOf28R_Cross28RWithBareCto_Departs28L()
+    {
+        SimulationEngine engine = EngineHoldingShortOfRunway("TAXI D J RWY 28L", HoldShortReason.RunwayCrossing);
+
+        CommandResult cto = SendCto(engine, "CROSS 28R, CTO");
 
         Assert.Contains("28L", cto.PilotReadback?.Speech.Terminal ?? "");
         Assert.DoesNotContain("cleared for takeoff runway 28R", cto.PilotReadback?.Speech.Terminal ?? "");

@@ -19,6 +19,7 @@
 - A direct to a fix inside the filed SID, STAR or airway is accepted without DCTF and keeps the rest of the filed route.
 - Once an approach is cleared, DCT takes the fixes of its missed approach without DCTF.
 - With the pilot-reaction delay on, a new command cancels an older AT or WAIT on the same axis when sent, as without the delay.
+- A bare CTO or LUAW while holding short of a runway the aircraft only crosses is refused instead of using that runway.
 - Departures on SIDs at airports such as Denver, Atlanta and Burbank level at the published initial altitude instead of climbing to their filed cruise.
 
 ## v0.21.5-beta [2026/12/14]

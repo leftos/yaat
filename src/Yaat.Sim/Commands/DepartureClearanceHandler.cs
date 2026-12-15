@@ -231,11 +231,11 @@ internal static class DepartureClearanceHandler
     /// A takeoff or line-up-and-wait clearance that may name a runway (<see cref="ClearedForTakeoffCommand.Runway"/>,
     /// <see cref="LineUpAndWaitCommand.Runway"/>), cleared by <paramref name="clear"/> as a bare one once the named runway is judged.
     /// At a taxiway hold short the implicit taxi there judges it (<see cref="TakeoffFromTaxiwayHold"/>), so the clearance goes ahead.
-    /// At the hold short of a runway crossed on the way to the assigned one, <see cref="JudgeAtCrossingHold"/> judges it. Anywhere
-    /// else (lined up, at a runway hold short, taxiing) it is matched end for end against the reference runway: the assigned runway,
-    /// else the runway held short of, else the runway the taxi route departs from. A different end draws the pilot's query
-    /// ("confirm runway 28L? we're lined up on runway 28R") and nothing changes; with no reference runway the clearance goes ahead
-    /// and the named runway is assigned once it succeeds.
+    /// At the hold short of a runway crossed on the way to the assigned one, <see cref="JudgeAtCrossingHold"/> judges it, a bare
+    /// clearance as one for the assigned runway. Anywhere else (lined up, at a runway hold short, taxiing) it is matched end for end
+    /// against the reference runway: the assigned runway, else the runway held short of, else the runway the taxi route departs from.
+    /// A different end draws the pilot's query ("confirm runway 28L? we're lined up on runway 28R") and nothing changes; with no
+    /// reference runway the clearance goes ahead and the named runway is assigned once it succeeds.
     /// </summary>
     internal static CommandResult ClearNamingRunway(
         string? namedRunway,
@@ -245,14 +245,20 @@ internal static class DepartureClearanceHandler
         Func<CommandResult> clear
     )
     {
-        if ((namedRunway is null) || IsAtTaxiwayHold(aircraft, currentPhase))
+        if (IsAtTaxiwayHold(aircraft, currentPhase))
         {
             return clear();
         }
 
         if ((currentPhase is HoldingShortPhase holding) && (CrossingHold(aircraft, holding) is { } crossing))
         {
-            return JudgeAtCrossingHold(aircraft, holding, crossing, namedRunway, activeRunways) ?? clear();
+            string runway = namedRunway ?? crossing.Assigned.Designator;
+            return JudgeAtCrossingHold(aircraft, holding, crossing, runway, activeRunways) ?? clear();
+        }
+
+        if (namedRunway is null)
+        {
+            return clear();
         }
 
         if (ReferenceTakeoffRunway(aircraft, currentPhase, activeRunways) is { } reference)
