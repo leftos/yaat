@@ -197,7 +197,8 @@ public static partial class PilotResponder
         CommandResult result = applied.Result;
         ActiveRunways activeRunways = applied.ActiveRunways;
         var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables);
-        CompoundCommand compound = WithReRouteAsTaxi(applied.Compound, result.ReRouteAppliedAs);
+        // A CROSS chained behind a TAXI was flown as that TAXI's own crossing, so it is said once, in the route.
+        CompoundCommand compound = WithReRouteAsTaxi(CommandDispatcher.FoldCrossingsIntoTaxi(applied.Compound), result.ReRouteAppliedAs);
         if (
             (result.EffectiveCommand is TaxiAutoCommand effectiveAuto)
             && (compound.Blocks.SelectMany(b => b.Commands).OfType<TaxiAutoCommand>().FirstOrDefault() is { } issuedAuto)

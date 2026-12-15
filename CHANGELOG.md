@@ -34,6 +34,7 @@
 - An altitude given with a pattern entry, such as "ERD 28R, CM 015", is flown on the entry instead of being dropped.
 - CTOPP with a direct or a heading departs on it instead of dropping it and hovering.
 - A queued "PUSH; FH 270, TAXI B3" is refused with a warning when the push ends instead of waiting forever.
+- "TAXI B W 30; CROSS 28R" clears the crossing at once, as "TAXI B W 30 CROSS 28R" does, instead of stopping at the bar first.
 
 ## v0.21.5-beta [2026/12/14]
 

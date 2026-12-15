@@ -105,6 +105,8 @@ A `CROSS` that releases a hold with no ground layout (the aircraft's and the dis
 
 Held short of a *runway*, `CommandDispatcher.NormalizeCrossThenClearanceAtCrossingHold` splits the one-block form into the `;` form first, so the clearance waits behind the crossing like any chained block.
 
+**A `CROSS` behind a `TAXI`.** `CommandDispatcher.TaxiFold.cs` folds `TAXI B W 30; CROSS 28R` into the inline `TAXI B W 30 CROSS 28R`: the crossing is cleared as the route is built, the aircraft does not stop at the bar, no `CROSS` is queued behind the taxi, and the pilot says it once in the route. Several chained `CROSS` blocks fold in order, so all are cleared at once. The `CROSS` stays a queued block when it has a condition, an `HS`, `EXP` or another command beside it, names a taxiway or the `TAXI`'s own destination runway, or the `TAXI` has an `HS` or a `CROSS` beside it (`TAXI D J HS J; CROSS 28R` holds short of J, then crosses); a runway off the route warns and the taxi goes ahead. A later `CTO`/`LUAW` in the line still carries the crossing, and with no destination `TAXI D; CROSS 28L` routes past 28L. The pending-command list, the `[Deferred]` line and `BEHIND`'s release test read a waiting line as it will fire (`CommandDispatcher.DeferredPayloadAsFired`), so a waiting takeoff clearance with a sibling shows as one clearance.
+
 ## Abort on fire-time failure
 
 `DryRunValidate` runs only the first, unconditioned block before a compound is accepted. Every

@@ -595,14 +595,18 @@ public static partial class CommandDispatcher
         FoldTrafficDirectionIntoTakeoffClearance(ref compound) ?? FoldDepartureNavigationIntoTakeoffClearance(ref compound);
 
     /// <summary>
-    /// Every dispatch-time rewrite of typed text that a queued block must see too: the takeoff clearance with its siblings
-    /// (<see cref="FoldIntoTakeoffClearance"/>), then a pattern entry with the altitude beside it
+    /// Every dispatch-time rewrite of typed text that a queued block must see too: a TAXI with the crossings chained behind it
+    /// (<see cref="FoldCrossingsIntoTaxi"/>, first, since it reads the blocks as typed, as the readback does), the takeoff
+    /// clearance with its siblings (<see cref="FoldIntoTakeoffClearance"/>), then a pattern entry with the altitude beside it
     /// (<see cref="OrderEntryAltitudes"/>). The dispatch (<see cref="PlanRewrittenRoute"/>) and the snapshot restore
     /// (<see cref="RehydrateRestoredBlock"/>) both call it, so a restored block matches the block that was queued.
     /// </summary>
     /// <returns>The refusal of the first rewrite that refuses, or null with <paramref name="compound"/> rewritten.</returns>
-    private static CommandResult? RewriteTypedBlocks(ref CompoundCommand compound) =>
-        FoldIntoTakeoffClearance(ref compound) ?? OrderEntryAltitudes(ref compound);
+    private static CommandResult? RewriteTypedBlocks(ref CompoundCommand compound)
+    {
+        compound = FoldCrossingsIntoTaxi(compound);
+        return FoldIntoTakeoffClearance(ref compound) ?? OrderEntryAltitudes(ref compound);
+    }
 
     /// <summary>The refusal reason for an altitude beside a final entry.</summary>
     private const string FinalEntryFliesTheGlideslope = "a final entry flies the glideslope";

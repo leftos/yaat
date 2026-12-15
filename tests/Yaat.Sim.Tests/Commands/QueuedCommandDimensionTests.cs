@@ -591,7 +591,7 @@ public class QueuedCommandDimensionTests
     // ---------------------------------------------------------------------------------------------------
 
     /// <summary>The chained surface clearance under test: two ground verbs, so the dispatcher reaches the queue.</summary>
-    private const string TaxiChain = "TAXI D; CROSS 28L";
+    private const string TaxiChain = "TAXI D; CROSS 28L EXP";
 
     private static AirportGroundLayout? OaklandLayout() => new TestAirportGroundData().GetLayout("OAK");
 

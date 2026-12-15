@@ -994,7 +994,7 @@ It is a preference, not a constraint: if only the other direction is reachable t
 
 **Cross and hold just past.** `TAXI <twy> CROSS <rwy>` with no taxiway named past the crossing (e.g. `TAXI G CROSS 28R`) sends the aircraft toward and across that runway, then holds it clear just past the far side awaiting further instructions.
 
-The named runway sets the direction, so this works even when the taxiway crosses two runways — an aircraft that just exited the parallel 28L heads at 28R, not back across 28L. Add an onward taxiway, parking `@`, or spot `$` to keep it moving; a destination in the clearance (e.g. `RWY 30 TAXI G CROSS 28R`) makes `CROSS 28R` a plain crossing pre-clearance instead.
+The named runway sets the direction, so this works even when the taxiway crosses two runways — an aircraft that just exited the parallel 28L heads at 28R, not back across 28L. Add an onward taxiway, parking `@`, or spot `$` to keep it moving; a destination in the clearance (e.g. `RWY 30 TAXI G CROSS 28R`) makes `CROSS 28R` a plain crossing pre-clearance instead. A chained `; CROSS 28R` behind a `TAXI` (`TAXI B W 30; CROSS 28R`) is the same as `TAXI B W 30 CROSS 28R`: cleared with the route, no stop at the bar.
 
 **Traffic beyond the crossing.** An aircraft cleared across a runway crosses even when traffic past the far holding position leaves too little room for it to clear the runway: it does not hold short for the far side. It goes ahead at speed and brakes onto its stop behind the traffic, on the runway if the room runs out.
 

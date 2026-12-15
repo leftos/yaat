@@ -190,10 +190,10 @@ public class CommandQueueTrimTests
     }
 
     /// <summary>
-    /// The D route holds short of runway 28R on its way to 30. With auto-cross off the queued CROSS 28R is what clears that
-    /// crossing: it applies mid-taxi under the taxiing phase, is passed at apply, and the trim drops it on the next tick while
-    /// the aircraft is still taxiing; the taxi then crosses 28R and carries on to the 28L/10R hold short, the next crossing
-    /// that needs its own CROSS (YAAT-90).
+    /// The D route holds short of runway 28R on its way to 30. With auto-cross off the CROSS 28R EXP, which stays queued behind
+    /// the taxi where a plain CROSS 28R would join it, is what clears that crossing: it applies mid-taxi under the taxiing
+    /// phase, is passed at apply, and the trim drops it on the next tick while the aircraft is still taxiing; the taxi then
+    /// crosses 28R and carries on to the 28L/10R hold short, the next crossing that needs its own CROSS (YAAT-90).
     /// </summary>
     [Fact]
     public void RealTaxiChain_TrimsAnAppliedCrossBlockWhileTheTaxiRuns()
@@ -222,7 +222,7 @@ public class CommandQueueTrimTests
         };
         AircraftState ac = SpawnParked(engine, layout, parking);
 
-        CommandResult sent = engine.SendCommand(ac.Callsign, "TAXI D C B W 30; CROSS 28R");
+        CommandResult sent = engine.SendCommand(ac.Callsign, "TAXI D C B W 30; CROSS 28R EXP");
         Assert.True(sent.Success, $"the taxi chain should be accepted: {sent.Message}");
 
         Assert.Single(ac.Queue.Blocks);

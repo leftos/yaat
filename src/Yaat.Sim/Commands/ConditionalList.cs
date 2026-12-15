@@ -216,7 +216,12 @@ public static class ConditionalList
         d.GiveWayTarget is not null ? $"behind {d.GiveWayTarget}: {DescribePayload(d)}" : $"waiting: {DescribePayload(d)}";
 
     private static string DescribePayload(DeferredDispatch d) =>
-        string.Join("; then ", d.Payload.Blocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural))));
+        string.Join(
+            "; then ",
+            CommandDispatcher
+                .DeferredPayloadAsFired(d.Payload)
+                .Blocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural)))
+        );
 
     private static PendingCommandItem DeferredItem(AircraftState aircraft, DeferredDispatch d, int number, double nowSeconds)
     {

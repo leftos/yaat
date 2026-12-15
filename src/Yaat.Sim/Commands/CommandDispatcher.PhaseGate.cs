@@ -91,15 +91,21 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// A deferred payload as its acceptance reads it: rewritten as it will be when it fires (<see cref="RewriteTypedBlocks"/>), so
+    /// A deferred payload as it will be when it fires (<see cref="RewriteTypedBlocks"/>), which every text that shows one reads, so
     /// "CTOPP, DCTF SUNOL" is one clearance with a direct; as typed when the rewrite refuses it.
     /// </summary>
-    private static string DescribeDeferredPayload(CompoundCommand payload)
+    internal static CompoundCommand DeferredPayloadAsFired(CompoundCommand payload)
     {
         CompoundCommand rewritten = payload;
-        CompoundCommand described = RewriteTypedBlocks(ref rewritten) is null ? rewritten : payload;
-        return string.Join(" ; then ", described.Blocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural))));
+        return RewriteTypedBlocks(ref rewritten) is null ? rewritten : payload;
     }
+
+    /// <summary>A deferred payload as its acceptance reads it (<see cref="DeferredPayloadAsFired"/>).</summary>
+    private static string DescribeDeferredPayload(CompoundCommand payload) =>
+        string.Join(
+            " ; then ",
+            DeferredPayloadAsFired(payload).Blocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural)))
+        );
 
     /// <summary>
     /// Builds the payload blocks a deferred dispatch runs when its gate fires, by stripping that gate off

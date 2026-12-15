@@ -535,7 +535,7 @@ public sealed partial class SimulationEngine
     private static string DescribeDeferredPayload(DeferredDispatch d)
     {
         var parts = new List<string>();
-        foreach (ParsedBlock block in d.Payload.Blocks)
+        foreach (ParsedBlock block in CommandDispatcher.DeferredPayloadAsFired(d.Payload).Blocks)
         {
             string cmds = string.Join(", ", block.Commands.Select(CommandDescriber.DescribeNatural));
             parts.Add(cmds);
@@ -545,10 +545,11 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Whether a deferred <c>GIVEWAY {target} ...</c> may fire. A TAXI anywhere in the payload's first block decides by the route it
-    /// would build, whatever the geometry says (<see cref="IsDeferredTaxiClearOf"/>). The bearing/heading geometry decides when
-    /// that route decides nothing, and for any other payload, a TAXI with no ground layout or one whose route does not build. A TAXI
-    /// whose route builds waits while the target drives no route, whatever the geometry.
+    /// Whether a deferred <c>GIVEWAY {target} ...</c> may fire. A TAXI anywhere in the payload's first block, with the crossings
+    /// chained behind it (<see cref="CommandDispatcher.FoldCrossingsIntoTaxi"/>), decides by the route it would build, whatever the
+    /// geometry says (<see cref="IsDeferredTaxiClearOf"/>). The bearing/heading geometry decides when that route decides nothing,
+    /// and for any other payload, a TAXI with no ground layout or one whose route does not build. A TAXI whose route builds waits
+    /// while the target drives no route, whatever the geometry.
     /// </summary>
     private bool IsGiveWayDeferredMet(AircraftState aircraft, DeferredDispatch deferral, string targetCallsign)
     {
@@ -558,8 +559,9 @@ public sealed partial class SimulationEngine
             return true; // Target gone or airborne — no conflict
         }
 
+        List<ParsedBlock> fired = CommandDispatcher.FoldCrossingsIntoTaxi(deferral.Payload).Blocks;
         if (
-            (deferral.Payload.Blocks.FirstOrDefault()?.Commands.OfType<TaxiCommand>().FirstOrDefault() is { } taxi)
+            (fired.FirstOrDefault()?.Commands.OfType<TaxiCommand>().FirstOrDefault() is { } taxi)
             && (IsDeferredTaxiClearOf(aircraft, target, taxi, deferral) is { } clear)
         )
         {

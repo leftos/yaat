@@ -751,7 +751,8 @@ public static partial class CommandDispatcher
         && PatternCommandHandler.HasQueuedPatternEntry(aircraft);
 
     /// <summary>
-    /// The routes that reach the phase gate or the dry run, with the transmission's dispatch-time rewrites applied: the
+    /// The routes that reach the phase gate or the dry run, with the transmission's dispatch-time rewrites applied: a TAXI
+    /// folded with the crossings chained behind it (which a later takeoff or line-up clearance still carries), the
     /// takeoff clearance folded with its traffic direction (or refused for conflicting departure instructions), a one-block
     /// <c>CROSS, CTO</c> at a crossing hold split into its sequenced form, and the first block's view of its transmission. The
     /// phase before dispatch and whether a crossing was already pending are captured first, for the post-clear logic (the
@@ -761,6 +762,7 @@ public static partial class CommandDispatcher
     {
         Phase? phaseBefore = aircraft.Phases?.CurrentPhase;
         bool hadPendingCrossing = HasPendingRunwayCrossing(aircraft, ctx);
+        ctx = WithFoldedCrossings(ctx, compound);
         if (RewriteTypedBlocks(ref compound) is { } departureRefusal)
         {
             return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = departureRefusal };
