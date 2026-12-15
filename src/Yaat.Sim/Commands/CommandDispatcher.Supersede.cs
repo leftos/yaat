@@ -73,12 +73,7 @@ public static partial class CommandDispatcher
             return CancelDeferralsOnAxes(aircraft, compound);
         }
 
-        List<DeferredDispatch> cancelled = aircraft.DeferredDispatches.FindAll(CarriesSurfaceWork);
-        aircraft.DeferredDispatches.RemoveAll(CarriesSurfaceWork);
-        return cancelled;
-
-        static bool CarriesSurfaceWork(DeferredDispatch d) =>
-            !d.IsReactionDelay && ((CommandDescriber.GetQueuedCompoundDimensions(d.Payload) & CommandDimension.Ground) != 0);
+        return TakeDeferrals(aircraft.DeferredDispatches, d => IsWaitHolding(d, CommandDimension.Ground));
     }
 
     /// <summary>
@@ -109,22 +104,70 @@ public static partial class CommandDispatcher
     {
         bool isReset = CommandDescriber.IsResetCompound(compound);
         CommandDimension incomingDims = CommandDescriber.GetUnconditionalDimensions(compound);
-        List<DeferredDispatch> cancelled = aircraft.DeferredDispatches.FindAll(Superseded);
-        aircraft.DeferredDispatches.RemoveAll(Superseded);
-        return cancelled;
+        return TakeDeferrals(aircraft.DeferredDispatches, d => isReset || IsWaitHolding(d, incomingDims));
+    }
 
-        bool Superseded(DeferredDispatch d) =>
-            isReset || (!d.IsReactionDelay && ((CommandDescriber.GetQueuedCompoundDimensions(d.Payload) & incomingDims) != CommandDimension.None));
+    /// <summary>A controller WAIT / BEHIND, never a reaction delay, whose payload would hold one of <paramref name="axes"/> queued.</summary>
+    private static bool IsWaitHolding(DeferredDispatch deferral, CommandDimension axes) =>
+        !deferral.IsReactionDelay && ((CommandDescriber.GetQueuedCompoundDimensions(deferral.Payload) & axes) != CommandDimension.None);
+
+    /// <summary>Removes the deferrals of <paramref name="pool"/> that match and returns them, in order.</summary>
+    private static List<DeferredDispatch> TakeDeferrals(List<DeferredDispatch> pool, Predicate<DeferredDispatch> matches)
+    {
+        List<DeferredDispatch> taken = pool.FindAll(matches);
+        pool.RemoveAll(matches);
+        return taken;
     }
 
     /// <summary>
-    /// <see cref="CancelDeferralsOnAxes"/> with the queue-clear warning that names what it cancelled, for a caller that
-    /// supersedes outside the dispatch (the pilot-reaction deferral, <c>SimulationEngine.DeferForReaction</c>).
+    /// The supersede of a reaction-delayed <paramref name="compound"/> the moment it is issued, on the axes
+    /// <see cref="JudgeAtIssue"/> found the undelayed dispatch would take: the controller's WAIT / BEHIND deferrals on them are
+    /// cancelled and the queue's unapplied blocks partitioned (<see cref="PartitionPendingInPlace"/>), with one queue-clear warning
+    /// naming both. An applied block is left exactly as it is, so the leg being flown ends only when the delay fires. A command
+    /// still inside its own delay has queued nothing yet: it is stamped (<see cref="Overtake"/>) and loses its part when it fires
+    /// (<see cref="ApplyOvertakes"/>). Expected approaches are dropped when the delay fires.
     /// </summary>
-    internal static void CancelDeferralsOnAxesAndWarn(AircraftState aircraft, CompoundCommand compound)
+    public static void SupersedeAtIssue(AircraftState aircraft, CompoundCommand compound, SupersededAxes superseded, DispatchContext ctx)
     {
-        List<DeferredDispatch> cancelled = CancelDeferralsOnAxes(aircraft, compound);
-        EmitQueueClearWarning(aircraft, [], cancelled, compound);
+        if (superseded == SupersededAxes.None)
+        {
+            return;
+        }
+
+        List<DeferredDispatch> cancelled = TakeDeferrals(aircraft.DeferredDispatches, d => IsWaitHolding(d, superseded.Waits));
+        List<CommandBlock> dropped = PartitionPendingInPlace(aircraft.Queue, superseded.Queue, ctx, _ => true);
+        EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
+
+        var overtake = new Overtake(superseded.Queue, superseded.Waits, SupersederOf(compound));
+        foreach (DeferredDispatch pending in aircraft.DeferredDispatches.Where(d => d.IsReactionDelay))
+        {
+            pending.OvertakenBy.Add(overtake);
+        }
+    }
+
+    /// <summary>
+    /// For the engine, once <paramref name="fired"/> applied: each command issued during its delay
+    /// (<see cref="DeferredDispatch.OvertakenBy"/>), in issue order, takes its axes from the unapplied blocks and the WAIT / BEHIND
+    /// deferrals that fire itself created (those not in <paramref name="before"/>), with a warning naming what went and was not
+    /// re-issued. Every other
+    /// transmission's work is untouched.
+    /// </summary>
+    internal static void ApplyOvertakes(AircraftState aircraft, DeferredDispatch fired, PendingBeforeFire before, DispatchContext ctx)
+    {
+        foreach (Overtake overtake in fired.OvertakenBy)
+        {
+            List<DeferredDispatch> cancelled = TakeDeferrals(
+                aircraft.DeferredDispatches,
+                d => !before.Deferrals.Contains(d) && IsWaitHolding(d, overtake.WaitAxes)
+            );
+            List<CommandBlock> dropped = PartitionPendingInPlace(
+                aircraft.Queue,
+                overtake.QueueAxes,
+                ctx,
+                block => block.TransmissionId > before.LastTransmissionId
+            );
+            WarnQueueCleared(aircraft, dropped, cancelled, overtake.By);
+        }
     }
 
     /// <summary>

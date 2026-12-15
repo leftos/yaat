@@ -104,7 +104,7 @@ public static partial class CommandDispatcher
     {
         var kept = new List<CommandBlock>();
         var preserved = new List<CommandBlock>();
-        var supersededChains = new HashSet<int>();
+        var scan = new SupersedeScan(incomingDimensions, ctx, preserveTriggeredBlocks);
         foreach (CommandBlock block in queue.Blocks)
         {
             if (IsKeptInPlace(queue, block))
@@ -114,19 +114,7 @@ public static partial class CommandDispatcher
                 continue;
             }
 
-            // A chain whose pending lateral part the incoming instruction supersedes loses that block whole and every unapplied
-            // block after it, their altitude and speed parts included: none is split off. Queue order is chain order.
-            if (IsLaterallySuperseded(block, incomingDimensions, preserveTriggeredBlocks))
-            {
-                supersededChains.Add(block.TransmissionId);
-            }
-
-            CommandBlock? survivor =
-                (!block.IsApplied && supersededChains.Contains(block.TransmissionId))
-                    ? null
-                    : SurvivorOf(block, incomingDimensions, ctx, preserveTriggeredBlocks);
-
-            if (survivor is not null)
+            if (scan.Judge(block) is { } survivor)
             {
                 preserved.Add(survivor);
             }
@@ -142,6 +130,71 @@ public static partial class CommandDispatcher
         queue.Blocks.Clear();
         queue.Blocks.AddRange(kept);
         return preserved;
+    }
+
+    /// <summary>
+    /// The partition of a supersede at issue, where the incoming instruction has not taken effect yet: only the unapplied blocks
+    /// <paramref name="isInScope"/> admits are judged, as <see cref="PartitionQueue"/> judges them with no conditional preserved, and
+    /// each survivor keeps its place. Every other block stays exactly as it is, its tracked commands unmarked. Returns the blocks
+    /// lost outright.
+    /// </summary>
+    private static List<CommandBlock> PartitionPendingInPlace(
+        CommandQueue queue,
+        CommandDimension incomingDimensions,
+        DispatchContext ctx,
+        Predicate<CommandBlock> isInScope
+    )
+    {
+        var dropped = new List<CommandBlock>();
+        if (incomingDimensions == CommandDimension.None)
+        {
+            return dropped;
+        }
+
+        var left = new List<CommandBlock>(queue.Blocks.Count);
+        var scan = new SupersedeScan(incomingDimensions, ctx, preserveTriggeredBlocks: false);
+        foreach (CommandBlock block in queue.Blocks)
+        {
+            if (block.IsApplied || !isInScope(block))
+            {
+                left.Add(block);
+            }
+            else if (scan.Judge(block) is { } survivor)
+            {
+                left.Add(survivor);
+            }
+            else
+            {
+                dropped.Add(block);
+            }
+        }
+
+        queue.Blocks.Clear();
+        queue.Blocks.AddRange(left);
+        return dropped;
+    }
+
+    /// <summary>
+    /// One supersede's pass over the queue, block by block in queue order (which is chain order). A chain whose pending lateral part
+    /// the incoming instruction supersedes loses that block whole and every unapplied block after it, their altitude and speed
+    /// parts included: none is split off.
+    /// </summary>
+    private sealed class SupersedeScan(CommandDimension incomingDimensions, DispatchContext ctx, bool preserveTriggeredBlocks)
+    {
+        private readonly HashSet<int> _supersededChains = [];
+
+        /// <summary>What is left of <paramref name="block"/>, or null when it is lost.</summary>
+        public CommandBlock? Judge(CommandBlock block)
+        {
+            if (IsLaterallySuperseded(block, incomingDimensions, preserveTriggeredBlocks))
+            {
+                _supersededChains.Add(block.TransmissionId);
+            }
+
+            return (!block.IsApplied && _supersededChains.Contains(block.TransmissionId))
+                ? null
+                : SurvivorOf(block, incomingDimensions, ctx, preserveTriggeredBlocks);
+        }
     }
 
     /// <summary>A passed block, or a transmission's applied frontier: both stay where they are in the queue.</summary>
@@ -263,24 +316,39 @@ public static partial class CommandDispatcher
             return;
         }
 
-        HashSet<string> incomingBlocks = ComputeIncomingBlockDescriptions(compound);
-        HashSet<string> incomingCommands = new(
-            compound.Blocks.Where(b => b.Condition is null).SelectMany(b => b.Commands).Select(CommandDescriber.DescribeCommand),
-            StringComparer.OrdinalIgnoreCase
-        );
-        var trulyLost = dropped
-            .Where(b => !incomingBlocks.Contains(DescribeQueueBlock(b)) && !IsReissuedByIncomingCommands(b, incomingCommands))
-            .Select(DescribeQueueBlock)
-            .Concat(cancelledDeferrals.Select(DescribeDeferral))
-            .ToList();
-        if (trulyLost.Count == 0)
-        {
-            return;
-        }
+        WarnQueueCleared(aircraft, dropped, cancelledDeferrals, SupersederOf(compound));
+    }
 
-        string src = compound.SourceText ?? CommandDescriber.DescribeNatural(compound.Blocks[0].Commands[0]);
-        string lost = string.Join(", ", trulyLost);
-        aircraft.PendingWarnings.Add($"{aircraft.Callsign} queue cleared by {src} (lost: {lost})");
+    /// <summary>
+    /// What the queue-clear warning needs of the superseding command: its name (as typed, else its first command described), and
+    /// the blocks and unconditional commands it re-issues.
+    /// </summary>
+    private static Superseder SupersederOf(CompoundCommand compound) =>
+        new(
+            compound.SourceText ?? CommandDescriber.DescribeNatural(compound.Blocks[0].Commands[0]),
+            [.. ComputeIncomingBlockDescriptions(compound)],
+            [.. compound.Blocks.Where(b => b.Condition is null).SelectMany(b => b.Commands).Select(CommandDescriber.DescribeCommand)]
+        );
+
+    /// <summary>
+    /// The warning of <see cref="EmitQueueClearWarning"/> for a superseding command known by its <see cref="Superseder"/>: none
+    /// when everything lost was re-issued by it.
+    /// </summary>
+    private static void WarnQueueCleared(AircraftState aircraft, List<CommandBlock> dropped, List<DeferredDispatch> cancelledDeferrals, Superseder by)
+    {
+        List<string> lost =
+        [
+            .. dropped
+                .Where(b =>
+                    !by.Blocks.Contains(DescribeQueueBlock(b), StringComparer.OrdinalIgnoreCase) && !IsReissuedByIncomingCommands(b, by.Commands)
+                )
+                .Select(DescribeQueueBlock),
+            .. cancelledDeferrals.Select(DescribeDeferral),
+        ];
+        if (lost.Count > 0)
+        {
+            aircraft.PendingWarnings.Add($"{aircraft.Callsign} queue cleared by {by.Name} (lost: {string.Join(", ", lost)})");
+        }
     }
 
     /// <summary>
@@ -288,10 +356,10 @@ public static partial class CommandDispatcher
     /// block is re-issued only with its condition, which the whole-block description match covers; a block restored
     /// from a snapshot before rehydration has no parsed commands and is matched by description alone.
     /// </summary>
-    private static bool IsReissuedByIncomingCommands(CommandBlock block, HashSet<string> incomingCommands) =>
+    private static bool IsReissuedByIncomingCommands(CommandBlock block, IReadOnlyList<string> incomingCommands) =>
         (block.Trigger is null)
         && block.ParsedCommands is { Count: > 0 } commands
-        && commands.All(c => incomingCommands.Contains(CommandDescriber.DescribeCommand(c)));
+        && commands.All(c => incomingCommands.Contains(CommandDescriber.DescribeCommand(c), StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// Mirrors the block-description format produced by <see cref="EnqueueBlocks"/> so the

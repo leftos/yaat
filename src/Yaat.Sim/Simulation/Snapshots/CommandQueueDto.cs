@@ -197,11 +197,32 @@ public sealed class DeferredDispatchDto
     public List<ReportPledgeDto>? ReportPledges { get; init; }
 
     /// <summary>
+    /// The commands issued during a reaction delay that supersede part of it (<see cref="DeferredDispatch.OvertakenBy"/>), in
+    /// issue order. Written only when there is one, so a snapshot with none serializes as before; absent, it restores with none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<OvertakeDto>? OvertakenBy { get; init; }
+
+    /// <summary>
     /// The position the deferral's payload acts as (<see cref="DeferredDispatch.ActingAs"/>). Written only when there is one,
     /// so a snapshot with none serializes as before; absent, the deferral restores with no acting identity.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TrackOwnerDto? ActingAs { get; init; }
+}
+
+/// <summary>A command that overtakes one still inside its reaction delay (<see cref="Commands.Overtake"/>).</summary>
+public sealed class OvertakeDto
+{
+    public required CommandDimension QueueAxes { get; init; }
+    public required CommandDimension WaitAxes { get; init; }
+    public required string By { get; init; }
+
+    /// <summary>The overtaking command's block descriptions: a lost block among them was re-issued, so it is not reported.</summary>
+    public required List<string> ByBlocks { get; init; }
+
+    /// <summary>The overtaking command's unconditional commands, described, for the same test command by command.</summary>
+    public required List<string> ByCommands { get; init; }
 }
 
 /// <summary>A reaction delay's REPORT REACHING / LEAVING answer (<see cref="Yaat.Sim.ReportPledge"/>).</summary>

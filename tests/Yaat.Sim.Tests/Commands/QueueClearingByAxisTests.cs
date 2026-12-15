@@ -244,8 +244,8 @@ public class QueueClearingByAxisTests
     }
 
     /// <summary>
-    /// With a pilot-reaction delay configured, a fresh instruction is deferred through DeferForReaction instead of dispatched;
-    /// the pending WAIT on its axis it cancels is named in the same warning (owner ruling W3).
+    /// With a pilot-reaction delay configured, a fresh instruction is judged and supersedes at issue, then is deferred through
+    /// DeferForReaction instead of dispatched; the pending WAIT on its axis it cancels is named in the same warning (owner ruling W3).
     /// </summary>
     [Fact]
     public void ReactionDelayedInstruction_NamesThePendingWaitItCancels()
@@ -254,7 +254,12 @@ public class QueueClearingByAxisTests
         Assert.True(Send(ac, "WAIT 60 FH 270").Success);
         ac.PendingWarnings.Clear();
 
-        SimulationEngine.DeferForReaction(ac, Parse("DCT SJC"), 3, DispatchOrigin.Human);
+        CompoundCommand direct = Parse("DCT SJC");
+        DispatchContext ctx = TestDispatch.Context(Random.Shared);
+        IssueJudgement judgement = CommandDispatcher.JudgeAtIssue(direct, ac, ctx, earlierPrerequisitePends: false);
+        Assert.Null(judgement.Refusal);
+        CommandDispatcher.SupersedeAtIssue(ac, direct, judgement.Superseded, ctx);
+        SimulationEngine.DeferForReaction(ac, direct, 3, DispatchOrigin.Human);
 
         Assert.True(Assert.Single(ac.DeferredDispatches).IsReactionDelay);
         Assert.Contains(

@@ -354,11 +354,11 @@ public sealed class Yaat3114SameVisualReissueTests
     }
 
     /// <summary>
-    /// The same CVA under a reaction delay while an earlier reaction deferral still pends supersedes at issue as before: that
-    /// deferral may change the approach before this one fires, so the pending WAIT is cancelled with the queue-clear warning.
+    /// The same CVA under a reaction delay while an earlier command is still inside its own keeps a pending WAIT when that
+    /// command leaves the approach alone, as it does without the delay: the squawk changes nothing the visual reads.
     /// </summary>
     [Fact]
-    public void SameCva_UnderAReactionDelay_BehindAnEarlierDeferral_CancelsThePendingWait()
+    public void SameCva_UnderAReactionDelay_BehindAnEarlierDeferral_KeepsThePendingWait()
     {
         var rig = Rig.StraightIn();
         rig.Send("CVA 29R");
@@ -371,8 +371,52 @@ public sealed class Yaat3114SameVisualReissueTests
 
         rig.Send("CVA 29R");
 
-        Assert.DoesNotContain(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
-        rig.AssertWarned(QueueClearedBy);
+        Assert.Contains(rig.Ac.DeferredDispatches, d => ReferenceEquals(d, wait));
+        rig.AssertNoCancelledWarning();
+    }
+
+    /// <summary>
+    /// When the earlier command does change the approach (CVA 29L), the CVA 29R after it is a new clearance, not a repeat: with
+    /// both inside their delays the pending WAIT and the warnings end as they do without one.
+    /// </summary>
+    [Fact]
+    public void CvaBack_BehindADelayedCvaToAnotherRunway_EndsAsUndelayed()
+    {
+        (List<string?> waits, List<string> warnings, string? approach) undelayed = VisualAwayAndBack(delayed: false);
+        (List<string?> waits, List<string> warnings, string? approach) delayed = VisualAwayAndBack(delayed: true);
+
+        Assert.Empty(undelayed.waits);
+        Assert.Contains(undelayed.warnings, w => w.Contains(QueueClearedBy, StringComparison.Ordinal));
+        Assert.Equal("VIS29R", undelayed.approach);
+        Assert.Equal(undelayed.waits, delayed.waits);
+        Assert.Equal(undelayed.warnings, delayed.warnings);
+        Assert.Equal(undelayed.approach, delayed.approach);
+    }
+
+    /// <summary>
+    /// On CVA 29R with a WAIT pending, sends CVA 29L and, a second later, CVA 29R again; returns the WAITs left, the distinct
+    /// warnings (sorted, since a delay moves some of them) and the approach flown once both have applied.
+    /// </summary>
+    private static (List<string?> Waits, List<string> Warnings, string? Approach) VisualAwayAndBack(bool delayed)
+    {
+        var rig = Rig.StraightIn();
+        rig.Send("CVA 29R");
+        rig.Send("WAIT 60 SPD 160");
+        if (delayed)
+        {
+            rig.EnableDelay();
+        }
+
+        rig.Send("CVA 29L");
+        rig.Tick(1);
+        rig.Send("CVA 29R");
+        rig.Tick(FixedDelay + 1);
+        Assert.DoesNotContain(rig.Ac.DeferredDispatches, d => d.IsReactionDelay);
+        return (
+            [.. rig.Ac.DeferredDispatches.Select(d => d.SourceText)],
+            [.. rig.Warnings.Distinct().Order(StringComparer.Ordinal)],
+            rig.Ac.Phases?.ActiveApproach?.ApproachId
+        );
     }
 
     /// <summary>A visual to a different runway under a reaction delay is a new clearance: it cancels the pending WAIT at issue.</summary>
@@ -434,6 +478,9 @@ public sealed class Yaat3114SameVisualReissueTests
         public SimulationEngine Engine { get; }
 
         public AircraftState Ac { get; }
+
+        /// <summary>Every warning seen so far; one left pending by a send is seen again when the engine raises it.</summary>
+        public IReadOnlyList<string> Warnings => _warnings;
 
         /// <summary>Ten miles out on the KFAT 29R final course, heading for the runway: a straight-in visual.</summary>
         public static Rig StraightIn()

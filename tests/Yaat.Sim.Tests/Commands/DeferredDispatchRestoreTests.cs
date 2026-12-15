@@ -303,6 +303,31 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The commands that overtook a reaction delay ride its snapshot JSON in issue order, and a deferral with none writes no key.
+    /// </summary>
+    [Fact]
+    public void OvertakenBy_SurvivesASnapshotJsonRoundTrip_InOrder()
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("AT 6000 FH 090");
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+        var deferral = new DeferredDispatch(3, parsed.Value!) { SourceText = "AT 6000 FH 090", IsReactionDelay = true };
+        Assert.DoesNotContain("OvertakenBy", System.Text.Json.JsonSerializer.Serialize(deferral.ToSnapshot()), StringComparison.Ordinal);
+
+        deferral.OvertakenBy.Add(new Overtake(CommandDimension.Lateral, CommandDimension.Lateral, new Superseder("FH 270", ["FH 270"], ["FH 270"])));
+        deferral.OvertakenBy.Add(
+            new Overtake(CommandDimension.Vertical, CommandDimension.None, new Superseder("EXP 80", ["EXP 8000"], ["EXP 8000"]))
+        );
+        string json = System.Text.Json.JsonSerializer.Serialize(deferral.ToSnapshot(), RecordingJsonOptions.Default);
+        DeferredDispatchDto? dto = System.Text.Json.JsonSerializer.Deserialize<DeferredDispatchDto>(json, RecordingJsonOptions.Default);
+        Assert.NotNull(dto);
+        var restored = DeferredDispatch.FromSnapshot(dto, null, FixResolutionContext.None);
+
+        Assert.NotNull(restored);
+        Assert.Equal(["FH 270", "EXP 80"], restored.OvertakenBy.Select(overtake => overtake.By.Name));
+        Assert.Equal(json, System.Text.Json.JsonSerializer.Serialize(restored.ToSnapshot(), RecordingJsonOptions.Default));
+    }
+
+    /// <summary>
     /// The position a preset deferral acts as rides its snapshot on every gate kind, and a deferral with none writes no key.
     /// </summary>
     [Fact]

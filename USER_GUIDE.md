@@ -4203,6 +4203,8 @@ In **solo training mode** this acknowledgement is hidden — you only hear the p
 
 Instructor overrides (`FHN`, `CMN`, `SPDN`, `WARP`, `WARPG`, `TRATE`, `DEL`) always act at once, even when chained with a pilot instruction.
 
+A newer command cancels older pending work the moment you send it, exactly as it would with the delay off: queued `AT`/`LV` blocks and `WAIT`s on the axes it takes are dropped with a `queue cleared by` warning, and an older command still waiting out its delay loses its own queued work on those axes when it fires (but still fires). A `WAIT` the same command would not cancel without the delay stays. `FHN`, `CMN` and `SPDN` do not yet cancel older delayed commands.
+
 Commands you time yourself with `WAIT`/`BEHIND` keep their own timing and don't get an extra reaction delay; conditional commands (`LV`/`AT`) take the delay to *arm* and then fire when the condition is met (so with a large delay an `AT FIX` action can begin slightly past the fix). The delay is a blanket reaction model — it does not shorten for "expedite"/"immediately"-style urgency.
 
 #### Auto-Delete

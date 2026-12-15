@@ -71,7 +71,7 @@ internal static class ActionArms
             // Baked whether the command is refused below or deferred, so a replay reads the same delay and reaches the
             // same issue-time verdict.
             ctx.ReactionDelaySeconds = seconds;
-            result = TryRefuseAtIssue(ctx, compound) ?? DeferAccepted(ctx, compound, seconds);
+            result = IssueDelayed(ctx, compound, seconds);
         }
         else
         {
@@ -115,33 +115,36 @@ internal static class ActionArms
     }
 
     /// <summary>
-    /// The issue-time verdict on a reaction-delayed compound: the refusal an immediate dispatch of it would return from its
-    /// dry run (<see cref="CommandDispatcher.ValidateAtIssue"/>, which follows the immediate dispatch's routing and context),
-    /// so a command its checks would refuse is refused when it is issued, with the immediate refusal's result, rather than
-    /// acknowledged and then reported as "[Deferred] could not apply". The go-around fold's refusal alone qualifies, being a
-    /// pure function of the typed block; every other refusal (the takeoff-clearance fold, a carried crossing, which read
-    /// aircraft state such as the held-short taxiway) is judged when the deferral fires. That deferral fires under the
-    /// deferred context against the state the delay leaves, so its fire-time check stays the backstop. Skipped (null) while an
-    /// earlier reaction deferral pending on the aircraft carries a command that sets state the new command's dry run reads: an
-    /// in-sight report
-    /// (RFIS, RFISF, RTIS, RTISF), the forced follow or visual clearance that asserts one (FOLLOWF, CVAF), an IFR pattern entry
-    /// (which grants the field in sight), an expected approach or a new destination. Their effect is not on the aircraft yet, so
-    /// the new command is deferred behind them and judged when it fires.
+    /// Issues a reaction-delayed compound: judged now (<see cref="CommandDispatcher.JudgeAtIssue"/>, which follows the immediate
+    /// dispatch's routing and context), so a command its checks would refuse is refused when it is issued, with the immediate
+    /// refusal's result, rather than acknowledged and then reported as "[Deferred] could not apply"; an accepted one supersedes
+    /// what its undelayed dispatch would (<see cref="CommandDispatcher.SupersedeAtIssue"/>) and is then deferred. The go-around
+    /// fold's refusal alone qualifies besides the dry run's, being a pure function of the typed block; every other refusal (the
+    /// takeoff-clearance fold, a carried crossing, which read aircraft state such as the held-short taxiway) is judged when the
+    /// deferral fires. That deferral fires under the deferred context against the state the delay leaves, so its fire-time check
+    /// stays the backstop. Nothing is refused while an earlier reaction deferral pending on the aircraft carries a command that
+    /// sets state the new command's dry run reads: an in-sight report (RFIS, RFISF, RTIS, RTISF), the forced follow or visual
+    /// clearance that asserts one (FOLLOWF, CVAF), an IFR pattern entry (which grants the field in sight), an expected approach or
+    /// a new destination. Their effect is not on the aircraft yet, so the new command is deferred behind them and judged when it
+    /// fires.
     /// </summary>
-    private static CommandResult? TryRefuseAtIssue(ArmContext ctx, CompoundCommand compound)
+    private static CommandResult IssueDelayed(ArmContext ctx, CompoundCommand compound, double seconds)
     {
         AircraftState aircraft = ctx.Aircraft!;
-        if (aircraft.DeferredDispatches.Exists(PendsADryRunPrecondition))
-        {
-            return null;
-        }
-
         DispatchContext dispatchContext = ctx.Engine.BuildDispatchContext(
             aircraft,
             ctx.Origin == DispatchOrigin.ControllerAi,
             ctx.Identity?.FacilityId
         );
-        return CommandDispatcher.ValidateAtIssue(compound, aircraft, dispatchContext);
+        bool earlierPrerequisitePends = aircraft.DeferredDispatches.Exists(PendsADryRunPrecondition);
+        IssueJudgement judgement = CommandDispatcher.JudgeAtIssue(compound, aircraft, dispatchContext, earlierPrerequisitePends);
+        if (judgement.Refusal is { } refusal)
+        {
+            return refusal;
+        }
+
+        CommandDispatcher.SupersedeAtIssue(aircraft, compound, judgement.Superseded, dispatchContext with { ActingAs = ctx.Identity });
+        return DeferAccepted(ctx, compound, seconds);
     }
 
     /// <summary>A pending reaction deferral whose compound carries a command that sets a dry run's precondition.</summary>

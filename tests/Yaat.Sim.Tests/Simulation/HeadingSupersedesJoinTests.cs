@@ -105,13 +105,13 @@ public class HeadingSupersedesJoinTests
     }
 
     /// <summary>
-    /// A reaction-delayed heading keeps a conditional the controller typed whole, whatever its shape: a typed
-    /// <c>AT SNS264 JRADO SNS264</c> stays queued with its trigger exactly as a typed <c>AT SNS264 FH 090</c> does.
+    /// A reaction-delayed heading drops a conditional the controller typed when it is issued, whatever its shape, as an
+    /// undelayed one does: a typed <c>AT SNS264 JRADO SNS264</c> goes exactly as a typed <c>AT SNS264 FH 090</c> does.
     /// </summary>
     [Theory]
     [InlineData("AT SNS264 JRADO SNS264")]
     [InlineData("AT SNS264 FH 090")]
-    public void ReactionDelayedHeading_KeepsATypedRadialConditionalWhole(string conditional)
+    public void ReactionDelayedHeading_DropsATypedRadialConditionalAtIssue(string conditional)
     {
         const int DelaySeconds = 3;
         (SimulationEngine engine, AircraftState ac) = Build(DelaySeconds);
@@ -121,12 +121,15 @@ public class HeadingSupersedesJoinTests
         Assert.Equal(BlockTriggerType.InterceptRadial, typed.Trigger?.Type);
         Send(engine, "FH 360");
         Assert.NotEmpty(ac.DeferredDispatches);
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
+        Assert.Contains(
+            ac.PendingWarnings,
+            w => w.Contains("queue cleared by FH 360", StringComparison.Ordinal) && w.Contains(typed.Description, StringComparison.Ordinal)
+        );
         Fly(engine, DelaySeconds + 1);
 
         Assert.Equal(0.0, ac.Targets.AssignedMagneticHeading?.Degrees % 360);
-        Assert.Contains(typed, ac.Queue.Blocks);
         Assert.False(typed.IsApplied);
-        Assert.Equal(BlockTriggerType.InterceptRadial, typed.Trigger?.Type);
     }
 
     /// <summary>

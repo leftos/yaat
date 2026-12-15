@@ -669,7 +669,7 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// Decides, without changing anything, the route <see cref="DispatchCompoundBody"/> sends
-    /// <paramref name="compound"/> down before the phase gate. Shared by the dispatch and by <see cref="ValidateAtIssue"/>, so
+    /// <paramref name="compound"/> down before the phase gate. Shared by the dispatch and by <see cref="JudgeAtIssue"/>, so
     /// the issue-time verdict and the dispatch cannot route a command differently.
     /// </summary>
     private static DispatchRoutePlan PlanDispatchRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx) =>
@@ -842,7 +842,7 @@ public static partial class CommandDispatcher
     private static CommandResult DispatchCompoundBody(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         // Every route a transmission can take before the phase gate, decided in one place (PlanDispatchRoute) so the
-        // issue-time verdict on a reaction-delayed command (ValidateAtIssue) follows the same routing.
+        // issue-time verdict on a reaction-delayed command (JudgeAtIssue) follows the same routing.
         DispatchRoutePlan plan = PlanDispatchRoute(compound, aircraft, ctx);
         if (plan.Route is not (DispatchRoute.PhaseGate or DispatchRoute.DryRun))
         {

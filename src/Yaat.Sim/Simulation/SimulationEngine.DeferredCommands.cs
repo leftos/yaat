@@ -36,36 +36,11 @@ public sealed partial class SimulationEngine
             var readyNow = new List<(DeferredDispatch Dispatch, bool JustExpired)>();
             foreach (DeferredDispatch d in aircraft.DeferredDispatches)
             {
-                bool isReady;
                 bool justExpired = false;
-                if (d.GiveWayTarget is not null)
-                {
-                    isReady = IsGiveWayDeferredMet(aircraft, d, d.GiveWayTarget);
-                    if (isReady && aircraft.Ground.Hold is { Kind: HoldKind.GiveWay })
-                    {
-                        // Condition met — clear any active GIVEWAY hold so the payload can dispatch
-                        // cleanly. HoldPosition holds are NOT cleared (a controller's explicit HOLD
-                        // should not be overridden by a deferred BEHIND condition firing).
-                        aircraft.Ground.Hold = null;
-                    }
-                }
-                else if (d.IsDistanceBased)
-                {
-                    d.RemainingDistanceNm -= aircraft.GroundSpeed * deltaSeconds / 3600.0;
-                    isReady = d.RemainingDistanceNm <= 0;
-                }
-                else
-                {
-                    // Left to run negative: the countdown of an expired command kept waiting is what says
-                    // when its timer expired relative to the others (see the release ordering below), and it
-                    // is what the snapshot carries, so a restore keeps the order. The conditional list clamps
-                    // it for display.
-                    double before = d.RemainingSeconds;
-                    d.RemainingSeconds = before - deltaSeconds;
-                    isReady = d.RemainingSeconds <= 0;
-                    justExpired = before > 0;
-                }
-
+                bool isReady =
+                    (d.GiveWayTarget is not null) || d.IsDistanceBased
+                        ? IsConditionMet(aircraft, d, deltaSeconds)
+                        : IsTimerExpired(d, deltaSeconds, out justExpired);
                 if (isReady)
                 {
                     readyNow.Add((d, justExpired));
@@ -124,60 +99,121 @@ public sealed partial class SimulationEngine
                 ready = [.. ready.OrderBy(d => d.RemainingSeconds)];
             }
 
-            foreach (DeferredDispatch d in ready)
+            FireReadyDeferrals(aircraft, ready);
+        }
+    }
+
+    /// <summary>
+    /// Counts a timed deferral down and returns whether its time is up; <paramref name="justExpired"/> when it ran out on this
+    /// sub-tick.
+    /// </summary>
+    private static bool IsTimerExpired(DeferredDispatch d, double deltaSeconds, out bool justExpired)
+    {
+        // Left to run negative: the countdown of an expired command kept waiting is what says
+        // when its timer expired relative to the others (see the release ordering in ProcessDeferredDispatches), and it
+        // is what the snapshot carries, so a restore keeps the order. The conditional list clamps
+        // it for display.
+        double before = d.RemainingSeconds;
+        d.RemainingSeconds = before - deltaSeconds;
+        justExpired = before > 0;
+        return d.RemainingSeconds <= 0;
+    }
+
+    /// <summary>Whether a BEHIND's aircraft has passed, or a WAITD's miles, less this sub-tick's, are flown.</summary>
+    private bool IsConditionMet(AircraftState aircraft, DeferredDispatch d, double deltaSeconds)
+    {
+        if (d.GiveWayTarget is null)
+        {
+            d.RemainingDistanceNm -= aircraft.GroundSpeed * deltaSeconds / 3600.0;
+            return d.RemainingDistanceNm <= 0;
+        }
+
+        bool isReady = IsGiveWayDeferredMet(aircraft, d, d.GiveWayTarget);
+        if (isReady && aircraft.Ground.Hold is { Kind: HoldKind.GiveWay })
+        {
+            // Condition met — clear any active GIVEWAY hold so the payload can dispatch
+            // cleanly. HoldPosition holds are NOT cleared (a controller's explicit HOLD
+            // should not be overridden by a deferred BEHIND condition firing).
+            aircraft.Ground.Hold = null;
+        }
+
+        return isReady;
+    }
+
+    /// <summary>
+    /// Takes the <paramref name="ready"/> deferrals off the aircraft and dispatches each in turn. What the commands issued during a
+    /// deferral's own delay supersede is taken from what it queued as soon as it has applied.
+    /// </summary>
+    private void FireReadyDeferrals(AircraftState aircraft, List<DeferredDispatch> ready)
+    {
+        foreach (DeferredDispatch d in ready)
+        {
+            aircraft.DeferredDispatches.Remove(d);
+        }
+
+        // DispatchCompound clears DeferredDispatches to supersede pending waits when a NEW command
+        // is issued; a deferred RE-dispatch must not cancel its still-pending siblings (e.g. a second
+        // reaction-delayed command waiting its turn). Detach the survivors across the dispatch and
+        // restore them ahead of any deferral a payload itself adds, preserving issue order.
+        var survivingDeferrals = new List<DeferredDispatch>(aircraft.DeferredDispatches);
+        aircraft.DeferredDispatches.Clear();
+
+        foreach (DeferredDispatch d in ready)
+        {
+            // Reaction delays (the command-run delay) fire silently — the controller already saw
+            // the "complying in Ns" acknowledgement when the command was issued. WAIT/BEHIND/distance
+            // deferrals were explicitly requested, so they still announce themselves.
+            if (!d.IsReactionDelay)
             {
-                aircraft.DeferredDispatches.Remove(d);
+                AnnounceDeferredFire(d, aircraft);
             }
 
-            // DispatchCompound clears DeferredDispatches to supersede pending waits when a NEW command
-            // is issued; a deferred RE-dispatch must not cancel its still-pending siblings (e.g. a second
-            // reaction-delayed command waiting its turn). Detach the survivors across the dispatch and
-            // restore them ahead of any deferral a payload itself adds, preserving issue order.
-            var survivingDeferrals = new List<DeferredDispatch>(aircraft.DeferredDispatches);
-            aircraft.DeferredDispatches.Clear();
-
-            foreach (DeferredDispatch d in ready)
+            var before = PendingBeforeFire.Of(aircraft);
+            if (!FireDeferredDispatch(d, aircraft))
             {
-                // Reaction delays (the command-run delay) fire silently — the controller already saw
-                // the "complying in Ns" acknowledgement when the command was issued. WAIT/BEHIND/distance
-                // deferrals were explicitly requested, so they still announce themselves.
-                if (!d.IsReactionDelay)
-                {
-                    string payloadDesc = DescribeDeferredPayload(d);
-                    string conditionDesc;
-                    if (d.GiveWayTarget is not null)
-                    {
-                        conditionDesc = $"Give-way cleared ({d.GiveWayTarget})";
-                    }
-                    else if (d.IsDistanceBased)
-                    {
-                        conditionDesc = "Distance reached";
-                    }
-                    else
-                    {
-                        conditionDesc = "WAIT expired";
-                    }
-
-                    if (_logger.IsEnabled(LogLevel.Information))
-                    {
-                        _logger.LogInformation("[Deferred] {Callsign}: {Condition} → {Payload}", aircraft.Callsign, conditionDesc, payloadDesc);
-                    }
-                    EmitTerminal("System", aircraft.Callsign, $"[Deferred] {conditionDesc} → {payloadDesc}");
-                }
-
-                if (FireDeferredDispatch(d, aircraft))
-                {
-                    // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
-                    // pattern entry that fired cancels the expected-approach WAITs among them by the issue-time rule.
-                    CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, d.Payload, survivingDeferrals);
-                }
+                continue;
             }
 
-            if (survivingDeferrals.Count > 0)
+            // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
+            // pattern entry that fired cancels the expected-approach WAITs among them by the issue-time rule.
+            CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, d.Payload, survivingDeferrals);
+            if (d.OvertakenBy.Count > 0)
             {
-                aircraft.DeferredDispatches.InsertRange(0, survivingDeferrals);
+                DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, facilityHint: null) with { ActingAs = d.ActingAs };
+                CommandDispatcher.ApplyOvertakes(aircraft, d, before, ctx);
             }
         }
+
+        if (survivingDeferrals.Count > 0)
+        {
+            aircraft.DeferredDispatches.InsertRange(0, survivingDeferrals);
+        }
+    }
+
+    /// <summary>The "[Deferred] {condition} → {payload}" line of a WAIT, WAITD or BEHIND that is about to dispatch.</summary>
+    private void AnnounceDeferredFire(DeferredDispatch d, AircraftState aircraft)
+    {
+        string payloadDesc = DescribeDeferredPayload(d);
+        string conditionDesc;
+        if (d.GiveWayTarget is not null)
+        {
+            conditionDesc = $"Give-way cleared ({d.GiveWayTarget})";
+        }
+        else if (d.IsDistanceBased)
+        {
+            conditionDesc = "Distance reached";
+        }
+        else
+        {
+            conditionDesc = "WAIT expired";
+        }
+
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("[Deferred] {Callsign}: {Condition} → {Payload}", aircraft.Callsign, conditionDesc, payloadDesc);
+        }
+
+        EmitTerminal("System", aircraft.Callsign, $"[Deferred] {conditionDesc} → {payloadDesc}");
     }
 
     /// <summary>

@@ -826,8 +826,9 @@ public class CtoDepartureSiblingTests
         Assert.True(ac.Altitude < VfrGate, $"already at {ac.Altitude:F0} ft, over the {VfrGate:F0} ft gate");
         Assert.Contains(ac.Queue.Blocks, IsGateBlock);
         Assert.True(Send(engine, ac, "FH 270").Success);
-        // Still waiting: the heading sits in the pilot's reaction delay.
-        Assert.Contains(ac.Queue.Blocks, IsGateBlock);
+        // The direct goes when the heading is issued; the heading itself still sits in the pilot's reaction delay.
+        Assert.DoesNotContain(ac.Queue.Blocks, IsGateBlock);
+        Assert.NotEqual(270, ac.Targets.AssignedMagneticHeading?.Degrees);
         for (int t = 0; t < 90; t++)
         {
             engine.TickOneSecond();

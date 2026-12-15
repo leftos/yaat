@@ -186,35 +186,111 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// The issue-time verdict on a reaction-delayed compound: the refusal an immediate dispatch of it would return from
-    /// <see cref="DryRunValidate"/>, or null. It follows the immediate dispatch's routing (<see cref="PlanDispatchRoute"/>, then
-    /// the phase gate on a clone) and its context — the transmission id handed back afterwards, the boundary hold lifted as
-    /// <see cref="DispatchCompoundCore"/> lifts it — so a compound an immediate dispatch applies without the dry run (a
-    /// phase-transparent or in-place route, a tower command the phase gate handles) gets no verdict here and is judged when its
-    /// deferral fires, and so does every pre-gate refusal but the go-around fold's. That refusal alone is a pure function of the
-    /// typed block and is returned at issue; the others (the takeoff-clearance fold, a carried crossing) read aircraft state
-    /// such as the held-short taxiway and are judged when the deferral fires. That fire-time dispatch runs under the deferred
-    /// context (<c>PreserveConditionals</c> set), so it can still differ: state changes during the delay, and the fire-time
-    /// "[Deferred] could not apply" warning stays the backstop.
+    /// The issue-time judgement of a reaction-delayed compound. <see cref="IssueJudgement.Refusal"/> is the refusal an immediate
+    /// dispatch of it would return from <see cref="DryRunValidate"/>, or null. It follows the immediate dispatch's routing
+    /// (<see cref="PlanDispatchRoute"/>, then the phase gate on a clone) and its context — the transmission id handed back
+    /// afterwards, the boundary hold lifted as <see cref="DispatchCompoundCore"/> lifts it — so a compound an immediate dispatch
+    /// applies without the dry run (a phase-transparent or in-place route, a tower command the phase gate handles) gets no refusal
+    /// here and is judged when its deferral fires, and so does every pre-gate refusal but the go-around fold's. That refusal alone
+    /// is a pure function of the typed block and is returned at issue; the others (the takeoff-clearance fold, a carried crossing)
+    /// read aircraft state such as the held-short taxiway and are judged when the deferral fires. That fire-time dispatch runs
+    /// under the deferred context (<c>PreserveConditionals</c> set), so it can still differ: state changes during the delay, and
+    /// the fire-time "[Deferred] could not apply" warning stays the backstop.
+    /// <para>
+    /// <see cref="IssueJudgement.Superseded"/> is what the immediate dispatch would clear on that same route, for
+    /// <see cref="SupersedeAtIssue"/>; none when the command is refused or the aircraft has nothing pending. It is judged on the
+    /// state the commands still inside their own delay will leave (<see cref="CloneAfterPendingReactions"/>), since the immediate
+    /// dispatch would have met it; the refusal is judged on the aircraft as it stands, and with
+    /// <paramref name="earlierPrerequisitePends"/> (an earlier delayed command will set state this one's dry run reads) there is
+    /// none. Everything is judged on dry-run clones: the aircraft is left as it was.
+    /// </para>
     /// </summary>
-    internal static CommandResult? ValidateAtIssue(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    public static IssueJudgement JudgeAtIssue(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool earlierPrerequisitePends)
     {
-        if (
-            (compound.Blocks.Count == 0)
-            || IsLoneAssume(compound)
-            || (RefuseUnroutedScriptedVerb(compound, ctx) is not null)
-            || (FindChainedNonCompoundable(compound) is not null)
-        )
+        if (EndsBeforeRouting(compound, ctx))
         {
-            return null;
+            return default;
         }
 
+        bool reactionPends = aircraft.DeferredDispatches.Exists(d => d.IsReactionDelay);
+        bool workPends = (aircraft.DeferredDispatches.Count > 0) || aircraft.Queue.Blocks.Exists(b => !b.IsApplied);
+        IssueJudgement asItStands = earlierPrerequisitePends
+            ? default
+            : JudgeTransmission(compound, aircraft, ctx, judgesSupersede: workPends && !reactionPends);
+        if ((asItStands.Refusal is not null) || !reactionPends)
+        {
+            return asItStands;
+        }
+
+        return new IssueJudgement(null, SupersededAfterPendingReactions(compound, aircraft, ctx));
+    }
+
+    /// <summary>
+    /// Whether the dispatch answers <paramref name="compound"/> before it plans a route: nothing to run, a lone ASSUME, a scripted
+    /// verb with no route, or a chained verb that must stand alone. Such a compound is not judged at issue.
+    /// </summary>
+    private static bool EndsBeforeRouting(CompoundCommand compound, DispatchContext ctx) =>
+        (compound.Blocks.Count == 0)
+        || IsLoneAssume(compound)
+        || (RefuseUnroutedScriptedVerb(compound, ctx) is not null)
+        || (FindChainedNonCompoundable(compound) is not null);
+
+    /// <summary>
+    /// What <paramref name="compound"/> supersedes when the commands still inside their own reaction delay have applied first
+    /// (<see cref="CloneAfterPendingReactions"/>), on the ground layout they leave.
+    /// </summary>
+    private static SupersededAxes SupersededAfterPendingReactions(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        AircraftState ahead = CloneAfterPendingReactions(aircraft, ctx);
+        DispatchContext aheadCtx = DryRunContext(ctx) with { GroundLayout = ahead.Ground.Layout ?? ctx.GroundLayout };
+        return JudgeTransmission(compound, ahead, aheadCtx, judgesSupersede: true).Superseded;
+    }
+
+    /// <summary>
+    /// A dry-run clone of <paramref name="aircraft"/> as the commands still inside their own reaction delay will leave it: each
+    /// one's payload dispatched on the clone, in issue order, as an immediate command. One refused there is skipped, as its
+    /// undelayed refusal would have been.
+    /// </summary>
+    private static AircraftState CloneAfterPendingReactions(AircraftState aircraft, DispatchContext ctx)
+    {
+        AircraftState clone = CloneForDryRun(aircraft, ctx);
+        clone.DeferredDispatches.RemoveAll(d => d.IsReactionDelay);
+        foreach (DeferredDispatch pending in aircraft.DeferredDispatches.Where(d => d.IsReactionDelay))
+        {
+            DispatchContext payloadCtx = DryRunContext(ctx) with
+            {
+                GroundLayout = clone.Ground.Layout ?? ctx.GroundLayout,
+                PreserveConditionals = false,
+                IsScenarioScripted = pending.IsScenarioScripted,
+                ActingAs = pending.ActingAs,
+            };
+            CommandResult result = DispatchCompound(pending.Payload, clone, payloadCtx);
+            if (!result.Success && Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(
+                    "{Callsign}: pending {Command} is refused ahead of the issue-time supersede ({Message})",
+                    aircraft.Callsign,
+                    pending.SourceText,
+                    result.Message
+                );
+            }
+        }
+
+        return clone;
+    }
+
+    /// <summary>
+    /// Judges <paramref name="compound"/> as the next transmission to <paramref name="aircraft"/>, handing its id back and
+    /// lifting the boundary hold for the span, so the aircraft is left as it was.
+    /// </summary>
+    private static IssueJudgement JudgeTransmission(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool judgesSupersede)
+    {
         int lastTransmissionId = aircraft.Queue.LastTransmissionId;
         DispatchContext transmissionCtx = ForTransmission(compound, aircraft, ctx);
         HoldLift? lift = BeginHoldLift(aircraft);
         try
         {
-            return DryRunVerdictOnRoute(compound, aircraft, transmissionCtx);
+            return JudgeOnRoute(compound, aircraft, transmissionCtx, judgesSupersede);
         }
         finally
         {
@@ -224,52 +300,170 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// The dry run's refusal when the dispatch would route <paramref name="compound"/> to it; null otherwise. The go-around
-    /// fold's refusal alone is returned as it stands, being a pure function of the typed block; every other pre-gate refusal
-    /// reads aircraft state and is judged when the deferral fires.
+    /// Judges <paramref name="compound"/> on the route the dispatch would send it down. The go-around fold's refusal alone is
+    /// returned as it stands, being a pure function of the typed block; every other pre-gate refusal reads aircraft state and is
+    /// judged when the deferral fires. A conditional compound is additive and supersedes nothing on any route.
     /// </summary>
-    private static CommandResult? DryRunVerdictOnRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    private static IssueJudgement JudgeOnRoute(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool judgesSupersede)
     {
         DispatchRoutePlan plan = PlanDispatchRoute(compound, aircraft, ctx);
-        if ((plan.Route == DispatchRoute.Refused) && plan.FoldRefusal)
+        if (IsConditionalIncoming(plan.Compound))
         {
-            return plan.Refusal;
+            judgesSupersede = false;
         }
 
-        PhaseGateOnClone gate = plan.Route switch
+        return plan.Route switch
         {
-            DispatchRoute.DryRun => PhaseGateOnClone.ReachesDryRun,
-            DispatchRoute.PhaseGate => PhaseGateReachesDryRun(plan.Compound, aircraft, plan.Ctx),
-            _ => PhaseGateOnClone.Handled,
+            DispatchRoute.Refused => new IssueJudgement(plan.FoldRefusal ? plan.Refusal : null, SupersededAxes.None),
+            DispatchRoute.DryRun or DispatchRoute.PhaseGate => JudgePastTheGate(plan, aircraft, judgesSupersede),
+            _ => new IssueJudgement(null, judgesSupersede ? SupersededOnBypassRoute(plan, aircraft) : SupersededAxes.None),
         };
+    }
+
+    /// <summary>
+    /// Judges a compound that reaches the phase gate or the dry run. One the gate handles is never refused here and supersedes as
+    /// <see cref="SupersededByPhase"/> says; one that reaches the dry run supersedes on its own axes when it passes.
+    /// </summary>
+    private static IssueJudgement JudgePastTheGate(DispatchRoutePlan plan, AircraftState aircraft, bool judgesSupersede)
+    {
+        (PhaseGateOnClone gate, bool applied) =
+            (plan.Route == DispatchRoute.DryRun)
+                ? (PhaseGateOnClone.ReachesDryRun, false)
+                : PhaseGateReachesDryRun(plan.Compound, aircraft, plan.Ctx);
         if (gate == PhaseGateOnClone.Handled)
         {
-            return null;
+            return new IssueJudgement(null, (judgesSupersede && applied) ? SupersededByPhase(plan, aircraft) : SupersededAxes.None);
         }
 
+        SupersededAxes taken = judgesSupersede ? SupersededAxes.Both(UnconditionalAxesOf(plan)) : SupersededAxes.None;
         bool clearsPhaseChain = ClearsPhaseChainFor(plan.Compound, aircraft, gate == PhaseGateOnClone.ClearsThePhase);
-        return DryRunValidate(plan.Compound, aircraft, plan.Ctx, clearsPhaseChain);
+        CommandResult? refusal = DryRunValidate(plan.Compound, aircraft, plan.Ctx, clearsPhaseChain);
+        bool accepted = (refusal is null) && (ValidateTrailingClearanceRunway(plan.Compound, aircraft) is null);
+        return new IssueJudgement(refusal, accepted ? taken : SupersededAxes.None);
+    }
+
+    private static CommandDimension UnconditionalAxesOf(DispatchRoutePlan plan) => CommandDescriber.GetUnconditionalDimensions(plan.Compound);
+
+    /// <summary>
+    /// What a compound the phase took supersedes, as <see cref="SupersedeForPhase"/> and <see cref="CancelSupersededDeferrals"/>
+    /// do: its axes when it has more than one block; for a single fresh taxi or pushback clearance its axes on the queue and the
+    /// surface work among the WAITs; nothing for any other single block, an amendment to the phase in progress.
+    /// </summary>
+    private static SupersededAxes SupersededByPhase(DispatchRoutePlan plan, AircraftState aircraft)
+    {
+        if (HoldShortAheadOfRouteRefusal(plan.Compound, aircraft) is not null)
+        {
+            return SupersededAxes.None;
+        }
+
+        CommandDimension axes = UnconditionalAxesOf(plan);
+        if (plan.Compound.Blocks.Count > 1)
+        {
+            return SupersededAxes.Both(axes);
+        }
+
+        return IsFreshGroundMovementClearance(plan.Compound, plan.PhaseBefore)
+            ? new SupersededAxes(axes, CommandDimension.Ground)
+            : SupersededAxes.None;
+    }
+
+    /// <summary>
+    /// What a compound that ends before the phase gate supersedes; nothing on the routes not named, the same visual clearance
+    /// again among them.
+    /// </summary>
+    private static SupersededAxes SupersededOnBypassRoute(DispatchRoutePlan plan, AircraftState aircraft) =>
+        plan.Route switch
+        {
+            DispatchRoute.AllTransparent => SupersededByTransparent(plan, aircraft),
+            DispatchRoute.TransparentHead or DispatchRoute.DestinationHead => SupersededByHeadThenRest(plan, aircraft),
+            DispatchRoute.ClearInPlace or DispatchRoute.JoinThenClearInPlace => SupersededInPlace(plan, aircraft),
+            _ => SupersededAxes.None,
+        };
+
+    /// <summary>
+    /// The axes phase-transparent blocks take: the queued vertical blocks for an altitude expedite, and no WAIT
+    /// (<see cref="ApplyTransparentCommand"/>); nothing otherwise.
+    /// </summary>
+    private static SupersededAxes TransparentAxes(CompoundCommand compound) =>
+        compound.Blocks.Exists(block => block.Commands.Exists(NeedsVerticalSupersede))
+            ? new SupersededAxes(CommandDimension.Vertical, CommandDimension.None)
+            : SupersededAxes.None;
+
+    private static SupersededAxes SupersededByTransparent(DispatchRoutePlan plan, AircraftState aircraft)
+    {
+        SupersededAxes axes = TransparentAxes(plan.Compound);
+        if (axes == SupersededAxes.None)
+        {
+            return axes;
+        }
+
+        AircraftState clone = CloneForDryRun(aircraft, plan.Ctx);
+        return ApplyTransparentCompound(plan.Compound, clone, DryRunContext(plan.Ctx)).Success ? axes : SupersededAxes.None;
+    }
+
+    /// <summary>
+    /// A peeled head and the rest of its compound, as <see cref="PeelTransparentHead"/> runs them: the head applied on a clone,
+    /// then the rest judged on that clone. A head that fails ends the transmission, so nothing is superseded.
+    /// </summary>
+    private static SupersededAxes SupersededByHeadThenRest(DispatchRoutePlan plan, AircraftState aircraft)
+    {
+        CompoundCommand compound = plan.Compound;
+        ParsedBlock headBlock = plan.DestinationSplit?.Head ?? compound.Blocks[0];
+        List<ParsedBlock> rest = [.. compound.Blocks.Skip(1)];
+        if (plan.DestinationSplit is { } split)
+        {
+            rest.Insert(0, split.Tail);
+        }
+
+        var head = new CompoundCommand([headBlock]) { SourceText = compound.SourceText };
+        var remainder = new CompoundCommand(rest) { SourceText = compound.SourceText };
+        AircraftState clone = CloneForDryRun(aircraft, plan.Ctx);
+        DispatchContext dryCtx = DryRunContext(plan.Ctx);
+        if (!ApplyTransparentCompound(head, clone, dryCtx).Success)
+        {
+            return SupersededAxes.None;
+        }
+
+        return TransparentAxes(head)
+            | JudgeOnRoute(remainder, clone, AfterDestinationChange(headBlock, clone, dryCtx), judgesSupersede: true).Superseded;
+    }
+
+    /// <summary>
+    /// An approach clearance in place supersedes on its axes when it applies. The plan's clearance is the aircraft's own, which the
+    /// apply writes to, so the clone's stands in for it.
+    /// </summary>
+    private static SupersededAxes SupersededInPlace(DispatchRoutePlan plan, AircraftState aircraft)
+    {
+        AircraftState clone = CloneForDryRun(aircraft, plan.Ctx);
+        if (clone.Phases?.ActiveApproach is not { } clearance)
+        {
+            return SupersededAxes.None;
+        }
+
+        DispatchRoutePlan onClone = plan with { Ctx = DryRunContext(plan.Ctx), Clearance = clearance };
+        return ApplyBypassRoute(onClone, clone).Success ? SupersededAxes.Both(UnconditionalAxesOf(plan)) : SupersededAxes.None;
     }
 
     /// <summary>
     /// Whether <see cref="DispatchWithPhase"/> lets <paramref name="compound"/> through to the dry run (no result, or the
-    /// clear-the-phases sentinel), judged on a dry-run clone since a tower command it handles applies as it goes.
+    /// clear-the-phases sentinel), judged on a dry-run clone since a tower command it handles applies as it goes; and, when the
+    /// gate handled it, whether it succeeded.
     /// </summary>
-    private static PhaseGateOnClone PhaseGateReachesDryRun(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    private static (PhaseGateOnClone Gate, bool Applied) PhaseGateReachesDryRun(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         AircraftState clone = CloneForDryRun(aircraft, ctx);
         if (clone.Phases?.CurrentPhase is not { } clonePhase)
         {
-            return PhaseGateOnClone.Handled;
+            return (PhaseGateOnClone.Handled, false);
         }
 
         CommandResult? gate = DispatchWithPhase(compound, clone, clonePhase, DryRunContext(ctx));
         if (gate is null)
         {
-            return PhaseGateOnClone.ReachesDryRun;
+            return (PhaseGateOnClone.ReachesDryRun, false);
         }
 
-        return ReferenceEquals(gate, PhaseShouldBeCleared) ? PhaseGateOnClone.ClearsThePhase : PhaseGateOnClone.Handled;
+        return ReferenceEquals(gate, PhaseShouldBeCleared) ? (PhaseGateOnClone.ClearsThePhase, false) : (PhaseGateOnClone.Handled, gate.Success);
     }
 
     /// <summary>What <see cref="PhaseGateReachesDryRun"/> saw the phase gate do on a clone.</summary>

@@ -855,6 +855,13 @@ public sealed class DeferredDispatch
     public IReadOnlyList<ReportPledge> ReportPledges { get; init; } = [];
 
     /// <summary>
+    /// A reaction delay's overtakes, in issue order: the commands issued during it that take axes from what it queues and defers,
+    /// applied once it has fired (<see cref="Commands.CommandDispatcher.ApplyOvertakes"/>). Empty for any other deferral.
+    /// Snapshot-serialized.
+    /// </summary>
+    public List<Commands.Overtake> OvertakenBy { get; init; } = [];
+
+    /// <summary>
     /// The position the payload acts as when it fires (<see cref="Commands.DispatchContext.ActingAs"/> when the deferral was
     /// created): resolved once from a scenario preset's leading <c>AS {tcp}</c>, or the issuer of a controller's typed line;
     /// null when there is no acting identity. Snapshot-serialized and restored as it was, never re-resolved.
@@ -891,6 +898,7 @@ public sealed class DeferredDispatch
             IsReactionDelay = IsReactionDelay,
             IsScenarioScripted = IsScenarioScripted,
             ReportPledges = (ReportPledges.Count > 0) ? [.. ReportPledges.Select(pledge => pledge.ToSnapshot())] : null,
+            OvertakenBy = (OvertakenBy.Count > 0) ? [.. OvertakenBy.Select(overtake => overtake.ToSnapshot())] : null,
             ActingAs = ActingAs?.ToSnapshot(),
         };
 
@@ -953,6 +961,7 @@ public sealed class DeferredDispatch
             IsReactionDelay = dto.IsReactionDelay,
             IsScenarioScripted = dto.IsScenarioScripted,
             ReportPledges = ReportPledge.FromSnapshots(dto.ReportPledges),
+            OvertakenBy = [.. (dto.OvertakenBy ?? []).Select(Commands.Overtake.FromSnapshot)],
             ActingAs = actingAs,
         };
     }

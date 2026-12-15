@@ -85,24 +85,13 @@ public sealed partial class SimulationEngine
     /// <c>IsScenarioScripted</c> flag, so an AI command that fires after the delay still never marks student contact.
     ///
     /// <para>
-    /// Deferring replaces the dispatch, so this performs the issue-time supersede
-    /// <see cref="CommandDispatcher.DispatchCompound"/> would have done: a fresh immediate compound cancels the
-    /// controller-authored WAIT / BEHIND deferrals pending on the axes it takes, exactly as the dispatcher cancels them
-    /// (<see cref="CommandDispatcher.CancelDeferralsOnAxes"/>), and names the ones it cancels in the same queue-clear warning.
-    /// Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order. A
-    /// conditional incoming (<see cref="CommandDispatcher.IsConditionalIncoming"/>) is purely additive and cancels
-    /// nothing — the same rule the dispatcher applies. The same visual clearance again
-    /// (<see cref="CommandDispatcher.IsSameVisualReissue"/>) cancels nothing either, as its no-op dispatch would not, unless
-    /// an earlier reaction deferral still pends: that one may change the approach before this one fires.
+    /// This only adds the deferral. The supersede the undelayed dispatch would have done happens just before, when the command is
+    /// issued (<see cref="CommandDispatcher.JudgeAtIssue"/>, then <see cref="CommandDispatcher.SupersedeAtIssue"/>, both called by
+    /// the aviation arm). Sibling reaction deferrals are kept, so several commands issued in a row still fire in issue order.
     /// </para>
     /// </summary>
     public static void DeferForReaction(AircraftState aircraft, CompoundCommand compound, double seconds, DispatchOrigin origin)
     {
-        if (SupersedesAtIssue(aircraft, compound))
-        {
-            CommandDispatcher.CancelDeferralsOnAxesAndWarn(aircraft, compound);
-        }
-
         aircraft.DeferredDispatches.Add(
             new DeferredDispatch(seconds, compound)
             {
@@ -115,14 +104,6 @@ public sealed partial class SimulationEngine
             }
         );
     }
-
-    /// <summary>
-    /// Whether a reaction-delayed <paramref name="compound"/> cancels the pending deferrals on its axes at issue: not a
-    /// conditional incoming, and not the same visual clearance again while no earlier reaction deferral pends.
-    /// </summary>
-    private static bool SupersedesAtIssue(AircraftState aircraft, CompoundCommand compound) =>
-        (!CommandDispatcher.IsConditionalIncoming(compound))
-        && (aircraft.DeferredDispatches.Exists(d => d.IsReactionDelay) || !CommandDispatcher.IsSameVisualReissue(compound, aircraft));
 
     /// <summary>The dispatch context for a controller-issued command against <paramref name="aircraft"/> on this engine.</summary>
     internal DispatchContext BuildDispatchContext(AircraftState aircraft, bool isScenarioScripted, string? facilityHint)
