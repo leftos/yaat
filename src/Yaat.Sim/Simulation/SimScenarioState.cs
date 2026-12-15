@@ -422,6 +422,19 @@ public sealed class SimScenarioState
         set => _activeRunways = value;
     }
 
+    private volatile ActiveRunways _activeRunwaysWithoutTriggers = ActiveRunways.Empty;
+
+    /// <summary>
+    /// What <see cref="ActiveRunways"/> would be had no timed <c>ARWY</c> trigger run: the starting runways and every typed
+    /// <c>ARWY</c> since. A restart starts on it, so the scenario plays its triggers out again. Whatever sets
+    /// <see cref="ActiveRunways"/> sets this too, but for a trigger; snapshots carry it only while the two differ.
+    /// </summary>
+    public ActiveRunways ActiveRunwaysWithoutTriggers
+    {
+        get => _activeRunwaysWithoutTriggers;
+        set => _activeRunwaysWithoutTriggers = value;
+    }
+
     /// <summary>
     /// The active runways the scenario's load started the room on (a carried answer, the sidecar or the implied guess),
     /// kept for the session like <see cref="RngSeed"/>: every reload but a restart starts from it instead of working the
@@ -837,6 +850,7 @@ public sealed class SimScenarioState
             AsdexOppDirPairs = SnapshotAsdexOppDirPairs(),
             SuppressedLiveTraffic = SuppressedLiveTraffic.Count > 0 ? [.. SuppressedLiveTraffic.Order(StringComparer.Ordinal)] : null,
             ActiveRunways = SnapshotRunways(),
+            ActiveRunwaysWithoutTriggers = SnapshotRunwaysWithoutTriggers(),
             DisconnectCoasts = SnapshotDisconnectCoasts(),
         };
 
@@ -936,5 +950,15 @@ public sealed class SimScenarioState
     {
         Dictionary<string, List<string>?> byAirport = ActiveRunwayListParser.ToTokenLists(ActiveRunways);
         return byAirport.Count > 0 ? byAirport : null;
+    }
+
+    /// <summary>
+    /// <see cref="ActiveRunwaysWithoutTriggers"/> as airport → token list, or null when it is the same as
+    /// <see cref="ActiveRunways"/>. When they differ and it names no airport, the dictionary is empty.
+    /// </summary>
+    private Dictionary<string, List<string>?>? SnapshotRunwaysWithoutTriggers()
+    {
+        ActiveRunways withoutTriggers = ActiveRunwaysWithoutTriggers;
+        return withoutTriggers.Equals(ActiveRunways) ? null : ActiveRunwayListParser.ToTokenLists(withoutTriggers);
     }
 }

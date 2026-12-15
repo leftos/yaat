@@ -215,6 +215,12 @@ public sealed class ScenarioSnapshotDto
     // which are written as null), so a snapshot without active runways stays byte-identical.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, List<string>?>? ActiveRunways { get; init; }
+
+    // The active runways without the changes timed ARWY triggers made, in ActiveRunways' shape. Left out of the JSON while
+    // the two are the same, so absent means "the same as ActiveRunways"; when they differ and this one names no airport it
+    // is an empty dictionary.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, List<string>?>? ActiveRunwaysWithoutTriggers { get; init; }
 }
 
 /// <summary>Snapshot of one standing <c>AsdexSafetyAlert</c>: the detector rebuilds an identical record from the

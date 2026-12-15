@@ -200,6 +200,7 @@ internal sealed class ReplayDriver(SimulationEngine engine)
                     scenario.ArtccConfig = artccConfig;
                     scenario.ToweredAirports = towered;
                     scenario.ActiveRunways = initialActiveRunways;
+                    scenario.ActiveRunwaysWithoutTriggers = initialActiveRunways;
                     scenario.InitialActiveRunways = initialActiveRunways;
                     // The recording's own turn model, set before any preset dispatched during the load turns an aircraft.
                     scenario.TurnModel = recording.TurnModel;

@@ -22,8 +22,15 @@ public sealed class CrcAliasStoreTests : IDisposable
     private CrcAliasStore LoadStore(string? artccId)
     {
         var store = new CrcAliasStore();
-        store.Load(_directory, artccId, BuiltIns);
+        Load(store, _directory, artccId);
         return store;
+    }
+
+    private static CrcAliasLoadResult Load(CrcAliasStore store, string? directory, string? artccId)
+    {
+        CrcAliasLoadResult? result = store.Load(store.BeginLoad(), directory, artccId, BuiltIns);
+        Assert.NotNull(result);
+        return result;
     }
 
     private static string Expand(CrcAliasStore store, string input)
@@ -91,8 +98,9 @@ public sealed class CrcAliasStoreTests : IDisposable
     {
         var store = new CrcAliasStore();
 
-        CrcAliasLoadResult result = store.Load(Path.Combine(_directory, "does-not-exist"), "ZOA", BuiltIns);
+        CrcAliasLoadResult? result = store.Load(store.BeginLoad(), Path.Combine(_directory, "does-not-exist"), "ZOA", BuiltIns);
 
+        Assert.NotNull(result);
         Assert.Equal(0, result.AliasCount);
         Assert.Empty(result.FilesLoaded);
     }
@@ -124,10 +132,98 @@ public sealed class CrcAliasStoreTests : IDisposable
         Assert.True(store.Contains(".OLD"));
 
         WriteFile("MyAliases.txt", ".NEW .echo here");
-        store.Load(_directory, null, BuiltIns);
+        Load(store, _directory, null);
 
         Assert.False(store.Contains(".OLD"));
         Assert.True(store.Contains(".NEW"));
+    }
+
+    [Fact]
+    public void OlderTicketFinishingAfterNewerTicket_LeavesNewerTableAndReturnsNull()
+    {
+        string newerDirectory = Path.Combine(Path.GetTempPath(), $"yaat-crc-aliases-newer-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(newerDirectory);
+        try
+        {
+            File.WriteAllLines(Path.Combine(newerDirectory, "MyAliases.txt"), [".NEWER .echo newer"]);
+            WriteFile("MyAliases.txt", ".OLDER .echo older");
+            var store = new CrcAliasStore();
+            int olderTicket = store.BeginLoad();
+            int newerTicket = store.BeginLoad();
+
+            CrcAliasLoadResult? newerResult = store.Load(newerTicket, newerDirectory, null, BuiltIns);
+            CrcAliasLoadResult? olderResult = store.Load(olderTicket, _directory, null, BuiltIns);
+
+            Assert.NotNull(newerResult);
+            Assert.Null(olderResult);
+            Assert.True(store.Contains(".NEWER"));
+            Assert.False(store.Contains(".OLDER"));
+            Assert.Equal(newerDirectory, store.LastLoad.Directory);
+            Assert.Equal(1, store.Count);
+        }
+        finally
+        {
+            Directory.Delete(newerDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task OverlappingLoads_ReaderNeverSeesAnEmptyTable()
+    {
+        const int aliasCount = 100;
+        WriteFile("MyAliases.txt", [.. Enumerable.Range(0, aliasCount).Select(i => $".ALIAS{i:D3} .echo line {i}")]);
+        var store = new CrcAliasStore();
+        Load(store, _directory, null);
+        Assert.Equal(aliasCount, store.Count);
+
+        bool done = false;
+        Exception? readerFailure = null;
+        int missing = 0;
+        var reader = Task.Run(
+            () =>
+            {
+                try
+                {
+                    while (!Volatile.Read(ref done))
+                    {
+                        if (!store.Contains(".ALIAS000"))
+                        {
+                            Interlocked.Increment(ref missing);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    readerFailure = ex;
+                }
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        Parallel.For(0, 200, _ => store.Load(store.BeginLoad(), _directory, null, BuiltIns));
+        Volatile.Write(ref done, true);
+        await reader;
+
+        Assert.Null(readerFailure);
+        Assert.Equal(0, missing);
+        Assert.Equal(aliasCount, store.Count);
+    }
+
+    [Fact]
+    public void LoadOfMissingDirectory_EmptiesTheTable()
+    {
+        WriteFile("MyAliases.txt", ".C172 .echo present");
+        var store = new CrcAliasStore();
+        Load(store, _directory, null);
+        Assert.Equal(1, store.Count);
+
+        CrcAliasLoadResult? result = store.Load(store.BeginLoad(), Path.Combine(_directory, "does-not-exist"), "ZOA", BuiltIns);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result.AliasCount);
+        Assert.Equal(0, store.Count);
+        Assert.False(store.Contains(".C172"));
+        Assert.Equal(0, store.LastLoad.AliasCount);
     }
 
     // --- Expansion ---

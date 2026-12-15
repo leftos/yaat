@@ -41,7 +41,7 @@ in `src/Yaat.Sim/Simulation/ScenarioQueues.cs`:
 | `DelayedQueue` | `DelayedSpawn` | `ProcessDelayedSpawns` | spawn a loaded aircraft when `ElapsedSeconds >= SpawnAtSeconds` |
 | `Generators` | `GeneratorState` | `ProcessGenerators` | synthesize and spawn an arrival each interval until exhausted |
 | `PresetQueue` | `ScheduledPreset` | `ProcessTimedPresets` | dispatch a per-aircraft preset command at its fire time |
-| `TriggerQueue` | `ScheduledTrigger` | `ProcessTriggers` | run a global scenario command (SQALL/SNALL/SSALL) at its fire time |
+| `TriggerQueue` | `ScheduledTrigger` | `ProcessTriggers` | run a global scenario command (SQALL/SNALL/SSALL, or an ARWY set for after time 0) at its fire time |
 
 (`DelayedHandoffQueue` also lives there but belongs to track/handoff scheduling, not spawn — out of scope here.) All four are
 drained in `SimulationEngine.TickPrePhysics` (`SimulationEngine.TickPrePhysics`) in the fixed order
@@ -678,7 +678,7 @@ All four drain in `SimulationEngine.TickPrePhysics` once per sim-second:
   §3-10-3, §3-10-6, §5-5-4, §5-7-1, §5-7-3; the 10 NM tower hand-off and the FAS instruction are a working
   controller's practice.
 - **`ProcessTriggers`** — fires `ScheduledTrigger`s whose `FireAtSeconds` elapsed via `ExecuteGlobalCommand`, which
-  only handles the global squawk commands (`SQALL`/`SNALL`/`SSALL`).
+  handles the global squawk commands (`SQALL`/`SNALL`/`SSALL`) and an `ARWY` whose offset is after 0 (a time-0 one only seeds the load; a restart starts without what a timed one set, so it fires again); any other verb is logged as a warning and does nothing.
 - **`ProcessTimedPresets`** — fires `ScheduledPreset`s whose `FireAtSeconds` elapsed: parses the command with
   `CommandParser.ParseCompound`, then dispatches through the **live** `CommandDispatcher.DispatchCompound` against a world
   snapshot (see next section).

@@ -6,6 +6,7 @@ using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation.Actions;
 
 namespace Yaat.Sim.Simulation;
 
@@ -635,18 +636,20 @@ public sealed partial class SimulationEngine
     private void ProcessTriggers()
     {
         SimScenarioState scenario = Scenario!;
-        for (int i = scenario.TriggerQueue.Count - 1; i >= 0; i--)
+        List<ScheduledTrigger> due = [.. scenario.TriggerQueue.Where(t => scenario.ElapsedSeconds >= t.FireAtSeconds).OrderBy(t => t.FireAtSeconds)];
+        if (due.Count == 0)
         {
-            ScheduledTrigger trigger = scenario.TriggerQueue[i];
-            if (scenario.ElapsedSeconds >= trigger.FireAtSeconds)
-            {
-                scenario.TriggerQueue.RemoveAt(i);
-                ExecuteGlobalCommand(trigger.Command);
-            }
+            return;
+        }
+
+        scenario.TriggerQueue.RemoveAll(t => scenario.ElapsedSeconds >= t.FireAtSeconds);
+        foreach (ScheduledTrigger trigger in due)
+        {
+            ExecuteGlobalCommand(trigger.Command, trigger.FireAtSeconds);
         }
     }
 
-    private void ExecuteGlobalCommand(string command)
+    private void ExecuteGlobalCommand(string command, int fireAtSeconds)
     {
         ParseResult<ParsedCommand> globalResult = CommandParser.Parse(command);
         if (!globalResult.IsSuccess)
@@ -660,6 +663,53 @@ public sealed partial class SimulationEngine
         {
             CommandResult result = SquawkAll(parsed);
             EmitTerminal("System", "", $"[Trigger] {result.Message}");
+            return;
+        }
+
+        if (parsed is ActiveRunwaysCommand arwy)
+        {
+            if (fireAtSeconds > 0)
+            {
+                ExecuteTimedArwyTrigger(arwy);
+            }
+
+            return;
+        }
+
+        _logger.LogWarning("Trigger command has no handler: {Cmd}", command);
+    }
+
+    /// <summary>
+    /// Runs a timed trigger's <c>ARWY</c> through its arm on the bare host, announced on the terminal like a typed one.
+    /// The trigger fires again on replay, so the arm records nothing.
+    /// </summary>
+    private void ExecuteTimedArwyTrigger(ActiveRunwaysCommand command)
+    {
+        string text = CommandDescriber.DescribeCommand(command);
+        ActionArm arm = ArmTable.For(RecordedCommandKind.ActiveRunways);
+        var ctx = new ArmContext
+        {
+            Engine = this,
+            Host = BareHost,
+            Input = new ActionInput("", text, ConnectionId: "", Initials: "", Baked: null),
+            Remainder = text,
+            AsOverrideTcp = null,
+            Parsed = command,
+            Aircraft = null,
+            Identity = null,
+            IsScripted = true,
+        };
+
+        int recorded = Scenario?.ActionLog.Count ?? 0;
+        CommandResult result = arm.Run(ctx);
+        DropScriptedRecords(recorded, text);
+        if (result.Success)
+        {
+            EmitTerminal("System", "", $"[Trigger] {result.Message}");
+        }
+        else
+        {
+            EmitTerminal("Warning", "", $"[Trigger] {text}: {result.Message}");
         }
     }
 

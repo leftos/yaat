@@ -745,7 +745,7 @@ internal static class ActionArms
             }
 
             Simulation.ActiveRunways before = scenario.ActiveRunways;
-            scenario.ActiveRunways = scenario.ActiveRunways.With(airport, parsed.Runways);
+            SetActiveRunways(scenario, airport, parsed.Runways, ctx.IsScripted);
             ctx.Engine.RepickAsdexRunwayConfigurations(before);
             if (scenario.AutoCrossRunwayMode == AutoCrossRunwayMode.InactiveOnly)
             {
@@ -757,6 +757,17 @@ internal static class ActionArms
         }
 
         return new CommandResult(true, DescribeActiveRunways(airport, scenario.ActiveRunways.For(airport)));
+    }
+
+    // A scenario's timed trigger (scripted) changes the runways in use only; a typed ARWY also changes the list a restart
+    // starts on.
+    private static void SetActiveRunways(SimScenarioState scenario, string airport, IReadOnlyList<ActiveRunway> runways, bool isScripted)
+    {
+        scenario.ActiveRunways = scenario.ActiveRunways.With(airport, runways);
+        if (!isScripted)
+        {
+            scenario.ActiveRunwaysWithoutTriggers = scenario.ActiveRunwaysWithoutTriggers.With(airport, runways);
+        }
     }
 
     /// <summary>

@@ -34,15 +34,23 @@ public sealed class CrcAliasStore
 
     private static readonly ILogger Log = AppLog.CreateLogger("CrcAliasStore");
 
-    private readonly Dictionary<string, CrcAlias> _aliases = new(StringComparer.InvariantCultureIgnoreCase);
+    private readonly Lock _swapGate = new();
+    private volatile AliasState _state = new(
+        new Dictionary<string, CrcAlias>(StringComparer.InvariantCultureIgnoreCase),
+        new CrcAliasLoadResult(null, [], 0, [])
+    );
+    private int _latestTicket;
 
-    public int Count => _aliases.Count;
+    public int Count => _state.Aliases.Count;
 
-    public CrcAliasLoadResult LastLoad { get; private set; } = new(null, [], 0, []);
+    public CrcAliasLoadResult LastLoad => _state.LastLoad;
 
-    public bool Contains(string name) => _aliases.ContainsKey(name);
+    public bool Contains(string name) => _state.Aliases.ContainsKey(name);
 
-    public bool TryGet(string name, out CrcAlias alias) => _aliases.TryGetValue(name, out alias!);
+    public bool TryGet(string name, out CrcAlias alias) => _state.Aliases.TryGetValue(name, out alias!);
+
+    /// <summary>Reserves a ticket for a load, so a load a newer one has superseded cannot swap its table in.</summary>
+    public int BeginLoad() => Interlocked.Increment(ref _latestTicket);
 
     /// <summary>
     /// Resolves the alias directory: <paramref name="overrideDirectory" /> when set, otherwise the
@@ -63,23 +71,29 @@ public sealed class CrcAliasStore
     /// Replaces the alias table from disk. A missing directory or missing file is a normal no-op — plenty
     /// of users have no CRC installed, or an ARTCC whose alias file was never downloaded.
     /// </summary>
+    /// <param name="ticket">The ticket from <see cref="BeginLoad" /> this load was started under.</param>
     /// <param name="overrideDirectory">User-configured alias directory, or null to auto-detect CRC.</param>
     /// <param name="artccId">ARTCC whose <c>{id}.txt</c> to load, or null to load only the personal file.</param>
     /// <param name="reservedNames">YAAT built-in dot commands, which take precedence over an alias of the same name.</param>
-    public CrcAliasLoadResult Load(string? overrideDirectory, string? artccId, IReadOnlySet<string> reservedNames)
+    /// <returns>The load's outcome, or null when a newer ticket was already handed out and nothing changed.</returns>
+    public CrcAliasLoadResult? Load(int ticket, string? overrideDirectory, string? artccId, IReadOnlySet<string> reservedNames)
     {
-        _aliases.Clear();
-
+        var aliases = new Dictionary<string, CrcAlias>(StringComparer.InvariantCultureIgnoreCase);
         string? directory = ResolveDirectory(overrideDirectory);
         if (directory is null || !Directory.Exists(directory))
         {
+            CrcAliasLoadResult missing = new(directory, [], 0, []);
+            if (Commit(ticket, aliases, missing) is null)
+            {
+                return null;
+            }
+
             if (Log.IsEnabled(LogLevel.Information))
             {
                 Log.LogInformation("No CRC alias directory found (resolved {Directory}); CRC aliases unavailable", directory ?? "<none>");
             }
 
-            LastLoad = new CrcAliasLoadResult(directory, [], 0, []);
-            return LastLoad;
+            return missing;
         }
 
         var filesLoaded = new List<string>();
@@ -87,32 +101,54 @@ public sealed class CrcAliasStore
         // Order matters and mirrors CRC: the ARTCC file first, the personal file second so it wins.
         if (!string.IsNullOrWhiteSpace(artccId))
         {
-            LoadFile(Path.Combine(directory, $"{artccId}.txt"), filesLoaded);
+            LoadFile(Path.Combine(directory, $"{artccId}.txt"), aliases, filesLoaded);
         }
 
-        LoadFile(Path.Combine(directory, PersonalAliasesFileName), filesLoaded);
+        LoadFile(Path.Combine(directory, PersonalAliasesFileName), aliases, filesLoaded);
 
-        var shadowed = _aliases.Keys.Where(reservedNames.Contains).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        List<string> shadowed = [.. aliases.Keys.Where(reservedNames.Contains).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)];
+        CrcAliasLoadResult result = new(directory, filesLoaded, aliases.Count, shadowed);
+        if (Commit(ticket, aliases, result) is null)
+        {
+            return null;
+        }
+
         if (shadowed.Count > 0)
         {
             Log.LogWarning("{Count} CRC alias(es) are shadowed by YAAT built-in commands: {Names}", shadowed.Count, string.Join(", ", shadowed));
         }
 
-        LogLoaded(filesLoaded);
-        LastLoad = new CrcAliasLoadResult(directory, filesLoaded, _aliases.Count, shadowed);
-        return LastLoad;
+        LogLoaded(aliases.Count, filesLoaded);
+        return result;
     }
 
-    /// <summary>Logs at Information how many aliases the load left in the table and which files they came from.</summary>
-    private void LogLoaded(List<string> filesLoaded)
+    /// <summary>
+    /// Publishes the table and its load outcome when <paramref name="ticket" /> is still the latest handed out.
+    /// </summary>
+    private CrcAliasLoadResult? Commit(int ticket, IReadOnlyDictionary<string, CrcAlias> aliases, CrcAliasLoadResult result)
     {
-        if (Log.IsEnabled(LogLevel.Information))
+        lock (_swapGate)
         {
-            Log.LogInformation("Loaded {Count} CRC aliases from {Files}", _aliases.Count, string.Join(", ", filesLoaded));
+            if (Volatile.Read(ref _latestTicket) != ticket)
+            {
+                return null;
+            }
+
+            _state = new AliasState(aliases, result);
+            return result;
         }
     }
 
-    private void LoadFile(string path, List<string> filesLoaded)
+    /// <summary>Logs at Information how many aliases the load left in the table and which files they came from.</summary>
+    private static void LogLoaded(int aliasCount, List<string> filesLoaded)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Loaded {Count} CRC aliases from {Files}", aliasCount, string.Join(", ", filesLoaded));
+        }
+    }
+
+    private static void LoadFile(string path, Dictionary<string, CrcAlias> aliases, List<string> filesLoaded)
     {
         if (!File.Exists(path))
         {
@@ -123,7 +159,7 @@ public sealed class CrcAliasStore
         {
             foreach (CrcAlias alias in CrcAliasFileParser.Parse(File.ReadAllLines(path), Path.GetFileName(path)))
             {
-                _aliases[alias.Name] = alias;
+                aliases[alias.Name] = alias;
             }
 
             filesLoaded.Add(Path.GetFileName(path));
@@ -146,6 +182,7 @@ public sealed class CrcAliasStore
     public bool TryExpand(string input, out string expanded, out string? error)
     {
         error = null;
+        AliasState state = _state;
         List<string> tokens = [.. CrcAliasFileParser.Tokenize(input)];
         int budget = MaxSubstitutions;
 
@@ -158,7 +195,7 @@ public sealed class CrcAliasStore
                 return false;
             }
 
-            if (!_aliases.TryGetValue(tokens[i], out CrcAlias? alias))
+            if (!state.Aliases.TryGetValue(tokens[i], out CrcAlias? alias))
             {
                 continue;
             }
@@ -209,5 +246,11 @@ public sealed class CrcAliasStore
         }
 
         return result;
+    }
+
+    private sealed class AliasState(IReadOnlyDictionary<string, CrcAlias> aliases, CrcAliasLoadResult lastLoad)
+    {
+        public IReadOnlyDictionary<string, CrcAlias> Aliases { get; } = aliases;
+        public CrcAliasLoadResult LastLoad { get; } = lastLoad;
     }
 }

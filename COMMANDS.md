@@ -2512,6 +2512,8 @@ The reply names the airport and lists its ends upper-cased in the order given, d
 
 A refusal leaves the list as it was. An end the airport does not have is refused (`Unknown runway 01 at OAK`), as is a token that is not a runway (`Not a runway: 99`), an end listed twice, `NONE` beside other runways, an airport the navigation data does not know (`Unknown airport XYZQ`), and an omitted airport when the scenario has no primary airport (`No primary airport; name one: ARWY {airport} {runways}`). `ARWY` cannot be chained with other commands.
 
+A scenario can run `ARWY` as a global trigger. At time 0 it only seeds the room's starting runways; at a later offset it changes the list when the clock reaches it and prints `[Trigger] …` in the terminal, or a `Warning` line when `ARWY` refuses the list. A restart starts on the starting runways plus any typed `ARWY`, not on what a trigger set, and the trigger fires again at its time.
+
 The first token is taken as the airport exactly when it does not read as a runway token (an optional `D`/`A`, one or two digits, an optional `L`/`C`/`R`) and is not `NONE`. So an airport whose FAA id has that shape, such as `A39` or `D25`, cannot be named as the airport: `ARWY D25 …` reads `D25` as runway 25 for departures at the primary airport, and `ARWY A39 …` is refused as `Not a runway: A39`.
 
 ### Call for Release (CFR)

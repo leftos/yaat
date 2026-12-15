@@ -2234,7 +2234,7 @@ Both API and local scenarios appear in the **Scenario > Load Recent Scenario** m
 
 #### Choosing the active runways
 
-When you load a scenario as a mentor in a training room and the scenario does not say which runways are in use, YAAT asks you once the load finishes. A scenario says so when its sidecar lists runways, or when its `ARWY` initialization triggers at time 0 set runways at its primary airport and at every airport the popup would list (an `ARWY {airport} NONE` trigger does not count); the room then starts on them and asks nothing. The **Session setup** popup then shows an **Active runways** section with one row per airport, filled in with YAAT's guess from the scenario's traffic and the weather, or, for an airport a time-0 `ARWY` trigger sets, with the trigger's runways. An airport where the traffic only gives arrival runways is offered both ways (`28R 30`), since nothing says where it departs.
+When you load a scenario as a mentor in a training room and the scenario does not say which runways are in use, YAAT asks you once the load finishes. A scenario says so when its sidecar lists runways, or when its `ARWY` initialization triggers at time 0 set runways at its primary airport and at every airport the popup would list (an `ARWY {airport} NONE` trigger does not count); the room then starts on them and asks nothing. An `ARWY` trigger with a time offset after 0 also works: at its time it changes the room's active runways as a typed `ARWY` would, with a `[Trigger] …` line in the terminal (a `Warning` line when `ARWY` refuses it), and it does not count toward the prompt. The **Session setup** popup then shows an **Active runways** section with one row per airport, filled in with YAAT's guess from the scenario's traffic and the weather, or, for an airport a time-0 `ARWY` trigger sets, with the trigger's runways. An airport where the traffic only gives arrival runways is offered both ways (`28R 30`), since nothing says where it departs.
 
 The section opens by saying what the list is for: YAAT's aircraft menus use the active runways to name and suggest runways, and pilots, the terminal's hold-short and crossing messages and the Cross menu item name a runway by its active end, and aircraft the scenario already gives a runway keep it.
 
@@ -2244,7 +2244,7 @@ Type the runways separated by commas, spaces or new lines: `D28L` is departures 
 
 Further notes name any airport where the guess has no arrival end, or no runway at all. An airport whose guess has only arrival runways is offered them both ways, since nothing in the scenario says where it departs. A row YAAT cannot read shows why under it, and nothing is sent until you fix it.
 
-**OK** sets each airport as an `ARWY` command would, and the server's replies appear in the terminal. **Cancel** keeps the room's current runways and prints a reminder to set them later with `ARWY`. Solo training, live sessions, other members, joining a room and restarting never ask about runways; a restart keeps the runways in use.
+**OK** sets each airport as an `ARWY` command would, and the server's replies appear in the terminal. **Cancel** keeps the room's current runways and prints a reminder to set them later with `ARWY`. Solo training, live sessions, other members, joining a room and restarting never ask about runways; a restart keeps the runways in use except what a timed `ARWY` trigger set, so the trigger fires again at its time.
 
 #### Choosing the positions you work
 
@@ -3629,7 +3629,7 @@ Aliases that use `$dep`, `$arr`, `$route`, `$fullroute`, or `$urlescape(…)` re
 - `.ctrfix` → pins the whole center fix list on the radar; run it again to clear
 - `.REF` → opens your ARTCC's reference site
 - `CRC .FF …` → the `CRC` prefix forces alias resolution, reaching an alias that a YAAT built-in command would otherwise shadow
-- `.reloadaliases` → re-reads the files after you edit them in CRC
+- `.reloadaliases` → re-reads the files after you edit them in CRC; when two loads overlap (a reload while the startup load is still running), only the last one started replaces the whole table and the earlier one prints nothing
 
 YAAT's own dot commands win on a name collision; the load message in the terminal names any alias that got shadowed. Set a custom folder in **Settings › Macros › CRC Aliases** if your CRC install isn't in the default location.
 

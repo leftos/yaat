@@ -47,11 +47,12 @@ public partial class MainViewModel
     {
         string? overrideDirectory = _preferences.CrcAliasDirectory;
         string artccId = _preferences.ArtccId;
+        int ticket = _crcAliases.BeginLoad();
 
         try
         {
-            CrcAliasLoadResult result = await Task.Run(() => _crcAliases.Load(overrideDirectory, artccId, BuiltInDotCommands));
-            if (result.AliasCount == 0)
+            CrcAliasLoadResult? result = await Task.Run(() => _crcAliases.Load(ticket, overrideDirectory, artccId, BuiltInDotCommands));
+            if (result is null || result.AliasCount == 0)
             {
                 return;
             }

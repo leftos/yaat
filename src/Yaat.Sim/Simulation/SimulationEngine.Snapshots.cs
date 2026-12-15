@@ -69,6 +69,18 @@ public sealed partial class SimulationEngine
         return runways;
     }
 
+    /// <summary>
+    /// Restores the active runways and the list without the timed triggers' changes, which a snapshot leaves out when the
+    /// two are the same.
+    /// </summary>
+    private void RestoreActiveRunwayLists(SimScenarioState scenario, ScenarioSnapshotDto dto)
+    {
+        scenario.ActiveRunways = RestoreActiveRunways(dto.ActiveRunways);
+        scenario.ActiveRunwaysWithoutTriggers = dto.ActiveRunwaysWithoutTriggers is { } withoutTriggers
+            ? RestoreActiveRunways(withoutTriggers)
+            : scenario.ActiveRunways;
+    }
+
     public void RestoreFromSnapshot(StateSnapshotDto snapshot)
     {
         SnapshotSchemaMigrator.Migrate(snapshot);
@@ -180,7 +192,7 @@ public sealed partial class SimulationEngine
             Scenario.ClientAutoDeleteOverride = scenarioDto.ClientAutoDeleteOverride;
             Scenario.DepartureAutoDeleteDistanceNm = scenarioDto.DepartureAutoDeleteDistanceNm;
             Scenario.HasOngoingTrafficSource = scenarioDto.HasOngoingTrafficSource;
-            Scenario.ActiveRunways = RestoreActiveRunways(scenarioDto.ActiveRunways);
+            RestoreActiveRunwayLists(Scenario, scenarioDto);
             Scenario.StudentPosition = scenarioDto.StudentPosition is not null ? TrackOwner.FromSnapshot(scenarioDto.StudentPosition) : null;
             Scenario.StudentTcp = scenarioDto.StudentTcp is not null ? Tcp.FromSnapshot(scenarioDto.StudentTcp) : null;
             World.StudentTcp = Scenario.StudentTcp;
