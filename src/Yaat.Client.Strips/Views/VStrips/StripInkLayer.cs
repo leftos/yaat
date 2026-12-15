@@ -7,7 +7,7 @@ using Yaat.Sim.Simulation.Strips;
 namespace Yaat.Client.Views.VStrips;
 
 /// <summary>
-/// Draws a strip's pen ink the vNAS way (docs/plans/pen-ink/vnas-annotations-format.md): quadratic curves through
+/// Draws a strip's pen ink the vNAS way (docs/vnas-annotations-format.md): quadratic curves through
 /// segment midpoints with round caps and joins, a varying-width stroke drawn segment by segment at its own point's
 /// width, and a one-point stroke as a dot of its width. Points map from the format's 540x66 strip space back onto the
 /// control's 535x74 space. Hidden from hit testing, so the strip's pointer gestures and typed cells still take the pen.

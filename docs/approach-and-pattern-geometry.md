@@ -226,7 +226,7 @@ For a takeoff clearance the departure runway is carried on `PhaseList.DepartureR
 runway (read by the circuit/final/landing phases). Subsequent circuits auto-cycle entirely on the pattern runway
 (`BuildNextCircuit`, which reads `PatternRunway ?? AssignedRunway`) — which is why every writer of `AssignedRunway`
 that changes the runway (`TryChangePatternDirection`, `ApplyRebuiltPatternChain`) writes `PatternRunway` too; a stale
-one built the next circuit on the runway the aircraft had been told to leave.
+one built the next circuit on the runway the aircraft had been told to leave. A helicopter's `MLT`/`MRT` naming a runway after takeoff takes that path too (`TryRestateTakeoffClearanceCircuit` leaves a helicopter's takeoff on the plain pattern-direction path), so it moves both `AssignedRunway` and `PatternRunway`.
 
 **Armed pattern runway — `COPT/TG/SG/LA MLT <rwy> [alt]`.** The option clearances take the `CTO` pattern modifier with a
 runway (`DepartureCommandParser.ParsePatternModifierArgs` is the shared token parse). `TrySetupTouchAndGo`/`…StopAndGo`/
@@ -757,6 +757,7 @@ A CIFP hold leg's (HA/HF/HM) course field is the **inbound** holding course.
 
 The hold-in-lieu (`BuildHoldInLieuPhase`) and the missed-approach hold (`ExtractMissedApproachHold`) convert it to true with the published-course declination above, taking the navaid of the preceding leg that ends at the same fix when the hold leg names none: KCCR S19R's `HM REJOY 223.6` → 240.6°T (CCR E017), KACV R01's `HF SEGVE 012.7` → 030°T (no navaid, KACV E017), KMOD I28R's `HF ZELAT 288.1` → 304°T (IMOD, KMOD E016). `InboundCourse` is an int, rounded.
 
+- **A published hold leg wins; the AIM times fill only a leg nobody gave.** The hold-in-lieu and the missed-approach hold fly the CIFP leg's `LegDistanceNm` as a distance leg. A `HOLDP` leg the controller gave wins over everything; an omitted one takes AIM 5-3-8.j.4.a, 1 minute at or below 14,000 ft and 1.5 minutes above, read at the altitude the hold will be flown at and fixed when the hold is issued (`NavigationCommandHandler.ResolveHoldLeg`, `StandardHoldLegMinutes`).
 - **Leg timing** is minute-based (`IsMinuteBased`, `LegLength × 60 s`) or distance-based
   (`dist ≥ LegLength`) (`HoldingPatternPhase.cs:155`).
 - **Inbound leg is a course-to-fix leg.** `StartInbound` puts the hold fix back on the route with `NavigationTarget.InboundCourseTrueDeg`, so the physics flies the inbound course wind-corrected (`FlightPhysics.CourseToFixHeading`) and the fix stays on the route through the hold (lap sequencing, AT-fix triggers, overlay, datablock). The turn inbound targets that course-to-fix heading (`InboundHeading`), retargeted as the aircraft closes, and the fix-end turn starts at passage along the inbound course (`FlightPhysics.PassedFixAlongCourse`; AIM 5-3-8.g, j.4(b), j.7(a)(2)), not within 0.5 nm of the fix.

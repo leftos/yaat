@@ -10,7 +10,7 @@ public readonly record struct StripInkDecodeResult(StripInk? Ink, string? Error)
 }
 
 /// <summary>
-/// <see cref="StripInk"/> ⇄ the vNAS strip <c>Annotations</c> bytes (docs/plans/pen-ink/vnas-annotations-format.md): raw
+/// <see cref="StripInk"/> ⇄ the vNAS strip <c>Annotations</c> bytes (docs/vnas-annotations-format.md): raw
 /// DEFLATE (no zlib or gzip header) over <c>byte version (1)</c>, <c>varint strokeCount</c> and, per stroke,
 /// <c>byte flags</c> (bit 0 varying width, bits 1-3 colour), <c>byte width</c>, <c>varint pointCount</c>, the first
 /// point as varints and every later one as zigzag steps, then one zigzag width delta per point when the width varies.

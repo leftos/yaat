@@ -6,7 +6,7 @@ namespace Yaat.Sim.Tests.Simulation.Strips;
 
 /// <summary>
 /// <see cref="StripInkCodec"/> reads and writes the vNAS strip <c>Annotations</c> bytes
-/// (docs/plans/pen-ink/vnas-annotations-format.md): raw DEFLATE over a version byte, a stroke count and the strokes.
+/// (docs/vnas-annotations-format.md): raw DEFLATE over a version byte, a stroke count and the strokes.
 /// Encode then Decode gives back an equal <see cref="StripInk"/>, and a hostile payload decodes to a refusal reason,
 /// never an exception.
 /// </summary>

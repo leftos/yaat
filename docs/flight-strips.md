@@ -310,6 +310,8 @@ A rack that is not flagged, or already in order, is left alone. A new code path 
 
 `ClearSession` keeps the flag with `Bays`; `Reset` clears it. The snapshot carries it as `StripBayRackSnapshotDto.AutoSort` (additive, default false, no schema bump).
 
+Why the sort is shaped this way: ties break on the strip id and comparison is ordinal, so the order is a pure function of the rack and a replay lands byte-for-byte. Separators split the rack because the controller placed them as fixed dividers (a run per shift, say), so the sort never moves a strip across one. A manual move into a sorted rack is accepted and snaps to the sorted slot, rather than refused, so a drag, push, `STRIP` or a CRC move never needs an error path and the client's optimistic drop agrees with the server. The flag is shared bay state like every strip edit: every Strips tab and `/vstrips/` viewer in the room sees the same sorted rack and banner. CRC has no auto-sort and the flag never reaches its wire; a CRC move into a sorted rack runs the same `STRIP` primitives and snaps.
+
 ### `StripBayConfig`
 
 Defined in the vNAS ARTCC config (`src/Yaat.Sim/Data/Vnas/ArtccConfig.cs`).
@@ -329,7 +331,9 @@ Every strip kind (full, half, blank, every separator style) takes freeform pen i
 
 **One home: the decoded stroke list.** `StripItemRecord.Ink` is a `StripInk` (`Simulation/Strips/StripInk.cs`): an immutable list of `StripInkStroke` (palette colour 0-3 — black, red, green, blue — base width in tenths, a varying-width flag, points in 1/8 strip-pixel units on the 540x66 strip, one width delta per point when the width varies). Equality compares the strokes element by element. A null `Ink` means no ink.
 
-**Bytes only at the edges.** The vNAS `Annotations` format (raw DEFLATE over version 1, a stroke count and the strokes; see `docs/plans/pen-ink/vnas-annotations-format.md`) is written and read by `StripInkCodec` alone, and appears only where the ink crosses a boundary: the `SendStripInk` hub argument, the recorded action, the snapshot, the YAAT hub's `StripItemDto.Annotations` and the CRC `StripItemDto` key 6.
+**Bytes only at the edges.** The vNAS `Annotations` format (raw DEFLATE over version 1, a stroke count and the strokes; see [vnas-annotations-format.md](vnas-annotations-format.md)) is written and read by `StripInkCodec` alone, and appears only where the ink crosses a boundary: the `SendStripInk` hub argument, the recorded action, the snapshot, the YAAT hub's `StripItemDto.Annotations` and the CRC `StripItemDto` key 6.
+
+**Strip space.** The format's strip is 540x66 (270x66 for a half strip) but the strip control lays out 535x74, so `StripInkStrokeBuilder` maps control pixels onto the format's space by ratio: the stored bytes then read the same in any vNAS-format reader, and `StripInkLayer` maps decoded points back by the inverse ratio. A half strip stores into its own 270x66 space, and a right half (whose cream side is the control's right column) has the control half width taken off every x first. Pressure maps linearly to a 1 to 3 px width and the stroke is simplified (Ramer-Douglas-Peucker, tolerance doubled until the point cap holds) before encoding.
 
 The record keeps the decoded strokes rather than the bytes because re-DEFLATEing merged ink is not guaranteed byte-identical across zlib builds, and replay must reproduce state exactly.
 

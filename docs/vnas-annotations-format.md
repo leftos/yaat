@@ -2,6 +2,8 @@
 
 vNAS's strip item DTO carries a nullable byte array `Annotations` (MessagePack key 6; base64 text over JSON). The deployed vStrips web client (https://strips.virtualnas.net/, client version 1.8.1) decodes and draws it; this is read from that client's public bundle. The web client only displays ink: it has no encoder and no pen input, so the writer is another client (presumably a pen client such as the iOS app the vStrips manual says is in development).
 
+YAAT reads and writes this format with `StripInkCodec` alone and holds the decoded strokes; see Strip ink in [flight-strips.md](flight-strips.md).
+
 ## Encoding (confirmed from the decoder)
 
 1. Over JSON the field is base64 text; it decodes to **raw DEFLATE** bytes (no zlib or gzip header; .NET `DeflateStream`).

@@ -135,7 +135,7 @@ For each processed taxiway, iterate consecutive node pairs and create `GroundEdg
 - Edge: `GroundNode[FromNode, ToNode]`
 - TaxiwayName: inherited from the taxiway feature
 - DistanceNm: great-circle distance
-- Origin: set to diagnostic string (e.g., "GeoJson:taxiway-edge")
+- Origin: set to diagnostic string (`TaxiwayGraphBuilder:edge`)
 - IntermediatePoints: empty (populated only by RunwayCrossingDetector for runway centerlines)
 
 **Deduplication**: Duplicate edges (same endpoints, same taxiway) are skipped.

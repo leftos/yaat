@@ -8,6 +8,6 @@ The plan lives in Linear, team YAAT: every task is an issue there, each wave or 
 | [pilot-ai-self-training/](./pilot-ai-self-training/README.md) | Pilot AI for solo training: the milestone table plus the M11–M12 stubs (shipped M10.x subplans are deleted) |
 | [yaatedit/](./yaatedit/README.md) | YAATEdit rebuilt natively in YAAT: the decisions, capability map, architecture and build order, with the airport editor's detail |
 | [yaat-scope/](./yaat-scope/README.md) | The YAAT Scope radar design: the decisions, architecture and build order, with a link to the design canvas |
-| [open-issues/](./open-issues/) | Design material for an open GitHub issue (#475's staggered-stand push) |
+| [open-issues/](./open-issues/) | Design material for an open bug, read by the bug-triage preset and the bug-launch extension; empty when none is open |
 | [canvases/](./canvases/) | Repo copies of the design canvases a plan builds from (the quick-command icons for [context-menu-quick-commands.md](./context-menu-quick-commands.md)) |
 | the loose `*.md` files | Feature subplans and backlogs that are still open, each linked from its Linear issue or project |

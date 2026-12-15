@@ -33,7 +33,7 @@ public static class StripInkPalette
 
 /// <summary>
 /// Turns raw pen samples over a strip into the <see cref="StripInkStroke"/> the vNAS <c>Annotations</c> format stores
-/// (docs/plans/pen-ink/vnas-annotations-format.md). Points map from the strip control's 535x74 space onto the format's
+/// (docs/vnas-annotations-format.md). Points map from the strip control's 535x74 space onto the format's
 /// 540x66 strip space by ratio, so the stored bytes read the same in any vNAS-format reader; pressure maps linearly to a
 /// 1 to 3 px width; and the stroke is simplified before encoding, in strip pixels, to at most
 /// <see cref="StripInk.MaxPointsPerStroke"/> points. Pure C# — the renderer maps decoded points back with

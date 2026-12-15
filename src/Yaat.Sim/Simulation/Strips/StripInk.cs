@@ -4,7 +4,7 @@ namespace Yaat.Sim.Simulation.Strips;
 public readonly record struct StripInkPoint(int X, int Y);
 
 /// <summary>
-/// One pen stroke as the vNAS <c>Annotations</c> format carries it (docs/plans/pen-ink/vnas-annotations-format.md):
+/// One pen stroke as the vNAS <c>Annotations</c> format carries it (docs/vnas-annotations-format.md):
 /// a palette colour (0 black, 1 red, 2 green, 3 blue), a base width in tenths of a strip pixel, and the points. A
 /// varying-width stroke has one width delta per point; a running value starts at 16 and each delta is added to it, the
 /// point's width being base × value / 16. Data only: equality compares the point and delta lists element by element.
