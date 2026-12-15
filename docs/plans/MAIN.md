@@ -1266,8 +1266,6 @@
 
 ## Bug reports and feature requests
 
-- [/] YAAT-3833 EuroScope mode: a COPX fix list that sends a direct to the fix you click · release vNext
-- [ ] YAAT-3862 EuroScope mode: show point outs in the tag as PO with the sector they are from and to · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -1408,7 +1406,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (12/27 done)
+### 1 Defects (12/28 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [/] YAAT-1245 Push holds indefinitely for an aircraft parked at a neighbouring stand · release vNext
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
@@ -1424,6 +1422,7 @@
 - [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
 - [ ] YAAT-396 TAXI from a nose-in OAK gate is accepted but the aircraft never moves · release vNext
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
+- [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
 
 ### 2 Refinements and rulings (6/25 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -1504,7 +1503,6 @@
 - [ ] YAAT-1657 Keep the hold when a CTO at a taxiway hold short is refused after its implicit taxi installed
 - [ ] YAAT-1714 A TAXI ending at the far-side bar of a crossed runway assigns that runway for departure
 - [ ] YAAT-1966 Cancel line-up-and-wait on a TAXI, and store a TAXI from it that crosses a runway until CROSS
-- [ ] YAAT-3575 A chained "; CROSS 28R" behind a TAXI does not clear the route's 28R hold short, unlike the inline TAXI ... CROSS 28R · release vNext
 - [ ] YAAT-1976 Decide whether a CROSS token in a TAXI clears every crossing of that runway or only the first
 - [ ] YAAT-1707 CTO/CROSS carry follow-ups: carry only straight into the clearance, readback and refusal wording, nits
 
@@ -1677,7 +1675,8 @@
 
 ## Context menus and flyouts
 
-### 1 Defects (0/0 done)
+### 1 Defects (0/1 done)
+- [ ] YAAT-3870 Direct to flyout lists a made-up arc or pattern point and drops the fixes behind it
 
 ### 2 Refinements and rulings (0/0 done)
 
