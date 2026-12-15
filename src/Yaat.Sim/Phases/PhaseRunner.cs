@@ -348,7 +348,7 @@ public static class PhaseRunner
         bool runwayTransition = !string.Equals(flownRunway.Designator, runway.Designator, StringComparison.OrdinalIgnoreCase);
         if (runwayTransition)
         {
-            ApplyDeferredTransitionAltitude(ctx.Aircraft, phases);
+            ApplyDeferredTransitionAltitude(ctx.Aircraft, phases, runway);
         }
 
         (double? sizeOv, double? altOv) = PatternGeometry.ResolveAuthoredOverrides(
@@ -414,16 +414,16 @@ public static class PhaseRunner
     /// <summary>
     /// Applies the pattern altitude an option clearance's modifier deferred to the runway-transition circuit
     /// (<see cref="PhaseList.TransitionPatternAltitude"/>) — its own altitude, or the runway change's clear —
-    /// and disarms it. Nothing changes when none is armed.
+    /// for <paramref name="runway"/>, the one the circuit moves to, and disarms it. Nothing changes when none is armed.
     /// </summary>
-    private static void ApplyDeferredTransitionAltitude(AircraftState aircraft, PhaseList phases)
+    private static void ApplyDeferredTransitionAltitude(AircraftState aircraft, PhaseList phases, RunwayInfo runway)
     {
         if (phases.TransitionPatternAltitude is not { } deferred)
         {
             return;
         }
 
-        aircraft.Pattern.SetAltitudeOverride(deferred.AltitudeFt, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+        aircraft.Pattern.SetAltitudeOverride(deferred.AltitudeFt, phases, AircraftCategorization.Categorize(aircraft.AircraftType), runway);
         phases.TransitionPatternAltitude = null;
     }
 

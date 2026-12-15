@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Pattern;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Commands;
 
@@ -55,11 +57,7 @@ public static partial class CommandDispatcher
             }
         }
 
-        // Build a description of the deferred payload
-        string payloadDesc = string.Join(
-            " ; then ",
-            payloadBlocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural)))
-        );
+        string payloadDesc = DescribeDeferredPayload(payload);
 
         DeferredDispatch deferred;
         string timerDesc;
@@ -90,6 +88,17 @@ public static partial class CommandDispatcher
 
         aircraft.DeferredDispatches.Add(deferred);
         return new CommandResult(true, $"Will execute in {timerDesc}: {payloadDesc}");
+    }
+
+    /// <summary>
+    /// A deferred payload as its acceptance reads it: rewritten as it will be when it fires (<see cref="RewriteTypedBlocks"/>), so
+    /// "CTOPP, DCTF SUNOL" is one clearance with a direct; as typed when the rewrite refuses it.
+    /// </summary>
+    private static string DescribeDeferredPayload(CompoundCommand payload)
+    {
+        CompoundCommand rewritten = payload;
+        CompoundCommand described = RewriteTypedBlocks(ref rewritten) is null ? rewritten : payload;
+        return string.Join(" ; then ", described.Blocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural))));
     }
 
     /// <summary>
@@ -175,10 +184,7 @@ public static partial class CommandDispatcher
 
         var payload = new CompoundCommand(payloadBlocks) { SourceText = compound.SourceText };
 
-        string payloadDesc = string.Join(
-            " ; then ",
-            payloadBlocks.Select(b => string.Join(", ", b.Commands.Select(CommandDescriber.DescribeNatural)))
-        );
+        string payloadDesc = DescribeDeferredPayload(payload);
 
         // The deferred-dispatch carries its own GiveWayTarget gate; no need to mirror
         // it onto aircraft.Ground.Hold during the wait — the aircraft remains under its
@@ -424,7 +430,8 @@ public static partial class CommandDispatcher
                 sibling,
                 aircraft,
                 towerBlock.CurrentPhase,
-                ForBlockCommand(towerBlock.Ctx, gateBlock.Commands, i, presentAltitudeFt)
+                ForBlockCommand(towerBlock.Ctx, gateBlock.Commands, i, presentAltitudeFt),
+                towerBlock.Driver
             );
             if (subResult is { Success: false })
             {
@@ -648,7 +655,13 @@ public static partial class CommandDispatcher
     /// <see cref="ApproachAltitudeVerdict"/> as it would alone: held until established outside the final approach fix,
     /// cancelling the approach inside it.
     /// </summary>
-    private static CommandResult? ApplyParallelSibling(ParsedCommand sibling, AircraftState aircraft, Phase currentPhase, DispatchContext ctx)
+    private static CommandResult? ApplyParallelSibling(
+        ParsedCommand sibling,
+        AircraftState aircraft,
+        Phase currentPhase,
+        DispatchContext ctx,
+        ParsedCommand driver
+    )
     {
         Phase phase = aircraft.Phases?.CurrentPhase ?? currentPhase;
         bool transparent = IsTransparentCommand(sibling);
@@ -659,7 +672,7 @@ public static partial class CommandDispatcher
         {
             ApproachAltitudeOutcome.KeepAndHold => ApplyAndHoldApproachAltitude(sibling, aircraft, siblingCtx),
             ApproachAltitudeOutcome.CancelApproach => CancelApproachAndApply(sibling, aircraft, siblingCtx),
-            _ => transparent ? ApplyCommand(sibling, aircraft, siblingCtx) : ApplyNonTransparentSibling(sibling, aircraft, phase, ctx),
+            _ => transparent ? ApplyCommand(sibling, aircraft, siblingCtx) : ApplyNonTransparentSibling(sibling, aircraft, phase, ctx, driver),
         };
     }
 
@@ -670,7 +683,13 @@ public static partial class CommandDispatcher
     /// the sim-control WARP/WARPG bypass) applies without it, a tower handler claims the sibling when it has an arm for
     /// it, and the phase gate otherwise.
     /// </summary>
-    private static CommandResult? ApplyNonTransparentSibling(ParsedCommand sibling, AircraftState aircraft, Phase phase, DispatchContext ctx)
+    private static CommandResult? ApplyNonTransparentSibling(
+        ParsedCommand sibling,
+        AircraftState aircraft,
+        Phase phase,
+        DispatchContext ctx,
+        ParsedCommand driver
+    )
     {
         if (sibling is UnsupportedCommand unsupported)
         {
@@ -682,25 +701,36 @@ public static partial class CommandDispatcher
             return ApplyCommand(sibling, aircraft, ctx);
         }
 
-        return TryApplyTowerCommand(sibling, aircraft, phase, ctx, firedFromQueue: false) ?? JudgeSiblingAtPhaseGate(sibling, aircraft, phase, ctx);
+        return TryApplyTowerCommand(sibling, aircraft, phase, ctx, firedFromQueue: false)
+            ?? JudgeSiblingAtPhaseGate(sibling, aircraft, phase, ctx, driver);
     }
 
     /// <summary>
     /// A non-transparent sibling of a parallel block that no tower handler claims, judged at the phase gate the way a
     /// lone command is judged in <see cref="DispatchWithPhase"/>: a rejection refuses the whole transmission
-    /// (<see cref="SiblingGateRefusal"/>); a command that clears the phase is skipped as before (null); an allowed one applies
+    /// (<see cref="SiblingGateRefusal"/>); a command that clears the phase is skipped (null), unless it is the altitude the
+    /// entry <paramref name="driver"/> installed is flown at (<see cref="IsAltitudeOfTheEntry"/>); an allowed one applies
     /// with the caller's non-transparent context (so DCT-fix validation stays on) and, once it applied, notifies the active
     /// phase as a lone command does (<see cref="NotifyPhaseCommandAccepted"/>) — a turn that reduced the speed puts it back
     /// when it ends unless the phase knows a speed was taken over mid-manoeuvre.
     /// </summary>
-    private static CommandResult? JudgeSiblingAtPhaseGate(ParsedCommand sibling, AircraftState aircraft, Phase phase, DispatchContext ctx)
+    private static CommandResult? JudgeSiblingAtPhaseGate(
+        ParsedCommand sibling,
+        AircraftState aircraft,
+        Phase phase,
+        DispatchContext ctx,
+        ParsedCommand driver
+    )
     {
         if (SiblingGateRefusal(sibling, phase) is { } refusal)
         {
             return refusal;
         }
 
-        if (phase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(sibling))).ClearsThePhase)
+        if (
+            phase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(sibling))).ClearsThePhase
+            && !IsAltitudeOfTheEntry(sibling, driver, phase)
+        )
         {
             return null;
         }
@@ -715,11 +745,33 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
+    /// Whether <paramref name="sibling"/> is a CM or DM beside the pattern entry <paramref name="driver"/> that installed
+    /// <paramref name="phase"/> (<c>ERD 28R, CM 015</c>): one instruction, the entry flown at that altitude. The same altitude
+    /// given alone later still cancels the entry. A final entry flies the glideslope and has none (<see cref="OrderEntryAltitudes"/>).
+    /// </summary>
+    private static bool IsAltitudeOfTheEntry(ParsedCommand sibling, ParsedCommand driver, Phase phase) =>
+        IsClimbOrDescend(sibling)
+        && PatternCommandHandler.IsPatternEntryCommand(driver)
+        && (driver is not EnterFinalCommand)
+        && IsFlyingToThePattern(phase);
+
+    /// <summary>Whether <paramref name="phase"/> brings the aircraft to the pattern leg an entry joins.</summary>
+    private static bool IsFlyingToThePattern(Phase? phase) => phase is PatternEntryPhase or MidfieldCrossingPhase or TeardropReentryPhase;
+
+    /// <summary>
+    /// Whether <paramref name="phase"/> is the vertical liftoff a CTOPP earlier in the same block has just installed (a CTO
+    /// keeps its line-up or hold short current, so only a CTOPP puts it there, not yet ticked). Nothing but what the clearance
+    /// folds in (<see cref="FoldIntoTakeoffClearance"/>) can stand beside it: a command that would clear it is refused.
+    /// </summary>
+    private static bool IsJustInstalledLiftoff(Phase phase) => phase is HelicopterTakeoffPhase { ElapsedSeconds: 0 };
+
+    /// <summary>
     /// The refusal of a later command of a parallel block that the then-current phase rejects at its gate: the whole
     /// transmission is refused, "unable {command}: {reason}". Null when the command never reaches the phase gate
     /// (<see cref="ReachesPhaseGate"/>), and when the phase accepts it or would be cleared by it (a sibling that clears the
-    /// phase keeps its own handling). The one judge for every site: a typed block's dry run (<see cref="DryRunApplyCommand"/>),
-    /// a tower driver's siblings (<see cref="JudgeSiblingAtPhaseGate"/>) and a fired block (<see cref="ApplyUnclaimed"/>).
+    /// phase keeps its own handling, except beside a CTOPP: <see cref="IsJustInstalledLiftoff"/>). The one judge for every
+    /// site: a typed block's dry run (<see cref="DryRunApplyCommand"/>), a tower driver's siblings
+    /// (<see cref="JudgeSiblingAtPhaseGate"/>) and a fired block (<see cref="ApplyUnclaimed"/>).
     /// </summary>
     private static CommandResult? SiblingGateRefusal(ParsedCommand cmd, Phase phase)
     {
@@ -729,7 +781,7 @@ public static partial class CommandDispatcher
         }
 
         CommandAcceptance acceptance = phase.CanAcceptCommand(PhaseGateType(CommandDescriber.ToCanonicalType(cmd)));
-        if (!acceptance.IsRejected)
+        if (!acceptance.IsRejected && !(acceptance.ClearsThePhase && IsJustInstalledLiftoff(phase)))
         {
             return null;
         }

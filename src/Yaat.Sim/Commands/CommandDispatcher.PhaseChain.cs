@@ -164,6 +164,7 @@ public static partial class CommandDispatcher
     private static void ClearPhaseChainForBlock(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands, string cancelledBy)
     {
         RecordHoldingFixLeftBehind(aircraft, commands);
+        DropCancelledEntryAltitude(aircraft, commands);
         if (commands.Any(c => c is ReRouteTaxiCommand))
         {
             ClearPhaseChainKeepingDepartureClearance(aircraft, cancelledBy);
@@ -175,6 +176,18 @@ public static partial class CommandDispatcher
         else
         {
             ClearPhaseChain(aircraft, cancelledBy);
+        }
+    }
+
+    /// <summary>
+    /// A CM or DM that cancels a pattern entry ends the altitude that entry was given too, so a later entry flies the pattern
+    /// altitude again rather than the cancelled one's.
+    /// </summary>
+    private static void DropCancelledEntryAltitude(AircraftState aircraft, IReadOnlyList<ParsedCommand> commands)
+    {
+        if (IsFlyingToThePattern(aircraft.Phases?.CurrentPhase) && commands.Any(IsClimbOrDescend))
+        {
+            aircraft.Pattern.SetAltitudeOverride(null, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
         }
     }
 

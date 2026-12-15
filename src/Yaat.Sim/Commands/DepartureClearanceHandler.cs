@@ -1789,17 +1789,17 @@ internal static class DepartureClearanceHandler
         aircraft.Pattern.TrafficDirection = request.Departure.Direction;
         AircraftCategory cat = AircraftCategorization.Categorize(aircraft.AircraftType);
 
-        if (request.Departure.PatternAltitude is not null)
-        {
-            aircraft.Pattern.SetAltitudeOverride(request.Departure.PatternAltitude, phases, cat);
-        }
-
         if (request.RemoveInitialClimb)
         {
             phases.Phases.RemoveAll(p => p is InitialClimbPhase { Status: PhaseStatus.Pending });
         }
 
         RunwayInfo patternRunway = ResolvePatternRunway(request.Departure, aircraft) ?? request.FallbackRunway;
+        if (request.Departure.PatternAltitude is not null)
+        {
+            aircraft.Pattern.SetAltitudeOverride(request.Departure.PatternAltitude, phases, cat, patternRunway);
+        }
+
         IReadOnlyList<RunwayInfo> airportRunways = Data.NavigationDatabase.Instance.GetRunways(patternRunway.AirportId);
         GroundRunway? authoredPatternRunway = aircraft.Ground.Layout?.FindRunway(patternRunway.Designator);
         (double? sizeOv, double? altOv) = PatternGeometry.ResolveAuthoredOverrides(
@@ -3055,10 +3055,45 @@ internal static class DepartureClearanceHandler
         return new CommandResult(false, "No takeoff clearance to cancel");
     }
 
+    /// <summary>
+    /// The refusal of a CTOPP whose folded direct names a fix the aircraft has not programmed, in the direct's own words
+    /// (<see cref="FlightCommandHandler.UnprogrammedFixRefusal"/>); null for a forced direct, a CTOPP's own modifier and no direct.
+    /// </summary>
+    private static CommandResult? UnprogrammedDepartureDirect(ClearedTakeoffPresentCommand ctopp, AircraftState aircraft) =>
+        ctopp is { ChecksProgrammedFixes: true, Departure: DirectFixDeparture direct }
+            ? FlightCommandHandler.UnprogrammedFixRefusal(
+                aircraft,
+                [new ResolvedFix(direct.FixName, direct.Lat, direct.Lon), .. ctopp.OnwardFixes],
+                1 + ctopp.TypedOnwardCount
+            )
+            : null;
+
+    /// <summary>
+    /// The departing half of a CTOPP: the initial climb behind the liftoff, which applies the departure turn and forward
+    /// acceleration once airborne, with the route of its direct, every fix of it.
+    /// </summary>
+    private static DepartureRouteResult? AddPresentDepartureClimb(ClearedTakeoffPresentCommand ctopp, AircraftState aircraft, PhaseList phases)
+    {
+        var climb = new InitialClimbPhase { IsVfr = aircraft.FlightPlan.IsVfr, CruiseAltitude = aircraft.FiledCruiseAltitudeFt ?? 0 };
+        phases.Add(climb);
+
+        DepartureRouteResult? routeResult = ResolveDepartureRoute(ctopp.Departure, aircraft);
+        routeResult?.Targets.AddRange(
+            ctopp.OnwardFixes.Select(fix => new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) })
+        );
+        SetInitialClimbProperties(climb, ctopp.Departure, ctopp.AssignedAltitude, routeResult, aircraft);
+        return routeResult;
+    }
+
+    /// <summary>
+    /// CTOPP: a vertical liftoff from the present position, then the hover or the departure. With
+    /// <paramref name="validateDctFixes"/> a direct folded into it is checked against the programmed fixes first.
+    /// </summary>
     internal static CommandResult TryClearedTakeoffPresent(
         ClearedTakeoffPresentCommand ctopp,
         AircraftState aircraft,
-        AirportGroundLayout? groundLayout
+        AirportGroundLayout? groundLayout,
+        bool validateDctFixes
     )
     {
         AircraftCategory ctoppCat = AircraftCategorization.Categorize(aircraft.AircraftType);
@@ -3070,6 +3105,11 @@ internal static class DepartureClearanceHandler
         if (!aircraft.IsOnGround)
         {
             return new CommandResult(false, "CTOPP requires the aircraft to be on the ground");
+        }
+
+        if (validateDctFixes && (UnprogrammedDepartureDirect(ctopp, aircraft) is { } unprogrammed))
+        {
+            return unprogrammed;
         }
 
         // Clear existing phases and set up vertical takeoff
@@ -3094,13 +3134,7 @@ internal static class DepartureClearanceHandler
         }
         else
         {
-            // Depart: vertical liftoff first, then InitialClimbPhase applies the departure turn
-            // and forward acceleration once airborne.
-            var climb = new InitialClimbPhase { IsVfr = aircraft.FlightPlan.IsVfr, CruiseAltitude = aircraft.FiledCruiseAltitudeFt ?? 0 };
-            aircraft.Phases.Add(climb);
-
-            routeResult = ResolveDepartureRoute(ctopp.Departure, aircraft);
-            SetInitialClimbProperties(climb, ctopp.Departure, ctopp.AssignedAltitude, routeResult, aircraft);
+            routeResult = AddPresentDepartureClimb(ctopp, aircraft, aircraft.Phases);
         }
 
         // Field elevation = current altitude (on ground)
@@ -3120,7 +3154,7 @@ internal static class DepartureClearanceHandler
         SyncControllerAssignedAltitude(aircraft, ClearanceType.ClearedForTakeoff, ctopp.AssignedAltitude);
 
         string msg = "Cleared for takeoff, present position";
-        msg += FormatDepartureInstructionSuffix(ctopp.Departure);
+        msg += FormatDepartureInstructionSuffix(ctopp.Departure) + ctopp.OnwardFixesText;
         if (ctopp.AssignedAltitude is not null)
         {
             msg += $", climb and maintain {ctopp.AssignedAltitude:N0}";

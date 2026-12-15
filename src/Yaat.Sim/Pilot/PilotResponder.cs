@@ -297,6 +297,8 @@ public static partial class PilotResponder
         ActiveRunways activeRunways
     )
     {
+        // A CTOPP and the direct, heading or climb beside it are one clearance, read back as one.
+        compound = CommandDispatcher.WithPresentTakeoffsFolded(compound);
         IReadOnlyList<HandlerReadback> handlerReadbacks = sources.Handlers;
         // Per-block clause lists are joined internally with ", " (parallel commands within
         // a `,`-separated block); blocks themselves are joined with ", then " to mark the
@@ -866,13 +868,7 @@ public static partial class PilotResponder
                 cto.AssignedAltitude,
                 new TakeoffRunwayWording(IncludeRunway: true, Intersection: aircraft.Phases?.LineUpIntersectionTaxiway)
             ),
-            ClearedTakeoffPresentCommand ctopp => BuildTakeoffClearanceClause(
-                aircraft,
-                "cleared for takeoff, present position",
-                ctopp.Departure,
-                ctopp.AssignedAltitude,
-                new TakeoffRunwayWording(IncludeRunway: false, Intersection: null)
-            ),
+            ClearedTakeoffPresentCommand ctopp => BuildPresentPositionTakeoffClause(aircraft, ctopp),
             _ when HasNoReadbackClause(cmd) => null,
             _ when MissingReadbackClause(cmd, aircraft, speechContext) is { } missing => missing,
             HoldShortCommand hsc when IsUnmakeableHoldShort(aircraft, hsc) => BuildUnableHoldShortClause(hsc),
@@ -1814,6 +1810,31 @@ public static partial class PilotResponder
     /// <param name="IncludeRunway">Whether the runway is named ("cleared for takeoff runway 28R").</param>
     /// <param name="Intersection">The taxiway of an intersection departure, named right after the runway ("… 28R at E"); null for none.</param>
     private readonly record struct TakeoffRunwayWording(bool IncludeRunway, string? Intersection);
+
+    /// <summary>
+    /// A CTOPP's readback: "cleared for takeoff, present position", then its departure; the fixes typed after the first are
+    /// spoken as a direct's are (<see cref="PhraseologyVerbalizer.SpellFixSequence"/>: "direct SUNOL, then direct ALTAM").
+    /// </summary>
+    private static PilotSpeechText BuildPresentPositionTakeoffClause(AircraftState aircraft, ClearedTakeoffPresentCommand ctopp)
+    {
+        var wording = new TakeoffRunwayWording(IncludeRunway: false, Intersection: null);
+        const string Lead = "cleared for takeoff, present position";
+        List<ResolvedFix> onward = [.. ctopp.TypedOnwardFixes];
+        if (onward.Count == 0)
+        {
+            return BuildTakeoffClearanceClause(aircraft, Lead, ctopp.Departure, ctopp.AssignedAltitude, wording);
+        }
+
+        PilotSpeechText clause = BuildTakeoffClearanceClause(aircraft, Lead, ctopp.Departure, null, wording);
+        string terminal = clause.Terminal + string.Concat(onward.Select(fix => $", {fix.Name.ToUpperInvariant()}"));
+        string spoken = $"{clause.Tts}, then direct {PhraseologyVerbalizer.SpellFixSequence(onward)}";
+        return ctopp.AssignedAltitude is { } altitude
+            ? new PilotSpeechText(
+                $"{terminal}, climb and maintain {PhraseologyVerbalizer.CompactAltitude(altitude)}",
+                $"{spoken}, climb and maintain {PhraseologyVerbalizer.AltitudeWords(altitude)}"
+            )
+            : new PilotSpeechText(terminal, spoken);
+    }
 
     private static PilotSpeechText BuildTakeoffClearanceClause(
         AircraftState aircraft,

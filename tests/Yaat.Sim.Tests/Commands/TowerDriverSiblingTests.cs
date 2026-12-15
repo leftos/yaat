@@ -2,6 +2,7 @@ using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Phases.Pattern;
@@ -363,5 +364,270 @@ public class TowerDriverSiblingTests
         ac.Phases.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty, layout));
         Assert.IsType<FinalApproachPhase>(ac.Phases.CurrentPhase).DistanceToThresholdNm = 3.0;
         return (ac, layout);
+    }
+
+    /// <summary>A VFR M20P north of OAK (a right downwind to 28R) or south of it (a left downwind to 28L), at 3,500 ft, in an engine.</summary>
+    private static (SimulationEngine Engine, AircraftState Aircraft) AirborneNearOak(bool north)
+    {
+        var groundData = new TestAirportGroundData();
+        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "pattern-entry-siblings",
+                ScenarioName = "pattern-entry-siblings",
+                RngSeed = 42,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = "OAK",
+            },
+        };
+        engine.World.GroundLayout = groundData.GetLayout("OAK");
+        engine.World.ReactionDelayRng = new SerializableRandom(42);
+        var ac = new AircraftState
+        {
+            Callsign = "N435C",
+            AircraftType = "M20P",
+            Position = north ? new LatLon(37.87, -122.22) : new LatLon(37.57, -122.13),
+            TrueHeading = new TrueHeading(north ? 180 : 360),
+            TrueTrack = new TrueHeading(north ? 180 : 360),
+            Altitude = 3500,
+            IndicatedAirspeed = 110,
+            IsOnGround = false,
+            FlightPlan = new AircraftFlightPlan
+            {
+                HasFlightPlan = true,
+                FlightRules = "VFR",
+                Destination = "KOAK",
+            },
+        };
+        engine.World.AddAircraft(ac);
+        return (engine, ac);
+    }
+
+    /// <summary>Every entry with a level of its own, the altitude before or after it, in a phase or in none, restored or not.</summary>
+    public static TheoryData<string, string, bool, bool, bool> EntriesWithAnAltitude()
+    {
+        var rows = new TheoryData<string, string, bool, bool, bool>();
+        bool[] either = [false, true];
+        foreach (string entry in new[] { "ERD 28R", "ELD 28L", "ERC 28R", "ELC 28L", "ERB 28R 5", "ELB 28L 5" })
+        {
+            foreach (bool altitudeFirst in either)
+            {
+                foreach (bool inPhase in either)
+                {
+                    rows.Add(entry, "CM 015", altitudeFirst, inPhase, false);
+                    rows.Add(entry, "CM 015", altitudeFirst, inPhase, true);
+                }
+            }
+        }
+
+        rows.Add("ERD 28R", "DM 015", false, false, false);
+        rows.Add("ERD 28R", "DM 015", true, true, false);
+        return rows;
+    }
+
+    /// <summary>
+    /// "ERD 28R, CM 015" and "CM 015, ERD 28R" are one instruction: the entry stays and is flown at 1,500 ft until the leg's own
+    /// descent, on an aircraft in a phase (the same entry given before) and on one in none alike, a snapshot restore before the
+    /// entry starts included.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EntriesWithAnAltitude))]
+    public void PatternEntryCommaAltitude_FliesTheEntryAtTheAltitude(string entry, string altitude, bool altitudeFirst, bool inPhase, bool restore)
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north: entry.Contains("28R", StringComparison.Ordinal));
+        if (inPhase)
+        {
+            SendOk(engine, ac, entry);
+            engine.TickOneSecond();
+            Assert.NotNull(ac.Phases?.CurrentPhase);
+        }
+
+        ac.PendingWarnings.Clear();
+        SendOk(engine, ac, altitudeFirst ? $"{altitude}, {entry}" : $"{entry}, {altitude}");
+        Assert.Equal(1500, ac.Targets.AssignedAltitude);
+        Assert.DoesNotContain(ac.PendingWarnings, w => w.Contains("cancelled", StringComparison.Ordinal));
+        if (restore)
+        {
+            // Before the entry starts: its level crosses the restore with it.
+            Assert.Equal(PhaseStatus.Pending, ac.Phases?.CurrentPhase?.Status);
+            ac = Restore(engine, ac);
+        }
+
+        Assert.InRange(LevelAtTheLeg(engine, ac), 1450, 1550);
+    }
+
+    private void SendOk(SimulationEngine engine, AircraftState ac, string text)
+    {
+        CommandResult result = engine.SendCommand(ac.Callsign, text);
+        _output.WriteLine($"{text}: Success={result.Success} Message={result.Message}");
+        Assert.True(result.Success, result.Message);
+    }
+
+    /// <summary>The aircraft replaced in the engine by its own snapshot.</summary>
+    private static AircraftState Restore(SimulationEngine engine, AircraftState ac)
+    {
+        var restored = AircraftState.FromSnapshot(ac.ToSnapshot(), null);
+        engine.World.RemoveAircraft(ac.Callsign);
+        engine.World.AddAircraft(restored);
+        return restored;
+    }
+
+    /// <summary>Flies the pattern entry to its end: the lowest altitude on it, which it also has as the leg it joins begins.</summary>
+    private double LevelAtTheLeg(SimulationEngine engine, AircraftState ac)
+    {
+        double lowest = double.MaxValue;
+        for (int t = 0; t < 900; t++)
+        {
+            engine.TickOneSecond();
+            if (ac.Phases?.CurrentPhase is PatternEntryPhase)
+            {
+                lowest = Math.Min(lowest, ac.Altitude);
+            }
+            else if (lowest < double.MaxValue)
+            {
+                _output.WriteLine($"lowest on the entry {lowest:F0}, {ac.Altitude:F0} at {ac.Phases?.CurrentPhase?.Name}");
+                Assert.InRange(ac.Altitude, lowest - 50, lowest + 50);
+                return lowest;
+            }
+        }
+
+        Assert.Fail("the aircraft never flew the pattern entry to its end");
+        return 0;
+    }
+
+    /// <summary>A final entry flies the glideslope, so an altitude beside it, in either order, refuses the transmission whole.</summary>
+    [Theory]
+    [InlineData("EF 28R, CM 015", "climb and maintain 1,500", false)]
+    [InlineData("EF 28R, CM 015", "climb and maintain 1,500", true)]
+    [InlineData("CM 015, EF 28R", "climb and maintain 1,500", false)]
+    [InlineData("CM 015, EF 28R", "climb and maintain 1,500", true)]
+    [InlineData("EF 28R, DM 015", "descend and maintain 1,500", false)]
+    public void FinalEntryWithAnAltitude_RefusesWhole(string text, string command, bool inPhase)
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north: true);
+        if (inPhase)
+        {
+            SendOk(engine, ac, "ERD 28R");
+            engine.TickOneSecond();
+        }
+
+        Phase? before = ac.Phases?.CurrentPhase;
+        CommandResult result = engine.SendCommand(ac.Callsign, text);
+
+        Assert.False(result.Success, result.Message);
+        Assert.Equal($"unable {command}: a final entry flies the glideslope", result.Message);
+        Assert.Same(before, ac.Phases?.CurrentPhase);
+        Assert.Null(ac.Targets.AssignedAltitude);
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
+    }
+
+    /// <summary>
+    /// The altitude beside an entry belongs to that entry: cancelled by a lone climb, or replaced by an entry to another runway,
+    /// it is gone; the same entry given again bare keeps it.
+    /// </summary>
+    [Theory]
+    [InlineData("ERD 28R, CM 015", "CM 030", "ERD 28R", 1009)]
+    [InlineData("ERD 28R, CM 015", "DM 020", "ERD 28R", 1009)]
+    [InlineData("ERD 28R, CM 015", null, "ERD 28R", 1500)]
+    [InlineData("ERD 28R, CM 015", "FH 180", "ERD 28R", 1500)]
+    public void AltitudeBesideAnEntry_StaysWithThatEntry(string first, string? between, string again, int level)
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north: true);
+        SendOk(engine, ac, first);
+        engine.TickOneSecond();
+        if (between is not null)
+        {
+            SendOk(engine, ac, between);
+            engine.TickOneSecond();
+        }
+
+        SendOk(engine, ac, again);
+
+        Assert.InRange(LevelAtTheLeg(engine, ac), level - 30, level + 30);
+    }
+
+    /// <summary>An entry to another runway flies that runway's own altitude, also after a vector or a restore in between.</summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("FH 360", false)]
+    [InlineData(null, true)]
+    public void AltitudeBesideAnEntry_IsNotCarriedToAnotherRunway(string? between, bool restore)
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north: false);
+        SendOk(engine, ac, "ERD 28R, CM 015");
+        engine.TickOneSecond();
+        if (between is not null)
+        {
+            SendOk(engine, ac, between);
+            engine.TickOneSecond();
+        }
+
+        ac = restore ? Restore(engine, ac) : ac;
+        SendOk(engine, ac, "ELD 28L");
+
+        Assert.Null(ac.Pattern.AltitudeOverrideFt);
+        Assert.InRange(LevelAtTheLeg(engine, ac), 579, 639);
+    }
+
+    /// <summary>A queued "CM 015, ERD 28R" fires as the entry at 1,500 ft, live and after a snapshot restore.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void QueuedAltitudeCommaPatternEntry_FliesTheEntryAtTheAltitude(bool restore)
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north: true);
+        SendOk(engine, ac, "ONHO CM 015, ERD 28R");
+        ac = restore ? Restore(engine, ac) : ac;
+
+        ac.Track.HandoffAccepted = true;
+
+        Assert.InRange(LevelAtTheLeg(engine, ac), 1450, 1550);
+    }
+
+    /// <summary>
+    /// A base entry with no distance, from the wrong side: "CM 015, ERB 28R" crosses midfield exactly as "ERB 28R, CM 015" does.
+    /// </summary>
+    [Theory]
+    [InlineData("ERB 28R", false)]
+    [InlineData("ELB 28L", true)]
+    public void AltitudeCommaWrongSideBaseEntry_CrossesMidfieldAsTheOtherOrderDoes(string entry, bool north)
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north);
+        (SimulationEngine otherEngine, AircraftState other) = AirborneNearOak(north);
+        SendOk(engine, ac, $"CM 015, {entry}");
+        SendOk(otherEngine, other, $"{entry}, CM 015");
+        Assert.Equal(1500, Assert.Single(other.Phases!.Phases.OfType<MidfieldCrossingPhase>()).Waypoints?.PatternAltitude);
+        Assert.Equal(1500, Assert.Single(ac.Phases!.Phases.OfType<MidfieldCrossingPhase>()).Waypoints?.PatternAltitude);
+
+        for (int t = 0; t < 400; t++)
+        {
+            engine.TickOneSecond();
+            otherEngine.TickOneSecond();
+            Assert.Equal(other.Altitude, ac.Altitude, 3);
+        }
+    }
+
+    /// <summary>
+    /// A climb on the 28R circuit is that circuit's altitude, not the one of the pattern "COPT MLT 28L" armed for the next: the
+    /// entry to 28R given again keeps it.
+    /// </summary>
+    [Fact]
+    public void AltitudeOnACircuitWithAnotherRunwayArmed_StaysWithTheFlownRunway()
+    {
+        (SimulationEngine engine, AircraftState ac) = AirborneNearOak(north: true);
+        SendOk(engine, ac, "ERD 28R");
+        for (int t = 0; (t < 900) && (ac.Phases?.CurrentPhase is not DownwindPhase); t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        SendOk(engine, ac, "COPT MLT 28L");
+        Assert.Equal("28L", ac.Phases?.PatternRunway?.Designator);
+        SendOk(engine, ac, "CM 015");
+        SendOk(engine, ac, "ERD 28R");
+
+        Assert.Equal(1500, ac.Pattern.AltitudeOverrideFt);
+        Assert.Equal(1500, ac.Phases!.Phases.OfType<DownwindPhase>().First().Waypoints?.PatternAltitude);
     }
 }

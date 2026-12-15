@@ -195,7 +195,9 @@ internal static class PatternCommandHandler
 
         // The pattern altitude this circuit is built at, read before the consume that installs it so every resolve
         // below (the wrong-side crossing's waypoints, the entry's, the circuit's) agrees with what the phases fly.
-        double? circuitAltitudeOverrideFt = CircuitPatternAltitudeOverride(aircraft, runway, satisfiedTransitionAltitude);
+        // A standing override given for another runway is not this runway's altitude; CommitEntryRunway drops it.
+        double? standingAltitudeFt = runwayNamed ? aircraft.Pattern.AltitudeOverrideFor(runway) : aircraft.Pattern.AltitudeOverrideFt;
+        double? circuitAltitudeOverrideFt = CircuitPatternAltitudeOverride(aircraft, runway, satisfiedTransitionAltitude, standingAltitudeFt);
 
         // Standing clearance first, then closed-traffic intent (see PatternTerminalIsTouchAndGo).
         bool touchAndGo = PatternTerminalIsTouchAndGo(standingClearance, aircraft);
@@ -335,7 +337,7 @@ internal static class PatternCommandHandler
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
                 entrySizeNm,
-                aircraft.Pattern.AltitudeOverrideFt
+                standingAltitudeFt
             );
             waypoints ??= PatternGeometry.Compute(
                 new PatternGeometryRequest(runway, category, aircraft.AircraftType, aircraft.WindSpeedKts, direction)
@@ -425,7 +427,7 @@ internal static class PatternCommandHandler
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
                 entrySizeNm,
-                aircraft.Pattern.AltitudeOverrideFt
+                standingAltitudeFt
             );
             waypoints ??= PatternGeometry.Compute(
                 new PatternGeometryRequest(runway, category, aircraft.AircraftType, aircraft.WindSpeedKts, direction)
@@ -542,7 +544,7 @@ internal static class PatternCommandHandler
                 (request.GroundLayout ?? aircraft.Ground.Layout)?.FindRunway(runway.Designator),
                 category,
                 entrySizeNm,
-                aircraft.Pattern.AltitudeOverrideFt
+                standingAltitudeFt
             );
             waypoints ??= PatternGeometry.Compute(
                 new PatternGeometryRequest(runway, category, aircraft.AircraftType, aircraft.WindSpeedKts, direction)
@@ -940,7 +942,7 @@ internal static class PatternCommandHandler
         // clearance's own pattern altitude, the more recent assignment, still wins.
         if (satisfiedTransitionAltitude is { } satisfied)
         {
-            aircraft.Pattern.SetAltitudeOverride(satisfied.AltitudeFt, phases, category);
+            aircraft.Pattern.SetAltitudeOverride(satisfied.AltitudeFt, phases, category, runway);
         }
 
         // Consume the single-shot clearance pre-issued before this entry built its circuit. It has
@@ -1226,7 +1228,7 @@ internal static class PatternCommandHandler
             && !string.Equals(namedRunway.Designator, previousPatternRunway?.Designator, StringComparison.OrdinalIgnoreCase);
         if (changed)
         {
-            aircraft.Pattern.SetAltitudeOverride(null, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+            aircraft.Pattern.SetAltitudeOverride(null, phases, AircraftCategorization.Categorize(aircraft.AircraftType), namedRunway);
         }
 
         return changed;
@@ -1325,6 +1327,12 @@ internal static class PatternCommandHandler
 
         phases.AssignedRunway = runway;
         NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runway.Designator);
+
+        // Changing runway clears an altitude override given for another one, as MLT and MRT do.
+        if ((aircraft.Pattern.AltitudeOverrideFt is not null) && (aircraft.Pattern.AltitudeOverrideFor(runway) is null))
+        {
+            aircraft.Pattern.SetAltitudeOverride(null, phases, AircraftCategorization.Categorize(aircraft.AircraftType), runway);
+        }
     }
 
     internal static CommandResult TryChangePatternDirection(
@@ -1376,7 +1384,7 @@ internal static class PatternCommandHandler
             aircraft.Phases.TransitionPatternAltitude = null;
             NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, resolved.Designator);
             // Changing runway clears altitude override — different runway, different TPA
-            aircraft.Pattern.SetAltitudeOverride(null, aircraft.Phases, category);
+            aircraft.Pattern.SetAltitudeOverride(null, aircraft.Phases, category, resolved);
             ClearCircuitAltitudeOnRunwayChange(aircraft.Phases, previousAssignedRunway, resolved);
 
             // A landing clearance names a runway (7110.65 §3-10-5), so sending the aircraft around a
@@ -1395,7 +1403,7 @@ internal static class PatternCommandHandler
         // left alone, and a named runway disarmed it above.
         if (altitudeOverride is not null)
         {
-            aircraft.Pattern.SetAltitudeOverride(altitudeOverride, aircraft.Phases, category);
+            aircraft.Pattern.SetAltitudeOverride(altitudeOverride, aircraft.Phases, category, aircraft.Phases?.AssignedRunway);
             aircraft.Phases?.TransitionPatternAltitude = null;
         }
 
@@ -3134,13 +3142,14 @@ internal static class PatternCommandHandler
     /// <see cref="ConsumePendingLandingClearance"/> installs it as the standing override. One naming another pattern
     /// runway describes the pattern after this approach, and one that names a different runway is voided by the
     /// consume, so both fall through. Next comes <paramref name="satisfiedTransitionAltitude"/>, the altitude an option
-    /// clearance deferred to this runway's pattern, then the standing override. Pure, like
+    /// clearance deferred to this runway's pattern, then <paramref name="standingAltitudeFt"/>, the standing override. Pure, like
     /// <see cref="PeekPendingLandingClearance"/>.
     /// </summary>
     private static double? CircuitPatternAltitudeOverride(
         AircraftState aircraft,
         RunwayInfo runway,
-        DeferredPatternAltitude? satisfiedTransitionAltitude
+        DeferredPatternAltitude? satisfiedTransitionAltitude,
+        double? standingAltitudeFt
     )
     {
         if (
@@ -3151,7 +3160,7 @@ internal static class PatternCommandHandler
             return pendingAltitude;
         }
 
-        return satisfiedTransitionAltitude is { } satisfied ? satisfied.AltitudeFt : aircraft.Pattern.AltitudeOverrideFt;
+        return satisfiedTransitionAltitude is { } satisfied ? satisfied.AltitudeFt : standingAltitudeFt;
     }
 
     /// <summary>
@@ -3234,7 +3243,12 @@ internal static class PatternCommandHandler
             // The most recent assignment (AIM 4-4-10.a): it also replaces an altitude deferred to a transition.
             // The clear guards a list this consume did not rebuild — the consume runs on the fresh list
             // TryEnterPattern built, so an armed deferral stands on the list that entry replaced, never here.
-            aircraft.Pattern.SetAltitudeOverride(pendingPatternAltitude, aircraft.Phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+            aircraft.Pattern.SetAltitudeOverride(
+                pendingPatternAltitude,
+                aircraft.Phases,
+                AircraftCategorization.Categorize(aircraft.AircraftType),
+                runway
+            );
             aircraft.Phases?.TransitionPatternAltitude = null;
         }
 
@@ -3881,7 +3895,12 @@ internal static class PatternCommandHandler
 
         if ((modifier.AltitudeFt is { } altitude) && !deferredToTransition)
         {
-            aircraft.Pattern.SetAltitudeOverride(altitude, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+            aircraft.Pattern.SetAltitudeOverride(
+                altitude,
+                phases,
+                AircraftCategorization.Categorize(aircraft.AircraftType),
+                patternRunway ?? phases?.AssignedRunway
+            );
             RefreshPatternWaypointsForAltitude(aircraft, groundLayout);
             phases?.TransitionPatternAltitude = null;
         }
@@ -3924,7 +3943,7 @@ internal static class PatternCommandHandler
 
         if (runwayChanged && (phases.AssignedRunway is null))
         {
-            aircraft.Pattern.SetAltitudeOverride(null, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+            aircraft.Pattern.SetAltitudeOverride(null, phases, AircraftCategorization.Categorize(aircraft.AircraftType), patternRunway);
             RefreshPatternWaypointsForAltitude(aircraft, groundLayout);
         }
 
@@ -5273,7 +5292,12 @@ internal static class PatternCommandHandler
         aircraft.Pattern.TrafficDirection = patDir;
         if (ga.TargetAltitude is not null)
         {
-            aircraft.Pattern.SetAltitudeOverride(ga.TargetAltitude, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+            aircraft.Pattern.SetAltitudeOverride(
+                ga.TargetAltitude,
+                phases,
+                AircraftCategorization.Categorize(aircraft.AircraftType),
+                phases.PatternRunway ?? phases.AssignedRunway
+            );
         }
 
         return null;

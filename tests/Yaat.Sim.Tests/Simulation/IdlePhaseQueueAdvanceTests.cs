@@ -4,6 +4,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Simulation;
@@ -498,11 +499,15 @@ public class IdlePhaseQueueAdvanceTests
     }
 
     /// <summary>
-    /// A block whose idle-rejected command precedes the phase-clearing one stays held: it would fail at apply time too.
-    /// A crossing clearance stands in for the leading command, since the post-pushback hold takes <c>HS</c> (YAAT-3710).
+    /// A block whose idle-rejected command precedes the phase-clearing one fires when the push ends and is refused whole, as
+    /// the same line typed at that moment is: one warning names the refused command, nothing applies, and the rest of the
+    /// transmission is discarded. The aircraft holds after the push.
     /// </summary>
-    [Fact]
-    public void IdleRejectedLeadingCommand_KeepsTheChainQueued()
+    [Theory]
+    [InlineData("PUSH; CROSS 28R, TAXIAUTO 30", "CROSS 28R")]
+    [InlineData("PUSH; FH 270, TAXI B3", "FH 270")]
+    [InlineData("PUSH; FH 270, TAXI B3; SQ", "FH 270")]
+    public void IdleRejectedLeadingCommand_RefusesTheBlockWhole(string text, string refused)
     {
         SimulationEngine? engine = BuildEngine();
         if (engine is null)
@@ -512,12 +517,13 @@ public class IdlePhaseQueueAdvanceTests
         }
 
         AircraftState ac = AddParked(engine);
-        CommandResult result = engine.SendCommand(ac.Callsign, "PUSH; CROSS 28R, TAXIAUTO 30");
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        CommandResult result = engine.SendCommand(ac.Callsign, text);
         Assert.True(result.Success, result.Message);
 
         TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
-        int warningsAtIdle = ac.PendingWarnings.Count;
 
         for (int t = 0; t < 10; t++)
         {
@@ -525,10 +531,63 @@ public class IdlePhaseQueueAdvanceTests
         }
 
         DumpQueue(ac);
+        _output.WriteLine($"warnings: {string.Join(" | ", warnings)}");
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
         Assert.Null(ac.Ground.AssignedTaxiRoute);
-        Assert.Contains(ac.Queue.Blocks, b => !b.IsApplied && (b.Description ?? "").Contains("CROSS", System.StringComparison.Ordinal));
-        Assert.Equal(warningsAtIdle, ac.PendingWarnings.Count);
+        Assert.Null(ac.Targets.AssignedMagneticHeading);
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
+        Assert.Contains(refused, Assert.Single(warnings), System.StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The other order, "PUSH; TAXI B3, FH 270": the taxi clears the hold, so the block fires, and the heading the taxi refuses
+    /// refuses it whole.
+    /// </summary>
+    [Fact]
+    public void IdleClearingLeadingCommand_WithARejectedOneBehind_RefusesTheBlockWhole()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = AddParked(engine);
+        Assert.True(engine.SendCommand(ac.Callsign, "PUSH; TAXI B3, FH 270").Success);
+        TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        TickUntil(engine, 10, () => false);
+
+        DumpQueue(ac);
+        Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);
+        Assert.Null(ac.Ground.AssignedTaxiRoute);
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
+    }
+
+    /// <summary>
+    /// Lined up and waiting, where only DEL clears the phase, an accepted block still fires: the queued climb applies and the
+    /// queued takeoff clearance clears the aircraft.
+    /// </summary>
+    [Fact]
+    public void LinedUpAndWaiting_FiresAQueuedClimbAndTakeoffClearance()
+    {
+        SimulationEngine? engine = BuildEngine();
+        if (engine is null)
+        {
+            _output.WriteLine("Skipped: OAK layout not available");
+            return;
+        }
+
+        AircraftState ac = LinedUpAircraft.AtOak28R("N1LUAW");
+        engine.World.AddAircraft(ac);
+        CommandResult result = engine.SendCommand(ac.Callsign, "SQ; CM 050; CTO");
+        Assert.True(result.Success, result.Message);
+        TickUntil(engine, 5, () => false);
+
+        DumpQueue(ac);
+        Assert.Equal(5000, ac.Targets.AssignedAltitude);
+        Assert.False(ac.Phases?.CurrentPhase is LinedUpAndWaitingPhase { HasTakeoffClearance: false }, "the queued CTO never fired");
+        Assert.DoesNotContain(ac.Queue.Blocks, b => !b.IsApplied);
     }
 
     /// <summary>
@@ -889,13 +948,13 @@ public class IdlePhaseQueueAdvanceTests
     }
 
     /// <summary>
-    /// Pushes back with <c>CROSS 28R, TAXIAUTO 30</c> chained behind the push: the post-pushback hold rejects the leading
-    /// crossing clearance, so the block stays queued there (see <see cref="IdleRejectedLeadingCommand_KeepsTheChainQueued"/>).
+    /// Pushes back with <c>CROSS 28R; TAXIAUTO 30</c> chained behind the push: the post-pushback hold rejects the crossing
+    /// clearance and nothing in its block clears the hold, so the chain stays queued there.
     /// </summary>
     private static AircraftState PushedBackWithHeldChain(SimulationEngine engine)
     {
         AircraftState ac = AddParked(engine);
-        CommandResult push = engine.SendCommand(ac.Callsign, "PUSH; CROSS 28R, TAXIAUTO 30");
+        CommandResult push = engine.SendCommand(ac.Callsign, "PUSH; CROSS 28R; TAXIAUTO 30");
         Assert.True(push.Success, push.Message);
         TickUntil(engine, 90, () => ac.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases?.CurrentPhase);

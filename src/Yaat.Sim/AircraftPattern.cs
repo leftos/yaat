@@ -72,6 +72,21 @@ public class AircraftPattern
     public double? AltitudeOverrideFt { get; private set; }
 
     /// <summary>
+    /// The runway <see cref="AltitudeOverrideFt"/> was given for ("OAK 28R"), so an entry naming another one drops it; null when
+    /// there is no override or its runway is not known (an older snapshot).
+    /// </summary>
+    private string? _altitudeOverrideRunway;
+
+    /// <summary>
+    /// The override as an entry naming <paramref name="runway"/> flies it: null when it was given for another runway, since each
+    /// runway has its own pattern altitude.
+    /// </summary>
+    public double? AltitudeOverrideFor(RunwayInfo runway) =>
+        (_altitudeOverrideRunway is null) || (_altitudeOverrideRunway == RunwayKey(runway)) ? AltitudeOverrideFt : null;
+
+    private static string RunwayKey(RunwayInfo runway) => $"{runway.AirportId} {runway.Designator}";
+
+    /// <summary>
     /// Sets <see cref="AltitudeOverrideFt"/> and brings a queued, not yet started field crossing in
     /// <paramref name="phases"/> into line with it (<see cref="PatternBuilder.ReconcileFieldCrossingPrefix"/>): whether that
     /// crossing needs a teardrop re-entry depends on the pattern altitude, so every write goes through here.
@@ -79,9 +94,14 @@ public class AircraftPattern
     /// <param name="altitudeFt">The new pattern altitude (feet MSL), or null to fall back to the runway's own rules.</param>
     /// <param name="phases">The aircraft's phase list, or null when it has none.</param>
     /// <param name="category">The aircraft's category, used to resolve the crossing altitude.</param>
-    public void SetAltitudeOverride(double? altitudeFt, PhaseList? phases, AircraftCategory category)
+    /// <param name="runway">
+    /// The runway the altitude is for, whose circuit flies it: the flown one, not one armed for the next circuit. Null when it is
+    /// not known, which keeps the override for an entry to any runway.
+    /// </param>
+    public void SetAltitudeOverride(double? altitudeFt, PhaseList? phases, AircraftCategory category, RunwayInfo? runway)
     {
         AltitudeOverrideFt = altitudeFt;
+        _altitudeOverrideRunway = (altitudeFt is null) || (runway is null) ? null : RunwayKey(runway);
         if (phases is not null)
         {
             PatternBuilder.ReconcileFieldCrossingPrefix(phases, category, altitudeFt);
@@ -164,6 +184,7 @@ public class AircraftPattern
         {
             SizeOverrideNm = SizeOverrideNm,
             AltitudeOverrideFt = AltitudeOverrideFt,
+            AltitudeOverrideRunway = _altitudeOverrideRunway,
             TrafficDirection = TrafficDirection.HasValue ? (byte)TrafficDirection.Value : null,
             ExtendNextUpwind = ExtendNextUpwind ? true : null,
             PendingEntryModifierKind = PendingEntryModifier is not null ? (byte)PendingEntryModifier.Kind : null,
@@ -186,6 +207,7 @@ public class AircraftPattern
         {
             SizeOverrideNm = dto.SizeOverrideNm,
             AltitudeOverrideFt = dto.AltitudeOverrideFt,
+            _altitudeOverrideRunway = dto.AltitudeOverrideRunway,
             TrafficDirection = dto.TrafficDirection.HasValue ? (PatternDirection)dto.TrafficDirection.Value : null,
             ExtendNextUpwind = dto.ExtendNextUpwind ?? false,
             PendingEntryModifier =

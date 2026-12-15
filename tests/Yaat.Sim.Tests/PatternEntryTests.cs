@@ -1935,7 +1935,7 @@ public class PatternEntryTests : IDisposable
         AircraftState aircraft = MakeAircraft(37.63, -122.21, 2500, 0);
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = runway;
-        aircraft.Pattern.SetAltitudeOverride(1500, null, AircraftCategorization.Categorize(aircraft.AircraftType));
+        aircraft.Pattern.SetAltitudeOverride(1500, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
 
         PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -2583,7 +2583,7 @@ public class PatternEntryTests : IDisposable
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = runway;
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.SetAltitudeOverride(1500, null, AircraftCategorization.Categorize(aircraft.AircraftType));
+        aircraft.Pattern.SetAltitudeOverride(1500, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
         aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "28L", null, null);
 
         PatternCommandHandler.TryEnterPattern(
@@ -3056,7 +3056,7 @@ public class PatternEntryTests : IDisposable
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = MakeOak28R();
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.SetAltitudeOverride(standingOverrideFt, null, AircraftCategorization.Categorize(aircraft.AircraftType));
+        aircraft.Pattern.SetAltitudeOverride(standingOverrideFt, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
 
         CommandResult result = PatternCommandHandler.TryEnterPattern(
             aircraft,
@@ -3090,7 +3090,7 @@ public class PatternEntryTests : IDisposable
         aircraft.AircraftType = "B738";
         aircraft.Phases!.AssignedRunway = MakeOak28R();
         aircraft.Ground.Layout = MakeAuthoredLowPatternLayout();
-        aircraft.Pattern.SetAltitudeOverride(standingOverrideFt, null, AircraftCategorization.Categorize(aircraft.AircraftType));
+        aircraft.Pattern.SetAltitudeOverride(standingOverrideFt, null, AircraftCategorization.Categorize(aircraft.AircraftType), null);
         aircraft.Pattern.PendingLandingClearance = new PendingLandingClearance(ClearanceType.ClearedForOption, "28R", "28L", pendingAltitudeFt, null);
 
         CommandResult result = PatternCommandHandler.TryEnterPattern(

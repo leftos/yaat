@@ -387,8 +387,8 @@ public static partial class FlightPhysics
     /// <summary>
     /// Applies one untriggered block while the aircraft idles. Returns <see cref="IdleApply.StopScan"/> when the aircraft
     /// left its idle phase (an earlier applied block installed a new one) or the apply failed (the chain remainder is
-    /// already discarded), and <see cref="IdleApply.ChainWaits"/> when the idle phase rejects a command in the block ahead
-    /// of its first phase-clearing command (it stays queued and visible), an untriggered WAIT is still counting down, or the
+    /// already discarded), and <see cref="IdleApply.ChainWaits"/> when the idle phase rejects a command in a block that
+    /// never clears it (it stays queued and visible), an untriggered WAIT is still counting down, or the
     /// block waits for its departure's release. Consecutive applies deliberately do NOT wait for the previous block's
     /// tracked commands to complete — completion tracking does not run while a phase is active, so gating on it would
     /// re-strand pre-arm chains like <c>PUSH; CM 5000; TAXI ...</c> whose altitude target cannot complete on the ground.
@@ -535,10 +535,14 @@ public static partial class FlightPhysics
     /// a phase-interactive instruction — no phase accepts CanonicalCommandType.Wait. The check stops at the first
     /// command that clears the idle phase: the commands after it are judged at apply time by the phase it installs
     /// (BuildApplyAction re-reads the current phase per command), so <c>TAXI ..., HS B</c> fires while holding after
-    /// pushback, the <c>HS</c> then arming on the route the TAXI built.
+    /// pushback, the <c>HS</c> then arming on the route the TAXI built. A command the phase rejects ahead of the clearing one
+    /// does not hold the block (<c>FH 270, TAXI B3</c>): no wait could make it apply, so it fires and its own gate
+    /// (<c>CommandDispatcher.FiredGateRefusal</c>) refuses it whole, as the same line typed now is. A block with a rejected
+    /// command and none that clears the phase stays queued.
     /// </summary>
     private static bool IdlePhaseAcceptsBlock(Phase idlePhase, IReadOnlyList<ParsedCommand> parsed)
     {
+        bool rejected = false;
         foreach (ParsedCommand cmd in parsed)
         {
             if ((cmd is WaitCommand) || !CommandDispatcher.ReachesPhaseGate(cmd))
@@ -548,18 +552,15 @@ public static partial class FlightPhysics
 
             CanonicalCommandType canonical = CommandDispatcher.PhaseGateType(CommandDescriber.ToCanonicalType(cmd));
             CommandAcceptance acceptance = idlePhase.CanAcceptCommand(canonical);
-            if (acceptance.IsRejected)
-            {
-                return false;
-            }
-
             if (acceptance.ClearsThePhase)
             {
                 return true;
             }
+
+            rejected |= acceptance.IsRejected;
         }
 
-        return true;
+        return !rejected;
     }
 
     /// <summary>

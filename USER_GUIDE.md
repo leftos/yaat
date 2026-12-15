@@ -3158,7 +3158,7 @@ Helicopters are detected automatically from the ICAO type designator (`H60`, `EC
 | `ATXI @H1` | Air-taxi to helipad/parking spot H1 — single command lifts off, cruises at 100 ft AGL / 40 KIAS, lands (on-airport only) |
 | `LAND @H1` | Land at spot H1 (helipad, parking position or spot, in that order): an air taxi when on the field, otherwise an approach that holds altitude until a 6° final onto the spot |
 | `LAND $M1` | Land at taxiway spot M1 only and hold there, as `ATXI $M1` does (no parking spot is set) |
-| `CTOPP` | Cleared for takeoff, present position — vertical liftoff to a hover, holds at 25 ft AGL awaiting further instructions. `CTOPP +0XX` hovers at a higher AGL; `CTOPP <hdg>` / `OC` / `DCT FIX` lift vertically then depart |
+| `CTOPP` | Cleared for takeoff, present position — vertical liftoff to a hover, holds at 25 ft AGL awaiting further instructions. `CTOPP +0XX` hovers at a higher AGL; `CTOPP <hdg>` / `OC` / `DCT FIX` lift vertically then depart; a direct or heading beside it (`CTOPP, DCT SUNOL`) does the same, with a `CM` beside it as the climb altitude |
 | `HPP` | Hover in place (no orbit, no movement) |
 | `HFIX SUNOL` | Navigate to fix SUNOL and hover (no orbit) |
 

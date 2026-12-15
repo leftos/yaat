@@ -673,7 +673,7 @@ public static partial class CommandDispatcher
 
             case ClearedTakeoffPresentCommand ctopp:
             {
-                CommandResult ctoppResult = DepartureClearanceHandler.TryClearedTakeoffPresent(ctopp, aircraft, groundLayout);
+                CommandResult ctoppResult = DepartureClearanceHandler.TryClearedTakeoffPresent(ctopp, aircraft, groundLayout, ctx.ValidateDctFixes);
                 // A hover clearance authorises no climb: the vertical liftoff's hover altitude stays the target, so nothing
                 // is resolved from the SID's TDLS defaults.
                 if (ctopp.Departure is PresentPositionHoverDeparture)

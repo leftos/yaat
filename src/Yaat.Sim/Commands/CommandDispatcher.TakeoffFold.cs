@@ -215,6 +215,7 @@ public static partial class CommandDispatcher
     /// (<c>CTO MRC, DCT SUNOL</c>). A sibling whose slot the clearance already
     /// fills refuses the transmission. Every other sibling stays in the block for the phase gate. A dispatch-time rewrite, run
     /// on every route that reaches the phase gate or the dry run, so the dry run and the dispatch judge the same block.
+    /// A CTOPP folds the same siblings under its own rules (<see cref="FoldPresentTakeoffSiblings"/>).
     /// </summary>
     /// <returns>The refusal for a slot the clearance already fills, or null with <paramref name="compound"/> folded.</returns>
     private static CommandResult? FoldDepartureNavigationIntoTakeoffClearance(ref CompoundCommand compound)
@@ -222,7 +223,7 @@ public static partial class CommandDispatcher
         List<ParsedBlock> blocks = [.. compound.Blocks];
         for (int i = 0; i < blocks.Count; i++)
         {
-            if (FoldDepartureSiblings(blocks, i) is { } refusal)
+            if ((FoldDepartureSiblings(blocks, i) ?? FoldPresentTakeoffSiblings(blocks, i)) is { } refusal)
             {
                 return refusal;
             }
@@ -268,6 +269,152 @@ public static partial class CommandDispatcher
 
         return null;
     }
+
+    /// <summary>The refusal of a climb beside a CTOPP that holds in a hover: a hover clearance authorises no climb.</summary>
+    private const string ClimbBesideHover = "unable climb: CTOPP holds in a hover; add a heading or a direct";
+
+    /// <summary>
+    /// Folds block <paramref name="i"/>'s departure siblings into its CTOPP, in any order. Beside the plain hover form a heading
+    /// becomes its departure (7110.65 3-11-2: "(present position), make right/left turn for (heading, …) departure"):
+    /// <c>CTOPP, FH 270</c> is <c>CTOPP 270</c>. So does a direct: <c>CTOPP, DCTF SUNOL</c> is <c>CTOPP DCT SUNOL</c>. It folds whole,
+    /// forced or not and to one fix or several, since a CTOPP has no departure turn gate a queued one could wait for. A climb is
+    /// the assigned altitude of a CTOPP that departs. A filled slot is refused as a CTO refuses it. Anything else stays in
+    /// the block for the phase gate, which refuses it (<see cref="IsJustInstalledLiftoff"/>).
+    /// </summary>
+    private static CommandResult? FoldPresentTakeoffSiblings(List<ParsedBlock> blocks, int i)
+    {
+        List<ParsedCommand> commands = blocks[i].Commands;
+        if ((commands.Count < 2) || (commands.Find(c => c is ClearedTakeoffPresentCommand) is not ClearedTakeoffPresentCommand issued))
+        {
+            return null;
+        }
+
+        ClearedTakeoffPresentCommand ctopp = issued;
+        List<ParsedCommand> kept = [];
+        if (PartitionPresentTakeoffSiblings(commands, ref ctopp, kept) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (kept.Count < commands.Count)
+        {
+            kept[kept.FindIndex(c => ReferenceEquals(c, issued))] = ctopp;
+            blocks[i] = blocks[i] with { Commands = kept };
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Sorts a CTOPP block's commands: a sibling that folds goes into <paramref name="ctopp"/>, everything else (the CTOPP
+    /// included) into <paramref name="kept"/>.
+    /// </summary>
+    /// <returns>The refusal of a sibling the clearance cannot carry beside what it already assigns, or null.</returns>
+    private static CommandResult? PartitionPresentTakeoffSiblings(
+        List<ParsedCommand> commands,
+        ref ClearedTakeoffPresentCommand ctopp,
+        List<ParsedCommand> kept
+    )
+    {
+        foreach (ParsedCommand cmd in commands)
+        {
+            if (PresentTakeoffSiblingRefusal(ctopp, cmd) is { } reason)
+            {
+                return WithRejectedCommand(new CommandResult(false, ComposeUnable(cmd, reason)), cmd);
+            }
+
+            if (WithPresentTakeoffSibling(ctopp, cmd) is { } folded)
+            {
+                ctopp = folded;
+                continue;
+            }
+
+            kept.Add(cmd);
+        }
+
+        // Judged once the whole block has folded, so "CTOPP, CM 030, DCT SUNOL" departs like "CTOPP, DCT SUNOL, CM 030".
+        return (ctopp.Departure is PresentPositionHoverDeparture) && (ctopp.AssignedAltitude is not null)
+            ? WithRejectedCommand(new CommandResult(false, ClimbBesideHover), commands.First(c => c is ClimbMaintainCommand))
+            : null;
+    }
+
+    /// <summary>
+    /// <paramref name="compound"/> with every CTOPP carrying its siblings, as it is flown, for the pilot's readback; unchanged when
+    /// none folds or the fold refuses.
+    /// </summary>
+    internal static CompoundCommand WithPresentTakeoffsFolded(CompoundCommand compound)
+    {
+        List<ParsedBlock> blocks = [.. compound.Blocks];
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            if (FoldPresentTakeoffSiblings(blocks, i) is not null)
+            {
+                return compound;
+            }
+        }
+
+        return blocks.SequenceEqual(compound.Blocks) ? compound : compound with { Blocks = blocks };
+    }
+
+    /// <summary>
+    /// <paramref name="ctopp"/> as the CTO its siblings fold into (<see cref="WithDepartureSibling"/>, <see cref="TakeoffSlotTaken"/>):
+    /// the plain hover is a free departure slot, the CTO's default; a hover at a height the controller gave is a filled one.
+    /// </summary>
+    private static ClearedForTakeoffCommand AsTakeoffClearance(ClearedTakeoffPresentCommand ctopp) =>
+        new(IsPlainHover(ctopp) ? new DefaultDeparture() : ctopp.Departure, ctopp.AssignedAltitude);
+
+    private static bool IsPlainHover(ClearedTakeoffPresentCommand ctopp) =>
+        ctopp.Departure is PresentPositionHoverDeparture { HoverAltitudeAglFt: PresentPositionHoverDeparture.DefaultAltitudeAglFt };
+
+    /// <summary>Why <paramref name="ctopp"/> refuses <paramref name="sibling"/>, in a CTO's words; null when it folds or stays beside it.</summary>
+    private static string? PresentTakeoffSiblingRefusal(ClearedTakeoffPresentCommand ctopp, ParsedCommand sibling) =>
+        PresentDirectOf(sibling) is null ? TakeoffSiblingRefusal(AsTakeoffClearance(ctopp), sibling)
+        : IsPlainHover(ctopp) ? null
+        : $"the takeoff clearance already assigns {DescribeAssignedDeparture(ctopp.Departure)}{ctopp.OnwardFixesText}";
+
+    /// <summary><paramref name="ctopp"/> with <paramref name="sibling"/> folded in, or null when it does not fold.</summary>
+    private static ClearedTakeoffPresentCommand? WithPresentTakeoffSibling(ClearedTakeoffPresentCommand ctopp, ParsedCommand sibling)
+    {
+        if (PresentDirectOf(sibling) is { } direct)
+        {
+            ResolvedFix first = direct.Fixes[0];
+            return ctopp with
+            {
+                Departure = new DirectFixDeparture(first.Name, first.Lat, first.Lon, direct.Direction),
+                OnwardFixes = [.. direct.Fixes.Skip(1)],
+                TypedOnwardCount = Math.Max(0, direct.TypedFixCount - 1),
+                ChecksProgrammedFixes = direct.Checked,
+            };
+        }
+
+        if (WithDepartureSibling(AsTakeoffClearance(ctopp), sibling) is not { } folded)
+        {
+            return null;
+        }
+
+        return ctopp with
+        {
+            Departure = folded.Departure is DefaultDeparture ? ctopp.Departure : folded.Departure,
+            AssignedAltitude = folded.AssignedAltitude,
+        };
+    }
+
+    /// <summary>A direct a CTOPP carries: its fixes, how many of them were typed, its turn, and whether they must be programmed.</summary>
+    private readonly record struct PresentDirect(List<ResolvedFix> Fixes, int TypedFixCount, TurnDirection? Direction, bool Checked);
+
+    /// <summary>
+    /// The direct a CTOPP can carry whole; null for any other command, and for a direct with skipped fixes, which would lose
+    /// them. Only a DCTF skips the programmed-fix check, as it does alone.
+    /// </summary>
+    private static PresentDirect? PresentDirectOf(ParsedCommand cmd) =>
+        cmd switch
+        {
+            DirectToCommand { SkippedFixes: [], Fixes: [_, ..] fixes } d => new(fixes, d.TypedFixCount, null, true),
+            ForceDirectToCommand { SkippedFixes: [], Fixes: [_, ..] fixes } d => new(fixes, d.TypedFixCount, null, false),
+            TurnLeftDirectToCommand { SkippedFixes: [], Fixes: [_, ..] fixes } d => new(fixes, d.TypedFixCount, TurnDirection.Left, true),
+            TurnRightDirectToCommand { SkippedFixes: [], Fixes: [_, ..] fixes } d => new(fixes, d.TypedFixCount, TurnDirection.Right, true),
+            _ => null,
+        };
 
     /// <summary>
     /// The condition of the block the fold queues behind a CTO block: the departure turn gate behind an unconditioned CTO, so
@@ -439,15 +586,68 @@ public static partial class CommandDispatcher
     private static string PatternSide(PatternDirection direction) => direction == PatternDirection.Left ? "left" : "right";
 
     /// <summary>
-    /// The takeoff-clearance rewrites every reading of typed text runs before it becomes blocks: the traffic direction
+    /// The takeoff-clearance rewrites of typed text: the traffic direction
     /// (<see cref="FoldTrafficDirectionIntoTakeoffClearance"/>), then the departure navigation
-    /// (<see cref="FoldDepartureNavigationIntoTakeoffClearance"/>). The dispatch (<see cref="PlanRewrittenRoute"/>) and the
-    /// snapshot restore (<see cref="RehydrateRestoredBlock"/>) both call it, so a restored block matches the folded block
-    /// that was queued.
+    /// (<see cref="FoldDepartureNavigationIntoTakeoffClearance"/>).
     /// </summary>
     /// <returns>The refusal of the first rewrite that refuses, or null with <paramref name="compound"/> folded.</returns>
     private static CommandResult? FoldIntoTakeoffClearance(ref CompoundCommand compound) =>
         FoldTrafficDirectionIntoTakeoffClearance(ref compound) ?? FoldDepartureNavigationIntoTakeoffClearance(ref compound);
+
+    /// <summary>
+    /// Every dispatch-time rewrite of typed text that a queued block must see too: the takeoff clearance with its siblings
+    /// (<see cref="FoldIntoTakeoffClearance"/>), then a pattern entry with the altitude beside it
+    /// (<see cref="OrderEntryAltitudes"/>). The dispatch (<see cref="PlanRewrittenRoute"/>) and the snapshot restore
+    /// (<see cref="RehydrateRestoredBlock"/>) both call it, so a restored block matches the block that was queued.
+    /// </summary>
+    /// <returns>The refusal of the first rewrite that refuses, or null with <paramref name="compound"/> rewritten.</returns>
+    private static CommandResult? RewriteTypedBlocks(ref CompoundCommand compound) =>
+        FoldIntoTakeoffClearance(ref compound) ?? OrderEntryAltitudes(ref compound);
+
+    /// <summary>The refusal reason for an altitude beside a final entry.</summary>
+    private const string FinalEntryFliesTheGlideslope = "a final entry flies the glideslope";
+
+    /// <summary>
+    /// A CM or DM beside a pattern entry is the altitude the entry is flown at, whichever is typed first: the altitudes ahead of
+    /// the entry move right behind it, so <c>CM 015, ERD 28R</c> runs as <c>ERD 28R, CM 015</c> and the entry does not replace the
+    /// altitude. Beside a final entry it is refused: that entry descends on the glideslope.
+    /// </summary>
+    private static CommandResult? OrderEntryAltitudes(ref CompoundCommand compound)
+    {
+        List<ParsedBlock> blocks = [.. compound.Blocks];
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            List<ParsedCommand> commands = blocks[i].Commands;
+            int entry = commands.FindIndex(PatternCommandHandler.IsPatternEntryCommand);
+            if ((entry < 0) || (commands.Find(IsClimbOrDescend) is not { } altitude))
+            {
+                continue;
+            }
+
+            if (commands[entry] is EnterFinalCommand)
+            {
+                return WithRejectedCommand(new CommandResult(false, ComposeUnable(altitude, FinalEntryFliesTheGlideslope)), altitude);
+            }
+
+            if (commands.FindIndex(IsClimbOrDescend) < entry)
+            {
+                List<ParsedCommand> ahead = commands[..entry];
+                List<ParsedCommand> ordered =
+                [
+                    .. ahead.Where(c => !IsClimbOrDescend(c)),
+                    commands[entry],
+                    .. ahead.Where(IsClimbOrDescend),
+                    .. commands[(entry + 1)..],
+                ];
+                blocks[i] = blocks[i] with { Commands = ordered };
+            }
+        }
+
+        compound = blocks.SequenceEqual(compound.Blocks) ? compound : compound with { Blocks = blocks };
+        return null;
+    }
+
+    private static bool IsClimbOrDescend(ParsedCommand cmd) => cmd is ClimbMaintainCommand or DescendMaintainCommand;
 
     /// <summary>
     /// A refusal of <paramref name="cmd"/>: "unable {command}: {reason}", the command in sentence case ("unable fly heading

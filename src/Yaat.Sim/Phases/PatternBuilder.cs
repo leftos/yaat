@@ -593,7 +593,8 @@ public static class PatternBuilder
     /// Moves every pending pattern phase in the list onto <paramref name="patternAltitudeFt"/>, each keeping its own
     /// geometry: a runway-transition circuit holds two runways' waypoints in one list, so one recomputed set cannot stand in
     /// for all of them. Phases that shared a waypoints instance still share one. A leg already flying caches its targets at
-    /// its start and is left on the waypoints it started with.
+    /// its start and is left on the waypoints it started with. An entry that has not started flies to its leg at the new
+    /// altitude too, except a final entry, whose level is the glideslope's at the join.
     /// </summary>
     /// <param name="phaseList">The phase list whose queued pattern phases take the new altitude.</param>
     /// <param name="patternAltitudeFt">The pattern altitude now standing (feet MSL).</param>
@@ -602,6 +603,12 @@ public static class PatternBuilder
         var copies = new Dictionary<PatternWaypoints, PatternWaypoints>(ReferenceEqualityComparer.Instance);
         foreach (Phase phase in phaseList.Phases)
         {
+            if (phase is PatternEntryPhase { Status: PhaseStatus.Pending, Kind: not PatternEntryKind.Final } entry)
+            {
+                entry.PatternAltitude = patternAltitudeFt;
+                continue;
+            }
+
             if ((phase.Status is not PhaseStatus.Pending) || (AirborneFollowHelper.PatternWaypointsOf(phase) is not { } own))
             {
                 continue;

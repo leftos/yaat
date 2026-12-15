@@ -60,6 +60,12 @@ internal static class FlightCommandHandler
         return [.. fixes.Take(typedFixCount).Where(f => !programmed.Contains(f.Name))];
     }
 
+    /// <summary>The refusal of a direct whose typed fixes are not all programmed (<see cref="UnprogrammedTypedFixes"/>), or null.</summary>
+    internal static CommandResult? UnprogrammedFixRefusal(AircraftState aircraft, IReadOnlyList<ResolvedFix> fixes, int typedFixCount) =>
+        UnprogrammedTypedFixes(aircraft, fixes, typedFixCount) is { Count: > 0 } unprogrammed
+            ? new CommandResult(false, $"Fix {FixListCommas(unprogrammed)} not programmed — use DCTF to override")
+            : null;
+
     /// <summary>
     /// Whether a direct-to command's typed fixes are all programmed for <paramref name="aircraft"/>: true for a DCT, TLDCT,
     /// TRDCT or ADCT with none unprogrammed, false for any other command.
@@ -255,7 +261,9 @@ internal static class FlightCommandHandler
             return;
         }
 
-        aircraft.Pattern.SetAltitudeOverride(altitude, phases, AircraftCategorization.Categorize(aircraft.AircraftType));
+        // The flown circuit's runway: a pattern runway an option clearance armed belongs to the circuit after this one.
+        RunwayInfo? flownRunway = phases.AssignedRunway ?? phases.PatternRunway;
+        aircraft.Pattern.SetAltitudeOverride(altitude, phases, AircraftCategorization.Categorize(aircraft.AircraftType), flownRunway);
         PatternCommandHandler.RefreshPatternWaypointsForAltitude(aircraft, groundLayout);
     }
 
@@ -1369,14 +1377,9 @@ internal static class FlightCommandHandler
 
     internal static CommandResult ApplyDirectTo(DirectToCommand cmd, AircraftState aircraft, bool validateDctFixes)
     {
-        if (validateDctFixes)
+        if (validateDctFixes && (UnprogrammedFixRefusal(aircraft, cmd.Fixes, cmd.TypedFixCount) is { } refusal))
         {
-            List<ResolvedFix> unprogrammed = UnprogrammedTypedFixes(aircraft, cmd.Fixes, cmd.TypedFixCount);
-            if (unprogrammed.Count > 0)
-            {
-                string names = FixListCommas(unprogrammed);
-                return new CommandResult(false, $"Fix {names} not programmed — use DCTF to override");
-            }
+            return refusal;
         }
 
         string fixNames = FixListSpaced(cmd.Fixes);

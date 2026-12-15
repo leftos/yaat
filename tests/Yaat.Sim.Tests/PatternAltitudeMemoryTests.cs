@@ -250,7 +250,7 @@ public class PatternAltitudeMemoryTests
             IsOnGround = false,
             FlightPlan = new AircraftFlightPlan { Departure = "KTEST" },
         };
-        ac.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston);
+        ac.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston, null);
 
         AircraftSnapshotDto dto = ac.ToSnapshot();
         Assert.Equal(1500, dto.Pattern.AltitudeOverrideFt);
@@ -290,7 +290,7 @@ public class PatternAltitudeMemoryTests
             IsOnGround = false,
             FlightPlan = new AircraftFlightPlan { Departure = "KOAK", Destination = "KOAK" },
         };
-        ac.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston);
+        ac.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston, null);
         PatternWaypoints waypoints = PatternGeometry.Compute(
             new PatternGeometryRequest(runway, AircraftCategory.Piston, "", 0, PatternDirection.Left)
             {
@@ -345,7 +345,7 @@ public class PatternAltitudeMemoryTests
             IsOnGround = false,
             FlightPlan = new AircraftFlightPlan { Departure = "KOAK", Destination = "KOAK" },
         };
-        ac.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston);
+        ac.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston, null);
         PatternWaypoints waypoints = PatternGeometry.Compute(
             new PatternGeometryRequest(runway, AircraftCategory.Piston, "", 0, PatternDirection.Left)
             {

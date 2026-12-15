@@ -7,6 +7,10 @@ public sealed class AircraftPatternDto
     public double? SizeOverrideNm { get; init; }
     public double? AltitudeOverrideFt { get; init; }
 
+    /// <summary>The runway the altitude override was given for ("OAK 28R"); null without one, or when it is not known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AltitudeOverrideRunway { get; init; }
+
     /// <summary>Pattern runway of a crossing warning not yet voiced; null when none is owed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PendingCrossingPatternRunway { get; init; }

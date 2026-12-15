@@ -174,7 +174,7 @@ A fresh unconditional transmission supersedes queued work only on the axes it ta
 4. **Sim-control bypass** → return `null`. `IsSimControlBypass` is just `Warp` / `WarpGround` — destructive teleports that wipe
    phase/queue/route *inside the handler*, so the gate has nothing to protect.
 
-   The idle-queue acceptance pre-check (`FlightPhysics.IdlePhaseAcceptsBlock`) skips exactly what steps 2-4 skip (`ReachesPhaseGate` false) and reads `FollowForce` as `Follow` through `PhaseGateType`, so a queued `WARP` never waits on an idle phase that rejects it.
+   The idle-queue acceptance pre-check (`FlightPhysics.IdlePhaseAcceptsBlock`) skips exactly what steps 2-4 skip (`ReachesPhaseGate` false) and reads `FollowForce` as `Follow` through `PhaseGateType`, so a queued `WARP` never waits on an idle phase that rejects it. It holds a block only when a command is rejected and none clears the phase: a rejected command ahead of the clearing one is refused whole at the fire, not waited on.
 5. **Tower command** → `TryApplyTowerCommand` on the driver. If it returns non-null, the result is used and every **sibling** command in the same block is then applied via `ApplyParallelSibling` — transparent siblings through `ApplyCommand`, the rest through `ApplyNonTransparentSibling`.
 
    That decides a sibling the way a lone command is decided: `UnsupportedCommand` refuses the compound; a command that never reaches the gate (`ReachesPhaseGate` false: the phase-transparent family and `Warp` / `WarpGround`) applies via `ApplyCommand`; a tower handler with an arm for it claims it through `TryApplyTowerCommand`; otherwise `JudgeSiblingAtPhaseGate` asks the active phase's `CanAcceptCommand`.
@@ -192,6 +192,8 @@ A fresh unconditional transmission supersedes queued work only on the axes it ta
    `CTO, DCTF X` and `CTO, DCT A B C` keep the clearance plain and queue the direct as a block with `AtDepartureTurnGateCondition` (`BlockTriggerType.AfterDepartureTurnGate`, labelled "after the departure turn"): it fires at the height a single-fix `CTO, DCT X` turns at ([flight-physics.md](flight-physics.md), trigger types). A pattern-exit departure (`MRC`/`MLC`/`MRD`/`MLD`) with any direct flies the exit and then the direct.
 
    Closed traffic with a direct, and any other assigned departure (heading, relative turn, direct, runway heading, on course) with a direct, is refused `unable force direct X: the takeoff clearance already assigns {departure}`; `CTO, FH E` (a cardinal heading) is refused.
+
+   **Siblings of a CTOPP and of a pattern entry.** `FoldPresentTakeoffSiblings` folds a direct, a heading or a turn to a heading into a CTOPP as its departure (never queued), and a CM into its altitude when it departs; a CTOPP with only a CM is refused (`ClimbBesideHover`). The phase gate lets nothing else that would clear the just-installed liftoff stand beside it (`IsJustInstalledLiftoff`). `OrderEntryAltitudes` moves a CM/DM ahead of a pattern entry behind it, and `JudgeSiblingAtPhaseGate` lets that altitude through (`IsAltitudeOfTheEntry`) instead of reading it as clearing the entry's phase; beside `EF` it is refused. `AircraftPattern` remembers the runway the altitude was given for, so an entry to another runway drops it.
 6. Otherwise consult the phase's acceptance verdict:
    - **`Rejected`** → return the reason; state unchanged.
    - **`ClearsPhase`** → return the `PhaseShouldBeCleared` sentinel so `DispatchCompoundCore` can validate *before* clearing.

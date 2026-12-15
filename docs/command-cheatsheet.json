@@ -153,7 +153,7 @@
       "id": "pattern",
       "name": "Pattern",
       "rows": [
-        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy [width NM 0.25-10]] [A025]; width is for this circuit only; A025 is an at-or-above 2,500 ft floor (also on ELC/ERC, ELB/ERB, EF, CVA/CVAF) until CNCLALT, a CM/DM, a landing clearance or a go-around" },
+        { "verb": "ELD / ERD", "aliases": [], "description": "Enter L/R downwind [rwy [width NM 0.25-10]] [A025]; width is for this circuit only; A025 is an at-or-above 2,500 ft floor (also on ELC/ERC, ELB/ERB, EF, CVA/CVAF) until CNCLALT, a lone CM/DM, a landing clearance or a go-around; a CM/DM beside the entry is the altitude it flies" },
         { "verb": "ELC / ERC", "aliases": [], "description": "Enter L/R crosswind [rwy]" },
         { "verb": "ELB / ERB", "aliases": [], "description": "Enter L/R base [rwy [dist]]" },
         { "verb": "EF", "aliases": [], "description": "Make straight-in [rwy]" },
@@ -224,7 +224,7 @@
       "rows": [
         { "verb": "ATXI", "aliases": [], "description": "Air taxi to `@helipad`/gate, `$spot`, or runway holding position (`28L@J` = the bar on J)" },
         { "verb": "LAND", "aliases": [], "description": "Land at `@helipad`/parking, `$spot` (holds there) or taxiway (NODEL)" },
-        { "verb": "CTOPP", "aliases": [], "description": "Cleared takeoff present position — bare/+0XX AGL hovers & holds; heading|OC|DCT fix departs" },
+        { "verb": "CTOPP", "aliases": [], "description": "Cleared takeoff present position — bare/+0XX AGL hovers & holds; heading|OC|DCT fix departs (also a direct or heading beside it; a CM beside that is its altitude)" },
         { "verb": "HPP", "aliases": [], "description": "Hover present position (no orbit)" },
         { "verb": "HFIX", "aliases": [], "description": "Hover at fix (no orbit)" }
       ],

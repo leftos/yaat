@@ -454,7 +454,7 @@ public static partial class CommandDispatcher
             // one, else the engine's resolution from its flight plan / airport) — an airborne spawn has no
             // cached layout, and the phase-active arm already uses the resolved one.
             case ClearedTakeoffPresentCommand ctopp:
-                return DepartureClearanceHandler.TryClearedTakeoffPresent(ctopp, aircraft, ctx.GroundLayout);
+                return DepartureClearanceHandler.TryClearedTakeoffPresent(ctopp, aircraft, ctx.GroundLayout, validateDctFixes);
             case AirTaxiCommand atxi:
                 return GroundCommandHandler.TryAirTaxi(aircraft, atxi.DestinationToken, ctx.GroundLayout);
             case LandCommand land:

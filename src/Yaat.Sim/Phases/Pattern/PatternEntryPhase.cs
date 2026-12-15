@@ -61,7 +61,12 @@ public sealed class PatternEntryPhase : Phase
 
     public required double EntryLat { get; init; }
     public required double EntryLon { get; init; }
-    public required double PatternAltitude { get; init; }
+
+    /// <summary>
+    /// The level the entry is flown at (ft MSL). An altitude given beside the entry moves it before the phase starts
+    /// (<see cref="PatternBuilder.SetPendingPatternAltitude"/>); <see cref="OnStart"/> reads it once.
+    /// </summary>
+    public required double PatternAltitude { get; set; }
 
     /// <summary>
     /// How the aircraft is joining the pattern. Set by the caller at construction

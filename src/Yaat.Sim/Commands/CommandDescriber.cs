@@ -2229,7 +2229,7 @@ public static class CommandDescriber
 
         string alt = ctopp.AssignedAltitude is not null ? $" {ctopp.AssignedAltitude}" : "";
 
-        return $"CTOPP{suffix}{alt}";
+        return $"CTOPP{suffix}{ctopp.OnwardFixesText}{alt}";
     }
 
     /// <summary>
@@ -2266,6 +2266,7 @@ public static class CommandDescriber
             DirectFixDeparture dfd => $", direct {dfd.FixName}",
             _ => "",
         };
+        msg += ctopp.OnwardFixesText;
         if (ctopp.AssignedAltitude is not null)
         {
             msg += $", climb and maintain {ctopp.AssignedAltitude:N0}";

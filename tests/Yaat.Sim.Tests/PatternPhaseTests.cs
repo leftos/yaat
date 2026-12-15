@@ -596,7 +596,7 @@ public class PatternPhaseTests
             }
         );
         AircraftState ac = MakeAircraft(altitude: wp.PatternAltitude);
-        ac.Pattern.SetAltitudeOverride(AssignedPatternAltitude, null, AircraftCategorization.Categorize(ac.AircraftType));
+        ac.Pattern.SetAltitudeOverride(AssignedPatternAltitude, null, AircraftCategorization.Categorize(ac.AircraftType), null);
         var phase = new MidfieldCrossingPhase { Waypoints = wp };
         PhaseContext ctx = Ctx(ac);
 

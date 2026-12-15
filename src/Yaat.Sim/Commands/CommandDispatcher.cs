@@ -761,7 +761,7 @@ public static partial class CommandDispatcher
     {
         Phase? phaseBefore = aircraft.Phases?.CurrentPhase;
         bool hadPendingCrossing = HasPendingRunwayCrossing(aircraft, ctx);
-        if (FoldIntoTakeoffClearance(ref compound) is { } departureRefusal)
+        if (RewriteTypedBlocks(ref compound) is { } departureRefusal)
         {
             return new DispatchRoutePlan(DispatchRoute.Refused, compound, ctx) { Refusal = departureRefusal };
         }

@@ -815,7 +815,7 @@ public sealed partial class VfrFollowPhase
                 deferred.AltitudeFt
             );
         }
-        ctx.Aircraft.Pattern.SetAltitudeOverride(deferred.AltitudeFt, phases, ctx.Category);
+        ctx.Aircraft.Pattern.SetAltitudeOverride(deferred.AltitudeFt, phases, ctx.Category, joinRunway);
         phases.TransitionPatternAltitude = null;
         return deferred.AltitudeFt;
     }

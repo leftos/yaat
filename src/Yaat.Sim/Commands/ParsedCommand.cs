@@ -642,7 +642,27 @@ public record LandCommand(string SpotName, bool NoDelete = false, bool IsTaxiway
     public bool IsTaxiSpot { get; init; }
 }
 
-public record ClearedTakeoffPresentCommand(DepartureInstruction Departure, int? AssignedAltitude = null) : ParsedCommand;
+/// <summary>CTOPP: cleared for takeoff from the present position (helicopter), to a hover or with a departure instruction.</summary>
+public record ClearedTakeoffPresentCommand(DepartureInstruction Departure, int? AssignedAltitude = null) : ParsedCommand
+{
+    /// <summary>
+    /// The fixes flown after a <see cref="DirectFixDeparture"/>'s own, in order, when the direct given beside the clearance
+    /// has several: the others typed (<c>CTOPP, DCT SUNOL ALTAM</c>), then the filed route's remainder; empty otherwise.
+    /// </summary>
+    public IReadOnlyList<ResolvedFix> OnwardFixes { get; init; } = [];
+
+    /// <summary>How many of <see cref="OnwardFixes"/> the controller typed, the ones text and readback name.</summary>
+    public int TypedOnwardCount { get; init; }
+
+    /// <summary>Whether the direct's typed fixes must be programmed: a DCT, TLDCT or TRDCT given beside the clearance, not a DCTF.</summary>
+    public bool ChecksProgrammedFixes { get; init; }
+
+    /// <summary>The typed <see cref="OnwardFixes"/>.</summary>
+    internal IEnumerable<ResolvedFix> TypedOnwardFixes => OnwardFixes.Take(TypedOnwardCount);
+
+    /// <summary><see cref="TypedOnwardFixes"/> as they follow the departure's fix in text (" ALTAM"); empty without any.</summary>
+    internal string OnwardFixesText => string.Concat(TypedOnwardFixes.Select(fix => $" {fix.Name}"));
+}
 
 // Ground commands
 

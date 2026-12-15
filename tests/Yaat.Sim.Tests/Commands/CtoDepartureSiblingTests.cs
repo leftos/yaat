@@ -917,4 +917,336 @@ public class CtoDepartureSiblingTests
         commands.Add(commands[0]!.DeepClone());
         return json.Deserialize<CommandBlockDto>()!;
     }
+
+    /// <summary>The S76 holding short of OAK 28R that the CTOPP cases clear.</summary>
+    private static AircraftState HelicopterAtOak() => HoldingShortOak28R("CTOPP1", "S76");
+
+    /// <summary>
+    /// "CTOPP, DCTF SUNOL" is one clearance: the helicopter lifts off from its present position, climbs out and flies the
+    /// direct. The terminal answer names it, and nothing is left queued.
+    /// </summary>
+    [Theory]
+    [InlineData("CTOPP, DCTF SUNOL", null, "direct SUNOL")]
+    [InlineData("DCTF SUNOL, CTOPP", null, "direct SUNOL")]
+    [InlineData("CTOPP, DCT SUNOL", null, "direct SUNOL")]
+    [InlineData("CTOPP, TLDCT SUNOL", TurnDirection.Left, "turn left direct SUNOL")]
+    [InlineData("CTOPP, TRDCT SUNOL", TurnDirection.Right, "turn right direct SUNOL")]
+    public void CtoppCommaDirect_DepartsAndFliesTheDirect(string text, TurnDirection? direction, string answer)
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+
+        CommandResult result = Send(engine, ac, text);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal($"Cleared for takeoff, present position, {answer}", result.Message);
+        DirectFixDeparture direct = Assert.IsType<DirectFixDeparture>(Assert.Single(ac.Phases!.Phases.OfType<HelicopterTakeoffPhase>()).Departure);
+        Assert.Equal("SUNOL", direct.FixName);
+        Assert.Equal(direction, direct.Direction);
+        Assert.Empty(ac.Queue.Blocks);
+        AssertFliesToSunol(engine, ac, ["SUNOL"]);
+    }
+
+    /// <summary>Ticks the climb-out: airborne, on course to SUNOL before the climb ends, the route still holding it.</summary>
+    private void AssertFliesToSunol(SimulationEngine engine, AircraftState ac, string[] route)
+    {
+        TickToClimbOut(engine, ac);
+        for (int t = 0; t < 30; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        string[] flown = [.. ac.Targets.NavigationRoute.Select(n => n.Name)];
+        double bearing = GeoMath.BearingTo(ac.Position, ac.Targets.NavigationRoute[0].Position);
+        double off = ac.TrueHeading.AbsAngleTo(new TrueHeading(bearing));
+        _output.WriteLine($"alt {ac.Altitude:F0} route [{string.Join(" ", flown)}] heading {ac.TrueHeading.Degrees:F0} bearing {bearing:F0}");
+        Assert.True(ac.Altitude > 1000, $"only at {ac.Altitude:F0} ft");
+        Assert.Equal(route, flown);
+        Assert.InRange(off, 0, 10);
+    }
+
+    /// <summary>"CTOPP" alone still lifts to a 25 ft hover and holds there.</summary>
+    [Fact]
+    public void CtoppAlone_StillHoversAt25Feet()
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+
+        CommandResult result = Send(engine, ac, "CTOPP");
+
+        Assert.Equal("Cleared for takeoff, present position, hover and hold at 25 feet", result.Message);
+        for (int t = 0; t < 60; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.False(ac.IsOnGround);
+        Assert.InRange(ac.Altitude, OakFieldFt + 20, OakFieldFt + 35);
+        Assert.IsType<VfrHoldPhase>(ac.Phases?.CurrentPhase);
+    }
+
+    /// <summary>A heading beside the hover form is the departure, as "CTOPP 270" is, and a climb beside a departing one its altitude.</summary>
+    [Theory]
+    [InlineData("CTOPP, FH 270", "CTOPP 270")]
+    [InlineData("CTOPP, TL 270", "CTOPP LT270")]
+    [InlineData("CTOPP, TR 340", "CTOPP RT340")]
+    [InlineData("CTOPP 270, CM 030", "CTOPP 270 030")]
+    [InlineData("CTOPP OC, CM 030", "CTOPP OC 030")]
+    [InlineData("CTOPP, FH 270, CM 030", "CTOPP 270 030")]
+    [InlineData("CTOPP, CM 030, DCT SUNOL", "CTOPP DCT SUNOL 030")]
+    public void CtoppWithSiblings_DepartsAsTheModifierFormDoes(string text, string modifierForm)
+    {
+        AircraftState ac = HelicopterAtOak();
+        AircraftState reference = HelicopterAtOak();
+
+        CommandResult result = Send(Engine(ac), ac, text);
+        CommandResult expected = Send(Engine(reference), reference, modifierForm);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(expected.Message, result.Message);
+        InitialClimbPhase climb = Assert.Single(ac.Phases!.Phases.OfType<InitialClimbPhase>());
+        InitialClimbPhase reClimb = Assert.Single(reference.Phases!.Phases.OfType<InitialClimbPhase>());
+        Assert.Equal(reClimb.Departure, climb.Departure);
+        Assert.Equal(reClimb.AssignedAltitude, climb.AssignedAltitude);
+        Assert.Equal(reference.Targets.AssignedAltitude, ac.Targets.AssignedAltitude);
+        Assert.Empty(ac.Queue.Blocks);
+    }
+
+    /// <summary>
+    /// A sibling the clearance cannot carry refuses the whole transmission with its reason, never a silent skip: the helicopter
+    /// stays at the hold short.
+    /// </summary>
+    [Theory]
+    [InlineData("CTOPP 340, DCT SUNOL", "unable proceed direct to SUNOL: the takeoff clearance already assigns fly heading 340")]
+    [InlineData("CTOPP 340, DCTF SUNOL", "unable force direct SUNOL: the takeoff clearance already assigns fly heading 340")]
+    [InlineData("CTOPP 270 050, CM 030", "unable climb and maintain 3,000: the takeoff clearance already assigns climb and maintain 5,000")]
+    [InlineData("CTOPP +001, DCT SUNOL", "unable proceed direct to SUNOL: the takeoff clearance already assigns hover and hold at 100 feet")]
+    [InlineData("CTOPP, DCT SUNOL, FH 270", "unable fly heading 270: the takeoff clearance already assigns direct SUNOL")]
+    [InlineData("CTOPP, CM 030", "unable climb: CTOPP holds in a hover; add a heading or a direct")]
+    [InlineData(
+        "CTOPP, FH E",
+        "unable proceed eastbound (heading 090): the takeoff clearance cannot carry a cardinal heading; use a numbered heading"
+    )]
+    [InlineData("CTOPP, SPD 90", "unable maintain 90 knots: cannot accept during Takeoff-H")]
+    [InlineData("CTOPP 270, SPD 90", "unable maintain 90 knots: cannot accept during Takeoff-H")]
+    [InlineData("CTOPP 270, DM 010", "unable descend and maintain 1,000: cannot accept during Takeoff-H")]
+    public void CtoppWithASiblingItCannotCarry_RefusesWhole(string text, string expected)
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+
+        CommandResult result = Send(engine, ac, text);
+
+        Assert.False(result.Success, result.Message);
+        Assert.Equal(expected, result.Message);
+        Assert.True(ac.IsOnGround);
+        Assert.IsType<HoldingShortPhase>(ac.Phases!.CurrentPhase);
+        Assert.DoesNotContain(ac.Phases.Phases, p => p is HelicopterTakeoffPhase);
+        Assert.Empty(ac.Queue.Blocks);
+    }
+
+    /// <summary>"CTOPP, SQ 0233": a squawk never reaches the phase gate, so it still applies beside the hover clearance.</summary>
+    [Fact]
+    public void CtoppCommaSquawk_AppliesBoth()
+    {
+        AircraftState ac = HelicopterAtOak();
+
+        CommandResult result = Send(Engine(ac), ac, "CTOPP, SQ 0233");
+
+        Assert.True(result.Success, result.Message);
+        Assert.IsType<HelicopterTakeoffPhase>(ac.Phases!.CurrentPhase);
+        Assert.Equal(233u, ac.Transponder.Code);
+    }
+
+    /// <summary>A queued "CTOPP, DCTF SUNOL" behind a condition fires as one clearance, live and after a snapshot restore.</summary>
+    [Theory]
+    [InlineData(false, "DCTF SUNOL", "SUNOL")]
+    [InlineData(true, "DCTF SUNOL", "SUNOL")]
+    [InlineData(true, "DCT SUNOL ALTAM", "SUNOL ALTAM")]
+    public void QueuedCtoppCommaDirect_FliesTheDirect(bool restore, string direct, string route)
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+        CommandResult result = Send(engine, ac, $"ONHO CTOPP, {direct}");
+        Assert.True(result.Success, result.Message);
+        Assert.True(ac.IsOnGround);
+        Assert.Single(ac.Queue.Blocks);
+
+        if (restore)
+        {
+            var restored = AircraftState.FromSnapshot(ac.ToSnapshot(), null);
+            engine.World.RemoveAircraft(ac.Callsign);
+            engine.World.AddAircraft(restored);
+            ac = restored;
+        }
+
+        ac.Track.HandoffAccepted = true;
+
+        for (int t = 0; (t < 20) && ac.IsOnGround; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.False(ac.IsOnGround, "the queued clearance never fired");
+        AssertFliesToSunol(engine, ac, route.Split(' '));
+    }
+
+    /// <summary>A direct to several fixes beside the CTOPP: the first fix is the departure, the whole list the route flown.</summary>
+    [Theory]
+    [InlineData("CTOPP, DCT SUNOL ALTAM", "direct SUNOL ALTAM")]
+    [InlineData("CTOPP, DCTF SUNOL ALTAM", "direct SUNOL ALTAM")]
+    [InlineData("CTOPP, TRDCT SUNOL ALTAM", "turn right direct SUNOL ALTAM")]
+    public void CtoppCommaMultiFixDirect_FliesTheWholeList(string text, string answer)
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+
+        CommandResult result = Send(engine, ac, text);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal($"Cleared for takeoff, present position, {answer}", result.Message);
+        Assert.Empty(ac.Queue.Blocks);
+        AssertFliesToSunol(engine, ac, ["SUNOL", "ALTAM"]);
+    }
+
+    /// <summary>The pilot reads the clearance and its direct back as one, naming every fix and never a hover.</summary>
+    [Theory]
+    [InlineData("CTOPP", "cleared for takeoff, present position, holding present position")]
+    [InlineData("CTOPP, DCTF SUNOL", "cleared for takeoff, present position, direct SUNOL")]
+    [InlineData("CTOPP, DCT SUNOL ALTAM, CM 030", "cleared for takeoff, present position, direct SUNOL, ALTAM, climb and maintain 3000")]
+    [InlineData("CTOPP, TR 340", "cleared for takeoff, present position, turn right heading 340")]
+    public void CtoppWithSiblings_ReadsBackAsOneClearance(string text, string expected)
+    {
+        AircraftState ac = HelicopterAtOak();
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(text, ac.FlightPlan.Route);
+        Assert.True(parsed.IsSuccess, parsed.Reason);
+
+        string? terminal = Yaat.Sim.Pilot.PilotResponder.BuildReadback(parsed.Value!, ac, ActiveRunways.Empty)?.Terminal;
+
+        _output.WriteLine($"{text}: {terminal}");
+        Assert.StartsWith(expected, terminal, StringComparison.Ordinal);
+    }
+
+    /// <summary>On an aircraft in no phase the dry run judges the block: the direct folds, and a speed is refused whole.</summary>
+    [Fact]
+    public void CtoppWithSiblings_InNoPhase_FoldsOrRefusesTheSame()
+    {
+        AircraftState ac = HelicopterAtOak();
+        ac.Phases = null;
+        SimulationEngine engine = Engine(ac);
+
+        CommandResult speed = Send(engine, ac, "CTOPP, SPD 90");
+        Assert.False(speed.Success, speed.Message);
+        Assert.Equal("unable maintain 90 knots: cannot accept during Takeoff-H", speed.Message);
+        Assert.True(ac.IsOnGround);
+
+        CommandResult direct = Send(engine, ac, "CTOPP, DCTF SUNOL");
+        Assert.True(direct.Success, direct.Message);
+        AssertFliesToSunol(engine, ac, ["SUNOL"]);
+    }
+
+    /// <summary>A queued "CTOPP, SPD 90" is refused whole with a warning when it fires: the helicopter stays on the ground.</summary>
+    [Fact]
+    public void QueuedCtoppCommaSpeed_IsRefusedWithAWarningWhenItFires()
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+        var warnings = new List<string>();
+        engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        Assert.True(Send(engine, ac, "ONHO CTOPP, SPD 90").Success);
+
+        ac.Track.HandoffAccepted = true;
+        for (int t = 0; t < 5; t++)
+        {
+            engine.TickOneSecond();
+        }
+
+        _output.WriteLine(string.Join(" | ", warnings));
+        Assert.Contains(
+            "unable maintain 90 knots: cannot accept during Takeoff-H",
+            Assert.Single(warnings, w => w.Contains("CTOPP, SPD 90", StringComparison.Ordinal)),
+            StringComparison.Ordinal
+        );
+        Assert.True(ac.IsOnGround);
+        Assert.IsType<HoldingShortPhase>(ac.Phases!.CurrentPhase);
+    }
+
+    /// <summary>
+    /// A direct folded into a CTOPP keeps the programmed-fix check on the fixes typed; a forced one skips it, and so does any with
+    /// the check off.
+    /// </summary>
+    [Theory]
+    [InlineData("CTOPP, DCT ALTAM", true, false)]
+    [InlineData("CTOPP, TLDCT ALTAM", true, false)]
+    [InlineData("CTOPP, TRDCT SUNOL ALTAM", true, false)]
+    [InlineData("CTOPP, DCTF ALTAM", true, true)]
+    [InlineData("CTOPP, DCT SUNOL", true, true)]
+    [InlineData("CTOPP, DCT ALTAM", false, true)]
+    public void CtoppCommaDirect_ChecksTheTypedFixesAreProgrammed(string text, bool validate, bool accepted)
+    {
+        AircraftState ac = HelicopterAtOak();
+        ac.FlightPlan.Route = "SUNOL MOD";
+        SimulationEngine engine = Engine(ac);
+        engine.Scenario!.ValidateDctFixes = validate;
+
+        CommandResult result = Send(engine, ac, text);
+
+        Assert.Equal(accepted, result.Success);
+        if (!accepted)
+        {
+            Assert.Equal("Fix ALTAM not programmed — use DCTF to override", result.Message);
+            Assert.True(ac.IsOnGround);
+            Assert.IsType<HoldingShortPhase>(ac.Phases!.CurrentPhase);
+        }
+    }
+
+    /// <summary>The answer and the readback name the fix typed; the filed route behind it is still flown.</summary>
+    [Fact]
+    public void CtoppCommaDirectOnTheFiledRoute_NamesOnlyTheTypedFix()
+    {
+        AircraftState ac = HelicopterAtOak();
+        ac.FlightPlan.Route = "SUNOL MOD";
+        SimulationEngine engine = Engine(ac);
+
+        CommandResult result = Send(engine, ac, "CTOPP, DCT SUNOL");
+
+        Assert.Equal("Cleared for takeoff, present position, direct SUNOL", result.Message);
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("CTOPP, DCT SUNOL", ac.FlightPlan.Route);
+        string? spoken = Yaat.Sim.Pilot.PilotResponder.BuildReadback(parsed.Value!, ac, ActiveRunways.Empty)?.Tts;
+        _output.WriteLine(spoken ?? "(none)");
+        Assert.DoesNotContain("Modesto", spoken, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("then direct", spoken, StringComparison.Ordinal);
+        AssertFliesToSunol(engine, ac, ["SUNOL", "MOD"]);
+    }
+
+    /// <summary>Several typed fixes are spoken as a direct's are: "direct SUNOL, then direct ALTAM".</summary>
+    [Fact]
+    public void CtoppCommaMultiFixDirect_IsSpokenAsASequence()
+    {
+        AircraftState ac = HelicopterAtOak();
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound("CTOPP, DCT SUNOL ALTAM, CM 030", ac.FlightPlan.Route);
+
+        string? spoken = Yaat.Sim.Pilot.PilotResponder.BuildReadback(parsed.Value!, ac, ActiveRunways.Empty)?.Tts;
+
+        _output.WriteLine(spoken ?? "(none)");
+        Assert.Contains("direct sunol, then direct altam, climb and maintain three thousand", spoken, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The acceptance of a deferred CTOPP describes the clearance it will give, not a hover beside a direct.</summary>
+    [Theory]
+    [InlineData("WAIT 10 CTOPP, DCTF SUNOL", "Will execute in 10s: ", "Cleared for takeoff, present position, direct SUNOL")]
+    [InlineData("WAIT 10; CTOPP, TR 340", "Will execute in 10s: ", "Cleared for takeoff, present position, turn right heading 340")]
+    [InlineData("BEHIND CTOPP2 TAXI B; CTOPP, DCTF SUNOL", "After CTOPP2 passes: ", " ; then Cleared for takeoff, present position, direct SUNOL")]
+    public void DeferredCtoppCommaDirect_IsAcceptedAsTheFoldedClearance(string text, string starts, string ends)
+    {
+        AircraftState ac = HelicopterAtOak();
+        SimulationEngine engine = Engine(ac);
+        engine.World.AddAircraft(HoldingShortOak28R("CTOPP2"));
+
+        CommandResult result = Send(engine, ac, text);
+
+        Assert.True(result.Success, result.Message);
+        Assert.StartsWith(starts, result.Message, StringComparison.Ordinal);
+        Assert.EndsWith(ends, result.Message, StringComparison.Ordinal);
+    }
 }

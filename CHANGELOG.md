@@ -30,6 +30,9 @@
 - A direct onto the filed STAR flies its published speeds without a descend via, as OC does.
 - Arrivals spawned on a STAR fly the speeds and crossings of the transition they join, and start no lower than its first crossing.
 - A TAXI given at or just short of a runway holds short of it until CROSS, instead of crossing it uncleared.
+- An altitude given with a pattern entry, such as "ERD 28R, CM 015", is flown on the entry instead of being dropped.
+- CTOPP with a direct or a heading departs on it instead of dropping it and hovering.
+- A queued "PUSH; FH 270, TAXI B3" is refused with a warning when the push ends instead of waiting forever.
 
 ## v0.21.5-beta [2026/12/14]
 

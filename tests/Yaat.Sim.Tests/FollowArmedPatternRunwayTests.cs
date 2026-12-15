@@ -480,7 +480,7 @@ public class FollowArmedPatternRunwayTests
         }
 
         LeadPatternJoin arranged = ArrangeLeadPattern(armed, flown, armed, PatternDirection.Left, new DeferredPatternAltitude(null));
-        arranged.Follower.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston);
+        arranged.Follower.Pattern.SetAltitudeOverride(1500, null, AircraftCategory.Piston, null);
 
         AircraftState joined = Join(arranged);
 

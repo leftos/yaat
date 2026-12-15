@@ -641,7 +641,7 @@ public static partial class CommandDispatcher
     private static List<ParsedCommand>? MatchFoldedOrUnfolded(CommandBlock block, CompoundCommand compound)
     {
         CompoundCommand folded = compound;
-        List<ParsedCommand>? matched = (FoldIntoTakeoffClearance(ref folded) is null) ? MatchSourceBlock(block, folded) : null;
+        List<ParsedCommand>? matched = (RewriteTypedBlocks(ref folded) is null) ? MatchSourceBlock(block, folded) : null;
         return matched ?? MatchSourceBlock(block, compound);
     }
 
