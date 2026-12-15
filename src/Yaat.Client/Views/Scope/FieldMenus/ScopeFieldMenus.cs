@@ -5,9 +5,7 @@ using Avalonia.Media;
 using Yaat.Client.ContextMenus;
 using Yaat.Client.Models;
 using Yaat.Client.Theming;
-using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
-using Yaat.Sim.Phases;
 
 namespace Yaat.Client.Views.Scope.FieldMenus;
 
@@ -132,7 +130,7 @@ internal static class ScopeFieldMenus
 
         entry.Items.Add(MenuCatalog.BuildSend("Clear assigned runway", "RWY", context, host));
         string airport = AirportFor(aircraft);
-        List<string> ends = string.IsNullOrEmpty(airport) ? [] : RunwayEnds(airport);
+        IReadOnlyList<string> ends = string.IsNullOrEmpty(airport) ? [] : RunwayDesignators.EndsAt(airport);
         if (ends.Count > 0)
         {
             entry.Items.Add(new Separator());
@@ -173,21 +171,4 @@ internal static class ScopeFieldMenus
             IsEnabled = false,
             FontStyle = FontStyle.Italic,
         };
-
-    /// <summary>The airport's runway-end designators, both ends of each runway, sorted numerically.</summary>
-    private static List<string> RunwayEnds(string airport)
-    {
-        var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (RunwayInfo runway in NavigationDatabase.Instance.GetRunways(airport))
-        {
-            foreach (string end in (string[])[runway.Id.End1, runway.Id.End2])
-            {
-                if (!string.IsNullOrEmpty(end))
-                {
-                    unique.Add(end);
-                }
-            }
-        }
-        return [.. unique.OrderBy(d => d, RunwayDesignatorComparer.Instance)];
-    }
 }

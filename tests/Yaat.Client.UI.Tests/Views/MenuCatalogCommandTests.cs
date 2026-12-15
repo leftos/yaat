@@ -4205,6 +4205,26 @@ public class MenuCatalogCommandTests
         Assert.Equal([(Callsign, "ERB 28R", Initials), (Callsign, "ERB 28R", Initials)], host.Sent);
     }
 
+    [AvaloniaFact]
+    public void RunwayDesignators_ForAirport_ReturnsEachEndInDisplayFormSorted()
+    {
+        TestVnasData.EnsureInitialized();
+
+        Assert.Equal(["10L", "10R", "12", "15", "28L", "28R", "30", "33"], RunwayDesignators.ForAirport(ApproachAirport));
+        Assert.Empty(RunwayDesignators.ForAirport(UnknownAirport));
+    }
+
+    [AvaloniaFact]
+    public void RunwayDesignators_EndsAt_KeepsPaddingInDisplayOrder()
+    {
+        TestVnasData.EnsureInitialized();
+
+        Assert.Equal(["01L", "01R", "10L", "10R", "19L", "19R", "28L", "28R"], RunwayDesignators.EndsAt("KSFO"));
+        Assert.Equal(["1L", "1R", "10L", "10R", "19L", "19R", "28L", "28R"], RunwayDesignators.ForAirport("KSFO"));
+        Assert.Equal(["10L", "10R", "12", "15", "28L", "28R", "30", "33"], RunwayDesignators.EndsAt(ApproachAirport));
+        Assert.Empty(RunwayDesignators.EndsAt(UnknownAirport));
+    }
+
     /// <summary>Asserts a picker item's header and the descriptor the menu walker prints for it, and returns the item.</summary>
     private static MenuItem AssertPicker(MenuItem? item, string header, string kind, string[] texts)
     {
