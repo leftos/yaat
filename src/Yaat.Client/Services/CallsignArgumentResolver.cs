@@ -206,28 +206,12 @@ internal static class CallsignArgumentResolver
         else
         {
             // Generic path: inspect overload parameters. An argument position is a callsign
-            // slot if any overload declares a non-literal parameter at that index whose TypeHint
-            // contains "callsign".
+            // slot if an overload that can accept the typed argument count declares a
+            // non-literal parameter at that index whose TypeHint contains "callsign".
             int argsAvailable = tokens.Count - verbIndex - 1;
             for (int paramIdx = 0; paramIdx < argsAvailable; paramIdx++)
             {
-                bool isCallsign = false;
-                foreach (CommandOverload overload in def.Overloads)
-                {
-                    if (paramIdx >= overload.Parameters.Length)
-                    {
-                        continue;
-                    }
-
-                    CommandParameter p = overload.Parameters[paramIdx];
-                    if (!p.IsLiteral && p.TypeHint.Contains("callsign", StringComparison.OrdinalIgnoreCase))
-                    {
-                        isCallsign = true;
-                        break;
-                    }
-                }
-
-                if (isCallsign)
+                if (def.Overloads.Any(o => MarksCallsignArg(o, paramIdx, argsAvailable)))
                 {
                     callsignTokenIndices.Add(verbIndex + 1 + paramIdx);
                 }
@@ -282,6 +266,34 @@ internal static class CallsignArgumentResolver
 
         rewrittenBody.Append(body, cursor, body.Length - cursor);
         return new Result(leading + prefixText + rewrittenBody, null);
+    }
+
+    private static bool MarksCallsignArg(CommandOverload overload, int argIndex, int argCount)
+    {
+        if (!CanAcceptArgCount(overload, argCount) || argIndex >= overload.Parameters.Length)
+        {
+            return false;
+        }
+
+        CommandParameter p = overload.Parameters[argIndex];
+        return !p.IsLiteral && p.TypeHint.Contains("callsign", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool CanAcceptArgCount(CommandOverload overload, int argCount)
+    {
+        CommandParameter[] parameters = overload.Parameters;
+        int requiredCount = parameters.Count(p => !p.IsOptional);
+        if (argCount < requiredCount)
+        {
+            return false;
+        }
+
+        if (argCount <= parameters.Length)
+        {
+            return true;
+        }
+
+        return parameters.Length > 0 && parameters[^1].Repeatable;
     }
 
     /// <summary>

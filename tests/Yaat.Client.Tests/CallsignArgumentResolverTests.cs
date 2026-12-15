@@ -80,6 +80,23 @@ public class CallsignArgumentResolverTests
     }
 
     [Fact]
+    public void Rtis_DescriptiveClockArg_NotRewrittenAsCallsign()
+    {
+        AssertUnchanged("RTIS 3 5 N C172", Aircraft("UAL237", "SWA456"));
+        AssertUnchanged("RTIS 3 5 N C172", Aircraft("UAL237", "UAL389"));
+        AssertUnchanged("RTIS 3 5 N C172 045", Aircraft("UAL237", "SWA456"));
+        AssertUnchanged("RTIS L 2 C172", Aircraft("UAL123"));
+        AssertUnchanged("RTIS DW L 2 28R C172", Aircraft("N123DW"));
+
+        static void AssertUnchanged(string input, IReadOnlyCollection<AircraftModel> aircraft)
+        {
+            CallsignArgumentResolver.Result result = CallsignArgumentResolver.TryRewrite(input, Scheme, aircraft);
+            Assert.Null(result.Error);
+            Assert.Equal(input, result.Text);
+        }
+    }
+
+    [Fact]
     public void Rtis_NoMatch_LeavesUntouched()
     {
         CallsignArgumentResolver.Result result = CallsignArgumentResolver.TryRewrite("RTIS ZZZ", Scheme, Aircraft("AAL1234"));

@@ -200,7 +200,7 @@ Type and airline names come from `AircraftGenerator.GetTypesForCombo` / `GetAirl
 What it does:
 
 - **Block-by-block.** `SplitBlocks` (line 78) preserves `;`/`,` separators verbatim so structure round-trips.
-- **Allowlist.** Only `Follow`, `FollowGround`, `ReportTrafficInSight`, `ReportTrafficInSightForced` (`GenericCallsignArgCommands`, line 25), plus the `CVA FOLLOW` custom scan and `GIVEWAY`/`BEHIND` condition arguments, get partial-callsign resolution. For the generic commands it inspects overload parameters and rewrites any argument slot whose `TypeHint` contains `callsign`.
+- **Allowlist.** Only `Follow`, `FollowGround`, `ReportTrafficInSight`, `ReportTrafficInSightForced` (`GenericCallsignArgCommands`, line 25), plus the `CVA FOLLOW` custom scan and `GIVEWAY`/`BEHIND` condition arguments, get partial-callsign resolution. For the generic commands it inspects the overloads that can take the typed number of arguments and rewrites an argument slot whose `TypeHint` contains `callsign` in one of them, so the clock position of `RTIS 3 5 N C172` is left alone.
 - **`CallsignMatcher.Match`** (`CallsignMatcher.cs:32`) resolves each token: exact → leave (already canonical); unique substring → rewrite; none → leave untouched (the server rejects at exec time, matching typo behavior); ambiguous → return an error message and abort the send.
 
 > A command whose parameter merely has a `callsign` `TypeHint` (e.g. `ACCEPT`) is **intentionally not** partial-resolved. The server's `FindAircraft` stays exact-match-only; partial resolution is a client convenience reserved for the allowlist.
