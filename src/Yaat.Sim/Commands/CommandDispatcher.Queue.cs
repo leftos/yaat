@@ -61,7 +61,7 @@ public static partial class CommandDispatcher
     /// </summary>
     private static List<CommandBlock> ClearConflictingBlocks(
         AircraftState aircraft,
-        CommandDimension incomingDimensions,
+        SupersededAxes incoming,
         DispatchContext ctx,
         bool preserveTriggeredBlocks,
         out List<CommandBlock> droppedBlocks
@@ -72,19 +72,19 @@ public static partial class CommandDispatcher
 
         if (preserveTriggeredBlocks)
         {
-            return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks, droppedBlocks);
+            return PartitionQueue(queue, incoming, ctx, preserveTriggeredBlocks, droppedBlocks);
         }
 
         // A compound that claims no axis (a bare WAIT or WAITD, SQ; WAIT n) instructs nothing, so it conflicts with nothing
         // queued: the queue stays as it is.
-        if (incomingDimensions == CommandDimension.None)
+        if (incoming.Queue == CommandDimension.None)
         {
             return [];
         }
 
         // An instruction on every axis still goes command by command: only a reset clears everything, and that is decided
         // before this is called (ClearForIncoming).
-        return PartitionQueue(queue, incomingDimensions, ctx, preserveTriggeredBlocks: false, droppedBlocks);
+        return PartitionQueue(queue, incoming, ctx, preserveTriggeredBlocks: false, droppedBlocks);
     }
 
     /// <summary>
@@ -92,11 +92,12 @@ public static partial class CommandDispatcher
     /// frontier stays in place too, with its conflicting tracked commands marked complete (superseded): partitioning it
     /// would split it and re-queue it as a block that holds its chain until the rest of it finishes. Every other block is
     /// removed and returned when it survives (whole or split), or reported in <paramref name="droppedBlocks"/> when it is an
-    /// unapplied block lost outright.
+    /// unapplied block lost outright. A frontier still flying a lateral leg the incoming instruction replaces takes the rest of
+    /// its chain with it, and one the instruction flies on keeps it (<see cref="SupersedeScan"/>).
     /// </summary>
     private static List<CommandBlock> PartitionQueue(
         CommandQueue queue,
-        CommandDimension incomingDimensions,
+        SupersededAxes incoming,
         DispatchContext ctx,
         bool preserveTriggeredBlocks,
         List<CommandBlock> droppedBlocks
@@ -104,12 +105,13 @@ public static partial class CommandDispatcher
     {
         var kept = new List<CommandBlock>();
         var preserved = new List<CommandBlock>();
-        var scan = new SupersedeScan(incomingDimensions, ctx, preserveTriggeredBlocks);
+        var scan = new SupersedeScan(incoming, ctx, preserveTriggeredBlocks);
         foreach (CommandBlock block in queue.Blocks)
         {
             if (IsKeptInPlace(queue, block))
             {
-                MarkSupersededCommands(block, incomingDimensions);
+                scan.NoteRunningLeg(queue, block);
+                MarkSupersededCommands(block, scan.AxesOfFrontier(block));
                 kept.Add(block);
                 continue;
             }
@@ -135,28 +137,29 @@ public static partial class CommandDispatcher
     /// <summary>
     /// The partition of a supersede at issue, where the incoming instruction has not taken effect yet: only the unapplied blocks
     /// <paramref name="isInScope"/> admits are judged, as <see cref="PartitionQueue"/> judges them with no conditional preserved, and
-    /// each survivor keeps its place. Every other block stays exactly as it is, its tracked commands unmarked. Returns the blocks
-    /// lost outright.
+    /// each survivor keeps its place. Every other block stays exactly as it is, its tracked commands unmarked: a running leg the
+    /// incoming instruction will replace is flown on, but what waits behind it is lost now. Returns the blocks lost outright.
     /// </summary>
     private static List<CommandBlock> PartitionPendingInPlace(
         CommandQueue queue,
-        CommandDimension incomingDimensions,
+        SupersededAxes incoming,
         DispatchContext ctx,
         Predicate<CommandBlock> isInScope
     )
     {
         var dropped = new List<CommandBlock>();
-        if (incomingDimensions == CommandDimension.None)
+        if (incoming.Queue == CommandDimension.None)
         {
             return dropped;
         }
 
         var left = new List<CommandBlock>(queue.Blocks.Count);
-        var scan = new SupersedeScan(incomingDimensions, ctx, preserveTriggeredBlocks: false);
+        var scan = new SupersedeScan(incoming, ctx, preserveTriggeredBlocks: false);
         foreach (CommandBlock block in queue.Blocks)
         {
             if (block.IsApplied || !isInScope(block))
             {
+                scan.NoteRunningLeg(queue, block);
                 left.Add(block);
             }
             else if (scan.Judge(block) is { } survivor)
@@ -177,23 +180,48 @@ public static partial class CommandDispatcher
     /// <summary>
     /// One supersede's pass over the queue, block by block in queue order (which is chain order). A chain whose pending lateral part
     /// the incoming instruction supersedes loses that block whole and every unapplied block after it, their altitude and speed
-    /// parts included: none is split off.
+    /// parts included: none is split off. A chain whose lateral leg is running loses every unapplied block behind that leg the
+    /// same way, so none starts because the leg was replaced. A firing deferral still keeps the conditionals among them
+    /// (<see cref="IsPreservedWhole"/>). An instruction that flies the running leg on (<see cref="SupersededAxes.KeptLegAxes"/>)
+    /// leaves that leg as it is and takes only those axes from what waits behind it.
     /// </summary>
-    private sealed class SupersedeScan(CommandDimension incomingDimensions, DispatchContext ctx, bool preserveTriggeredBlocks)
+    private sealed class SupersedeScan(SupersededAxes incoming, DispatchContext ctx, bool preserveTriggeredBlocks)
     {
         private readonly HashSet<int> _supersededChains = [];
+        private readonly HashSet<int> _keptLegChains = [];
+
+        /// <summary>
+        /// Notes the chain of <paramref name="block"/> when it is a running leg (<see cref="IsRunningLeg"/>) an incoming lateral
+        /// instruction replaces or flies on. Asked before the leg's commands are marked complete.
+        /// </summary>
+        public void NoteRunningLeg(CommandQueue queue, CommandBlock block)
+        {
+            if (((incoming.Queue & CommandDimension.Lateral) != 0) && IsRunningLeg(queue, block))
+            {
+                HashSet<int> chains = (incoming.KeptLegAxes is null) ? _supersededChains : _keptLegChains;
+                chains.Add(block.TransmissionId);
+            }
+        }
+
+        /// <summary>The axes taken from the commands of an applied frontier: never the lateral one of a leg flown on.</summary>
+        public CommandDimension AxesOfFrontier(CommandBlock frontier) =>
+            _keptLegChains.Contains(frontier.TransmissionId) ? AxesOn(frontier) & ~CommandDimension.Lateral : incoming.Queue;
+
+        private CommandDimension AxesOn(CommandBlock block) =>
+            ((incoming.KeptLegAxes is { } keptLegAxes) && _keptLegChains.Contains(block.TransmissionId)) ? keptLegAxes : incoming.Queue;
 
         /// <summary>What is left of <paramref name="block"/>, or null when it is lost.</summary>
         public CommandBlock? Judge(CommandBlock block)
         {
-            if (IsLaterallySuperseded(block, incomingDimensions, preserveTriggeredBlocks))
+            CommandDimension axes = AxesOn(block);
+            if (IsLaterallySuperseded(block, axes, preserveTriggeredBlocks))
             {
                 _supersededChains.Add(block.TransmissionId);
             }
 
-            return (!block.IsApplied && _supersededChains.Contains(block.TransmissionId))
+            return (!block.IsApplied && _supersededChains.Contains(block.TransmissionId) && !IsPreservedWhole(block, preserveTriggeredBlocks))
                 ? null
-                : SurvivorOf(block, incomingDimensions, ctx, preserveTriggeredBlocks);
+                : SurvivorOf(block, axes, ctx, preserveTriggeredBlocks);
         }
     }
 
@@ -231,6 +259,17 @@ public static partial class CommandDispatcher
         && (block.TransmissionId != 0)
         && ((block.Dimensions & CommandDimension.Lateral) != 0)
         && !IsPreservedWhole(block, preserveTriggeredBlocks);
+
+    /// <summary>
+    /// A transmission's applied frontier still flying a lateral command. Blocks with no transmission id form no chain, as in
+    /// <see cref="IsLaterallySuperseded"/>.
+    /// </summary>
+    private static bool IsRunningLeg(CommandQueue queue, CommandBlock block) =>
+        block.IsApplied
+        && !block.IsPassed
+        && (block.TransmissionId != 0)
+        && queue.IsFrontier(block)
+        && block.Commands.Exists(c => !c.IsComplete && ((CommandDescriber.GetDimension(c.Type) & CommandDimension.Lateral) != 0));
 
     /// <summary>
     /// Marks an applied frontier's tracked commands the incoming dimensions take over as complete (superseded); a passed
@@ -316,7 +355,7 @@ public static partial class CommandDispatcher
             return;
         }
 
-        WarnQueueCleared(aircraft, dropped, cancelledDeferrals, SupersederOf(compound));
+        WarnQueueCleared(aircraft, cut: [], dropped, cancelledDeferrals, SupersederOf(compound));
     }
 
     /// <summary>
@@ -332,12 +371,19 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// The warning of <see cref="EmitQueueClearWarning"/> for a superseding command known by its <see cref="Superseder"/>: none
-    /// when everything lost was re-issued by it.
+    /// when everything lost was re-issued by it. What it <paramref name="cut"/> from a command before that dispatched comes first.
     /// </summary>
-    private static void WarnQueueCleared(AircraftState aircraft, List<CommandBlock> dropped, List<DeferredDispatch> cancelledDeferrals, Superseder by)
+    private static void WarnQueueCleared(
+        AircraftState aircraft,
+        List<ParsedBlock> cut,
+        List<CommandBlock> dropped,
+        List<DeferredDispatch> cancelledDeferrals,
+        Superseder by
+    )
     {
         List<string> lost =
         [
+            .. cut.Where(b => !IsReissued(b, by)).Select(DescribeParsedBlock),
             .. dropped
                 .Where(b =>
                     !by.Blocks.Contains(DescribeQueueBlock(b), StringComparer.OrdinalIgnoreCase) && !IsReissuedByIncomingCommands(b, by.Commands)
@@ -350,6 +396,18 @@ public static partial class CommandDispatcher
             aircraft.PendingWarnings.Add($"{aircraft.Callsign} queue cleared by {by.Name} (lost: {string.Join(", ", lost)})");
         }
     }
+
+    /// <summary>A parsed block as <see cref="CreateBlock"/> would describe it queued.</summary>
+    private static string DescribeParsedBlock(ParsedBlock block) =>
+        BuildConditionLabels(block.Condition).DescriptionPrefix + string.Join(", ", block.Commands.Select(CommandDescriber.DescribeCommand));
+
+    /// <summary>Whether <paramref name="by"/> re-issues a block cut before it was queued, by the rule for a dropped queued one.</summary>
+    private static bool IsReissued(ParsedBlock block, Superseder by) =>
+        by.Blocks.Contains(DescribeParsedBlock(block), StringComparer.OrdinalIgnoreCase)
+        || (
+            (block.Condition is null)
+            && block.Commands.TrueForAll(c => by.Commands.Contains(CommandDescriber.DescribeCommand(c), StringComparer.OrdinalIgnoreCase))
+        );
 
     /// <summary>
     /// Whether every command of an unconditional dropped block is among <paramref name="incomingCommands"/>. A triggered

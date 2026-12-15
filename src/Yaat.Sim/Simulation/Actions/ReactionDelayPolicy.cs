@@ -89,8 +89,7 @@ public static class ReactionDelayPolicy
     }
 
     // An unsupported verb is refused by CommandDispatcher.DispatchCompound: refusing it now beats a "Pilot complying
-    // in Ns" acknowledgement followed by the refusal seconds later. It also has no canonical type, so it must be
-    // caught before ContainsInstructorAction asks CommandDescriber.ToCanonicalType for one, which throws.
+    // in Ns" acknowledgement followed by the refusal seconds later.
     private static bool ContainsUnsupported(CompoundCommand compound)
     {
         foreach (ParsedBlock block in compound.Blocks)
@@ -107,14 +106,18 @@ public static class ReactionDelayPolicy
         return false;
     }
 
-    private static bool ContainsInstructorAction(CompoundCommand compound)
+    /// <summary>
+    /// Whether <paramref name="compound"/> carries an instructor action, so it dispatches at once whole. An unsupported verb is none:
+    /// it is skipped, since it has no canonical type to look up.
+    /// </summary>
+    internal static bool ContainsInstructorAction(CompoundCommand compound)
     {
         foreach (ParsedBlock block in compound.Blocks)
         {
             foreach (ParsedCommand cmd in block.Commands)
             {
                 // WAIT/WAITD live in the same registry category but are timing modifiers, not instructor actions.
-                if (cmd is WaitCommand or WaitDistanceCommand)
+                if (cmd is WaitCommand or WaitDistanceCommand or UnsupportedCommand)
                 {
                     continue;
                 }

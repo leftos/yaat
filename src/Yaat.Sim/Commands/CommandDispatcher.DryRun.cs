@@ -248,8 +248,8 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// A dry-run clone of <paramref name="aircraft"/> as the commands still inside their own reaction delay will leave it: each
-    /// one's payload dispatched on the clone, in issue order, as an immediate command. One refused there is skipped, as its
-    /// undelayed refusal would have been.
+    /// one's payload, less what an instructor verb has cut from it (<see cref="CutOvertaken"/>), dispatched on the clone, in issue
+    /// order, as an immediate command. One refused there is skipped, as its undelayed refusal would have been.
     /// </summary>
     private static AircraftState CloneAfterPendingReactions(AircraftState aircraft, DispatchContext ctx)
     {
@@ -264,7 +264,13 @@ public static partial class CommandDispatcher
                 IsScenarioScripted = pending.IsScenarioScripted,
                 ActingAs = pending.ActingAs,
             };
-            CommandResult result = DispatchCompound(pending.Payload, clone, payloadCtx);
+            CompoundCommand payload = CutOvertaken(pending).Payload;
+            if (payload.Blocks.Count == 0)
+            {
+                continue;
+            }
+
+            CommandResult result = DispatchCompound(payload, clone, payloadCtx);
             if (!result.Success && Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug(
@@ -335,7 +341,7 @@ public static partial class CommandDispatcher
             return new IssueJudgement(null, (judgesSupersede && applied) ? SupersededByPhase(plan, aircraft) : SupersededAxes.None);
         }
 
-        SupersededAxes taken = judgesSupersede ? SupersededAxes.Both(UnconditionalAxesOf(plan)) : SupersededAxes.None;
+        SupersededAxes taken = judgesSupersede ? AxesTakenBy(plan.Compound, aircraft) : SupersededAxes.None;
         bool clearsPhaseChain = ClearsPhaseChainFor(plan.Compound, aircraft, gate == PhaseGateOnClone.ClearsThePhase);
         CommandResult? refusal = DryRunValidate(plan.Compound, aircraft, plan.Ctx, clearsPhaseChain);
         bool accepted = (refusal is null) && (ValidateTrailingClearanceRunway(plan.Compound, aircraft) is null);
@@ -356,14 +362,13 @@ public static partial class CommandDispatcher
             return SupersededAxes.None;
         }
 
-        CommandDimension axes = UnconditionalAxesOf(plan);
         if (plan.Compound.Blocks.Count > 1)
         {
-            return SupersededAxes.Both(axes);
+            return AxesTakenBy(plan.Compound, aircraft);
         }
 
         return IsFreshGroundMovementClearance(plan.Compound, plan.PhaseBefore)
-            ? new SupersededAxes(axes, CommandDimension.Ground)
+            ? new SupersededAxes(UnconditionalAxesOf(plan), CommandDimension.Ground)
             : SupersededAxes.None;
     }
 
@@ -381,12 +386,12 @@ public static partial class CommandDispatcher
         };
 
     /// <summary>
-    /// The axes phase-transparent blocks take: the queued vertical blocks for an altitude expedite, and no WAIT
+    /// The axes phase-transparent blocks take: for an altitude expedite the vertical one, on the queued blocks and the WAITs alike
     /// (<see cref="ApplyTransparentCommand"/>); nothing otherwise.
     /// </summary>
     private static SupersededAxes TransparentAxes(CompoundCommand compound) =>
         compound.Blocks.Exists(block => block.Commands.Exists(NeedsVerticalSupersede))
-            ? new SupersededAxes(CommandDimension.Vertical, CommandDimension.None)
+            ? SupersededAxes.Both(CommandDimension.Vertical)
             : SupersededAxes.None;
 
     private static SupersededAxes SupersededByTransparent(DispatchRoutePlan plan, AircraftState aircraft)

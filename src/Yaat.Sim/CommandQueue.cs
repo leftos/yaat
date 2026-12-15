@@ -855,9 +855,10 @@ public sealed class DeferredDispatch
     public IReadOnlyList<ReportPledge> ReportPledges { get; init; } = [];
 
     /// <summary>
-    /// A reaction delay's overtakes, in issue order: the commands issued during it that take axes from what it queues and defers,
-    /// applied once it has fired (<see cref="Commands.CommandDispatcher.ApplyOvertakes"/>). Empty for any other deferral.
-    /// Snapshot-serialized.
+    /// A reaction delay's overtakes, in issue order: the commands issued during it that take axes from it. What one takes from the
+    /// part that would apply at once is cut before the dispatch (<see cref="Commands.CommandDispatcher.CutOvertaken"/>), and what it
+    /// takes from the blocks and deferrals the dispatch leaves pending goes once it has fired
+    /// (<see cref="Commands.CommandDispatcher.ApplyOvertakes"/>). Empty for any other deferral. Snapshot-serialized.
     /// </summary>
     public List<Commands.Overtake> OvertakenBy { get; init; } = [];
 

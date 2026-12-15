@@ -168,19 +168,22 @@ public sealed partial class SimulationEngine
                 AnnounceDeferredFire(d, aircraft);
             }
 
+            // An instructor verb issued during the delay has already taken effect, so its axes go before the dispatch.
+            OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
             var before = PendingBeforeFire.Of(aircraft);
-            if (!FireDeferredDispatch(d, aircraft))
+            if ((due.Payload.Blocks.Count == 0) || !FireDeferredDispatch(d, due.Payload, aircraft))
             {
+                CommandDispatcher.WarnOvertakenCuts(aircraft, d, due.Cuts);
                 continue;
             }
 
             // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
             // pattern entry that fired cancels the expected-approach WAITs among them by the issue-time rule.
-            CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, d.Payload, survivingDeferrals);
+            CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, due.Payload, survivingDeferrals);
             if (d.OvertakenBy.Count > 0)
             {
                 DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, facilityHint: null) with { ActingAs = d.ActingAs };
-                CommandDispatcher.ApplyOvertakes(aircraft, d, before, ctx);
+                CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
             }
         }
 
@@ -217,26 +220,26 @@ public sealed partial class SimulationEngine
     }
 
     /// <summary>
-    /// Dispatches one ready deferral's payload acting as its <see cref="DeferredDispatch.ActingAs"/>: a pure-track payload
-    /// to the track engine, a flight-plan or global one to the scripted route (<see cref="TryApplyScriptedArms"/>) and a
-    /// pure-coordination one to the coordination handler, mirroring the preset path, and everything else through
-    /// <see cref="CommandDispatcher.DispatchCompound"/>. A refusal surfaces as a "could not apply"
-    /// warning. Returns false for a refusal.
+    /// Dispatches what one ready deferral still has to run, its <paramref name="payload"/>, acting as its
+    /// <see cref="DeferredDispatch.ActingAs"/>: a pure-track payload to the track engine, a flight-plan or global one to the
+    /// scripted route (<see cref="TryApplyScriptedArms"/>) and a pure-coordination one to the coordination handler, mirroring the
+    /// preset path, and everything else through <see cref="CommandDispatcher.DispatchCompound"/>. A refusal surfaces as a "could
+    /// not apply" warning. Returns false for a refusal.
     /// </summary>
-    private bool FireDeferredDispatch(DeferredDispatch d, AircraftState aircraft)
+    private bool FireDeferredDispatch(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft)
     {
         // A pure-track deferred payload (e.g. WAIT 5 SP1 …) has no ApplyCommand arm; route it to
         // the track engine directly, mirroring DispatchSinglePreset. Strip payloads stay on
         // DispatchCompound below — the ApplyCommand strip arm queues them for the host to apply.
-        if (TryDispatchImmediateTrackPreset(d.Payload, aircraft, d.ActingAs))
+        if (TryDispatchImmediateTrackPreset(payload, aircraft, d.ActingAs))
         {
             return true;
         }
 
         CommandResult deferredResult =
-            TryApplyScriptedArms(d.Payload, aircraft, d.ActingAs)
-            ?? TryDispatchImmediateCoordinationPreset(d.Payload, aircraft, d.ActingAs)
-            ?? CommandDispatcher.DispatchCompound(d.Payload, aircraft, BuildDeferredContext(d, aircraft));
+            TryApplyScriptedArms(payload, aircraft, d.ActingAs)
+            ?? TryDispatchImmediateCoordinationPreset(payload, aircraft, d.ActingAs)
+            ?? CommandDispatcher.DispatchCompound(payload, aircraft, BuildDeferredContext(d, aircraft));
         if (!deferredResult.Success)
         {
             // A deferred/preset command that fails when it finally fires (e.g. a DVIA whose STAR

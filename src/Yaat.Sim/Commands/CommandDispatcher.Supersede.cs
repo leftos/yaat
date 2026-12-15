@@ -135,26 +135,213 @@ public static partial class CommandDispatcher
         }
 
         List<DeferredDispatch> cancelled = TakeDeferrals(aircraft.DeferredDispatches, d => IsWaitHolding(d, superseded.Waits));
-        List<CommandBlock> dropped = PartitionPendingInPlace(aircraft.Queue, superseded.Queue, ctx, _ => true);
+        List<CommandBlock> dropped = PartitionPendingInPlace(aircraft.Queue, superseded, ctx, _ => true);
         EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
 
-        var overtake = new Overtake(superseded.Queue, superseded.Waits, SupersederOf(compound));
+        var overtake = new Overtake(superseded.Queue, superseded.Waits, SupersederOf(compound)) { KeptLegAxes = superseded.KeptLegAxes };
+        StampPendingReactions(aircraft, overtake);
+    }
+
+    /// <summary>
+    /// The supersede of the commands still inside their reaction delay by a <paramref name="compound"/> that has just dispatched
+    /// without one: each is stamped with the axes the compound took at once, its immediate part included
+    /// (<see cref="Overtake.CutsImmediatePart"/>). What the compound holds behind a WAIT or a condition has not happened yet and
+    /// takes nothing.
+    /// </summary>
+    internal static void OvertakeAtOnce(AircraftState aircraft, CompoundCommand compound)
+    {
+        CommandDimension axes = CommandDescriber.GetUnconditionalDimensions(new CompoundCommand(compound.Blocks[..ImmediateBlockCount(compound)]));
+        if (axes != CommandDimension.None)
+        {
+            StampPendingReactions(aircraft, new Overtake(axes, axes, SupersederOf(compound)) { CutsImmediatePart = true });
+        }
+    }
+
+    private static void StampPendingReactions(AircraftState aircraft, Overtake overtake)
+    {
         foreach (DeferredDispatch pending in aircraft.DeferredDispatches.Where(d => d.IsReactionDelay))
         {
             pending.OvertakenBy.Add(overtake);
         }
     }
 
+    /// <summary>How many blocks of <paramref name="compound"/> stand ahead of its first condition or WAIT.</summary>
+    private static int ImmediateBlockCount(CompoundCommand compound) =>
+        compound.Blocks.TakeWhile(b => (b.Condition is null) && !b.Commands.Exists(c => c is WaitCommand or WaitDistanceCommand)).Count();
+
+    /// <summary>
+    /// What <paramref name="pending"/> still dispatches once its overtakes have, in issue order, cut their axes from the part ahead
+    /// of the first condition or WAIT. One that had already taken effect (<see cref="Overtake.CutsImmediatePart"/>) cuts from all of
+    /// that part. A delayed one leaves the first block, which applies and is then replaced, and what stands behind it, which
+    /// <see cref="ApplyOvertakes"/> judges once queued; but when the first block is cut whole, the next one would apply in its
+    /// place, so the delayed one's axes go from the blocks behind it here. The rest waits in the queue or as a deferral after the
+    /// dispatch, judged there too. The stored payload is left as it is. The first block is the first the dispatcher does not peel
+    /// (<see cref="PeeledBlockCount"/>).
+    /// </summary>
+    internal static OvertakenPayload CutOvertaken(DeferredDispatch pending)
+    {
+        CompoundCommand payload = pending.Payload;
+        int immediate = ImmediateBlockCount(payload);
+        int first = PeeledBlockCount(payload, immediate);
+        bool losesFirstBlock = (first < immediate) && LosesBlock(pending, payload.Blocks[first]);
+        ParsedBlock?[] left = [.. payload.Blocks];
+        var cuts = new List<List<ParsedBlock>>(pending.OvertakenBy.Count);
+        foreach (Overtake overtake in pending.OvertakenBy)
+        {
+            if (overtake.CutsImmediatePart)
+            {
+                cuts.Add(CutBlocks(left, 0, immediate, overtake.QueueAxes, wholeWhenLateral: false));
+            }
+            else
+            {
+                cuts.Add(
+                    losesFirstBlock ? CutBlocks(left, first + 1, immediate, AxesBehindFirstBlock(overtake, left[first]), wholeWhenLateral: true) : []
+                );
+            }
+        }
+
+        return cuts.TrueForAll(cut => cut.Count == 0)
+            ? new OvertakenPayload(payload, cuts)
+            : new OvertakenPayload(
+                new CompoundCommand([.. left.OfType<ParsedBlock>()]) { SourceText = KeptSourceText(payload, left, immediate) },
+                cuts
+            );
+    }
+
+    /// <summary>
+    /// How many of the leading <paramref name="immediate"/> blocks of <paramref name="payload"/> the dispatcher peels off and applies
+    /// ahead of the first one that drives it (<see cref="PeelTransparentHead"/>).
+    /// </summary>
+    private static int PeeledBlockCount(CompoundCommand payload, int immediate) =>
+        payload.Blocks.Take(immediate).TakeWhile(IsFullyTransparentBlock).Count();
+
+    /// <summary>
+    /// Whether the overtakes that cut the immediate part leave nothing of <paramref name="block"/>, or only phase-transparent
+    /// commands, which the dispatcher peels off: either way the next block applies in its place.
+    /// </summary>
+    private static bool LosesBlock(DeferredDispatch pending, ParsedBlock block) =>
+        block.Commands.TrueForAll(c => IsTransparentCommand(c) || pending.OvertakenBy.Exists(o => o.CutsImmediatePart && Holds(c, o.QueueAxes)));
+
+    /// <summary>
+    /// The axes a delayed overtake takes from the blocks behind a lost first block (<see cref="LosesBlock"/>), of which
+    /// <paramref name="firstLeft"/> is left so far. One that flies the running leg on (<see cref="Overtake.KeptLegAxes"/>), issued
+    /// after that loss, was judged with the next block already first in line: that block may be the leg, so it takes nothing
+    /// lateral here and the queue judges the rest.
+    /// </summary>
+    private static CommandDimension AxesBehindFirstBlock(Overtake overtake, ParsedBlock? firstLeft) =>
+        ((overtake.KeptLegAxes is { } keptLegAxes) && ((firstLeft is null) || IsFullyTransparentBlock(firstLeft)))
+            ? keptLegAxes & ~CommandDimension.Lateral
+            : overtake.QueueAxes;
+
+    private static bool Holds(ParsedCommand command, CommandDimension axes) =>
+        (CommandDescriber.GetQueuedCommandDimension(command) & axes) != CommandDimension.None;
+
+    /// <summary>
+    /// Takes from the blocks of <paramref name="left"/> between <paramref name="start"/> and <paramref name="end"/> the commands that
+    /// would hold one of <paramref name="axes"/> queued, and returns them; a block left with none becomes null. A cut lateral
+    /// command takes every later block with it, as a superseded leg does (<see cref="SupersedeScan"/>), and with
+    /// <paramref name="wholeWhenLateral"/> the rest of its own block too, as that scan does.
+    /// </summary>
+    private static List<ParsedBlock> CutBlocks(ParsedBlock?[] left, int start, int end, CommandDimension axes, bool wholeWhenLateral)
+    {
+        var cut = new List<ParsedBlock>();
+        for (int i = start; i < end; i++)
+        {
+            if (left[i] is not { } block)
+            {
+                continue;
+            }
+
+            bool losesLateral = block.Commands.Exists(c => Holds(c, axes & CommandDimension.Lateral));
+            List<ParsedCommand> taken = block.Commands.FindAll(c => (wholeWhenLateral && losesLateral) || Holds(c, axes));
+            if (taken.Count == 0)
+            {
+                continue;
+            }
+
+            cut.Add(block with { Commands = taken });
+            left[i] = (taken.Count == block.Commands.Count) ? null : block with { Commands = block.Commands.FindAll(c => !Holds(c, axes)) };
+            if (losesLateral)
+            {
+                cut.AddRange(left.Skip(i + 1).OfType<ParsedBlock>());
+                Array.Clear(left, i + 1, left.Length - i - 1);
+                break;
+            }
+        }
+
+        return cut;
+    }
+
+    /// <summary>
+    /// The source text of <paramref name="payload"/> for what is <paramref name="left"/> of its blocks, null where one was cut whole:
+    /// what the dispatch queues or defers is recovered from this text after a snapshot restore, which must not bring a cut command
+    /// back. The leading <paramref name="immediate"/> blocks are aligned with the text piece by piece; the text of the later ones,
+    /// which go all together or not at all, stays as it stands. The whole text when a block cut in part does not line up with it.
+    /// </summary>
+    private static string? KeptSourceText(CompoundCommand payload, ParsedBlock?[] left, int immediate)
+    {
+        string[] blockTexts = payload.SourceText?.Split(';') ?? [];
+        if (blockTexts.Length < immediate)
+        {
+            return payload.SourceText;
+        }
+
+        var texts = new List<string>();
+        for (int i = 0; i < immediate; i++)
+        {
+            if (left[i] is not { } kept)
+            {
+                continue;
+            }
+
+            if (KeptBlockText(payload.Blocks[i], kept, blockTexts[i]) is not { } text)
+            {
+                return payload.SourceText;
+            }
+
+            texts.Add(text);
+        }
+
+        if (left.Skip(immediate).Any(block => block is not null))
+        {
+            texts.AddRange(blockTexts.Skip(immediate).Select(text => text.Trim()));
+        }
+
+        return string.Join("; ", texts);
+    }
+
+    /// <summary>
+    /// The part of <paramref name="text"/> for what is <paramref name="kept"/> of its block; null when its commands do not line up.
+    /// </summary>
+    private static string? KeptBlockText(ParsedBlock whole, ParsedBlock kept, string text)
+    {
+        if (kept.Commands.Count == whole.Commands.Count)
+        {
+            return text.Trim();
+        }
+
+        // Commands typed with only spaces between them are separated as the parse separates them.
+        string[] commandTexts = [.. text.Split(',').SelectMany(t => CommandSchemeParser.ExpandMultiCommand(t.Trim()).Split(','))];
+        return (commandTexts.Length == whole.Commands.Count)
+            ? string.Join(", ", commandTexts.Where((_, c) => kept.Commands.Contains(whole.Commands[c])).Select(t => t.Trim()))
+            : null;
+    }
+
     /// <summary>
     /// For the engine, once <paramref name="fired"/> applied: each command issued during its delay
     /// (<see cref="DeferredDispatch.OvertakenBy"/>), in issue order, takes its axes from the unapplied blocks and the WAIT / BEHIND
     /// deferrals that fire itself created (those not in <paramref name="before"/>), with a warning naming what went and was not
-    /// re-issued. Every other
-    /// transmission's work is untouched.
+    /// re-issued, what it <paramref name="cuts"/> ahead of the dispatch first. Every other transmission's work is untouched.
     /// </summary>
-    internal static void ApplyOvertakes(AircraftState aircraft, DeferredDispatch fired, PendingBeforeFire before, DispatchContext ctx)
+    internal static void ApplyOvertakes(
+        AircraftState aircraft,
+        DeferredDispatch fired,
+        IReadOnlyList<List<ParsedBlock>> cuts,
+        PendingBeforeFire before,
+        DispatchContext ctx
+    )
     {
-        foreach (Overtake overtake in fired.OvertakenBy)
+        foreach ((Overtake overtake, List<ParsedBlock> cut) in fired.OvertakenBy.Zip(cuts))
         {
             List<DeferredDispatch> cancelled = TakeDeferrals(
                 aircraft.DeferredDispatches,
@@ -162,11 +349,23 @@ public static partial class CommandDispatcher
             );
             List<CommandBlock> dropped = PartitionPendingInPlace(
                 aircraft.Queue,
-                overtake.QueueAxes,
+                overtake.Axes,
                 ctx,
                 block => block.TransmissionId > before.LastTransmissionId
             );
-            WarnQueueCleared(aircraft, dropped, cancelled, overtake.By);
+            WarnQueueCleared(aircraft, cut, dropped, cancelled, overtake.By);
+        }
+    }
+
+    /// <summary>
+    /// The warnings of <see cref="ApplyOvertakes"/> for an overtaken deferral that dispatched nothing, its payload cut whole or
+    /// refused: what each overtake cut from it is still named.
+    /// </summary>
+    internal static void WarnOvertakenCuts(AircraftState aircraft, DeferredDispatch fired, IReadOnlyList<List<ParsedBlock>> cuts)
+    {
+        foreach ((Overtake overtake, List<ParsedBlock> cut) in fired.OvertakenBy.Zip(cuts))
+        {
+            WarnQueueCleared(aircraft, cut, dropped: [], cancelledDeferrals: [], overtake.By);
         }
     }
 
@@ -189,9 +388,49 @@ public static partial class CommandDispatcher
             return [];
         }
 
-        CommandDimension incomingDims = CommandDescriber.GetUnconditionalDimensions(compound);
-        return ClearConflictingBlocks(aircraft, incomingDims, ctx, ctx.PreserveConditionals, out droppedBlocks);
+        return ClearConflictingBlocks(aircraft, AxesTakenBy(compound, aircraft), ctx, ctx.PreserveConditionals, out droppedBlocks);
     }
+
+    /// <summary>
+    /// The axes the unconditional blocks of <paramref name="compound"/> take when it is issued to <paramref name="aircraft"/>, with
+    /// those it takes from behind the running leg when it flies that leg on.
+    /// </summary>
+    private static SupersededAxes AxesTakenBy(CompoundCommand compound, AircraftState aircraft) =>
+        SupersededAxes.Both(CommandDescriber.GetUnconditionalDimensions(compound)) with
+        {
+            KeptLegAxes = KeptLegAxesOf(compound, aircraft),
+        };
+
+    /// <summary>
+    /// <see cref="SupersededAxes.KeptLegAxes"/> for <paramref name="compound"/>: null when it holds no lateral command, or one that
+    /// replaces the leg. A command that flies the leg on takes the pending lateral work behind it and nothing else, whatever other
+    /// axis it claims, so a DEPART leaves the altitude waiting for its fix.
+    /// </summary>
+    private static CommandDimension? KeptLegAxesOf(CompoundCommand compound, AircraftState aircraft)
+    {
+        ILookup<bool, ParsedCommand> commands = compound
+            .Blocks.Where(b => b.Condition is null)
+            .SelectMany(b => b.Commands)
+            .ToLookup(c => (CommandDescriber.GetCommandDimension(c) & CommandDimension.Lateral) != 0);
+        return (commands[true].Any() && commands[true].All(c => FliesRunningLegOn(c, aircraft)))
+            ? commands[false].Aggregate(CommandDimension.Lateral, (axes, c) => axes | CommandDescriber.GetCommandDimension(c))
+            : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="command"/> leaves the aircraft flying the route it is on: a direct appended to it (ADCT, ADCTF), or a
+    /// DEPART from a fix ahead on it. With no route to fly the same commands replace the leg.
+    /// </summary>
+    private static bool FliesRunningLegOn(ParsedCommand command, AircraftState aircraft) =>
+        aircraft.Targets.HasRouteToFly
+        && command switch
+        {
+            AppendDirectToCommand or AppendForceDirectToCommand => true,
+            DepartFixCommand depart => aircraft.Targets.NavigationRoute.Exists(f =>
+                f.Name.Equals(depart.FixName, StringComparison.OrdinalIgnoreCase)
+            ),
+            _ => false,
+        };
 
     /// <summary>True when an unconditional block of <paramref name="compound"/> clears an approach or enters the pattern.</summary>
     private static bool ClearsForApproachOrPattern(CompoundCommand compound) =>
@@ -332,7 +571,7 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// True for the one phase-transparent command that still owns a control axis: <c>EXP &lt;alt&gt;</c>
-    /// assigns an altitude, so it has to supersede conflicting queued vertical blocks rather than
+    /// assigns an altitude, so it has to supersede conflicting queued vertical blocks and WAITs rather than
     /// take the queue-preserving fast path. Everything else on the transparent list is either
     /// genuinely dimensionless (squawk, RFIS, bare EXP) or a pattern modifier — and those classify
     /// as <see cref="CommandDimension.All"/>, so clearing on their behalf would wipe the queued
@@ -512,10 +751,11 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// Applies one phase-transparent command. An expedite with an altitude is an altitude assignment: on an approach leg it
+    /// Applies one phase-transparent command. An expedite with an altitude is an altitude assignment: it drops the queued altitude
+    /// work and the pending WAIT / BEHIND deferrals that hold one (<see cref="SupersedeForExpedite"/>). On an approach leg it
     /// follows <see cref="ApproachAltitudeVerdict"/> here too, since this fast path never reaches the phase gate or
-    /// <see cref="BuildApplyAction"/>. A cancel happens only once the command is known to succeed: it is first validated on a
-    /// clone (<see cref="DryRunValidate"/>), and a refusal returns with the approach, its phases and the queue untouched.
+    /// <see cref="BuildApplyAction"/>. Nothing is cancelled or dropped until the command is known to succeed
+    /// (<see cref="RefusedTransparentAltitude"/>): a refusal returns with the approach, its phases, the queue and the WAITs untouched.
     /// </summary>
     private static CommandResult ApplyTransparentCommand(
         ParsedCommand cmd,
@@ -528,22 +768,14 @@ public static partial class CommandDispatcher
         ApproachAltitudeOutcome? altitudeVerdict = aircraft.Phases?.CurrentPhase is { } phase
             ? ApproachAltitudeVerdict(cmd, aircraft, phase, ctx)
             : null;
-        if ((altitudeVerdict == ApproachAltitudeOutcome.CancelApproach) && (RefusedApproachCancel(cmd, aircraft, transparentCtx) is { } refused))
+        if (RefusedTransparentAltitude(cmd, altitudeVerdict, aircraft, transparentCtx) is { } refused)
         {
             return refused;
         }
 
         if (NeedsVerticalSupersede(cmd))
         {
-            List<CommandBlock> preserved = ClearConflictingBlocks(
-                aircraft,
-                CommandDimension.Vertical,
-                ctx,
-                preserveTriggeredBlocks: false,
-                out List<CommandBlock>? dropped
-            );
-            EmitQueueClearWarning(aircraft, dropped, [], compound);
-            aircraft.Queue.Blocks.AddRange(preserved);
+            SupersedeForExpedite(compound, aircraft, ctx);
         }
 
         if (altitudeVerdict == ApproachAltitudeOutcome.KeepAndHold)
@@ -557,5 +789,50 @@ public static partial class CommandDispatcher
         }
 
         return ApplyCommand(cmd, aircraft, transparentCtx);
+    }
+
+    /// <summary>
+    /// The refusal of a transparent command that would supersede altitude work or cancel the approach, found on a clone before either
+    /// happens (<see cref="RefusedApproachCancel"/> for the approach); null when it would succeed, and for any other command.
+    /// </summary>
+    private static CommandResult? RefusedTransparentAltitude(
+        ParsedCommand cmd,
+        ApproachAltitudeOutcome? verdict,
+        AircraftState aircraft,
+        DispatchContext ctx
+    )
+    {
+        if (verdict == ApproachAltitudeOutcome.CancelApproach)
+        {
+            return RefusedApproachCancel(cmd, aircraft, ctx);
+        }
+
+        if (!NeedsVerticalSupersede(cmd))
+        {
+            return null;
+        }
+
+        CommandResult result = ApplyCommand(cmd, CloneForDryRun(aircraft, ctx), DryRunContext(ctx));
+        return result.Success ? null : result;
+    }
+
+    /// <summary>
+    /// The supersede of an altitude expedite: the queued altitude work and the WAIT / BEHIND deferrals that hold one go, with one
+    /// warning. Fired from a deferral, it keeps the queued conditionals and those deferrals, as any other altitude does.
+    /// </summary>
+    private static void SupersedeForExpedite(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        List<CommandBlock> preserved = ClearConflictingBlocks(
+            aircraft,
+            SupersededAxes.Both(CommandDimension.Vertical),
+            ctx,
+            ctx.PreserveConditionals,
+            out List<CommandBlock> dropped
+        );
+        List<DeferredDispatch> cancelled = ctx.PreserveConditionals
+            ? []
+            : TakeDeferrals(aircraft.DeferredDispatches, d => IsWaitHolding(d, CommandDimension.Vertical));
+        EmitQueueClearWarning(aircraft, dropped, cancelled, compound);
+        aircraft.Queue.Blocks.AddRange(preserved);
     }
 }

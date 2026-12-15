@@ -108,10 +108,23 @@ internal static class ActionArms
             // A warp (WARP, WARPG), a forced altitude (FA) or a set-down moves the aircraft at once, paused or not, and the
             // CRC displays read the membership while paused. On every run kind, so a replay holds what the live run did.
             engine.EvaluateSurfaceMembership(aircraft);
+            OvertakePendingReactions(aircraft, compound, delay);
         }
 
         engine.ApplyPostDispatch(aircraft, compound, result, origin, capture);
         return result;
+    }
+
+    /// <summary>
+    /// After an accepted compound an instructor verb kept undelayed: it has taken effect ahead of the commands still inside their
+    /// reaction delay, so those lose their part on its axes when they fire (<see cref="CommandDispatcher.OvertakeAtOnce"/>).
+    /// </summary>
+    private static void OvertakePendingReactions(AircraftState aircraft, CompoundCommand compound, double? delay)
+    {
+        if ((delay is null) && ReactionDelayPolicy.ContainsInstructorAction(compound))
+        {
+            CommandDispatcher.OvertakeAtOnce(aircraft, compound);
+        }
     }
 
     /// <summary>
@@ -147,9 +160,13 @@ internal static class ActionArms
         return DeferAccepted(ctx, compound, seconds);
     }
 
-    /// <summary>A pending reaction deferral whose compound carries a command that sets a dry run's precondition.</summary>
+    /// <summary>
+    /// A pending reaction deferral that will still dispatch a command that sets a dry run's precondition, after what an instructor
+    /// verb has cut from it (<see cref="CommandDispatcher.CutOvertaken"/>).
+    /// </summary>
     private static bool PendsADryRunPrecondition(DeferredDispatch deferred) =>
-        (deferred.IsReactionDelay) && deferred.Payload.Blocks.Exists(block => block.Commands.Exists(SetsADryRunPrecondition));
+        (deferred.IsReactionDelay)
+        && CommandDispatcher.CutOvertaken(deferred).Payload.Blocks.Exists(block => block.Commands.Exists(SetsADryRunPrecondition));
 
     /// <summary>
     /// The commands whose effect a later command's dry run reads before the effect reaches the aircraft: an in-sight report

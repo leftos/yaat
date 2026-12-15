@@ -315,7 +315,7 @@ public sealed class DeferredDispatchRestoreTests(ITestOutputHelper output)
 
         deferral.OvertakenBy.Add(new Overtake(CommandDimension.Lateral, CommandDimension.Lateral, new Superseder("FH 270", ["FH 270"], ["FH 270"])));
         deferral.OvertakenBy.Add(
-            new Overtake(CommandDimension.Vertical, CommandDimension.None, new Superseder("EXP 80", ["EXP 8000"], ["EXP 8000"]))
+            new Overtake(CommandDimension.Vertical, CommandDimension.Vertical, new Superseder("EXP 80", ["EXP 8000"], ["EXP 8000"]))
         );
         string json = System.Text.Json.JsonSerializer.Serialize(deferral.ToSnapshot(), RecordingJsonOptions.Default);
         DeferredDispatchDto? dto = System.Text.Json.JsonSerializer.Deserialize<DeferredDispatchDto>(json, RecordingJsonOptions.Default);

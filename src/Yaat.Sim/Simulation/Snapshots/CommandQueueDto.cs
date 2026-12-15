@@ -223,6 +223,20 @@ public sealed class OvertakeDto
 
     /// <summary>The overtaking command's unconditional commands, described, for the same test command by command.</summary>
     public required List<string> ByCommands { get; init; }
+
+    /// <summary>
+    /// Whether the overtaking command had already taken effect, so the overtaken one's immediate part is cut too
+    /// (<see cref="Commands.Overtake.CutsImmediatePart"/>). Additive, no schema bump: false (omitted) in older snapshots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CutsImmediatePart { get; init; }
+
+    /// <summary>
+    /// The axes the overtaking command takes from behind the running leg when it flies that leg on
+    /// (<see cref="Commands.Overtake.KeptLegAxes"/>). Additive, no schema bump: null (omitted) in older snapshots.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CommandDimension? KeptLegAxes { get; init; }
 }
 
 /// <summary>A reaction delay's REPORT REACHING / LEAVING answer (<see cref="Yaat.Sim.ReportPledge"/>).</summary>
