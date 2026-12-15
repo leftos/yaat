@@ -744,7 +744,7 @@ public static class TrackPresenter
 
     /// <summary>
     /// Whether a pending point-out turns the whole block steady point-out yellow, whoever the recipient is: only a STARS-template
-    /// block, since ERAM and EuroScope show none.
+    /// block, since ERAM shows none and EuroScope shows it in a yellow field of its own.
     /// </summary>
     private static bool ShowsPendingPointout(TrackPresenterInput input) =>
         (input.TemplateId == ScopeTemplates.StarsId) && AircraftCommandApplicability.HasPendingPointout(input.Aircraft);
@@ -913,7 +913,7 @@ public static class TrackPresenter
         ];
     }
 
-    // The tag's altitudes, speed and heading, runway and scratchpads, and the handoff.
+    // The tag's altitudes, speed and heading, runway and scratchpads, the handoff and the point-out.
     private static List<ScopeField> EuroScopeFlightFields(TrackPresenterInput input)
     {
         AircraftModel ac = input.Aircraft;
@@ -934,8 +934,19 @@ public static class TrackPresenter
             Steady(ScopeFieldSlot.Scratchpad1, string.IsNullOrEmpty(sp1) ? "" : $".{sp1}", ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Scratchpad2, string.IsNullOrEmpty(ac.Scratchpad2) ? "" : $"+{ac.Scratchpad2}", ScopeColorToken.Default),
             Flashing(ScopeFieldSlot.Handoff, handoff, input.FlashOn, ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.PointoutSectors, PointoutSectorsText(ac), ScopeColorToken.Pointout),
         ];
     }
+
+    /// <summary>The EuroScope tag's <c>PO {from}&gt;{to}</c> while a point-out of the track is pending, else empty.</summary>
+    private static string PointoutSectorsText(AircraftModel ac) =>
+        (
+            AircraftCommandApplicability.HasPendingPointout(ac)
+            && !string.IsNullOrEmpty(ac.PointoutSenderCode)
+            && !string.IsNullOrEmpty(ac.PointoutRecipientCode)
+        )
+            ? $"PO {ac.PointoutSenderCode}>{ac.PointoutRecipientCode}"
+            : "";
 
     // The fix the aircraft flies to, or the placeholder that keeps the field's click target while it flies to none.
     private static string NextFixText(AircraftModel ac) => (FixList.NextFix(ac) is { Length: > 0 } fix) ? fix : "COPX";

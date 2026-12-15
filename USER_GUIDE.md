@@ -1797,7 +1797,10 @@ Pick the **EUROSCOPE** datablock (the DATABLOCK button, or `.scope datablock eur
 TYPE/CWT  DEST  NEXTFIX       ← aircraft type / weight category, destination, the fix it flies to next (`COPX` when none)
 080 (120) ASP(180) AHDG(270) ← current alt, assigned alt, assigned spd, assigned hdg
 RWY28L .SCRA +SCRB           ← assigned runway + scratchpad 1/2
+PO 1M>2N                     ← a point out waiting for an answer, from 1M to 2N, in yellow
 ```
+
+The point-out line is the tag's last and shows only while the point out waits: it goes once the point out is accepted, rejected or recalled. A click on it does nothing; answer it from the aircraft menu or by typing.
 
 Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`), and the next-fix field reads `COPX` while the aircraft flies to no fix (on a heading, in the pattern), so the click target is always present.
 

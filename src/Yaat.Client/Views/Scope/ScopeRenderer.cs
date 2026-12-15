@@ -2323,6 +2323,7 @@ public sealed partial class ScopeRenderer : IDisposable
             ScopeColorToken.ConflictAlert => ConflictAlertColor,
             ScopeColorToken.AtpaWarning => AtpaWarningColor,
             ScopeColorToken.AtpaAlert => AtpaAlertColor,
+            ScopeColorToken.Pointout => StarsPointoutColor,
             _ => block,
         };
 

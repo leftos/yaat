@@ -1366,5 +1366,217 @@
         }
       ]
     ]
+  },
+  {
+    "case": "PointoutWaiting",
+    "flashOn": true,
+    "rows": [
+      [
+        {
+          "slot": "Owner",
+          "text": "--"
+        },
+        {
+          "slot": "Callsign",
+          "text": "UAL238"
+        }
+      ],
+      [
+        {
+          "slot": "TypeCwt",
+          "text": "B738/D"
+        },
+        {
+          "slot": "NextFix",
+          "text": "COPX"
+        }
+      ],
+      [
+        {
+          "slot": "Altitude",
+          "text": "230"
+        },
+        {
+          "slot": "AssignedAltitude",
+          "text": "(---)"
+        },
+        {
+          "slot": "AssignedSpeed",
+          "text": "ASP"
+        },
+        {
+          "slot": "AssignedHeading",
+          "text": "AHDG"
+        }
+      ],
+      [
+        {
+          "slot": "PointoutSectors",
+          "text": "PO 1M>2N"
+        }
+      ]
+    ]
+  },
+  {
+    "case": "PointoutWaiting",
+    "flashOn": false,
+    "rows": [
+      [
+        {
+          "slot": "Owner",
+          "text": "--"
+        },
+        {
+          "slot": "Callsign",
+          "text": "UAL238"
+        }
+      ],
+      [
+        {
+          "slot": "TypeCwt",
+          "text": "B738/D"
+        },
+        {
+          "slot": "NextFix",
+          "text": "COPX"
+        }
+      ],
+      [
+        {
+          "slot": "Altitude",
+          "text": "230"
+        },
+        {
+          "slot": "AssignedAltitude",
+          "text": "(---)"
+        },
+        {
+          "slot": "AssignedSpeed",
+          "text": "ASP"
+        },
+        {
+          "slot": "AssignedHeading",
+          "text": "AHDG"
+        }
+      ],
+      [
+        {
+          "slot": "PointoutSectors",
+          "text": "PO 1M>2N"
+        }
+      ]
+    ]
+  },
+  {
+    "case": "PointoutAndNote",
+    "flashOn": true,
+    "rows": [
+      [
+        {
+          "slot": "Owner",
+          "text": "--"
+        },
+        {
+          "slot": "Callsign",
+          "text": "UAL238"
+        }
+      ],
+      [
+        {
+          "slot": "TypeCwt",
+          "text": "B738/D"
+        },
+        {
+          "slot": "NextFix",
+          "text": "COPX"
+        }
+      ],
+      [
+        {
+          "slot": "Altitude",
+          "text": "230"
+        },
+        {
+          "slot": "AssignedAltitude",
+          "text": "(---)"
+        },
+        {
+          "slot": "AssignedSpeed",
+          "text": "ASP"
+        },
+        {
+          "slot": "AssignedHeading",
+          "text": "AHDG"
+        }
+      ],
+      [
+        {
+          "slot": "InstructorNote",
+          "text": "Watch wake"
+        }
+      ],
+      [
+        {
+          "slot": "PointoutSectors",
+          "text": "PO 1M>2N"
+        }
+      ]
+    ]
+  },
+  {
+    "case": "PointoutAndNote",
+    "flashOn": false,
+    "rows": [
+      [
+        {
+          "slot": "Owner",
+          "text": "--"
+        },
+        {
+          "slot": "Callsign",
+          "text": "UAL238"
+        }
+      ],
+      [
+        {
+          "slot": "TypeCwt",
+          "text": "B738/D"
+        },
+        {
+          "slot": "NextFix",
+          "text": "COPX"
+        }
+      ],
+      [
+        {
+          "slot": "Altitude",
+          "text": "230"
+        },
+        {
+          "slot": "AssignedAltitude",
+          "text": "(---)"
+        },
+        {
+          "slot": "AssignedSpeed",
+          "text": "ASP"
+        },
+        {
+          "slot": "AssignedHeading",
+          "text": "AHDG"
+        }
+      ],
+      [
+        {
+          "slot": "InstructorNote",
+          "text": "Watch wake"
+        }
+      ],
+      [
+        {
+          "slot": "PointoutSectors",
+          "text": "PO 1M>2N"
+        }
+      ]
+    ]
   }
 ]

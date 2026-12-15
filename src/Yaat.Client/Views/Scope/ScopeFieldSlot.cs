@@ -134,6 +134,9 @@ public enum ScopeFieldSlot
 
     /// <summary>EuroScope tag: the flashing handoff target.</summary>
     Handoff,
+
+    /// <summary>EuroScope tag: a waiting point-out's sectors, <c>PO {from}&gt;{to}</c>.</summary>
+    PointoutSectors,
 }
 
 /// <summary>Questions about a <see cref="ScopeFieldSlot"/>.</summary>

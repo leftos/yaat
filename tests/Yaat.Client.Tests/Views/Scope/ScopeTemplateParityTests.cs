@@ -54,6 +54,13 @@ public class ScopeTemplateParityTests
                 ac.OwnerSectorCode = "2S";
                 ac.HandoffPeerSectorCode = "3E";
             }),
+        ["PointoutWaiting"] = () => Plain(PointoutWaiting),
+        ["PointoutAndNote"] = () =>
+            Plain(ac =>
+            {
+                PointoutWaiting(ac);
+                ac.Note = "Watch wake";
+            }),
         ["NoLandingClearance"] = () => Plain(ac => ac.NoLandingClearanceWarningActive = true),
         ["ConflictWithPeer"] = () =>
             new Case(
@@ -122,6 +129,13 @@ public class ScopeTemplateParityTests
     /// <summary>A track the student's scope shows at <paramref name="level"/>, with the marker preference on or off.</summary>
     private static Case Student(StarsDatablockLevel level, bool markLevel) =>
         new(With(ac => ac.StudentDatablockLevel = level), null, null, markLevel ? DatablockText.StudentLevelMarker(level) : "", markLevel);
+
+    private static void PointoutWaiting(AircraftModel ac)
+    {
+        ac.PointoutStatus = "Pending";
+        ac.PointoutSenderCode = "1M";
+        ac.PointoutRecipientCode = "2N";
+    }
 
     private static void OwnedWithScratchpads(AircraftModel ac)
     {

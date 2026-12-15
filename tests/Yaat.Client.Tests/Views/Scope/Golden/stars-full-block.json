@@ -238,5 +238,39 @@
       "UAL238",
       "230 25 D/B738"
     ]
+  },
+  {
+    "case": "PointoutWaiting",
+    "flashOn": true,
+    "lines": [
+      "UAL238 PO",
+      "230 25 D/B738"
+    ]
+  },
+  {
+    "case": "PointoutWaiting",
+    "flashOn": false,
+    "lines": [
+      "UAL238 PO",
+      "230 25 D/B738"
+    ]
+  },
+  {
+    "case": "PointoutAndNote",
+    "flashOn": true,
+    "lines": [
+      "UAL238 PO",
+      "230 25 D/B738",
+      "Watch wake"
+    ]
+  },
+  {
+    "case": "PointoutAndNote",
+    "flashOn": false,
+    "lines": [
+      "UAL238 PO",
+      "230 25 D/B738",
+      "Watch wake"
+    ]
   }
 ]

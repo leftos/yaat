@@ -53,7 +53,9 @@ public class ScopeRendererStyleTests
 
     private static ScopeFrame Frame(AircraftModel ac) => Frame(ac, Viewport());
 
-    private static ScopeFrame Frame(AircraftModel ac, MapViewport viewport)
+    private static ScopeFrame Frame(AircraftModel ac, MapViewport viewport) => Frame(ac, viewport, ScopeTemplates.StarsId);
+
+    private static ScopeFrame Frame(AircraftModel ac, MapViewport viewport, string templateId)
     {
         using SKFont font = PlatformHelper.MonospaceFontBold(FontSize);
         using var paint = new SKPaint();
@@ -62,7 +64,7 @@ public class ScopeRendererStyleTests
             [ac],
             null,
             viewport,
-            ScopeTemplates.StarsId,
+            templateId,
             metrics,
             ScopeTestAircraft.AllAlerts,
             ScopeTestAircraft.AllDisplay,
@@ -75,7 +77,7 @@ public class ScopeRendererStyleTests
             HistoryCount: 0,
             LocalRings: new Dictionary<string, ScopeTrackRings>(),
             IntentPaths: new ScopeIntentPathCache(),
-            SymbolTemplateId: ScopeTemplates.StarsId,
+            SymbolTemplateId: templateId,
             RdbOffset: ScopeRdbOffset.D180,
             StarsConflicts: []
         );
@@ -222,6 +224,24 @@ public class ScopeRendererStyleTests
             Assert.Equal(ScopeColorToken.MvaAt, altitude.Token);
             Assert.True(AnyPixel(bitmap, PixelsOf(altitude), MvaAtColor), "no pixel of the MVA-at colour in the altitude field");
         }
+    }
+
+    [Fact]
+    public void PointoutToken_DrawsYellow_WhileTheRestOfTheTagKeepsItsColour()
+    {
+        using var pin = MapBlinkPin.Phase(true);
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.PointoutStatus = "Pending";
+        ac.PointoutSenderCode = "1M";
+        ac.PointoutRecipientCode = "2N";
+        ScopeFrame frame = Frame(ac, Viewport(), ScopeTemplates.EuroScopeId);
+        FieldRect pointout = FieldOf(frame, ScopeFieldSlot.PointoutSectors);
+
+        using SKBitmap bitmap = Render(frame);
+
+        Assert.Equal(ScopeColorToken.Pointout, pointout.Token);
+        Assert.True(AnyPixel(bitmap, PixelsOf(pointout), SKColors.Yellow), "no yellow pixel in the point-out field");
+        Assert.True(AnyPixel(bitmap, PixelsOf(FieldOf(frame, ScopeFieldSlot.Callsign)), BlockColor), "the callsign lost the block colour");
     }
 
     [Fact]

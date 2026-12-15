@@ -205,7 +205,7 @@ public static class ScopeTemplates
     /// <summary>
     /// The EuroScope tag: owner, callsign, its sector and the handoff; type/cwt, destination, next fix and ident; current and
     /// assigned altitude, assigned speed and heading, then the ATPA in-trail distance; runway and scratchpads; then the
-    /// squawk, ModeC, warning, conflict and note lines.
+    /// squawk, ModeC, warning, conflict, note and point-out lines.
     /// </summary>
     public static readonly ScopeTemplate EuroScope = new(
         EuroScopeId,
@@ -241,6 +241,7 @@ public static class ScopeTemplates
             WarningLine(ScopeFieldSlot.NoLandingClearance),
             WarningLine(ScopeFieldSlot.ConflictAlert),
             Line(false, Steady(ScopeFieldSlot.InstructorNote)),
+            Line(false, Steady(ScopeFieldSlot.PointoutSectors)),
         ],
         Column0: null
     );

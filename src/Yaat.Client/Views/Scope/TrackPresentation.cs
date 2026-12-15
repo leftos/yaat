@@ -54,6 +54,9 @@ public enum ScopeColorToken
 
     /// <summary>Altitude within the at-band of the MVA floor (amber today).</summary>
     MvaAt,
+
+    /// <summary>A waiting point-out on the EuroScope tag (the STARS block's point-out yellow).</summary>
+    Pointout,
 }
 
 /// <summary>A track block's colour role; the renderer resolves it through the frame's palette.</summary>

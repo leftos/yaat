@@ -56,6 +56,51 @@ public class TrackPresenterTests
         Assert.DoesNotContain(p.Fields, f => f.Slot == ScopeFieldSlot.PointoutMark);
     }
 
+    [Theory]
+    [InlineData("Pending", "1M", "2N", "PO 1M>2N")]
+    [InlineData("Accepted", "1M", "2N", "")]
+    [InlineData("Rejected", "1M", "2N", "")]
+    [InlineData(null, "1M", "2N", "")]
+    [InlineData("Pending", null, "2N", "")]
+    [InlineData("Pending", "1M", null, "")]
+    [InlineData("Pending", "", "2N", "")]
+    [InlineData("Pending", "1M", "", "")]
+    public void EuroScope_PointoutSectors_ShowsOnlyWhileAPendingPointoutNamesBothSectors(
+        string? status,
+        string? sender,
+        string? recipient,
+        string expected
+    )
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.PointoutStatus = status;
+        ac.PointoutSenderCode = sender;
+        ac.PointoutRecipientCode = recipient;
+
+        TrackPresentation p = TrackPresenter.Present(ScopeTestAircraft.Input(ac, ScopeTemplates.EuroScopeId));
+
+        ScopeField field = Field(p, ScopeFieldSlot.PointoutSectors);
+        Assert.Equal(expected, field.Text);
+        Assert.Equal(ScopeColorToken.Pointout, field.Token);
+        Assert.Equal(ScopeBlockColor.Default, p.BlockColor);
+    }
+
+    [Fact]
+    public void PointoutSectors_StarsAndEram_HoldNoField()
+    {
+        AircraftModel ac = ScopeTestAircraft.CreateModel();
+        ac.PointoutStatus = "Pending";
+        ac.PointoutSenderCode = "1M";
+        ac.PointoutRecipientCode = "2N";
+
+        foreach (string templateId in new[] { ScopeTemplates.StarsId, ScopeTemplates.EramId })
+        {
+            TrackPresentation p = TrackPresenter.Present(ScopeTestAircraft.Input(ac, templateId));
+
+            Assert.DoesNotContain(p.Fields, f => f.Slot == ScopeFieldSlot.PointoutSectors);
+        }
+    }
+
     [Fact]
     public void PendingPointout_LaysOutPoAfterTheCallsignOnLine1()
     {
