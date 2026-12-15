@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COPX fix list on the EuroScope tag (YAAT-3833)</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("fonts/Inter-Regular.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("fonts/Inter-SemiBold.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("fonts/Inter-Bold.woff2"); }
+  :root { --bg: #15171a; --panel: #1f2226; --text: #e6e6e6; --muted: #a9afb7; --rule: #33373d; --accent: #8eb8ff; --mark: #ff5fd2; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; background: var(--bg); color: var(--text); font: 15px/1.45 "Inter", "Segoe UI", sans-serif; padding: 24px 20px 48px; max-width: 1600px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 32px 0 4px; }
+  p { margin: 4px 0; max-width: 120ch; }
+  .muted { color: var(--muted); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; color: #fff; }
+  .lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px 14px; margin-top: 14px; }
+  .lane.ref { border-style: dashed; }
+  .lane h3 { margin: 0 0 4px; font-size: 17px; }
+  .lane h3 .tag { display: inline-block; background: var(--accent); color: #10131a; border-radius: 4px; padding: 0 8px; margin-right: 8px; }
+  .lane.ref h3 .tag { background: #8a8f96; }
+  .how { margin: 0 0 10px; max-width: none; }
+  .note { max-width: none; }
+  .row[data-tags] { --z: 1.6; }
+  .row[data-list] { --z: 1.4; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 10px; }
+
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .pcap { font-size: 13px; color: var(--muted); margin: 0 0 4px; min-height: 38px; display: flex; align-items: flex-end; }
+  .wide { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  /* Everything in a .scope is laid out at the app's own pixel sizes, then enlarged by --z. */
+  .scope { zoom: var(--z); position: relative; background: #000; border-radius: 2px; overflow: hidden; width: 100%; }
+  .scope svg { position: absolute; left: 0; top: 0; }
+  .db { position: absolute; left: 36px; top: 4px; padding: 3px; color: #fff; font: bold 12px/14px Consolas, Menlo, "DejaVu Sans Mono", monospace; white-space: pre; }
+  .ln { height: 14px; display: flex; gap: 6px; width: max-content; }
+  .new { outline: 1px dashed var(--mark); outline-offset: 1px; }
+  .key { display: inline-block; border: 1px dashed var(--mark); padding: 0 6px; font-family: Consolas, monospace; font-weight: 700; }
+  /* EuroScope's list: shades and 13 px row pitch sampled from the reporter's screenshot. */
+  .es { position: absolute; background: #0b4136; border: 1px solid #083028; border-top-color: #7d9a94; color: #fff; font: 13px/13px Consolas, Menlo, "DejaVu Sans Mono", monospace; white-space: pre; padding: 0 1px 2px; }
+  .es .t { font: 11px/10px Arial, "Segoe UI", sans-serif; text-align: center; border-bottom: 1px solid #7d9a94; margin: 0 -1px 1px; box-shadow: inset 0 -1px #05221c; padding-bottom: 1px; }
+  .es .r { display: flex; justify-content: space-between; gap: 14px; padding: 0 2px; height: 13px; }
+  .es .r.on { background: #105f4f; box-shadow: inset 0 0 0 1px #083028; }
+  .es .d { color: #a9cfc4; }
+  .es .div { height: 1px; background: #7d9a94; margin: 3px 2px; opacity: .7; }
+  /* YAAT's radar menu, as EuroScopeAltitudeFlyout draws it. */
+  .ym { position: absolute; background: #2b2b2b; border: 1px solid #0d0d0d; border-radius: 5px; color: #fff; font: 12px/16px "Inter", sans-serif; padding: 4px 0; white-space: nowrap; }
+  .ym .sc { max-height: 280px; overflow: hidden; position: relative; }
+  .ym .r { display: flex; justify-content: space-between; gap: 22px; padding: 3px 14px 3px 8px; height: 22px; }
+  .ym .r.t { font-weight: 700; color: #808080; }
+  .ym .r.on { background: rgba(255,255,255,.1); }
+  .ym .d { color: #a4adb8; }
+  .ym .div { height: 1px; background: #808080; margin: 3px 12px; }
+  .ym .bar { position: absolute; right: 2px; top: 2px; width: 2px; border-radius: 1px; background: #9a9a9a; }
+</style>
+</head>
+<body>
+<h1>COPX fix list: click a fix in the EuroScope tag to send a direct (YAAT-3833)</h1>
+<p>Two separate choices: <b>A</b>, where the clickable field sits in the tag, and <b>B</b>, what the list looks like. Any A goes with any B.</p>
+<p class="muted">Drawn at the app's default 12 px tag size, enlarged 1.6 times in A and 1.4 times in B. <span class="key">pink outline</span> marks the new field and is not part of the app. The field shows the next fix; on a heading there is none, so it shows <code>COPX</code>, as the empty speed and heading fields show <code>ASP</code> and <code>AHDG</code>.</p>
+
+<h2>A. Where the field sits</h2>
+<section class="lane ref" id="today"><h3><span class="tag">Today</span>The tag as it is now</h3>
+<p class="how">Four lines at most; a click on the destination already starts Draw route.</p><div class="row" data-tags="today"></div></section>
+<section class="lane" id="a1"><h3><span class="tag">A1</span>Line 2, after the destination</h3>
+<p class="how">The next fix reads on from the destination; the flashing <code>ID</code> moves one field right while the aircraft idents.</p><div class="row" data-tags="a1"></div></section>
+<section class="lane" id="a2"><h3><span class="tag">A2</span>Line 3, after the assigned heading</h3>
+<p class="how">The next fix joins the other assigned values (altitude, speed, heading); line 3 is already the longest line, so the tag gets wider.</p><div class="row" data-tags="a2"></div></section>
+
+<h2>B. The open list</h2>
+<p class="muted">DAL1342 on the BDEGA4 arrival to KSFO, expecting the ILS 28R. Drawn from field position A1; the list opens at the pointer. A click on a row sends <code>DCT</code> with that fix.</p>
+<section class="lane" id="b1"><h3><span class="tag">B1</span>EuroScope's own list</h3>
+<p class="how">One row per fix ahead, "FIX - procedure", then the destination, with "Enter name" last for typing any other fix; a fix leaves the list once it is crossed.</p><div class="row" data-list="b1"></div></section>
+<section class="lane" id="b2"><h3><span class="tag">B2</span>The same list, with distance and bearing, and the approach's fixes</h3>
+<p class="how">Each row adds distance and magnetic bearing from the aircraft; under a thin divider come the fixes of the expected approach, so a direct to one needs no typing.</p><div class="row" data-list="b2"></div>
+<p class="note">The approach group holds every fix of every ILS 28R transition, the set YAAT loads when an approach is expected. In YAAT's menu look the list passes the 280 px cap the altitude list uses, so the last rows are reached by scrolling.</p></section>
+<script>
+"use strict";
+const el = (cls, text) => { const e = document.createElement("div"); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const CASES = [
+  { name: "Flying the arrival, next fix LOZIT", l1: ["LA", "DAL1342", "1M"], l2: ["B739/D", "KSFO"], l3: ["158", "(140)", "ASP", "AHDG"], l4: [], fix: "LOZIT" },
+  { name: "On an assigned heading, no next fix", l1: ["LA", "DAL1342", "1M"], l2: ["B739/D", "KSFO"], l3: ["158", "(140)", "ASP", "H130"], l4: [], fix: "COPX" },
+  { name: "Fullest tag: handoff, ident, speed, in-trail distance, runway, scratchpad", l1: ["LA", "DAL1342", "1M", ">1J"], l2: ["B739/D", "KSFO"], ident: "ID", l3: ["110", "(110)", "S250", "AHDG"], atpa: "3.2", l4: ["R28R", ".I8R"], fix: "CORKK" },
+];
+function track(w, h) {
+  const t = document.createElement("template");
+  t.innerHTML = '<svg width="' + w + '" height="' + h + '"><circle cx="12" cy="60" r="4" fill="none" stroke="rgb(0,176,255)" stroke-width="1.5"/><line x1="12" y1="60" x2="36" y2="36" stroke="#fff" stroke-width="2"/></svg>';
+  return t.content.firstChild;
+}
+function block(c, where) {
+  const db = el("db");
+  const l2 = c.l2.map(t => [t]), l3 = c.l3.map(t => [t]);
+  if (where === "a1") l2.push([c.fix, "new"]);
+  if (where === "a2") l3.push([c.fix, "new"]);
+  if (c.ident) l2.push([c.ident]);
+  if (c.atpa) l3.push([c.atpa]);
+  for (const ln of [c.l1.map(t => [t]), l2, l3, c.l4.map(t => [t])]) {
+    if (!ln.length) continue;
+    const d = el("ln");
+    ln.forEach(f => d.appendChild(el(f[1] || "", f[0])));
+    db.appendChild(d);
+  }
+  return db;
+}
+for (const host of document.querySelectorAll("[data-tags]")) {
+  for (const c of CASES) {
+    const cell = el(""), sc = el("scope");
+    sc.style.height = "72px";
+    const db = block(c, host.dataset.tags);
+    sc.append(track(60, 72), db);
+    cell.append(el("pcap", c.name), sc);
+    host.appendChild(cell);
+    const longest = Math.max(...[...db.children].map(l => l.getBoundingClientRect().width));
+    cell.appendChild(el("wide", "Longest line " + Math.round(longest / 1.6) + " px at the default size"));
+  }
+}
+const R1 = [["LOZIT", "LEGGS", "9 NM · 154°"], ["BDEGA", "BDEGA4", "15 NM · 143°"], ["CORKK", "BDEGA4", "21 NM · 138°"], ["BRIXX", "BDEGA4", "30 NM · 135°"], ["KSFO", "direct", "30 NM · 135°"]];
+const R2 = [["BDEGA", "BDEGA4", "4 NM · 127°"], ["CORKK", "BDEGA4", "11 NM · 127°"], ["BRIXX", "BDEGA4", "20 NM · 127°"], ["KSFO", "direct", "20 NM · 127°"]];
+const AP = ["ARCHI", "ZILED", "GIRRR", "DUMBA", "EDDYY", "SIDBY", "CEPIN", "AXMUL"];
+const AP1 = ["52 NM · 117°", "49 NM · 120°", "46 NM · 122°", "44 NM · 125°", "49 NM · 132°", "45 NM · 130°", "40 NM · 127°", "36 NM · 130°"];
+const AP2 = ["43 NM · 109°", "40 NM · 112°", "37 NM · 114°", "34 NM · 117°", "39 NM · 127°", "35 NM · 124°", "30 NM · 119°", "26 NM · 121°"];
+function list(kind, rows, ap, full) {
+  const es = kind === "es", box = el(es ? "es" : "ym"), sc = es ? box : el("sc");
+  sc.appendChild(el(es ? "t" : "r t", es ? "COPX point" : "Direct to — DAL1342"));
+  if (!es) sc.appendChild(el("div"));
+  const add = (f, p, d, on) => {
+    const r = el("r" + (on ? " on" : ""));
+    r.appendChild(el("", p ? (es ? f.padEnd(5) : f) + " - " + p : f));
+    if (full && d) r.appendChild(el("d", d));
+    sc.appendChild(r);
+  };
+  rows.forEach((r, i) => add(r[0], r[1], r[2], i === 0));
+  if (full) { sc.appendChild(el("div")); AP.forEach((f, i) => add(f, "I28R", ap[i])); sc.appendChild(el("div")); }
+  add("Enter name");
+  if (!es) box.appendChild(sc);
+  return box;
+}
+for (const host of document.querySelectorAll("[data-list]")) {
+  const full = host.dataset.list === "b2";
+  const panels = [["Just opened", "es", R1, AP1, CASES[0]], ["After LOZIT is crossed: its row is gone, BDEGA is next", "es", R2, AP2, { ...CASES[0], l3: ["142", "(130)", "ASP", "AHDG"], fix: "BDEGA" }],
+    ["The same rows in YAAT's own menu look, as the altitude and speed lists have today", "ym", R1, AP1, CASES[0]]];
+  for (const [name, kind, rows, ap, c] of panels) {
+    const cell = el(""), sc = el("scope");
+    sc.style.height = full ? "326px" : "204px";
+    const db = block(c, "a1"), menu = list(kind, rows, ap, full);
+    sc.append(track(60, 80), db, menu);
+    cell.append(el("pcap", name), sc);
+    host.appendChild(cell);
+    const f = db.querySelector(".new").getBoundingClientRect(), s = sc.getBoundingClientRect();
+    menu.style.left = (f.left - s.left) / 1.4 + 8 + "px";
+    menu.style.top = (f.top - s.top) / 1.4 + 9 + "px";
+    const body = menu.querySelector(".sc");
+    if (body && body.scrollHeight > body.clientHeight + 1) { const b = el("bar"); b.style.height = Math.round(280 * 280 / body.scrollHeight) + "px"; body.appendChild(b); }
+  }
+}
+</script>
+</body>
+</html>

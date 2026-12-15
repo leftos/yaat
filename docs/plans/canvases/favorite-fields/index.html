@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Favorites with fields to fill in (YAAT-3831)</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("fonts/Inter-Regular.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("fonts/Inter-SemiBold.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("fonts/Inter-Bold.woff2"); }
+  :root { --bg: #15171a; --panel: #1f2226; --text: #e6e6e6; --muted: #a9afb7; --rule: #33373d; --accent: #8eb8ff; --mark: #ff5fd2; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; background: var(--bg); color: var(--text); font: 15px/1.45 "Inter", "Segoe UI", sans-serif; padding: 24px 20px 48px; max-width: 1600px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 32px 0 4px; }
+  p { margin: 4px 0; max-width: 120ch; }
+  .muted { color: var(--muted); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; color: #fff; }
+  .lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px 14px; margin-top: 14px; }
+  .lane.ref { border-style: dashed; }
+  .lane h3 { margin: 0 0 4px; font-size: 17px; }
+  .lane h3 .tag { display: inline-block; background: var(--accent); color: #10131a; border-radius: 4px; padding: 0 8px; margin-right: 8px; }
+  .lane.ref h3 .tag { background: #8a8f96; }
+  .how { margin: 0 0 10px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 10px; }
+
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("fonts/JetBrainsMono-Regular.woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("fonts/JetBrainsMono-Bold.woff2"); }
+  .step { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 12px; }
+  .step .n { font-weight: 700; margin: 0 0 4px; }
+  .step .k { margin: 0 0 4px; font-size: 14px; color: var(--muted); }
+  .step .k b { color: var(--text); }
+  kbd { font: 600 12px "Inter", sans-serif; border: 1px solid #5a606a; border-radius: 4px; padding: 0 5px; background: #2a2e34; color: #fff; }
+  /* The bottom of YAAT's main window at the app's own pixel sizes, then enlarged 1.25 times. */
+  .app { zoom: 1.25; position: relative; background: #1c1d20; color: #ecedef; font: 12px/15px "Inter", sans-serif; padding: 0 8px 0; border: 1px solid #34363b; overflow: hidden; }
+  .term { background: #16171a; border: 1px solid #34363b; border-top: 0; border-radius: 0 0 4px 4px; height: 84px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 4px 4px; font: 11px/16px "JetBrains Mono", monospace; white-space: pre; color: #c9ccd1; }
+  .term b { color: #fff; }
+  .l3 .term { height: 234px; }
+  .cmd { display: flex; align-items: center; gap: 8px; margin: 8px 0; position: relative; }
+  .cs { font-weight: 700; }
+  .box { background: #111113; border: 1px solid #a1a2a3; border-radius: 3px; height: 25px; padding: 0 4px; display: flex; align-items: center; white-space: pre; min-width: 0; }
+  .box.f { background: #000; border: 2px solid #0078d7; padding: 0 3px; }
+  .cmd .box { flex: 1; position: relative; }
+  .combo { background: #111113; border: 1px solid #a1a2a3; border-radius: 3px; height: 25px; width: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 11px; }
+  .combo::after { content: ""; width: 7px; height: 7px; border: solid #d5d6d8; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); }
+  .btn { background: #494a4d; border-radius: 3px; height: 25px; display: flex; align-items: center; justify-content: center; padding: 0 8px; color: #fff; }
+  .btn.off { background: #2c2d30; color: #77797d; }
+  .sel { background: #0078d7; color: #fff; }
+  .caret { display: inline-block; width: 1px; height: 14px; background: #fff; vertical-align: -3px; margin-right: -1px; }
+  .pop { position: absolute; left: -2px; right: -2px; bottom: 25px; background: #252629; border: 1px solid #3a3c41; border-radius: 4px; padding: 6px 8px; }
+  .pop .s { font: 12px/16px "JetBrains Mono", monospace; } .pop .s i { font-style: normal; color: #8eb8ff; } .pop .s i.on { font-weight: 700; }
+  .pop .u { font-size: 11px; color: #9fe0c0; margin-top: 2px; }
+  .favs { display: flex; gap: 4px; padding-bottom: 8px; }
+  .fav { border-radius: 3px; height: 21px; padding: 0 8px; display: flex; align-items: center; background: #494a4d; color: #fff; font-weight: 600; }
+  .status { border-top: 1px solid #34363b; height: 24px; color: #9da3ad; font-size: 11px; display: flex; align-items: center; justify-content: flex-end; }
+  .fields { display: flex; align-items: center; gap: 8px; background: #252629; border: 1px solid #3a3c41; border-radius: 4px; padding: 5px 8px; margin: 8px 0 -3px; }
+  .fields .nm { font-weight: 600; margin-right: 8px; }
+  .fields .lb { color: #9da3ad; margin-left: 4px; }
+  .fields .box { width: 96px; }
+  .fields .hint { margin-left: auto; color: #9da3ad; font-size: 11px; }
+  .dlg { position: absolute; left: 50%; top: 22px; width: 380px; margin-left: -190px; background: #1c1d20; border: 1px solid #4a4c52; border-radius: 8px; box-shadow: 0 10px 34px #000c; overflow: hidden; }
+  .dlg .tb { background: #202020; height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 12px; font: 12px "Segoe UI", sans-serif; color: #fff; }
+  .dlg .bd { padding: 16px; }
+  .dlg .lb { margin-bottom: 4px; }
+  .dlg .box { margin-bottom: 10px; }
+  .dlg .bs { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .dlg .bs .btn { width: 80px; }
+</style>
+</head>
+<body>
+<h1>A Favorite with fields to fill in (YAAT-3831)</h1>
+<p>Clicking a Favorite whose text holds fields no longer sends it: YAAT asks for the fields first. Three ways to ask, each at the same three moments.</p>
+<p>The Favorite here, named "CTO 315 TTE", holds <code>CTO 315, CM &amp;alt; AT 1500 TL 114; DCT TTE &amp;fix</code>. Its fields are <code>&amp;alt</code> and <code>&amp;fix</code>, written as in Settings &gt; Macros.</p>
+<p class="muted">Drawn at the app's default sizes, enlarged 1.25 times: the bottom of the main window with the terminal, the command bar and the Favorites bar.</p>
+<div id="lanes"></div>
+<script>
+"use strict";
+const LANES = [
+  { id: "inline", tag: "1", title: "Inline: fill the fields in the command box",
+    how: "The text loads into the command box with the first field selected; type over it, Tab to the next, and Enter sends once no field is left.",
+    note: "Nothing new on screen, and the usual hint for the command you are in keeps showing. Today Tab in this box accepts a suggestion, so while a suggestion list is open Tab would have two jobs.",
+    keys: ["Enter sends nothing: <b>&amp;alt</b> stays selected.", "Enter in place of Tab does the same: it jumps to <b>&amp;fix</b>, the field still left.", "Enter sends the line."] },
+  { id: "row", tag: "2", title: "Fields above the box: a row of labelled boxes over the command bar",
+    how: "A row opens over the command bar with one box per field; the command below fills in as you type, and Enter sends once every box is filled.",
+    note: "The row takes about 41 px from the terminal while it is open. It sits where the command box's own hints and suggestions open, so those would have to move or stay closed.",
+    keys: ["Enter sends nothing: <b>alt</b> is still empty.", "Enter sends nothing: <b>fix</b> is still empty.", "Enter sends the line and closes the row."] },
+  { id: "dialog", tag: "3", title: "Dialog: labelled boxes with Send and Cancel",
+    how: "A small window opens over the main window with one box per field; Send stays grey until every box is filled, and Cancel or Esc drops the command.",
+    note: "The command box stays as it was. The window opens in the middle of the main window, higher than drawn here, so it covers part of the aircraft list or Scope; it does not show the command being filled in.",
+    keys: ["Enter sends nothing: Send is grey.", "Enter sends nothing: Send is still grey.", "Enter presses Send."] },
+];
+const STEPS = ["1. Just clicked", "2. 050 typed, then Tab", "3. EHF typed, ready to send"];
+const VALUES = [["", ""], ["050", ""], ["050", "EHF"]];
+const CARET = '<span class="caret"></span>';
+const line = (alt, fix) => "CTO 315, CM " + alt + "; AT 1500 TL 114; DCT TTE " + fix;
+const box = (html, focused, extra) => '<div class="box' + (focused ? " f" : "") + '">' + (extra || "") + "<span>" + html + "</span></div>";
+const CM = '<div class="pop"><div class="s">CM <i class="on">[altitude]</i></div><div class="u">Climb and maintain altitude</div></div>';
+const DCT = '<div class="pop"><div class="s">DCT <i>[fix]</i></div><div class="u">Proceed direct to fix</div></div>';
+const TERM = [["RSP", "Active runways at TCY: D30"], ["CMD", "AB  N182AK  SQ 4623"], ["RSP", "N182AK  Squawk 4623"], ["CMD", "AB  N182AK  LUAW"], ["RSP", "N182AK  Line up and wait"]];
+const term = () => '<div class="term">' + TERM.map(([k, t]) => { const s = "10:30:00  " + k + "  " + t; return "<div>" + (k === "CMD" ? "<b>" + s + "</b>" : s) + "</div>"; }).join("") + "</div>";
+const bar = inner => '<div class="cmd"><span class="cs">N182AK</span><span class="combo">1F</span>' + inner + '<span class="btn" style="width:70px">Pause</span><span class="combo">1x</span><span class="btn">&#x2699;&#xFE0E;</span></div>';
+const favs = '<div class="favs"><span class="fav" style="background:#ffee88;color:#1b1c1e">CTO 315 TTE</span><span class="fav" style="background:#f2f3ec;color:#1b1c1e">Climb 050</span><span class="fav" style="background:#f2f3ec;color:#1b1c1e">Hdg 280</span><span class="fav" style="background:#b93d33">Go Around</span><span class="fav">Sets</span><span class="fav">Panel</span><span class="fav">+</span></div>';
+const status = '<div class="status">mic: off</div>';
+const fieldBox = (i, at) => { const v = VALUES[at][i], on = i === Math.min(at, 1); return box(v + (on ? CARET : ""), on); };
+const field = s => '<span class="sel">&amp;' + s + "</span>";
+const DRAW = {
+  inline: at => {
+    const text = [line(field("alt"), "&amp;fix"), line("050", field("fix")), line("050", "EHF") + CARET][at];
+    return term() + bar(box(text, true, at === 0 ? CM : DCT));
+  },
+  row: at => {
+    const [alt, fix] = VALUES[at];
+    return term() + '<div class="fields"><span class="nm">CTO 315 TTE</span><span class="lb">alt</span>' + fieldBox(0, at) + '<span class="lb">fix</span>' + fieldBox(1, at)
+      + '<span class="hint">Tab: next field · Enter: send · Esc: cancel</span></div>' + bar(box(line(alt || "&amp;alt", fix || "&amp;fix"), false));
+  },
+  dialog: at => term() + bar(box('<span style="color:#7b7d82">Enter command (FH 270, CM 240...)</span>', false))
+    + '<div class="dlg"><div class="tb"><span>CTO 315 TTE</span><span>&#x2715;</span></div><div class="bd"><div class="lb">alt</div>' + fieldBox(0, at) + '<div class="lb">fix</div>' + fieldBox(1, at)
+    + '<div class="bs"><span class="btn' + (at < 2 ? " off" : "") + '">Send</span><span class="btn">Cancel</span></div></div></div>',
+};
+document.getElementById("lanes").innerHTML = LANES.map(l => '<section class="lane" id="' + l.id + '"><h3><span class="tag">' + l.tag + "</span>" + l.title + '</h3><p class="how">' + l.how + "</p>"
+  + STEPS.map((s, i) => '<div class="step"><div><p class="n">' + s + '</p><p class="k">' + l.keys[i].replace("Enter", "<kbd>Enter</kbd>") + '</p></div><div class="app' + (l.id === "dialog" ? " l3" : "") + '">' + DRAW[l.id](i) + favs + status + "</div></div>").join("")
+  + '<p class="note">' + l.note + "</p></section>").join("");
+</script>
+</body>
+</html>
