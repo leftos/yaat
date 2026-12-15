@@ -72,10 +72,40 @@
                   <TextBlock Text="{Binding NavigationRouteDisplay}" FontFamily="{StaticResource MonoFont}" Foreground="SkyBlue" FontSize="12" />
                 </StackPanel>
                 <!-- Pending Commands -->
-                <StackPanel Orientation="Horizontal" IsVisible="{Binding PendingCommands, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <TextBlock Text="Pending" Width="80" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12" />
-                  <TextBlock Text="{Binding PendingCommands}" FontSize="12" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="80,*" IsVisible="{Binding HasPendingRows}">
+                  <TextBlock Grid.Column="0" Text="Pending" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12" LineHeight="20" />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding PendingRows}" Grid.IsSharedSizeScope="True">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:PendingCommandRow">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="PendingNumber" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="PendingReason" />
+                            <ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock
+                            Grid.Column="0"
+                            Text="{Binding Number}"
+                            Foreground="{DynamicResource SubtleTextBrush}"
+                            FontSize="12"
+                            LineHeight="20"
+                            Margin="0,0,12,0"
+                          />
+                          <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding Reason}"
+                            Foreground="{DynamicResource YaatWarningBrush}"
+                            FontSize="12"
+                            LineHeight="20"
+                            MinWidth="178"
+                            Margin="0,0,12,0"
+                          />
+                          <TextBlock Grid.Column="2" Text="{Binding Command}" FontSize="12" LineHeight="20" TextWrapping="Wrap" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
               </StackPanel>
             </Border>
           </DataTemplate>

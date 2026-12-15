@@ -988,7 +988,7 @@ public partial class MainViewModel
             ClearBookmarks();
             foreach (AircraftDto dto in state.AllAircraft)
             {
-                var model = AircraftModel.FromDto(dto, ComputeDistance);
+                AircraftModel model = CreateAircraftModel(dto);
                 ApplyAutoClearedToLand(model);
                 Aircraft.Add(model);
             }

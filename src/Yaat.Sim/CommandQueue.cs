@@ -445,6 +445,14 @@ public class CommandBlock
     /// </summary>
     public bool WaitingForRelease { get; set; }
 
+    /// <summary>
+    /// True while this block's WAIT/WAITD countdown is being decremented: cleared on every block at the top of each queue
+    /// update and set again by the countdown that ran without completing, so a WAIT frozen under a phase reads false. For
+    /// display only (<see cref="Commands.ConditionalList.Items"/>); nothing in the queue reads it. Serialized so a restore
+    /// that lands on a snapshot shows the same countdown as before it.
+    /// </summary>
+    public bool IsWaitCounting { get; set; }
+
     public CommandBlockDto ToSnapshot() =>
         new()
         {
@@ -464,6 +472,7 @@ public class CommandBlock
             IsWaitBlock = IsWaitBlock,
             WaitRemainingSeconds = WaitRemainingSeconds,
             WaitRemainingDistanceNm = WaitRemainingDistanceNm,
+            IsWaitCounting = IsWaitCounting,
             Description = Description,
             NaturalDescription = NaturalDescription,
             SourceCommandText = SourceCommandText,
@@ -500,6 +509,7 @@ public class CommandBlock
             IsWaitBlock = dto.IsWaitBlock,
             WaitRemainingSeconds = dto.WaitRemainingSeconds,
             WaitRemainingDistanceNm = dto.WaitRemainingDistanceNm,
+            IsWaitCounting = dto.IsWaitCounting,
             Description = dto.Description,
             NaturalDescription = dto.NaturalDescription,
             SourceCommandText = dto.SourceCommandText,

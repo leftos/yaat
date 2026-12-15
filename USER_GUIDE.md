@@ -662,7 +662,7 @@ The default view. Shows all aircraft in your scenario, grouped into **Active** a
 | Rwy | Assigned runway |
 | AHdg / AAlt / ASpd | Assigned targets — AHdg shows the next fix name when navigating, or heading when under vectors; ASpd reads `MAX 330` (`MAX M.80` above the IAS/Mach changeover) while the aircraft holds its maximum forward speed (`SMAX`) |
 | Dist | Distance in NM from the reference fix (see [Distance Column](#distance-column)) |
-| Pending Cmds | Numbered pending command blocks. Shows `[Active]` for each running block (one per transmission that has one, not numbered), then `[1]`, `[2]`, etc. for queued blocks |
+| Pending Cmds | Numbered pending command blocks, each with what it waits on. Shows `[Active]` for each running block (one per transmission that has one, not numbered), then `[1] in 0:42: …`, `[2] at PANES: …`, etc. for queued blocks; a timer counts down live. The reasons are listed under [The conditional list](#the-conditional-list) |
 
 Click an aircraft row to select it, or type a callsign in the command input and press the aircraft select key. The selected row is highlighted and expands to show a details pane beneath it; the highlight stays visible even after focus moves to the command input. Press **Esc** to deselect. Click a column header to sort; click again to reverse.
 
@@ -724,7 +724,7 @@ Selecting an aircraft row expands a detail panel below it:
 | FP | Aircraft has a flight plan | Filed route and cruise altitude |
 | Remarks | Flight plan has remarks | Flight plan remarks text |
 | Nav | Aircraft has a navigation route | Remaining waypoints in the route |
-| Pending | Queued command blocks exist | Numbered pending commands |
+| Pending | Queued command blocks exist | Numbered pending commands in three columns: the number, what each waits on (amber, e.g. `in 0:42`, `at PANES`, `after [1]`) and the command; a timer counts down live |
 
 Sections with no data are hidden.
 
@@ -1308,7 +1308,7 @@ A track drawn with the ERAM block in an ERAM pair flashes its whole block, and d
 
 A CA inhibit (`CA K`, F11) typed on the Radar answers `CA INHIBITED (student display)` or `CA ENABLED (student display)`, and an inhibited track's STARS full block shows a filled triangle after the callsign.
 
-The **RPO QUEUE** card (`.view rpoq on|off|dock`; it starts closed, and sits after the other two in the dock) is titled `PILOT LENS · RPO QUEUE {n}`, n being its row count, and lists what the RPO must answer or watch. Check-in rows come first, by callsign, by the same rules as the pilot lens's CHECKIN tag: `{CS} calling {KIND} !` (an open request), `{CS} not checked in (VCI lit) !`, `{CS} not checked in (no VCI) !` and `{CS} checked in, VCI not set`. Then one row per queued pilot command still waiting on its trigger, by callsign: `{CS} {command} wait`. A left click on a row selects that aircraft; nothing is sent.
+The **RPO QUEUE** card (`.view rpoq on|off|dock`; it starts closed, and sits after the other two in the dock) is titled `PILOT LENS · RPO QUEUE {n}`, n being its row count, and lists what the RPO must answer or watch. Check-in rows come first, by callsign, by the same rules as the pilot lens's CHECKIN tag: `{CS} calling {KIND} !` (an open request), `{CS} not checked in (VCI lit) !`, `{CS} not checked in (no VCI) !` and `{CS} checked in, VCI not set`. Then one row per queued pilot command still waiting on its trigger, by callsign: `{CS} {reason}: {command} wait`, the reason as in the Pending Cmds column (`in 0:42` counts down live). A left click on a row selects that aircraft; nothing is sent.
 
 The **CRR** card (`.view crr on|off|dock|tear`; ERAM's continuous range readout) starts closed, sits after RPO QUEUE in the dock and is read-only; ERAM's declutter level 2 hides it while it stays open. It lists each CRR group's label in the group's colour, then its member aircraft as callsign and distance to the group's point, nearest first.
 
@@ -3118,7 +3118,23 @@ A `DCT`, `DCTF`, `TLDCT` or `TRDCT` to one not-yet-flown fix of the approach an 
 
 Precondition-gated commands — `AT`/`LV`, `ONHO`, `ATFN`, `BEHIND`, and `WAIT`/`WAITD` — collect into a single **conditional list**: each fires when its own trigger is met, and issuing one never cancels the others.
 
-So a departure can carry `WAIT 120 RWY 18L TAXI N B`, `ONHO CM 120`, and `AT 6000 DCT MUNCH` simultaneously — it taxis, then climbs on handoff, then turns at 6,000 ft. Executing one (e.g. the taxi firing) leaves the rest pending. `SHOWAT` (alias `SHOWCOND`) lists them, and they appear in the **Pending Cmds** column.
+So a departure can carry `WAIT 120 RWY 18L TAXI N B`, `ONHO CM 120`, and `AT 6000 DCT MUNCH` simultaneously — it taxis, then climbs on handoff, then turns at 6,000 ft. Executing one (e.g. the taxi firing) leaves the rest pending. `SHOWAT` (alias `SHOWCOND`) lists them, each with what it waits on and a live countdown for a timer, and they appear in the **Pending Cmds** column and the expanded row's **Pending** section, the pilot lens's queue badge and the RPO QUEUE card.
+
+The reasons an entry can show:
+
+| Reason | Means |
+|---|---|
+| `active` | The block is running now; `active, 0:12 left` or `active, 2.4 nm left` while a `WAIT` or `WAITD` inside it counts down |
+| `in 0:42` / `in 2.4 nm` | A `WAIT` or `WAITD` counting down; the time ticks live |
+| `at 6,000 ft`, `at PANES`, `once holding short` | The command's own condition (`AT`, `LV`, `ONHO`, ...), not yet met |
+| `after [1]`, `after active` | An earlier block of the same transmission must finish first; `after [1], at PANES` when its own condition also waits |
+| `after Downwind` | The first block of a chain waits for the phase the aircraft is in to end |
+| `for release` | Held for a release |
+| `after crossing` | Waits for the runway crossing to finish |
+| `after SWA123 passes` | A `GIVEWAY` or `BEHIND` wait on that aircraft |
+| `after pushback` | A due command held until the pushback ends |
+| `next` | Nothing holds it; it fires on the next tick |
+
 
 `CXL` / `CLR` / `DELAT` / `DELCOND` / `DC` clears the conditional list, but it does not undo the target that is already active. If you want to stop an active direct route or heading hold too, issue a lateral command such as `FPH` before clearing:
 
@@ -3127,7 +3143,7 @@ FPH
 CXL
 ```
 
-Use `DELAT 2` (or `DELCOND 2` / `DC 2`) to delete a single conditional by its `SHOWAT` index — including a pending `WAIT`/`BEHIND` deferral.
+Use `DELAT 2` (or `DELCOND 2` / `DC 2`) to delete a single conditional by its `SHOWAT` index — including a pending `WAIT`/`BEHIND` deferral. `DELAT`'s reply names the entry without its countdown.
 
 Aircraft in a phase, such as taxi, takeoff, approach, pattern, landing, or holding, are phase-managed. A direct command during a phase can be accepted, rejected with a reason, or clear the phase after validation. Conditional commands do not clear the phase when issued; they wait in the queue and fire when their trigger is reached. Pure status/display instructions such as squawk, ident, SAY-class reports, and report-in-sight commands do not cancel phases or clear the flight-control queue.
 

@@ -43,6 +43,10 @@ public static partial class FlightPhysics
     )
     {
         CommandQueue queue = aircraft.Queue;
+        foreach (CommandBlock block in queue.Blocks)
+        {
+            block.IsWaitCounting = false;
+        }
 
         // Drop the blocks the queue advanced past on an earlier tick, before the completeness test (a queue whose every
         // block has passed still trims), so a long chain's applied prefix does not accumulate in every snapshot.
@@ -937,7 +941,7 @@ public static partial class FlightPhysics
     }
 
     /// <summary>True when an AT ground-entity trigger names the node arrived at or the taxiway just entered.</summary>
-    private static bool GroundEntityTriggerMatches(BlockTrigger? trigger, int? arrivedNodeId, string? newTaxiwayName)
+    internal static bool GroundEntityTriggerMatches(BlockTrigger? trigger, int? arrivedNodeId, string? newTaxiwayName)
     {
         if (trigger is not { Type: BlockTriggerType.AtGroundEntity })
         {

@@ -78,14 +78,16 @@ public static partial class FlightPhysics
         if (block.WaitRemainingSeconds > 0)
         {
             block.WaitRemainingSeconds -= deltaSeconds;
-            return block.WaitRemainingSeconds <= 0;
+            block.IsWaitCounting = block.WaitRemainingSeconds > 0;
+            return !block.IsWaitCounting;
         }
 
         if (block.WaitRemainingDistanceNm > 0)
         {
             double distanceTraveled = (aircraft.GroundSpeed / 3600.0) * deltaSeconds;
             block.WaitRemainingDistanceNm -= distanceTraveled;
-            return block.WaitRemainingDistanceNm <= 0;
+            block.IsWaitCounting = block.WaitRemainingDistanceNm > 0;
+            return !block.IsWaitCounting;
         }
 
         return true;

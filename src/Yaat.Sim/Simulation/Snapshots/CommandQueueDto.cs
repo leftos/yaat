@@ -61,6 +61,15 @@ public sealed class CommandBlockDto
     public required bool IsWaitBlock { get; init; }
     public required double WaitRemainingSeconds { get; init; }
     public required double WaitRemainingDistanceNm { get; init; }
+
+    /// <summary>
+    /// Whether the block's WAIT/WAITD countdown is running (<see cref="CommandBlock.IsWaitCounting"/>), display-only so a
+    /// restore that lands on a snapshot shows the same countdown as before it. Additive, no schema bump: false (omitted)
+    /// in older snapshots, read as not counting.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsWaitCounting { get; init; }
+
     public required string Description { get; init; }
     public required string NaturalDescription { get; init; }
     public string? SourceCommandText { get; init; }

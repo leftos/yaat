@@ -60,6 +60,7 @@ public class SplitBlockPreservationTests : IDisposable
         ["WaitRemainingDistanceNm"] = "copied",
         ["TrackApplied"] = "copied",
         ["WaitingForRelease"] = "copied",
+        ["IsWaitCounting"] = "copied",
         ["IsApplied"] = "copied",
         ["IsPassed"] = "copied",
         ["TriggerMet"] = "copied",
@@ -125,6 +126,7 @@ public class SplitBlockPreservationTests : IDisposable
         original.TriggerClosestApproach = 3.25;
         original.TrackApplied = true;
         original.WaitingForRelease = true;
+        original.IsWaitCounting = true;
 
         // A fresh immediate vertical supersede conflicts with the CM half only, so the block is split.
         ParseResult<CompoundCommand> supersede = CommandParser.ParseCompound("CM 080");
@@ -156,6 +158,7 @@ public class SplitBlockPreservationTests : IDisposable
         Assert.Equal(3.25, survivor.TriggerClosestApproach);
         Assert.True(survivor.TrackApplied, "TrackApplied guard lost — an already-fired handoff would re-dispatch");
         Assert.True(survivor.WaitingForRelease, "WaitingForRelease lost — the RPO would be told of the same wait twice");
+        Assert.True(survivor.IsWaitCounting);
         Assert.False(survivor.IsApplied);
     }
 

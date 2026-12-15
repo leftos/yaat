@@ -16,6 +16,16 @@ using Yaat.Sim.Situation;
 
 namespace Yaat.Client.Models;
 
+/// <summary>One queued command in the expanded aircraft row.</summary>
+/// <param name="Number">"[n]", or empty for an active command.</param>
+/// <param name="Reason">What it waits on, at the clock the row was composed for.</param>
+/// <param name="Command">What it does.</param>
+public sealed record PendingCommandRow(string Number, string Reason, string Command)
+{
+    internal static PendingCommandRow From(PendingCommandItem item, double scenarioElapsedSeconds) =>
+        new(item.Number == 0 ? "" : $"[{item.Number}]", PendingCommandText.ReasonText(item, scenarioElapsedSeconds), item.Command);
+}
+
 public partial class AircraftModel : ObservableObject, IMenuAircraft
 {
     private static readonly ILogger Log = AppLog.CreateLogger("AircraftModel");
@@ -447,8 +457,45 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         return status;
     }
 
+    /// <summary>The queued commands as one line each (<see cref="PendingCommandText.Line"/>), composed by <see cref="RefreshPendingText"/>.</summary>
     [ObservableProperty]
     private string _pendingCommands = "";
+
+    /// <summary>The queued commands as the expanded row's columns, composed by <see cref="RefreshPendingText"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingRows))]
+    private IReadOnlyList<PendingCommandRow> _pendingRows = [];
+
+    public bool HasPendingRows => PendingRows.Count > 0;
+
+    /// <summary>The queued commands as the server last sent them; <see cref="RefreshPendingText"/> turns them into text.</summary>
+    public IReadOnlyList<PendingCommandItem> PendingItems { get; private set; } = [];
+
+    /// <summary>True when a queued command's timer runs, so its text changes with the scenario clock alone.</summary>
+    public bool HasPendingTimer => PendingItems.Any(i => i.FiresAtSeconds is not null);
+
+    /// <summary>
+    /// Composes <see cref="PendingCommands"/> and <see cref="PendingRows"/> from <see cref="PendingItems"/> at a scenario
+    /// second. Each is assigned only when its text changed; returns whether either did.
+    /// </summary>
+    public bool RefreshPendingText(double scenarioElapsedSeconds)
+    {
+        string text = string.Join("\n", PendingItems.Select(i => PendingCommandText.Line(i, scenarioElapsedSeconds)));
+        bool textChanged = text != PendingCommands;
+        if (textChanged)
+        {
+            PendingCommands = text;
+        }
+
+        PendingCommandRow[] rows = [.. PendingItems.Select(i => PendingCommandRow.From(i, scenarioElapsedSeconds))];
+        bool rowsChanged = !rows.SequenceEqual(PendingRows);
+        if (rowsChanged)
+        {
+            PendingRows = rows;
+        }
+
+        return textChanged || rowsChanged;
+    }
 
     [ObservableProperty]
     private string _currentPhase = "";
@@ -1631,7 +1678,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             Note = dto.Note,
             FlightRules = dto.FlightRules,
             Status = dto.Status,
-            PendingCommands = dto.PendingCommands,
+            PendingItems = dto.PendingItems,
             CurrentPhase = dto.CurrentPhase,
             AssignedRunway = dto.AssignedRunway,
             IsOnGround = dto.IsOnGround,
@@ -1819,7 +1866,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         Note = dto.Note;
         FlightRules = dto.FlightRules;
         Status = dto.Status;
-        PendingCommands = dto.PendingCommands;
+        PendingItems = dto.PendingItems;
         CurrentPhase = dto.CurrentPhase;
         AssignedRunway = dto.AssignedRunway;
         IsOnGround = dto.IsOnGround;

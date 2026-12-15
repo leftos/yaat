@@ -320,7 +320,7 @@ A **queued pattern entry** (`ELD`/`ERD`/`ELC`/`ERC`/`ELB`/`ERB`/`EF`) or **queue
 
 `CFIX` also leaves it queued: a crossing restriction annotates the route rather than replacing it, so a chain such as `CFIX NRRLI 210 280; CFIX WWAVS 160 280` stacks on the route without disturbing a queued clearance or an active `DCT`.
 
-`SHOWAT` (alias `SHOWCOND`) lists the conditional list with each entry's live status; the same entries appear in the **Pending Cmds** column. To wipe the whole list, issue **`CXL`** (or `CLR`, `DELAT`, `DELCOND`, `DC`) as a follow-up command:
+`SHOWAT` (alias `SHOWCOND`) lists the conditional list with what each entry waits on (`in 0:42` for a `WAIT`, counting down, `at PANES`, `after [1]`; the table is in the User Guide's conditional-list section); the same entries appear in the **Pending Cmds** column. To wipe the whole list, issue **`CXL`** (or `CLR`, `DELAT`, `DELCOND`, `DC`) as a follow-up command:
 
 ```
 DM 025

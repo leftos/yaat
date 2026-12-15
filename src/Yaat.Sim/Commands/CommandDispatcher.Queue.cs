@@ -722,6 +722,7 @@ public static partial class CommandDispatcher
         rebuilt.WaitRemainingDistanceNm = block.WaitRemainingDistanceNm;
         rebuilt.TrackApplied = block.TrackApplied;
         rebuilt.WaitingForRelease = block.WaitingForRelease;
+        rebuilt.IsWaitCounting = block.IsWaitCounting;
         rebuilt.IsApplied = block.IsApplied;
         rebuilt.IsPassed = block.IsPassed;
         rebuilt.TriggerMet = block.TriggerMet;

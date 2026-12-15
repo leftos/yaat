@@ -32,7 +32,7 @@ block fails after it was accepted. Read this before changing `FlightPhysics.Upda
 
 All three advancement sites scope to the chain: regime A steps each chain's frontier in frontier order (at most one block passed per chain per tick), `ApplyReadyConditionalBlocks` and `AdvanceQueueWhileIdle` track state per transmission (`TransmissionSet` over stack storage; a queue with more unpassed blocks than it holds tracks them in a heap array, and the small id sets elsewhere count every id as held once full).
 
-A chain that waits never holds another. Blocks with no id (hand-built, or restored from before ids) form one chain under id 0. Both counter-cases (the pre-armed block and the chain behind it) are pinned by tests. `SHOWAT` shows another transmission's running block as `[Active]`, unnumbered and not deletable.
+A chain that waits never holds another. Blocks with no id (hand-built, or restored from before ids) form one chain under id 0. Both counter-cases (the pre-armed block and the chain behind it) are pinned by tests. `SHOWAT` shows another transmission's running block as `[Active]`, unnumbered and not deletable. A block held behind an earlier one of its chain shows `after [n]` (or `after active`), with its own condition after it when that is still unmet.
 
 **Follow-on blocks hold the chain.** `JRADO`, `JRADI`, `JAWY` and `DEPART` each queue a block that fires at the intercept or the fix.
 

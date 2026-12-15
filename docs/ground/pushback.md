@@ -364,7 +364,7 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
 
     Once one is held, every other scripted deferral the pushback would reject (`PushbackRejects`: it reaches the phase gate, `CommandDispatcher.ReachesPhaseGate`, and the gate answers `Rejected`, or it is a `PUSHP`, which the gate lets through for its handler to refuse) is held with it, because a refused command dispatched mid-tow is lost. Held commands are released in the order their timers expired.
 
-    Commands that never reach the gate (`SN`, squawk, strip ops) fire on time, and instructor-typed commands still interrupt the tow. The terminal shows "{command} held until pushback completes" when a hold starts, and the conditional list shows the held command as "in 0s". `SfoPushbackWaitHoldTests` pins it.
+    Commands that never reach the gate (`SN`, squawk, strip ops) fire on time, and instructor-typed commands still interrupt the tow. The terminal shows "{command} held until pushback completes" when a hold starts, and the conditional list shows the held command as "after pushback". `SfoPushbackWaitHoldTests` pins it.
 - **Snapshot.**
 
   `TugReleasePhaseDto` (discriminator `TugRelease`) carries only `Kind` (push or pull); the speed, tug headings and towbar rates are the aircraft's own. It is new and additive, so no schema bump.

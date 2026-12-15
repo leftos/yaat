@@ -943,7 +943,7 @@ public partial class MainViewModel
         int delayed = 0;
         foreach (AircraftDto dto in bootstrap.Aircraft)
         {
-            var model = AircraftModel.FromDto(dto, ComputeDistance);
+            AircraftModel model = CreateAircraftModel(dto);
             ApplyAutoClearedToLand(model);
             Aircraft.Add(model);
             if (model.IsDelayed)

@@ -253,7 +253,7 @@ public partial class MainViewModel
         {
             foreach (AircraftDto dto in result.Aircraft)
             {
-                var model = Models.AircraftModel.FromDto(dto, ComputeDistance);
+                Models.AircraftModel model = CreateAircraftModel(dto);
                 ApplyAutoClearedToLand(model);
                 Aircraft.Add(model);
             }
@@ -1058,7 +1058,7 @@ public partial class MainViewModel
         {
             foreach (AircraftDto dto in result.Aircraft)
             {
-                var model = Models.AircraftModel.FromDto(dto, ComputeDistance);
+                Models.AircraftModel model = CreateAircraftModel(dto);
                 ApplyAutoClearedToLand(model);
                 Aircraft.Add(model);
             }

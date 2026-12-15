@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Each queued command shows what it waits on, with a live countdown for timers, in the Aircraft List, the Scope's queue badge, RPO QUEUE and SHOWAT.
+
 ### Fixed
 
 - RTIS with a clock position, such as "RTIS 3 5 N C172", is sent as typed even when live callsigns contain that number.

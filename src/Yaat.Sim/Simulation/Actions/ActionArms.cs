@@ -221,7 +221,7 @@ internal static class ActionArms
     /// </summary>
     public static CommandResult ShowQueued(ArmContext ctx)
     {
-        List<string> lines = ConditionalList.ToLines(ctx.Aircraft!, liveCountdown: true);
+        List<string> lines = ConditionalList.ToLines(ctx.Aircraft!, ctx.Engine.Scenario?.ElapsedSeconds ?? 0);
         if (lines.Count == 0)
         {
             lines.Add("No pending commands");

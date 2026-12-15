@@ -16,6 +16,7 @@ using Yaat.Client.Views.Scope.Dock;
 using Yaat.Client.Views.Scope.Profiles;
 using Yaat.Client.Views.Scope.Toolbar;
 using Yaat.Sim;
+using Yaat.Sim.Commands;
 
 namespace Yaat.Client.UI.Tests.Views;
 
@@ -329,7 +330,7 @@ public class ScopeDockTests
 
         Assert.Empty(list.Rows);
 
-        main.OnAircraftUpdated(QueuedDto("UAL1", ""));
+        main.OnAircraftUpdated(QueuedDto("UAL1"));
         Dispatcher.UIThread.RunJobs();
 
         Assert.Empty(list.Rows);
@@ -389,7 +390,7 @@ public class ScopeDockTests
             Settle(window);
             Assert.Contains("1200*SKW5         MCI", Texts(CardOf(window, ScopeToolbarButtons.ViewCaName)));
 
-            main.OnAircraftUpdated(QueuedDto("N123", ""));
+            main.OnAircraftUpdated(QueuedDto("N123"));
             Settle(window);
 
             Assert.True(intruder.HasFlightPlan);
@@ -412,7 +413,7 @@ public class ScopeDockTests
             ScopeTestFixture.AddAircraft(main, "UAL1", 9000);
             ScopeTestFixture.AddAircraft(main, "AAL22", 9000);
             // The first update gives UAL1 the update's track and plan; the second repeats them.
-            main.OnAircraftUpdated(QueuedDto("UAL1", ""));
+            main.OnAircraftUpdated(QueuedDto("UAL1"));
             main.RunViewCommand(".view ca on");
             ConflictListViewModel list = scope.DockViews.OfType<ConflictListViewModel>().Single();
             main.ApplyConflictAlerts([OwnedStarsPair("CA_AAL22_UAL1", "UAL1", "AAL22")]);
@@ -420,7 +421,7 @@ public class ScopeDockTests
             IReadOnlyList<ConflictListRow> before = list.Rows;
             Assert.NotEmpty(before);
 
-            main.OnAircraftUpdated(QueuedDto("UAL1", ""));
+            main.OnAircraftUpdated(QueuedDto("UAL1"));
             Settle(window);
 
             Assert.Same(before, list.Rows);
@@ -474,7 +475,7 @@ public class ScopeDockTests
         }
     }
 
-    private static AircraftDto QueuedDto(string callsign, string pendingCommands) =>
+    private static AircraftDto QueuedDto(string callsign, params PendingCommandItem[] pendingItems) =>
         new()
         {
             Callsign = callsign,
@@ -491,7 +492,7 @@ public class ScopeDockTests
             Route = "",
             FlightRules = "IFR",
             Status = "Active",
-            PendingCommands = pendingCommands,
+            PendingItems = pendingItems,
         };
 
     [AvaloniaFact]
@@ -511,12 +512,18 @@ public class ScopeDockTests
             Assert.Contains("PILOT LENS · RPO QUEUE 1", Texts(card));
             Assert.Contains("UAL1549 AT MENLO DM 040 wait", Texts(card));
 
-            main.OnAircraftUpdated(QueuedDto("UAL1549", "[1] AT MENLO DM 040\n[2] CM 050"));
+            main.OnAircraftUpdated(
+                QueuedDto(
+                    "UAL1549",
+                    new PendingCommandItem(1, "at MENLO", "Descend and maintain 4,000", null),
+                    new PendingCommandItem(2, "after [1]", "Climb and maintain 5,000", null)
+                )
+            );
             Settle(window);
 
-            Assert.Equal("[1] AT MENLO DM 040\n[2] CM 050", ac.PendingCommands);
+            Assert.Equal("[1] at MENLO: Descend and maintain 4,000\n[2] after [1]: Climb and maintain 5,000", ac.PendingCommands);
             Assert.Contains("PILOT LENS · RPO QUEUE 2", Texts(card));
-            Assert.Contains("UAL1549 CM 050 wait", Texts(card));
+            Assert.Contains("UAL1549 after [1]: Climb and maintain 5,000 wait", Texts(card));
 
             main.RunViewCommand(".view rpoq off");
             Settle(window);
@@ -764,7 +771,7 @@ public class ScopeDockTests
             RpoQueueViewModel queue = scope.DockViews.OfType<RpoQueueViewModel>().Single();
 
             main.RunViewCommand(".view rpoq off");
-            main.OnAircraftUpdated(QueuedDto("UAL1549", "[1] AT MENLO DM 040"));
+            main.OnAircraftUpdated(QueuedDto("UAL1549", new PendingCommandItem(1, "at MENLO", "Descend and maintain 4,000", null)));
             Settle(window);
 
             Assert.Empty(queue.Rows);

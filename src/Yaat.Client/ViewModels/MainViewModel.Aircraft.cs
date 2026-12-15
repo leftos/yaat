@@ -112,11 +112,13 @@ public partial class MainViewModel
     private static bool IsReached(TerminalEntry entry, double position) => (entry.ElapsedSeconds ?? 0) <= position;
 
     /// <summary>
-    /// Re-evaluates the recorded lines whenever the playback position moves (load, play, seek either way): moving forward
-    /// reveals the lines it reached for appending; moving back past a line rebuilds the terminal to hide it.
+    /// Moves the queued commands' countdowns to the new second, then re-evaluates the recorded lines, whenever the playback
+    /// position moves (load, play, seek either way): moving forward reveals the lines it reached for appending; moving back
+    /// past a line rebuilds the terminal to hide it.
     /// </summary>
     partial void OnScenarioElapsedSecondsChanged(double oldValue, double newValue)
     {
+        RefreshPendingTimers(newValue);
         if (_recordedTerminalEntries.Count == 0)
         {
             return;
@@ -134,6 +136,35 @@ public partial class MainViewModel
         {
             TerminalFilterChanged?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// Recomposes the pending text of every aircraft with a running timer: the server sends only the second a timer ends, so
+    /// the clock alone moves the countdown, forward or back.
+    /// </summary>
+    private void RefreshPendingTimers(double scenarioElapsedSeconds)
+    {
+        bool anyChanged = false;
+        foreach (AircraftModel aircraft in Aircraft)
+        {
+            if (aircraft.HasPendingTimer)
+            {
+                anyChanged |= aircraft.RefreshPendingText(scenarioElapsedSeconds);
+            }
+        }
+
+        if (anyChanged)
+        {
+            ScheduleAircraftModelUpdated();
+        }
+    }
+
+    /// <summary>A model of an aircraft new to the list, its pending text composed at the current scenario second.</summary>
+    private AircraftModel CreateAircraftModel(AircraftDto dto)
+    {
+        var model = AircraftModel.FromDto(dto, ComputeDistance);
+        model.RefreshPendingText(ScenarioElapsedSeconds);
+        return model;
     }
 
     /// <summary>The recorded lines reached between the two positions, in terminal order with their collection indexes.</summary>
@@ -371,6 +402,7 @@ public partial class MainViewModel
                 bool wasGhostOverlay = existing.IsGhostOverlay;
                 bool wasOnGround = existing.IsOnGround;
                 existing.UpdateFromDto(dto, ComputeDistance);
+                existing.RefreshPendingText(ScenarioElapsedSeconds);
                 ApplyAutoClearedToLand(existing);
                 ApplyDelayedSpawnTransition(wasDelayed, existing.IsDelayed);
                 EvaluateCfrAlerts(existing, wasOnGround);
@@ -382,7 +414,7 @@ public partial class MainViewModel
             }
             else
             {
-                var model = AircraftModel.FromDto(dto, ComputeDistance);
+                AircraftModel model = CreateAircraftModel(dto);
                 ApplyAutoClearedToLand(model);
                 // ConflictPeerCallsign rides its own broadcast, not AircraftDto, so a conflict that
                 // opened before this aircraft's first update has to be applied here. The ATPA pairing
@@ -625,7 +657,7 @@ public partial class MainViewModel
         int delayed = 0;
         foreach (AircraftDto dto in manifest)
         {
-            var model = AircraftModel.FromDto(dto, ComputeDistance);
+            AircraftModel model = CreateAircraftModel(dto);
             ApplyAutoClearedToLand(model);
             Aircraft.Add(model);
             if (model.IsDelayed)
@@ -711,6 +743,7 @@ public partial class MainViewModel
                 bool wasUnsupported = existing.IsUnsupported;
                 bool wasGhostOverlay = existing.IsGhostOverlay;
                 existing.UpdateFromDto(dto, ComputeDistance);
+                existing.RefreshPendingText(ScenarioElapsedSeconds);
                 ApplyAutoClearedToLand(existing);
                 ApplyDelayedSpawnTransition(wasDelayed, existing.IsDelayed);
                 if (existing.IsDelayed != wasDelayed || existing.IsUnsupported != wasUnsupported || existing.IsGhostOverlay != wasGhostOverlay)
@@ -720,7 +753,7 @@ public partial class MainViewModel
             }
             else
             {
-                var model = AircraftModel.FromDto(dto, ComputeDistance);
+                AircraftModel model = CreateAircraftModel(dto);
                 ApplyAutoClearedToLand(model);
                 // ConflictPeerCallsign rides its own broadcast, not AircraftDto, so a conflict that
                 // opened before this aircraft's first update has to be applied here. The ATPA pairing

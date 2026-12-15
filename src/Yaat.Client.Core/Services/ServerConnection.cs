@@ -1368,7 +1368,9 @@ public record AircraftDto
     public string FlightRules { get; init; } = "";
     public string Status { get; init; } = "";
     public string Remarks { get; init; } = "";
-    public string PendingCommands { get; init; } = "";
+
+    /// <summary>The aircraft's queued commands and what each waits on, in list order; empty when nothing is pending.</summary>
+    public IReadOnlyList<Yaat.Sim.Commands.PendingCommandItem> PendingItems { get; init; } = [];
     public string NavigatingTo { get; init; } = "";
     public string CurrentPhase { get; init; } = "";
     public string AssignedRunway { get; init; } = "";
