@@ -6,11 +6,6 @@
 
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext+1 — Urgent · Gate, test-all and CI runs
 
-## Missed approach legs (feat/missed-approach)
-
-- [ ] YAAT-3751 Fly published missed approaches leg by leg as CIFP codes them (feat/missed-approach) · release vNext
-  - [ ] YAAT-3770 Merge feat/missed-approach to main (#1445) · release vNext
-
 ## YAATEdit in YAAT
 
 ### M1 Scenario editor (9/9 done)
@@ -1063,6 +1058,7 @@
 - [ ] YAAT-219 Map 'follow <description>' to FOLLOW and 'follow X, cleared visual' to CVA FOLLOW
 - [ ] YAAT-218 Map spoken 'follow <callsign>' on the ground to FOLLOWG by aircraft state
 - [ ] YAAT-3702 Ship the remaining FAA MissingRule phrasings from the phraseology coverage audit
+- [ ] YAAT-3824 Recognize CNCLALT and the at-or-above floor on pattern entries and CVA in speech
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1262,7 +1258,6 @@
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3801 ATC-assigned altitude restriction on pattern entry/visual approach · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -1722,6 +1717,7 @@
 - [ ] YAAT-1113 Group MenuSession's solo-training fields to bring it under five parameters
 - [ ] YAAT-2258 Split FavoritesBarView.ShowEditFlyout and ShowEditBlankFlyout under the 100-line limit
 - [ ] YAAT-2284 Treat squawk 1276 as a special-purpose code in the client's mismatch check
+- [ ] YAAT-3823 Add CNCLALT and an at-or-above floor field to the pattern-entry and CVA menus
 
 ## Client-driver MCP and automation pipe
 
@@ -1979,6 +1975,8 @@
 - [ ] YAAT-2960 Split CommandDispatcher.ApplyCommandCore under the function length limit
 - [ ] YAAT-3739 Restore the lost P/CG "CLEAR OF THE RUNWAY" text in the local 7110.65 reference
 - [ ] YAAT-3758 Keep the owner's release placement when triage places a user submission
+- [ ] YAAT-3822 Split the over-long pattern, final-approach and verbalizer functions under the 100-line limit
+- [ ] YAAT-3825 Quote ParseCva's real refusal text in COMMANDS.md
 
 ## GuideCapture, release and Discord tooling
 
