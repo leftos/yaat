@@ -18,15 +18,18 @@ public static class ProgrammedFixResolver
     )
     {
         var fixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        NavigationDatabase navDb = NavigationDatabase.Instance;
 
         if (!string.IsNullOrEmpty(route))
         {
             ExpandRouteInto(fixes, route);
+            foreach (string name in RouteExpander.Expand(route, navDb, includeAllTransitionsOnMismatch: false))
+            {
+                fixes.Add(name);
+            }
         }
 
         string? resolvedRunway = destinationRunway;
-
-        NavigationDatabase navDb = NavigationDatabase.Instance;
 
         if (!string.IsNullOrEmpty(expectedApproach))
         {
@@ -80,9 +83,9 @@ public static class ProgrammedFixResolver
     }
 
     /// <summary>
-    /// Expands a filed route string into fix names. Handles dot-notation (FIX.AIRWAY) and
-    /// bare airways, but does NOT expand SID/STAR procedure tokens — those are handled
-    /// separately via activeStarId and the approach pipeline.
+    /// Adds the fix names a filed route string contributes without procedure expansion: dot-notation (FIX.AIRWAY), bare
+    /// airways and military routes, with every other token — a procedure name included — as it stands. The fixes of a
+    /// filed SID or STAR are added by <see cref="Resolve"/> through <see cref="RouteExpander.Expand"/>.
     /// </summary>
     private static void ExpandRouteInto(HashSet<string> fixes, string route)
     {

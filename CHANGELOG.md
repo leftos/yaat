@@ -14,6 +14,8 @@
 - TAXI follows each taxiway as drawn at airports such as ATL, LAX, MDW and SEA, and holds short on both names of a shared taxiway.
 - A scenario's ARWY trigger set for after the start now changes the room's active runways at its time, and again after a restart.
 - CRC aliases no longer go missing when Settings is applied while they are still loading.
+- A direct to a fix inside the filed SID, STAR or airway is accepted without DCTF and keeps the rest of the filed route.
+- Once an approach is cleared, DCT takes the fixes of its missed approach without DCTF.
 
 ## v0.21.5-beta [2026/12/14]
 

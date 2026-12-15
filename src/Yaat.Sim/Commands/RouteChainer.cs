@@ -19,21 +19,8 @@ public static class RouteChainer
             return;
         }
 
-        string lastFix = resolved[^1].Name;
         string[] routeTokens = aircraftRoute.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        int matchIndex = -1;
-
-        for (int i = 0; i < routeTokens.Length; i++)
-        {
-            // Route entries may have altitude/speed constraints like "FIX.A50"
-            string fixPart = routeTokens[i].Split('.')[0].ToUpperInvariant();
-            if (fixPart == lastFix)
-            {
-                matchIndex = i;
-                break;
-            }
-        }
-
+        int matchIndex = FindRouteToken(routeTokens, resolved[^1].Name);
         if (matchIndex < 0 || matchIndex >= routeTokens.Length - 1)
         {
             return;
@@ -43,8 +30,71 @@ public static class RouteChainer
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string remainder = string.Join(' ', routeTokens.Skip(matchIndex + 1));
         List<string> expanded = RouteExpander.Expand(remainder, navDb, includeAllTransitionsOnMismatch: false);
+        AppendResolvedFixes(resolved, expanded, navDb);
+    }
 
-        foreach (string fixName in expanded)
+    /// <summary>
+    /// Like <see cref="AppendRouteRemainder"/>, but when the last resolved fix is not a literal token of the filed route, finds
+    /// it in the fully expanded route — a fix of a filed SID or STAR, or in the middle of an airway — and appends the fixes
+    /// after its last occurrence. Nothing is appended when the route does not contain the fix.
+    /// </summary>
+    public static void AppendFiledRouteRemainder(List<ResolvedFix> resolved, string aircraftRoute)
+    {
+        if (resolved.Count == 0)
+        {
+            return;
+        }
+
+        string lastFix = resolved[^1].Name;
+        string[] routeTokens = aircraftRoute.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (FindRouteToken(routeTokens, lastFix) >= 0)
+        {
+            AppendRouteRemainder(resolved, aircraftRoute);
+            return;
+        }
+
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        List<string> expanded = RouteExpander.Expand(aircraftRoute, navDb, includeAllTransitionsOnMismatch: false);
+        int matchIndex = FindLastOccurrence(expanded, lastFix);
+        if (matchIndex < 0 || matchIndex >= expanded.Count - 1)
+        {
+            return;
+        }
+
+        AppendResolvedFixes(resolved, expanded.Skip(matchIndex + 1), navDb);
+    }
+
+    private static int FindRouteToken(string[] routeTokens, string fixName)
+    {
+        for (int i = 0; i < routeTokens.Length; i++)
+        {
+            // Route entries may have altitude/speed constraints like "FIX.A50"
+            string fixPart = routeTokens[i].Split('.')[0].ToUpperInvariant();
+            if (fixPart == fixName)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindLastOccurrence(List<string> expanded, string fixName)
+    {
+        for (int i = expanded.Count - 1; i >= 0; i--)
+        {
+            if (expanded[i].Equals(fixName, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static void AppendResolvedFixes(List<ResolvedFix> resolved, IEnumerable<string> fixNames, NavigationDatabase navDb)
+    {
+        foreach (string fixName in fixNames)
         {
             if (resolved.Count > 0 && fixName.Equals(resolved[^1].Name, StringComparison.OrdinalIgnoreCase))
             {

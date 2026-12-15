@@ -1795,7 +1795,8 @@ public class DescendViaSpeedResumeTests
 
     /// <summary>
     /// A direct refused at its arm, as one fired from a queued block is with no dry run ahead of it, leaves the floor and the
-    /// published-speed memory: the aircraft is still on the procedure.
+    /// published-speed memory: the aircraft is still on the procedure. The refusal comes from SUNOL, a fix that is not on the
+    /// filed route.
     /// </summary>
     [Fact]
     public void CrossedFloor_RefusedDirect_KeepsTheFloor()
@@ -1803,7 +1804,7 @@ public class DescendViaSpeedResumeTests
         OakesHarness harness = PastHhart();
         AircraftState aircraft = harness.Aircraft;
         double? lastProcedureSpeed = aircraft.Procedure.LastProcedureSpeedKts;
-        SendOk(harness, $"AT ODISS DCT {Boppr}");
+        SendOk(harness, "AT ODISS DCT SUNOL");
 
         CommandResult result = aircraft.Queue.Blocks[^1].ApplyAction!(aircraft, true);
 

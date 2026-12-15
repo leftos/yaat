@@ -101,4 +101,39 @@ public class ProgrammedFixResolverTests
         Assert.Contains("SUNOL", result);
         Assert.Contains("MODESTO", result);
     }
+
+    [Fact]
+    public void Resolve_RouteWithNamedSidAndStar_IncludesTheProceduresFixes()
+    {
+        HashSet<string> result = ProgrammedFixResolver.Resolve("BULL3 NTELL FRAME TTE HIHWY IVINS2", null, null, null, null, null, null);
+
+        Assert.Contains("MAIDD", result);
+        Assert.Contains("IVINS", result);
+        Assert.Contains("IVINS2", result);
+    }
+
+    [Fact]
+    public void GetProgrammedFixes_ExpectedApproach_DoesNotIncludeMissedApproachFixes()
+    {
+        var aircraft = new AircraftState
+        {
+            Callsign = "N739TW",
+            AircraftType = "C172",
+            Position = new LatLon(37.5, -121.8),
+            TrueHeading = new TrueHeading(170),
+            Altitude = 6500,
+            FlightPlan = new AircraftFlightPlan
+            {
+                Departure = "KPAO",
+                Destination = "KDTA",
+                Route = "EACKS",
+            },
+            Approach = new AircraftApproachState { Expected = "D17" },
+        };
+
+        HashSet<string> fixes = aircraft.GetProgrammedFixes();
+
+        Assert.Contains("EACKS", fixes);
+        Assert.DoesNotContain("DUDTE", fixes);
+    }
 }

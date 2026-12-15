@@ -410,6 +410,7 @@ With `false`, the SID body emits, the `[OAK,…]` hints are suppressed on the mi
 | `DepartureClearanceHandler.BuildFallbackNavTargets` | **`false`** (via `ExpandRouteForNavigation`) | NavData fallback when CIFP can't supply SID legs. |
 | `DepartureClearanceHandler.AppendPostSidEnrouteFixes` | **`false`** | Post-SID enroute portion of a departure clearance. |
 | `RouteChainer` (`:42`) | **`false`** | Chaining a route onto the active navigation. |
+| `ProgrammedFixResolver.Resolve` | **`false`** | The fixes of a SID or STAR named in the filed route, counted as programmed. |
 | `ArrivalRouteResolver` (`:29`) | **`false`** | Materializing a scenario aircraft's filed route. |
 
 **Rule: any new caller that produces a flying route must pass `false`.** Only autocomplete/UI/speech paths want `true`.

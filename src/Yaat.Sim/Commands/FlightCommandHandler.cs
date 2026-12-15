@@ -46,6 +46,38 @@ internal static class FlightCommandHandler
         string.Join(", ", fixes.Select(f => PhraseologyVerbalizer.FixDisplayTextUpper(f.Name)));
 
     /// <summary>
+    /// The typed fixes of a direct (<paramref name="fixes"/> up to <paramref name="typedFixCount"/>) that are not programmed
+    /// for <paramref name="aircraft"/>. Empty when every one is programmed, or when the aircraft has no programmed fixes.
+    /// </summary>
+    internal static List<ResolvedFix> UnprogrammedTypedFixes(AircraftState aircraft, IReadOnlyList<ResolvedFix> fixes, int typedFixCount)
+    {
+        HashSet<string> programmed = aircraft.GetProgrammedFixes();
+        if (programmed.Count == 0)
+        {
+            return [];
+        }
+
+        return [.. fixes.Take(typedFixCount).Where(f => !programmed.Contains(f.Name))];
+    }
+
+    /// <summary>
+    /// Whether a direct-to command's typed fixes are all programmed for <paramref name="aircraft"/>: true for a DCT, TLDCT,
+    /// TRDCT or ADCT with none unprogrammed, false for any other command.
+    /// </summary>
+    internal static bool DirectTypedFixesAreProgrammed(ParsedCommand command, AircraftState aircraft)
+    {
+        (IReadOnlyList<ResolvedFix>? fixes, int typedFixCount) = command switch
+        {
+            DirectToCommand cmd => (cmd.Fixes, cmd.TypedFixCount),
+            TurnLeftDirectToCommand cmd => (cmd.Fixes, cmd.TypedFixCount),
+            TurnRightDirectToCommand cmd => (cmd.Fixes, cmd.TypedFixCount),
+            AppendDirectToCommand cmd => (cmd.Fixes, cmd.TypedFixCount),
+            _ => (null, 0),
+        };
+        return (fixes is not null) && (UnprogrammedTypedFixes(aircraft, fixes, typedFixCount).Count == 0);
+    }
+
+    /// <summary>
     /// Minimum speed (KIAS) ATC may assign a helicopter via a radar speed instruction
     /// (7110.65 §5-7-3.e: "assign a speed not less than 60 knots"). A plain SPD below this is
     /// floored to it; a forced assignment (SPEEDF, or the SPEEDN / SPDN / SLN teleport) bypasses
@@ -1339,15 +1371,11 @@ internal static class FlightCommandHandler
     {
         if (validateDctFixes)
         {
-            HashSet<string> programmed = aircraft.GetProgrammedFixes();
-            if (programmed.Count > 0)
+            List<ResolvedFix> unprogrammed = UnprogrammedTypedFixes(aircraft, cmd.Fixes, cmd.TypedFixCount);
+            if (unprogrammed.Count > 0)
             {
-                var unprogrammed = cmd.Fixes.Take(cmd.TypedFixCount).Where(f => !programmed.Contains(f.Name)).ToList();
-                if (unprogrammed.Count > 0)
-                {
-                    string names = FixListCommas(unprogrammed);
-                    return new CommandResult(false, $"Fix {names} not programmed — use DCTF to override");
-                }
+                string names = FixListCommas(unprogrammed);
+                return new CommandResult(false, $"Fix {names} not programmed — use DCTF to override");
             }
         }
 
@@ -1371,7 +1399,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AssignedMagneticHeading = null;
         var resolved = cmd.Fixes.ToList();
         int originalCount = resolved.Count;
-        RouteChainer.AppendRouteRemainder(resolved, aircraft.FlightPlan.Route);
+        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
         foreach (ResolvedFix? fix in resolved)
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
@@ -1699,15 +1727,11 @@ internal static class FlightCommandHandler
     {
         if (validateDctFixes)
         {
-            HashSet<string> programmed = aircraft.GetProgrammedFixes();
-            if (programmed.Count > 0)
+            List<ResolvedFix> unprogrammed = UnprogrammedTypedFixes(aircraft, fixes, typedFixCount);
+            if (unprogrammed.Count > 0)
             {
-                var unprogrammed = fixes.Take(typedFixCount).Where(f => !programmed.Contains(f.Name)).ToList();
-                if (unprogrammed.Count > 0)
-                {
-                    string names = FixListCommas(unprogrammed);
-                    return new CommandResult(false, $"Fix {names} not programmed — use DCTF to override");
-                }
+                string names = FixListCommas(unprogrammed);
+                return new CommandResult(false, $"Fix {names} not programmed — use DCTF to override");
             }
         }
 
@@ -1727,7 +1751,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.PreferredTurnDirection = direction;
         var resolved = fixes.ToList();
         int originalCount = resolved.Count;
-        RouteChainer.AppendRouteRemainder(resolved, aircraft.FlightPlan.Route);
+        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
         foreach (ResolvedFix? fix in resolved)
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
@@ -1757,7 +1781,7 @@ internal static class FlightCommandHandler
         aircraft.Targets.AssignedMagneticHeading = null;
         var resolved = cmd.Fixes.ToList();
         int originalCount = resolved.Count;
-        RouteChainer.AppendRouteRemainder(resolved, aircraft.FlightPlan.Route);
+        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
         foreach (ResolvedFix? fix in resolved)
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
@@ -2372,21 +2396,17 @@ internal static class FlightCommandHandler
     {
         if (validateDctFixes)
         {
-            HashSet<string> programmed = aircraft.GetProgrammedFixes();
-            if (programmed.Count > 0)
+            List<ResolvedFix> unprogrammed = UnprogrammedTypedFixes(aircraft, cmd.Fixes, cmd.TypedFixCount);
+            if (unprogrammed.Count > 0)
             {
-                var unprogrammed = cmd.Fixes.Take(cmd.TypedFixCount).Where(f => !programmed.Contains(f.Name)).ToList();
-                if (unprogrammed.Count > 0)
-                {
-                    string badNames = FixListCommas(unprogrammed);
-                    return new CommandResult(false, $"Fix {badNames} not programmed — use DCTF to override");
-                }
+                string badNames = FixListCommas(unprogrammed);
+                return new CommandResult(false, $"Fix {badNames} not programmed — use DCTF to override");
             }
         }
 
         var resolved = cmd.Fixes.ToList();
         int originalCount = resolved.Count;
-        RouteChainer.AppendRouteRemainder(resolved, aircraft.FlightPlan.Route);
+        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
         // A route holding only the clearance-limit direct has run out: the fixes replace the direct rather than follow it.
         bool routeRanOut = !aircraft.Targets.HasRouteToFly;
         aircraft.Targets.StripClearanceLimitDirect();
@@ -2426,7 +2446,7 @@ internal static class FlightCommandHandler
     {
         var resolved = cmd.Fixes.ToList();
         int originalCount = resolved.Count;
-        RouteChainer.AppendRouteRemainder(resolved, aircraft.FlightPlan.Route);
+        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
         // A route holding only the clearance-limit direct has run out: the fixes replace the direct rather than follow it.
         bool routeRanOut = !aircraft.Targets.HasRouteToFly;
         aircraft.Targets.StripClearanceLimitDirect();

@@ -7,15 +7,16 @@ namespace Yaat.Sim.Tests;
 
 /// <summary>
 /// YAAT-3795: the programmed-fix check on a DCT, TLDCT/TRDCT or ADCT covers only the fixes the controller typed. The
-/// fixes the parser chains from the filed route after the last typed fix are by definition programmed, even when the
-/// route ends in a named STAR that the programmed set does not expand (a FAT departure filing
-/// "BULL3 NTELL FRAME TTE HIHWY IVINS2", no active STAR).
+/// fixes the parser chains from the filed route after the last typed fix are by definition programmed (a FAT departure
+/// filing "BULL3 NTELL FRAME TTE HIHWY IVINS2", no active STAR).
 /// </summary>
 public class Yaat3795DctTypedFixValidationTests
 {
     private const string FatDepartureRoute = "BULL3 NTELL FRAME TTE HIHWY IVINS2";
 
     private static readonly string[] FrameChain = ["FRAME", "TTE", "HIHWY", "MAIDD", "PEPRZ", "HEVVY", "ROKKR", "ZEPPE", "IVINS"];
+
+    private static readonly string[] StarFixChain = ["MAIDD", "PEPRZ", "HEVVY", "ROKKR", "ZEPPE", "IVINS"];
 
     public Yaat3795DctTypedFixValidationTests()
     {
@@ -49,6 +50,34 @@ public class Yaat3795DctTypedFixValidationTests
         Assert.DoesNotContain("not programmed", result.Message ?? "");
         string[] names = [.. aircraft.Targets.NavigationRoute.Select(t => t.Name)];
         Assert.Equal(FrameChain, names.TakeLast(FrameChain.Length));
+    }
+
+    [Theory]
+    [InlineData("DCT MAIDD")]
+    [InlineData("TLDCT MAIDD")]
+    [InlineData("TRDCT MAIDD")]
+    public void DctToTypedFixInsideNamedStar_AcceptedAndChainsTheRestOfTheStar(string command)
+    {
+        (SimulationEngine engine, AircraftState aircraft) = FatDeparture();
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, command);
+
+        Assert.True(result.Success, $"'{command}' was refused: {result.Message}");
+        Assert.DoesNotContain("not programmed", result.Message ?? "");
+        Assert.Equal(StarFixChain, aircraft.Targets.NavigationRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void AdctToTypedFixInsideNamedStar_AcceptedAndChainsTheRestOfTheStar()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = FatDeparture();
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "ADCT MAIDD");
+
+        Assert.True(result.Success, $"'{result.Message}'");
+        Assert.DoesNotContain("not programmed", result.Message ?? "");
+        string[] names = [.. aircraft.Targets.NavigationRoute.Select(t => t.Name)];
+        Assert.Equal(StarFixChain, names.TakeLast(StarFixChain.Length));
     }
 
     [Theory]

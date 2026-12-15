@@ -1145,7 +1145,11 @@ public class AircraftState
         IReadOnlyList<string>? activeApproachFixNames = null;
         if (Phases?.ActiveApproach?.Procedure is { } activeProc)
         {
-            activeApproachFixNames = ApproachCommandHandler.GetApproachFixNames(activeProc);
+            activeApproachFixNames =
+            [
+                .. ApproachCommandHandler.GetApproachFixNames(activeProc),
+                .. ApproachCommandHandler.GetMissedApproachFixNames(activeProc),
+            ];
         }
 
         return ProgrammedFixResolver.Resolve(

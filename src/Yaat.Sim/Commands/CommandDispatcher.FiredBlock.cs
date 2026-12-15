@@ -50,9 +50,18 @@ public static partial class CommandDispatcher
 
         // Mirror the phase-clear sequence DispatchCompoundCore performs once validation succeeds. We are already past
         // validation here (the block was enqueued via the same dispatcher); the command then applies against the cleared state.
+        DispatchContext applyCtx = ContextAfterClear(cmd, ac, ctx);
         ClearPhaseChainForBlock(ac, [cmd], CommandDescriber.DescribeNatural(cmd));
-        return ApplyCommand(cmd, ac, ctx);
+        return ApplyCommand(cmd, ac, applyCtx);
     }
+
+    /// <summary>
+    /// The context a command applies under once <see cref="ClearPhaseChainForBlock"/> clears the chain ahead of it: DCT-fix
+    /// validation is turned off for a DCT, TLDCT, TRDCT or ADCT whose typed fixes are all programmed on the state before the
+    /// clear, which drops the approach or procedure that programmed them; every other command keeps the context as it is.
+    /// </summary>
+    private static DispatchContext ContextAfterClear(ParsedCommand cmd, AircraftState ac, DispatchContext ctx) =>
+        FlightCommandHandler.DirectTypedFixesAreProgrammed(cmd, ac) ? ctx with { ValidateDctFixes = false } : ctx;
 
     /// <summary>
     /// A command no tower verb claimed: one the then-current phase rejects refuses the block (<see cref="FiredGateRefusal"/>); a
@@ -67,14 +76,16 @@ public static partial class CommandDispatcher
         }
 
         MissedHoldAfterDirect? missedHold = null;
+        DispatchContext applyCtx = ctx;
         if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
         {
             string cancelledBy = string.IsNullOrEmpty(block.SourceText) ? CommandDescriber.DescribeNatural(cmd) : block.SourceText;
             missedHold = MissedHoldAfterPreMapDirect(ac, block.Commands);
+            applyCtx = ContextAfterClear(cmd, ac, ctx);
             ClearPhaseChainForBlock(ac, block.Commands, cancelledBy);
         }
 
-        CommandResult result = ApplyCommand(cmd, ac, ctx);
+        CommandResult result = ApplyCommand(cmd, ac, applyCtx);
         if (result.Success)
         {
             InstallMissedHold(ac, missedHold);

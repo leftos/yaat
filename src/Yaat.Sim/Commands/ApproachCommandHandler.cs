@@ -2172,6 +2172,22 @@ public static class ApproachCommandHandler
         return [.. names];
     }
 
+    /// <summary>The distinct fix names of the procedure's missed approach legs, in the order the legs fly them.</summary>
+    public static IReadOnlyList<string> GetMissedApproachFixNames(CifpApproachProcedure procedure)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new List<string>();
+        foreach (CifpLeg leg in procedure.MissedApproachLegs)
+        {
+            if (!string.IsNullOrEmpty(leg.FixIdentifier) && seen.Add(leg.FixIdentifier))
+            {
+                names.Add(leg.FixIdentifier);
+            }
+        }
+
+        return names;
+    }
+
     /// <summary>
     /// Extracts the MAP-role leg's published altitude from CommonLegs when the MAP is a named fix (an MDA-style
     /// altitude). Returns null when the MAP is a runway fix: a runway-fix MAP leg carries the threshold crossing

@@ -118,4 +118,45 @@ public class RouteChainerTests
         Assert.Equal("SUNOL", resolved[0].Name);
         Assert.Equal("MODESTO", resolved[1].Name);
     }
+
+    private const string FatDepartureRoute = "BULL3 NTELL FRAME TTE HIHWY IVINS2";
+
+    [Theory]
+    [InlineData("MAIDD", "MAIDD PEPRZ HEVVY ROKKR ZEPPE IVINS")]
+    [InlineData("FRAME", "FRAME TTE HIHWY MAIDD PEPRZ HEVVY ROKKR ZEPPE IVINS")]
+    [InlineData("IVINS", "IVINS")]
+    [InlineData("SUNOL", "SUNOL")]
+    public void AppendFiledRouteRemainder_KeepsTheRouteBeyondTheFix(string fixName, string expected)
+    {
+        var resolved = new List<ResolvedFix> { new(fixName, 37.0, -121.0) };
+
+        RouteChainer.AppendFiledRouteRemainder(resolved, FatDepartureRoute);
+
+        Assert.Equal(expected.Split(' '), resolved.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void AppendRouteRemainder_FixInsideNamedStar_AppendsNothing()
+    {
+        var resolved = new List<ResolvedFix> { new("MAIDD", 37.0, -121.0) };
+
+        RouteChainer.AppendRouteRemainder(resolved, FatDepartureRoute);
+
+        Assert.Equal(["MAIDD"], resolved.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void AppendFiledRouteRemainder_FixMidAirway_AppendsTheRestOfTheSegment()
+    {
+        IReadOnlyList<string> segment = NavigationDatabase.Instance.ExpandAirwaySegment("V6", "OAK", "SAC");
+        int midIndex = segment.Count / 2;
+        string midFix = segment[midIndex];
+        Assert.NotEqual("OAK", midFix);
+        Assert.NotEqual("SAC", midFix);
+        var resolved = new List<ResolvedFix> { new(midFix, 37.0, -121.0) };
+
+        RouteChainer.AppendFiledRouteRemainder(resolved, "OAK V6 SAC");
+
+        Assert.Equal(segment.Skip(midIndex), resolved.Select(f => f.Name));
+    }
 }

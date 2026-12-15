@@ -929,7 +929,7 @@ public static partial class CommandDispatcher
                             ),
                         };
                         var remaining = new CompoundCommand(remainingBlocks) { SourceText = compound.SourceText };
-                        remainingMessages = EnqueueBlocks(remaining, 0, aircraft, remainingCtx);
+                        remainingMessages = EnqueueBlocks(remaining, 0, aircraft, remainingCtx, firstBlockChainCleared: false);
                     }
 
                     AttachAfterRunwayCrossingTriggerForToweredFirstBlock(
@@ -1011,7 +1011,7 @@ public static partial class CommandDispatcher
         }
 
         int firstNewBlockIdx = aircraft.Queue.Blocks.Count;
-        List<string> messages = EnqueueBlocks(compound, 0, aircraft, ctx);
+        List<string> messages = EnqueueBlocks(compound, 0, aircraft, ctx, firstBlockChainCleared: clearsPhaseChain);
         AttachAfterRunwayCrossingTrigger(compound, aircraft, firstNewBlockIdx, currentPhaseBeforeDispatch, hadPendingCrossingBeforeDispatch, ctx);
 
         // Preserved blocks go back where they were — ahead of the compound that spared them — rather than

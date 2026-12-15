@@ -577,6 +577,95 @@ public class MissedApproachTurnDirectionTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// KDTA VOR/DME 17 on the missed approach: DUDTE is a fix of the missed approach, not of the approach itself, so it is
+    /// programmed once the approach is cleared and a turn direct to it is accepted.
+    /// </summary>
+    [Fact]
+    public void KdtaVorDme17_TurnDirectToMissedApproachFix_IsAccepted()
+    {
+        (SimulationEngine engine, AircraftState aircraft, _) = GoAroundAt(KdtaD17, 1.0, "C172");
+        TickUntil(engine, aircraft, () => aircraft.Phases?.CurrentPhase is ApproachNavigationPhase { IsMissedApproach: true }, 900);
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "TRDCT DUDTE");
+
+        Assert.True(result.Success, $"TRDCT DUDTE refused: {result.Message}");
+    }
+
+    /// <summary>
+    /// KDTA VOR/DME 17 past DUDTE on the missed approach: a turn right direct back to DUDTE is accepted, re-flies the missed
+    /// approach from it, and the controller's right turn survives the end of the missed navigation it replaces.
+    /// </summary>
+    [Fact]
+    public void KdtaVorDme17_TurnDirectToMissedApproachFixAlreadyFlown_IsAcceptedAndKeepsTheTurn()
+    {
+        (SimulationEngine engine, AircraftState aircraft) = MidTheCodedRightTurnAfterDudte();
+
+        Send(engine, aircraft, "TRDCT DUDTE");
+
+        Assert.Equal(TurnDirection.Right, aircraft.Targets.PreferredTurnDirection);
+    }
+
+    /// <summary>
+    /// KDTA VOR/DME 17 cleared and still before the missed approach point: a direct to DUDTE, a fix of the missed approach,
+    /// is judged on the approach still cleared, so it is accepted and cancels the approach with its warning.
+    /// </summary>
+    [Fact]
+    public void KdtaVorDme17_DirectToMissedApproachFixBeforeTheMissedPoint_IsAccepted()
+    {
+        (SimulationEngine engine, AircraftState aircraft, _) = ClearedStraightIn(KdtaD17, "C172");
+        Assert.NotNull(aircraft.Phases?.ActiveApproach);
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT DUDTE");
+
+        Assert.True(result.Success, $"DCT DUDTE refused: {result.Message}");
+        Assert.Contains(aircraft.PendingWarnings, w => w.Contains("cancelled by", StringComparison.Ordinal));
+        Assert.NotEmpty(aircraft.Targets.NavigationRoute);
+        Assert.Equal("DUDTE", aircraft.Targets.NavigationRoute[0].Name);
+    }
+
+    /// <summary>
+    /// KDTA VOR/DME 17 cleared and still before the missed approach point: a triggered direct to DUDTE, a fix of the missed
+    /// approach, flies to it when its trigger fires.
+    /// </summary>
+    [Fact]
+    public void KdtaVorDme17_AtFixDirectToMissedApproachFixBeforeTheMissedPoint_FliesToIt()
+    {
+        (SimulationEngine engine, AircraftState aircraft, _) = ClearedStraightIn(KdtaD17, "C172");
+        ApproachNavigationPhase nav = Assert.IsType<ApproachNavigationPhase>(aircraft.Phases!.CurrentPhase);
+        string nextFix = nav.Fixes[nav.CurrentFixIndex].Name;
+        Send(engine, aircraft, $"AT {nextFix} DCT DUDTE");
+
+        for (int t = 0; aircraft.Queue.Blocks.Any(b => !b.IsApplied); t++)
+        {
+            Assert.True(
+                t < 1800,
+                $"hung: the trigger at {nextFix} never fired: {GeoMath.DistanceNm(aircraft.Position, FixPosition(nextFix)):F1} NM from it"
+            );
+            engine.TickOneSecond();
+        }
+
+        Assert.NotEmpty(aircraft.Targets.NavigationRoute);
+        Assert.Equal("DUDTE", aircraft.Targets.NavigationRoute[0].Name);
+    }
+
+    /// <summary>
+    /// KDTA VOR/DME 17 cleared and still before the missed approach point: a direct to a fix on neither the filed route nor
+    /// the approach is still refused as not programmed, and the approach stands.
+    /// </summary>
+    [Fact]
+    public void KdtaVorDme17_DirectToAFixOffTheRouteBeforeTheMissedPoint_IsRefusedAndKeepsTheApproach()
+    {
+        (SimulationEngine engine, AircraftState aircraft, _) = ClearedStraightIn(KdtaD17, "C172");
+        ApproachClearance cleared = Assert.IsType<ApproachClearance>(aircraft.Phases?.ActiveApproach);
+
+        CommandResult result = engine.SendCommand(aircraft.Callsign, "DCT SUNOL");
+
+        Assert.False(result.Success);
+        Assert.Equal("Fix SUNOL not programmed — use DCTF to override", result.Message);
+        Assert.Same(cleared, aircraft.Phases?.ActiveApproach);
+    }
+
+    /// <summary>
     /// KDTA VOR/DME 17, "AT DUDTE TLDCT DTA" given before DUDTE, where the leg to DTA is coded right the long way (about 218
     /// degrees, so DUDTE is flown over): the trigger's direct at the passage points the navigation at DTA with the
     /// controller's left turn, which the coded right turn never overwrites.

@@ -737,7 +737,19 @@ public static partial class CommandDispatcher
         return rebuilt;
     }
 
-    private static List<string> EnqueueBlocks(CompoundCommand compound, int startIndex, AircraftState aircraft, DispatchContext ctx)
+    /// <summary>
+    /// Enqueues the blocks of <paramref name="compound"/> from <paramref name="startIndex"/>. With
+    /// <paramref name="firstBlockChainCleared"/> the chain was cleared for the first enqueued block after its dry run passed,
+    /// so that block alone applies without DCT-fix validation (its typed fixes were judged on the pre-clear state); later
+    /// blocks of the transmission keep validation on.
+    /// </summary>
+    private static List<string> EnqueueBlocks(
+        CompoundCommand compound,
+        int startIndex,
+        AircraftState aircraft,
+        DispatchContext ctx,
+        bool firstBlockChainCleared
+    )
     {
         var messages = new List<string>();
 
@@ -754,6 +766,11 @@ public static partial class CommandDispatcher
 
             BlockLabels labels = BuildConditionLabels(parsedBlock.Condition);
             DispatchContext blockCtx = ForTransmissionBlock(ctx, compound.Blocks, i);
+            if (firstBlockChainCleared && (i == startIndex))
+            {
+                blockCtx = blockCtx with { ValidateDctFixes = false };
+            }
+
             CommandBlock commandBlock = CreateBlock([.. parsedBlock.Commands], trigger, labels, compound.SourceText, blockCtx);
 
             aircraft.Queue.Blocks.Add(commandBlock);
