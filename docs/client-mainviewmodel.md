@@ -355,7 +355,7 @@ order:
    global), so it is **not** taken here. The typed say again is rewritten first (`AsUnaddressedSayAgain`): `AGAIN CS` always, and a bare `AGAIN` when no aircraft is selected, go as the global `AGAINU` / `AGAINU CS` (the server picks the pilot); a bare `AGAIN` with an aircraft selected stays addressed.
 5. **Single-token select** — if the input is one token with no `,`/`;` and matches a callsign, just select that
    aircraft and return (no command sent).
-6. **Macro expand** — `TypedCommandText.TryExpandMacros` (over `MacroExpander`, shared with custom quick commands) so callsign-prefix resolution sees real verbs.
+6. **Macro expand** — `TypedCommandText.TryExpandMacros` (over `MacroExpander`, shared with custom quick commands) so callsign-prefix resolution sees real verbs. Route-fix aliases (`&rte`, `&nav`) are not replaced here: `TryApplyRouteFixAliases` replaces them once the callsign prefix has settled the target, and a refused one reports its reason and sends nothing.
 7. **Callsign-prefix resolve** — `CallsignPrefixResolver.Resolve`; `Ambiguous` surfaces a status message and aborts;
    `Resolved` sets `target` + strips the prefix from `commandText`. A leading known command verb is never taken as a
    partial callsign (only an exact callsign match overrides), so a bare command whose verb merely appears inside live

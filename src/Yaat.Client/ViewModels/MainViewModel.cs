@@ -2973,7 +2973,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Sends one command to the server as the command box does, and records it as <see cref="LastSubmission"/>.</summary>
     private async Task<CommandResultDto> SubmitCommandAsync(string callsign, string canonical)
     {
-        CommandResultDto result = await _connection.SendCommandAsync(callsign, canonical, _preferences.UserInitials);
+        Task<CommandResultDto> sending =
+            CommandSubmitter?.Invoke(callsign, canonical) ?? _connection.SendCommandAsync(callsign, canonical, _preferences.UserInitials);
+        CommandResultDto result = await sending;
         LastSubmission = new CommandSubmission(callsign, canonical, result.Success, result.Message);
         return result;
     }

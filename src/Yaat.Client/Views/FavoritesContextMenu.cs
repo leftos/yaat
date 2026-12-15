@@ -44,7 +44,10 @@ public static class FavoritesContextMenu
                     return;
                 }
 
-                await vm.SendGatedCommandForViewAsync(aircraft, callsign, text, initials);
+                if (vm.TryApplyMenuRouteFixAliases(aircraft, text, out string command))
+                {
+                    await vm.SendGatedCommandForViewAsync(aircraft, callsign, command, initials);
+                }
             };
             menu.Items.Add(item);
         }

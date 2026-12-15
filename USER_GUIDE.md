@@ -3591,6 +3591,27 @@ Macros are well suited to multi-step procedures that you want to invoke as a sin
 
 Named parameters serve as documentation — the autocomplete popup shows `!FC &hdg &alt`. Arguments are always supplied positionally.
 
+#### Route-fix aliases
+
+Some `&` names are not parameters: they stand for an aircraft's route fixes, so one macro, favorite or typed line works on any aircraft. Upper or lower case both work.
+
+| Alias | Stands for |
+|-------|------------|
+| `&rte1`, `&rte2`, … | The filed route's first, second, … fix |
+| `&rte` | The whole filed route, airways, SID and STAR expanded; a STAR that splits follows the branch of the expected approach, which adds its own fixes |
+| `&nav1`, `&nav2` | The next fix the aircraft flies to, and the one after |
+| `&nav` | The rest of the route the aircraft is flying now |
+
+For example, `DCT &nav2` sends the aircraft direct to the fix after the one it is flying to, and `!SKIP` with the expansion `DCT &rte3` does the same for the third filed fix.
+
+The aliases work in typed commands, macros, favorites, custom quick commands, the menu's Command popup, every aircraft-menu row that takes typed text (takeoff Direct and Custom, Custom taxi, Say, Note, scratchpad) and the Ground view's Taxi command box. A global command reads them from the selected aircraft, and a solo session's plain-language line from the aircraft the line names.
+
+The fixes are read when the line is sent, including in a part that waits (`WAIT`, `AT`, a sequence), so such a part keeps the fixes of that moment.
+
+An alias with nothing to name refuses the whole line and sends nothing, and the status line says why: `&nav1: N456 is not flying a route`, `&rte7: SWA12's filed route has 5 fixes` or `&rte: no aircraft selected`.
+
+A macro that declares a parameter named `rte` or `nav` uses it as a parameter inside that macro. `&rtefoo` and `&alt` stay ordinary names. The Quick Commands editor and the macro test box accept the aliases, and the test box shows each as typed.
+
 #### Usage
 
 Type `!` followed by the macro name:
@@ -3671,6 +3692,8 @@ A favorite's command text may hold the placeholders a [macro](#parameters) takes
 One value fills every field of the same name, and a field left blank comes back as `&name`. **Ctrl+Click** (**Cmd+Click** on a Mac) appends the text as before and selects its first field. Clicking another favorite while a field is empty adds it to the box and sends nothing.
 
 In an aircraft's right-click menu, **Favorite Commands**, a favorite with fields selects that aircraft and replaces the command box's text with the favorite's. `$1` is not a field, and an `&` you type by hand is sent as it is. A favorite without fields is sent at once.
+
+A [route-fix alias](#route-fix-aliases) is not a field: a favorite holding only aliases, such as `DCT &nav2`, sends at once.
 
 #### Favorite Sets
 

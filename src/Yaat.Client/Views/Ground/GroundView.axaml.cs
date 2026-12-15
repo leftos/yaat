@@ -1158,7 +1158,7 @@ public partial class GroundView : UserControl
         menu.Open(_canvas);
     }
 
-    private void ShowTaxiInput(string callsign, string initials, string prefill, int caretIndex)
+    internal void ShowTaxiInput(string callsign, string initials, string prefill, int caretIndex)
     {
         if (_taxiInputOverlay is null || _taxiInputBox is null)
         {
@@ -1201,9 +1201,26 @@ public partial class GroundView : UserControl
 
             if (!string.IsNullOrEmpty(text) && callsign is not null && initials is not null && DataContext is GroundViewModel vm)
             {
-                await vm.SendRawCommandAsync(callsign, initials, text);
+                await SendTaxiInputAsync(vm, callsign, initials, text);
             }
         }
+    }
+
+    /// <summary>
+    /// Sends the taxi box's text with its route-fix aliases replaced with the aircraft's fixes; one that names nothing is refused
+    /// in the status line, and nothing is sent. A view with no main view model above it has no aircraft to read and sends as typed.
+    /// </summary>
+    private Task SendTaxiInputAsync(GroundViewModel vm, string callsign, string initials, string text)
+    {
+        if (FindMainViewModel() is not { } main)
+        {
+            return vm.SendRawCommandAsync(callsign, initials, text);
+        }
+
+        AircraftModel? aircraft = main.Aircraft.FirstOrDefault(a => a.Callsign == callsign);
+        return main.TryApplyMenuRouteFixAliases(aircraft, text, out string substituted)
+            ? vm.SendRawCommandAsync(callsign, initials, substituted)
+            : Task.CompletedTask;
     }
 
     private void OnTaxiInputLostFocus(object? sender, RoutedEventArgs e) => HideTaxiInput();

@@ -669,7 +669,8 @@ public partial class SettingsViewModel
             : null;
     }
 
-    // The preprocessing a click applies (macro expansion, then the canonical parse), against the staged macros and verbs.
+    // The preprocessing a click applies (macro expansion, then the canonical parse), against the staged macros and verbs. A
+    // route-fix alias counts as a fix, since only the click knows the aircraft.
     private static string? CommandProblem(string text, CommandScheme scheme, IReadOnlyList<MacroDefinition> macros) =>
-        TypedCommandText.TryPrepare(text, macros, scheme, out _, out string? problem) ? null : problem;
+        RouteFixAliases.TryPrepare(text, macros, scheme, out _, out string? problem) ? null : problem;
 }

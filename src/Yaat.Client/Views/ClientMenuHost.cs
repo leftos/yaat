@@ -67,11 +67,39 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     /// </summary>
     public Func<string, string, bool>? Stage { get; init; }
 
-    public Task SendAsync(string callsign, string command, string initials) =>
-        Staged(callsign, command) ? Task.CompletedTask : main.SendCommandForViewAsync(callsign, command, initials);
+    /// <summary>
+    /// Sends a menu command, its route-fix aliases replaced with the aircraft's fixes as of this click; one that names nothing is
+    /// refused in the status line, and nothing is sent or staged.
+    /// </summary>
+    public Task SendAsync(string callsign, string command, string initials)
+    {
+        if (!main.TryApplyMenuRouteFixAliases(FindAircraft(callsign), command, out string substituted))
+        {
+            return Task.CompletedTask;
+        }
 
-    public Task SendGatedAsync(string callsign, string command, string initials) =>
-        Staged(callsign, command) ? Task.CompletedTask : main.SendGatedCommandForViewAsync(FindAircraft(callsign), callsign, command, initials);
+        return Staged(callsign, substituted) ? Task.CompletedTask : main.SendCommandForViewAsync(callsign, substituted, initials);
+    }
+
+    /// <summary>
+    /// Sends a custom quick command, its route-fix aliases replaced with the aircraft's fixes as of this click; one that names
+    /// nothing is refused in the status line, and nothing is sent or staged.
+    /// </summary>
+    public Task SendGatedAsync(string callsign, string command, string initials)
+    {
+        AircraftModel? target = FindAircraft(callsign);
+        if (RouteFixAliases.ContainsAlias(command))
+        {
+            if (!main.TryApplyMenuRouteFixAliases(target, command, out string substituted))
+            {
+                return Task.CompletedTask;
+            }
+
+            command = PreparedText(substituted, main.Preferences);
+        }
+
+        return Staged(callsign, command) ? Task.CompletedTask : main.SendGatedCommandForViewAsync(target, callsign, command, initials);
+    }
 
     private bool Staged(string callsign, string command) => Stage?.Invoke(callsign, command) == true;
 
@@ -458,8 +486,22 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     /// </summary>
     public double GetFieldElevation(string? destination) => main.ScopeMaps.GetFieldElevation(destination);
 
+    /// <summary>
+    /// Opens the command popup; the text it submits has its route-fix aliases replaced with the aircraft's fixes, and one that
+    /// names nothing is refused in the status line and not sent.
+    /// </summary>
     public void ShowCommandFlyout(string callsign, string initials) =>
-        MenuPopups.ShowCommand(anchor, callsign, command => main.SendGatedCommandForViewAsync(FindAircraft(callsign), callsign, command, initials));
+        MenuPopups.ShowCommand(
+            anchor,
+            callsign,
+            command =>
+            {
+                AircraftModel? target = FindAircraft(callsign);
+                return main.TryApplyMenuRouteFixAliases(target, command, out string substituted)
+                    ? main.SendGatedCommandForViewAsync(target, callsign, substituted, initials)
+                    : Task.CompletedTask;
+            }
+        );
 
     public void ShowNoteFlyout(string callsign, string currentNote, Func<string, Task> sendCommand) =>
         MenuPopups.ShowNote(anchor, callsign, currentNote, sendCommand);
@@ -684,8 +726,9 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
 
     /// <summary>
     /// <paramref name="situation"/>'s quick-command list with every custom entry's texts as typed input sends them
-    /// (<see cref="TypedCommandText.TryPrepare"/>: macros expanded, verbs canonical), read from the preferences at each
-    /// menu; catalog entries are unchanged.
+    /// (<see cref="RouteFixAliases.TryPrepare"/>: macros expanded, verbs canonical), read from the preferences at each
+    /// menu; catalog entries are unchanged. A text holding a route-fix alias is only expanded here, and made canonical once
+    /// the click has replaced the alias (<see cref="SendGatedAsync"/>).
     /// </summary>
     private static IReadOnlyList<QuickCommandEntry> QuickCommandListFor(UserPreferences preferences, AircraftSituation situation) =>
         [
@@ -707,7 +750,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     // got, so the server's rejection names it in the status line; the warning says why.
     private static string PreparedText(string text, UserPreferences preferences)
     {
-        bool ok = TypedCommandText.TryPrepare(text, preferences.Macros, preferences.CommandScheme, out string prepared, out string? problem);
+        bool ok = RouteFixAliases.TryPrepare(text, preferences.Macros, preferences.CommandScheme, out string prepared, out string? problem);
         if (!ok && WarnedQuickCommandTexts.TryAdd(text, true))
         {
             Log.LogWarning("Custom quick command '{Text}' will be sent as '{Sent}': {Problem}", text, prepared, problem);

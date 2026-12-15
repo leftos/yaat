@@ -1691,7 +1691,9 @@ public partial class SettingsViewModel : ObservableObject
             testInput = expanded;
         }
 
-        var compoundResult = CommandSchemeParser.ParseCompound(testInput, scheme);
+        // A route-fix alias is checked as a fix: there is no aircraft here to read one from.
+        string checkedInput = RouteFixAliases.WithPlaceholders(testInput);
+        var compoundResult = CommandSchemeParser.ParseCompound(checkedInput, scheme);
 
         if (compoundResult is null)
         {
@@ -1700,10 +1702,10 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        var labels = CollectCommandLabels(testInput, scheme);
+        var labels = CollectCommandLabels(checkedInput, scheme);
         var labelSuffix = labels.Count > 0 ? $"  ({string.Join(", ", labels)})" : "";
 
-        TestCommandResult = $"→ {compoundResult.CanonicalString}{labelSuffix}";
+        TestCommandResult = $"→ {RouteFixAliases.RestoreAliases(compoundResult.CanonicalString, testInput)}{labelSuffix}";
         TestCommandIsError = false;
     }
 

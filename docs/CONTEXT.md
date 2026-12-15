@@ -1272,6 +1272,9 @@ The Aircraft List column that shows an aircraft's contextual summary (`SmartStat
 A session setting with no default in Settings › Scenario defaults: it belongs to the room, and any RPO in it changes it only in the session flyout or on its own button or window (live traffic; releases). Scenario defaults lists them in its "Room only" card (USER_GUIDE.md "Scenario defaults").
 _Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)
 
+**Route-fix alias**:
+A `&rte`, `&rteN`, `&nav` or `&navN` name in command text that stands for the fixes of the filed route or of the route the aircraft is flying, replaced when the line is sent (docs/command-input-ux.md, Favorite fields); it is no macro parameter and no favorite field.
+
 **Section link**:
 A button in a Settings section that opens the section where a shared setting lives (its one home), such as Radar's font-size link to Appearance; it carries that setting's search aliases, so a search finds the setting at its home and at each link (docs/client-settings-and-menus.md).
 

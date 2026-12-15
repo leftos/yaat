@@ -33,7 +33,8 @@ public sealed partial class MacroDefinition
     /// <summary>
     /// Ordered list of unique parameter tokens.
     /// If the Name declares explicit parameters (e.g. "HC $hdg $alt"), those are used in declaration order.
-    /// Otherwise, parameters are inferred from Expansion in first-appearance order.
+    /// Otherwise, parameters are inferred from Expansion in first-appearance order, leaving out route-fix aliases
+    /// (<see cref="RouteFixAliasNames"/>); one the Name declares is a parameter like any other.
     /// </summary>
     public IReadOnlyList<string> ParameterNames
     {
@@ -143,7 +144,7 @@ public sealed partial class MacroDefinition
         foreach (Match m in ParamSlotRegex.Matches(Expansion))
         {
             string token = m.Groups[1].Value;
-            if (seen.Add(token))
+            if (!RouteFixAliasNames.IsAlias(token) && seen.Add(token))
             {
                 names.Add(token);
             }

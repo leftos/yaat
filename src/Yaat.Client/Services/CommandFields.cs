@@ -27,7 +27,10 @@ public sealed record CommandFields(IReadOnlySet<string> Names, CurrentCommandFie
     /// <summary>No favorite loaded: no names and no current field.</summary>
     public static CommandFields Empty { get; } = new(NoNames, null);
 
-    /// <summary>The distinct field names matching the macro slot pattern in <paramref name="text"/>, in first-appearance order.</summary>
+    /// <summary>
+    /// The distinct field names matching the macro slot pattern in <paramref name="text"/>, in first-appearance order. A
+    /// route-fix alias (<see cref="RouteFixAliasNames"/>) is no field.
+    /// </summary>
     public static IReadOnlyList<string> NamesIn(string text)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -35,7 +38,7 @@ public sealed record CommandFields(IReadOnlySet<string> Names, CurrentCommandFie
         foreach (Match match in MacroDefinition.ParamSlotRegex.Matches(text))
         {
             string name = match.Groups[1].Value;
-            if (seen.Add(name))
+            if (!RouteFixAliasNames.IsAlias(name) && seen.Add(name))
             {
                 names.Add(name);
             }

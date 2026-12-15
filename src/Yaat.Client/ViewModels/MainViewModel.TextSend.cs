@@ -1,7 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 
 namespace Yaat.Client.ViewModels;
 
@@ -38,6 +40,12 @@ public partial class MainViewModel
 
     /// <summary>What an RPO verb (<c>TAKE</c>, <c>GIVE</c>, <c>GIVEUP</c>) answers with no aircraft targeted.</summary>
     internal const string SelectAircraftFirstMessage = "Select an aircraft first";
+
+    /// <summary>
+    /// Answers <see cref="SubmitCommandAsync"/> for a callsign (empty for a global verb) and a canonical command in the
+    /// server's place; null sends to the server. Test seam.
+    /// </summary>
+    internal Func<string, string, Task<CommandResultDto>>? CommandSubmitter { get; set; }
 
     /// <summary>
     /// Runs one typed line as the main command line runs it on Enter: the staged say-again guard, the <c>** </c> override,
@@ -203,8 +211,39 @@ public partial class MainViewModel
             return false;
         }
 
-        await HandleGlobalCommand(globalParsed, line.Sink);
+        if (TryApplyGlobalRouteFixAliases(line, globalParsed) is { } substituted)
+        {
+            await HandleGlobalCommand(substituted, line.Sink);
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// The global command with its argument's route-fix aliases replaced with the selected aircraft's fixes; null, the reason
+    /// reported, when one names nothing. The refusal is read from the typed line, since the parsed argument is upper case.
+    /// </summary>
+    private ParsedInput? TryApplyGlobalRouteFixAliases(TypedLine line, ParsedInput parsed)
+    {
+        if ((parsed.Argument is not { } argument) || !RouteFixAliases.ContainsAlias(argument))
+        {
+            return parsed;
+        }
+
+        NavigationDatabase? navDb = NavigationDatabase.InstanceOrNull;
+        if (
+            !RouteFixAliases.TrySubstitute(line.Text, SelectedAircraft, navDb, out _, out string? refusal)
+            || !RouteFixAliases.TrySubstitute(argument, SelectedAircraft, navDb, out argument, out refusal)
+        )
+        {
+            line.Sink.ReportError(refusal);
+            return null;
+        }
+
+        return parsed with
+        {
+            Argument = argument,
+        };
     }
 
     /// <summary>
@@ -237,6 +276,12 @@ public partial class MainViewModel
     {
         if (!TryExpandMacros(line) || !TryResolveCallsigns(line))
         {
+            return;
+        }
+
+        if (!TryApplyRouteFixAliases(line, out string? refusal))
+        {
+            await AnswerRefusedAliasAsync(line, refusal);
             return;
         }
 
@@ -314,6 +359,99 @@ public partial class MainViewModel
 
         line.Command = rewrite.Text ?? line.Command;
         return true;
+    }
+
+    /// <summary>
+    /// Replaces the route-fix aliases with the target's fixes, once the macros and the callsign prefix have settled it. False,
+    /// with the reason in <paramref name="refusal"/> for the caller to report, when one names nothing; the line is then unchanged.
+    /// </summary>
+    private static bool TryApplyRouteFixAliases(TypedLine line, [NotNullWhen(false)] out string? refusal)
+    {
+        if (!RouteFixAliases.TrySubstitute(line.Command, line.Target, NavigationDatabase.InstanceOrNull, out string command, out refusal))
+        {
+            return false;
+        }
+
+        line.AliasedCommand = RouteFixAliases.ContainsAlias(line.Command) ? line.Command : null;
+        line.Command = command;
+        return true;
+    }
+
+    /// <summary>
+    /// Answers a line whose alias names nothing for the line's own target. In a solo session a plain-language line may name
+    /// another aircraft, so it is tried for that one first; otherwise <paramref name="refusal"/> is reported.
+    /// </summary>
+    private async Task AnswerRefusedAliasAsync(TypedLine line, string refusal)
+    {
+        if (!SessionSoloTrainingMode || !await TryAnswerForNamedAircraftAsync(line))
+        {
+            line.Sink.ReportError(refusal);
+        }
+    }
+
+    /// <summary>
+    /// Finds the aircraft a refused plain-language line names, mapping it with a placeholder fix for each alias, and answers the
+    /// line for that one. False, with nothing reported, when the line parses as a typed command, is no plain-language command,
+    /// or names no aircraft but its own target.
+    /// </summary>
+    private async Task<bool> TryAnswerForNamedAircraftAsync(TypedLine line)
+    {
+        string standIn = RouteFixAliases.WithPlaceholders(line.Command);
+        if (CommandSchemeParser.ParseCompound(standIn, line.Scheme) is not null)
+        {
+            return false;
+        }
+
+        NaturalCommandNormalization? normalization = await NormalizeSoloNaturalCommandAsync(line, standIn);
+        if (string.IsNullOrWhiteSpace(normalization?.Callsign))
+        {
+            return false;
+        }
+
+        (AircraftModel? named, CallsignMatcher.Outcome outcome, IReadOnlyList<AircraftModel> candidates) = CallsignMatcher.Match(
+            normalization.Callsign,
+            Aircraft
+        );
+        if (outcome == CallsignMatcher.Outcome.Ambiguous)
+        {
+            line.Sink.ReportError(CallsignMatcher.FormatAmbiguityMessage(normalization.Callsign, candidates));
+            return true;
+        }
+
+        return (named is not null) && !ReferenceEquals(named, line.Target) && await DispatchSoloForAsync(line, named, line.Command);
+    }
+
+    /// <summary>
+    /// Replaces the aliases in <paramref name="aliased"/> with the fixes of <paramref name="target"/>, the aircraft a
+    /// plain-language line turned out to name, and maps the line again with them. True once it is sent or refused.
+    /// </summary>
+    private async Task<bool> DispatchSoloForAsync(TypedLine line, AircraftModel target, string aliased)
+    {
+        line.Target = target;
+        line.Command = aliased;
+        if (!TryApplyRouteFixAliases(line, out string? refusal))
+        {
+            line.Sink.ReportError(refusal);
+            return true;
+        }
+
+        return await TryDispatchSoloNaturalCommandAsync(line);
+    }
+
+    /// <summary>
+    /// Replaces the route-fix aliases in a menu's command with the fixes of <paramref name="target"/>, the aircraft the menu was
+    /// opened on. A refusal shows as the VFR gate's does (<see cref="SendGatedCommandForViewAsync"/>), and nothing may be sent.
+    /// </summary>
+    internal bool TryApplyMenuRouteFixAliases(AircraftModel? target, string command, out string substituted)
+    {
+        if (RouteFixAliases.TrySubstitute(command, target, NavigationDatabase.InstanceOrNull, out substituted, out string? refusal))
+        {
+            return true;
+        }
+
+        StatusText = refusal;
+        AddWarningEntry(refusal);
+        return false;
     }
 
     private async Task<bool> TryHandleRpoCommand(TypedLine line)
@@ -514,7 +652,8 @@ public partial class MainViewModel
 
     private async Task<bool> TryDispatchSoloNaturalCommandAsync(TypedLine line)
     {
-        NaturalCommandNormalization? normalization = await NormalizeSoloNaturalCommandAsync(line);
+        string input = (line.AliasedCommand is null) ? line.OriginalInput : line.Command;
+        NaturalCommandNormalization? normalization = await NormalizeSoloNaturalCommandAsync(line, input);
         if (normalization is null)
         {
             return false;
@@ -526,6 +665,13 @@ public partial class MainViewModel
         if (target is null)
         {
             return false;
+        }
+
+        // The aliases were read from the line's own target; a callsign only the mapping recognised names another aircraft,
+        // so they are read again from that one and the line is mapped with its fixes.
+        if ((line.AliasedCommand is { } aliased) && !ReferenceEquals(target, line.Target))
+        {
+            return await DispatchSoloForAsync(line, target, aliased);
         }
 
         CompoundParseResult? mappedCompound = CommandSchemeParser.ParseCompound(
@@ -553,11 +699,11 @@ public partial class MainViewModel
         return true;
     }
 
-    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(TypedLine line)
+    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(TypedLine line, string input)
     {
         bool allowLlmFallback = _preferences.SpeechEnabled && _llmService.IsConfigured;
         return NaturalCommandNormalizer.TryNormalizeAsync(
-            line.OriginalInput,
+            input,
             BuildSpeechContext(includeRoom: false, line.Target),
             _ruleMapper,
             allowLlmFallback ? _llmMapper : null,
@@ -674,8 +820,13 @@ public partial class MainViewModel
         /// <summary>The line before macro expansion, as the history and the logs show it.</summary>
         public string OriginalInput { get; set; } = "";
 
-        /// <summary>The command to parse: macros expanded, the callsign prefix off, callsign arguments rewritten.</summary>
+        /// <summary>
+        /// The command to parse: macros expanded, the callsign prefix off, callsign arguments rewritten, route-fix aliases replaced.
+        /// </summary>
         public string Command { get; set; } = "";
+
+        /// <summary>The <see cref="Command"/> before its route-fix aliases were replaced; null when it held none.</summary>
+        public string? AliasedCommand { get; set; }
 
         public AircraftModel? Target { get; set; }
 
