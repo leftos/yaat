@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -203,6 +204,23 @@ public class ScopeHostTests
     }
 
     [AvaloniaFact]
+    public async Task WhileHidden_WithARepaintInFlight_AClickBesideTheShowTile_ReachesTheScopeView()
+    {
+        (MainViewModel main, ScopeViewModel scope, ScopeHost host, Window window) = await ShowHostAsync("mixed");
+        try
+        {
+            HoldABatchInFlight(window);
+            ScopeButtonControl tile = HideToTheShowTile<ScopeButtonControl>(main, host, window);
+
+            Assert.True(HitsScopeView(window, host, new Point(tile.Bounds.Width + 40, 5)));
+        }
+        finally
+        {
+            Close(window, scope);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task AProfileSwitch_WhileHidden_KeepsTheBarHidden_AndSwapsTheShowTile()
     {
         (MainViewModel main, ScopeViewModel scope, ScopeHost host, Window window) = await ShowHostAsync("mixed");
@@ -285,6 +303,39 @@ public class ScopeHostTests
         Assert.Null(Slot(host, "ShowSlot").Content);
     }
 
+    /// <summary>How many pumps <see cref="HoldABatchInFlight"/> allows for the real render timer to tick before failing as hung.</summary>
+    private const int TimerTickPumpLimit = 100_000;
+
+    /// <summary>How many times <see cref="HoldABatchInFlight"/> stages a batch that will stay in flight.</summary>
+    private const int StageAttemptLimit = 20;
+
+    private static void HoldABatchInFlight(Window window)
+    {
+        Compositor compositor = ElementComposition.GetElementVisual(window)!.Compositor;
+        // Let the real render timer fire first, so its next tick is a whole interval away.
+        Task ticked = compositor.RequestCompositionBatchCommitAsync().Processed;
+        for (int pumps = 0; !ticked.IsCompleted; pumps++)
+        {
+            Assert.True(pumps < TimerTickPumpLimit, "hung: the real render timer never ticked");
+            // RunJobs fires a due timer only after it has run a job.
+            Dispatcher.UIThread.Post(static () => { });
+            Dispatcher.UIThread.RunJobs();
+            Thread.Yield();
+        }
+
+        for (int attempt = 0; attempt < StageAttemptLimit; attempt++)
+        {
+            Task held = compositor.RequestCompositionBatchCommitAsync().Processed;
+            Dispatcher.UIThread.RunJobs();
+            if (!held.IsCompleted)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail("the batch meant to be in flight was already processed");
+    }
+
     private static bool HitsScopeView(Window window, ScopeHost host, Point point)
     {
         Point inWindow = host.TranslatePoint(point, window)!.Value;
@@ -295,7 +346,7 @@ public class ScopeHostTests
 
     private static ContentControl Slot(ScopeHost host, string name) => host.FindControl<ContentControl>(name)!;
 
-    /// <summary>Lays out and renders the window, as hit testing reads the rendered scene.</summary>
+    /// <summary>Lays out the window, then renders until the compositor has processed the laid-out scene.</summary>
     private static void Settle(Window window)
     {
         for (int i = 0; i < 3; i++)
@@ -304,8 +355,7 @@ public class ScopeHostTests
             window.UpdateLayout();
         }
 
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        HitTest.RenderUntilProcessed(window);
     }
 
     private static void Close(Window window, ScopeViewModel scope)

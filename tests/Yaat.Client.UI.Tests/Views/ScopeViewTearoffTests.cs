@@ -449,8 +449,7 @@ public class ScopeViewTearoffTests
     /// <summary>Whether a pointer at <paramref name="point"/> (window coordinates) lands on the scope canvas.</summary>
     private static bool HitsCanvas(Window window, ScopeCanvas canvas, Point point)
     {
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        HitTest.RenderUntilProcessed(window);
         return window.InputHitTest(point) is Visual hit && ((hit == canvas) || hit.GetVisualAncestors().Contains(canvas));
     }
 

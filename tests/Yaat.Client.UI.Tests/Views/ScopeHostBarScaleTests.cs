@@ -446,7 +446,7 @@ public class ScopeHostBarScaleTests
         Settle(window);
     }
 
-    /// <summary>Lays out and renders the window, as hit testing reads the rendered scene.</summary>
+    /// <summary>Lays out the window, then renders until the compositor has processed the laid-out scene.</summary>
     private static void Settle(Window window)
     {
         for (int i = 0; i < 3; i++)
@@ -455,8 +455,7 @@ public class ScopeHostBarScaleTests
             window.UpdateLayout();
         }
 
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        HitTest.RenderUntilProcessed(window);
     }
 
     private static void Close(Window window, ScopeViewModel scope)

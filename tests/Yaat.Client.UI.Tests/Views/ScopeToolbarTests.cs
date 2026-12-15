@@ -96,8 +96,7 @@ public class ScopeToolbarTests
     private static bool HitsCanvas(Window window, ScopeCanvas canvas, Point point)
     {
         // Hit testing reads the rendered scene, so render the current layout first.
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        HitTest.RenderUntilProcessed(window);
         return window.InputHitTest(point) is Visual hit && ((hit == canvas) || hit.GetVisualAncestors().Contains(canvas));
     }
 
