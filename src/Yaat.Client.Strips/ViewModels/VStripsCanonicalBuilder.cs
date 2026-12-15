@@ -12,7 +12,7 @@ namespace Yaat.Client.ViewModels;
 ///
 /// <para>The canonical wire format uses <b>1-based</b> rack/index values and
 /// <b>slash-compound destination specs</b> (<c>facility/bay/rack/index</c>) across every
-/// vStrips verb — STRIP, HSC, HSM, SEP, SEPE, SEPD, BLANK, BLANKD. Users think
+/// vStrips verb — STRIP, HSC, HSM, SEP, SEPE, SEPD, BLANK, BLANKD, BLANKM. Users think
 /// in "rack 1" and "slot 1", not "rack 0" / "slot 0"; callers pass 0-based
 /// integers (matching the view-model representation) and the builders add +1 on
 /// the wire. The server's canonical parser performs the reverse mapping inside
@@ -266,6 +266,15 @@ public static class VStripsCanonicalBuilder
         }
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Move a blank strip by stripId. Emits <c>BLANKM &lt;stripId&gt; &lt;bay&gt;/&lt;rack&gt;[/&lt;index&gt;]</c>; the strip keeps
+    /// its id, text and ink. A null <paramref name="index"/> appends to the tail of the rack.
+    /// </summary>
+    public static string BuildBlankMove(string stripId, string facilityId, string bayName, int rack, int? index) =>
+        index is int i
+            ? $"BLANKM {stripId} {BaySpec(facilityId, bayName)}/{OneBased(rack)}/{OneBased(i)}"
+            : $"BLANKM {stripId} {BaySpec(facilityId, bayName)}/{OneBased(rack)}";
 
     /// <summary>
     /// Delete a blank strip by stripId. Emits <c>BLANKD &lt;stripId&gt;</c> —

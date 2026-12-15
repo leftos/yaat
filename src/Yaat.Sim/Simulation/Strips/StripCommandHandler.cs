@@ -14,7 +14,7 @@ internal sealed record StripApplyResult(CommandResult Result, string? StripId);
 
 /// <summary>
 /// Single dispatch point for every canonical strip command — STRIP, AN, STRIPD, STRIPO,
-/// HSC, HSA, HSD, HSM, HSO, HSS, SEP, SEPD, SEPE, SEPM, RACKSORT, BLANK, BLANKD. Handlers mutate the engine's
+/// HSC, HSA, HSD, HSM, HSO, HSS, SEP, SEPD, SEPE, SEPM, RACKSORT, BLANK, BLANKD, BLANKM. Handlers mutate the engine's
 /// <see cref="SimulationEngine.Strips"/> through <see cref="StripMutations"/>, which records what they touched in
 /// <see cref="FlightStripState.Changes"/>; the host drains that and broadcasts. The bay and position lookups are the
 /// <see cref="ArtccConfigResolver"/> extensions over <see cref="SimScenarioState.ArtccConfig"/>, so the verbs decide
@@ -53,6 +53,7 @@ internal static class StripCommandHandler
                 RackSortCommand cmd => Verdict(HandleRackSort(engine, cmd)),
                 BlankCreateCommand cmd => HandleBlankCreate(engine, cmd, bakedStripId),
                 BlankDeleteCommand cmd => Verdict(HandleBlankDelete(engine, cmd)),
+                BlankMoveCommand cmd => Verdict(HandleBlankMove(engine, cmd)),
                 _ => Verdict(new CommandResult(false, "Unknown strip command")),
             };
         }
@@ -1209,7 +1210,7 @@ internal static class StripCommandHandler
             return new CommandResult(false, $"Strip '{cmd.StripId}' is not a separator");
         }
 
-        if (ResolveSeparatorMoveDest(engine, cmd.DestTokens) is not { } target)
+        if (ResolveMoveByIdDest(engine, cmd.DestTokens) is not { } target)
         {
             return new CommandResult(false, $"Unknown strip bay or invalid rack/index: {string.Join(' ', cmd.DestTokens)}");
         }
@@ -1231,8 +1232,8 @@ internal static class StripCommandHandler
         return new CommandResult(true, $"Separator moved to {dest}");
     }
 
-    /// <summary>The bay, 0-based rack and optional index a SEPM destination names, resolved whole; null when it does not.</summary>
-    private static (StripBayConfig Bay, int Rack, int? Index)? ResolveSeparatorMoveDest(SimulationEngine engine, IReadOnlyList<string> tokens)
+    /// <summary>The bay, 0-based rack and optional index a SEPM or BLANKM destination names, resolved whole; null when it does not.</summary>
+    private static (StripBayConfig Bay, int Rack, int? Index)? ResolveMoveByIdDest(SimulationEngine engine, IReadOnlyList<string> tokens)
     {
         IReadOnlyList<AccessibleBay> accessible = ResolveAccessibleBays(engine);
         if ((StripMutations.ResolveStripDest(tokens, accessible) is not { } dest) || (dest.TokensConsumed != tokens.Count))
@@ -1420,6 +1421,44 @@ internal static class StripCommandHandler
 
         StripMutations.DeleteStrip(strips, tokens[0]);
         return new CommandResult(true, "Blank strip deleted");
+    }
+
+    /// <summary>
+    /// BLANKM: relocate a blank strip to a new bay/rack/index by stripId, out of a rack or a printer queue. The strip keeps
+    /// its id, text and ink. No index appends at the rack's tail.
+    /// </summary>
+    private static CommandResult HandleBlankMove(SimulationEngine engine, BlankMoveCommand cmd)
+    {
+        if (!engine.Strips.Items.TryGetValue(cmd.StripId, out StripItemRecord? existing))
+        {
+            return new CommandResult(false, $"No strip with id '{cmd.StripId}'");
+        }
+        if (existing.Type != StripMutations.BlankStripType)
+        {
+            return new CommandResult(false, $"Strip '{cmd.StripId}' is not a blank strip");
+        }
+
+        if (ResolveMoveByIdDest(engine, cmd.DestTokens) is not { } target)
+        {
+            return new CommandResult(false, $"Unknown strip bay or invalid rack/index: {string.Join(' ', cmd.DestTokens)}");
+        }
+        (StripBayConfig bayCfg, int destRack, int? destIndex) = target;
+        if (StripPreconditions.RackOutOfRange(bayCfg, destRack) is { } rackError)
+        {
+            return new CommandResult(false, rackError);
+        }
+
+        // The move takes the strip out of its old row before it clamps the index, so an index past any row is the tail
+        // even when the strip already sits in the target rack.
+        int? insertedAt = StripMutations.MoveStripToBayRack(engine.Strips, cmd.StripId, bayCfg.Id, destRack, destIndex ?? int.MaxValue);
+        if (insertedAt is not int landed)
+        {
+            return new CommandResult(false, $"No strip with id '{cmd.StripId}'");
+        }
+
+        int? sortedTo = SlotTheSortMovedTo(engine.Strips, cmd.StripId, insertedAt);
+        string dest = FormatResolvedSlot(bayCfg.Name, destRack, landed, appended: destIndex is null, sortedTo);
+        return new CommandResult(true, $"Blank strip moved to {dest}");
     }
 
     /// <summary>

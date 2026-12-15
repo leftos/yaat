@@ -1272,6 +1272,10 @@ public record TdlsDumpCommand : ParsedCommand;
 // BLANKD <bay> [<rack>]: server picks any blank from the matched bay/rack and deletes it.
 public record BlankDeleteCommand(IReadOnlyList<string> Tokens) : ParsedCommand;
 
+// BLANKM <stripId> [<facility>/]<bay>[/<rack>[/<index>]]: relocate a blank strip, keeping its id, text and ink.
+// DestTokens are the destination spec as typed; the handler resolves them as SEPM's. No index means the rack's tail.
+public record BlankMoveCommand(string StripId, IReadOnlyList<string> DestTokens) : ParsedCommand;
+
 public record Scratchpad1Command(string Text) : ParsedCommand;
 
 public record Scratchpad2Command(string Text) : ParsedCommand;

@@ -338,4 +338,7 @@ public enum CanonicalCommandType
 
     // Cancel a pattern entry's or CVA's "at or above" altitude (CNCLALT); appended last so no stored value shifts
     CancelAltitudeRestriction,
+
+    // Move a blank strip by id, keeping its text and ink (BLANKM); appended last so no stored value shifts
+    BlankMove,
 }

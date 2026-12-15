@@ -306,7 +306,7 @@ Blank strips and strips whose key is empty sit at the bottom of their run in the
 
 A rack that is not flagged, or already in order, is left alone. A new code path that writes a rack row directly must end in `ResortRackIfAuto`.
 
-`MoveStripToBayRack` returns the slot it inserted at (the requested index clamped to the row). When the destination is auto-sorted and the sort put the strip elsewhere, the move's result line (`STRIP`, `SCAN`, `HSM`, `SEP`, `SEPM`, blank create) names the slot it landed in and appends ` (auto-sorted)` in place of the requested slot.
+`MoveStripToBayRack` returns the slot it inserted at (the requested index clamped to the row). When the destination is auto-sorted and the sort put the strip elsewhere, the move's result line (`STRIP`, `SCAN`, `HSM`, `SEP`, `SEPM`, blank create, `BLANKM`) names the slot it landed in and appends ` (auto-sorted)` in place of the requested slot.
 
 `ClearSession` keeps the flag with `Bays`; `Reset` clears it. The snapshot carries it as `StripBayRackSnapshotDto.AutoSort` (additive, default false, no schema bump).
 
@@ -492,6 +492,7 @@ Defined in `src/Yaat.Sim/Commands/`:
 | `RackSort` | `RACKSORT` | — | `RackSortCommand(FacilityId, BayName, Rack, On)` |
 | `BlankCreate` | `BLANK` | — | `BlankCreateCommand(BayName, Rack, Index)` |
 | `BlankDelete` | `BLANKD` | — | `BlankDeleteCommand(BayName)` |
+| `BlankMove` | `BLANKM` | — | `BlankMoveCommand(StripId, DestTokens)` |
 
 A bay reference on the wire is facility-qualified —
 `facility/bay[/rack[/index]]`, e.g. `STRIP OAK/Ground 1/2/1` — or bare, as
@@ -507,7 +508,7 @@ not (no slash, or `Local/2`), the spec is a bare bay and resolves against the
 position's own (non-external) bays, one owning facility at a time. A name two
 own facilities both resolve is ambiguous and resolves to nothing ("Unknown strip bay or invalid rack/index"),
 as does a bare name only an external facility owns, on every verb but SCAN.
-STRIP, BLANK, BLANKD, HSM (destination and source scope), SEP, SEPM (`SEPM <id> [facility/]bay/rack/index`; a short spec answers "SEPM destination requires bay/rack/index (rack and index 1-based)")
+STRIP, BLANK, BLANKD, HSM (destination and source scope), SEP, SEPM (`SEPM <id> [facility/]bay/rack/index`; a short spec answers "SEPM destination requires bay/rack/index (rack and index 1-based)"), BLANKM (`BLANKM <id> [facility/]bay[/rack[/index]]`, resolved as SEPM's destination)
 and SEPE use this resolver, so they accept the bare form as an own bay.
 SCAN's target is an external bay, so its bare form is the reverse: `SCAN NC1` names
 the external facility's bay (`NCT/NC1`), a name two external facilities both own is refused,
@@ -713,7 +714,7 @@ fallback for human-friendly entry. Half-strip ids are 8-char hex
 readable; legacy 32-char GUID ids in older recordings keep working
 (parser/handler match by prefix + exact id, not length). Mirrors
 `SEP_` / `BLANK_` id-prefix handling on `SEPD` / `SEPE` / `SEPM` /
-`BLANKD`.
+`BLANKD` / `BLANKM`.
 
 The `HSA` id form is always a **literal** replacement of every line —
 `HSA HSTRIP_<id> line0\line1\…` writes exactly those lines (empty entries
@@ -842,7 +843,7 @@ slash-compound 1-based dest-spec as the rest of the vStrips verbs:
 
 #### `BLANK` / `BLANKD` (blanks)
 
-Create and delete blank strips:
+Create, delete and move blank strips (`BLANKM` below):
 
 - `BLANK [bay[/rack[/index]]]` creates a blank full-size strip. Without
   arguments, adds the blank to the printer queue (not a specific bay).
@@ -854,6 +855,7 @@ Create and delete blank strips:
   qualifier (`StripMutations.FacilityQualifier`), so a bare `Local/2` is a
   rack and a bare `Local` is not.
 - `BLANKD BLANK_<id>` deletes a blank by id, whether it is a typed `BLANK_<n>` or a deferred `BLANK_{callsign}_{second}_{seq}`. An older recording that deferred a blank and later deleted it by its counter id replays with that blank left in place.
+- `BLANKM BLANK_<id> [facility/]bay[/rack[/index]]` moves a blank by id out of a rack or the printer queue, keeping its id, text and ink (`StripCommandHandler.HandleBlankMove` over `StripMutations.MoveStripToBayRack`, the destination resolved as `SEPM`'s). Without an index it appends at the rack's tail; a strip that is not a blank answers "is not a blank strip". The vStrips drop and the CRC move translator both emit it, so a moved blank is no longer deleted and re-created under a new id.
 
 ## Strip editor model
 
@@ -1079,6 +1081,7 @@ invariants below are load-bearing; each has a regression test in
 - **Drop settles before dispatch.** The ghost flies into the gap (~130 ms)
   before `MoveStripAsync` runs, and `_isSettling` blocks new presses in
   that window.
+- **A drop is one move command per strip type.** `DispatchDropAsync` calls `MoveStripAsync`, which emits `STRIP`, `HSM`, `SEPM` or `BLANKM` by id and moves the strip optimistically; a blank is moved like the rest, never re-created, so it keeps its id, text and ink. A drop with no slot (an index of null) sends no index for `STRIP` and `BLANKM`, which append.
 - **Drop slot is vStrips' rule, not a half-strip midpoint.** Racks render
   bottom-up (strip 0 at the bottom). `ComputeDropIndexFromBands`: a pointer
   anywhere in strip i's full band (the bottom slot is the whole bottom
@@ -1328,7 +1331,7 @@ StripMutations.cs              # Stateless strip mutation helpers (create/move/a
                                # RACKSORT flag and the one re-sort every row-writing mutation ends in; MoveStripToBayRack returns the slot it inserted at.
                                # AppendInk: one pen stroke onto a strip (caps and refusals, see Strip ink), the RecordedStripInk applier
 StripCommandHandler.cs         # Single dispatch point for every canonical strip verb (STRIP, SCAN, STRIPD, STRIPO, AN, HSC, HSA, HSD, HSM, HSO, HSS, SEP,
-                               # SEPD, SEPE, SEPM, RACKSORT, BLANK, BLANKD) against the engine's Strips, on every run kind. StripApplyResult(Result, StripId): the verdict, and
+                               # SEPD, SEPE, SEPM, RACKSORT, BLANK, BLANKD, BLANKM) against the engine's Strips, on every run kind. StripApplyResult(Result, StripId): the verdict, and
                                # for a creating verb (SEP/HSC/SCAN/BLANK) the id it minted or reused — the ArmTable strip arm bakes a non-null one onto the
                                # record so replay creates the item under the same id
 StripRequests.cs               # The manual "Request Strip" body: StripRequestPlan (aircraft/scenario/facility/format/ETA) + ResolveStripRequest (the

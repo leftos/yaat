@@ -232,6 +232,7 @@ public static class CommandDescriber
             RackSortCommand => CanonicalCommandType.RackSort,
             BlankCreateCommand => CanonicalCommandType.BlankCreate,
             BlankDeleteCommand => CanonicalCommandType.BlankDelete,
+            BlankMoveCommand => CanonicalCommandType.BlankMove,
             TdlsQueueCommand => CanonicalCommandType.TdlsQueue,
             TdlsSendCommand => CanonicalCommandType.TdlsSend,
             TdlsOpsConfigCommand => CanonicalCommandType.TdlsOpsConfig,
@@ -861,6 +862,7 @@ public static class CommandDescriber
             RackSortCommand cmd => $"RACKSORT {cmd.FacilityId}/{cmd.BayName}/{cmd.Rack + 1} {(cmd.On ? "ON" : "OFF")}",
             BlankCreateCommand cmd => FormatTokenizedCanonical("BLANK", cmd.Tokens),
             BlankDeleteCommand cmd => FormatTokenizedCanonical("BLANKD", cmd.Tokens),
+            BlankMoveCommand cmd => FormatTokenizedCanonical($"BLANKM {cmd.StripId}", cmd.DestTokens),
             TdlsQueueCommand => "TDLSQ",
             TdlsSendCommand cmd => $"TDLSS {string.Join('|', cmd.Fields)}",
             TdlsOpsConfigCommand cmd => $"TDLSOPS {cmd.FacilityId} {cmd.Config}",
@@ -1479,6 +1481,7 @@ public static class CommandDescriber
             RackSortCommand cmd => cmd.On ? "Auto-sort rack on" : "Auto-sort rack off",
             BlankCreateCommand => "Create blank strip",
             BlankDeleteCommand => "Delete blank strip",
+            BlankMoveCommand => "Move blank strip",
             TdlsQueueCommand => "Queue TDLS clearance",
             TdlsSendCommand => "Send TDLS clearance",
             TdlsOpsConfigCommand cmd => $"Set {cmd.FacilityId} ops config to {cmd.Config}",
@@ -1764,6 +1767,7 @@ public static class CommandDescriber
                 or CanonicalCommandType.RackSort
                 or CanonicalCommandType.BlankCreate
                 or CanonicalCommandType.BlankDelete
+                or CanonicalCommandType.BlankMove
                 or CanonicalCommandType.Scratchpad1
                 or CanonicalCommandType.Scratchpad2
                 or CanonicalCommandType.TemporaryAltitude

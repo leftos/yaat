@@ -645,6 +645,69 @@ public class VStripsViewModelTests
     }
 
     [Fact]
+    public async Task MoveStripAsync_Blank_EmitsOneBlankMoveAndShowsItOnceInTheTarget()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)>? captured) = MakeVm();
+        SeedBays(vm, SimpleConfig());
+        vm.ReconcileItems([BlankStrip("BLANK_1"), FullStrip("S1", "UAL100")]);
+        vm.ReconcileFullState(
+            State(
+                null,
+                (
+                    "bay-gnd",
+                    [
+                        ["BLANK_1"],
+                        [],
+                    ]
+                ),
+                (
+                    "bay-loc",
+                    [
+                        [],
+                        ["S1"],
+                    ]
+                )
+            )
+        );
+        StripBayViewModel local = vm.Bays.Single(b => b.BayId == "bay-loc");
+
+        await vm.MoveStripAsync(vm.ItemsByIdForTests["BLANK_1"], local, rack: 1, index: 0);
+
+        (string Callsign, string Command) entry = Assert.Single(captured);
+        Assert.Equal("", entry.Callsign);
+        Assert.Equal("BLANKM BLANK_1 FAC1/LOCAL/2/1", entry.Command);
+        Assert.Single(vm.Bays.SelectMany(b => b.Racks).SelectMany(r => r.Strips), s => s.Id == "BLANK_1");
+        Assert.Equal(["BLANK_1", "S1"], local.Racks[1].Strips.Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task MoveStripAsync_BlankWithNullIndex_SendsNoIndexAndLandsAtTheTail()
+    {
+        (VStripsViewModel? vm, List<(string Callsign, string Command)>? captured) = MakeVm();
+        SeedBays(vm, SimpleConfig());
+        vm.ReconcileItems([BlankStrip("BLANK_1"), FullStrip("S1", "UAL100")]);
+        vm.ReconcileFullState(
+            State(
+                ["BLANK_1"],
+                (
+                    "bay-loc",
+                    [
+                        ["S1"],
+                        [],
+                    ]
+                )
+            )
+        );
+        StripBayViewModel local = vm.Bays.Single(b => b.BayId == "bay-loc");
+
+        await vm.MoveStripAsync(vm.ItemsByIdForTests["BLANK_1"], local, rack: 0, index: null);
+
+        Assert.Equal("BLANKM BLANK_1 FAC1/LOCAL/1", Assert.Single(captured).Command);
+        Assert.Empty(vm.Printer.Queue);
+        Assert.Equal(["S1", "BLANK_1"], local.Racks[0].Strips.Select(s => s.Id));
+    }
+
+    [Fact]
     public async Task DeleteStripAsync_FullStrip_EmitsStripdById()
     {
         (VStripsViewModel? vm, List<(string Callsign, string Command)>? captured) = MakeVm();

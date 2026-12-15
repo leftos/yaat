@@ -85,7 +85,8 @@ public static partial class TrackEngine
                 or SeparatorMoveCommand
                 or RackSortCommand
                 or BlankCreateCommand
-                or BlankDeleteCommand;
+                or BlankDeleteCommand
+                or BlankMoveCommand;
 
     public static bool IsTdlsCommand(ParsedCommand? cmd) => cmd is TdlsQueueCommand or TdlsSendCommand or TdlsWilcoCommand or TdlsDumpCommand;
 

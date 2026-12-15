@@ -1928,6 +1928,7 @@ Strips follow the session: rewinding the timeline shows the strips and PDCs as t
 
 **Drag-drop:**
 - Drag any strip onto another rack (same bay or another bay's button in the header) to move it. Hovering a bay button lights it up in yellow and fades the dragged strip out of the way — that drop transfers the strip to the other bay instead of repositioning it here.
+- A blank strip moves like any other strip, from a rack, another bay or the printer queue, and keeps its text and ink; it is not copied.
 - Drag onto the **trash zone** in the header to delete — it lights up while you hover it.
 - A drop preview shows where the strip will land: the strips above the target slot slide up to open a gap, and on release the strip settles into it. Hovering anywhere on a strip's full height inserts the dragged strip at that strip's slot, pushing that strip and those above it up (the bottom slot is the whole bottom strip), as in vStrips. Hovering the empty rack space above the stack puts the strip on top.
 - Release outside any rack, bay button or the trash and the strip slides back to its slot; nothing moves.
@@ -2057,6 +2058,7 @@ Every strip mutation is also available as a [command](COMMANDS.md#strip--data-op
 | `SEPE [facility/]bay/rack/index new-label` / `SEPD [facility/]bay[/rack] label-or-position` | Edit / delete separator |
 | `RACKSORT facility/bay/rack ON\|OFF` | Keep a rack sorted by callsign (tails first) / stop sorting it |
 | `BLANK [[facility/]bay[/rack[/index]]]` / `BLANKD [facility/]bay[/rack]` | Create / delete blank |
+| `BLANKM BLANK_<id> [facility/]bay[/rack[/index]]` | Move a blank by id, keeping its text and ink |
 
 **Bay names can carry their facility** — `OAK/Ground 1/2` is rack 2 of Oakland tower's "Ground 1". A bare name (`Local`, `Local/2`), as vNAS scenarios write it, files into one of your own position's bays. Bay names are only unique within a facility (SFO, SJC and PAO each own a bay called "Ground"), so a bare name that two of your own facilities share, or that only an external facility owns, is refused (except for `SCAN`, which sends to an external bay: `SCAN NC1` names that facility's bay, and a bare own bay is refused); add the facility, which `HSC` and `RACKSORT` always need. Names stay case- and space-insensitive, so `OAK/Ground1` works too. Clicking and dragging in the Strips tab always emits the right facility for you.
 

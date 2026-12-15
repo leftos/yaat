@@ -72,8 +72,8 @@ public static class StripBayCanonicalQualifier
         {
             "STRIP" => headIsId ? 2 : 1,
             "SCAN" or "HSC" or "BLANK" => 1,
-            // SEPM's first argument is always the separator's strip id; SEP's is the style char.
-            "SEPM" or "SEP" or "SEPARATOR" => 2,
+            // SEPM's and BLANKM's first argument is always the strip id; SEP's is the style char.
+            "SEPM" or "BLANKM" or "SEP" or "SEPARATOR" => 2,
             // Id form addresses the strip directly and carries no bay.
             "SEPE" or "SEPD" or "SEPARATORDEL" or "BLANKD" => headIsId ? null : 1,
             // The UI always emits HSM by strip id; the terminal's optional source-bay

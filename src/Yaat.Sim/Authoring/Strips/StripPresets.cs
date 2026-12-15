@@ -46,6 +46,7 @@ public static class StripPresets
         [typeof(RackSortCommand)] = StripStepKind.Other,
         [typeof(BlankCreateCommand)] = StripStepKind.Other,
         [typeof(BlankDeleteCommand)] = StripStepKind.Other,
+        [typeof(BlankMoveCommand)] = StripStepKind.Other,
     };
 
     /// <summary>

@@ -700,6 +700,7 @@ preference: it applies to the commands *you* issue, and other controllers in the
 | Amend half-strip | `HSA Hello\Updated\Body` | `HALFSTRIPAMEND` | Also accepts `HSA HSTRIP_<id> ...` (UI default — disambiguates duplicate first-line text) |
 | Delete half-strip | `HSD Hello` | `HALFSTRIPDEL` | Also accepts `HSD HSTRIP_<id>` (UI default) |
 | Auto-sort a rack | `RACKSORT OAK/Ground 1/1 ON` / `RACKSORT OAK/Ground 1/1 OFF` | — | Keeps the rack sorted by callsign, tails above airlines (see Half-Strips below); `facility/bay/rack`, rack 1-based; ON sorts at once, OFF leaves strips where they are |
+| Move blank strip | `BLANKM BLANK_<id> OAK/Ground 1/2` / `BLANKM BLANK_<id> OAK/Ground 1/2/1` | — | Moves one blank by id, keeping its text and ink; without an index it goes on top of the rack |
 | Scratchpad 1 | `SP1 OAK` / `SP1` (clear) | — | Max 3 chars (4 if the facility enables 4-char scratchpads); longer entries are rejected with `FORMAT`. |
 | Scratchpad 2 | `SP2 I8R` / `SP2` (clear) | — | Max 3 chars (4 if the facility enables 4-char scratchpads); longer entries are rejected with `FORMAT`. |
 | Note | `NOTE Watch wake` / `NOTE` (clear) | — | Instructor freetext datablock note (max 40 chars, preserves case/spaces). Shown as an extra amber line on the radar and ground datablocks; not sent to CRC. |
@@ -2286,6 +2287,8 @@ Changing your active position also updates the radar display:
 | `HSD Ground Hello` | Delete with explicit bay scope |
 | `RACKSORT OAK/Ground 1/2 ON` | Keep rack 2 of OAK's "Ground 1" bay sorted: tail registrations (N1234) A-Z at the top, then airline callsigns (AAL2210) A-Z, strips with no callsign at the bottom. A strip moved into the rack lands in its sorted slot. Separators stay put and split the rack into separately sorted runs |
 | `RACKSORT OAK/Ground 1/2 OFF` | Stop sorting the rack; strips stay where they are |
+| `BLANKM BLANK_1 OAK/Ground 1/2` | Move blank strip `BLANK_1` to the top of rack 2 of OAK's "Ground 1" bay, from another rack, another bay or the printer. The strip keeps its id, text and ink |
+| `BLANKM BLANK_1 OAK/Ground 1/2/1` | Same, to slot 1 (the bottom) of the rack |
 | `SP1 OAK` | Set scratchpad 1 |
 | `SP1` | Clear scratchpad 1 |
 | `SP2 I8R` | Set scratchpad 2 |
@@ -2317,7 +2320,7 @@ Lines are separated by a literal backslash `\` and capped at 6 lines total.
 
 **A bay reference may name its facility.** The wire form is `facility/bay[/rack[/index]]` — `OAK/Ground 1/2` is rack 2 of OAK's "Ground 1" bay. The facility segment is optional: a bare bay (`Local`, `Local/2`), as vNAS/ATCTrainer scenarios write it, is read as one of the student position's own bays. Bay names are only unique within a facility (SFO, SJC and PAO all own a bay called "Ground"), so a bare name that more than one of the student's own facilities owns, or (for every verb but `SCAN`) that only an external facility owns, fails with "Unknown strip bay or invalid rack/index"; qualify it to address that bay, and to address another facility's bays from its strips tab. A first segment that names an accessible facility is always read as the facility.
 
-Bay names are matched case- and whitespace-insensitively, so `OAK/Ground 1` can be typed `OAK/Ground1`. Rack and index are 1-based; without a rack the strip lands on the first one. STRIP, SCAN, HSC, HSM, HSO, HSS, SEP, SEPE, SEPD, SEPM (`SEPM <id> [facility/]bay/rack/index`, all three required), RACKSORT (rack required, no index), BLANK, and BLANKD all take this same form, except that `HSC` and `RACKSORT` still require the facility. A bare name is read as one of the student's own bays on every verb but `SCAN`, whose target is an external bay: `SCAN NC1` names the external facility's bay, and a bare own bay (`SCAN Local`) is refused. `BLANKD` with a bare bay/rack searches only that rack, and with a bare bay the whole bay.
+Bay names are matched case- and whitespace-insensitively, so `OAK/Ground 1` can be typed `OAK/Ground1`. Rack and index are 1-based; without a rack the strip lands on the first one. STRIP, SCAN, HSC, HSM, HSO, HSS, SEP, SEPE, SEPD, SEPM (`SEPM <id> [facility/]bay/rack/index`, all three required), RACKSORT (rack required, no index), BLANK, BLANKD, and BLANKM (`BLANKM <id> [facility/]bay[/rack[/index]]`) all take this same form, except that `HSC` and `RACKSORT` still require the facility. A bare name is read as one of the student's own bays on every verb but `SCAN`, whose target is an external bay: `SCAN NC1` names the external facility's bay, and a bare own bay (`SCAN Local`) is refused. `BLANKD` with a bare bay/rack searches only that rack, and with a bare bay the whole bay.
 
 A scenario preset's `STRIP` or `HSM` (including one behind a `WAIT`) obeys the session setting "Run scenario strip moves": off, the move is skipped and the strip stays where it is; typed and CRC-driven moves are unaffected.
 
@@ -2337,7 +2340,7 @@ Because of this rule, a single-token global delete like `HSD Ground` is interpre
 
 **Strip-id form (UI default):** if the first token starts with `HSTRIP_` it is always treated as a strip id (lookup matches by `Id`, not by first-line text), never as a bay name. The strips UI and the CRC → canonical translator always emit this shape so two half-strips with the same first-line text remain individually addressable. Empty half-strips with no first-line text also work: `HSD HSTRIP_<id>`, `HSA HSTRIP_<id> line1\line2`, `HSO HSTRIP_<id>`, `HSS HSTRIP_<id>`.
 
-`HSA HSTRIP_<id> …` is always a literal replacement of every line — even with an aircraft selected, the callsign is **not** prepended (put it in line 1 yourself). Mirrors the `SEP_<id>` and `BLANK_<id>` id-prefix handling on `SEPD` / `SEPE` / `SEPM` / `BLANKD`. Half-strip and separator ids are 8-char hex (e.g. `HSTRIP_aece26a3`); legacy 32-char GUID ids in older recordings keep working.
+`HSA HSTRIP_<id> …` is always a literal replacement of every line — even with an aircraft selected, the callsign is **not** prepended (put it in line 1 yourself). Mirrors the `SEP_<id>` and `BLANK_<id>` id-prefix handling on `SEPD` / `SEPE` / `SEPM` / `BLANKD` / `BLANKM`. Half-strip and separator ids are 8-char hex (e.g. `HSTRIP_aece26a3`); legacy 32-char GUID ids in older recordings keep working.
 
 **Full-strip id form (UI default for STRIPD / STRIPO / AN / STRIP):** the four full-strip verbs accept an optional leading full-strip id token to address a specific strip. A full-strip id is `STRIP_<id>` (a departure or a scanned copy `STRIP_{callsign}_{shortGuid}` sharing its callsign with the original) or `ARRIVAL_{callsign}` (an arrival strip — the only way to move or delete one, since its id is not a bare callsign).
 

@@ -982,7 +982,7 @@ public partial class VStripsViewModel : ObservableObject
     /// Move a strip into a bay/rack/index. Callsign picked by strip type.
     /// A null <paramref name="index"/> means "append to the tail of the rack"
     /// (CRC bottom-up first-available slot) — passed through as a missing
-    /// index token on the STRIP wire, interpreted server-side.
+    /// index token on the STRIP and BLANKM wires, interpreted server-side.
     /// </summary>
     public async Task MoveStripAsync(StripItemViewModel strip, StripBayViewModel destBay, int rack, int? index)
     {
@@ -998,8 +998,8 @@ public partial class VStripsViewModel : ObservableObject
             return;
         }
 
-        // HSM / SEP / BLANK all take an explicit index; the "append" affordance
-        // is STRIP-only for now. Default null → 0 for the other builders.
+        // HSM and SEPM take an explicit index; only STRIP and BLANKM append.
+        // Default null → 0 for the other builders.
         int indexOrZero = index ?? 0;
         string? canonical = strip.Type switch
         {
@@ -1019,7 +1019,7 @@ public partial class VStripsViewModel : ObservableObject
             ),
             StripItemType.HandwrittenSeparator or StripItemType.WhiteSeparator or StripItemType.RedSeparator or StripItemType.GreenSeparator =>
                 VStripsCanonicalBuilder.BuildSeparatorMove(strip.Id, destBay.FacilityId, destBay.Name, rack, indexOrZero),
-            StripItemType.BlankStrip => VStripsCanonicalBuilder.BuildBlankCreate(destBay.FacilityId, destBay.Name, rack, indexOrZero),
+            StripItemType.BlankStrip => VStripsCanonicalBuilder.BuildBlankMove(strip.Id, destBay.FacilityId, destBay.Name, rack, index),
             _ => null,
         };
 
@@ -1034,12 +1034,8 @@ public partial class VStripsViewModel : ObservableObject
         // back into its original position (the drag-source presenter unhide
         // in CleanupDrag) and only snaps to the new slot once the SignalR
         // round-trip + state broadcast lands — visible as a ~100-1000 ms
-        // jump depending on network. BlankStrip is a CREATE, not a move, so
-        // it has no source slot to relocate from.
-        if (strip.Type != StripItemType.BlankStrip)
-        {
-            OptimisticallyMove(strip, destBay, rack, index);
-        }
+        // jump depending on network.
+        OptimisticallyMove(strip, destBay, rack, index);
 
         // Every UI dispatch addresses the strip by id, so the callsign field
         // on the wire is purely informational. Send empty so the server

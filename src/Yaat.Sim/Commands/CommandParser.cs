@@ -1123,6 +1123,7 @@ public static class CommandParser
             RackSort when arg is not null => ParseRackSort(arg),
             BlankCreate => PR.Ok(new BlankCreateCommand(SplitWhitespace(arg ?? ""))),
             BlankDelete when arg is not null => ParseBlankDelete(arg),
+            BlankMove when arg is not null => ParseBlankMove(arg),
             // vTDLS — the first four are callsign-prefixed verbs.
             // TDLSQ / TDLSW / TDLSDUMP take no args; TDLSS carries nine positional fields
             // separated by '|' (empty between two '|' means null for that field).
@@ -1212,6 +1213,7 @@ public static class CommandParser
             or SeparatorMove
             or RackSort
             or BlankDelete
+            or BlankMove
             or TdlsSend
             or Say
             or SetRemarks
@@ -4328,6 +4330,21 @@ public static class CommandParser
         }
 
         return PR.Ok(new BlankDeleteCommand(tokens));
+    }
+
+    /// <summary>
+    /// BLANKM: move a blank strip to a new bay/rack/index by stripId.
+    /// Wire: <c>BLANKM &lt;stripId&gt; [&lt;facility&gt;/]&lt;bay&gt;[/&lt;rack&gt;[/&lt;index&gt;]]</c>. The handler resolves the destination.
+    /// </summary>
+    private static PR ParseBlankMove(string arg)
+    {
+        List<string> tokens = SplitWhitespace(arg);
+        return tokens.Count switch
+        {
+            0 => PR.Fail("BLANKM requires a strip id and destination"),
+            1 => PR.Fail("BLANKM requires a destination (bay[/rack[/index]])"),
+            _ => PR.Ok(new BlankMoveCommand(tokens[0], [.. tokens.Skip(1)])),
+        };
     }
 
     // ── Shared helpers ────────────────────────────────────────────

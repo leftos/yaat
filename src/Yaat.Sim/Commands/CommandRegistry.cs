@@ -2103,6 +2103,23 @@ public static class CommandRegistry
                 ]
             ),
             Cmd(
+                BlankMove,
+                "Move Blank Strip",
+                "Strip Operations",
+                new QueueDimensions(CommandDimension.None, CommandDimension.None),
+                false,
+                ["BLANKM"],
+                [
+                    O(null, [R("stripId", "blank strip id"), R("dest", "facility/bay")], "Move a blank to the top of the bay's first rack"),
+                    O(null, [R("stripId", "blank strip id"), R("dest", "facility/bay/rack")], "Move a blank to the top of a rack"),
+                    O(
+                        null,
+                        [R("stripId", "blank strip id"), R("dest", "facility/bay/rack/index")],
+                        "Move a blank to a 1-based slot (preserves text and ink)"
+                    ),
+                ]
+            ),
+            Cmd(
                 HalfStripCreate,
                 "Create Half-Strip",
                 "Strip Operations",
