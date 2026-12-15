@@ -4,7 +4,7 @@
 
 ## Do first
 
-- [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext+1 — Urgent · Gate, test-all and CI runs
+- [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
 
 ## YAATEdit in YAAT
 
@@ -674,9 +674,9 @@
 
 ### 1 Defects (49/65 done)
 - [ ] YAAT-3205 Keep a boundary-hold restart from recording its fix as passed for a tick
-- [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext+1
-- [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext+1
-- [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext+1
+- [ ] YAAT-2305 Continue the approach in place for a CAPP combined with other commands, and JFAC, CAPP from vectors · release vNext
+- [ ] YAAT-2309 Rebuilt approach transition descends below the IAF's at-or-above altitude before the hold-in-lieu · release vNext
+- [ ] YAAT-3420 Approach descent target sees floors and ceilings across phase boundaries · release vNext
 - [ ] YAAT-2362 HOLDP to a fix on the route: keep the route and compute the entry at the fix
 - [ ] YAAT-2424 Stop a localizer intercept steepening to about 40 degrees just after capture
 - [ ] YAAT-3147 Keep VerticalSpeed current while ApproachNavigationPhase and LandingPhase move the altitude
@@ -750,11 +750,11 @@
 ### 3 Hygiene and tests (0/0 done)
 
 ### No milestone
-- [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix · release vNext+1
-- [ ] YAAT-1403 Keep approach transition and last STAR speed true after a later DCT or approach clearance (YAAT-1356 review) · release vNext+1
-- [ ] YAAT-3209 Carry a CFIX crossing on the right copy when the route names the fix twice · release vNext+1
-- [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below · release vNext+1
-- [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach · release vNext+1
+- [ ] YAAT-1033 Honour a CAPP crossing restriction's at-or-above / at-or-below prefix · release vNext
+- [ ] YAAT-1403 Keep approach transition and last STAR speed true after a later DCT or approach clearance (YAAT-1356 review) · release vNext
+- [ ] YAAT-3209 Carry a CFIX crossing on the right copy when the route names the fix twice · release vNext
+- [ ] YAAT-3211 Keep an approach fix's published minimum when a carried CFIX is an at-or-below · release vNext
+- [ ] YAAT-3379 DCT from the procedure turn to a stepdown fix inside the FAF keeps the approach · release vNext
 - [ ] YAAT-3202 Keep the hold or approach when a CFIX is issued during it
 - [ ] YAAT-3377 DCT to a fix inside several transitions prefers the one carrying the course reversal
 - [ ] YAAT-3378 A rebuilt approach chain takes JAPP's hold-in-lieu and tries the common legs
@@ -1747,7 +1747,7 @@
 
 ### 2 Refinements and rulings (20/45 done)
 - [ ] YAAT-996 Extract the client driver into a shared Avalonia driver repo (yamv adopts it)
-- [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext+1
+- [ ] YAAT-173 Fix client-driver MCP frictions from live CRC sessions · release vNext
 - [ ] YAAT-1238 crc_launch: name the cause on a reconnect timeout and a failed pipe wait
 - [ ] YAAT-551 Make launch_yaat start the client cloaked and silent by default
 - [ ] YAAT-991 Client driver: server-side wait on the client log, from a point before the call
@@ -1873,8 +1873,8 @@
 ### 2 Refinements and rulings (0/0 done)
 
 ### 3 Hygiene and tests (1/3 done)
-- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext+1
-- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext+1
+- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
+- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -1897,9 +1897,9 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
-- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext+1
-  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext+1
-  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext+1
+- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
+  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
+  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
@@ -2022,7 +2022,7 @@
 - [ ] YAAT-2368 Clear Radar and Ground per-track view state on the instructor's own rewind, as a rewind from another client does
 - [ ] YAAT-853 Refuse a rolling takeoff to a Super or heavy that has no aircraft profile (A388, A225, IL76, KC10)
 - [ ] YAAT-983 Read the active op config's SID top altitude before the others
-- [ ] YAAT-1886 Report the commanded descent rate on a pre-FAF continuous descent (ApproachNavigationPhase snaps VerticalSpeed to 0) · release vNext+1
+- [ ] YAAT-1886 Report the commanded descent rate on a pre-FAF continuous descent (ApproachNavigationPhase snaps VerticalSpeed to 0) · release vNext
 - [ ] YAAT-727 Refuse weather JSON whose root is not an object instead of throwing in a tick
 - [ ] YAAT-715 Make WeatherProfile.SurfaceElevationFt's lazy cache safe across threads
 - [ ] YAAT-263 Solo toggle: a failed SetSoloTrainingMode send is silent
@@ -2070,3 +2070,7 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
+- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1610
+- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385
+- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
+- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
