@@ -8,7 +8,6 @@
 
 ## Do first
 
-- [ ] YAAT-3864 Flaky test: a click beside the Scope's Show tile sometimes does not reach the Scope · release vNext — Urgent · Test fixtures and harness
 - [!] YAAT-3280 Yaat.Server.Tests host crashes with exit 139 on the macOS builder mid-run (flaky) · release vNext — Urgent · Gate, test-all and CI runs
 
 ## YAATEdit in YAAT
@@ -284,7 +283,7 @@
 
 ## Hold shorts and runway crossings
 
-### 1 Defects (20/30 done)
+### 1 Defects (20/31 done)
 - [ ] YAAT-867 Carry a multi-runway CROSS EXP through an armed follow
 - [ ] YAAT-1341 Reject a CROSS whose runway the aircraft has already crossed instead of answering OK
 - [ ] YAAT-3747 A follower crossing a runway cannot be held short of the next runway (CrossingRunwayPhase rejects HS)
@@ -295,6 +294,7 @@
 - [ ] YAAT-3852 TAXI to a departure runway under auto-cross All stops with the nose 73 ft past a runway bar
 - [ ] YAAT-3853 Switching auto-cross from All to Off during a taxi leaves the aircraft stopped at the bar without a holding-short call
 - [ ] YAAT-3854 TAXI from a hold short with auto-cross Off stops at the far bar, still inside the runway
+- [ ] YAAT-3867 CROSS is refused after HS of the runway a no-destination taxi ends at
 
 ### 2 Refinements and rulings (9/10 done)
 - [ ] YAAT-1892 Decide which runway end a bare CTO departs at a runway-crossing hold (first end of the combined name today)
@@ -332,7 +332,6 @@
 - [ ] YAAT-2005 Reset Unable and the moved stop when a CTO or LUAW re-clears a hold-short bar
 - [ ] YAAT-2201 Judge a rollout TAXI's taxiway hold short at arming when the exit completes
 - [ ] YAAT-3336 Runway occupancy places a held aircraft half a length too near the runway; share the route-stop walk with the go-around
-- [/] YAAT-3453 A rolling TAXI near a runway bar starts its route on the bar and crosses the runway uncleared · release vNext
 - [ ] YAAT-3586 CROSS given after a HOLD at a runway hold short leaves the HOLD standing
 - [ ] YAAT-944 Add the 10 ft margin to every runway crossing's tail clearance
 - [ ] YAAT-1399 Decide whether route-incomplete holds get the firm-rate and unable handling of other holds (TaxiingPhase.cs:1054, :1138)
@@ -747,16 +746,14 @@
 
 ## Direct-to, CFIX and crossings on approach
 
-### 1 Defects (2/9 done)
+### 1 Defects (5/9 done)
 - [ ] YAAT-3769 A DCTF to a missed-approach fix already passed sequences it at once instead of turning back
-- [/] YAAT-3842 A direct to the entry fix of a STAR or airway skips the procedure's first fixes · release vNext
-- [/] YAAT-3843 DCTF with a crossing (DCTF MAIDD/190) drops the rest of the filed route · release vNext
-- [/] YAAT-3844 A direct to a fix inside the filed STAR flies it without the published speeds · release vNext
 - [ ] YAAT-3847 A triggered direct can cancel the approach and then be refused
 - [ ] YAAT-3857 DVIA before an out-of-order crossing direct is dropped, while DCTF before DVIA keeps it
 - [ ] YAAT-3858 A crossing direct that ends a descend via sends the aircraft to an altitude it was never assigned
 
-### 2 Refinements and rulings (0/0 done)
+### 2 Refinements and rulings (0/1 done)
+- [ ] YAAT-3868 ADCT, ADCTF and OC that make the filed STAR active do not add the runway transition
 
 ### 3 Hygiene and tests (0/0 done)
 
@@ -785,13 +782,11 @@
 
 ## Command parser and queue
 
-### 1 Defects (17/59 done)
+### 1 Defects (23/60 done)
 - [ ] YAAT-336 Immediate preset CTO for a departure held for release is dropped instead of waiting for the release
 - [ ] YAAT-753 Line up on the end the aircraft holds at when CTO names a combined runway id
 - [ ] YAAT-1318 Keep a block's TAXI readback and run order the same whichever of TAXI and CROSS comes first
 - [ ] YAAT-3521 Silence the departure-clearance occupancy probe at a taxiway hold short
-- [ ] YAAT-3505 ERD with a sibling CM on an aircraft with a phase silently drops the CM · release vNext
-- [ ] YAAT-3506 PUSH; FH 270, TAXI B3 waits forever while PUSH; TAXI B3, FH 270 fires · release vNext
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
 - [ ] YAAT-677 Give a WAIT payload's conditional block its source text so a restore can rebuild it
 - [ ] YAAT-525 FOLLOWG then CROSS on an aircraft with no taxi route drops the CROSS but reports success
@@ -811,7 +806,6 @@
 - [ ] YAAT-2879 Hoist a preset's leading AS in the call-up classifier, runway signals and scenario validator
 - [ ] YAAT-2950 Typed VP does not accept the CRC F9 form (BOS*BTV C172/G 065)
 - [ ] YAAT-2957 Typed DA ignores the facility scratchpad length that CRC DA applies
-- [ ] YAAT-3541 CTOPP with a direct in the same transmission drops the direct silently · release vNext
 - [ ] YAAT-3543 Give a conditioned CTO's queued direct the departure turn gate
 - [ ] YAAT-3544 Say the departure changed when MLT/MRT on the ground drops a queued direct
 - [ ] YAAT-3002 Command input and ADD preview show a typed FRD off a VOR without DME as valid until send
@@ -820,13 +814,11 @@
 - [ ] YAAT-3830 Pending-command list drops the leading zero of headings and radials (Fly heading 90)
 - [ ] YAAT-3836 A delayed altitude expedite wipes a vertical conditional issued after it
 - [ ] YAAT-3839 An AT command on a point inside a runway crossing never fires, yet shows its condition as if it will
-- [/] YAAT-3841 Reaction delay: FHN, CMN and SPDN are undone by an older command still in its delay · release vNext
-- [/] YAAT-3845 A vector that replaces a direct starts the altitude queued behind it at once · release vNext
-- [/] YAAT-3846 EXP with an altitude leaves a pending WAIT climb or descent in place · release vNext
 - [ ] YAAT-3850 A climb that replaces another starts the direct queued behind the first one at once
 - [ ] YAAT-3856 A WAIT behind a squawk may send the squawk again and restart its time after a rewind
 - [ ] YAAT-3860 SPDN is cancelled by an older approach or via clearance still in its reaction delay
 - [ ] YAAT-3861 A heading that fires on its own condition starts what waits behind a running direct
+- [ ] YAAT-3866 A snapshot restored during a WAIT runs the work before the WAIT again
 
 ### 2 Refinements and rulings (5/17 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
@@ -1274,20 +1266,18 @@
 - [ ] YAAT-1999 Split ApplyAutoTrackConditions under the 100-line limit
 
 ### No milestone
-- [/] YAAT-2801 Spawned arrivals on STARs without common legs miss their enroute-transition restrictions · release vNext
 - [ ] YAAT-3838 Check whether a scenario initialization trigger other than ARWY or a squawk command should run (ADD does nothing today)
 
 ## Bug reports and feature requests
 
-- [ ] YAAT-3833 EuroScope mode: a COPX fix list that sends a direct to the fix you click · release vNext
-- [/] YAAT-3832 Macro aliases for an aircraft's filed-route fixes (&rte1, &rte) and the fixes it is flying (&nav1, &nav) · release vNext
+- [/] YAAT-3833 EuroScope mode: a COPX fix list that sends a direct to the fix you click · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
 - [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
-- [ ] YAAT-3863 Aircraft menu and quick command to draw a heading on the Radar with a turn preview · release vNext
+- [ ] YAAT-3865 &nav in a queued or conditional part picks its fix when that part runs · release vNext
 
 ## Taxi append
 
@@ -1423,7 +1413,7 @@
 
 ### 1 Defects (12/27 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
-- [ ] YAAT-1245 Push holds indefinitely for an aircraft parked at a neighbouring stand · release vNext
+- [/] YAAT-1245 Push holds indefinitely for an aircraft parked at a neighbouring stand · release vNext
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
 - [ ] YAAT-746 Stop the SFO G13S/G14T PUSH B5 target short of taxiway B
@@ -1514,7 +1504,6 @@
 - [ ] YAAT-1978 Split TryTaxiCore and TryExitCommand under the 100-line limit
 
 ### No milestone
-- [ ] YAAT-1669 Refuse a bare CTO at a runway-crossing hold short instead of departing the crossing runway · release vNext
 - [ ] YAAT-1657 Keep the hold when a CTO at a taxiway hold short is refused after its implicit taxi installed
 - [ ] YAAT-1714 A TAXI ending at the far-side bar of a crossed runway assigns that runway for departure
 - [ ] YAAT-1966 Cancel line-up-and-wait on a TAXI, and store a TAXI from it that crosses a runway until CROSS
@@ -2057,6 +2046,7 @@
 - [ ] YAAT-3740 Split ApplySettingChange and RecordSeededSessionSettings under the function-length limit
 - [ ] YAAT-3742 Move the older OccupiedRunwayGoAroundTests off the synthetic runway onto real navdata
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
+- [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
 
 ## Design files
 
