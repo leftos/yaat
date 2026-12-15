@@ -417,7 +417,7 @@ public class TaxiFromRollingOnTheEdgeToARunwayBarTests(ITestOutputHelper output)
     public void OakTaxiBCHs28l_NoseAtTheStartBar_ReadsBackTheHoldShort(AutoCrossRunwayMode mode)
     {
         TestVnasData.EnsureInitialized();
-        var groundData = new TestAirportGroundData();
+        var groundData = RecordingGroundData.Evergreen("the readback of an explicit hold short at the bar a KOAK taxi starts on");
         if (groundData.GetLayout("OAK") is not { } layout)
         {
             return;
