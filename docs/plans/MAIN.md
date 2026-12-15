@@ -738,10 +738,12 @@
 
 ## Direct-to, CFIX and crossings on approach
 
-### 1 Defects (0/3 done)
+### 1 Defects (2/7 done)
 - [ ] YAAT-3769 A DCTF to a missed-approach fix already passed sequences it at once instead of turning back
-- [ ] YAAT-3806 DCT to a fix inside a filed STAR is refused as not programmed · release vNext
-- [ ] YAAT-3807 DCT to a missed-approach fix during the missed is refused as not programmed · release vNext
+- [ ] YAAT-3842 A direct to the entry fix of a STAR or airway skips the procedure's first fixes · release vNext
+- [ ] YAAT-3843 DCTF with a crossing (DCTF MAIDD/190) drops the rest of the filed route · release vNext
+- [ ] YAAT-3844 A direct to a fix inside the filed STAR flies it without the published speeds · release vNext
+- [ ] YAAT-3847 A triggered direct can cancel the approach and then be refused
 
 ### 2 Refinements and rulings (0/0 done)
 
@@ -772,12 +774,11 @@
 
 ## Command parser and queue
 
-### 1 Defects (16/52 done)
+### 1 Defects (17/55 done)
 - [ ] YAAT-336 Immediate preset CTO for a departure held for release is dropped instead of waiting for the release
 - [ ] YAAT-753 Line up on the end the aircraft holds at when CTO names a combined runway id
 - [ ] YAAT-1318 Keep a block's TAXI readback and run order the same whichever of TAXI and CROSS comes first
 - [ ] YAAT-3521 Silence the departure-clearance occupancy probe at a taxiway hold short
-- [/] YAAT-1864 Command pipeline: with the pilot-reaction delay on, a fresh immediate command fails to supersede a pending triggered queue block (#420 sibling for conditionals, not just WAIT/BEHIND) · release vNext
 - [ ] YAAT-3505 ERD with a sibling CM on an aircraft with a phase silently drops the CM · release vNext
 - [ ] YAAT-3506 PUSH; FH 270, TAXI B3 waits forever while PUSH; TAXI B3, FH 270 fires · release vNext
 - [ ] YAAT-2296 A reaction-delayed command that later fails still answers pilot requests and stamps clearances
@@ -808,8 +809,11 @@
 - [ ] YAAT-3830 Pending-command list drops the leading zero of headings and radials (Fly heading 90)
 - [ ] YAAT-3836 A delayed altitude expedite wipes a vertical conditional issued after it
 - [ ] YAAT-3839 An AT command on a point inside a runway crossing never fires, yet shows its condition as if it will
+- [ ] YAAT-3841 Reaction delay: FHN, CMN and SPDN are undone by an older command still in its delay · release vNext
+- [ ] YAAT-3845 A vector that replaces a direct starts the altitude queued behind it at once · release vNext
+- [ ] YAAT-3846 EXP with an altitude leaves a pending WAIT climb or descent in place
 
-### 2 Refinements and rulings (5/16 done)
+### 2 Refinements and rulings (5/17 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
 - [ ] YAAT-202 BEHIND grammar extensions
 - [ ] YAAT-1098 Fail a REPORT cancel with unrecognised tokens instead of cancelling every report
@@ -821,6 +825,7 @@
 - [ ] YAAT-3204 A WAIT EAPP firing on the same sub-tick after a WAIT CAPP still fires
 - [ ] YAAT-2354 Add REPORT OFF REACHING and REPORT OFF LEAVING; stop parsing them as fix cancels
 - [ ] YAAT-2880 Let a scenario preset gate RDAUTO behind a WAIT
+- [ ] YAAT-3848 Reaction delay: three quick commands can report a false could-not-apply warning
 
 ### 3 Hygiene and tests (4/15 done)
 - [ ] YAAT-27 Typed command arguments: audit the remaining argument slots (step 2)
@@ -844,9 +849,8 @@
 
 ## Taxi routing and airport layouts
 
-### 1 Defects (6/21 done)
+### 1 Defects (7/22 done)
 - [ ] YAAT-865 Pick a stand's lead-out lane deterministically at a junction on two taxiways
-- [/] YAAT-3390 Ground layout: TaxiwayGraphBuilder wires mid-segment crossing nodes out of order (InsertNodeInChain desyncs NodeIds from Coords) — zig-zag taxiway chains bypass junctions at 13+ airports · release vNext
 - [ ] YAAT-919 Refuse a taxi detour connector that brings in an unimplied runway crossing (R3)
 - [ ] YAAT-409 HS of a taxiway behind the aircraft folds the route back (C A C H at KOAK)
 - [ ] YAAT-489 Record a driving aircraft's trail edge from its route, not a sub-foot fillet tie
@@ -860,6 +864,7 @@
 - [ ] YAAT-1387 Keep a route search headingless across a zero-length first edge instead of judging the next turn against 0°
 - [ ] YAAT-1392 TAXIAUTO reverses where TAXI refuses a turn about, and TAXI F N F2 F echoes as 'Taxi via LF F' (SFO LF hold)
 - [ ] YAAT-1623 TAXI F 28L from SFO's L/F hold short routes west and around via A, T, B, E instead of east onto F
+- [ ] YAAT-3840 Keep a new hold bar clear of a twin-named taxiway's own nodes when splitting it
 
 ### 2 Refinements and rulings (2/11 done)
 - [ ] YAAT-871 Render and smooth an eastbound arrival's hook into SFO D12's lead-in
@@ -1143,14 +1148,13 @@
 
 ## Navigation data and route geometry
 
-### 1 Defects (8/19 done)
+### 1 Defects (9/19 done)
 - [ ] YAAT-2423 Take a fly-by turn's inbound leg bearing from the leg, not the aircraft's live position
 - [ ] YAAT-627 Show 360, not 000, for a magnetic heading of exactly 0.5 degrees
 - [ ] YAAT-561 Put GeoMath.ProjectPoint on the same earth model as DistanceNm
 - [ ] YAAT-934 Check FRD anchors whose position and declination come from different fixes
 - [ ] YAAT-1688 Keep the offline CIFP stale-cache fallback to cycle-named files
 - [ ] YAAT-2809 JRADO: correct for wind on the radial, and trigger the intercept from the right side only
-- [ ] YAAT-3201 DCTF to a fix on the route drops the route beyond it when no procedure is active · release vNext
 - [ ] YAAT-3605 CIFP parser maps waypoint description codes D and I to the wrong fix roles
 - [ ] YAAT-3508 Navaid name, type and capability tables mix a VHF navaid and an NDB that share an ident
 - [ ] YAAT-3513 Key terminal NDBs by airport in the navaid declination table; decide the region-miss fallback
@@ -1231,11 +1235,10 @@
 
 ## Scenarios, spawning and fleets
 
-### 1 Defects (10/18 done)
+### 1 Defects (11/18 done)
 - [ ] YAAT-2146 Check that ADD attaches the layout of the aircraft's own airport, not the primary's
 - [ ] YAAT-2361 STAR spawn route drops the published fly-over flag on its fixes
 - [ ] YAAT-1591 Check the generator's fallback callsigns against the callsigns in use
-- [ ] YAAT-3229 Check whether ARWY initialization triggers fire when a scenario loads
 - [ ] YAAT-2941 HFROFF with the FAA id fails after HFR with the ICAO id ("not armed")
 - [ ] YAAT-3124 A scenario spawn on a STAR runway transition leaves the destination runway unset
 - [ ] YAAT-3600 A phase-less aircraft on a parallel's short final blocks a runway start (ShortFinal cross-track wider than SJC's spacing)
@@ -1255,14 +1258,12 @@
 
 ### No milestone
 - [ ] YAAT-2801 Spawned arrivals on STARs without common legs miss their enroute-transition restrictions · release vNext
-- [/] YAAT-3342 An ARWY trigger after time 0 is silently dropped: the room's active runways never change · release vNext
 - [ ] YAAT-3838 Check whether a scenario initialization trigger other than ARWY or a squawk command should run (ADD does nothing today)
 
 ## Bug reports and feature requests
 
 - [ ] YAAT-3833 EuroScope mode: a COPX fix list that sends a direct to the fix you click · release vNext
 - [ ] YAAT-3832 Macro aliases for an aircraft's filed-route fixes (&rte1, &rte) and the fixes it is flying (&nav1, &nav) · release vNext
-- [ ] YAAT-3831 Load a Favorite with unfilled macro fields into the command box and prompt for them, instead of sending it · release vNext
 - [ ] YAAT-3671 vStrips touch: track palms during a pen press and keep a finger tracked through Escape
 - [ ] YAAT-3673 Strip ink: hash decoded strokes in snapshot state hashes; pin four untested ink cases
 - [ ] YAAT-3684 vStrips ink colour row highlights and closes like a menu item on hover or a click between swatches
@@ -1593,7 +1594,7 @@
 
 ## Client UI: views, menus and windows
 
-### 1 Defects (14/41 done)
+### 1 Defects (15/41 done)
 - [ ] YAAT-3119 Rewind leaves the client's RPO assignment map stale
 - [ ] YAAT-2369 Clear every view's per-track state when a recording loads, as an unload or restart does
 - [ ] YAAT-298 Server admin settings are stored but nothing reads them: wire them up or remove them
@@ -1611,7 +1612,6 @@
 - [ ] YAAT-952 Apply catalog entries' flight-rules default in All Commands
 - [ ] YAAT-1110 All Commands may open on a separator for a live-traffic aircraft that cannot be assumed
 - [ ] YAAT-1722 WindowGeometryHelper unregisters a window whose Closing was cancelled
-- [/] YAAT-1736 Overlapping CRC alias reloads corrupt the alias table (903 of 15341 aliases until the next reload) · release vNext
 - [ ] YAAT-2393 Report SIMRATE with a bad rate, a declined UNPAUSE and BM NEXT with no bookmark instead of staying silent
 - [ ] YAAT-2426 Draw the nav-route overlay's hold, procedure-turn and orbit turns at the aircraft's own turn rate, not 3°/s
 - [ ] YAAT-2770 Write the tower-cab image to its cache by temp file then move
