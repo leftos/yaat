@@ -3,12 +3,14 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Soak;
 using Yaat.Sim.Tests.Data.Airport;
+using Yaat.Sim.Tests.Simulation.GroundTaxi;
 
 namespace Yaat.Sim.Tests;
 
@@ -841,6 +843,171 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         AssertBarAt(airport, runwayEnd, twin, barFt, 0.5);
 
     /// <summary>
+    /// Pavement drawn under two names carries the runway's bar on both names: TCL B shares its edge onto runway 22 with B1 and
+    /// its edge onto runway 4 with B5, and ATL E1 runs past B2's 26L bar on an edge of its own.
+    /// </summary>
+    [Theory]
+    [InlineData("TCL", "04", "B", 2)]
+    [InlineData("ATL", "26L", "E1", 1)]
+    public void DetectRunwayCrossings_TaxiwayDrawnAlongsideAnother_HasItsOwnBar(string airport, string runwayEnd, string taxiway, int expectedBars)
+    {
+        if (new TestAirportGroundData().GetLayout(airport) is not { } layout)
+        {
+            return;
+        }
+
+        Assert.Equal(expectedBars, RunwayBars(layout, runwayEnd).Count(bar => bar.Edges.Any(edge => edge.MatchesTaxiway(taxiway))));
+    }
+
+    /// <summary>
+    /// <c>TAXI B C</c> at TCL from the B node #94, heading 014, runs over the runway 22 end: the route holds short of 4/22 at a
+    /// bar on B, on the side of the runway it starts from.
+    /// </summary>
+    [Fact]
+    public void Tcl_TaxiBC_TowardRunway22_HoldsShortOfTheRunway()
+    {
+        TestVnasData.EnsureInitialized();
+        if (new TestAirportGroundData().GetLayout("TCL") is not { } layout)
+        {
+            return;
+        }
+
+        AircraftState aircraft = Issue1334OakDToFAcross33Tests.MakeAircraftAt(layout, "TCL", layout.Nodes[94], 14.0);
+        var taxi = new TaxiCommand(Path: ["B", "C"], HoldShorts: [], Expedite: false, DestinationParking: null);
+
+        CommandResult result = GroundCommandHandler.TryTaxi(aircraft, taxi, layout);
+        output.WriteLine($"result: {result.Success} — {result.Message}");
+        Assert.True(result.Success, result.Message);
+        TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
+        output.WriteLine($"holds: {string.Join(", ", route.HoldShortPoints.Select(h => $"#{h.NodeId} {h.TargetName} {h.Reason}"))}");
+
+        List<GroundNode> bars = RunwayBars(layout, "22");
+        HoldShortPoint? first = route.HoldShortPoints.FirstOrDefault(h => bars.Any(bar => bar.Id == h.NodeId));
+        Assert.NotNull(first);
+        GroundNode held = layout.Nodes[first.NodeId];
+        Assert.Contains(held.Edges, edge => edge.MatchesTaxiway("B"));
+        RunwayRectangle rect = RunwayCrossingDetector.BuildRunwayRectangle(layout.Runways.Single(r => RunwayIdentifier.Parse(r.Name).Contains("22")));
+        int holdIndex = route.Segments.FindIndex(s => s.ToNodeId == held.Id);
+        Assert.True(holdIndex >= 0, $"the route never reaches bar #{held.Id}");
+        Assert.DoesNotContain(route.Segments.Take(holdIndex + 1), s => RunwayCrossingDetector.IsOnRunway(layout.Nodes[s.ToNodeId].Position, rect));
+    }
+
+    /// <summary>
+    /// A taxiway that crosses a barred one keeps its own line and its own bar: at AGC, A3's 13/31 bar stands about 4 ft up A3
+    /// from its junction with A, and A, which runs past it square to A3, has one 13/31 bar on that side. <c>TAXI A</c> across
+    /// 13/31 holds once, on the side it starts from, and not again past the runway.
+    /// </summary>
+    [Theory]
+    [InlineData(7, 90.0, "A A4")]
+    [InlineData(11, 270.0, "A")]
+    public void Agc_TaxiA_Across13_31_HoldsOnceBeforeTheRunway(int startNodeId, double heading, string path)
+    {
+        TestVnasData.EnsureInitialized();
+        if (new TestAirportGroundData().GetLayout("AGC") is not { } layout)
+        {
+            return;
+        }
+
+        RunwayRectangle rect = RunwayCrossingDetector.BuildRunwayRectangle(layout.Runways.Single(r => RunwayIdentifier.Parse(r.Name).Contains("31")));
+        List<GroundNode> bars = RunwayBars(layout, "31");
+        Assert.Single(bars, bar => bar.Edges.Any(edge => edge.TaxiwayName == "A") && (SideOf(rect, bar) == SideOf(rect, layout.Nodes[7])));
+
+        GroundNode start = layout.Nodes[startNodeId];
+        AircraftState aircraft = Issue1334OakDToFAcross33Tests.MakeAircraftAt(layout, "AGC", start, heading);
+        var taxi = new TaxiCommand(Path: [.. path.Split(' ')], HoldShorts: [], Expedite: false, DestinationParking: null);
+        CommandResult result = GroundCommandHandler.TryTaxi(aircraft, taxi, layout);
+        output.WriteLine($"result: {result.Success} — {result.Message}");
+        Assert.True(result.Success, result.Message);
+
+        TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
+        output.WriteLine($"nodes: {string.Join(" ", route.Segments.Select(s => s.ToNodeId))}");
+        output.WriteLine($"holds: {string.Join(", ", route.HoldShortPoints.Select(h => $"#{h.NodeId} {h.TargetName} {h.Reason}"))}");
+        Assert.Contains(route.Segments, s => SideOf(rect, layout.Nodes[s.ToNodeId]) != SideOf(rect, start));
+        HoldShortPoint held = Assert.Single(route.HoldShortPoints, h => bars.Any(bar => bar.Id == h.NodeId));
+        Assert.Equal(SideOf(rect, start), SideOf(rect, layout.Nodes[held.NodeId]));
+    }
+
+    /// <summary>
+    /// No taxiway carries two bars of one runway on the same side within 40 ft of each other along it, on any committed layout:
+    /// a hold short paired with the nearer of two such bars would stop an aircraft twice, or on the wrong one.
+    /// </summary>
+    [Fact]
+    public void EveryCommittedLayout_NoTaxiwayCarriesTwoBarsOfOneRunwayCloseTogether()
+    {
+        var pairs = new List<string>();
+        foreach (string path in Directory.EnumerateFiles("TestData", "*.geojson").Order(StringComparer.Ordinal))
+        {
+            string airport = Path.GetFileNameWithoutExtension(path);
+            if (new TestAirportGroundData().GetLayout(airport) is not { } layout)
+            {
+                continue;
+            }
+
+            // A map may draw one runway twice; its bars are the same.
+            foreach (GroundRunway runway in layout.Runways.DistinctBy(runway => runway.Name))
+            {
+                RunwayRectangle rect = RunwayCrossingDetector.BuildRunwayRectangle(runway);
+                foreach ((string taxiway, GroundNode bar, GroundNode other) in CloseBarPairs(layout, rect))
+                {
+                    output.WriteLine($"{airport} {runway.Name} {taxiway}: #{bar.Id} and #{other.Id}");
+                    pairs.Add($"{airport} {runway.Name}: {taxiway}");
+                }
+            }
+        }
+
+        AssertMatchesBaseline("Two bars of one runway close together on a taxiway", KnownCloseBarPairs, pairs);
+    }
+
+    /// <summary>
+    /// The taxiways known to have two bars of one runway within 40 ft on one side, untriaged unless a comment says why. A fix
+    /// that closes one removes it; a new one is judged in the layout data before it is added.
+    /// </summary>
+    private static readonly string[] KnownCloseBarPairs =
+    [
+        "DAB 7L - 25R: W",
+        "DAB 7L - 25R: E",
+        // F's bar, which a 24 ft edge named H links to H. H's own line to the runway passes only H's bar.
+        "LAS 1L - 19R: H",
+        "RNT 16 - 34: A",
+        "SJU 8 - 26: TA",
+        "TPA 1R - 19L: C4",
+    ];
+
+    /// <summary>Each pair of the runway's bars on one side that a walk of at most 40 ft along one taxiway joins, with the taxiway.</summary>
+    private static IEnumerable<(string Taxiway, GroundNode Bar, GroundNode Other)> CloseBarPairs(AirportGroundLayout layout, RunwayRectangle rect) =>
+        from bar in layout.Nodes.Values.Where(node => IsBarOf(node, rect)).ToList()
+        from taxiway in bar.Edges.OfType<GroundEdge>().Where(edge => !edge.IsRunwayCenterline).Select(edge => edge.TaxiwayName).Distinct()
+        from other in NodesAlong(bar, taxiway, 40.0)
+        where (other.Id > bar.Id) && IsBarOf(other, rect) && (SideOf(rect, other) == SideOf(rect, bar))
+        select (taxiway, bar, other);
+
+    /// <summary>The nodes a walk of at most <paramref name="limitFt"/> from <paramref name="from"/> along <paramref name="taxiway"/> reaches.</summary>
+    private static List<GroundNode> NodesAlong(GroundNode from, string taxiway, double limitFt)
+    {
+        var reachedFt = new Dictionary<GroundNode, double> { [from] = 0.0 };
+        var queue = new Queue<GroundNode>([from]);
+        while (queue.TryDequeue(out GroundNode? node))
+        {
+            foreach (IGroundEdge edge in node.Edges.Where(edge => edge.TaxiwayName == taxiway))
+            {
+                GroundNode next = edge.OtherNode(node);
+                double ft = reachedFt[node] + (edge.DistanceNm * FeetPerNm);
+                if ((ft <= limitFt) && (ft < reachedFt.GetValueOrDefault(next, double.PositiveInfinity)))
+                {
+                    reachedFt[next] = ft;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return [.. reachedFt.Keys];
+    }
+
+    /// <summary>Which side of the runway's centerline the node is on: 1 right, -1 left.</summary>
+    private static int SideOf(in RunwayRectangle rect, GroundNode node) =>
+        Math.Sign(GeoMath.SignedCrossTrackDistanceNm(node.Position, new LatLon(rect.RefLat, rect.RefLon), rect.TrueHeading));
+
+    /// <summary>
     /// A path segment running alongside another runway, under 30° to it, judges that runway's holding area by S + 5 ft
     /// alone, with no angle term: HKY A runs about 301 ft off 6/24, beyond its S + 5 ft, so 1/19's bars on A stay at D.
     /// </summary>
@@ -1352,8 +1519,6 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         // B/RWY06/24 nodes.
         "hky 1 - 19: A3/A3 - B",
         "hky 1 - 19: B - RWY06/24",
-        "mia 8R - 26L: M1L/M1L - Q1",
-        "mia 8R - 26L: N/Q/Q1/M1L",
         "mia 12 - 30: Q1/PAD - Q1",
         // Unbarred escapes still open at ATL, AUS, FLL, HKY, MIA and SEA: a route that passes the holding distance without a
         // bar, read where the check's holding distance is S + W_twy / 2, the angle term's ceiling.
@@ -1363,15 +1528,12 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "atl 8L - 26R: V",
         "atl 9R - 27L: T/N - T",
         "aus 18L - 36R: H/H - A",
-        "fll 10R - 28L: J1",
-        "fll 10R - 28L: J1/J",
         "hky 1 - 19: NRAMP",
         "mia 12 - 30: M1L/M1L - PAD",
         "mia 12 - 30: PAD",
         "mia 12 - 30: PAD/PAD - Q1",
         "mia 12 - 30: PAD/Q1",
         "mia 12 - 30: Q1",
-        "mia 8R - 26L: Q1/M1L - Q1",
         "mia 9 - 27: V/T - V",
         "sea 34R - 16L: J/J - H",
         "aus 18L - 36R: H/G - H/H - G",
@@ -1406,8 +1568,6 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "FCM 28L - 10R: RAMP",
         "FCM 28L - 10R: RAMP",
         "FCM 28L - 10R: RAMP",
-        "FHB 4 - 22: A",
-        "FHB 4 - 22: A/A - B",
         "FMN 5 - 23: B1",
         "FMN 5 - 23: F/G - F",
         "FMN 5 - 23: K",
@@ -1421,8 +1581,6 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "FTW 17-35: RAMP",
         "HNL 4L - 22R: D/D - RWY04R/22L",
         "HNL 4L - 22R: F/F - RWY04R/22L",
-        "HNL 8L - 26R: S/S - A",
-        "HNL 8L - 26R: S/Z - S",
         "HOU 4 - 22: Z",
         "HXD 3 - 21: A",
         "HXD 3 - 21: A",
@@ -1437,18 +1595,13 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "ITO 3 - 21: J/C - J",
         "ITO 3 - 21: RAMP/C - RAMP",
         "ITO 3 - 21: RAMP/C - RAMP",
-        "JAX 14 - 32: M2/M2 - RAMP",
         "JFK 4R - 22L: FA",
         "JNU 8 - 26: RAMP",
         "JNU 8 - 26: RAMP",
         "JNU 8C - 26C: E/RWY08/26:link/RAMP",
         "JNU 8C - 26C: RAMP/RWY08/26 - RAMP",
-        "LAS 1R - 19L: Y",
         "LGA 4 - 22: AA",
         "LZU 7 - 25: ZHP/RAMP/ZHP - RAMP",
-        "MDW 22L - 4R: Y",
-        "MDW 22L - 4R: Y/Y1",
-        "MDW 22L - 4R: Y/Y1",
         "MKE 25R - 7L: Z",
         "MSP 4 - 22: R3/R3 - RAMP",
         "OKC 35L - 17R: B",
@@ -1498,9 +1651,7 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "ROC 07 - 25: G/F - G",
         "ROC 07 - 25: M_LINK1",
         "ROC 10 - 28: B_LINK1",
-        "ROC 10 - 28: D_LINK1",
         "ROC 10 - 28: H_LINK1",
-        "ROC 10 - 28: H_LINK2",
         "ROC 10 - 28: H_LINK2",
         "SAT 13R - 31L: Z",
         "SAT 4 - 22: N",
@@ -1535,8 +1686,6 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "SJU 10 - 28: RAMP/N3 - RAMP",
         "SLC 14 - 32: L",
         "SLC 14 - 32: L1",
-        "TCL 4 - 22: B/B5 - B",
-        "TPA 1L - 19R: V",
         "TTD 7 - 25: RAMP",
         "TTD 7 - 25: RAMP/A - RAMP",
         "TTD 7 - 25: RAMP/A - RAMP",
@@ -1546,8 +1695,6 @@ public class RunwayCrossingDetectorTests(ITestOutputHelper output)
         "TTD 7 - 25: RAMP/B - RAMP",
         "TUS 12 - 30: D/A - D",
         "TUS 12 - 30: D/D - D3",
-        "TYS 5L - 23R: B8/B",
-        "TYS 5R - 23L: A",
     ];
 
     /// <summary>

@@ -96,7 +96,7 @@ public class RunwayStandoffCalibrationTests(ITestOutputHelper output)
 
         foreach (RunwayPlan plan in plans)
         {
-            (IReadOnlyDictionary<(int OnId, int OffId), IReadOnlyList<PaintPair>> pairs, List<double> nearEndsFt) =
+            (IReadOnlyDictionary<(int OnId, int OffId, string Taxiway), IReadOnlyList<PaintPair>> pairs, List<double> nearEndsFt) =
                 RunwayCrossingDetector.PairWithUncalibratedStandoff(plan, plans, layout, paint);
             List<int> firstSegments = [.. pairs.Values.Where(candidates => candidates.Count > 0).Select(candidates => candidates[0].SegmentIndex)];
             int distinct = firstSegments.Distinct().Count();

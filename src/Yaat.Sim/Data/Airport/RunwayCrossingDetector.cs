@@ -27,6 +27,12 @@ internal static class RunwayCrossingDetector
     private const double HoldShortSnapFt = Fillet.FilletConstants.CoincidentNodeThresholdFt;
 
     /// <summary>
+    /// How far apart, in degrees, two edges of different names may point where one passes the other's bar and still be one
+    /// pavement drawn twice. A wider angle is a taxiway crossing the barred one.
+    /// </summary>
+    private const double TwinDirectionToleranceDeg = 15.0;
+
+    /// <summary>
     /// Tolerance for a reused node on the runway side of the paint line; well inside the four-line runway holding position
     /// marking (lines 6 or 12 in apart, AIM 2-3-5.a.1), so the nose stays on the marking.
     /// </summary>
@@ -111,12 +117,8 @@ internal static class RunwayCrossingDetector
         var plans = new List<RunwayPlan>(uncalibrated.Count);
         foreach ((RunwayPlan rulePlan, HoldShortStandoffResult ruleStandoff) in uncalibrated)
         {
-            (IReadOnlyDictionary<(int OnId, int OffId), IReadOnlyList<PaintPair>> pairs, List<double> nearEndsFt) = PairWithUncalibratedStandoff(
-                rulePlan,
-                uncalibratedPlans,
-                layout,
-                paint
-            );
+            (IReadOnlyDictionary<(int OnId, int OffId, string Taxiway), IReadOnlyList<PaintPair>> pairs, List<double> nearEndsFt) =
+                PairWithUncalibratedStandoff(rulePlan, uncalibratedPlans, layout, paint);
             double? calibratedFt = HoldShortStandoff.CalibratedFt(nearEndsFt);
             LogCalibration(layout.AirportId, rulePlan.Feature.Name, ruleStandoff, nearEndsFt.Count, calibratedFt);
             var planned = new PlannedPaint(paint, pairs, uncalibratedPlans);
@@ -155,22 +157,22 @@ internal static class RunwayCrossingDetector
     /// <summary>
     /// The read-only pairing pass behind a runway's paint calibration, on the layout before any runway's bars are seated:
     /// every boundary crossing's paint candidates (<see cref="RunwayPaintPairing.Candidates"/>) against its D_rule from the
-    /// uncalibrated S of every runway (<paramref name="runways"/>), by the crossing's node pair, and the near end of each
-    /// painted bar some crossing pairs with first, each bar once however many crossings rank it first.
+    /// uncalibrated S of every runway (<paramref name="runways"/>), by the crossing's node pair and taxiway, and the near end of
+    /// each painted bar some crossing pairs with first, each bar once however many crossings rank it first.
     /// </summary>
     internal static (
-        IReadOnlyDictionary<(int OnId, int OffId), IReadOnlyList<PaintPair>> Pairs,
+        IReadOnlyDictionary<(int OnId, int OffId, string Taxiway), IReadOnlyList<PaintPair>> Pairs,
         List<double> NearEndsFt
     ) PairWithUncalibratedStandoff(RunwayPlan plan, IReadOnlyList<RunwayPlan> runways, AirportGroundLayout layout, PaintSource paint)
     {
         RunwayRectangle rect = plan.Rect;
-        var pairs = new Dictionary<(int OnId, int OffId), IReadOnlyList<PaintPair>>();
+        var pairs = new Dictionary<(int OnId, int OffId, string Taxiway), IReadOnlyList<PaintPair>>();
         var nearEndBySegment = new Dictionary<int, double>();
         foreach (Crossing crossing in BoundaryCrossings(layout, rect))
         {
             double ruleFt = CrossingStandoffNm(layout, crossing, rect, runways, StandoffPass.Planning) * GeoMath.FeetPerNm;
             List<PaintPair> candidates = RunwayPaintPairing.Candidates(layout, crossing, rect, ruleFt, paint);
-            pairs[(crossing.On.Id, crossing.Off.Id)] = candidates;
+            pairs[(crossing.On.Id, crossing.Off.Id, crossing.Edge.TaxiwayName)] = candidates;
             if (candidates is [var first, ..])
             {
                 nearEndBySegment.TryAdd(first.SegmentIndex, first.NearEndFt);
@@ -242,59 +244,57 @@ internal static class RunwayCrossingDetector
 
     /// <summary>
     /// The runway's boundary crossings: each taxiway edge with one node on the runway and the other off it, once per node
-    /// pair, in the layout's edge order. Lazy: the nodes are classified and the edges snapshotted when the walk begins, and
-    /// each crossing's nodes are looked up when the walk reaches it, so a caller that seats bars as it goes may mutate the
-    /// layout.
+    /// pair and taxiway name, in the layout's edge order, so pavement drawn under two names is walked on both. Lazy: the nodes
+    /// are classified and the edges snapshotted when the walk begins, and each crossing is judged against the layout as it is
+    /// when the walk reaches it, so a caller that seats bars as it goes may mutate the layout. An edge an earlier crossing's
+    /// bar split is skipped, and so is a further name of a pair whose off-runway node became this runway's bar.
     /// </summary>
     private static IEnumerable<Crossing> BoundaryCrossings(AirportGroundLayout layout, RunwayRectangle rect)
     {
-        // Classify every node as on-runway or off-runway
-        var onRunwayNodes = new HashSet<int>();
-        foreach ((int nodeId, GroundNode? node) in layout.Nodes)
-        {
-            if (IsOnRunway(node.Position, rect))
-            {
-                onRunwayNodes.Add(nodeId);
-            }
-        }
+        HashSet<int> onRunwayNodes = [.. layout.Nodes.Where(entry => IsOnRunway(entry.Value.Position, rect)).Select(entry => entry.Key)];
 
         // Snapshot edges — the caller may mutate during iteration
-        var edgeSnapshot = new List<GroundEdge>(layout.Edges);
-        var processed = new HashSet<(int, int)>();
+        List<GroundEdge> edgeSnapshot = [.. layout.Edges.Where(edge => !edge.IsRunwayCenterline)];
+        var pairs = new HashSet<(int OnId, int OffId)>();
+        var processed = new HashSet<(int OnId, int OffId, string Taxiway)>();
         foreach (GroundEdge edge in edgeSnapshot)
         {
-            if (edge.IsRunwayCenterline)
+            if ((BoundaryCrossingOf(layout, edge, onRunwayNodes) is not { } crossing) || !layout.Edges.Contains(edge))
             {
                 continue;
             }
 
-            bool fromOn = onRunwayNodes.Contains(edge.Nodes[0].Id);
-            bool toOn = onRunwayNodes.Contains(edge.Nodes[1].Id);
-
-            // Only process boundary edges (one on, one off)
-            if (fromOn == toOn)
+            (int onId, int offId) = (crossing.On.Id, crossing.Off.Id);
+            bool isFurtherName = !pairs.Add((onId, offId));
+            if (!processed.Add((onId, offId, edge.TaxiwayName)) || (isFurtherName && IsBarOf(crossing.Off, rect)))
             {
                 continue;
             }
 
-            int onId = fromOn ? edge.Nodes[0].Id : edge.Nodes[1].Id;
-            int offId = fromOn ? edge.Nodes[1].Id : edge.Nodes[0].Id;
-
-            // Avoid processing the same boundary pair twice
-            (int, int) key = (Math.Min(onId, offId), Math.Max(onId, offId));
-            if (!processed.Add(key))
-            {
-                continue;
-            }
-
-            if (!layout.Nodes.TryGetValue(onId, out GroundNode? onNode) || !layout.Nodes.TryGetValue(offId, out GroundNode? offNode))
-            {
-                continue;
-            }
-
-            yield return new Crossing(edge, onNode, offNode);
+            yield return crossing;
         }
     }
+
+    /// <summary>The crossing <paramref name="edge"/> makes of the runway's edge, or null unless exactly one of its nodes is on the runway.</summary>
+    private static Crossing? BoundaryCrossingOf(AirportGroundLayout layout, GroundEdge edge, HashSet<int> onRunwayNodes)
+    {
+        bool fromOn = onRunwayNodes.Contains(edge.Nodes[0].Id);
+        bool toOn = onRunwayNodes.Contains(edge.Nodes[1].Id);
+        if (fromOn == toOn)
+        {
+            return null;
+        }
+
+        int onId = fromOn ? edge.Nodes[0].Id : edge.Nodes[1].Id;
+        int offId = fromOn ? edge.Nodes[1].Id : edge.Nodes[0].Id;
+        return (layout.Nodes.TryGetValue(onId, out GroundNode? onNode) && layout.Nodes.TryGetValue(offId, out GroundNode? offNode))
+            ? new Crossing(edge, onNode, offNode)
+            : null;
+    }
+
+    /// <summary>Whether <paramref name="node"/> is a hold-short bar of the runway <paramref name="rect"/> stands for.</summary>
+    private static bool IsBarOf(GroundNode node, in RunwayRectangle rect) =>
+        (node.Type == GroundNodeType.RunwayHoldShort) && (node.RunwayId is { } id) && id.Equals(rect.CombinedId);
 
     /// <summary>
     /// Seats one crossing's bar: at D_paint when the crossing pairs with a painted bar (<see cref="PairWithPaint"/>), else at
@@ -329,7 +329,7 @@ internal static class RunwayCrossingDetector
     /// </summary>
     private static IReadOnlyList<PaintPair> CandidatesFor(RunwaySeating seating, PlannedPaint paint, Crossing crossing, in RunwayRectangle rect)
     {
-        if (paint.Pairs.TryGetValue((crossing.On.Id, crossing.Off.Id), out IReadOnlyList<PaintPair>? candidates))
+        if (paint.Pairs.TryGetValue((crossing.On.Id, crossing.Off.Id, crossing.Edge.TaxiwayName), out IReadOnlyList<PaintPair>? candidates))
         {
             return candidates;
         }
@@ -1085,7 +1085,7 @@ internal static class RunwayCrossingDetector
         coordIndex.Add(hsLat, hsLon, hsId);
 
         SplitEdgeAtOneNode(layout, edge, hsNode);
-        SplitTwinEdgesAtNode(layout, edge, hsNode);
+        SplitTwinEdgesAtNode(layout, edge, hsNode, rect);
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -1823,7 +1823,7 @@ internal static class RunwayCrossingDetector
         coordIndex.Add(hsLat, hsLon, hsId);
 
         SplitEdgeAtOneNode(layout, edge, hsNode);
-        SplitTwinEdgesAtNode(layout, edge, hsNode);
+        SplitTwinEdgesAtNode(layout, edge, hsNode, rect);
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -2398,13 +2398,15 @@ internal static class RunwayCrossingDetector
     }
 
     /// <summary>
-    /// Splits every other non-centreline edge joining <paramref name="barredEdge"/>'s two nodes at the same bar node, so a
-    /// taxiway the vNAS map draws twice under two names cannot route around the bar on the name the bar was seated for. The
-    /// twins are collected before any split, so removing one from <see cref="AirportGroundLayout.Edges"/> never disturbs the
-    /// walk. Touches only <see cref="AirportGroundLayout.Edges"/>: node adjacency lists are stale until the caller runs
+    /// Splits at the bar node every other non-centreline edge that draws <paramref name="barredEdge"/>'s pavement again: one
+    /// joining the same two nodes, or one of another name that passes the bar (<see cref="PassesBar"/>) in the barred edge's
+    /// direction (<see cref="RunsAlong"/>), not one that crosses it at a junction beside the bar. So a taxiway the vNAS map
+    /// draws under two names cannot route around the bar on the name the bar was not seated for. The twins are collected before
+    /// any split, so removing one from <see cref="AirportGroundLayout.Edges"/> never disturbs the walk. Touches only
+    /// <see cref="AirportGroundLayout.Edges"/>: node adjacency lists are stale until the caller runs
     /// <see cref="AirportGroundLayout.RebuildAdjacencyLists"/>.
     /// </summary>
-    private static void SplitTwinEdgesAtNode(AirportGroundLayout layout, GroundEdge barredEdge, GroundNode hsNode)
+    private static void SplitTwinEdgesAtNode(AirportGroundLayout layout, GroundEdge barredEdge, GroundNode hsNode, RunwayRectangle rect)
     {
         int firstId = barredEdge.Nodes[0].Id;
         int secondId = barredEdge.Nodes[1].Id;
@@ -2413,8 +2415,8 @@ internal static class RunwayCrossingDetector
             .. layout.Edges.Where(edge =>
                 !edge.IsRunwayCenterline
                 && (
-                    ((edge.Nodes[0].Id == firstId) && (edge.Nodes[1].Id == secondId))
-                    || ((edge.Nodes[0].Id == secondId) && (edge.Nodes[1].Id == firstId))
+                    (edge.HasNode(firstId) && edge.HasNode(secondId))
+                    || ((edge.TaxiwayName != barredEdge.TaxiwayName) && PassesBar(edge, hsNode, rect) && RunsAlong(edge, barredEdge))
                 )
             ),
         ];
@@ -2431,7 +2433,7 @@ internal static class RunwayCrossingDetector
             if (Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug(
-                    "Runway crossing: split twin edge(s) {Taxiways} between nodes {FirstId}-{SecondId} at hold-short node {NodeId}",
+                    "Runway crossing: split twin edge(s) {Taxiways} of the edge between nodes {FirstId}-{SecondId} at hold-short node {NodeId}",
                     string.Join("|", split),
                     firstId,
                     secondId,
@@ -2439,6 +2441,35 @@ internal static class RunwayCrossingDetector
                 );
             }
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="edge"/> runs past the bar <paramref name="bar"/>: within <see cref="HoldShortSnapFt"/> of it, one
+    /// end nearer the runway than the bar and the other farther, with neither end already a bar of the runway.
+    /// </summary>
+    private static bool PassesBar(GroundEdge edge, GroundNode bar, in RunwayRectangle rect)
+    {
+        (GroundNode first, GroundNode second) = (edge.Nodes[0], edge.Nodes[1]);
+        if (IsBarOf(first, rect) || IsBarOf(second, rect))
+        {
+            return false;
+        }
+
+        double barNm = CrossTrackNm(rect, bar.Position);
+        (double firstNm, double secondNm) = (CrossTrackNm(rect, first.Position), CrossTrackNm(rect, second.Position));
+        return (Math.Min(firstNm, secondNm) < barNm)
+            && (Math.Max(firstNm, secondNm) > barNm)
+            && (GeoMath.DistanceToSegmentFt(bar.Position, first.Position, second.Position) <= HoldShortSnapFt);
+    }
+
+    /// <summary>Whether the two straight edges point the same way within <see cref="TwinDirectionToleranceDeg"/>, either way round.</summary>
+    private static bool RunsAlong(GroundEdge edge, GroundEdge other)
+    {
+        double apartDeg = GeoMath.AbsBearingDifference(
+            GeoMath.BearingTo(edge.Nodes[0].Position, edge.Nodes[1].Position),
+            GeoMath.BearingTo(other.Nodes[0].Position, other.Nodes[1].Position)
+        );
+        return Math.Min(apartDeg, 180.0 - apartDeg) <= TwinDirectionToleranceDeg;
     }
 
     /// <summary>
@@ -2568,13 +2599,13 @@ internal readonly record struct RunwayPlan(
 
 /// <summary>
 /// A runway's paint, planned before any bar was seated (<see cref="RunwayCrossingDetector.PairWithUncalibratedStandoff"/>):
-/// what its crossings pair against, each boundary crossing's paint candidates by its node pair (on the runway, off it),
-/// innermost first, and every runway planned with its uncalibrated S, the rule's or authored, which the pairing band is
+/// what its crossings pair against, each boundary crossing's paint candidates by its node pair (on the runway, off it)
+/// and taxiway, innermost first, and every runway planned with its uncalibrated S, the rule's or authored, which the pairing band is
 /// judged from.
 /// </summary>
 internal sealed record PlannedPaint(
     PaintSource Source,
-    IReadOnlyDictionary<(int OnId, int OffId), IReadOnlyList<PaintPair>> Pairs,
+    IReadOnlyDictionary<(int OnId, int OffId, string Taxiway), IReadOnlyList<PaintPair>> Pairs,
     IReadOnlyList<RunwayPlan> UncalibratedRunways
 );
 

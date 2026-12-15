@@ -120,7 +120,7 @@ Pairwise line-segment intersection detection between all taxiway LineStrings:
 
 1. For each pair of taxiway segments, compute line-segment intersection using parametric line equations
 2. If segments intersect, insert a new node at the intersection point
-3. The intersection node is inserted into both taxiways' node chains at the correct positions
+3. The scan only queues each crossing node on both taxiways; once every pair is scanned, each taxiway applies its queue in travel order (`ProcessedTaxiway.ApplyQueuedCrossings`), so a chain never doubles back and raw node ids are unchanged
 
 **Example**: Taxiways C and H crossing at OAK create a shared junction node. Both C's and H's node lists reference this same node ID.
 

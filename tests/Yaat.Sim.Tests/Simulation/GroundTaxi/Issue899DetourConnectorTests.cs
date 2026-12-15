@@ -847,15 +847,15 @@ public partial class Issue899DetourConnectorTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Case 2 (YAAT-899 R6): a pair whose junctions exist but none is reachable ahead is not "do not connect". LAX <c>TAXI E W</c>
-    /// from #1822 heading 263 has both E/W junctions behind the aircraft; CMH <c>TAXI B B1</c> from #210 and <c>TAXI SR C1</c>
-    /// from #425 (both heading 094) walk their first taxiway to a dead end short of the junction ahead, so they say the same
-    /// without the turn-about note.
+    /// Case 2 (YAAT-899 R6): a pair whose junctions exist but none is reachable ahead is not "do not connect". PWK D and
+    /// FLL B8 are each drawn in two separate pieces, and the aircraft stands on the piece with no junction. <c>TAXI D A</c> at PWK
+    /// from #55 has every D/A junction behind it on heading 297 and ahead across the gap on heading 117; <c>TAXI B8 A5</c> at FLL
+    /// from #112 heading 276 has one ahead across the gap, so those two say the same without the turn-about note.
     /// </summary>
     [Theory]
-    [InlineData("LAX", 1822, 263.0, "E", "W", true)]
-    [InlineData("CMH", 210, 94.0, "B", "B1", false)]
-    [InlineData("CMH", 425, 94.0, "SR", "C1", false)]
+    [InlineData("PWK", 55, 297.0, "D", "A", true)]
+    [InlineData("PWK", 55, 117.0, "D", "A", false)]
+    [InlineData("FLL", 112, 276.0, "B8", "A5", false)]
     public void JunctionsExistButNoneAhead_IsRefusedAsNoRouteAhead(
         string airportId,
         int startNodeId,
@@ -885,6 +885,37 @@ public partial class Issue899DetourConnectorTests(ITestOutputHelper output)
         Assert.Equal(PilotResponder.BuildUnableNoRouteAhead(aircraft, from, to, intersectionOnlyBehind), result.PilotUnable);
         Assert.Null(aircraft.Ground.AssignedTaxiRoute);
         Assert.Equal(before, aircraft.Position);
+    }
+
+    /// <summary>
+    /// LAX E is drawn unbroken to its W junction, so <c>TAXI E W</c> from a point on E heading 263 is accepted although the
+    /// junction lies behind the aircraft, and the route is as long as the drawn line.
+    /// </summary>
+    [Fact]
+    public void LaxEW_JunctionBehindOnAnUnbrokenLine_IsAcceptedAlongTheDrawnLine()
+    {
+        const double DrawnLineFt = 1364.5;
+        TestVnasData.EnsureInitialized();
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        if (new TestAirportGroundData().GetLayout("LAX") is not { } layout)
+        {
+            return;
+        }
+
+        var start = new LatLon(33.9461260, -118.4294373);
+        GroundNode onE = layout.Nodes.Values.MinBy(n => GeoMath.DistanceNm(n.Position, start))!;
+        Assert.Contains(onE.Edges, edge => edge.MatchesTaxiway("E"));
+        AircraftState aircraft = Issue1334OakDToFAcross33Tests.MakeAircraftAt(layout, "LAX", onE, 263.0);
+        var taxi = new TaxiCommand(Path: ["E", "W"], HoldShorts: [], Expedite: false, DestinationParking: null);
+
+        CommandResult result = GroundCommandHandler.TryTaxi(aircraft, taxi, layout);
+        output.WriteLine($"result: {result.Success} — {result.Message}");
+        Assert.True(result.Success, result.Message);
+
+        TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
+        double routeFt = route.Segments.Sum(s => s.Edge.DistanceNm) * GeoMath.FeetPerNm;
+        output.WriteLine($"route from #{onE.Id}: {routeFt:F1} ft");
+        Assert.InRange(routeFt, DrawnLineFt - 1.0, DrawnLineFt + 1.0);
     }
 
     /// <summary>The spoken no-route-ahead refusal spells both taxiways, says where the intersection is, and asks for a taxi.</summary>

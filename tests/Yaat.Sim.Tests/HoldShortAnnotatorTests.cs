@@ -387,40 +387,40 @@ public class HoldShortAnnotatorTests(ITestOutputHelper output)
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// ATL E11 off 08R/26L meets B10 at a T with no fillet, and the 26L bar sits on the stretch both names share, so one bar
-    /// carries E11 and B10. Leaving the runway on E11 and turning onto B10, a hold short of B10 binds that bar: the edge past it
-    /// is a straight edge of B10, so binding past the bar would drive the aircraft onto the taxiway it holds short of. The turn
-    /// onto B10 from the E11 approach that leaves the runway holds at the bar. The route stands for the far side of a crossing
-    /// whose entry hold sits on the other bar, so it carries no runway hold on the leaving bar.
+    /// LAX E6 off 06R/24L joins E on a stretch both names share, with no fillet, so one 24L bar carries E6 and E. Leaving the
+    /// runway on E6 and continuing onto E, a hold short of E binds that bar: the edge past it is a straight edge of E, so
+    /// binding past the bar would drive the aircraft onto the taxiway it holds short of. The turn onto E from the E6 approach
+    /// that leaves the runway holds at the bar. The route stands for the far side of a crossing whose entry hold sits on the
+    /// other bar, so it carries no runway hold on the leaving bar.
     /// </summary>
     [Fact]
     public void BindsPastLeavingBar_NextEdgeIsAStraightEdgeOfTheTarget_HoldsAtTheBar()
     {
         TestVnasData.EnsureInitialized();
-        if (new TestAirportGroundData().GetLayout("ATL") is not { } layout)
+        if (new TestAirportGroundData().GetLayout("LAX") is not { } layout)
         {
             return;
         }
 
-        GroundNode bar = Assert.Single(TestLayoutNodes.RunwayHoldShortsOnTaxiway(layout, "26L", "E11"), b => StraightNeighbours(b, "B10").Count > 0);
-        List<GroundNode> b10Neighbours = StraightNeighbours(bar, "B10");
-        List<GroundNode> ontoB10 = [.. b10Neighbours.Where(n => !LeavesRunwayAt(layout, n, bar, "B10"))];
+        GroundNode bar = Assert.Single(TestLayoutNodes.RunwayHoldShortsOnTaxiway(layout, "24L", "E6"), b => StraightNeighbours(b, "E").Count > 0);
+        List<GroundNode> eNeighbours = StraightNeighbours(bar, "E");
+        List<GroundNode> ontoE = [.. eNeighbours.Where(n => !LeavesRunwayAt(layout, n, bar, "E"))];
         GroundNode offRunway = Assert.Single(
-            StraightNeighbours(bar, "E11"),
-            n => LeavesRunwayAt(layout, n, bar, "E11") && !b10Neighbours.Any(b10 => b10.Id == n.Id)
+            StraightNeighbours(bar, "E6"),
+            n => LeavesRunwayAt(layout, n, bar, "E6") && !eNeighbours.Any(e => e.Id == n.Id)
         );
-        output.WriteLine($"ATL 26L bar #{bar.Id}: E11 approach #{offRunway.Id}, B10 far side [{string.Join(", ", ontoB10.Select(n => $"#{n.Id}"))}]");
-        Assert.Single(ontoB10);
+        output.WriteLine($"LAX 24L bar #{bar.Id}: E6 approach #{offRunway.Id}, E far side [{string.Join(", ", ontoE.Select(n => $"#{n.Id}"))}]");
+        Assert.Single(ontoE);
 
-        foreach (GroundNode next in ontoB10)
+        foreach (GroundNode next in ontoE)
         {
-            TaxiRoute route = RouteOf([Leg(offRunway, bar, "E11"), Leg(bar, next, "B10")], [], 0);
-            output.WriteLine($"ATL E11 #{offRunway.Id} -> 26L bar #{bar.Id} -> B10 #{next.Id} ({next.Type})");
-            Assert.True(HoldShortAnnotator.IsBarLeavingRunway(layout, route.Segments[0]), $"bar #{bar.Id} is not reached from 26L's side");
-            Assert.False(IsBarOrCentreline(next), $"B10 #{next.Id} is a bar or a runway centreline node");
+            TaxiRoute route = RouteOf([Leg(offRunway, bar, "E6"), Leg(bar, next, "E")], [], 0);
+            output.WriteLine($"LAX E6 #{offRunway.Id} -> 24L bar #{bar.Id} -> E #{next.Id} ({next.Type})");
+            Assert.True(HoldShortAnnotator.IsBarLeavingRunway(layout, route.Segments[0]), $"bar #{bar.Id} is not reached from 24L's side");
+            Assert.False(IsBarOrCentreline(next), $"E #{next.Id} is a bar or a runway centreline node");
 
-            Assert.False(HoldShortAnnotator.BindsPastLeavingBar(layout, route, 0, "B10"), $"HS B10 binds past bar #{bar.Id}, onto B10 #{next.Id}");
-            ExplicitHoldShortPlan plan = HoldShortAnnotator.PlanExplicitHoldShort(layout, route, HoldShortTarget.Parse("B10"));
+            Assert.False(HoldShortAnnotator.BindsPastLeavingBar(layout, route, 0, "E"), $"HS E binds past bar #{bar.Id}, onto E #{next.Id}");
+            ExplicitHoldShortPlan plan = HoldShortAnnotator.PlanExplicitHoldShort(layout, route, HoldShortTarget.Parse("E"));
             Assert.Equal(ExplicitHoldShortOutcome.Add, plan.Outcome);
             Assert.Equal(bar.Id, plan.NodeId);
         }

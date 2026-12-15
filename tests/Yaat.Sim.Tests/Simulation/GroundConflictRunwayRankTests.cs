@@ -579,33 +579,31 @@ public class GroundConflictRunwayRankTests
     }
 
     /// <summary>
-    /// A crossing whose main gear lies nearer another far-side bar than its target: at ATL 08R/26L the far bar on B4 sits within 10 ft of
-    /// E3's bar and 88 ft from B4's second bar. A B738 leaving along B4 past the far edge is vacating while its tail is inside the
-    /// target's line, judged against the target although its main gear is nearer E3's bar, and stops vacating 10 ft past the
-    /// target's line, although its main gear is then nearer B4's second bar.
+    /// A crossing whose main gear lies nearer another far-side bar than its target: at MKE 13/31 the far bar on E sits within 70 ft
+    /// of G's bar. A B77W leaving along E past the far edge is vacating while its tail is 20 ft inside the target's line, although
+    /// its main gear is nearer G's bar and its tail is already past G's line, and stops vacating 10 ft past the target's line,
+    /// although its tail is then still inside G's line.
     /// </summary>
     [Fact]
-    public void AtlB4Crossing_GearNearerAnotherFarBar_VacatingEndsAtTheTargetsLine()
+    public void MkeECrossing_GearNearerAnotherFarBar_VacatingEndsAtTheTargetsLine()
     {
         TestVnasData.EnsureInitialized();
-        if (new TestAirportGroundData().GetLayout("ATL") is not { } layout)
+        if (new TestAirportGroundData().GetLayout("MKE") is not { } layout)
         {
             return;
         }
 
-        RunwayInfo runway = Assert.Single(RunwayOccupancy.AirportRunways("ATL"), r => r.Id.Contains("08R"));
+        RunwayInfo runway = Assert.Single(RunwayOccupancy.AirportRunways("MKE"), r => r.Id.Contains("13"));
         GroundNode[] bars = RunwayHoldBars.RunwayBars(layout, runway);
         GroundNode target = Assert.Single(
             bars,
             b =>
-                (RunwayHoldBars.BarTaxiwayName(b) == "B4")
-                && bars.Any(e =>
-                    (RunwayHoldBars.BarTaxiwayName(e) == "E3") && (GeoMath.DistanceNm(b.Position, e.Position) * GeoMath.FeetPerNm < 10.0)
-                )
+                (RunwayHoldBars.BarTaxiwayName(b) == "E")
+                && bars.Any(e => (RunwayHoldBars.BarTaxiwayName(e) == "G") && (GeoMath.DistanceNm(b.Position, e.Position) * GeoMath.FeetPerNm < 70.0))
         );
         bool targetRight = RunwayHoldBars.IsRightOfCentreline(runway, target.Position);
         GroundNode approach = bars.First(b => RunwayHoldBars.IsRightOfCentreline(runway, b.Position) != targetRight);
-        var body = AircraftBody.Of("B738");
+        var body = AircraftBody.Of("B77W");
         double outwardDeg = RunwayHoldBars.TaxiwayAxisBearingDeg(runway, target);
         var inward = new TrueHeading(outwardDeg + 180.0);
 
@@ -613,18 +611,18 @@ public class GroundConflictRunwayRankTests
         {
             AircraftState ac = Ground(
                 "N943",
-                "B738",
+                "B77W",
                 Project(target.Position, inward, gearInwardFt),
                 new TrueHeading(outwardDeg),
                 10.0,
-                new CrossingRunwayPhase(approach.Id, target.Id, "08R"),
+                new CrossingRunwayPhase(approach.Id, target.Id, "13"),
                 runway
             );
             Assert.NotEqual(target.Id, RunwayHoldBars.NearestSameSideBar(layout, runway, ac.Position)?.Id);
             return ac;
         }
 
-        AircraftState inside = Leaving(100.0);
+        AircraftState inside = Leaving(20.0 - (body.LengthFt / 2.0));
         LatLon insideTail = body.PointOf(AircraftBodyPart.Tail, inside.Position, outwardDeg);
         Assert.False(RunwayOccupancy.IsOverStrictPavement(insideTail, runway), "the tail should be past the far edge");
         AircraftState past = Leaving(-((body.LengthFt / 2.0) + (2.0 * RunwayOccupancy.HoldLineFoulToleranceFt)));

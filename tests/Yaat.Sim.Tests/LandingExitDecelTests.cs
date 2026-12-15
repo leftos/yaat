@@ -766,7 +766,7 @@ public class LandingExitDecelTests
     // -- The stop past the bar on a two-node exit --
 
     /// <summary>
-    /// One run of <see cref="RunB738OnAtl26LB2Exit"/>: the layout and runway it ran on, the exit's bar, the rate the turn-off
+    /// One run of <see cref="RunB738OnMke25LA5Exit"/>: the layout and runway it ran on, the exit's bar, the rate the turn-off
     /// flew at, the exit as flown, the sub-ticked taxi-rate stopping curve to the tail-clear point from where it started, and —
     /// when the run expedited — the aircraft and exit-phase snapshots taken just after the <c>EXP</c>.
     /// </summary>
@@ -791,22 +791,22 @@ public class LandingExitDecelTests
     private sealed record ExitStaging(AirportGroundLayout Layout, RunwayInfo Runway, string Taxiway, List<GroundNode> Path);
 
     /// <summary>
-    /// ATL's 26L exit on taxiway B2 that is a two-node path: the branch on the runway centreline joined by a B2 edge straight to
-    /// the 26L bar <see cref="AirportGroundLayout.FindAdjacentHoldShort"/> finds from it. Fails when the layout no longer has one.
+    /// MKE's 25L exit on taxiway A5 that is a two-node path: the branch on the runway centreline joined by an A5 edge straight to
+    /// the 25L bar <see cref="AirportGroundLayout.FindAdjacentHoldShort"/> finds from it. Fails when the layout no longer has one.
     /// </summary>
-    private static (GroundNode Branch, GroundNode HoldShort) Atl26LB2(AirportGroundLayout layout, RunwayInfo runway)
+    private static (GroundNode Branch, GroundNode HoldShort) Mke25LA5(AirportGroundLayout layout, RunwayInfo runway)
     {
         (GroundNode Branch, GroundNode HoldShort)? exit = layout
-            .GetRunwayHoldShortNodes("26L")
+            .GetRunwayHoldShortNodes("25L")
             .SelectMany(bar =>
-                bar.Edges.Where(edge => edge.MatchesTaxiway("B2"))
+                bar.Edges.Where(edge => edge.MatchesTaxiway("A5"))
                     .Select(edge => edge.Nodes.FirstOrDefault(n => n.Id != bar.Id))
                     .OfType<GroundNode>()
                     .Where(branch => branch.Edges.Any(edge => edge.IsRunwayCenterline))
                     .Select(branch => (Branch: branch, HoldShort: bar))
             )
             .Where(candidate =>
-                (layout.FindAdjacentHoldShort(candidate.Branch, "26L", runway.TrueHeading, null) is { } found)
+                (layout.FindAdjacentHoldShort(candidate.Branch, "25L", runway.TrueHeading, null) is { } found)
                 && (found.Node.Id == candidate.HoldShort.Id)
                 && (found.Path.Count == 2)
             )
@@ -917,23 +917,23 @@ public class LandingExitDecelTests
     }
 
     /// <summary>
-    /// A B738 restored into <see cref="RunwayExitPhase"/> on the first exit edge of ATL 26L B2, a quarter of the way from the
+    /// A B738 restored into <see cref="RunwayExitPhase"/> on the first exit edge of MKE 25L A5, a quarter of the way from the
     /// branch to the bar on the two-node path (branch, bar), committed at its comfortable exit rate (a turn-off rate), and flown
     /// on physics sub-ticks until the exit completes. It starts at the speed from which the taxi rate on sub-ticks stops it at
     /// the tail-clear point past the bar (capped at the taxi speed), so only a stop planned from the first exit edge on makes
     /// that point. With <paramref name="expedite"/>, a bare <c>EXP</c> (<see cref="AircraftGroundOps.IsExpeditingExit"/>) goes in
     /// after the first sub-tick — mid-way through the edge, whose speed plan was built for the non-expedited turn-off.
     /// </summary>
-    private static TwoNodeExitRun RunB738OnAtl26LB2Exit(bool expedite)
+    private static TwoNodeExitRun RunB738OnMke25LA5Exit(bool expedite)
     {
-        AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("ATL");
-        RunwayInfo? runway = NavigationDatabase.Instance.GetRunway("ATL", "26L");
+        AirportGroundLayout? layout = new TestAirportGroundData().GetLayout("MKE");
+        RunwayInfo? runway = NavigationDatabase.Instance.GetRunway("MKE", "25L");
         Assert.NotNull(layout);
         Assert.NotNull(runway);
-        (GroundNode branch, GroundNode bar) = Atl26LB2(layout, runway);
+        (GroundNode branch, GroundNode bar) = Mke25LA5(layout, runway);
 
         double turnOffRate = CategoryPerformance.ComfortableExitDecelRate(AircraftCategory.Jet);
-        RunwayExitPhase phase = RestoreExitPhase(new ExitStaging(layout, runway, "B2", [branch, bar]), AircraftCategory.Jet, turnOffRate);
+        RunwayExitPhase phase = RestoreExitPhase(new ExitStaging(layout, runway, "A5", [branch, bar]), AircraftCategory.Jet, turnOffRate);
 
         double edgeNm = GeoMath.DistanceNm(branch.Position, bar.Position);
         double bearing = GeoMath.BearingTo(branch.Position, bar.Position);
@@ -1062,7 +1062,7 @@ public class LandingExitDecelTests
 
     /// <summary>
     /// On a two-node exit (branch, bar) the route-end stop past the bar is planned from the turn-off on, whatever rate the
-    /// turn-off flies at: a B738 committed to ATL 26L B2 at its comfortable exit rate plans its first sub-tick on the first exit
+    /// turn-off flies at: a B738 committed to MKE 25L A5 at its comfortable exit rate plans its first sub-tick on the first exit
     /// edge no faster than the sub-ticked taxi-rate stopping curve to the tail-clear point, stops there with its tail past the
     /// marking, never brakes harder than the larger of its turn-off rate and its taxi (stop) rate on the way, and reaches the
     /// stop at no more than two sub-ticks of braking.
@@ -1070,7 +1070,7 @@ public class LandingExitDecelTests
     [Fact]
     public void TwoNodeExit_WithATurnOffRate_StopsAtTheTailClearPoint_NoHarderThanTheTurnOffOrStopRate()
     {
-        TwoNodeExitRun run = RunB738OnAtl26LB2Exit(expedite: false);
+        TwoNodeExitRun run = RunB738OnMke25LA5Exit(expedite: false);
 
         double limit = Math.Max(run.TurnOffRate, CategoryPerformance.TaxiDecelRate(AircraftCategory.Jet));
         Assert.True(
@@ -1090,7 +1090,7 @@ public class LandingExitDecelTests
     }
 
     /// <summary>
-    /// A bare <c>EXP</c> issued mid-way through the first exit edge of ATL 26L B2, a two-node exit whose speed plan was built for
+    /// A bare <c>EXP</c> issued mid-way through the first exit edge of MKE 25L A5, a two-node exit whose speed plan was built for
     /// the non-expedited turn-off, still stops at the tail-clear point past the bar, braking no harder than the expedite rate and
     /// reaching the stop at no more than two sub-ticks of it; and the aircraft restored from snapshots taken just after the
     /// <c>EXP</c> stops where the live run did.
@@ -1098,7 +1098,7 @@ public class LandingExitDecelTests
     [Fact]
     public void TwoNodeExit_ExpeditedMidTurnOff_StillStopsAtTheTailClearPoint_AndARestoreStopsThereToo()
     {
-        TwoNodeExitRun run = RunB738OnAtl26LB2Exit(expedite: true);
+        TwoNodeExitRun run = RunB738OnMke25LA5Exit(expedite: true);
 
         double expediteRate = CategoryPerformance.ExpediteExitDecelRate(AircraftCategory.Jet);
         AssertStopsAtTheTailClearPoint("B738", PastBarFt(run.Flight.StopPosition, run.HoldShort));

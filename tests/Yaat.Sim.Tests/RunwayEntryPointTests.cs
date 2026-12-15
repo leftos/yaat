@@ -184,7 +184,7 @@ public class RunwayEntryPointTests
     /// </summary>
     [Theory]
     [InlineData("AVL", "17", 137, "A", null)]
-    [InlineData("MIA", "09", 605, "S1", null)]
+    [InlineData("MIA", "09", 606, "S1", null)]
     [InlineData("COS", "17R", 27, "B1", null)]
     [InlineData("SFO", "1L", 881, "M", "M")]
     [InlineData("OAK", "28R", 369, "E", "E")]
