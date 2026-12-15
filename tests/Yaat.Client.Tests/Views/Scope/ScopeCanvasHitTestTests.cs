@@ -201,6 +201,33 @@ public class ScopeCanvasHitTestTests
         Assert.Null(off.FieldAt(x, y));
     }
 
+    /// <summary>The next fix sits between the destination and the ident on line 2, and reads COPX while there is none.</summary>
+    [Theory]
+    [InlineData("LOZIT", "LOZIT", "LOZIT")]
+    [InlineData("", "LOZIT", "LOZIT")]
+    [InlineData("", "", "COPX")]
+    public void HitTest_EuroScope_NextFixField_HitsBetweenTheDestinationAndTheIdent(string navigatingTo, string routeFix, string expected)
+    {
+        AircraftModel ac = Busy();
+        ac.NavigatingTo = navigatingTo;
+        ac.NavigationRoute = (routeFix.Length > 0) ? [routeFix] : [];
+        ScopeFrame frame;
+        using (MapBlinkPin.Phase(true))
+        {
+            frame = Build(ScopeTemplates.EuroScopeId, 12f, ac);
+        }
+
+        FieldRect next = FieldOf(frame, ScopeFieldSlot.NextFix);
+        (float x, float y) = Centre(next);
+        Assert.Equal(expected, next.Text);
+        Assert.Equal(next, frame.FieldAt(x, y)?.Field);
+        FieldRect destination = FieldOf(frame, ScopeFieldSlot.Destination);
+        FieldRect ident = FieldOf(frame, ScopeFieldSlot.Ident);
+        Assert.Equal(destination.Rect.Top, next.Rect.Top);
+        Assert.Equal(ident.Rect.Top, next.Rect.Top);
+        Assert.True((destination.Rect.Right <= next.Rect.Left) && (next.Rect.Right <= ident.Rect.Left));
+    }
+
     [Theory]
     [InlineData("stars")]
     [InlineData("eram")]

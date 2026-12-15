@@ -662,7 +662,7 @@ public partial class ScopeView : UserControl
     }
 
     // The EuroScope tag's own flyout for the action, as the Radar view opened it: a pick menu for the altitude, speed, runway
-    // and squawk, an entry popup for the scratchpad and handoff; false for an action with none. Its rows and buttons send
+    // and squawk, an entry popup for the scratchpad and handoff, the COPX list; false for an action with none. Its rows and buttons send
     // through the field menu's host, so Shift held on one stages its command as a field menu's row does.
     private bool OpenEuroScopeFlyout(ScopeViewModel vm, AircraftModel ac, ScopeFieldAction action, Point pos)
     {
@@ -698,6 +698,12 @@ public partial class ScopeView : UserControl
         {
             ScopeFieldAction.OpenScratchpadMenu => EuroScopeScratchpadFlyout.Build(Canvas, ac, host, ScratchpadSlotAt(pos)),
             ScopeFieldAction.OpenHandoffMenu => EuroScopeHandoffFlyout.Build(Canvas, ac, host),
+            ScopeFieldAction.OpenCopxList when AcceptsFlightCommands(ac) => EuroScopeCopxFlyout.Build(
+                Canvas,
+                ac,
+                host,
+                entry => ShowEntryPopup(entry, ac.Callsign)
+            ),
             _ => null,
         };
 

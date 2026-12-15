@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim;
@@ -459,6 +460,18 @@ public class NavigationTarget
         && (name[2] == 'C' || name[2] == 'c')
         && char.IsAsciiDigit(name[3])
         && char.IsAsciiDigit(name[4]);
+
+    /// <summary>
+    /// True when <paramref name="name"/> is one of the synthetic pattern-entry or teardrop-reentry navigation targets
+    /// (<c>PTN-LEADIN</c>, <c>PTN-ENTRY</c>, <c>TDROP-OUT</c>, <c>TDROP-LI</c>, <c>TDROP-ABM</c>), which no aircraft can be
+    /// sent direct to.
+    /// </summary>
+    public static bool IsPatternPointName(string name) =>
+        string.Equals(name, PatternEntryPhase.LeadInTargetName, StringComparison.Ordinal)
+        || string.Equals(name, PatternEntryPhase.PatternEntryTargetName, StringComparison.Ordinal)
+        || string.Equals(name, TeardropReentryPhase.TeardropOutboundTargetName, StringComparison.Ordinal)
+        || string.Equals(name, TeardropReentryPhase.TeardropLeadInTargetName, StringComparison.Ordinal)
+        || string.Equals(name, TeardropReentryPhase.AbeamTargetName, StringComparison.Ordinal);
 
     /// <summary>Geographic position of the navigation fix.</summary>
     public required LatLon Position { get; init; }

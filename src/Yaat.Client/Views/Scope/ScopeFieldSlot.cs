@@ -111,6 +111,9 @@ public enum ScopeFieldSlot
     /// <summary>Destination airport: on the EuroScope tag, and on a ground target's block when it has a flight plan.</summary>
     Destination,
 
+    /// <summary>EuroScope tag: the fix the aircraft flies to next, or its <c>COPX</c> placeholder.</summary>
+    NextFix,
+
     /// <summary>EuroScope tag: assigned altitude, or its <c>(---)</c> placeholder.</summary>
     AssignedAltitude,
 

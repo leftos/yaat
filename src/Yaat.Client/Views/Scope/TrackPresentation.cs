@@ -174,6 +174,9 @@ public enum ScopeFieldAction
     /// <summary>Opens the handoff menu, or the accept for a handoff inbound.</summary>
     OpenHandoffMenu,
 
+    /// <summary>Opens the EuroScope list of the fixes ahead, whose rows send the aircraft direct.</summary>
+    OpenCopxList,
+
     /// <summary>Opens the instructor note box.</summary>
     OpenNoteBox,
 

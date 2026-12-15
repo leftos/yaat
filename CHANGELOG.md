@@ -6,6 +6,7 @@
 
 - Each queued command shows what it waits on, with a live countdown for timers, in the Aircraft List, the Scope's queue badge, RPO QUEUE and SHOWAT.
 - A favorite can hold fields such as &alt: clicking it loads the command box, Tab steps through the fields, and Enter sends once they are filled.
+- The EuroScope tag shows the aircraft's next fix after its destination; clicking it opens a COPX list whose fixes send a direct.
 - &rte1, &rte, &nav1 and &nav in commands, macros and favorites stand for an aircraft's filed-route fixes and the fixes it is still to fly.
 - "Draw heading…" in the aircraft menu and quick commands starts a heading on the Radar with a turn preview; click to send it.
 

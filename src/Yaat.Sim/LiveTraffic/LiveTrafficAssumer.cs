@@ -929,16 +929,23 @@ public static class LiveTrafficAssumer
     /// route leg, skipping each fix the aircraft is already past along its leg or within the rejoin distance of. -1 only when
     /// that runs past the last fix. Unlike <see cref="NextFixAhead"/> there is no cone: a vector off the route still rejoins it.
     /// </summary>
-    internal static int NextFixAlongRoute(AircraftState ac, IReadOnlyList<ResolvedFix> route)
+    internal static int NextFixAlongRoute(AircraftState ac, IReadOnlyList<ResolvedFix> route) =>
+        NextFixAlongRoute(ac.Position, ac.GroundSpeed, route);
+
+    /// <summary>
+    /// <see cref="NextFixAlongRoute(AircraftState, IReadOnlyList{ResolvedFix})"/> from a position and a ground speed in knots,
+    /// for a reader with no aircraft state (the client's list of the fixes ahead).
+    /// </summary>
+    public static int NextFixAlongRoute(LatLon position, double groundSpeedKts, IReadOnlyList<ResolvedFix> route)
     {
         if (route.Count == 0)
         {
             return -1;
         }
 
-        int candidate = (route.Count == 1) ? 0 : ClosestLeg(ac, route) + 1;
-        double minNm = Math.Max(RejoinMinDistanceNm, ac.GroundSpeed * RejoinMinSeconds / 3600.0);
-        while ((candidate < route.Count) && IsPassedOrTooClose(ac, route, candidate, minNm))
+        int candidate = (route.Count == 1) ? 0 : ClosestLeg(position, route) + 1;
+        double minNm = Math.Max(RejoinMinDistanceNm, groundSpeedKts * RejoinMinSeconds / 3600.0);
+        while ((candidate < route.Count) && IsPassedOrTooClose(position, route, candidate, minNm))
         {
             candidate++;
         }
@@ -947,10 +954,10 @@ public static class LiveTrafficAssumer
     }
 
     /// <summary>Whether the aircraft is within <paramref name="minNm"/> of fix <paramref name="index"/> or past it along the leg into it.</summary>
-    private static bool IsPassedOrTooClose(AircraftState ac, IReadOnlyList<ResolvedFix> route, int index, double minNm)
+    private static bool IsPassedOrTooClose(LatLon position, IReadOnlyList<ResolvedFix> route, int index, double minNm)
     {
         LatLon fix = Point(route[index]);
-        if (GeoMath.DistanceNm(ac.Position, fix) < minNm)
+        if (GeoMath.DistanceNm(position, fix) < minNm)
         {
             return true;
         }
@@ -961,17 +968,17 @@ public static class LiveTrafficAssumer
         }
 
         var legCourse = new TrueHeading(GeoMath.BearingTo(Point(route[index - 1]), fix));
-        return GeoMath.AlongTrackDistanceNm(ac.Position, fix, legCourse) >= 0;
+        return GeoMath.AlongTrackDistanceNm(position, fix, legCourse) >= 0;
     }
 
     /// <summary>Index of the route leg (from fix i to fix i + 1) closest to the aircraft; the route has at least two fixes.</summary>
-    private static int ClosestLeg(AircraftState ac, IReadOnlyList<ResolvedFix> route)
+    private static int ClosestLeg(LatLon position, IReadOnlyList<ResolvedFix> route)
     {
         int closestLeg = 0;
         double closestFt = double.MaxValue;
         for (int i = 0; i < route.Count - 1; i++)
         {
-            double d = GeoMath.DistanceToSegmentFt(ac.Position, Point(route[i]), Point(route[i + 1]));
+            double d = GeoMath.DistanceToSegmentFt(position, Point(route[i]), Point(route[i + 1]));
             if (d < closestFt)
             {
                 closestFt = d;
@@ -1006,7 +1013,7 @@ public static class LiveTrafficAssumer
         }
         else
         {
-            candidate = ClosestLeg(ac, route) + 1;
+            candidate = ClosestLeg(ac.Position, route) + 1;
         }
 
         if (IsBehind(ac, route[candidate]))

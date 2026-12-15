@@ -1794,18 +1794,19 @@ Pick the **EUROSCOPE** datablock (the DATABLOCK button, or `.scope datablock eur
 
 ```
 -- EJA123 1M >1J               ← RPO initials ('--' if none) + callsign + owner sector + flashing handoff target
-TYPE/CWT  DEST               ← aircraft type / weight category, destination
+TYPE/CWT  DEST  NEXTFIX       ← aircraft type / weight category, destination, the fix it flies to next (`COPX` when none)
 080 (120) ASP(180) AHDG(270) ← current alt, assigned alt, assigned spd, assigned hdg
 RWY28L .SCRA +SCRB           ← assigned runway + scratchpad 1/2
 ```
 
-Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`) so the click target is always present.
+Empty assigned fields show their identifier (`ASP`, `AHDG`, `(---)`), and the next-fix field reads `COPX` while the aircraft flies to no fix (on a heading, in the pattern), so the click target is always present.
 
 | Click on… | Opens |
 |---|---|
 | **Owner** initials (or `--` if no RPO assigned) | **Left-click**: take RPO control (assign aircraft to yourself). **Right-click**: opens the RPO assignment menu — Take control / Give up control / Give control to *(submenu of other RPOs in the room)* / Unassign. |
 | Owner **sector** (after the callsign; `1M`, with a `(symbol)` suffix for another facility) and the flashing **handoff** target (`>1J`) beside it | Left-click either: the **handoff** text-entry popup ("Position alias") for `HO <position>`; while a handoff is pending, an "Accept handoff" button appears. Nothing shows there while the track is unowned. |
 | **Destination** field | Enters **draw-route** mode — left-click waypoints on the map; right-click the last waypoint to confirm, Esc to cancel. |
+| **Next fix** field (after the destination; `COPX` when the aircraft flies to none) | **COPX point** list, for an aircraft in flight only (not on the ground, landing or rolling, and not a live-traffic shadow on the surface, as for the heading and draw-route fields). One row per fix ahead, `FIX - procedure` (the STAR, SID, airway or approach that gives it, else `direct`): the fixes the aircraft still flies first, then the filed route's, then the expected approach's own, then the destination; the departure airport is never listed. **Enter name** is last, for any other fix. A row sends `DCTF` with that fix, Shift+click stages it in the Radar's preview instead; **Enter name** sends `DCT`. A fix the aircraft crosses leaves the open list, and the row of the fix it flies to is lit. On a heading the list starts at the first fix still ahead and no row is lit. |
 | Current or assigned **altitude** field | **Altitude — {callsign}** flyout (FL400 down to FL010 in 1000-ft steps, the assigned level marked ▶). At most 280 px tall, opening scrolled to the assigned level, or the current one when none is assigned; the rest is reachable by scrolling. Selection dispatches `CM` or `DM` based on whether the picked FL is above or below the aircraft. |
 | Current or assigned **speed** / `ASP` | **Speed — {callsign}** flyout (Resume Normal Speed (RNS) first, then 350 down to 80 kt, then **Reduce to final approach speed** at the bottom, labelled with the aircraft-specific speed, e.g. `Reduce to final approach speed - 144 kt`). At most 280 px tall, opening scrolled to the assigned speed, or the current one when none is assigned. Dispatches `SPD`, `RNS`, or `RFAS`. While the aircraft holds its maximum forward speed (`SMAX`) the field reads `SMAX`. |
 | **AHDG** field | Enters **heading mode** — see below. |

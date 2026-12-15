@@ -908,6 +908,9 @@ One BRITE spinner's setting (`ScopeBrightnessGroup`): MAP A, MAP B, TARGETS, FDB
 A Scope kind's datablock text drawn in the system monospace font at the Radar's CHAR size (`ScopeTextStyle.Compact`, the default for STARS and for ERAM); the other style is **Realistic text**.
 _Avoid_: normal text
 
+**COPX (Radar)**:
+The EuroScope tag's next-fix field, after the destination: the fix the aircraft flies to, or the text `COPX` while it flies to none. A left click opens the COPX point list, a row per fix ahead that sends `DCTF` with the fix (`FixList.RemainingRoute`, `EuroScopeCopxFlyout`).
+
 **CRC alias (YAAT)**:
 A line in a `.aliases` file that CRC, and YAAT's dot handlers, expand into a command; not a CRC dialect.
 

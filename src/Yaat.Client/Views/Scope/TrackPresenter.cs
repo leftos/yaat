@@ -498,6 +498,7 @@ public static class TrackPresenter
             ScopeFieldSlot.Handoff => ScopeFieldAction.OpenHandoffMenu,
             ScopeFieldSlot.Squawk or ScopeFieldSlot.Ident => ScopeFieldAction.OpenSquawkMenu,
             ScopeFieldSlot.Destination => ScopeFieldAction.StartDrawRoute,
+            ScopeFieldSlot.NextFix => ScopeFieldAction.OpenCopxList,
             ScopeFieldSlot.InstructorNote => ScopeFieldAction.OpenNoteBox,
             _ => ScopeFieldAction.None,
         };
@@ -893,11 +894,13 @@ public static class TrackPresenter
         ];
     }
 
-    private static List<ScopeField> EuroScopeFields(TrackPresenterInput input)
+    private static List<ScopeField> EuroScopeFields(TrackPresenterInput input) =>
+        [.. EuroScopeIdentityFields(input), .. EuroScopeFlightFields(input)];
+
+    // The tag's lines 1 and 2, the handoff apart.
+    private static List<ScopeField> EuroScopeIdentityFields(TrackPresenterInput input)
     {
         AircraftModel ac = input.Aircraft;
-        string? sp1 = DatablockText.EffectiveScratchpad1(ac);
-        string handoff = string.IsNullOrEmpty(ac.HandoffDisplay) ? "" : $">{ac.HandoffDisplay}";
         return
         [
             Steady(ScopeFieldSlot.Owner, string.IsNullOrEmpty(ac.AssignedTo) ? "--" : ac.AssignedTo, ScopeColorToken.Default),
@@ -905,7 +908,19 @@ public static class TrackPresenter
             Steady(ScopeFieldSlot.OwnerSector, ac.OwnerDisplay, ScopeColorToken.Default),
             Steady(ScopeFieldSlot.TypeCwt, EuroScopeTypeCwt(ac), ScopeColorToken.Default),
             Steady(ScopeFieldSlot.Destination, ac.Destination ?? "", ScopeColorToken.Default),
+            Steady(ScopeFieldSlot.NextFix, NextFixText(ac), ScopeColorToken.Default),
             Flashing(ScopeFieldSlot.Ident, IdentText(ac), input.FlashOn, ScopeColorToken.Default),
+        ];
+    }
+
+    // The tag's altitudes, speed and heading, runway and scratchpads, and the handoff.
+    private static List<ScopeField> EuroScopeFlightFields(TrackPresenterInput input)
+    {
+        AircraftModel ac = input.Aircraft;
+        string? sp1 = DatablockText.EffectiveScratchpad1(ac);
+        string handoff = string.IsNullOrEmpty(ac.HandoffDisplay) ? "" : $">{ac.HandoffDisplay}";
+        return
+        [
             Steady(ScopeFieldSlot.Altitude, AltitudeHundreds(ac), MvaToken(input.Mva)),
             Steady(ScopeFieldSlot.AssignedAltitude, ac.AssignedAltitude is double alt ? $"({(int)alt / 100:D3})" : "(---)", ScopeColorToken.Default),
             Steady(ScopeFieldSlot.AssignedSpeed, AssignedSpeedText.Format(ac), ScopeColorToken.Default),
@@ -921,6 +936,9 @@ public static class TrackPresenter
             Flashing(ScopeFieldSlot.Handoff, handoff, input.FlashOn, ScopeColorToken.Default),
         ];
     }
+
+    // The fix the aircraft flies to, or the placeholder that keeps the field's click target while it flies to none.
+    private static string NextFixText(AircraftModel ac) => (FixList.NextFix(ac) is { Length: > 0 } fix) ? fix : "COPX";
 
     private static IEnumerable<ScopeField> AlertFields(TrackPresenterInput input)
     {
