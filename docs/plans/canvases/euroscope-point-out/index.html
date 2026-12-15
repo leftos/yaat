@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Point outs on the EuroScope tag (YAAT-3862)</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("fonts/Inter-Regular.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("fonts/Inter-SemiBold.woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("fonts/Inter-Bold.woff2"); }
+  :root { --bg: #15171a; --panel: #1f2226; --text: #e6e6e6; --muted: #a9afb7; --rule: #33373d; --accent: #8eb8ff; --mark: #ff5fd2; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; background: var(--bg); color: var(--text); font: 15px/1.45 "Inter", "Segoe UI", sans-serif; padding: 24px 20px 48px; max-width: 1600px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 32px 0 4px; }
+  p { margin: 4px 0; max-width: 120ch; }
+  .muted { color: var(--muted); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; color: #fff; }
+  .lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px 14px; margin-top: 14px; }
+  .lane.ref { border-style: dashed; }
+  .lane h3 { margin: 0 0 4px; font-size: 17px; }
+  .lane h3 .tag { display: inline-block; background: var(--accent); color: #10131a; border-radius: 4px; padding: 0 8px; margin-right: 8px; }
+  .lane.ref h3 .tag { background: #8a8f96; }
+  .how { margin: 0 0 10px; max-width: none; }
+  .note { max-width: none; }
+  .row[data-tags] { --z: 1.6; }
+  .row[data-list] { --z: 1.4; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 10px; }
+
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .pcap { font-size: 13px; color: var(--muted); margin: 0 0 4px; min-height: 38px; display: flex; align-items: flex-end; }
+  .wide { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  /* Everything in a .scope is laid out at the app's own pixel sizes, then enlarged by --z. */
+  .scope { zoom: var(--z); position: relative; background: #000; border-radius: 2px; overflow: hidden; width: 100%; }
+  .scope svg { position: absolute; left: 0; top: 0; }
+  .db { position: absolute; left: 36px; top: 4px; padding: 3px; color: #fff; font: bold 12px/14px Consolas, Menlo, "DejaVu Sans Mono", monospace; white-space: pre; }
+  .ln { height: 14px; display: flex; gap: 6px; width: max-content; }
+  .new { outline: 1px dashed var(--mark); outline-offset: 1px; }
+  .key { display: inline-block; border: 1px dashed var(--mark); padding: 0 6px; font-family: Consolas, monospace; font-weight: 700; }
+  /* EuroScope's list: shades and 13 px row pitch sampled from the reporter's screenshot. */
+  .es { position: absolute; background: #0b4136; border: 1px solid #083028; border-top-color: #7d9a94; color: #fff; font: 13px/13px Consolas, Menlo, "DejaVu Sans Mono", monospace; white-space: pre; padding: 0 1px 2px; }
+  .es .t { font: 11px/10px Arial, "Segoe UI", sans-serif; text-align: center; border-bottom: 1px solid #7d9a94; margin: 0 -1px 1px; box-shadow: inset 0 -1px #05221c; padding-bottom: 1px; }
+  .es .r { display: flex; justify-content: space-between; gap: 14px; padding: 0 2px; height: 13px; }
+  .es .r.on { background: #105f4f; box-shadow: inset 0 0 0 1px #083028; }
+  .es .d { color: #a9cfc4; }
+  .es .div { height: 1px; background: #7d9a94; margin: 3px 2px; opacity: .7; }
+  /* YAAT's radar menu, as EuroScopeAltitudeFlyout draws it. */
+  .ym { position: absolute; background: #2b2b2b; border: 1px solid #0d0d0d; border-radius: 5px; color: #fff; font: 12px/16px "Inter", sans-serif; padding: 4px 0; white-space: nowrap; }
+  .ym .sc { max-height: 280px; overflow: hidden; position: relative; }
+  .ym .r { display: flex; justify-content: space-between; gap: 22px; padding: 3px 14px 3px 8px; height: 22px; }
+  .ym .r.t { font-weight: 700; color: #808080; }
+  .ym .r.on { background: rgba(255,255,255,.1); }
+  .ym .d { color: #a4adb8; }
+  .ym .div { height: 1px; background: #808080; margin: 3px 12px; }
+  .ym .bar { position: absolute; right: 2px; top: 2px; width: 2px; border-radius: 1px; background: #9a9a9a; }
+</style>
+</head>
+<body>
+<h1>Point outs in the EuroScope tag (YAAT-3862)</h1>
+<p>Two separate choices: <b>A</b>, where the point out sits in the tag, and <b>B</b>, its colour. Any A goes with any B.</p>
+<p class="muted">Drawn at the app's default 12 px tag size, enlarged 1.6 times. <span class="key">pink outline</span> marks the new field and is not part of the app. <code>PO 1M&gt;2N</code> reads "point out from 1M to 2N". It shows while the point out waits for an answer and goes once it is accepted, rejected or recalled, as the PO mark in YAAT's own tag does. It does not flash.</p>
+
+<h2>A. Where it sits</h2>
+<section class="lane ref" id="today"><h3><span class="tag">Today</span>The EuroScope tag shows no point out</h3><p class="how">The same three aircraft, each with a point out waiting.</p><div class="row" data-place="today" data-colour="field"></div></section>
+<section class="lane" id="a1"><h3><span class="tag">A1</span>On a line of its own at the bottom of the tag</h3><p class="how">The lines above stay where they are; the tag grows by one line while the point out waits.</p><div class="row" data-place="a1" data-colour="field"></div></section>
+<section class="lane" id="a2"><h3><span class="tag">A2</span>On line 1, after the sector and the handoff</h3><p class="how">The tag keeps its height; line 1 gets wider, most of all while a handoff is also waiting.</p><div class="row" data-place="a2" data-colour="field"></div></section>
+
+<h2>B. Its colour</h2>
+<p class="muted">Drawn with place A1.</p>
+<section class="lane" id="b1"><h3><span class="tag">B1</span>Only the point out is yellow</h3><p class="how">The yellow YAAT's own tag uses for a waiting point out; the rest of the tag keeps its colour.</p><div class="row" data-place="a1" data-colour="field"></div></section>
+<section class="lane" id="b2"><h3><span class="tag">B2</span>The whole tag is yellow</h3><p class="how">What YAAT's own tag does while a point out waits.</p><div class="row" data-place="a1" data-colour="block"></div></section>
+<section class="lane" id="b3"><h3><span class="tag">B3</span>No colour of its own</h3><p class="how">The point out is drawn in the tag's colour.</p><div class="row" data-place="a1" data-colour="none"></div></section>
+<script>
+"use strict";
+const el = (cls, text) => { const e = document.createElement("div"); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const YELLOW = "rgb(255,255,0)";
+const CASES = [
+  { name: "Short tag", l1: ["LA", "DAL1342", "1M"], l2: ["B739/D", "KSFO", "LOZIT"], l3: ["158", "(140)", "ASP", "AHDG"], l4: [], po: "PO 1M>2N" },
+  { name: "With a handoff waiting too", l1: ["LA", "DAL1342", "1M", ">1J"], l2: ["B739/D", "KSFO", "CORKK"], l3: ["110", "(110)", "S250", "AHDG"], l4: [], po: "PO 1M>2N" },
+  { name: "Fullest tag: handoff, ident, speed, in-trail distance, runway, scratchpad", l1: ["LA", "DAL1342", "1M", ">1J"], l2: ["B739/D", "KSFO", "CORKK", "ID"], l3: ["110", "(110)", "S250", "AHDG", "3.2"], l4: ["R28R", ".I8R"], po: "PO 1M>2N" },
+];
+function track(w, h) {
+  const t = document.createElement("template");
+  t.innerHTML = '<svg width="' + w + '" height="' + h + '"><circle cx="12" cy="60" r="4" fill="none" stroke="rgb(0,176,255)" stroke-width="1.5"/><line x1="12" y1="60" x2="36" y2="36" stroke="#fff" stroke-width="2"/></svg>';
+  return t.content.firstChild;
+}
+function block(c, place, colour) {
+  const db = el("db");
+  const po = [c.po, "new"];
+  const lines = [c.l1, c.l2, c.l3, c.l4].map(l => l.map(t => [t]));
+  if (place === "a2") lines[0].push(po);
+  if (place === "a1") lines.push([po]);
+  for (const ln of lines) {
+    if (!ln.length) continue;
+    const d = el("ln");
+    ln.forEach(f => { const e = el(f[1] || "", f[0]); if (f[1] && colour === "field") e.style.color = YELLOW; d.appendChild(e); });
+    db.appendChild(d);
+  }
+  if (colour === "block") db.style.color = YELLOW;
+  return db;
+}
+for (const host of document.querySelectorAll("[data-place]")) {
+  host.style.setProperty("--z", "1.6");
+  for (const c of CASES) {
+    const cell = el(""), sc = el("scope");
+    sc.style.height = "82px";
+    const db = block(c, host.dataset.place, host.dataset.colour);
+    sc.append(track(60, 82), db);
+    cell.append(el("pcap", c.name), sc);
+    host.appendChild(cell);
+    const longest = Math.max(...[...db.children].map(l => l.getBoundingClientRect().width));
+    cell.appendChild(el("wide", "Longest line " + Math.round(longest / 1.6) + " px, " + db.children.length + " lines"));
+  }
+}
+</script>
+</body>
+</html>
