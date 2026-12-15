@@ -3,7 +3,8 @@ AAL213 · B738 [disabled]
 33,000 ft · 180 kt · KOAK rwy 30 [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Vectors: heading.fly altitude.maintain navigation.direct-to speed.assign procedures.cross-fix | Approach: hold.pattern
+strip row 1: Vectors: heading.fly heading.draw altitude.maintain navigation.direct-to speed.assign procedures.cross-fix
+strip row 2: Approach: hold.pattern
 ---
 COMMANDS [disabled]
 Command…
@@ -14,6 +15,7 @@ All Commands
     Present heading alias:FPH
     Fly heading alias:FH
       heading flyout
+    Draw heading…
     Turn left alias:TL
       heading flyout
     Turn right alias:TR

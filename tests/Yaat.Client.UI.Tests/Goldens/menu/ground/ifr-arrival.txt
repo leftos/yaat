@@ -4,7 +4,7 @@ AAL203 · B738 [disabled]
 ---
 QUICK COMMANDS [disabled]
 strip row 1: Approach: procedures.descend-via-star approach.expect hold.pattern
-strip row 2: Vectors: altitude.maintain speed.assign heading.fly navigation.direct-to
+strip row 2: Vectors: altitude.maintain speed.assign heading.fly heading.draw navigation.direct-to
 Ident alias:IDENT
 ---
 COMMANDS [disabled]
@@ -16,6 +16,7 @@ All Commands
     Present heading alias:FPH
     Fly heading alias:FH
       heading flyout
+    Draw heading…
     Turn left alias:TL
       heading flyout
     Turn right alias:TR

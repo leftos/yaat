@@ -10,6 +10,9 @@ public sealed partial class ScopeViewModel
 {
     private DrawRouteState? _drawRoute;
 
+    // The aircraft a heading was asked for while no view has taken the request yet.
+    private string? _drawHeadingRequest;
+
     /// <summary>This scope's draw-route mode, made on first use.</summary>
     public DrawRouteState DrawRoute => _drawRoute ??= CreateDrawRoute();
 
@@ -25,6 +28,9 @@ public sealed partial class ScopeViewModel
     /// </summary>
     internal Func<bool>? CloseRouteOverlays { get; set; }
 
+    /// <summary>Raised by <see cref="EnterDrawHeading"/>; the view on screen takes the request and starts the vector on its canvas.</summary>
+    internal event Action? DrawHeadingRequested;
+
     /// <summary>
     /// Starts drawing a route for <paramref name="callsign"/>: selects the aircraft and disarms the Rings tool, so the next left
     /// clicks place waypoints.
@@ -34,6 +40,25 @@ public sealed partial class ScopeViewModel
         SelectAircraft(callsign);
         DisarmRingTool();
         DrawRoute.Enter(callsign);
+    }
+
+    /// <summary>
+    /// Asks the view to start a heading vector for <paramref name="callsign"/>, whose state lives on the canvas. The request
+    /// waits (<see cref="TakeDrawHeadingRequest"/>) until a view of this Scope is on screen, so a Radar tab just picked takes it
+    /// as it shows.
+    /// </summary>
+    public void EnterDrawHeading(string callsign)
+    {
+        _drawHeadingRequest = callsign;
+        DrawHeadingRequested?.Invoke();
+    }
+
+    /// <summary>The callsign <see cref="EnterDrawHeading"/> asked a heading for, handed out once; null with none waiting.</summary>
+    internal string? TakeDrawHeadingRequest()
+    {
+        string? callsign = _drawHeadingRequest;
+        _drawHeadingRequest = null;
+        return callsign;
     }
 
     /// <summary>Sends the drawn route with the user's initials and leaves the mode.</summary>

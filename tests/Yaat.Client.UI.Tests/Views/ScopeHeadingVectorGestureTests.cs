@@ -37,12 +37,14 @@ public class ScopeHeadingVectorGestureTests
         public List<(string Callsign, string Command, string Initials)> Sent { get; } = [];
     }
 
-    private static async Task<Shown> ShowScopeAsync(Action<AircraftModel>? setUp)
+    private static Task<Shown> ShowScopeAsync(Action<AircraftModel>? setUp) => ShowScopeAsync(ScopeTemplates.EuroScopeId, setUp);
+
+    private static async Task<Shown> ShowScopeAsync(string templateId, Action<AircraftModel>? setUp)
     {
         MainViewModel main = await MainAsync();
         await main.CrcAliasLoad;
         var scope = new ScopeViewModel(main, prefStore: null, profileStore: null, ScopePrefSetStore.PrimarySlot);
-        Helpers.ScopeTestFixture.PickLook(main, ScopeTemplates.EuroScopeId);
+        Helpers.ScopeTestFixture.PickLook(main, templateId);
         main.OpenScope = scope;
         var view = new ScopeView { DataContext = scope };
         var window = new Window
@@ -683,6 +685,168 @@ public class ScopeHeadingVectorGestureTests
             CloseWindow(s);
         }
     }
+
+    /// <summary>The datablock styles the menu's Draw heading starts under: every one, unlike the EuroScope AHDG field.</summary>
+    public static TheoryData<string> Styles => [ScopeTemplates.StarsId, ScopeTemplates.EramId, ScopeTemplates.EuroScopeId];
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Styles))]
+    public async Task DrawHeading_StartsArmed_AndAMoveThenALeftClickSendsTheHeading(string templateId)
+    {
+        Shown s = await ShowScopeAsync(templateId, null);
+        try
+        {
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(s.Canvas.IsHeadingVectorActive);
+            Assert.Same(ScopeCanvas.HeadingVectorCursor, s.Canvas.Cursor);
+
+            s.Window.MouseMove(InWindow(s, MapPoint));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(s.Sent);
+            Click(s, MapPoint, MouseButton.Left, RawInputModifiers.None);
+
+            Assert.False(s.Canvas.IsHeadingVectorActive);
+            Assert.Equal([(Callsign, ExpectedCommand(s, MapPoint), s.Main.Preferences.UserInitials)], s.Sent);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Styles))]
+    public async Task DrawHeading_Escape_Cancels_AndSendsNothing(string templateId)
+    {
+        Shown s = await ShowScopeAsync(templateId, null);
+        try
+        {
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(s.Canvas.IsHeadingVectorActive);
+
+            s.Window.DispatchKey(Key.Escape);
+
+            Assert.False(s.Canvas.IsHeadingVectorActive);
+            Assert.Empty(s.Sent);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DrawHeading_RightClick_Cancels_AndOpensNoMenu()
+    {
+        Shown s = await ShowScopeAsync(null);
+        try
+        {
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(s.Canvas.IsHeadingVectorActive);
+
+            Click(s, MapPoint, MouseButton.Right, RawInputModifiers.None);
+
+            Assert.False(s.Canvas.IsHeadingVectorActive);
+            Assert.Null(s.View.ActiveContextMenu);
+            Assert.Empty(s.Sent);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Styles))]
+    public async Task DrawHeading_WhileARouteIsDrawn_CancelsTheRoute(string templateId)
+    {
+        Shown s = await ShowScopeAsync(templateId, null);
+        try
+        {
+            s.Scope.EnterDrawRoute(Callsign);
+            Assert.True(s.Scope.DrawRoute.IsDrawing);
+
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(s.Scope.DrawRoute.IsDrawing);
+            Assert.True(s.Canvas.IsHeadingVectorActive);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    /// <summary>With no pointer yet over the Radar the vector runs straight ahead, and follows the aircraft's present heading.</summary>
+    [AvaloniaFact]
+    public async Task DrawHeading_BeforeThePointerWasOverTheRadar_IsDrawnStraightAhead()
+    {
+        Shown s = await ShowScopeAsync(ac => ac.Heading = new TrueHeading(70));
+        try
+        {
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(70, GeoMath.BearingTo(s.Aircraft.Position, VectorCursor(s)), 1);
+
+            s.Aircraft.Heading = new TrueHeading(160);
+
+            Assert.Equal(160, GeoMath.BearingTo(s.Aircraft.Position, VectorCursor(s)), 1);
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DrawHeading_BeforeThePointerMoves_IsDrawnToItsLastPositionOnTheRadar()
+    {
+        Shown s = await ShowScopeAsync(null);
+        try
+        {
+            s.Window.MouseMove(InWindow(s, MapPoint));
+            Dispatcher.UIThread.RunJobs();
+
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(MapLatLon(s, MapPoint), VectorCursor(s));
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DrawHeading_ForAnAircraftOutsideTheView_LeavesTheViewAlone()
+    {
+        Shown s = await ShowScopeAsync(ac => ac.Position = new LatLon(45, -100));
+        try
+        {
+            LatLon corner = MapLatLon(s, new Point(0, 0));
+            LatLon opposite = MapLatLon(s, new Point(700, 500));
+
+            s.Scope.EnterDrawHeading(Callsign);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(s.Canvas.IsHeadingVectorActive);
+            Assert.Equal(corner, MapLatLon(s, new Point(0, 0)));
+            Assert.Equal(opposite, MapLatLon(s, new Point(700, 500)));
+        }
+        finally
+        {
+            CloseWindow(s);
+        }
+    }
+
+    private static LatLon VectorCursor(Shown s) =>
+        Assert.IsType<ScopeHeadingVectorOverlay>(s.Canvas.RenderSnapshotForTesting().Overlays?.HeadingVector).Cursor;
 
     [AvaloniaFact]
     public async Task StartingTheDrawRoute_CancelsTheArmedHeadingVector()

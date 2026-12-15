@@ -1,16 +1,17 @@
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Yaat.Client.Models;
 using Yaat.Sim;
 
 namespace Yaat.Client.Views.Scope;
 
 /// <summary>
-/// The Scope canvas's elastic heading vector: a press on a EuroScope AHDG field starts it and the pointer is a cross while it
-/// is up. A drag past the threshold confirms at a release more than the threshold from the press; any other release arms the
-/// vector, and any left press then
-/// confirms the heading toward its press point, whatever is under it, while an Alt+left press and the armed measuring tool do
-/// not intercept it. A right press or Esc cancels without sending.
+/// The Scope canvas's elastic heading vector: a press on a EuroScope AHDG field starts it, or the aircraft menu's Draw heading…,
+/// which starts it armed, and the pointer is a cross while it is up. A drag past the threshold confirms at a release more than
+/// the threshold from the press; any other release arms the vector, and any left press then confirms the heading toward its
+/// press point, whatever is under it, while an Alt+left press and the armed measuring tool do not intercept it. A right press
+/// or Esc cancels without sending.
 /// </summary>
 public sealed partial class ScopeCanvas
 {
@@ -18,6 +19,9 @@ public sealed partial class ScopeCanvas
     internal static readonly Cursor HeadingVectorCursor = new(StandardCursorType.Cross);
 
     private ScopeHeadingVectorState? _headingVector;
+
+    // True for an armed vector no pointer has named a heading for yet: it is drawn along the aircraft's present heading.
+    private bool _headingVectorAhead;
 
     /// <summary>True while a heading vector is up.</summary>
     internal bool IsHeadingVectorActive => _headingVector is not null;
@@ -28,9 +32,34 @@ public sealed partial class ScopeCanvas
     /// <summary>Starts a heading vector for <paramref name="callsign"/> at the canvas point the AHDG field was pressed at.</summary>
     internal void EnterHeadingVector(string callsign, Point press)
     {
+        _headingVectorAhead = false;
         _headingVector = ScopeHeadingVectorState.Begin(callsign, PointAt(press), press);
         RefreshHeadingVectorCursor();
         Focus();
+        MarkDirty();
+    }
+
+    /// <summary>
+    /// Starts an armed heading vector for <paramref name="ac"/>, no button held: drawn to the pointer's last position on this
+    /// canvas, else straight ahead of the aircraft, until the pointer moves; the next left press confirms. The canvas takes the
+    /// keyboard again once the menu that started it has closed, and given the focus back, so that Esc cancels.
+    /// </summary>
+    internal void ArmHeadingVector(AircraftModel ac)
+    {
+        _headingVectorAhead = MeasureCursor is null;
+        _headingVector = ScopeHeadingVectorState.Arm(ac.Callsign, (MeasureCursor is { } last) ? PointAt(last) : ac.Position);
+        RefreshHeadingVectorCursor();
+        Focus();
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (IsHeadingVectorActive)
+                {
+                    Focus();
+                }
+            },
+            DispatcherPriority.Input
+        );
         MarkDirty();
     }
 
@@ -109,7 +138,7 @@ public sealed partial class ScopeCanvas
                 ac.Position,
                 ac.Heading.Degrees,
                 ac.GroundSpeed,
-                vector.Cursor,
+                _headingVectorAhead ? GeoMath.ProjectPoint(ac.Position, ac.Heading, ScopeHeadingVectorState.AheadNm) : vector.Cursor,
                 AircraftPerformance.TurnRate(ac.AircraftType, ac.Category),
                 ac.Category
             ),
@@ -119,6 +148,7 @@ public sealed partial class ScopeCanvas
     // Takes the transition's state and does what it asks: a confirm sends the heading and leaves, nothing else redraws.
     private void ApplyHeadingVector(in ScopeHeadingVectorTransition transition)
     {
+        _headingVectorAhead = false;
         if (transition.Outcome == ScopeHeadingVectorOutcome.Confirm)
         {
             _headingVector = transition.State;

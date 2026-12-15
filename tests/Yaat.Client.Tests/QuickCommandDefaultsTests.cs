@@ -454,6 +454,35 @@ public class QuickCommandDefaultsTests
     [InlineData(AircraftSituation.LiveTraffic)]
     public void NoGroundOrShadowList_CarriesLand(AircraftSituation situation) => Assert.DoesNotContain(MenuIds.GroundLandHelicopter, Ids(situation));
 
+    /// <summary>Draw heading… sits right after Fly heading in the lists of an aircraft being vectored.</summary>
+    [Theory]
+    [InlineData(AircraftSituation.Departing)]
+    [InlineData(AircraftSituation.IfrEnroute)]
+    [InlineData(AircraftSituation.IfrArrival)]
+    [InlineData(AircraftSituation.VfrFlightFollowing)]
+    [InlineData(AircraftSituation.GoAround)]
+    public void DrawHeading_IsListedRightAfterFlyHeading(AircraftSituation situation)
+    {
+        List<QuickCommandEntry> entries = [.. QuickCommandDefaults.For(situation)];
+        int fly = entries.IndexOf(new CatalogQuickCommandEntry(MenuIds.HeadingFly, null));
+
+        Assert.True(fly >= 0, $"{situation} lists no Fly heading");
+        Assert.Equal(new CatalogQuickCommandEntry(MenuIds.HeadingDraw, null), entries[fly + 1]);
+    }
+
+    /// <summary>Draw heading…'s glyph is the approved mock's (<c>docs/plans/canvases/yaat-3863</c>, lane A1), flight blue.</summary>
+    [Fact]
+    public void DrawHeadingGlyph_MatchesTheApprovedMock()
+    {
+        QuickCommandGlyph glyph = Assert.IsType<QuickCommandGlyph>(QuickCommandGlyphs.For(MenuIds.HeadingDraw));
+
+        Assert.Equal(
+            "M5.50 13.50L5.50 21.50 M1.50 18.50L5.50 16.30L9.50 18.50 M3.70 21.50L7.30 21.50 M5.5 10.5A5 5 0 0 1 14 7L20.5 13.5 M20.5 9v4.5H16",
+            glyph.PathData
+        );
+        Assert.Equal(QuickCommandGlyphFamily.Flight, glyph.Family);
+    }
+
     /// <summary>The glyphs are the mocks' paths: the Air taxi glyph, and Land's with the down arrow in place of the side arrow.</summary>
     [Fact]
     public void HelicopterGlyphs_MatchTheMocks()

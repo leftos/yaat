@@ -453,16 +453,16 @@ Right-click an aircraft on the [Radar](#radar-1), the [Ground View](#ground-view
 | Taxiing | Hold position, Resume taxi, Hold short of…, Cross {runway}, Follow…, Give way to…, Ignore ground conflicts (15 s), Cleared for takeoff, Cancel takeoff clearance, Land (helicopter) |
 | Holding short | Cleared for takeoff, Line up and wait (at the departure runway); Cross {runway}, Air taxi (helicopter), Resume taxi (at any other); Hold short of… (when the route has a stop) |
 | Lined up | Cleared for takeoff, Cancel takeoff clearance, Draw taxi route… |
-| Departing | Fly heading, Maintain altitude (IFR), Altitude… (VFR), Climb via SID (IFR), Direct to…, Assign speed, Land (helicopter) |
-| IFR enroute | Fly heading, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Assign speed, Hold at fix…, Cleared {approach} (IFR), Cross fix, Land (helicopter) |
-| IFR arrival | Descend via STAR (IFR), Maintain altitude (IFR), Altitude… (VFR), Assign speed, Fly heading, Direct to…, Expect approach, Cleared {approach} (IFR), Hold at fix…, Land (helicopter) |
-| VFR flight following | Report traffic in sight…, Fly heading, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Expect approach, Land (helicopter) |
+| Departing | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Climb via SID (IFR), Direct to…, Assign speed, Land (helicopter) |
+| IFR enroute | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Assign speed, Hold at fix…, Cleared {approach} (IFR), Cross fix, Land (helicopter) |
+| IFR arrival | Descend via STAR (IFR), Maintain altitude (IFR), Altitude… (VFR), Assign speed, Fly heading, Draw heading…, Direct to…, Expect approach, Cleared {approach} (IFR), Hold at fix…, Land (helicopter) |
+| VFR flight following | Report traffic in sight…, Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Direct to…, Expect approach, Land (helicopter) |
 | Approach | Cleared {approach} (IFR), Cleared approach, Maintain altitude (IFR), Altitude… (VFR), Assign speed, Report field in sight…, Cleared visual (IFR), Cleared to land, Land (helicopter) |
 | Holding | Cleared {approach} (IFR), Cleared approach (IFR), Report field in sight… (IFR), Cleared visual (IFR), Direct to…, Maintain altitude (IFR), Altitude… (VFR); for VFR, Enter left / right downwind, Enter left / right base, Make straight-in; Land (helicopter) |
 | Pattern | Cleared to land, Cleared for the option, Touch and go, Stop and go, Low approach, Follow traffic…, Extend pattern leg, Make short approach, Make left / right 360, Turn base, Go around, Altitude… (VFR), Land (helicopter) |
 | Final | Cleared to land, Cleared for the option, Touch and go, Stop and go, Low approach (these four VFR only), Go around, Cancel landing clearance, Reduce to final approach speed, Exit left, Exit right, Altitude… (VFR), Land (helicopter) |
 | Rollout / exit | Exit left, Exit right, Air taxi (helicopter, once settled), Cross {runway}, Draw taxi route…, Give way to… (once a TAXI stored a route) |
-| Go-around or missed approach | Fly heading, Maintain altitude (IFR), Altitude… (VFR), Cleared {approach} (IFR), Cleared approach (IFR), Report field in sight… (IFR), Cleared visual (IFR); for VFR, Enter left / right downwind; Land (helicopter) |
+| Go-around or missed approach | Fly heading, Draw heading…, Maintain altitude (IFR), Altitude… (VFR), Cleared {approach} (IFR), Cleared approach (IFR), Report field in sight… (IFR), Cleared visual (IFR); for VFR, Enter left / right downwind; Land (helicopter) |
 | Live traffic | Assume control, Assume and track |
 | VFR arrival | Enter left / right downwind, Enter left / right base, Make straight-in, Report when…, Cleared to land, Follow traffic…, Altitude… (VFR), Land (helicopter) |
 | VFR departure | Fly heading, Proceed on course, Maintain altitude (IFR), Altitude… (VFR), Report when…, Make left / right closed traffic, Land (helicopter) |
@@ -565,6 +565,7 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
   Typing `CVA <airport>` without a runway clears a visual to an untowered field and the pilot picks the runway (most headwind within the tailwind limit, else the end aligned with its track); at a towered field a bare `CVA` clears the visual to the runway of the expected approach (`EAPP VIS28R` or `EAPP I28R`) or the arrival runway already assigned, and is refused when there is none. Autocomplete for `EAPP` offers `VIS{rwy}` (for example `VIS28R`) for each runway end of the aircraft's destination, after the published approaches.
 - **Fly heading** (the strip icon, and All Commands › Vectors › Heading › Fly heading, Turn left, Turn right, Turn left (degrees) and Turn right (degrees)) opens one flyout beside the menu, titled `Fly heading · now 270`. Turn left and Turn right open it with the toggle on that verb; the two degree entries open on Fly heading with focus on their side's 30° chip. **Present heading** stays a plain entry under All Commands › Vectors › Heading.
+- **Draw heading…** (All Commands › Vectors › Heading, after Fly heading, and an icon after Fly heading in the Departing, IFR enroute, IFR arrival, VFR flight following and Go-around lists) starts the Radar's [heading vector](#heading-mode) for the aircraft, in every datablock style. Other lists can add it in Settings › Quick commands; a list you had customised is left as it was. It is offered for the aircraft the AHDG field works on.
 
   From the top: a **Present heading** row (`FPH`); a **Fly heading FH / Turn left TL / Turn right TR** toggle; a **Heading** box ("e.g. 250, or L180") that shows the command it would send; and a north-up compass rose between two columns of degree chips, **← Left by** and **Right by →** (5°, 10°, 15°, 20°, 30°, 45°, 60°, 90°). A readout under them names the heading you point at, the turn it makes and the command, for example `300 · a right turn of 30° · FH 300`.
 
@@ -676,7 +677,7 @@ Drag column headers to rearrange. **Right-click any column header** to open the 
 
 **Right-click context menu:** The same [aircraft menu](#aircraft-right-click-menu) the [Radar](#radar-1) and the [Ground View](#ground-view-1) show for that aircraft — quick commands and icon strip first, everything else under **All Commands** — so you can act on any aircraft without finding it on a scope.
 
-Only the Radar's and the Ground view's own **Display** items and **Draw route** are missing, since the list has nothing to draw them on. Pickers such as Direct to, Hold at fix or Initiate handoff… open at the pointer, as on the scopes.
+Only the Radar's and the Ground view's own **Display** items and **Draw route** are missing, since the list has nothing to draw them on; **Draw heading…** is there and brings the Radar forward. Pickers such as Direct to, Hold at fix or Initiate handoff… open at the pointer, as on the scopes.
 
 Right-clicking a row other than the selected one keeps your selection and opens that aircraft's menu with a **For** section on top holding the traffic actions for the selected aircraft (report in sight, follow, give way). A delayed aircraft's menu has only **Spawn now**, **Change spawn delay** and **Delete**.
 
@@ -1817,10 +1818,11 @@ The flyouts take their font size from **Settings › Appearance › Font Sizes �
 
 ##### Heading Mode
 
-Two flows are supported, mirroring EuroScope's pseudopilot UX:
+Two flows mirror EuroScope's pseudopilot UX, and the aircraft menu starts the same vector:
 
 - **Drag**: press-and-hold on `AHDG`, drag to a point on the map (the cursor turns to a crosshair, an elastic vector and turn-radius arc draw live), release on the target point. The bearing aircraft → release-point is computed (converted to magnetic) and dispatched as `FH <heading>`. A drag confirms only when the release is more than 10 px from the press; a slip, or a drag that returns within 10 px, leaves the mode active for the click-to-confirm below.
 - **Click-to-confirm**: click `AHDG` and release without dragging — the mode stays active. Move the cursor anywhere; the live preview follows. Left-click on the map to confirm.
+- **Draw heading…** in the aircraft menu: the vector starts armed with no button held, drawn toward where the pointer last was on the Radar, or straight ahead of the aircraft until it moves, with the same turn, leg and label; a left click sends `FH <heading>`. From the Aircraft List, or for an airborne aircraft in the Ground view, the Radar's tab or window comes forward first, with its pan and zoom unchanged. Starting it cancels a route being drawn.
 
 Headings snap to the nearest **5°** — the visual line, label, and dispatched `FH` value all reflect the same snapped value.
 

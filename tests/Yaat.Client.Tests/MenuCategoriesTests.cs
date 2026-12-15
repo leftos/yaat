@@ -74,6 +74,7 @@ public class MenuCategoriesTests
     [InlineData(MenuIds.PatternMakeRightTraffic, MenuCategory.Pattern)]
     [InlineData(MenuIds.PatternFollow, MenuCategory.Pattern)]
     [InlineData(MenuIds.NavigationOnCourse, MenuCategory.Vectors)]
+    [InlineData(MenuIds.HeadingDraw, MenuCategory.Vectors)]
     [InlineData(MenuIds.ApproachReportNMileFinal, MenuCategory.PilotReports)]
     [InlineData(MenuIds.ApproachReportAtFix, MenuCategory.PilotReports)]
     [InlineData(MenuIds.TowerClearedForTakeoff, MenuCategory.Runway)]

@@ -17,6 +17,7 @@ using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
+using Yaat.Client.Views.Scope;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -174,6 +175,8 @@ public class MenuCatalogCommandTests
         MenuIds.ApproachExpect,
         // The heading entries open the heading flyout; HeadingFlyoutTests clicks its rose, box and chips.
         MenuIds.HeadingFly,
+        // Draw heading… sends nothing itself: it asks the host to start the vector; the test below clicks it.
+        MenuIds.HeadingDraw,
         MenuIds.HeadingTurnLeft,
         MenuIds.HeadingTurnRight,
         MenuIds.HeadingTurnLeftDegrees,
@@ -275,6 +278,57 @@ public class MenuCatalogCommandTests
     {
         IEnumerable<string> covered = Expected.Select(e => e.Id).Concat(HostBuiltIds);
         Assert.Equal(MenuCatalog.All.Select(e => e.Id).Order(StringComparer.Ordinal), covered.Order(StringComparer.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void DrawHeading_Click_AsksTheHostToDraw_AndSendsNothing()
+    {
+        var host = new RecordingMenuHost("");
+        MenuItem item = Assert.IsType<MenuItem>(MenuCatalog.Get(MenuIds.HeadingDraw).Build(new FakeMenuAircraft(), Context(), host));
+
+        Assert.Equal("Draw heading…", item.Header);
+        Click(item);
+
+        Assert.Equal([Callsign], host.DrawHeadingCallsigns);
+        Assert.Empty(host.Sent);
+    }
+
+    /// <summary>
+    /// Draw heading… is offered for exactly the aircraft the Radar takes flight commands for, so no row starts nothing: in the
+    /// air and not landing, an assumable live-traffic shadow included.
+    /// </summary>
+    [Theory]
+    [InlineData("", false, false, true)]
+    [InlineData("GoAround", false, false, true)]
+    [InlineData("", false, true, true)]
+    [InlineData("", true, false, false)]
+    [InlineData("Taxiing", true, false, false)]
+    [InlineData("Landing", false, false, false)]
+    [InlineData("TouchAndGo", false, false, false)]
+    [InlineData("", true, true, false)]
+    public void DrawHeading_IsOffered_WhereTheRadarTakesFlightCommands(string phase, bool onGround, bool liveTraffic, bool offered)
+    {
+        var aircraft = new AircraftModel
+        {
+            Callsign = Callsign,
+            CurrentPhase = phase,
+            IsOnGround = onGround,
+            IsLiveTraffic = liveTraffic,
+        };
+
+        Assert.Equal(offered, MenuCatalog.Get(MenuIds.HeadingDraw).IsApplicable(aircraft, Context()));
+        Assert.Equal(offered, ScopeView.AcceptsFlightCommands(aircraft));
+    }
+
+    /// <summary>All Commands' Heading block lists Draw heading… right after Fly heading, with no alias.</summary>
+    [AvaloniaFact]
+    public void HeadingBlock_ListsDrawHeadingAfterFlyHeading()
+    {
+        MenuItem heading = SharedMenuGroups.Heading(new FakeMenuAircraft(), Context(), new RecordingMenuHost(""));
+
+        List<string> labels = [.. heading.Items.OfType<MenuItem>().Select(item => MenuItemText.Of(item) ?? "")];
+        Assert.Equal(["Present heading", "Fly heading", "Draw heading…", "Turn left"], labels.Take(4));
+        Assert.Null(MenuAliases.Display(MenuIds.HeadingDraw, CommandScheme.Default()));
     }
 
     [Theory]

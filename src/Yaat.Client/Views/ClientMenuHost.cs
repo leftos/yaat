@@ -25,7 +25,8 @@ namespace Yaat.Client.Views;
 /// pointer on the anchor; the session, favorites, RPO items, ground traffic and multi-selection assume come from the main
 /// view model; fix names and field elevations from its Scope map source (<see cref="MainViewModel.ScopeMaps"/>); the ground
 /// choices from its primary ground view model, which owns the layout the other ground windows mirror; and a route preview
-/// shows on every ground view. Route drawing and tug moves start on the primary ground view. The MVA a menu shows
+/// shows on every ground view. Route drawing and tug moves start on the primary ground view, a drawn heading on the menu's own
+/// Scope or the open one. The MVA a menu shows
 /// (<see cref="GetMva"/>) prefers the Scope map source's chart (<see cref="ScopeMapSource.MvaFacilityId"/>).
 /// </summary>
 internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft, Control anchor) : IMenuHost
@@ -537,6 +538,23 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
 
         main.ShowPrimaryGroundView();
         main.Ground.StartDrawRoute(ac);
+    }
+
+    /// <summary>
+    /// Starts drawing a heading for <paramref name="callsign"/> on the Scope the menu opened on, else on the active Scope, else
+    /// the primary (<see cref="MainViewModel.OpenScope"/>), shown first (<see cref="MainViewModel.ShowScope"/>).
+    /// </summary>
+    public void EnterDrawHeading(string callsign)
+    {
+        if (FindAircraft(callsign) is not { } ac)
+        {
+            Log.LogWarning("Draw heading: {Callsign} is no longer in the aircraft list; no heading started", callsign);
+            return;
+        }
+
+        ScopeViewModel scope = (anchor.DataContext as ScopeViewModel) ?? main.OpenScope;
+        main.ShowScope(scope);
+        scope.EnterDrawHeading(ac.Callsign);
     }
 
     /// <summary>

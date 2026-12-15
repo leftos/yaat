@@ -144,6 +144,9 @@ public static class MenuIds
     /// <summary>Fly a heading picked from the list (<c>FH</c>).</summary>
     public const string HeadingFly = "heading.fly";
 
+    /// <summary>Draw the heading on the Radar: the heading vector, up and waiting for the click that sends it (<c>FH</c>).</summary>
+    public const string HeadingDraw = "heading.draw";
+
     /// <summary>Turn left to a heading picked from the list (<c>TL</c>).</summary>
     public const string HeadingTurnLeft = "heading.turn-left";
 

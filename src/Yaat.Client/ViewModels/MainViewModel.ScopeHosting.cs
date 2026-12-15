@@ -19,6 +19,9 @@ public partial class MainViewModel
     /// <summary>The window-geometry and pop-out key of the primary Scope's window.</summary>
     public const string ScopeViewKey = "ScopeView";
 
+    // The main window's Radar tab, the third: Aircraft List, Ground View, Radar.
+    private const int ScopeViewTabIndex = 2;
+
     private ScopeViewModel? _activeScope;
 
     /// <summary>
@@ -53,6 +56,18 @@ public partial class MainViewModel
     {
         get => ActiveScope ?? PrimaryScope;
         set => ActiveScope = value;
+    }
+
+    /// <summary>
+    /// Selects the primary Scope's tab when <paramref name="scope"/> is that Scope, docked. A Scope in a window of its own shows
+    /// already: its view brings the window forward as it takes the request that follows.
+    /// </summary>
+    public void ShowScope(ScopeViewModel scope)
+    {
+        if (ReferenceEquals(scope, PrimaryScope) && !IsScopePoppedOut)
+        {
+            SelectedTabIndex = ScopeViewTabIndex;
+        }
     }
 
     /// <summary>

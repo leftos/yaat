@@ -799,9 +799,9 @@ public static class SharedMenuGroups
     }
 
     /// <summary>
-    /// The Vectors group's Heading block, as a submenu: present heading and the heading flyout's entries (Fly heading, Turn
-    /// left, Turn right and the two degree turns). The header, the block's label, names the fix the aircraft is navigating
-    /// to, else its assigned magnetic heading.
+    /// The Vectors group's Heading block, as a submenu: present heading, the heading flyout's entries (Fly heading, Turn left,
+    /// Turn right and the two degree turns) and, after Fly heading, Draw heading…. The header, the block's label, names the fix
+    /// the aircraft is navigating to, else its assigned magnetic heading.
     /// </summary>
     public static MenuItem Heading(IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
     {
@@ -814,6 +814,7 @@ public static class SharedMenuGroups
         var menu = new MenuItem { Header = header };
         TryAdd(menu.Items, TryLeaf(MenuIds.HeadingPresent, aircraft, context, host));
         TryAdd(menu.Items, TryLeaf(MenuIds.HeadingFly, aircraft, context, host));
+        TryAdd(menu.Items, TryLeaf(MenuIds.HeadingDraw, aircraft, context, host));
         TryAdd(menu.Items, TryLeaf(MenuIds.HeadingTurnLeft, aircraft, context, host));
         TryAdd(menu.Items, TryLeaf(MenuIds.HeadingTurnRight, aircraft, context, host));
         TryAdd(menu.Items, TryLeaf(MenuIds.HeadingTurnLeftDegrees, aircraft, context, host));

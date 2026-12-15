@@ -19,6 +19,7 @@ All Commands
     Present heading alias:FPH
     Fly heading alias:FH
       heading flyout
+    Draw heading…
     Turn left alias:TL
       heading flyout
     Turn right alias:TR

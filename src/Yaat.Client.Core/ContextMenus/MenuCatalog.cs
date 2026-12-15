@@ -135,6 +135,7 @@ public static class MenuCatalog
         HostLeaf(MenuIds.AircraftNote, "Note…", Always, BuildNote),
         Leaf(MenuIds.HeadingPresent, "Present heading", "FPH", Always),
         HeadingEntry(MenuIds.HeadingFly, HeadingFlyout.FlyHeadingPreset),
+        HostLeaf(MenuIds.HeadingDraw, "Draw heading…", (ac, _) => AcceptsFlightCommands(ac), BuildDrawHeading),
         HeadingEntry(MenuIds.HeadingTurnLeft, new HeadingFlyoutPreset("Turn left", HeadingVerb.TurnLeft, HeadingFlyoutFocus.Box)),
         HeadingEntry(MenuIds.HeadingTurnRight, new HeadingFlyoutPreset("Turn right", HeadingVerb.TurnRight, HeadingFlyoutFocus.Box)),
         HeadingEntry(
@@ -1636,6 +1637,23 @@ public static class MenuCatalog
     /// <param name="aircraft">The aircraft whose filed type gives the speed, or null for none.</param>
     public static string FinalApproachSpeedLabel(string label, IMenuAircraft? aircraft) =>
         (FinalApproachKnots(aircraft) is { } knots) ? $"{label} - {knots.ToString(CultureInfo.InvariantCulture)} kt" : label;
+
+    /// <summary>
+    /// Whether the Radar takes flight commands for <paramref name="aircraft"/>: not for a live-traffic shadow on the surface,
+    /// which is read-only, nor for an aircraft whose phase hides the flight commands (on the ground, landing or rolling). Draw
+    /// heading… is offered by it, and the Radar's own Draw route and tag fields start by it.
+    /// </summary>
+    public static bool AcceptsFlightCommands(IMenuAircraft? aircraft) =>
+        !AircraftCommandApplicability.IsSurfaceShadow(aircraft)
+        && !AircraftMenuBuilder.HidesFlightCommands(aircraft?.CurrentPhase, aircraft?.IsOnGround ?? false);
+
+    /// <summary>The Draw heading item, which starts the heading vector for the aircraft on the host's Radar.</summary>
+    private static MenuItem BuildDrawHeading(string label, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)
+    {
+        var item = new MenuItem { Header = label };
+        item.Click += (_, _) => host.EnterDrawHeading(context.Callsign);
+        return item;
+    }
 
     /// <summary>The Draw taxi route item, which puts the host into drawing a route for the aircraft.</summary>
     private static MenuItem BuildDrawRoute(string label, IMenuAircraft? aircraft, MenuContext context, IMenuHost host)

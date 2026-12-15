@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Xunit;
 using Yaat.Client.ContextMenus;
@@ -9,6 +10,7 @@ using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
+using Yaat.Client.Views.Scope;
 using Yaat.Sim;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
@@ -235,6 +237,124 @@ public class ClientMenuHostTests
 
         Assert.NotNull(main.GroundShownAirportId);
         Assert.True(main.Ground.IsDrawingRoute, "The draw should start on the primary ground view.");
+    }
+
+    // Picks Draw heading… from an open aircraft menu on the control, as a click does: the item's click, then the menu closing.
+    private static void PickDrawHeading(MainViewModel vm, AircraftModel ac, Control anchor)
+    {
+        var host = new ClientMenuHost(vm, ac, anchor);
+        var context = new MenuContext(new MenuClick(ac.Callsign, null, null, []), host.Session);
+        var menu = new ContextMenu();
+        MenuItem item = Assert.IsType<MenuItem>(MenuCatalog.Get(MenuIds.HeadingDraw).Build(ac, context, host));
+        menu.Items.Add(item);
+        menu.Open(anchor);
+        MainWindowHost.Pump();
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Close();
+        MainWindowHost.Pump();
+    }
+
+    /// <summary>
+    /// Draw heading… picked in the Aircraft List (tab 0) or the Ground view (tab 1) selects the docked Radar's tab and starts
+    /// the heading there, with the keyboard, so Esc cancels it.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void EnterDrawHeading_FromAnotherTab_ShowsTheDockedRadarAndStartsThere(int fromTab)
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            vm.IsScopePoppedOut = false;
+            vm.SelectedTabIndex = fromTab;
+            MainWindowHost.Pump();
+            AircraftModel ac = ScopeTestFixture.AddAircraft(vm, "UAL1", 5000);
+
+            PickDrawHeading(vm, ac, main);
+
+            Assert.Equal(MainWindow.ScopeTabIndex, vm.SelectedTabIndex);
+            ScopeView view = main.FindControl<ScopeHost>("DockedScopeHost")!.ScopeView;
+            Assert.True(view.Canvas.IsHeadingVectorActive);
+            Assert.True(view.IsKeyFocusInside());
+
+            main.DispatchKey(Key.Escape);
+
+            Assert.False(view.Canvas.IsHeadingVectorActive);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    /// <summary>With the Radar popped out its window comes forward and takes the heading; the main window's tab stays.</summary>
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void EnterDrawHeading_FromAnotherTab_BringsThePoppedOutRadarForwardAndStartsThere(int fromTab)
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        try
+        {
+            vm.IsScopePoppedOut = true;
+            vm.SelectedTabIndex = fromTab;
+            MainWindowHost.Pump();
+            ScopeWindow window = main.ScopeWindow!;
+            window.WindowState = WindowState.Minimized;
+            MainWindowHost.Pump();
+            int activations = 0;
+            window.Activated += (_, _) => activations++;
+            AircraftModel ac = ScopeTestFixture.AddAircraft(vm, "UAL1", 5000);
+
+            PickDrawHeading(vm, ac, main);
+
+            Assert.Equal(fromTab, vm.SelectedTabIndex);
+            Assert.Equal(WindowState.Normal, window.WindowState);
+            Assert.True(activations > 0, "The popped-out Radar's window was not brought forward.");
+            Assert.True(window.ScopeHost.ScopeView.Canvas.IsHeadingVectorActive);
+            Assert.False(main.FindControl<ScopeHost>("DockedScopeHost")!.ScopeView.Canvas.IsHeadingVectorActive);
+        }
+        finally
+        {
+            MainWindowHost.CloseAll(main);
+        }
+    }
+
+    /// <summary>
+    /// A Radar's own menu starts the heading on that Radar whichever is active; a menu elsewhere starts it on the active one.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EnterDrawHeading_WithTwoRadars_StartsOnTheMenusOwn_ElseOnTheActive(bool fromRadarMenu)
+    {
+        (MainWindow main, MainViewModel vm) = MainWindowHost.Boot();
+        ScopeViewInstance? extra = null;
+        try
+        {
+            vm.IsScopePoppedOut = false;
+            vm.SelectedTabIndex = 0;
+            extra = vm.OpenExtraScopeView();
+            MainWindowHost.Pump();
+            ScopeView second = main.ExtraScopeWindows[extra].ScopeHost.ScopeView;
+            vm.ActiveScope = fromRadarMenu ? vm.PrimaryScope : extra.Vm;
+            AircraftModel ac = ScopeTestFixture.AddAircraft(vm, "UAL1", 5000);
+
+            PickDrawHeading(vm, ac, fromRadarMenu ? second.Canvas : main);
+
+            Assert.True(second.Canvas.IsHeadingVectorActive);
+            Assert.Equal(0, vm.SelectedTabIndex);
+        }
+        finally
+        {
+            if (extra is not null)
+            {
+                vm.CloseExtraScopeView(extra);
+            }
+
+            MainWindowHost.CloseAll(main);
+        }
     }
 
     /// <summary>

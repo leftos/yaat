@@ -3,7 +3,7 @@ AAL208 · B738 [disabled]
 Go around · 1,000 ft · 180 kt · KOAK rwy 30 [disabled]
 ---
 QUICK COMMANDS [disabled]
-strip row 1: Vectors: heading.fly altitude.maintain | Pilot reports: approach.report-field-in-sight
+strip row 1: Vectors: heading.fly heading.draw altitude.maintain | Pilot reports: approach.report-field-in-sight
 Ident alias:IDENT
 ---
 COMMANDS [disabled]
@@ -18,6 +18,7 @@ All Commands
     Present heading alias:FPH
     Fly heading alias:FH
       heading flyout
+    Draw heading…
     Turn left alias:TL
       heading flyout
     Turn right alias:TR

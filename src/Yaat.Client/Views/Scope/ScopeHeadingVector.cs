@@ -62,9 +62,19 @@ public readonly record struct ScopeHeadingVectorState(string Callsign, LatLon Cu
     /// <summary>Ground speed at or under which the vector draws no turn arc.</summary>
     public const double MinArcGroundSpeedKts = 30;
 
+    /// <summary>How far ahead of the aircraft an armed vector runs, in nautical miles, until the pointer names a heading.</summary>
+    public const double AheadNm = 5.0;
+
     /// <summary>Starts a vector for <paramref name="callsign"/> at its press point, with the button still held.</summary>
     public static ScopeHeadingVectorState Begin(string callsign, LatLon cursor, Point dragOrigin) =>
         new(callsign, cursor, dragOrigin, ButtonHeld: true, DraggedPastThreshold: false);
+
+    /// <summary>
+    /// Starts a vector for <paramref name="callsign"/> with no button held, toward <paramref name="cursor"/>: the next left
+    /// press confirms it.
+    /// </summary>
+    public static ScopeHeadingVectorState Arm(string callsign, LatLon cursor) =>
+        new(callsign, cursor, default, ButtonHeld: false, DraggedPastThreshold: false);
 
     /// <summary>The vector as a move to <paramref name="cursor"/> at the canvas point (x, y) leaves it.</summary>
     public ScopeHeadingVectorState MovedTo(LatLon cursor, double x, double y)

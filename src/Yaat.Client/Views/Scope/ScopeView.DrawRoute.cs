@@ -23,11 +23,10 @@ public partial class ScopeView
     internal ScopeWaypointConditionPopup? ActiveRouteConditionPopup => (_routeConditionPopup is { IsOpen: true } popup) ? popup : null;
 
     /// <summary>
-    /// Whether <paramref name="ac"/>'s fields may start a flight command: not for a live-traffic shadow on the surface, which is
-    /// read-only, nor for an aircraft whose phase hides the flight commands (on the ground, landing or rolling).
+    /// Whether <paramref name="ac"/>'s fields may start a flight command: the rule the menu's Draw heading… is offered by
+    /// (<see cref="MenuCatalog.AcceptsFlightCommands"/>).
     /// </summary>
-    internal static bool AcceptsFlightCommands(AircraftModel? ac) =>
-        !AircraftCommandApplicability.IsSurfaceShadow(ac) && !AircraftMenuBuilder.HidesFlightCommands(ac?.CurrentPhase, ac?.IsOnGround ?? false);
+    internal static bool AcceptsFlightCommands(AircraftModel? ac) => MenuCatalog.AcceptsFlightCommands(ac);
 
     partial void WireDrawRoute()
     {

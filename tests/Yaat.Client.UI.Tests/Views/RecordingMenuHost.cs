@@ -37,6 +37,8 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
 
     public List<string> DrawRouteCallsigns { get; } = [];
 
+    public List<string> DrawHeadingCallsigns { get; } = [];
+
     public int FlightPlanEditorOpens { get; private set; }
 
     /// <summary>Every send through the VFR gate (<see cref="IMenuHost.SendGatedAsync"/>), in order; not in <see cref="Sent"/>.</summary>
@@ -248,6 +250,8 @@ internal sealed class RecordingMenuHost(string input) : IMenuHost
     }
 
     public void EnterDrawRoute(string callsign) => DrawRouteCallsigns.Add(callsign);
+
+    public void EnterDrawHeading(string callsign) => DrawHeadingCallsigns.Add(callsign);
 
     /// <summary>The callsign each flight-plan editor was opened for, in order.</summary>
     public List<string> FlightPlanEditorCallsigns { get; } = [];

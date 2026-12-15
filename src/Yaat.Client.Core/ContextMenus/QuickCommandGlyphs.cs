@@ -138,6 +138,10 @@ public static class QuickCommandGlyphs
             [MenuIds.GroundGiveWay] = Ground("M3 5h18L12 20z"),
             [MenuIds.GroundBreakConflict] = Ground("M3 12h6 M15 12h6 M10 6l4 12"),
             [MenuIds.HeadingFly] = Flight("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7l3 8-3-2-3 2z"),
+            [MenuIds.HeadingDraw] = Flight(
+                "M5.50 13.50L5.50 21.50 M1.50 18.50L5.50 16.30L9.50 18.50 M3.70 21.50L7.30 21.50"
+                    + " M5.5 10.5A5 5 0 0 1 14 7L20.5 13.5 M20.5 9v4.5H16"
+            ),
             [MenuIds.AltitudeMaintain] = Flight("M3 18l7-7 4 4 7-7 M15 8h6v6"),
             [MenuIds.AltitudeVfr] = Flight("M3 18l7-7 4 4 7-7 M15 8h6v6"),
             [MenuIds.SpeedAssign] = Flight(SpeedPath),
