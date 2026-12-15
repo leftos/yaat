@@ -24,6 +24,9 @@
 - A heading or direct that replaces a direct drops what was queued behind it, naming each item, instead of starting its climb or descent.
 - With the pilot-reaction delay on, FHN, CMN and SPDN are no longer undone by an older command still in its delay.
 - EXP with an altitude cancels a pending WAIT climb or descent, as CM does.
+- A direct to the fix where a STAR transition or airway starts flies all of it, and DCTF with a crossing keeps the filed route.
+- A direct onto the filed STAR flies its published speeds without a descend via, as OC does.
+- Arrivals spawned on a STAR fly the speeds and crossings of the transition they join, and start no lower than its first crossing.
 
 ## v0.21.5-beta [2026/12/14]
 

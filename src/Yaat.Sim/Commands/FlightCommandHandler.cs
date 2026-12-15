@@ -1393,19 +1393,7 @@ internal static class FlightCommandHandler
             return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined: false));
         }
 
-        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
-        ClearActiveProcedure(aircraft);
-        NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
-        aircraft.Targets.AssignedMagneticHeading = null;
-        var resolved = cmd.Fixes.ToList();
-        int originalCount = resolved.Count;
-        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
-        foreach (ResolvedFix? fix in resolved)
-        {
-            aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
-        }
-        aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
-        bool routeRejoined = resolved.Count > originalCount;
+        bool routeRejoined = ReplaceRouteWithDirect(aircraft, cmd.Fixes);
         return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined));
     }
 
@@ -1530,10 +1518,7 @@ internal static class FlightCommandHandler
         // The fixes the rejoin passes by are dropped unflown, as a direct's are, with the rejoin fix as the anchor.
         aircraft.Targets.RecordDroppedFixes(replacedRoute, [fix.Name]);
 
-        if ((aircraft.Procedure.ActiveStarId is null) && ArrivalRouteResolver.RouteReachesFiledStar(aircraft, aircraft.FlightPlan.Route))
-        {
-            ArrivalRouteResolver.ApplyStarSpeedRestrictions(aircraft, aircraft.FlightPlan.Route, []);
-        }
+        ActivateFiledStarOnRoute(aircraft);
 
         if (string.IsNullOrEmpty(aircraft.ClearedDestination))
         {
@@ -1744,21 +1729,143 @@ internal static class FlightCommandHandler
             return CommandDispatcher.Ok(DirectToReadback(fixNames, direction, routeRejoined: false));
         }
 
+        bool routeRejoined = ReplaceRouteWithDirect(aircraft, fixes);
+        aircraft.Targets.PreferredTurnDirection = direction;
+        return CommandDispatcher.Ok(DirectToReadback(fixNames, direction, routeRejoined));
+    }
+
+    /// <summary>
+    /// Replaces the route with a direct's fixes and the filed route beyond them, ending the active procedure and the assigned
+    /// heading. The filed STAR the new route reaches is active again (<see cref="RejoinFiledStarAfterDirect"/>). Returns
+    /// whether filed route fixes were added beyond the direct's own.
+    /// </summary>
+    private static bool ReplaceRouteWithDirect(AircraftState aircraft, List<ResolvedFix> fixes)
+    {
         List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
+        string? starRunway = DestinationRunwayOfStar(aircraft);
         ClearActiveProcedure(aircraft);
         NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
         aircraft.Targets.AssignedMagneticHeading = null;
-        aircraft.Targets.PreferredTurnDirection = direction;
-        var resolved = fixes.ToList();
-        int originalCount = resolved.Count;
+        bool routeRejoined = AddDirectRoute(aircraft, fixes);
+        RejoinFiledStarAfterDirect(aircraft, fixes, starRunway);
+        aircraft.Targets.RecordDroppedFixes(replacedRoute, fixes.Select(f => f.Name));
+        return routeRejoined;
+    }
+
+    /// <summary>
+    /// Adds a direct's fixes to the end of the route, then the filed route beyond the last of them
+    /// (<see cref="RouteChainer.AppendFiledRouteRemainder"/>). Returns whether the filed route added any.
+    /// </summary>
+    private static bool AddDirectRoute(AircraftState aircraft, List<ResolvedFix> fixes)
+    {
+        List<ResolvedFix> resolved = [.. fixes];
         RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
-        foreach (ResolvedFix? fix in resolved)
+        foreach (ResolvedFix fix in resolved)
         {
             aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
         }
-        aircraft.Targets.RecordDroppedFixes(replacedRoute, fixes.Select(f => f.Name));
-        bool routeRejoined = resolved.Count > originalCount;
-        return CommandDispatcher.Ok(DirectToReadback(fixNames, direction, routeRejoined));
+
+        return resolved.Count > fixes.Count;
+    }
+
+    /// <summary>The destination runway when a STAR's own transition set it, which ends with the STAR; else null.</summary>
+    private static string? DestinationRunwayOfStar(AircraftState aircraft) =>
+        aircraft.Procedure.DestinationRunwayFromStar ? aircraft.Procedure.DestinationRunway : null;
+
+    /// <summary>
+    /// After a direct has ended the active procedure and put its route on the aircraft, makes the filed STAR active again
+    /// when that route reaches it (<see cref="ActivateFiledStarOnRoute"/>), with the fixes of its transition for the
+    /// destination runway in force (<see cref="AddKeptRunwayTransition"/>). <paramref name="starRunway"/>, the runway the
+    /// ended STAR set, is put back for it; with no STAR reached it stays cleared. A runway an approach or a runway
+    /// assignment set is left as it is either way. <paramref name="directFixes"/> are the direct's own fixes.
+    /// </summary>
+    private static void RejoinFiledStarAfterDirect(AircraftState aircraft, List<ResolvedFix> directFixes, string? starRunway)
+    {
+        if (starRunway is not null)
+        {
+            aircraft.Procedure.SetDestinationRunway(starRunway, fromStar: true);
+        }
+
+        ActivateFiledStarOnRoute(aircraft);
+        if (aircraft.Procedure.ActiveStarId is not null)
+        {
+            AddKeptRunwayTransition(aircraft, directFixes);
+        }
+        else if (starRunway is not null)
+        {
+            aircraft.Procedure.SetDestinationRunway(null, fromStar: false);
+        }
+    }
+
+    /// <summary>
+    /// Adds the fixes of the active STAR's transition for the destination runway, whoever set it, that the route lacks
+    /// (<see cref="NavigationCommandHandler.ExtendActiveStarWithRunwayTransition"/>), with their published speeds and no
+    /// altitude, as no descend via is in force. A route that ends off the STAR gets none, as the transition does not follow
+    /// its last fix. Nor does a direct to a fix only another runway's transition holds: the extension would drop the fix
+    /// the aircraft is cleared to.
+    /// </summary>
+    private static void AddKeptRunwayTransition(AircraftState aircraft, List<ResolvedFix> directFixes)
+    {
+        List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
+        if (
+            (aircraft.Procedure.DestinationRunway is not { } runway)
+            || (NavigationCommandHandler.ResolveActiveStar(aircraft) is not { } star)
+            || !NavigationCommandHandler.IsOnFlownStar(star, aircraft, runway, route[^1].Name)
+            || IsDirectToAnotherRunwayTransition(star, directFixes, runway)
+        )
+        {
+            return;
+        }
+
+        HashSet<NavigationTarget> before = [.. route];
+        NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, runway);
+        foreach (NavigationTarget added in route.Where(fix => !before.Contains(fix)))
+        {
+            added.AltitudeRestriction = null;
+        }
+    }
+
+    /// <summary>
+    /// Whether a fix of the direct is only on <paramref name="star"/>'s transitions for runways other than
+    /// <paramref name="runway"/>.
+    /// </summary>
+    private static bool IsDirectToAnotherRunwayTransition(CifpStarProcedure star, List<ResolvedFix> directFixes, string runway)
+    {
+        if (NavigationCommandHandler.LookupRunwayTransition(star.RunwayTransitions, runway) is not { } transition)
+        {
+            return false;
+        }
+
+        HashSet<string> otherRunwaysFixes = NavigationCommandHandler.CollectExclusiveRunwayTransitionFixes(star, transition);
+        return directFixes.Exists(fix => otherRunwaysFixes.Contains(fix.Name));
+    }
+
+    /// <summary>
+    /// With no STAR active, makes an IFR aircraft's filed STAR active when its route reaches it: laterally and with its
+    /// published speeds, never a descend via (AIM 5-4-1.a.2; 7110.65 5-7-1.d NOTE). A speed a controller's crossing set on a
+    /// fix already on the route stays.
+    /// </summary>
+    private static void ActivateFiledStarOnRoute(AircraftState aircraft)
+    {
+        string? filedRoute = aircraft.FlightPlan.Route;
+        if (
+            aircraft.FlightPlan.IsVfr
+            || (aircraft.Procedure.ActiveStarId is not null)
+            || !ArrivalRouteResolver.RouteReachesFiledStar(aircraft, filedRoute)
+        )
+        {
+            return;
+        }
+
+        List<(NavigationTarget Fix, CifpSpeedRestriction? Speed)> controllerSet =
+        [
+            .. aircraft.Targets.NavigationRoute.Where(FlightPhysics.IsControllerSetSpeed).Select(fix => (fix, fix.SpeedRestriction)),
+        ];
+        ArrivalRouteResolver.ApplyStarSpeedRestrictions(aircraft, filedRoute, []);
+        foreach ((NavigationTarget fix, CifpSpeedRestriction? speed) in controllerSet)
+        {
+            fix.SpeedRestriction = speed;
+        }
     }
 
     internal static CommandResult ApplyForceDirectTo(ForceDirectToCommand cmd, AircraftState aircraft)
@@ -1775,19 +1882,7 @@ internal static class FlightCommandHandler
             return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined: false));
         }
 
-        List<NavigationTarget> replacedRoute = [.. aircraft.Targets.NavigationRoute];
-        ClearActiveProcedure(aircraft);
-        NavigationCommandHandler.ClearRouteApplyingSpeedReverts(aircraft);
-        aircraft.Targets.AssignedMagneticHeading = null;
-        var resolved = cmd.Fixes.ToList();
-        int originalCount = resolved.Count;
-        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
-        foreach (ResolvedFix? fix in resolved)
-        {
-            aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
-        }
-        aircraft.Targets.RecordDroppedFixes(replacedRoute, cmd.Fixes.Select(f => f.Name));
-        bool routeRejoined = resolved.Count > originalCount;
+        bool routeRejoined = ReplaceRouteWithDirect(aircraft, cmd.Fixes);
         return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined));
     }
 
@@ -1801,7 +1896,8 @@ internal static class FlightCommandHandler
     /// (<see cref="ControlTargets.SpeedLimitsLifted"/>).
     /// <para>Fixes all on the active STAR's route, in order, keep the STAR from the first of them, with the crossings on
     /// its fixes (<see cref="KeepStarForConstrainedDirect"/>), so "descend via, proceed direct X, cross X at or above …"
-    /// in one transmission, either order, flies the rest of the STAR (7110.65 4-5-7.h; AIM 5-4-1.a.2).</para>
+    /// in one transmission, either order, flies the rest of the STAR (7110.65 4-5-7.h; AIM 5-4-1.a.2). Any other fixes
+    /// replace the route and keep the filed route beyond the last of them, as a plain direct does.</para>
     /// </summary>
     internal static CommandResult ApplyConstrainedForceDirectTo(ConstrainedForceDirectToCommand cmd, AircraftState aircraft, DispatchContext ctx)
     {
@@ -1819,6 +1915,7 @@ internal static class FlightCommandHandler
         // the handover altitude and an RNS, RPS or DSR leave no live state that says so, so they are read from the fixes
         // taken: each is what the dropped fix restored when neither SMAX nor (for the resume) a Mach came first there.
         StarCrossingFixes? starFixes = StarFixesForConstrainedDirect(cmd, aircraft);
+        string? starRunway = DestinationRunwayOfStar(aircraft);
         (
             List<NavigationTarget> taken,
             List<NavigationTarget> speedStamped,
@@ -1880,7 +1977,7 @@ internal static class FlightCommandHandler
             [.. speedStamped, .. abandonedPending],
             takenResume
         );
-        StampConstrainedDirectFixes(aircraft, starFixes, crossing);
+        bool routeRejoined = StampConstrainedDirectFixes(aircraft, starFixes, crossing, starRunway);
         // The old route's fixes behind the direct's first fix on it are dropped unflown, read against the new route so a
         // fix it puts back is no longer dropped. A kept STAR's comes back empty and drops nothing more: the skipped STAR
         // fixes were recorded as it was kept.
@@ -1892,7 +1989,7 @@ internal static class FlightCommandHandler
         }
 
         string fixNames = FixListSpaced(cmd.Fixes);
-        return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined: false));
+        return CommandDispatcher.Ok(DirectToReadback(fixNames, null, routeRejoined));
     }
 
     /// <summary>
@@ -2068,27 +2165,37 @@ internal static class FlightCommandHandler
     }
 
     /// <summary>
-    /// Writes a constrained direct-to's crossings (<see cref="StampConstrainedDirectFix"/>): onto new fixes appended to the
-    /// emptied route when it replaces the route (<paramref name="starFixes"/> null), else onto the kept STAR fixes it
-    /// constrains.
+    /// Writes a constrained direct-to's crossings (<see cref="StampConstrainedDirectFix"/>): onto the kept STAR fixes it
+    /// constrains, or, when it replaces the route (<paramref name="starFixes"/> null), onto its own fixes at the head of the
+    /// emptied route, once the filed route beyond them and the published speeds of the filed STAR that route reaches are on
+    /// it (<see cref="RejoinFiledStarAfterDirect"/>, which takes <paramref name="starRunway"/>), so a crossing set here wins
+    /// over a published one. Returns whether filed route fixes were added beyond the direct's own.
     /// </summary>
-    private static void StampConstrainedDirectFixes(AircraftState aircraft, StarCrossingFixes? starFixes, ConstrainedDirectCrossing crossing)
+    private static bool StampConstrainedDirectFixes(
+        AircraftState aircraft,
+        StarCrossingFixes? starFixes,
+        ConstrainedDirectCrossing crossing,
+        string? starRunway
+    )
     {
-        ConstrainedForceDirectToCommand cmd = crossing.Command;
-        for (int i = 0; i < cmd.Fixes.Count; i++)
+        List<ResolvedFix> fixes = crossing.Command.Fixes;
+        bool routeRejoined = false;
+        if (starFixes is null)
         {
-            if (starFixes is null)
+            routeRejoined = AddDirectRoute(aircraft, fixes);
+            RejoinFiledStarAfterDirect(aircraft, fixes, starRunway);
+        }
+
+        for (int i = 0; i < fixes.Count; i++)
+        {
+            NavigationTarget? target = (starFixes is null) ? aircraft.Targets.NavigationRoute[i] : starFixes.Stamped[i];
+            if (target is not null)
             {
-                ResolvedFix fix = cmd.Fixes[i];
-                var target = new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) };
                 StampConstrainedDirectFix(target, i, crossing);
-                aircraft.Targets.NavigationRoute.Add(target);
-            }
-            else if (starFixes.Stamped[i] is { } starFix)
-            {
-                StampConstrainedDirectFix(starFix, i, crossing);
             }
         }
+
+        return routeRejoined;
     }
 
     /// <summary>
@@ -2172,8 +2279,9 @@ internal static class FlightCommandHandler
     /// Writes fix <paramref name="index"/>'s crossing of a constrained direct-to onto <paramref name="target"/>: the
     /// altitude and speed restrictions the command sets, each with its transmission stamp, the altitude revert on the
     /// last altitude-constrained fix, and the Mach or plain speed revert on the last speed fix. A restriction the command
-    /// does not set stays as the fix has it: none on a new fix of the replacement route, the published one on a fix kept
-    /// on the active STAR, whose remainder is flown as published (7110.65 4-5-7.h.9 NOTE; AIM 5-4-1.a.2(a) NOTE 1).
+    /// does not set stays as the fix has it: on a fix of the replacement route the published speed of the filed STAR it
+    /// reaches, if any, and no altitude; the published one on a fix kept on the active STAR, whose remainder is flown as
+    /// published (7110.65 4-5-7.h.9 NOTE; AIM 5-4-1.a.2(a) NOTE 1).
     /// </summary>
     private static void StampConstrainedDirectFix(NavigationTarget target, int index, ConstrainedDirectCrossing crossing)
     {
@@ -2404,32 +2512,39 @@ internal static class FlightCommandHandler
             }
         }
 
-        var resolved = cmd.Fixes.ToList();
-        int originalCount = resolved.Count;
-        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
+        return AppendDirect(aircraft, cmd.Fixes);
+    }
+
+    /// <summary>
+    /// Appends a direct's fixes and the filed route beyond them to the route, for ADCT and ADCTF. The filed STAR is active
+    /// when the route then reaches it (<see cref="ActivateFiledStarOnRoute"/>); the last published speed crossed before
+    /// that was the SID's, so the STAR does not hold it.
+    /// </summary>
+    private static CommandResult AppendDirect(AircraftState aircraft, List<ResolvedFix> fixes)
+    {
         // A route holding only the clearance-limit direct has run out: the fixes replace the direct rather than follow it.
         bool routeRanOut = !aircraft.Targets.HasRouteToFly;
         aircraft.Targets.StripClearanceLimitDirect();
+        bool routeRejoined = AddDirectRoute(aircraft, fixes);
+        bool starWasActive = aircraft.Procedure.ActiveStarId is not null;
+        ActivateFiledStarOnRoute(aircraft);
+        if (!starWasActive && (aircraft.Procedure.ActiveStarId is not null))
+        {
+            aircraft.Procedure.LastCrossedPublishedSpeedKts = null;
+        }
+
         if (routeRanOut)
         {
-            foreach (ResolvedFix? fix in resolved)
-            {
-                aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
-            }
-            string names = FixListSpaced(cmd.Fixes);
-            return resolved.Count > originalCount
+            string names = FixListSpaced(fixes);
+            return routeRejoined
                 ? CommandDispatcher.Ok($"Proceed direct to {names} (then filed route; {NavigationRouteList(aircraft)})")
                 : CommandDispatcher.Ok($"Proceed direct to {names} ({NavigationRouteList(aircraft)})");
         }
         else
         {
-            foreach (ResolvedFix? fix in resolved)
-            {
-                aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
-            }
-            string appended = FixListSpaced(cmd.Fixes);
+            string appended = FixListSpaced(fixes);
             string route = NavigationRouteSuffix(aircraft);
-            return resolved.Count > originalCount
+            return routeRejoined
                 ? CommandDispatcher.Ok($"Then direct {appended}, then filed route{route}")
                 : CommandDispatcher.Ok($"Then direct {appended}{route}");
         }
@@ -2442,38 +2557,8 @@ internal static class FlightCommandHandler
     private static string NavigationRouteList(AircraftState aircraft) =>
         $"route {string.Join(" ", aircraft.Targets.NavigationRoute.Select(t => t.Name))}";
 
-    internal static CommandResult ApplyAppendForceDirectTo(AppendForceDirectToCommand cmd, AircraftState aircraft)
-    {
-        var resolved = cmd.Fixes.ToList();
-        int originalCount = resolved.Count;
-        RouteChainer.AppendFiledRouteRemainder(resolved, aircraft.FlightPlan.Route);
-        // A route holding only the clearance-limit direct has run out: the fixes replace the direct rather than follow it.
-        bool routeRanOut = !aircraft.Targets.HasRouteToFly;
-        aircraft.Targets.StripClearanceLimitDirect();
-        if (routeRanOut)
-        {
-            foreach (ResolvedFix? fix in resolved)
-            {
-                aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
-            }
-            string names = FixListSpaced(cmd.Fixes);
-            return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Proceed direct to {names} (then filed route; {NavigationRouteList(aircraft)})")
-                : CommandDispatcher.Ok($"Proceed direct to {names} ({NavigationRouteList(aircraft)})");
-        }
-        else
-        {
-            foreach (ResolvedFix? fix in resolved)
-            {
-                aircraft.Targets.NavigationRoute.Add(new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) });
-            }
-            string appended = FixListSpaced(cmd.Fixes);
-            string route = NavigationRouteSuffix(aircraft);
-            return resolved.Count > originalCount
-                ? CommandDispatcher.Ok($"Then direct {appended}, then filed route{route}")
-                : CommandDispatcher.Ok($"Then direct {appended}{route}");
-        }
-    }
+    internal static CommandResult ApplyAppendForceDirectTo(AppendForceDirectToCommand cmd, AircraftState aircraft) =>
+        AppendDirect(aircraft, cmd.Fixes);
 
     internal static CommandResult ApplySetTurnRate(SetTurnRateCommand cmd, AircraftState aircraft)
     {

@@ -538,12 +538,8 @@ public static class AircraftGenerator
         var warnings = new List<string>();
         ArrivalRouteResolver.PopulateNavigationRoute(state, navPath, warnings);
 
-        // Resolve the STAR's published altitude/speed crossings once (common legs + runway transition).
-        (Dictionary<string, int>? altByFix, Dictionary<string, int>? speedByFix) = ResolveStarRestrictions(
-            star,
-            request.StarRunway,
-            state.Procedure.DestinationRunway
-        );
+        // Resolve the STAR's published altitude/speed crossings once, with the route on the aircraft.
+        (Dictionary<string, int>? altByFix, Dictionary<string, int>? speedByFix) = ResolveStarRestrictions(star, request.StarRunway, state);
 
         // Current altitude: explicit if supplied, else a computed establishment altitude from the STAR.
         state.Altitude = request.StarAltitude ?? ComputeDefaultEstablishmentAltitude(state, altByFix, airport);
@@ -579,17 +575,18 @@ public static class AircraftGenerator
     }
 
     /// <summary>
-    /// Resolves a STAR's published altitude and speed crossing restrictions (common legs + runway
-    /// transition), keyed by fix name, for deriving spawn altitude/speed.
+    /// Resolves a STAR's published altitude and speed crossing restrictions (common legs, runway transition and the enroute
+    /// transition <paramref name="state"/>'s route flies, or the speed it publishes at the fix the route starts on), keyed by
+    /// fix name, for deriving spawn altitude/speed.
     /// </summary>
     private static (Dictionary<string, int> AltByFix, Dictionary<string, int> SpeedByFix) ResolveStarRestrictions(
         CifpStarProcedure star,
         string? runway,
-        string? destinationRunway
+        AircraftState state
     )
     {
         var orderedLegs = new List<CifpLeg>(star.CommonLegs);
-        IReadOnlyList<CifpLeg>? rwLegs = ArrivalRouteResolver.FindRunwayTransition(star, runway, destinationRunway);
+        IReadOnlyList<CifpLeg>? rwLegs = ArrivalRouteResolver.FindRunwayTransition(star, runway, state.Procedure.DestinationRunway);
         if (rwLegs is not null)
         {
             orderedLegs.AddRange(rwLegs);
@@ -597,7 +594,14 @@ public static class AircraftGenerator
 
         var altByFix = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var speedByFix = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (NavigationTarget target in DepartureClearanceHandler.ResolveLegsToTargets(orderedLegs))
+        // The enroute transition comes last, so the common route's and runway transition's figure for a shared fix stands.
+        List<NavigationTarget> targets =
+        [
+            .. DepartureClearanceHandler.ResolveLegsToTargets(orderedLegs),
+            .. ArrivalRouteResolver.ResolveFlownTransitionTargets(star, state),
+            .. ArrivalRouteResolver.ResolveJunctionSpeedTargets(star, state, state.FlightPlan.Route),
+        ];
+        foreach (NavigationTarget target in targets)
         {
             if (target.AltitudeRestriction is { } ar && !altByFix.ContainsKey(target.Name))
             {
@@ -618,7 +622,7 @@ public static class AircraftGenerator
     /// published crossing at the entry fix (authoritative — returned as-is); failing that, projects
     /// up from the first downstream crossing along a ~3:1 gradient; failing that (unconstrained STAR),
     /// estimates from the flying distance to the destination airport. The derived estimates are
-    /// clamped to a sane band; all results snap to a 1000-ft step.
+    /// clamped to a sane band, whose top is never below the crossing projected from; all results snap to a 1000-ft step.
     /// </summary>
     private static double ComputeDefaultEstablishmentAltitude(AircraftState state, Dictionary<string, int> altByFix, string airport)
     {
@@ -636,12 +640,14 @@ public static class AircraftGenerator
         // 2) Project up from the first downstream crossing along a 3:1 gradient.
         double cumulativeNm = 0;
         double? derived = null;
+        double capFt = CapFt;
         for (int i = 1; i < route.Count; i++)
         {
             cumulativeNm += GeoMath.DistanceNm(route[i - 1].Position, route[i].Position);
             if (altByFix.TryGetValue(route[i].Name, out int crossing))
             {
                 derived = crossing + (cumulativeNm * FlightPhysics.TopOfDescentFtPerNm);
+                capFt = Math.Max(CapFt, crossing); // a spawn below the crossing would climb to it
                 break;
             }
         }
@@ -662,7 +668,7 @@ public static class AircraftGenerator
             result = distNm * FlightPhysics.TopOfDescentFtPerNm;
         }
 
-        result = Math.Clamp(result, FloorFt, CapFt);
+        result = Math.Clamp(result, FloorFt, capFt);
         return Math.Round(result / 1000.0) * 1000.0;
     }
 

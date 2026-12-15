@@ -8,9 +8,9 @@ public static class RouteChainer
     private static readonly ILogger Log = SimLog.CreateLogger("RouteChainer");
 
     /// <summary>
-    /// If the last resolved fix appears in the aircraft's filed route,
-    /// appends all subsequent route fixes. This is how "DCT SUNOL"
-    /// automatically picks up the rest of the filed route after SUNOL.
+    /// If the last resolved fix is a token of the aircraft's filed route, appends all subsequent route fixes. This is how
+    /// "DCT SUNOL" automatically picks up the rest of the filed route after SUNOL, with the whole STAR transition, airway
+    /// or military route SUNOL enters (<see cref="ExpandBeyondToken"/>). The first matching token wins.
     /// </summary>
     public static void AppendRouteRemainder(List<ResolvedFix> resolved, string aircraftRoute)
     {
@@ -26,17 +26,32 @@ public static class RouteChainer
             return;
         }
 
-        // Join remainder tokens and expand via RouteExpander. Flight-plan context.
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        string remainder = string.Join(' ', routeTokens.Skip(matchIndex + 1));
-        List<string> expanded = RouteExpander.Expand(remainder, navDb, includeAllTransitionsOnMismatch: false);
-        AppendResolvedFixes(resolved, expanded, navDb);
+        AppendResolvedFixes(resolved, ExpandBeyondToken(routeTokens, matchIndex, resolved[^1].Name, navDb), navDb);
     }
 
     /// <summary>
-    /// Like <see cref="AppendRouteRemainder"/>, but when the last resolved fix is not a literal token of the filed route, finds
-    /// it in the fully expanded route — a fix of a filed SID or STAR, or in the middle of an airway — and appends the fixes
-    /// after its last occurrence. Nothing is appended when the route does not contain the fix.
+    /// The route fixes beyond the token at <paramref name="matchIndex"/>, which names <paramref name="fixName"/>. The
+    /// expansion starts at that token, so the procedure or airway after it is joined at the fix; a token that expands as
+    /// something other than the fix (a procedure or route of the same name) is left out and only the tokens after it expand.
+    /// </summary>
+    private static IEnumerable<string> ExpandBeyondToken(string[] routeTokens, int matchIndex, string fixName, NavigationDatabase navDb)
+    {
+        // Flight-plan context: no fabricated SID transitions.
+        List<string> fromFix = RouteExpander.Expand(string.Join(' ', routeTokens[matchIndex..]), navDb, includeAllTransitionsOnMismatch: false);
+        if ((fromFix.Count > 0) && fromFix[0].Equals(fixName, StringComparison.OrdinalIgnoreCase))
+        {
+            return fromFix.Skip(1);
+        }
+
+        return RouteExpander.Expand(string.Join(' ', routeTokens[(matchIndex + 1)..]), navDb, includeAllTransitionsOnMismatch: false);
+    }
+
+    /// <summary>
+    /// Like <see cref="AppendRouteRemainder"/>, the transition or airway a literal token enters included, but when the last
+    /// resolved fix is not a literal token of the filed route, finds it in the fully expanded route — a fix of a filed SID or
+    /// STAR, or in the middle of an airway — and appends the fixes after its last occurrence. Nothing is appended when the
+    /// route does not contain the fix.
     /// </summary>
     public static void AppendFiledRouteRemainder(List<ResolvedFix> resolved, string aircraftRoute)
     {

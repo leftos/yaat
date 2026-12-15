@@ -8,6 +8,7 @@ using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
+using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Commands;
@@ -2835,16 +2836,17 @@ internal static class NavigationCommandHandler
     /// transition flown into it, and <see cref="Transitions"/> that
     /// transition (more than one only where their fixes coincide and the filed route names none of them).
     /// </summary>
-    private readonly record struct FlownStarEntry(int JunctionIndex, int StartIndex, List<CifpTransition> Transitions);
+    internal readonly record struct FlownStarEntry(int JunctionIndex, int StartIndex, List<CifpTransition> Transitions);
 
     /// <summary>
     /// The enroute transition the aircraft flies into the rest of <paramref name="star"/>, read from the live route as a
     /// <c>JARR</c> or the filed route left it: from the junction (<see cref="StarJunctionIndex"/>), walk back while the fixes before it all
     /// belong to one enroute transition. A fix of another transition ahead of that run is not the STAR's. The filed route's
-    /// token only breaks a tie between transitions whose fixes coincide. Both the descend via's overlay
-    /// (<see cref="PublishedStarRestrictions"/>) and DVXM's fix check read it.
+    /// token only breaks a tie between transitions whose fixes coincide. The descend via's overlay
+    /// (<see cref="PublishedStarRestrictions"/>), DVXM's fix check and the restrictions a spawn, a direct or an OC reads
+    /// (<see cref="Scenarios.ArrivalRouteResolver"/>, <see cref="Scenarios.AircraftGenerator"/>) all read it.
     /// </summary>
-    private static FlownStarEntry FlownEnrouteTransitions(CifpStarProcedure star, AircraftState aircraft)
+    internal static FlownStarEntry FlownEnrouteTransitions(CifpStarProcedure star, AircraftState aircraft)
     {
         List<NavigationTarget> route = aircraft.Targets.NavigationRoute;
         int junction = StarJunctionIndex(star, aircraft);
@@ -2885,7 +2887,7 @@ internal static class NavigationCommandHandler
             return common;
         }
 
-        HashSet<string> runwayFixes = RunwayTransitionFixNames(star, aircraft);
+        HashSet<string> runwayFixes = RunwayTransitionFixNames(star, StarRunway(aircraft));
         return route.FindIndex(f => runwayFixes.Contains(f.Name));
     }
 
@@ -2902,10 +2904,30 @@ internal static class NavigationCommandHandler
         return (named.Count == 1) ? named : flown;
     }
 
-    /// <summary>The fixes of the runway transition for the aircraft's runway, or of every runway transition when none resolves.</summary>
-    private static HashSet<string> RunwayTransitionFixNames(CifpStarProcedure star, AircraftState aircraft)
+    /// <summary>
+    /// Whether <paramref name="fixName"/> is on <paramref name="star"/> as the aircraft flies it: the enroute transition
+    /// flown into it (<see cref="FlownEnrouteTransitions"/>), its common route, or its transition for
+    /// <paramref name="runway"/> (<see cref="RunwayTransitionFixNames"/>).
+    /// </summary>
+    internal static bool IsOnFlownStar(CifpStarProcedure star, AircraftState aircraft, string? runway, string fixName) =>
+        IsOnStarCommonRoute(star, fixName)
+        || RunwayTransitionFixNames(star, runway).Contains(fixName)
+        || FlownEnrouteTransitions(star, aircraft)
+            .Transitions.Exists(t => t.Legs.Any(l => string.Equals(l.FixIdentifier, fixName, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    /// Whether the active STAR holds <paramref name="fixName"/> as the aircraft flies it (<see cref="IsOnFlownStar"/>). Read
+    /// while the fix is on the route, since an enroute transition counts as flown only while a fix of it is ahead.
+    /// </summary>
+    internal static bool ActiveStarHoldsFix(AircraftState aircraft, string fixName) =>
+        (ResolveActiveStar(aircraft) is { } star) && IsOnFlownStar(star, aircraft, StarRunway(aircraft), fixName);
+
+    /// <summary>The runway whose STAR transition the aircraft flies: the assigned runway, else the procedure's destination runway.</summary>
+    private static string? StarRunway(AircraftState aircraft) => aircraft.Phases?.AssignedRunway?.Designator ?? aircraft.Procedure.DestinationRunway;
+
+    /// <summary>The fixes of the runway transition for <paramref name="runway"/>, or of every runway transition when none resolves.</summary>
+    private static HashSet<string> RunwayTransitionFixNames(CifpStarProcedure star, string? runway)
     {
-        string? runway = aircraft.Phases?.AssignedRunway?.Designator ?? aircraft.Procedure.DestinationRunway;
         CifpTransition? flownRunway = string.IsNullOrEmpty(runway) ? null : LookupRunwayTransition(star.RunwayTransitions, runway);
         IEnumerable<CifpLeg> legs = flownRunway?.Legs ?? star.RunwayTransitions.Values.SelectMany(t => t.Legs);
         return new HashSet<string>(legs.Select(l => l.FixIdentifier).OfType<string>(), StringComparer.OrdinalIgnoreCase);
@@ -3681,7 +3703,8 @@ internal static class NavigationCommandHandler
         return ResolveActiveSid(aircraft) is { } sid ? PublishedSidRestrictions(sid, aircraft) : null;
     }
 
-    private static CifpStarProcedure? ResolveActiveStar(AircraftState aircraft)
+    /// <summary>The active STAR's published procedure; null with none active or one NavData does not resolve.</summary>
+    internal static CifpStarProcedure? ResolveActiveStar(AircraftState aircraft)
     {
         string? starId = aircraft.Procedure.ActiveStarId;
         return starId is null ? null : NavigationDatabase.Instance.GetStar(aircraft.FlightPlan.Destination, starId);
@@ -3712,34 +3735,14 @@ internal static class NavigationCommandHandler
     /// in the order <c>JARR</c> builds them: the enroute transition flown into the rest of the STAR
     /// (<see cref="FlownEnrouteTransitions"/>), the common route, then the runway transition for its runway (the assigned
     /// runway, else the procedure's destination runway). Where no
-    /// runway transition resolves for it, every runway transition is read, the first to name a fix winning.
+    /// runway transition resolves for it, every runway transition is read, the first to name a fix winning. Where the route
+    /// starts at the fix an enroute transition ends on, a speed only that transition publishes there is added
+    /// (<see cref="ArrivalRouteResolver.ResolveJunctionSpeedTargets"/>).
     /// </summary>
     private static Dictionary<string, NavigationTarget> PublishedStarRestrictions(CifpStarProcedure star, AircraftState aircraft)
     {
-        var orderedLegs = new List<CifpLeg>();
-        foreach (CifpTransition transition in FlownEnrouteTransitions(star, aircraft).Transitions)
-        {
-            orderedLegs.AddRange(transition.Legs);
-        }
-
-        orderedLegs.AddRange(star.CommonLegs);
-
-        string? runway = aircraft.Phases?.AssignedRunway?.Designator ?? aircraft.Procedure.DestinationRunway;
-        CifpTransition? flownRunwayTransition = string.IsNullOrEmpty(runway) ? null : LookupRunwayTransition(star.RunwayTransitions, runway);
-        if (flownRunwayTransition is not null)
-        {
-            orderedLegs.AddRange(flownRunwayTransition.Legs);
-        }
-        else
-        {
-            foreach (CifpTransition transition in star.RunwayTransitions.Values)
-            {
-                orderedLegs.AddRange(transition.Legs);
-            }
-        }
-
         var byName = new Dictionary<string, NavigationTarget>(StringComparer.OrdinalIgnoreCase);
-        foreach (NavigationTarget target in DepartureClearanceHandler.ResolveLegsToTargets(orderedLegs))
+        foreach (NavigationTarget target in DepartureClearanceHandler.ResolveLegsToTargets(FlownStarLegs(star, aircraft)))
         {
             if (((target.AltitudeRestriction is not null) || (target.SpeedRestriction is not null)) && !byName.ContainsKey(target.Name))
             {
@@ -3747,7 +3750,24 @@ internal static class NavigationCommandHandler
             }
         }
 
+        ArrivalRouteResolver.AddTransitionConstraints(
+            byName,
+            ArrivalRouteResolver.ResolveJunctionSpeedTargets(star, aircraft, aircraft.FlightPlan.Route)
+        );
         return byName;
+    }
+
+    /// <summary>The legs <see cref="PublishedStarRestrictions"/> reads, in its order.</summary>
+    private static List<CifpLeg> FlownStarLegs(CifpStarProcedure star, AircraftState aircraft)
+    {
+        string? runway = StarRunway(aircraft);
+        CifpTransition? flownRunway = string.IsNullOrEmpty(runway) ? null : LookupRunwayTransition(star.RunwayTransitions, runway);
+        return
+        [
+            .. FlownEnrouteTransitions(star, aircraft).Transitions.SelectMany(t => t.Legs),
+            .. star.CommonLegs,
+            .. flownRunway?.Legs ?? star.RunwayTransitions.Values.SelectMany(t => t.Legs),
+        ];
     }
 
     /// <summary>

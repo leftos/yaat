@@ -345,6 +345,8 @@ Adjacent duplicates are collapsed (`EmitDeduped`). Numeric tokens (altitude/spee
 
 `ExpandStar` (`:177`) finds the join point: if the preceding emitted fix appears in the STAR body, emission resumes after it;
 otherwise it checks the STAR's transitions for the join fix and emits the remaining transition fixes plus the full body.
+
+`RouteChainer.AppendRouteRemainder` and `AppendFiledRouteRemainder` expand the filed route from the matched token, not after it, so a direct to the fix a STAR, airway or military route starts at gets the whole procedure; a token that expands as something other than the fix is left out and only the tokens after it expand.
 `ExpandAirwaySegment` (`:817`) is **bidirectional** — it walks the airway fix list forward or backward depending on whether the
 from-fix precedes or follows the to-fix.
 

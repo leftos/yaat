@@ -234,8 +234,9 @@ internal static class ArrivalRouteResolver
     }
 
     /// <summary>
-    /// Whether the aircraft's route still reaches a fix of the STAR named in <paramref name="navigationPath"/> (its common
-    /// legs or runway transition): false when the path names no STAR NavData resolves, or every STAR fix is behind.
+    /// Whether the aircraft's route still reaches a fix of the STAR named in <paramref name="navigationPath"/> (its flown
+    /// enroute transition, common legs or runway transition): false when the path names no STAR NavData resolves, or every
+    /// STAR fix is behind.
     /// </summary>
     internal static bool RouteReachesFiledStar(AircraftState state, string? navigationPath)
     {
@@ -248,10 +249,10 @@ internal static class ArrivalRouteResolver
     }
 
     /// <summary>
-    /// Finds the STAR named in the navigation path and resolves its published crossing restrictions (common legs + runway
-    /// transition) by fix name. Returns null when the path is empty or names no STAR, when the destination is unknown,
-    /// when the STAR is not in NavData, or when it resolves no legs — and warns about a procedure-shaped token that
-    /// resolves as nothing else either (<see cref="WarnUnknownStarToken"/>).
+    /// Finds the STAR named in the navigation path and resolves its published crossing restrictions (the enroute transition
+    /// the aircraft's route flies, common legs and runway transition) by fix name. Returns null when the path is empty or
+    /// names no STAR, when the destination is unknown, when the STAR is not in NavData, or when it resolves no legs — and
+    /// warns about a procedure-shaped token that resolves as nothing else either (<see cref="WarnUnknownStarToken"/>).
     /// </summary>
     private static (string StarId, Dictionary<string, NavigationTarget> ConstraintsByFix)? ResolveStarConstraints(
         AircraftState state,
@@ -279,17 +280,13 @@ internal static class ArrivalRouteResolver
             return null;
         }
 
-        // Build CIFP-constrained targets: common legs + runway transition
-        var orderedLegs = new List<CifpLeg>();
-        orderedLegs.AddRange(star.CommonLegs);
-
-        IReadOnlyList<CifpLeg>? rwTransitionLegs = FindRunwayTransition(star, starToken.RunwayDesignator, state.Procedure.DestinationRunway);
-        if (rwTransitionLegs is not null)
-        {
-            orderedLegs.AddRange(rwTransitionLegs);
-        }
-
-        if (orderedLegs.Count == 0)
+        List<CifpLeg> orderedLegs = CommonAndRunwayLegs(star, starToken.RunwayDesignator, state.Procedure.DestinationRunway);
+        List<NavigationTarget> transitionTargets =
+        [
+            .. ResolveFlownTransitionTargets(star, state),
+            .. ResolveJunctionSpeedTargets(star, state, navigationPath),
+        ];
+        if ((orderedLegs.Count == 0) && (transitionTargets.Count == 0))
         {
             return null;
         }
@@ -303,7 +300,84 @@ internal static class ArrivalRouteResolver
             constraintsByFix[target.Name] = target;
         }
 
+        AddTransitionConstraints(constraintsByFix, transitionTargets);
         return (starToken.StarId, constraintsByFix);
+    }
+
+    /// <summary>The STAR's common legs, then those of its runway transition (<see cref="FindRunwayTransition"/>).</summary>
+    private static List<CifpLeg> CommonAndRunwayLegs(CifpStarProcedure star, string? explicitDesignator, string? destinationRunway) =>
+        [.. star.CommonLegs, .. FindRunwayTransition(star, explicitDesignator, destinationRunway) ?? []];
+
+    /// <summary>
+    /// The speed an enroute transition publishes at the fix where it meets the rest of <paramref name="star"/>, when that fix
+    /// is the route's first: with no fix before it, no transition counts as flown. It is the speed of the transition
+    /// <paramref name="filedRoute"/> names, else the one every transition holding the fix publishes there. One target
+    /// with the speed alone, or none. The one lookup for the published speeds of a direct, an OC or a spawn, for a spawn's
+    /// starting speed and for a descend via.
+    /// </summary>
+    internal static List<NavigationTarget> ResolveJunctionSpeedTargets(CifpStarProcedure star, AircraftState state, string? filedRoute)
+    {
+        if (NavigationCommandHandler.FlownEnrouteTransitions(star, state).JunctionIndex != 0)
+        {
+            return [];
+        }
+
+        NavigationTarget first = state.Targets.NavigationRoute[0];
+        List<(string Transition, NavigationTarget Fix)> holding =
+        [
+            .. star.EnrouteTransitions.SelectMany(transition =>
+                DepartureClearanceHandler
+                    .ResolveLegsToTargets(transition.Value.Legs)
+                    .Where(fix => fix.Name.Equals(first.Name, StringComparison.OrdinalIgnoreCase))
+                    .Select(fix => (transition.Key, fix))
+            ),
+        ];
+        var filed = new HashSet<string>(
+            (filedRoute ?? "").Split([' ', '.'], StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.OrdinalIgnoreCase
+        );
+        List<(string Transition, NavigationTarget Fix)> named = holding.FindAll(held => filed.Contains(held.Transition));
+        List<CifpSpeedRestriction?> speeds = [.. (named.Count > 0 ? named : holding).Select(held => held.Fix.SpeedRestriction).Distinct()];
+        return speeds is [{ } speed]
+            ?
+            [
+                new NavigationTarget
+                {
+                    Name = first.Name,
+                    Position = first.Position,
+                    SpeedRestriction = speed,
+                },
+            ]
+            : [];
+    }
+
+    /// <summary>
+    /// The targets of the enroute transition the aircraft's route flies into <paramref name="star"/>
+    /// (<see cref="NavigationCommandHandler.FlownEnrouteTransitions"/>), so the route must be on the aircraft first. A STAR
+    /// with no common legs publishes most of its restrictions there.
+    /// </summary>
+    internal static List<NavigationTarget> ResolveFlownTransitionTargets(CifpStarProcedure star, AircraftState state) =>
+        [
+            .. NavigationCommandHandler
+                .FlownEnrouteTransitions(star, state)
+                .Transitions.SelectMany(transition => DepartureClearanceHandler.ResolveLegsToTargets(transition.Legs)),
+        ];
+
+    /// <summary>
+    /// Adds the enroute transition's fixes to a table of the common route's and runway transition's. Where both publish a
+    /// fix, the transition gives only the altitude or speed the table lacks (the fix the two meet at).
+    /// </summary>
+    internal static void AddTransitionConstraints(Dictionary<string, NavigationTarget> constraintsByFix, List<NavigationTarget> transitionTargets)
+    {
+        foreach (NavigationTarget target in transitionTargets)
+        {
+            if (!constraintsByFix.TryAdd(target.Name, target))
+            {
+                NavigationTarget existing = constraintsByFix[target.Name];
+                existing.AltitudeRestriction ??= target.AltitudeRestriction;
+                existing.SpeedRestriction ??= target.SpeedRestriction;
+            }
+        }
     }
 
     /// <summary>The STAR token of a navigation path: its resolved id and runway designator, or null when it names none.</summary>

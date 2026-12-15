@@ -287,6 +287,8 @@ public class CrossingBoundMetByClearanceTests
         FlyPhysicsWithin(ac, porte, 6.0);
 
         DispatchContext ctx = TestDispatch.Context(Random.Shared);
+        // The filed route ends at PORTE, so the direct puts no fix beyond it.
+        ac.FlightPlan.Route = "CNDEL5 PORTE";
         DispatchLine(ac, "CM 100", ctx);
         DispatchLine(ac, "DCTF PORTE/A080", ctx);
         Assert.Equal(10000, ac.Targets.AssignedAltitude);
@@ -297,6 +299,33 @@ public class CrossingBoundMetByClearanceTests
 
         _output.WriteLine($"Sequenced PORTE {GeoMath.DistanceNm(ac.Position, porte):F2} nm from it at {ac.Altitude:F0} ft");
         Assert.True(ac.Altitude >= 8000, $"The aircraft sequenced PORTE at {ac.Altitude:F0} ft, below 8,000");
+    }
+
+    /// <summary>
+    /// "CM 100; DCTF PORTE/at or above 80" from 3,000 issued 6 nm before PORTE with the filed route going on to SUSEY: the
+    /// aircraft is through 8,000 when PORTE leaves the route, then flies on to SUSEY, which carries no altitude restriction.
+    /// </summary>
+    [Fact]
+    public void ConstrainedDirectWithTheFiledRouteBeyond_ReachesTheBoundAndFliesOn()
+    {
+        AircraftState ac = ClimbViaTopAltitudeTests.Cndel5Departure(sidAlreadyActive: false, out _);
+        LatLon porte = FixPosition("PORTE");
+        FlyPhysicsWithin(ac, porte, 6.0);
+
+        DispatchContext ctx = TestDispatch.Context(Random.Shared);
+        DispatchLine(ac, "CM 100", ctx);
+        DispatchLine(ac, "DCTF PORTE/A080", ctx);
+        Assert.Equal(["PORTE", "SUSEY"], ac.Targets.NavigationRoute.Select(f => f.Name));
+        AssertNeedsMoreThanStandardRate(ac, porte, 8000, descending: false);
+
+        FlyPastFix(ac, "PORTE", _ => { });
+
+        _output.WriteLine($"Sequenced PORTE {GeoMath.DistanceNm(ac.Position, porte):F2} nm from it at {ac.Altitude:F0} ft");
+        Assert.True(ac.Altitude >= 8000, $"The aircraft sequenced PORTE at {ac.Altitude:F0} ft, below 8,000");
+        NavigationTarget beyond = Assert.Single(ac.Targets.NavigationRoute);
+        Assert.Equal("SUSEY", beyond.Name);
+        Assert.Null(beyond.AltitudeRestriction);
+        FlyPastFix(ac, "SUSEY", _ => { });
     }
 
     /// <summary>
@@ -312,6 +341,8 @@ public class CrossingBoundMetByClearanceTests
         FlyPhysicsWithin(ac, porte, 8.0);
 
         DispatchContext ctx = TestDispatch.Context(Random.Shared);
+        // The filed route ends at PORTE, so the direct puts no fix beyond it.
+        ac.FlightPlan.Route = "CNDEL5 PORTE";
         DispatchLine(ac, "DCTF PORTE/080", ctx);
         NavigationTarget fix = Assert.Single(ac.Targets.NavigationRoute);
         Assert.NotNull(fix.AltitudeRestriction);

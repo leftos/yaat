@@ -170,14 +170,16 @@ public class ConstrainedDctfKeepsStarTests
     }
 
     /// <summary>
-    /// The STAR is kept only for fixes consecutive on the route, in order, names matched case-insensitively: fixes that
-    /// skip STAR fixes between them, or come out of order, replace the route.
+    /// The via and the STAR's route are kept only for fixes consecutive on the route, in order, names matched
+    /// case-insensitively. Fixes that skip STAR fixes between them, or come out of order, replace the route: the typed fixes,
+    /// then the filed route beyond the last of them and the kept runway's transition, with the filed STAR active again
+    /// laterally, no via, and the one altitude restriction the typed crossing's.
     /// </summary>
     [Theory]
-    [InlineData(new[] { "GRUDG", "LOHGN" }, false)]
-    [InlineData(new[] { "SULRR", "GRUDG" }, false)]
-    [InlineData(new[] { "grudg" }, true)]
-    public void ConstrainedDctfFixList_KeepsTheStarOnlyForConsecutiveFixesInOrder(string[] fixNames, bool keepsStar)
+    [InlineData(new[] { "GRUDG", "LOHGN" }, new[] { "GRUDG", "LOHGN", "WHYEE", "HIRMO" })]
+    [InlineData(new[] { "SULRR", "GRUDG" }, new[] { "SULRR", "GRUDG", "BANND", "KEENR", "LOHGN", "WHYEE", "HIRMO" })]
+    [InlineData(new[] { "grudg" }, null)]
+    public void ConstrainedDctfFixList_KeepsTheViaOnlyForConsecutiveFixesInOrder(string[] fixNames, string[]? replacedRoute)
     {
         OakesHarness harness = BuildOakesRw12Harness();
         AircraftState aircraft = harness.Aircraft;
@@ -193,15 +195,22 @@ public class ConstrainedDctfKeepsStarTests
 
         DispatchOk(aircraft, new DescendViaCommand(null), cmd);
 
-        if (keepsStar)
+        if (replacedRoute is null)
         {
             Assert.Equal(starId, aircraft.Procedure.ActiveStarId);
             Assert.Equal(tail, TailAfter(aircraft, Grudg));
         }
         else
         {
-            Assert.Null(aircraft.Procedure.ActiveStarId);
-            Assert.Equal(fixNames, aircraft.Targets.NavigationRoute.Select(f => f.Name));
+            Assert.Equal("OAKES3", aircraft.Procedure.ActiveStarId);
+            Assert.False(aircraft.Procedure.StarViaMode);
+            Assert.Equal(replacedRoute, aircraft.Targets.NavigationRoute.Select(f => f.Name));
+            NavigationTarget crossed = Assert.Single(aircraft.Targets.NavigationRoute, f => f.AltitudeRestriction is not null);
+            Assert.Equal(fixNames[0], crossed.Name);
+            Assert.Equal(
+                new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, CrossingFloorFt) { Source = CifpAltitudeRestrictionSource.Atc },
+                crossed.AltitudeRestriction
+            );
         }
     }
 

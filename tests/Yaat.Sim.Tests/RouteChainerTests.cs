@@ -159,4 +159,47 @@ public class RouteChainerTests
 
         Assert.Equal(segment.Skip(midIndex), resolved.Select(f => f.Name));
     }
+
+    /// <summary>The remainder beyond a fix the route names keeps the STAR transition that fix enters.</summary>
+    [Fact]
+    public void AppendRouteRemainder_StarEntryFix_KeepsTheTransition() => AssertChainsStarTransition(RouteChainer.AppendRouteRemainder);
+
+    /// <inheritdoc cref="AppendRouteRemainder_StarEntryFix_KeepsTheTransition"/>
+    [Fact]
+    public void AppendFiledRouteRemainder_StarEntryFix_KeepsTheTransition() => AssertChainsStarTransition(RouteChainer.AppendFiledRouteRemainder);
+
+    /// <summary>The remainder beyond the fix an airway is joined at keeps the airway's fixes up to its exit.</summary>
+    [Fact]
+    public void AppendRouteRemainder_AirwayEntryFix_KeepsTheSegment() =>
+        AssertChainsAirway(RouteChainer.AppendRouteRemainder, "OAK V6 SAC", "V6", "OAK", "SAC");
+
+    /// <inheritdoc cref="AppendRouteRemainder_AirwayEntryFix_KeepsTheSegment"/>
+    [Fact]
+    public void AppendFiledRouteRemainder_AirwayEntryFix_KeepsTheSegment() =>
+        AssertChainsAirway(RouteChainer.AppendFiledRouteRemainder, "OAK V6 SAC", "V6", "OAK", "SAC");
+
+    /// <summary>A filed FIX.AIRWAY token is the airway's join fix too.</summary>
+    [Fact]
+    public void AppendRouteRemainder_DottedAirwayToken_KeepsTheSegment() =>
+        AssertChainsAirway(RouteChainer.AppendRouteRemainder, "OAK.V6 SAC", "V6", "OAK", "SAC");
+
+    private static void AssertChainsStarTransition(Action<List<ResolvedFix>, string> append)
+    {
+        var resolved = new List<ResolvedFix> { new("HIHWY", 37.0, -121.0) };
+
+        append(resolved, FatDepartureRoute);
+
+        Assert.Equal(["HIHWY", "MAIDD", "PEPRZ", "HEVVY", "ROKKR", "ZEPPE", "IVINS"], resolved.Select(f => f.Name));
+    }
+
+    private static void AssertChainsAirway(Action<List<ResolvedFix>, string> append, string route, string airway, string from, string to)
+    {
+        IReadOnlyList<string> segment = NavigationDatabase.Instance.ExpandAirwaySegment(airway, from, to);
+        Assert.True(segment.Count > 2, $"premise: {airway} has fixes between {from} and {to}");
+        var resolved = new List<ResolvedFix> { new(from, 37.0, -121.0) };
+
+        append(resolved, route);
+
+        Assert.Equal(segment, resolved.Select(f => f.Name));
+    }
 }

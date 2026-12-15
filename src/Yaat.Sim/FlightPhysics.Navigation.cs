@@ -88,6 +88,7 @@ public static partial class FlightPhysics
             (aircraft.Procedure.ProcedureSpeedsInForce && IsControllerSetSpeed(sequenced))
                 ? Commands.NavigationCommandHandler.ViaProcedureSpeedAt(aircraft, sequenced.Name)
                 : null;
+        bool recordsCrossedSpeed = IsOfTheProcedureHoldingCrossedSpeeds(aircraft, sequenced);
         route.RemoveAt(0);
         aircraft.Targets.RecordSequencedFix(sequenced);
 
@@ -99,7 +100,7 @@ public static partial class FlightPhysics
         }
 
         RestoreAltitudePastFix(aircraft, sequenced, route);
-        ApplySpeedPastFix(aircraft, sequenced, route, viaPublishedSpeed);
+        ApplySpeedPastFix(aircraft, sequenced, route, viaPublishedSpeed, recordsCrossedSpeed);
 
         if (route.Count == 0)
         {
@@ -132,13 +133,15 @@ public static partial class FlightPhysics
     /// <summary>
     /// The speed past the sequenced fix: its reverts (<see cref="RestoreSpeedPastFix"/>), the end of a controller's crossing
     /// speed under a via clearance, the published speed crossed, and the crossed restriction kept as a bound
-    /// (<see cref="PublishCrossedSpeedBound"/>).
+    /// (<see cref="PublishCrossedSpeedBound"/>). The published speed is remembered only when
+    /// <paramref name="recordsCrossedSpeed"/> (<see cref="IsOfTheProcedureHoldingCrossedSpeeds"/>).
     /// </summary>
     private static void ApplySpeedPastFix(
         AircraftState aircraft,
         NavigationTarget sequenced,
         List<NavigationTarget> route,
-        CifpSpeedRestriction? viaPublishedSpeed
+        CifpSpeedRestriction? viaPublishedSpeed,
+        bool recordsCrossedSpeed
     )
     {
         // Read while the fix still carries it: a resume written with the crossing ends its speed at the fix, so the
@@ -157,7 +160,7 @@ public static partial class FlightPhysics
             MoveAssignedSpeedPastControllerCrossing(aircraft, sequenced, route);
         }
 
-        if (controllerCrossingEnds || !IsControllerSetSpeed(sequenced))
+        if (recordsCrossedSpeed && (controllerCrossingEnds || !IsControllerSetSpeed(sequenced)))
         {
             RecordCrossedPublishedSpeed(aircraft, crossedRestriction, sequenced);
         }
@@ -699,6 +702,17 @@ public static partial class FlightPhysics
         double tangent = turnRight ? radialFromCenter + 90.0 : radialFromCenter - 90.0;
         return NormalizeBearing(tangent);
     }
+
+    /// <summary>
+    /// Whether the published speed at <paramref name="fix"/> is one the procedure in force holds past it. With a SID and a
+    /// STAR both active the last crossed speed is read as the STAR's, so only a fix of the STAR counts; with one procedure
+    /// active every fix does. Read while the fix is on the route
+    /// (<see cref="Commands.NavigationCommandHandler.ActiveStarHoldsFix"/>).
+    /// </summary>
+    private static bool IsOfTheProcedureHoldingCrossedSpeeds(AircraftState aircraft, NavigationTarget fix) =>
+        (aircraft.Procedure.ActiveSidId is null)
+        || (aircraft.Procedure.ActiveStarId is null)
+        || Commands.NavigationCommandHandler.ActiveStarHoldsFix(aircraft, fix.Name);
 
     /// <summary>
     /// Remembers the "at" or "at or below" speed published on a procedure fix the aircraft just crossed, whatever speed
