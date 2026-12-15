@@ -4,7 +4,9 @@ namespace Yaat.Client.Services;
 
 public sealed partial class MacroDefinition
 {
-    private static readonly Regex ParamRegex = GetParamRegex();
+    /// <summary>Matches one parameter slot token (<c>&amp;name</c> or <c>&amp;1</c>); macros and favorite fields share this pattern.</summary>
+    public static Regex ParamSlotRegex { get; } = GetParamSlotRegex();
+
     private static readonly Regex NameRegex = GetNameRegex();
     private static readonly Regex ParamTokenRegex = GetParamTokenRegex();
 
@@ -138,7 +140,7 @@ public sealed partial class MacroDefinition
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var names = new List<string>();
-        foreach (Match m in ParamRegex.Matches(Expansion))
+        foreach (Match m in ParamSlotRegex.Matches(Expansion))
         {
             string token = m.Groups[1].Value;
             if (seen.Add(token))
@@ -151,7 +153,7 @@ public sealed partial class MacroDefinition
     }
 
     [GeneratedRegex(@"&([A-Za-z_]\w*|\d+)")]
-    private static partial Regex GetParamRegex();
+    private static partial Regex GetParamSlotRegex();
 
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex GetNameRegex();

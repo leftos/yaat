@@ -47,4 +47,14 @@ public partial class TerminalWindow : Window
         }
         this.FindControl<CommandInputView>("CommandInputView")?.FocusCommandInput();
     }
+
+    /// <summary>
+    /// Brings this popped-out terminal window forward and selects a favorite field in its command input, as
+    /// <see cref="FocusCommandInput"/> does for the cursor.
+    /// </summary>
+    public void SelectCommandInput(int start, int length)
+    {
+        FocusCommandInput();
+        this.FindControl<CommandInputView>("CommandInputView")?.SelectCommandInput(start, length);
+    }
 }

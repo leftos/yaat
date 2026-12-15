@@ -89,6 +89,269 @@ public class FavoritesPanelInteractionTests
     }
 
     [AvaloniaFact]
+    public async Task FavoriteButtonClick_InPaletteMode_WithFields_LoadsIntoTheCommandBox()
+    {
+        MainViewModel vm = await NewVmAsync();
+        var testFav = new FavoriteCommand
+        {
+            Label = "FieldFav",
+            CommandText = "CM &alt; DCT &fix",
+            Category = FavoriteCommandCategory.Air,
+        };
+        vm.AddFavorite(testFav, [vm.FavoriteStore.GlobalSet.Id]);
+
+        var view = new FavoritesBarView { IsPaletteMode = true };
+        var commandView = new CommandInputView { DataContext = vm };
+        vm.RequestCommandInputSelection += commandView.SelectCommandInput;
+        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        Grid.SetRow(view, 0);
+        Grid.SetRow(commandView, 1);
+        grid.Children.Add(view);
+        grid.Children.Add(commandView);
+        var window = new Window
+        {
+            Width = 600,
+            Height = 450,
+            Content = grid,
+            DataContext = vm,
+        };
+        window.ShowAndRunLayout();
+        try
+        {
+            vm.StatusText = "Disconnected";
+            Button button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Tag is FavoriteDisplayEntry { Favorite.Label: "FieldFav" });
+            Point? center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
+            Assert.NotNull(center);
+            window.MouseDown(center.Value, MouseButton.Left);
+            window.MouseUp(center.Value, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            TextBox box = Assert.IsType<TextBox>(commandView.FindControl<TextBox>("CommandInput"));
+            Assert.Equal("Disconnected", vm.StatusText);
+            Assert.Equal("CM &alt; DCT &fix", vm.CommandText);
+            Assert.Equal("CM &alt; DCT &fix", box.Text);
+            Assert.Equal("&alt", box.SelectedText);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            vm.DeleteFavorite(testFav.Id);
+        }
+    }
+
+    private static (Window Window, FavoritesBarView View, CommandInputView CommandView) ShowPaletteWithCommandBox(MainViewModel vm)
+    {
+        var view = new FavoritesBarView { IsPaletteMode = true };
+        var commandView = new CommandInputView { DataContext = vm };
+        vm.RequestCommandInputSelection += commandView.SelectCommandInput;
+        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        Grid.SetRow(view, 0);
+        Grid.SetRow(commandView, 1);
+        grid.Children.Add(view);
+        grid.Children.Add(commandView);
+        var window = new Window
+        {
+            Width = 600,
+            Height = 450,
+            Content = grid,
+            DataContext = vm,
+        };
+        window.ShowAndRunLayout();
+        return (window, view, commandView);
+    }
+
+    private static Button FavoriteButton(FavoritesBarView view, string label) =>
+        view.GetVisualDescendants().OfType<Button>().Single(b => b.Tag is FavoriteDisplayEntry entry && entry.Favorite.Label == label);
+
+    private static void ClickFavorite(Window window, Button button, RawInputModifiers modifiers)
+    {
+        Point? center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
+        Assert.NotNull(center);
+        window.MouseDown(center.Value, MouseButton.Left, modifiers);
+        window.MouseUp(center.Value, MouseButton.Left, modifiers);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static RawInputModifiers ActionModifier => PlatformHelper.IsMacOS ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    private static TextBox CommandBox(CommandInputView commandView) => Assert.IsType<TextBox>(commandView.FindControl<TextBox>("CommandInput"));
+
+    [AvaloniaFact]
+    public async Task ClickOnAnotherFavorite_AfterAClearedField_LeavesTheFieldFirst_RestoresAndSelectsIt()
+    {
+        MainViewModel vm = await NewVmAsync();
+        vm.IsConnected = true;
+        vm.ActiveRoomId = "room-1";
+        var alt = new FavoriteCommand
+        {
+            Label = "FF-Alt",
+            CommandText = "CM &alt",
+            Category = FavoriteCommandCategory.Air,
+        };
+        var spd = new FavoriteCommand
+        {
+            Label = "FF-Spd",
+            CommandText = "SPD 210",
+            Category = FavoriteCommandCategory.Air,
+        };
+        vm.AddFavorite(alt, [vm.FavoriteStore.GlobalSet.Id]);
+        vm.AddFavorite(spd, [vm.FavoriteStore.GlobalSet.Id]);
+        (Window window, FavoritesBarView view, CommandInputView commandView) = ShowPaletteWithCommandBox(vm);
+        try
+        {
+            TextBox box = CommandBox(commandView);
+            vm.StatusText = "Disconnected";
+            ClickFavorite(window, FavoriteButton(view, "FF-Alt"), RawInputModifiers.None);
+            Assert.Equal("&alt", box.SelectedText);
+
+            window.DispatchKey(Key.Delete);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("CM ", box.Text);
+
+            ClickFavorite(window, FavoriteButton(view, "FF-Spd"), RawInputModifiers.None);
+
+            Assert.Equal("Disconnected", vm.StatusText);
+            Assert.Equal("CM &alt SPD 210", vm.CommandText);
+            Assert.Equal("CM &alt SPD 210", box.Text);
+            Assert.Equal("&alt", box.SelectedText);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            vm.DeleteFavorite(alt.Id);
+            vm.DeleteFavorite(spd.Id);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClickOnAnotherFavorite_AfterAClearedField_LeavesTheFieldFirst_AppendsAndSelectsIt()
+    {
+        MainViewModel vm = await NewVmAsync();
+        vm.IsConnected = true;
+        vm.ActiveRoomId = "room-1";
+        var alt = new FavoriteCommand
+        {
+            Label = "FF-CtrlAlt",
+            CommandText = "CM &alt",
+            Category = FavoriteCommandCategory.Air,
+        };
+        var spd = new FavoriteCommand
+        {
+            Label = "FF-CtrlSpd",
+            CommandText = "SPD 210",
+            Category = FavoriteCommandCategory.Air,
+        };
+        vm.AddFavorite(alt, [vm.FavoriteStore.GlobalSet.Id]);
+        vm.AddFavorite(spd, [vm.FavoriteStore.GlobalSet.Id]);
+        (Window window, FavoritesBarView view, CommandInputView commandView) = ShowPaletteWithCommandBox(vm);
+        try
+        {
+            TextBox box = CommandBox(commandView);
+            vm.StatusText = "Disconnected";
+            ClickFavorite(window, FavoriteButton(view, "FF-CtrlAlt"), RawInputModifiers.None);
+            window.DispatchKey(Key.Delete);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("CM ", box.Text);
+
+            ClickFavorite(window, FavoriteButton(view, "FF-CtrlSpd"), ActionModifier);
+
+            Assert.Equal("Disconnected", vm.StatusText);
+            Assert.Equal("CM &alt, SPD 210", vm.CommandText);
+            Assert.Equal("CM &alt, SPD 210", box.Text);
+            Assert.Equal("&alt", box.SelectedText);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            vm.DeleteFavorite(alt.Id);
+            vm.DeleteFavorite(spd.Id);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlClickOnAFavoriteWithFields_SelectsItsFirstField()
+    {
+        MainViewModel vm = await NewVmAsync();
+        var favorite = new FavoriteCommand
+        {
+            Label = "FF-CtrlFields",
+            CommandText = "CM &alt; DCT &fix",
+            Category = FavoriteCommandCategory.Air,
+        };
+        vm.AddFavorite(favorite, [vm.FavoriteStore.GlobalSet.Id]);
+        (Window window, FavoritesBarView view, CommandInputView commandView) = ShowPaletteWithCommandBox(vm);
+        try
+        {
+            TextBox box = CommandBox(commandView);
+            vm.StatusText = "Disconnected";
+
+            ClickFavorite(window, FavoriteButton(view, "FF-CtrlFields"), ActionModifier);
+
+            Assert.Equal("Disconnected", vm.StatusText);
+            Assert.Equal("CM &alt; DCT &fix", vm.CommandText);
+            Assert.Equal("CM &alt; DCT &fix", box.Text);
+            Assert.Equal("&alt", box.SelectedText);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            vm.DeleteFavorite(favorite.Id);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AfterEscape_HandTypedAltToken_IsNoField()
+    {
+        MainViewModel vm = await NewVmAsync();
+        vm.IsConnected = true;
+        vm.ActiveRoomId = "room-1";
+        var favorite = new FavoriteCommand
+        {
+            Label = "FF-EscField",
+            CommandText = "CM &alt",
+            Category = FavoriteCommandCategory.Air,
+        };
+        vm.AddFavorite(favorite, [vm.FavoriteStore.GlobalSet.Id]);
+        (Window window, FavoritesBarView view, CommandInputView commandView) = ShowPaletteWithCommandBox(vm);
+        try
+        {
+            TextBox box = CommandBox(commandView);
+            vm.StatusText = "Disconnected";
+            ClickFavorite(window, FavoriteButton(view, "FF-EscField"), RawInputModifiers.None);
+            Assert.Equal("&alt", box.SelectedText);
+
+            for (int i = 0; (i < 2) && (vm.CommandText.Length > 0); i++)
+            {
+                window.DispatchKey(Key.Escape);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal("", vm.CommandText);
+            box.Focus();
+            Dispatcher.UIThread.RunJobs();
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "SAY R&alt");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("SAY R&alt", vm.CommandText);
+
+            window.DispatchKey(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.NotEqual("Disconnected", vm.StatusText);
+            Assert.NotEqual("&alt", box.SelectedText);
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            vm.DeleteFavorite(favorite.Id);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task FavoriteButtonClick_InPaletteMode_ReachesCommandDispatch()
     {
         MainViewModel vm = await NewVmAsync();

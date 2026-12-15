@@ -26,6 +26,7 @@ It also performs **one** server-bound mutation: `CallsignArgumentResolver.TryRew
 | `FixSuggester.cs` | Two-tier fix name suggestions from FixDb (route fixes, then a prefix-gated navdata scan). |
 | `SignatureHelpState.cs` | Observable state for the signature-help tooltip: overload set, `FindBestOverload` scoring, part rendering, overload cycling and navigation, the active parameter, dedup. |
 | `CallsignArgumentResolver.cs` | Send-path partial-callsign rewrite of argument tokens. |
+| `CommandFields.cs` | The favorite-field state of the command box (pure): the field names favorites declared and the field selected now; `NamesIn`, `Unfilled`, `NextUnfilled`, `LeaveCurrent`. |
 | `CallsignMatcher.cs` | Shared exact-then-substring matching with ambiguity detection. |
 | `CommandSignature.cs` (Yaat.Client.Services) | `SignaturePart` record (one rendered token of the hint; an AXAML `DataType` dependency). |
 | `Commands/CommandSignature.cs` (Yaat.Sim) | `CommandSignature` / `CommandSignatureSet` / `CommandParameter` records; the `CommandSignatureSet.FromDefinition` factory expands a `CommandDefinition`'s overloads. |
@@ -205,6 +206,18 @@ What it does:
 
 > A command whose parameter merely has a `callsign` `TypeHint` (e.g. `ACCEPT`) is **intentionally not** partial-resolved. The server's `FindAircraft` stays exact-match-only; partial resolution is a client convenience reserved for the allowlist.
 
+## Favorite fields
+
+A favorite whose text holds macro placeholders (`&1`, `&name`, the `MacroDefinition.ParamSlotRegex` pattern, shared with `MacroExpander`) loads into the box instead of sending. `CommandFields` (`Services/CommandFields.cs`) is the pure state: the names favorites declared and the field selected now with the text before and after it. `MainViewModel.Favorites.cs` keeps one (`_favoriteFields`, reset when the box empties).
+
+The view model asks the view to select a span through `RequestCommandInputSelection`, routed to the docked or popped-out box as `RequestCommandInputFocus` is.
+
+A field is unfilled while its `&name` stands in the box. On Tab and Enter, `CommandInputView` first checks `HasUnfilledFavoriteField`: `TryLeaveFavoriteField` applies the value (one value replaces every field of that name, a blank one restores `&name`, text edited around the field is left alone) and selects the next unfilled field after the caret, wrapping to the first.
+
+A press that begins with a field left to fill never accepts a suggestion: Tab stops after leaving the field, and Enter sends the text as typed once none is left. A press that begins with no field left takes its usual path.
+
+The send is the typed one (`TypedCommandText.TryExpandMacros` and the rest), so an `&` typed by hand is sent as it stands.
+
 ## Scenario Editor command box
 
 `CommandSuggestBox` (`Views/Authoring/`) is the command box of a Scenario Editor preset row and of an initialization trigger row: a `TextBox` with its own `CommandInputController` and a popup under the box, the signature line above the suggestion list. It is a second host of the console's pipeline, not a second suggester.
@@ -220,6 +233,8 @@ What it does:
 - **Triggers.** `MainViewModel.OnCommandTextChanged` and `OnCommandCaretIndexChanged` call `UpdateSuggestions` + `UpdateSignatureHelp`. `OnCommandTextChanged` clamps the caret to the new length first; `OnCommandCaretIndexChanged` skips updates while history navigation is active.
 - **Injection points.** `_commandInput.Macros` is set from preferences; `NavDbReady` flips true when the nav database loads; `PrimaryAirportId` is set on scenario/timeline bootstrap and cleared on disconnect (`MainViewModel.Scenario.cs:484`, `585`).
 - **Key handling** (`CommandInputView.axaml.cs:91`): Tab accepts (auto-selecting index 0 if none selected); Enter auto-expands the highlighted suggestion (gated on `Preferences.AutoExpandSuggestionOnEnter` and `SelectedSuggestionIndex >= 0` — usually satisfied by the auto-highlight above) then sends; Up/Down select within the dropdown or navigate history when it's closed; Escape dismisses popups or clears the input; Alt+Up/Down cycles signature-help overloads.
+
+  With a favorite field left to fill, Tab and Enter act on the field first (see Favorite fields).
 - **History recall is aircraft-filtered.** Each `CommandHistory` entry is a `CommandHistoryEntry(Callsign, Command)` — the callsign-less command text plus the aircraft it was sent to (empty for global/untargeted commands). `MainViewModel.AddHistory` also records chat messages (the `'` `/` `>` prefixes) and client-only dot commands, aliases and `*T` input with an empty callsign, so they recall like any global command. The view passes `vm.GetRecallHistory()` (not the raw `CommandHistory`) to `NavigateHistory`: with an aircraft selected it returns only that aircraft's commands plus untargeted ones; with none selected it returns all.
 
   The controller's typed-prefix filter composes on top. `OnSelectedAircraftChanged` calls `ResetHistoryNavigation()` so a selection change doesn't leave the recall index pointing into the previously-filtered list. Persisted per scenario as `Dictionary<string, List<CommandHistoryEntry>>` in `UserPreferences`.

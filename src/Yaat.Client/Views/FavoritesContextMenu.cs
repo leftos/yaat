@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
 
 namespace Yaat.Client.Views;
@@ -35,7 +36,16 @@ public static class FavoritesContextMenu
             var item = new MenuItem { Header = entry.Label };
             // A favorite carries arbitrary canonical text, so it goes through the VFR gate the same
             // way typed input does — the other menu items are gated when they are built.
-            item.Click += async (_, _) => await vm.SendGatedCommandForViewAsync(aircraft, callsign, text, initials);
+            item.Click += async (_, _) =>
+            {
+                if (CommandFields.NamesIn(text).Count > 0)
+                {
+                    vm.LoadFavoriteFromMenu(aircraft, callsign, text);
+                    return;
+                }
+
+                await vm.SendGatedCommandForViewAsync(aircraft, callsign, text, initials);
+            };
             menu.Items.Add(item);
         }
 

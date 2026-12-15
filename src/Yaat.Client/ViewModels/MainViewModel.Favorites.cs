@@ -20,6 +20,8 @@ public sealed record FavoriteContainerOption(string Label, string? SetId, Favori
 /// </summary>
 public partial class MainViewModel
 {
+    private CommandFields _favoriteFields = CommandFields.Empty;
+
     public FavoriteStore FavoriteStore => _favoriteStore;
 
     public ObservableCollection<FavoriteDisplayEntry> DisplayFavorites { get; } = [];
@@ -275,11 +277,20 @@ public partial class MainViewModel
             return;
         }
 
+        LeaveCurrentFavoriteField();
+
         string currentText = CommandText.Trim();
         string favoriteCommandText = ResolveFavoriteCommandText(favorite);
 
         // Build the full command: "{currentText} {favoriteCommandText}" or just "{favoriteCommandText}"
         string fullCommand = string.IsNullOrEmpty(currentText) ? favoriteCommandText : $"{currentText} {favoriteCommandText}";
+
+        IReadOnlyList<string> favoriteNames = CommandFields.NamesIn(favoriteCommandText);
+        if ((favoriteNames.Count > 0) || _favoriteFields.HasUnfilled(CommandText))
+        {
+            LoadFavoriteFields(fullCommand, _favoriteFields.WithNames(favoriteNames));
+            return;
+        }
 
         string savedText = CommandText;
         int savedCaret = CommandCaretIndex;
@@ -305,11 +316,108 @@ public partial class MainViewModel
             return;
         }
 
+        LeaveCurrentFavoriteField();
+
         string current = CommandText.TrimEnd();
         string favoriteCommandText = ResolveFavoriteCommandText(favorite);
         string newText = string.IsNullOrEmpty(current) ? favoriteCommandText : $"{current}, {favoriteCommandText}";
-        CommandText = newText;
-        CommandCaretIndex = newText.Length;
+        CommandFields fields = _favoriteFields.WithNames(CommandFields.NamesIn(favoriteCommandText));
+        CommandFieldSpan? first = fields.FirstUnfilled(newText);
+        if (first is null)
+        {
+            CommandText = newText;
+            CommandCaretIndex = newText.Length;
+            return;
+        }
+
+        LoadSelectedFavoriteField(newText, fields, first.Value);
+    }
+
+    /// <summary>Whether a loaded favorite still has a field to fill in the command box.</summary>
+    public bool HasUnfilledFavoriteField => _favoriteFields.HasFieldToLeave(CommandText);
+
+    /// <summary>
+    /// Leaves the current favorite field: blank restores its placeholder, a value also replaces every other placeholder
+    /// of that name, and text edited around it is left alone. Selects the next unfilled field from the caret's place in
+    /// the rewritten text, wrapping to the first, and returns false when no field is left.
+    /// </summary>
+    public bool TryLeaveFavoriteField(int caretIndex, out int selectionStart, out int selectionLength)
+    {
+        CommandFieldLeave left = _favoriteFields.LeaveCurrent(CommandText, caretIndex);
+        if (!string.Equals(left.Text, CommandText, StringComparison.Ordinal))
+        {
+            CommandText = left.Text;
+        }
+
+        CommandFieldSpan? next = left.Fields.NextUnfilled(left.Text, left.CaretIndex);
+        if (next is null)
+        {
+            _favoriteFields = left.Fields;
+            selectionStart = 0;
+            selectionLength = 0;
+            CommandCaretIndex = Math.Clamp(left.FieldEnd, 0, CommandText.Length);
+            return false;
+        }
+
+        _favoriteFields = left.Fields.Select(left.Text, next.Value);
+        selectionStart = next.Value.Start;
+        selectionLength = next.Value.Length;
+        CommandCaretIndex = Math.Min(next.Value.End, CommandText.Length);
+        return true;
+    }
+
+    private void LeaveCurrentFavoriteField()
+    {
+        CommandFieldLeave left = _favoriteFields.LeaveCurrent(CommandText, CommandCaretIndex);
+        _favoriteFields = left.Fields;
+        if (!string.Equals(left.Text, CommandText, StringComparison.Ordinal))
+        {
+            CommandText = left.Text;
+        }
+
+        CommandCaretIndex = Math.Clamp(left.CaretIndex, 0, CommandText.Length);
+    }
+
+    /// <summary>
+    /// Loads a favorite from the aircraft right-click Favorite Commands menu that holds fields: replacement into the
+    /// command box, selecting the clicked aircraft when the menu has one and prefixing the callsign when it has none.
+    /// </summary>
+    public void LoadFavoriteFromMenu(AircraftModel? aircraft, string callsign, string text)
+    {
+        string loaded;
+        if (aircraft is not null)
+        {
+            SelectedAircraft = aircraft;
+            loaded = text;
+        }
+        else
+        {
+            loaded = $"{callsign} {text}";
+        }
+
+        LoadFavoriteFields(loaded, CommandFields.Empty.WithNames(CommandFields.NamesIn(text)));
+    }
+
+    private void LoadFavoriteFields(string text, CommandFields fields)
+    {
+        CommandFieldSpan? first = fields.FirstUnfilled(text);
+        if (first is null)
+        {
+            _favoriteFields = fields;
+            CommandText = text;
+            CommandCaretIndex = text.Length;
+            return;
+        }
+
+        LoadSelectedFavoriteField(text, fields, first.Value);
+    }
+
+    private void LoadSelectedFavoriteField(string text, CommandFields fields, CommandFieldSpan first)
+    {
+        _favoriteFields = fields.Select(text, first);
+        CommandText = text;
+        CommandCaretIndex = Math.Min(first.End, text.Length);
+        RequestCommandInputSelection?.Invoke(first.Start, first.Length);
     }
 
     public string ResolveFavoriteCommandText(FavoriteCommand favorite) => ResolveFavoriteCommandTextFor(favorite, SelectedAircraft);

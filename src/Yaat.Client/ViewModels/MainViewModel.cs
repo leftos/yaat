@@ -1299,6 +1299,14 @@ public partial class MainViewModel : ObservableObject
     public event Action? RequestCommandInputFocus;
 
     /// <summary>
+    /// Raised when a favorite with fields has been loaded into the command box and one of its fields should be focused
+    /// and selected, carrying the field's start index and length in the box text. The active command box focuses its
+    /// text box and applies the selection, routing through the same embedded-or-terminal choice as
+    /// <see cref="RequestCommandInputFocus"/>.
+    /// </summary>
+    public event Action<int, int>? RequestCommandInputSelection;
+
+    /// <summary>
     /// Raises <see cref="RequestCommandInputFocus"/> so windows that don't own the command input
     /// (pop-outs, Strips/TDLS) can trigger focus via the centralized focus-input hotkey. Events can
     /// only be invoked by their declaring type, so the hotkey handler calls this method.
@@ -2791,6 +2799,11 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnCommandTextChanged(string value)
     {
+        if (value.Length == 0)
+        {
+            _favoriteFields = CommandFields.Empty;
+        }
+
         if ((_sayAgainTranscript is not null) && !string.Equals(value.Trim(), _sayAgainTranscript, StringComparison.Ordinal))
         {
             _sayAgainTranscript = null;

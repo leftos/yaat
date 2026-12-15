@@ -1,12 +1,9 @@
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Yaat.Client.Services;
 
-public static partial class MacroExpander
+public static class MacroExpander
 {
-    private static readonly Regex ParamSlotRegex = GetParamSlotRegex();
-
     private const int MaxExpansionDepth = 20;
 
     /// <summary>
@@ -167,7 +164,7 @@ public static partial class MacroExpander
             lookup[paramNames[i]] = args[i];
         }
 
-        return ParamSlotRegex.Replace(
+        return MacroDefinition.ParamSlotRegex.Replace(
             expansion,
             match =>
             {
@@ -176,7 +173,4 @@ public static partial class MacroExpander
             }
         );
     }
-
-    [GeneratedRegex(@"&([A-Za-z_]\w*|\d+)")]
-    private static partial Regex GetParamSlotRegex();
 }

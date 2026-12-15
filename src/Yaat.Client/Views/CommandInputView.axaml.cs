@@ -174,6 +174,38 @@ public partial class CommandInputView : UserControl
         cmdInput?.Focus();
     }
 
+    /// <summary>
+    /// Focuses the command box and selects <paramref name="length"/> characters from <paramref name="start"/>.
+    /// The hidden view does nothing.
+    /// </summary>
+    public void SelectCommandInput(int start, int length)
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        TextBox? cmdInput = this.FindControl<TextBox>("CommandInput");
+        if (cmdInput is null)
+        {
+            return;
+        }
+
+        cmdInput.Focus();
+        SelectRange(cmdInput, start, length);
+    }
+
+    private static void SelectRange(TextBox cmdInput, int start, int length)
+    {
+        int textLength = cmdInput.Text?.Length ?? 0;
+        int selectionStart = Math.Clamp(start, 0, textLength);
+        int selectionEnd = Math.Clamp(start + length, selectionStart, textLength);
+        cmdInput.SelectionStart = selectionStart;
+        cmdInput.SelectionEnd = selectionEnd;
+    }
+
+    private static int CaretOf(TextBox? cmdInput, MainViewModel vm) => cmdInput?.CaretIndex ?? vm.CommandCaretIndex;
+
     private void OnCommandKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not MainViewModel vm)
@@ -262,41 +294,89 @@ public partial class CommandInputView : UserControl
                 return;
 
             case Key.Tab:
-                if (input.IsSuggestionsVisible)
-                {
-                    if (input.SelectedSuggestionIndex < 0 && input.Suggestions.Count > 0)
-                    {
-                        input.SelectedSuggestionIndex = 0;
-                    }
-
-                    (string Text, int Caret)? accepted = input.AcceptSuggestion();
-                    if (accepted is not null)
-                    {
-                        vm.CommandText = accepted.Value.Text;
-                        MoveCaret(cmdInput, accepted.Value.Caret);
-                    }
-                }
-                e.Handled = true;
+                OnTabKey(cmdInput, input, vm, e);
                 return;
 
             case Key.Enter:
-                if (input.IsSuggestionsVisible && input.SelectedSuggestionIndex >= 0 && vm.Preferences.AutoExpandSuggestionOnEnter)
-                {
-                    (string Text, int Caret)? expanded = input.AcceptSuggestion();
-                    if (expanded is not null)
-                    {
-                        vm.CommandText = expanded.Value.Text;
-                        MoveCaret(cmdInput, expanded.Value.Caret);
-                    }
-                }
-                input.DismissSuggestions();
-                input.SignatureHelp.Dismiss();
-                if (vm.SendCommandCommand.CanExecute(null))
-                {
-                    vm.SendCommandCommand.Execute(null);
-                }
-                e.Handled = true;
+                OnEnterKey(cmdInput, input, vm, e);
                 return;
+        }
+    }
+
+    private void OnTabKey(TextBox? cmdInput, CommandInputController input, MainViewModel vm, KeyEventArgs e)
+    {
+        if (vm.HasUnfilledFavoriteField)
+        {
+            if (vm.TryLeaveFavoriteField(CaretOf(cmdInput, vm), out int start, out int length))
+            {
+                SelectCommandInput(start, length);
+            }
+            else
+            {
+                MoveCaret(cmdInput, vm.CommandCaretIndex);
+                input.DismissSuggestions();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (input.IsSuggestionsVisible)
+        {
+            if (input.SelectedSuggestionIndex < 0 && input.Suggestions.Count > 0)
+            {
+                input.SelectedSuggestionIndex = 0;
+            }
+
+            (string Text, int Caret)? accepted = input.AcceptSuggestion();
+            if (accepted is not null)
+            {
+                vm.CommandText = accepted.Value.Text;
+                MoveCaret(cmdInput, accepted.Value.Caret);
+            }
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnEnterKey(TextBox? cmdInput, CommandInputController input, MainViewModel vm, KeyEventArgs e)
+    {
+        if (vm.HasUnfilledFavoriteField)
+        {
+            if (vm.TryLeaveFavoriteField(CaretOf(cmdInput, vm), out int start, out int length))
+            {
+                SelectCommandInput(start, length);
+            }
+            else
+            {
+                SendFromCommandBox(input, vm);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (input.IsSuggestionsVisible && input.SelectedSuggestionIndex >= 0 && vm.Preferences.AutoExpandSuggestionOnEnter)
+        {
+            (string Text, int Caret)? expanded = input.AcceptSuggestion();
+            if (expanded is not null)
+            {
+                vm.CommandText = expanded.Value.Text;
+                MoveCaret(cmdInput, expanded.Value.Caret);
+            }
+        }
+
+        SendFromCommandBox(input, vm);
+        e.Handled = true;
+    }
+
+    private static void SendFromCommandBox(CommandInputController input, MainViewModel vm)
+    {
+        input.DismissSuggestions();
+        input.SignatureHelp.Dismiss();
+        if (vm.SendCommandCommand.CanExecute(null))
+        {
+            vm.SendCommandCommand.Execute(null);
         }
     }
 

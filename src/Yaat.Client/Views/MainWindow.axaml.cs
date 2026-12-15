@@ -280,6 +280,7 @@ public partial class MainWindow : Window
         // otherwise. Mirrors the GridLayoutReset → ResetLiveGrid wiring pattern (viewmodel raises a
         // parameterless event, view forwards to the relevant control).
         vm.RequestCommandInputFocus += FocusActiveCommandInput;
+        vm.RequestCommandInputSelection += SelectActiveCommandInput;
 
         // A menu on another view starting a draw on the popped-out primary ground view brings its window forward.
         vm.RequestPrimaryGroundViewActivation += () => _groundViewWindow?.RestoreAndActivate();
@@ -4299,6 +4300,29 @@ public partial class MainWindow : Window
         else
         {
             _terminalWindow?.FocusCommandInput();
+        }
+    }
+
+    /// <summary>
+    /// Selects a favorite field in whichever command input is currently visible, routing like
+    /// <see cref="FocusActiveCommandInput"/>: the embedded view when the terminal is docked, the popped-out
+    /// <see cref="TerminalWindow"/>'s otherwise. Wired to <see cref="MainViewModel.RequestCommandInputSelection"/>.
+    /// </summary>
+    private void SelectActiveCommandInput(int start, int length)
+    {
+        if (DataContext is not MainViewModel vm)
+        {
+            return;
+        }
+
+        if (!vm.IsTerminalPoppedOut)
+        {
+            FocusActiveCommandInput();
+            this.FindControl<CommandInputView>("CommandInputView")?.SelectCommandInput(start, length);
+        }
+        else
+        {
+            _terminalWindow?.SelectCommandInput(start, length);
         }
     }
 

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.Models;
+using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
 using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
@@ -217,6 +218,264 @@ public class CommandInputViewTests
         TextBox textBox = Assert.IsType<TextBox>(box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault());
         textBox.Focus();
         HeadlessWindowExtensions.PumpDispatcher();
+    }
+
+    [AvaloniaFact]
+    public async Task FavoriteFields_TabThenEnter_MovesFields_AndSendsOnceNoneIsLeft()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        var favorite = new FavoriteCommand { Label = "Fields", CommandText = "CM &alt; DCT &fix" };
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            vm.StatusText = "Disconnected";
+
+            await vm.ExecuteFavoriteAsync(favorite);
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Equal("CM &alt; DCT &fix", box.Text);
+            Assert.Equal("&alt", box.SelectedText);
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "050");
+            HeadlessWindowExtensions.PumpDispatcher();
+            window.DispatchKey(Key.Tab);
+            Assert.Equal("CM 050; DCT &fix", box.Text);
+            Assert.Equal("&fix", box.SelectedText);
+
+            vm.StatusText = "Disconnected";
+            window.DispatchKey(Key.Enter);
+            Assert.Equal("Disconnected", vm.StatusText);
+            Assert.Equal("&fix", box.SelectedText);
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "EHF");
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Equal("CM 050; DCT EHF", box.Text);
+
+            window.DispatchKey(Key.Enter);
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Contains("No aircraft matched", vm.StatusText);
+            Assert.Equal("CM 050; DCT EHF", vm.CommandText.Trim());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Tab_WithUnfilledField_MovesToTheField_InsteadOfAcceptingAnOpenSuggestion()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        var favorite = new FavoriteCommand { Label = "DCT Field", CommandText = "DCT SU &fix" };
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            await vm.ExecuteFavoriteAsync(favorite);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            vm.CommandCaretIndex = 6;
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.True(vm.CommandInput.IsSuggestionsVisible, "precondition: a suggestion list is open");
+            Assert.NotEmpty(vm.CommandInput.Suggestions);
+
+            window.DispatchKey(Key.Tab);
+
+            Assert.Equal("DCT SU &fix", box.Text);
+            Assert.Equal("DCT SU &fix", vm.CommandText);
+            Assert.Equal("&fix", box.SelectedText);
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "EHF");
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Equal("DCT SU EHF", box.Text);
+
+            vm.CommandCaretIndex = vm.CommandText.Length;
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.True(vm.CommandInput.IsSuggestionsVisible, "precondition: a suggestion list is open with no field left");
+            int selected = Math.Max(vm.CommandInput.SelectedSuggestionIndex, 0);
+            string accepted = vm.CommandInput.Suggestions[selected].InsertText;
+
+            window.DispatchKey(Key.Tab);
+
+            Assert.Equal(accepted, vm.CommandText);
+            Assert.False(vm.CommandInput.IsSuggestionsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TypedAmpersandText_Enter_ReachesTheSendPath()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            box.Focus();
+            HeadlessWindowExtensions.PumpDispatcher();
+            vm.StatusText = "Disconnected";
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "SAY R&R");
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Equal("SAY R&R", vm.CommandText);
+
+            window.DispatchKey(Key.Enter);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Assert.NotEqual("Disconnected", vm.StatusText);
+            Assert.Equal("SAY R&R", vm.CommandText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RepeatedField_Enter_WithOpenSuggestion_SendsAsTyped_AndNeverAcceptsTheSuggestion()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        var favorite = new FavoriteCommand { Label = "Repeated", CommandText = "DCT &fix; CFIX &fix 080" };
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            vm.StatusText = "Disconnected";
+            await vm.ExecuteFavoriteAsync(favorite);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "SUN");
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Equal("DCT SUN; CFIX &fix 080", box.Text);
+            Assert.True(vm.CommandInput.IsSuggestionsVisible, "precondition: a fix suggestion is open");
+            Assert.NotEmpty(vm.CommandInput.Suggestions);
+
+            window.DispatchKey(Key.Enter);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Assert.Contains("No aircraft matched", vm.StatusText);
+            Assert.Equal("DCT SUN; CFIX SUN 080", vm.CommandText);
+            Assert.Equal("DCT SUN; CFIX SUN 080", box.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RepeatedField_Tab_WithOpenSuggestion_ReplacesTheOtherField_AndNeverAcceptsTheSuggestion()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        var favorite = new FavoriteCommand { Label = "Repeated", CommandText = "DCT &fix; CFIX &fix 080" };
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            await vm.ExecuteFavoriteAsync(favorite);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "SUN");
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.True(vm.CommandInput.IsSuggestionsVisible, "precondition: a fix suggestion is open");
+            Assert.NotEmpty(vm.CommandInput.Suggestions);
+
+            window.DispatchKey(Key.Tab);
+
+            Assert.Equal("DCT SUN; CFIX SUN 080", vm.CommandText);
+            Assert.Equal("DCT SUN; CFIX SUN 080", box.Text);
+            Assert.Equal(7, box.CaretIndex);
+            Assert.Equal("", box.SelectedText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RepeatedField_TabThenEnter_DismissesTheRecomputedSuggestion_AndSendsAsTyped()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: true);
+        var favorite = new FavoriteCommand { Label = "Repeated", CommandText = "DCT &fix; CFIX &fix 080" };
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            vm.Preferences.SetAutoExpandSuggestionOnEnter(true);
+            vm.StatusText = "Disconnected";
+            await vm.ExecuteFavoriteAsync(favorite);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Avalonia.Headless.HeadlessWindowExtensions.KeyTextInput(window, "SUN");
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.True(vm.CommandInput.IsSuggestionsVisible, "precondition: a fix suggestion is open");
+            Assert.NotEmpty(vm.CommandInput.Suggestions);
+
+            window.DispatchKey(Key.Tab);
+            Assert.Equal("DCT SUN; CFIX SUN 080", box.Text);
+            Assert.True(vm.Preferences.AutoExpandSuggestionOnEnter);
+
+            window.DispatchKey(Key.Enter);
+            HeadlessWindowExtensions.PumpDispatcher();
+
+            Assert.Contains("No aircraft matched", vm.StatusText);
+            Assert.Equal("DCT SUN; CFIX SUN 080", vm.CommandText);
+            Assert.Equal("DCT SUN; CFIX SUN 080", box.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Tab_StartsSearchAtTheCaret_FindsTheNextFieldAfterIt()
+    {
+        (Window window, CommandInputView view, MainViewModel vm) = await SetupInputViewAsync(connected: false);
+        var favorite = new FavoriteCommand { Label = "Three", CommandText = "A &a; B &b; C &c" };
+        try
+        {
+            TextBox box = FindCommandInput(view);
+            await vm.ExecuteFavoriteAsync(favorite);
+            HeadlessWindowExtensions.PumpDispatcher();
+            Assert.Equal("&a", box.SelectedText);
+
+            window.DispatchKey(Key.End);
+            for (int i = 0; i < 6; i++)
+            {
+                window.DispatchKey(Key.Left);
+            }
+
+            Assert.Equal(10, vm.CommandCaretIndex);
+            window.DispatchKey(Key.Tab);
+
+            Assert.Equal("&c", box.SelectedText);
+            Assert.Equal("A &a; B &b; C &c", vm.CommandText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task<(Window window, CommandInputView view, MainViewModel vm)> SetupInputViewAsync(bool connected)
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        await vm.NavDataInitialization.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        if (connected)
+        {
+            vm.IsConnected = true;
+            vm.ActiveRoomId = "room-1";
+        }
+
+        var view = new CommandInputView { DataContext = vm };
+        vm.RequestCommandInputSelection += view.SelectCommandInput;
+        var window = new Window
+        {
+            Width = 600,
+            Height = 200,
+            Content = view,
+        };
+        window.ShowAndRunLayout();
+        return (window, view, vm);
     }
 
     private static (Window window, CommandInputView view, MainViewModel vm) SetupInputView()

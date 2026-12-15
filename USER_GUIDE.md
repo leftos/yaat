@@ -3580,7 +3580,7 @@ Open **Settings › Macros** to create, edit, and manage macros. Each macro has 
 4. Press **OK** to save the macro and close Settings.
 5. Select an aircraft on the OAK ramp, then type `!OAK30TRM` and press Enter — the aircraft is cleared to taxi via W, V, T.
 
-Macros are well suited to multi-step procedures that you want to invoke as a single token. Use favorites (below) for one-click presets that don't require typing.
+Macros are well suited to multi-step procedures that you want to invoke as a single token. Use favorites (below) for one-click presets that don't require typing; a favorite can still ask for a value through [fields](#favorite-fields).
 
 #### Parameters
 
@@ -3639,8 +3639,8 @@ The favorites bar sits below the command input and provides quick-access buttons
 
 ![Favorites bar](docs/user-guide/img/favorites-bar.png)
 
-- **Click** a favorite to execute immediately. If text is in the command input (e.g., a callsign), the favorite command is appended.
-- **Ctrl+Click** a favorite to append its command text without sending (joined with `,`).
+- **Click** a favorite to execute immediately. If text is in the command input (e.g., a callsign), the favorite command is appended. A favorite with [fields](#favorite-fields) is loaded into the command box instead.
+- **Ctrl+Click** a favorite to append its command text without sending (joined with `,`). On a favorite with fields it also selects the first field.
 - **Right-click** a favorite to edit its label, command text, ground override, category, which sets it's in, button colors, button height, or delete it. An open edit (or add) flyout stays open when the bar refreshes underneath it, for example when the selected aircraft is deleted or you pick another aircraft; the refresh happens once you close it. The category list offers **All** besides the four tabs: an **All** favorite shows on every tab of the panel.
 - Click **+** to add a new favorite.
 - **View > Bars > Favorites bar** (**Ctrl+Shift+F**) hides or shows the bar (in the main window, or in the Terminal window when the Terminal is popped out). The pop-out panel keeps working while the bar is hidden. The setting is remembered across sessions and captured by layouts.
@@ -3663,6 +3663,14 @@ The favorites bar sits below the command input and provides quick-access buttons
 ![Favorites panel](docs/user-guide/img/favorites-panel.png)
 
 Each favorite has a **label** (displayed on the button) and **command text** (the command to execute). A favorite can also have an optional **ground command override**. When the selected aircraft is on the ground, that override is sent instead of the default command.
+
+#### Favorite fields
+
+A favorite's command text may hold the placeholders a [macro](#parameters) takes, `&1` or `&name` (for example `FH &hdg, CM &alt`). Clicking it loads the text into the command box with the first field selected instead of sending it. Type a value, then press **Tab** to go to the next field (after the last it wraps to the first) or **Enter** to jump to a field that is still empty. While a field is still to fill, Tab and Enter accept no suggestion; Enter sends the command once no field is left.
+
+One value fills every field of the same name, and a field left blank comes back as `&name`. **Ctrl+Click** (**Cmd+Click** on a Mac) appends the text as before and selects its first field. Clicking another favorite while a field is empty adds it to the box and sends nothing.
+
+In an aircraft's right-click menu, **Favorite Commands**, a favorite with fields selects that aircraft and replaces the command box's text with the favorite's. `$1` is not a field, and an `&` you type by hand is sent as it is. A favorite without fields is sent at once.
 
 #### Favorite Sets
 
