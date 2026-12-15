@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.21.5-beta [2026/12/14]
+
+### Highlights
+
+- Pattern entries and CVA take a downwind width and an "at or above" altitude, such as "ERD 29R 3 A025"; CNCLALT cancels the altitude.
+- Go-arounds fly the published missed approach as charted: along the final to the missed approach point, turning as coded, over fly-over fixes.
+- The Radar adds CRC's LLL, RR, WX and PREF keys, Home and Ctrl+F6, with STARS middle click and ERAM target clicks working as in CRC.
+- Browser vStrips and vTDLS keep their room and strips across a dropped connection.
 
 ### Added
 
@@ -9,7 +16,7 @@
 - CNCLALT cancels that restriction, as do CM, DM, a landing clearance or a go-around; left in place, the pilot asks lower once, then goes around.
 - The Radar adds CRC's LLL, RR, WX and PREF prompt keys, Home for .CONTACTME, Ctrl+F6 for .FP, and ERAM QD and WR.
 - "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
-- Issuing a CAPP on a vector steeper than 7110.65 allows warns the instructor with the cut and the limit.
+- Issuing a CAPP on a vector steeper than 7110.65 allows shows a terminal warning with the cut and the limit.
 - Hold short (HS) works on a FOLLOWG follower as a limit on the follow: it holds there, and CROSS or RES resumes the follow.
 
 ### Changed
@@ -18,7 +25,7 @@
 - On the Radar, only a key press starts STARS key commands such as MIN, MF and INIT, shown with CRC's prompt; typed words start nothing.
 - ELB and ERB take a final distance only after the runway, such as "ELB 28R 3"; a lone number such as "ELB 4" is a runway.
 - GA is never refused for position: outside the final approach fix the aircraft flies present heading and climbs to at least 2,000 ft above the field.
-- GA inside the final approach fix while still off the course joins the course before flying the published missed approach; a GA altitude under 500 ft above the airport is refused.
+- Any go-around inside the final approach fix while off the course joins it before the published missed approach; a GA altitude under 500 ft above the airport is refused.
 - Approach types come from the CIFP data: RNP, localizer back course and circling approaches show and read back their real type, and RNAV shorthand prefers RNAV (GPS).
 - APPS lists each approach by its spoken name with its id, such as "ILS runway 30 (I30)", and SEAPP names the published approach.
 - A go-around on a published missed approach tracks the final approach course to the missed approach point before turning, and an ILS go-around waits for the runway threshold.
@@ -39,7 +46,6 @@
 - In STARS, typing a callsign and slewing a target with no flight plan files a VFR plan and starts the track, as vNAS does.
 - In STARS, slewing a typed runway such as 29L sets scratchpad 1 instead of ILL POS; only a digit plus letter, like 2B, hands off.
 - DCT, TLDCT, TRDCT and ADCT to a fix on the filed route are no longer refused for the route fixes chained after it, such as a filed STAR's.
-- A visual approach cleared from beyond the final joins the pattern ahead of the aircraft, never turning back to a point behind it.
 - A vectored approach intercept still closing on the course no longer gives up after a fixed 3 minutes.
 - PUSH onto a taxiway that ends short of the push, such as Oakland stand 24 PUSH TE FACE S, pushes back, turns near the taxiway and pulls onto its end.
 - The approach report grades the glideslope at the final approach fix on an offset final course, and at the new runway after a sidestep before the fix.

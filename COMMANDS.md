@@ -561,6 +561,7 @@ The restriction covers only codes YAAT chooses on its own. `SQ {code}` still mak
 | Left 270 | `L270` | — | — |
 | Right 270 | `R270` | — | — |
 | Cancel 270 | `NO270` | — | — |
+| Cancel altitude floor | `CNCLALT` | — | — |
 | Plan 270 | `P270` | `PLAN270` | — |
 | Pattern size | `PS 1.5` | `PATTSIZE` | — |
 | S-turns (init L) | `MLS` | — | — |
@@ -1347,6 +1348,8 @@ After a takeoff clearance, an on-ground `MRT`/`MLT` re-states the clearance as c
 A go-around on a published missed approach first tracks the final approach course, wind-corrected, to the missed approach point (the MAP fix, or the threshold when the MAP is a runway fix) and climbs meanwhile; it turns only past the MAP. A first leg to a fix hands over at the MAP or 400 ft above the field, whichever is later; a coded CA/VA/FA altitude turns at that altitude past the MAP, a CA or FA course held as a track in the wind and a VA heading flown as it is. A go-around with a heading, `RH` or `MLT`/`MRT` waits for no MAP.
 
 A coded VI or CI leg flies its heading or course until it intercepts the course into the next fix, then tracks it to the fix (one that can never intercept goes direct to the fix); a closing VM or FM leg after the last fix is flown until you vector the aircraft. A `DCT` to a missed fix flies direct to it.
+
+Each missed-approach leg turns the way the procedure codes it, the long way round when the coded turn is over 150° (up to 270°). A fix followed by a coded turn of 170° or more is flown over before turning. After a `DCT` to a mid-missed fix, the turn there is the short way. On the approach and the missed approach, a fix the procedure publishes as fly-over is flown over before the turn, not anticipated.
 
 The aircraft holds indefinitely until given further instructions. If the procedure has no holding leg, the aircraft completes the MAP fix sequence and awaits vectors. Visual approaches and pattern traffic have no published missed approach and use the generic go-around behavior instead.
 
@@ -2797,7 +2800,7 @@ Make an aircraft broadcast information. Output uses spoken pilot phraseology per
 | `SAY text` | Aircraft broadcasts the text verbatim (alias: `SAYF`) |
 | `SSPD` | Aircraft reports current speed (e.g. `two five zero knots`; includes Mach at/above FL240) |
 | `SMACH` | Aircraft reports current Mach number (e.g. `Mach point seven eight`) |
-| `SEAPP` | Aircraft reports expected approach (e.g. `Expecting the ILS one niner left approach`) or `Negative, no approach assigned`; for an expected visual, `Expecting the visual approach runway 28R` |
+| `SEAPP` | Aircraft reports expected approach (e.g. `Expecting the ILS 19L approach`) or `Negative, no approach assigned`; for an expected visual, `Expecting the visual approach runway 28R` |
 | `SALT` (alias `VALT`) | Aircraft reports altitude: `Level five thousand`, `Leaving five thousand three hundred for eight thousand`, or the plain present altitude when it is inside a controller at-or-below band. In solo training the answer is a pilot readback queued on the frequency after the readbacks of the commands before it; "say altitude" itself is never read back. Spoken "verify (your) altitude" maps to `SALT` |
 | `SHDG` | Aircraft reports heading (e.g. `Heading two seven zero, direct MENLO`) |
 | `SPOS` | Aircraft reports position relative to a fix on its filed route, DCT queue, or departure/destination airport, with a parenthetical airport reference when the anchor is a fix (e.g. `one two miles east of WAITZ (three zero miles east of KOAK)`). Falls back to the nearest sizeable airport when off-route. |
