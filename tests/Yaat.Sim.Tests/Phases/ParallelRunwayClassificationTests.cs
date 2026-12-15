@@ -139,6 +139,7 @@ public class ParallelRunwayClassificationTests
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = pattern.Designator,

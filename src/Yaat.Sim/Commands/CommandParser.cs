@@ -943,6 +943,7 @@ public static class CommandParser
             MakeShortApproach when arg is null => PR.Ok(new MakeShortApproachCommand()),
             MakeNormalApproach when arg is null => PR.Ok(new MakeNormalApproachCommand()),
             Cancel270 when arg is null => PR.Ok(new Cancel270Command()),
+            CancelAltitudeRestriction when arg is null => PR.Ok(new CancelAltitudeRestrictionCommand()),
             PatternSize when arg is not null => PR.Ok(ParsePatternSize(arg)),
             MakeLeftSTurns => PR.Ok(ParseSTurns(arg, TurnDirection.Left)),
             MakeRightSTurns => PR.Ok(ParseSTurns(arg, TurnDirection.Right)),

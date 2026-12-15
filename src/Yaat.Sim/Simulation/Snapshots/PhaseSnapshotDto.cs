@@ -37,6 +37,17 @@ public sealed class PhaseListDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? CircuitPatternAltitudeFt { get; init; }
 
+    // The controller's "at or above" altitude for the circuit or visual approach being flown (PhaseList.PatternAltitudeFloorFt). Not
+    // `required`: absent on older snapshots, where none is set; and not written while null, so a snapshot with none — every snapshot 0
+    // — serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PatternAltitudeFloorFt { get; init; }
+
+    // Whether the pilot has asked for lower under that floor (PhaseList.PatternAltitudeFloorAskedLower). Not written while false, so a
+    // snapshot that never asked serializes as it did before the field existed; an older snapshot reads false.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PatternAltitudeFloorAskedLower { get; init; }
+
     // The option modifier's altitude change deferred to the runway-transition circuit (PhaseList.TransitionPatternAltitude). Not
     // `required`: absent on older snapshots, where none is armed; and not written while null, so a snapshot with none armed — every
     // snapshot 0 — serializes exactly as it did before the field existed (yaat-server pins snapshot 0's hash).

@@ -108,6 +108,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
                 aircraft,
                 new EnterPatternRequest
                 {
+                    AtOrAboveFt = null,
                     RequestedDirection = null,
                     EntryLeg = PatternEntryLeg.Final,
                     RunwayId = "28L",
@@ -180,6 +181,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
                 aircraft,
                 new EnterPatternRequest
                 {
+                    AtOrAboveFt = null,
                     RequestedDirection = null,
                     EntryLeg = PatternEntryLeg.Final,
                     RunwayId = "28L",
@@ -257,6 +259,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -299,6 +302,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -340,6 +344,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -377,6 +382,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -414,6 +420,7 @@ public class Issue284EnterFinalFromBaseTests(ITestOutputHelper output)
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",

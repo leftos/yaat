@@ -182,11 +182,12 @@ public static class PhraseologyVerbalizer
             );
         }
 
-        // ELD/ERD with a downwind width read back as the plain entry, then the width ("…, three mile downwind").
-        if (DownwindWidthOf(cmd) is ({ } widthNm, { } plainEntry))
+        // ELD/ERD with a downwind width, and an entry or CVA with an "at or above" altitude, read back as the plain clearance,
+        // then the width ("…, three mile downwind"), then the floor ("…, at or above two thousand five hundred").
+        if (ClearanceTailOf(cmd, fmt) is ({ } tail, { } plainEntry))
         {
             string? entry = VerbalizeCore(plainEntry, request, fmt, out offeredQuietRows);
-            return entry is null ? null : $"{entry}, {fmt.Miles(widthNm)} mile downwind";
+            return entry is null ? null : $"{entry}{tail}";
         }
 
         if (RenderDirectClause(cmd, fmt) is { } direct)
@@ -720,6 +721,7 @@ public static class PhraseologyVerbalizer
             MakeLeft270Command => fmt.Form(new PilotSpeechText("make left 270", "make left two seventy")),
             MakeRight270Command => fmt.Form(new PilotSpeechText("make right 270", "make right two seventy")),
             Cancel270Command => fmt.Form(new PilotSpeechText("cancel the 270", "cancel the two seventy")),
+            CancelAltitudeRestrictionCommand => fmt.Form(new PilotSpeechText("altitude restriction canceled", "altitude restriction canceled")),
             _ => null,
         };
 
@@ -1890,6 +1892,43 @@ public static class PhraseologyVerbalizer
         string leading = SpellDigit((char)('0' + hundreds));
         return remainder == 0 ? $"{leading} hundred" : $"{leading} {TwoDigitWords(remainder)}";
     }
+
+    /// <summary>
+    /// The clause read back after an entry or CVA, with the same clearance without it: the "at or above" floor first (it is read
+    /// last, after a width), else an ELD/ERD downwind width; null for neither.
+    /// </summary>
+    private static (string Tail, ParsedCommand PlainEntry)? ClearanceTailOf(ParsedCommand cmd, CaptureFormatter fmt)
+    {
+        if (FloorOf(cmd) is ({ } floorFt, { } plainClearance))
+        {
+            return ($", at or above {fmt.Altitude((int)floorFt)}", plainClearance);
+        }
+
+        return DownwindWidthOf(cmd) is ({ } widthNm, { } plainEntry) ? ($", {fmt.Miles(widthNm)} mile downwind", plainEntry) : null;
+    }
+
+    /// <summary>The "at or above" floor of an entry or CVA that carries one, with the same clearance without it; null otherwise.</summary>
+    private static (double FloorFt, ParsedCommand PlainClearance)? FloorOf(ParsedCommand cmd) => DownwindOrBaseFloorOf(cmd) ?? OtherEntryFloorOf(cmd);
+
+    private static (double FloorFt, ParsedCommand PlainClearance)? DownwindOrBaseFloorOf(ParsedCommand cmd) =>
+        cmd switch
+        {
+            EnterLeftDownwindCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            EnterRightDownwindCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            EnterLeftBaseCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            EnterRightBaseCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            _ => null,
+        };
+
+    private static (double FloorFt, ParsedCommand PlainClearance)? OtherEntryFloorOf(ParsedCommand cmd) =>
+        cmd switch
+        {
+            EnterLeftCrosswindCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            EnterRightCrosswindCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            EnterFinalCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            ClearedVisualApproachCommand { AtOrAboveFt: { } f } c => (f, c with { AtOrAboveFt = null }),
+            _ => null,
+        };
 
     /// <summary>The downwind width of an ELD/ERD that carries one, with the same entry without it; null otherwise.</summary>
     private static (double WidthNm, ParsedCommand PlainEntry)? DownwindWidthOf(ParsedCommand cmd) =>

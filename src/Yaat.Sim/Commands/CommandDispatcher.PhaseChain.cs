@@ -2,6 +2,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 
@@ -167,10 +168,32 @@ public static partial class CommandDispatcher
         {
             ClearPhaseChainKeepingDepartureClearance(aircraft, cancelledBy);
         }
+        else if (commands.Any(c => c is ClearedVisualApproachCommand))
+        {
+            ClearPhaseChainKeepingFloor(aircraft, cancelledBy);
+        }
         else
         {
             ClearPhaseChain(aircraft, cancelledBy);
         }
+    }
+
+    /// <summary>
+    /// <see cref="ClearPhaseChain"/> for a block holding a visual approach clearance, which keeps the controller's "at or above"
+    /// altitude (<see cref="PhaseList.PatternAltitudeFloorFt"/>) unless it gives its own: a floor in force is left on an empty
+    /// <see cref="PhaseList"/> for the clearance to carry.
+    /// </summary>
+    private static void ClearPhaseChainKeepingFloor(AircraftState aircraft, string cancelledBy)
+    {
+        PhaseList? previous = aircraft.Phases;
+        ClearPhaseChain(aircraft, cancelledBy);
+        if (previous?.PatternAltitudeFloorFt is null)
+        {
+            return;
+        }
+
+        aircraft.Phases = new PhaseList();
+        PatternAltitudeFloor.CarryOnto(previous, aircraft.Phases);
     }
 
     /// <summary>
@@ -308,7 +331,10 @@ public static partial class CommandDispatcher
     {
         ClearanceType? clearance = aircraft.Phases?.LandingClearance;
         string? clearedRunwayId = aircraft.Phases?.ClearedRunwayId;
-        string clearedSummary = ReplacePhaseChain(aircraft, new PhaseList { LandingClearance = clearance, ClearedRunwayId = clearedRunwayId });
+        var replacement = new PhaseList { LandingClearance = clearance, ClearedRunwayId = clearedRunwayId };
+        // The controller's "at or above" altitude stands until it is cancelled; FOLLOW does not cancel it.
+        PatternAltitudeFloor.CarryOnto(aircraft.Phases, replacement);
+        string clearedSummary = ReplacePhaseChain(aircraft, replacement);
 
         string kept = clearance is null ? "" : ", landing clearance kept";
         aircraft.PendingWarnings.Add($"{aircraft.Callsign} {clearedSummary} cancelled by {cancelledBy}{kept}");
@@ -322,7 +348,10 @@ public static partial class CommandDispatcher
     /// </summary>
     private static void ClearPhaseChainDroppingClearance(AircraftState aircraft, string oldRunway)
     {
-        string clearedSummary = ReplacePhaseChain(aircraft, new PhaseList());
+        var replacement = new PhaseList();
+        // The landing clearance goes with its runway; the controller's "at or above" altitude stands until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(aircraft.Phases, replacement);
+        string clearedSummary = ReplacePhaseChain(aircraft, replacement);
         aircraft.PendingWarnings.Add(FollowVoidedClearanceWarning(aircraft, clearedSummary, oldRunway));
     }
 

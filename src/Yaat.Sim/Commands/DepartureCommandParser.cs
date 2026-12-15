@@ -568,24 +568,35 @@ internal static class DepartureCommandParser
     }
 
     /// <summary>
-    /// Disambiguates a single argument as runway or no-arg for EF.
+    /// Disambiguates a single argument as runway or no-arg for ELC/ERC/EF, after taking out an "at or above" floor token
+    /// (<see cref="PatternFloorToken"/>).
     /// </summary>
     internal static PR ParsePatternRunwayEntry(string? arg, Func<string?, ParsedCommand> factory)
     {
-        if (arg is null)
+        if (!PatternFloorToken.TryStrip(arg, out string? rest, out double? floorFt, out string? error, static _ => false))
         {
-            return PR.Ok(factory(null));
+            return PR.Fail(error);
         }
 
-        string token = arg.Trim();
-        if (token.Length == 0)
-        {
-            return PR.Ok(factory(null));
-        }
-
-        // Treat the argument as a runway identifier
-        return PR.Ok(factory(token.ToUpperInvariant()));
+        ParsedCommand entry = PatternRunwayEntry(rest, factory);
+        return PR.Ok(floorFt is { } ft ? WithRunwayEntryFloor(entry, ft) : entry);
     }
+
+    private static ParsedCommand PatternRunwayEntry(string? arg, Func<string?, ParsedCommand> factory)
+    {
+        string token = (arg ?? "").Trim();
+        return token.Length == 0 ? factory(null) : factory(token.ToUpperInvariant());
+    }
+
+    /// <summary>An ELC/ERC/EF entry with its "at or above" floor.</summary>
+    private static ParsedCommand WithRunwayEntryFloor(ParsedCommand entry, double floorFt) =>
+        entry switch
+        {
+            EnterLeftCrosswindCommand elc => elc with { AtOrAboveFt = floorFt },
+            EnterRightCrosswindCommand erc => erc with { AtOrAboveFt = floorFt },
+            EnterFinalCommand ef => ef with { AtOrAboveFt = floorFt },
+            _ => entry,
+        };
 
     /// <summary>The narrowest downwind width ELD/ERD take, in NM (the PS range).</summary>
     internal const double MinDownwindWidthNm = 0.25;
@@ -594,22 +605,28 @@ internal static class DepartureCommandParser
     internal const double MaxDownwindWidthNm = 10.0;
 
     /// <summary>
-    /// Disambiguates arguments for ELD/ERD: [runway [width]]. A lone argument is always the runway (upper-cased, checked at
-    /// dispatch); a width comes only after a runway and must lie in <see cref="MinDownwindWidthNm"/>..<see cref="MaxDownwindWidthNm"/>.
+    /// Disambiguates arguments for ELD/ERD: [runway [width]], with an "at or above" floor token anywhere
+    /// (<see cref="PatternFloorToken"/>). A lone argument is always the runway (upper-cased, checked at dispatch); a width comes
+    /// only after a runway and must lie in <see cref="MinDownwindWidthNm"/>..<see cref="MaxDownwindWidthNm"/>.
     /// </summary>
     internal static PR ParsePatternDownwindEntry(string? arg, bool right)
     {
-        string[] tokens = (arg ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!PatternFloorToken.TryStrip(arg, out string? rest, out double? floorFt, out string? error, static _ => false))
+        {
+            return PR.Fail(error);
+        }
+
+        string[] tokens = (rest ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return tokens.Length switch
         {
-            0 => PR.Ok(DownwindEntry(right, null, null)),
-            1 => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null)),
-            2 => DownwindWidthEntry(right, tokens[0].ToUpperInvariant(), tokens[1]),
+            0 => PR.Ok(DownwindEntry(right, null, null, floorFt)),
+            1 => PR.Ok(DownwindEntry(right, tokens[0].ToUpperInvariant(), null, floorFt)),
+            2 => DownwindWidthEntry(right, tokens[0].ToUpperInvariant(), tokens[1], floorFt),
             _ => PR.Fail($"invalid downwind entry args '{arg}'"),
         };
     }
 
-    private static PR DownwindWidthEntry(bool right, string? runwayId, string widthArg)
+    private static PR DownwindWidthEntry(bool right, string? runwayId, string widthArg, double? floorFt)
     {
         if (
             !double.TryParse(widthArg, NumberStyles.Float, CultureInfo.InvariantCulture, out double width)
@@ -620,34 +637,33 @@ internal static class DepartureCommandParser
             return PR.Fail($"invalid downwind width '{widthArg}' (0.25 to 10 NM)");
         }
 
-        return PR.Ok(DownwindEntry(right, runwayId, width));
+        return PR.Ok(DownwindEntry(right, runwayId, width, floorFt));
     }
 
-    private static ParsedCommand DownwindEntry(bool right, string? runwayId, double? widthNm) =>
-        right ? new EnterRightDownwindCommand(runwayId, widthNm) : new EnterLeftDownwindCommand(runwayId, widthNm);
+    private static ParsedCommand DownwindEntry(bool right, string? runwayId, double? widthNm, double? floorFt) =>
+        right ? new EnterRightDownwindCommand(runwayId, widthNm, floorFt) : new EnterLeftDownwindCommand(runwayId, widthNm, floorFt);
 
     /// <summary>
-    /// Disambiguates arguments for ELB/ERB: [runway [distance]]. A lone argument is always the runway (upper-cased, checked at
-    /// dispatch), so ELB 4 is runway 4; a final distance comes only after a runway.
+    /// Disambiguates arguments for ELB/ERB: [runway [distance]], with an "at or above" floor token anywhere
+    /// (<see cref="PatternFloorToken"/>). A lone argument is always the runway (upper-cased, checked at dispatch), so ELB 4 is
+    /// runway 4; a final distance comes only after a runway.
     /// </summary>
     internal static PR ParsePatternBaseEntry(string? arg, bool right = false)
     {
-        if (arg is null)
+        if (!PatternFloorToken.TryStrip(arg, out string? rest, out double? floorFt, out string? error, static _ => false))
         {
-            return PR.Ok(right ? new EnterRightBaseCommand() : new EnterLeftBaseCommand());
+            return PR.Fail(error);
         }
 
-        string[] tokens = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
+        string[] tokens = (rest ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length == 0)
         {
-            return PR.Ok(right ? new EnterRightBaseCommand() : new EnterLeftBaseCommand());
+            return PR.Ok(BaseEntry(right, null, null, floorFt));
         }
 
         if (tokens.Length == 1)
         {
-            string runwayId = tokens[0].ToUpperInvariant();
-            return PR.Ok(right ? new EnterRightBaseCommand(runwayId) : new EnterLeftBaseCommand(runwayId));
+            return PR.Ok(BaseEntry(right, tokens[0].ToUpperInvariant(), null, floorFt));
         }
 
         if (tokens.Length == 2)
@@ -658,9 +674,12 @@ internal static class DepartureCommandParser
                 return PR.Fail($"invalid base entry distance '{tokens[1]}'");
             }
 
-            return PR.Ok(right ? new EnterRightBaseCommand(rwy, dist2) : new EnterLeftBaseCommand(rwy, dist2));
+            return PR.Ok(BaseEntry(right, rwy, dist2, floorFt));
         }
 
         return PR.Fail($"invalid base entry args '{arg}'");
     }
+
+    private static ParsedCommand BaseEntry(bool right, string? runwayId, double? finalDistanceNm, double? floorFt) =>
+        right ? new EnterRightBaseCommand(runwayId, finalDistanceNm, floorFt) : new EnterLeftBaseCommand(runwayId, finalDistanceNm, floorFt);
 }

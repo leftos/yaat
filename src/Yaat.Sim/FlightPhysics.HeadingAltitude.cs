@@ -541,7 +541,8 @@ public static partial class FlightPhysics
 
     /// <summary>
     /// The altitude <see cref="UpdateAltitude"/> is currently flying toward, folding the VFR
-    /// floor/ceiling band into <see cref="ControlTargets.TargetAltitude"/>. Null means the
+    /// floor/ceiling band and the circuit's "at or above" floor (<see cref="Phases.PhaseList.PatternAltitudeFloorFt"/>) into
+    /// <see cref="ControlTargets.TargetAltitude"/>. Null means the
     /// aircraft is level and has nowhere to go — which is why command handlers gate on this
     /// rather than on <c>TargetAltitude</c> alone.
     /// </summary>
@@ -552,6 +553,8 @@ public static partial class FlightPhysics
         {
             goal = goal is null ? (aircraft.Altitude < floor - AltitudeSnapFt ? floor : null) : Math.Max(goal.Value, floor);
         }
+
+        goal = Phases.Pattern.PatternAltitudeFloor.FoldIntoGoal(goal, aircraft.Altitude, aircraft.Phases, AltitudeSnapFt);
 
         if (aircraft.Targets.AltitudeCeiling is { } ceiling)
         {

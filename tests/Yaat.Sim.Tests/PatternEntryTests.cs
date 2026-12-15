@@ -159,6 +159,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -216,6 +217,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -248,6 +250,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -279,6 +282,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -320,6 +324,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -355,6 +360,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -385,6 +391,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -418,6 +425,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -453,6 +461,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -481,6 +490,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -520,6 +530,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -549,6 +560,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -601,6 +613,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -634,6 +647,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -697,6 +711,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -746,6 +761,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -792,6 +808,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = leg,
                 RunwayId = "28R",
@@ -828,6 +845,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -863,6 +881,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -894,6 +913,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -941,6 +961,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -971,6 +992,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1117,6 +1139,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = null,
@@ -1146,6 +1169,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1197,6 +1221,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1247,6 +1272,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1277,6 +1303,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1328,6 +1355,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "12",
@@ -1379,6 +1407,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1438,6 +1467,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1508,6 +1538,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1554,6 +1585,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1597,6 +1629,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1640,6 +1673,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1705,6 +1739,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1761,6 +1796,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1795,6 +1831,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1834,6 +1871,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1865,6 +1903,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -1902,6 +1941,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -2190,6 +2230,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -2466,6 +2507,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -2507,6 +2549,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -2547,6 +2590,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -2661,6 +2705,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -2846,6 +2891,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28L",
@@ -2984,6 +3030,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28L",
@@ -3015,6 +3062,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3049,6 +3097,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3101,6 +3150,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3132,6 +3182,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3174,6 +3225,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3215,6 +3267,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3262,6 +3315,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3297,6 +3351,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3334,6 +3389,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -3376,6 +3432,7 @@ public class PatternEntryTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",

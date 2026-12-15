@@ -502,6 +502,7 @@ public class Issue210UpwindLengthTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28L",

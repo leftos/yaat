@@ -99,6 +99,7 @@ public class VfrShortFinalRunwayChangeTests(ITestOutputHelper output)
                 aircraft,
                 new EnterPatternRequest
                 {
+                    AtOrAboveFt = null,
                     RequestedDirection = PatternDirection.Left,
                     EntryLeg = PatternEntryLeg.Final,
                     RunwayId = "28L",
@@ -172,6 +173,7 @@ public class VfrShortFinalRunwayChangeTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -229,6 +231,7 @@ public class VfrShortFinalRunwayChangeTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",

@@ -107,6 +107,7 @@ public class PatternEntryPreservesLandingClearanceTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -126,6 +127,7 @@ public class PatternEntryPreservesLandingClearanceTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -164,6 +166,7 @@ public class PatternEntryPreservesLandingClearanceTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",

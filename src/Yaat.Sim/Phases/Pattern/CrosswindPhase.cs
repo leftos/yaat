@@ -148,7 +148,7 @@ public sealed class CrosswindPhase : Phase
         }
         else if (ctx.Aircraft.Altitude < Waypoints.PatternAltitude - ClimbToPatternBelowFt)
         {
-            ctx.Targets.TargetAltitude = Waypoints.PatternAltitude;
+            ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, Waypoints.PatternAltitude);
             ctx.Targets.DesiredVerticalRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
         }
 

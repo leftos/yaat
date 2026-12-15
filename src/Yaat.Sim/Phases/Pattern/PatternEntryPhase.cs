@@ -99,6 +99,9 @@ public sealed class PatternEntryPhase : Phase
     public override void OnStart(PhaseContext ctx)
     {
         ctx.Targets.NavigationRoute.Clear();
+        // The controller's "at or above" altitude raises the entry's level, the PTN-ENTRY restriction with it, so the descent
+        // planner stops at the floor too.
+        double entryAltitudeFt = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, PatternAltitude);
 
         if (LeadInLat is not null && LeadInLon is not null)
         {
@@ -119,7 +122,7 @@ public sealed class PatternEntryPhase : Phase
             {
                 Position = new LatLon(EntryLat, EntryLon),
                 Name = PatternEntryTargetName,
-                AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.At, (int)PatternAltitude)
+                AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.At, (int)entryAltitudeFt)
                 {
                     Source = CifpAltitudeRestrictionSource.System,
                 },
@@ -134,8 +137,8 @@ public sealed class PatternEntryPhase : Phase
 
         // Set target altitude; UpdateDescentPlanning in FlightPhysics computes
         // the required descent rate from the AltitudeRestriction on PTN-ENTRY.
-        ctx.Targets.TargetAltitude = PatternAltitude;
-        if (ctx.Aircraft.Altitude < PatternAltitude - 100)
+        ctx.Targets.TargetAltitude = entryAltitudeFt;
+        if (ctx.Aircraft.Altitude < entryAltitudeFt - 100)
         {
             ctx.Targets.DesiredVerticalRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
         }

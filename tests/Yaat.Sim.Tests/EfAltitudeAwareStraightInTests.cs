@@ -129,6 +129,7 @@ public class EfAltitudeAwareStraightInTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",

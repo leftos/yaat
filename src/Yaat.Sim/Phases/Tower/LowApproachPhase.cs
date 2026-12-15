@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -172,8 +173,9 @@ public sealed class LowApproachPhase : Phase
         {
             // Level at the floor: a high aircraft settles down to it without diving; one at or below it
             // holds its own altitude and never climbs up to the category floor during the hold. A restriction
-            // (AtOrAboveFt) is a clearance limit, so an aircraft below it climbs to it at its normal rate.
-            double floor = FloorMsl(_fieldElevation, ctx.Category);
+            // (AtOrAboveFt) is a clearance limit, so an aircraft below it climbs to it at its normal rate. The controller's
+            // "at or above" altitude (PatternAltitudeFloor) raises both the same way.
+            double floor = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, FloorMsl(_fieldElevation, ctx.Category));
             if (ctx.Aircraft.Altitude > floor + FlightPhysics.AltitudeSnapFt)
             {
                 ctx.Targets.TargetAltitude = floor;
@@ -181,7 +183,10 @@ public sealed class LowApproachPhase : Phase
             }
             else
             {
-                ctx.Targets.TargetAltitude = HoldAltitudeMsl(_fieldElevation, ctx.Category, pathAltitudeFt: null, ctx.Aircraft.Altitude);
+                ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(
+                    ctx.Aircraft.Phases,
+                    HoldAltitudeMsl(_fieldElevation, ctx.Category, pathAltitudeFt: null, ctx.Aircraft.Altitude)
+                );
                 ctx.Targets.DesiredVerticalRate = null;
             }
 

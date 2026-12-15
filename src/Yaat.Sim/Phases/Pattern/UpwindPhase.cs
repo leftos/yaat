@@ -107,7 +107,7 @@ public sealed class UpwindPhase : Phase
 
         // Climb to pattern altitude — or, for a pattern-exit departure, continue the takeoff-rate
         // climb toward the assigned/cruise altitude without leveling off.
-        ctx.Targets.TargetAltitude = DepartureClimbTargetFt ?? Waypoints.PatternAltitude;
+        ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, DepartureClimbTargetFt ?? Waypoints.PatternAltitude);
         ctx.Targets.DesiredVerticalRate = AircraftPerformance.InitialClimbRate(ctx.AircraftType, ctx.Category);
         RecordOrKeepAltitudeBaseline(ctx);
 

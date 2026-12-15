@@ -124,6 +124,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -162,6 +163,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -199,6 +201,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -236,6 +239,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -281,6 +285,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -327,6 +332,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -374,6 +380,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -423,6 +430,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -485,6 +493,7 @@ public class ErbElbNoDistanceTests : IDisposable
     private static EnterPatternRequest BaseRequest(PatternDirection direction, double? finalDistanceNm) =>
         new()
         {
+            AtOrAboveFt = null,
             RequestedDirection = direction,
             EntryLeg = PatternEntryLeg.Base,
             RunwayId = "28R",
@@ -508,6 +517,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -547,6 +557,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -578,6 +589,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -613,6 +625,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -645,6 +658,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -680,6 +694,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -708,6 +723,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -740,6 +756,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -778,6 +795,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",
@@ -809,6 +827,7 @@ public class ErbElbNoDistanceTests : IDisposable
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28R",

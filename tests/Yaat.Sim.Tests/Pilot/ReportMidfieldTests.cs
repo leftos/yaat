@@ -646,6 +646,7 @@ public class ReportMidfieldTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",

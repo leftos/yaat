@@ -34,7 +34,7 @@ public class CvaGrammarTests
 
         Assert.True(result.IsSuccess, result.Reason);
         ClearedVisualApproachCommand cva = Assert.IsType<ClearedVisualApproachCommand>(result.Value);
-        Assert.Equal(new ClearedVisualApproachCommand(runway, airport, direction, follow, force), cva);
+        Assert.Equal(new ClearedVisualApproachCommand(runway, airport, direction, follow, force, null), cva);
     }
 
     /// <summary>

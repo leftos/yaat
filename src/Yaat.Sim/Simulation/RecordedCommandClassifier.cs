@@ -310,6 +310,7 @@ public static class RecordedCommandClassifier
                 or AssumeCommand
                 or BreakConflictCommand
                 or Cancel270Command
+                or CancelAltitudeRestrictionCommand
                 or CancelAutoDeleteCommand
                 or CancelIfrCommand
                 or CancelLandingClearanceCommand

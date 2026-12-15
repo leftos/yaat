@@ -335,4 +335,7 @@ public enum CanonicalCommandType
     // Maintain present altitude (PA): CM at the present altitude rounded toward the direction of travel; appended last so no
     // stored value shifts
     PresentAltitude,
+
+    // Cancel a pattern entry's or CVA's "at or above" altitude (CNCLALT); appended last so no stored value shifts
+    CancelAltitudeRestriction,
 }

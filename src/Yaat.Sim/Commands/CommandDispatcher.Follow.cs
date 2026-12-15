@@ -778,6 +778,7 @@ public static partial class CommandDispatcher
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = leadRunway.Designator,
                 FinalDistanceNm = null,
+                AtOrAboveFt = null,
                 ActiveRunways = ctx.ActiveRunways,
                 WarnRunwayCrossing = true,
                 GroundLayout = ctx.GroundLayout,

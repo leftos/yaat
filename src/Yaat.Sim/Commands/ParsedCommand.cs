@@ -431,28 +431,29 @@ public record CancelLandingClearanceCommand : ParsedCommand;
 /// </summary>
 public record ForceLandingCommand : ParsedCommand;
 
-// Pattern commands
+// Pattern commands. An entry's AtOrAboveFt is the controller's "at or above" altitude (ft MSL) for its circuit
+// (PhaseList.PatternAltitudeFloorFt).
 /// <summary>
 /// ELD: enter a left downwind; <paramref name="DownwindWidthNm"/> sets the downwind's offset from the centreline for this circuit
 /// only.
 /// </summary>
-public record EnterLeftDownwindCommand(string? RunwayId = null, double? DownwindWidthNm = null) : ParsedCommand;
+public record EnterLeftDownwindCommand(string? RunwayId = null, double? DownwindWidthNm = null, double? AtOrAboveFt = null) : ParsedCommand;
 
 /// <summary>
 /// ERD: enter a right downwind; <paramref name="DownwindWidthNm"/> sets the downwind's offset from the centreline for this circuit
 /// only.
 /// </summary>
-public record EnterRightDownwindCommand(string? RunwayId = null, double? DownwindWidthNm = null) : ParsedCommand;
+public record EnterRightDownwindCommand(string? RunwayId = null, double? DownwindWidthNm = null, double? AtOrAboveFt = null) : ParsedCommand;
 
-public record EnterLeftCrosswindCommand(string? RunwayId = null) : ParsedCommand;
+public record EnterLeftCrosswindCommand(string? RunwayId = null, double? AtOrAboveFt = null) : ParsedCommand;
 
-public record EnterRightCrosswindCommand(string? RunwayId = null) : ParsedCommand;
+public record EnterRightCrosswindCommand(string? RunwayId = null, double? AtOrAboveFt = null) : ParsedCommand;
 
-public record EnterLeftBaseCommand(string? RunwayId = null, double? FinalDistanceNm = null) : ParsedCommand;
+public record EnterLeftBaseCommand(string? RunwayId = null, double? FinalDistanceNm = null, double? AtOrAboveFt = null) : ParsedCommand;
 
-public record EnterRightBaseCommand(string? RunwayId = null, double? FinalDistanceNm = null) : ParsedCommand;
+public record EnterRightBaseCommand(string? RunwayId = null, double? FinalDistanceNm = null, double? AtOrAboveFt = null) : ParsedCommand;
 
-public record EnterFinalCommand(string? RunwayId = null) : ParsedCommand;
+public record EnterFinalCommand(string? RunwayId = null, double? AtOrAboveFt = null) : ParsedCommand;
 
 public record MakeLeftTrafficCommand(string? RunwayId, int? Altitude) : ParsedCommand
 {
@@ -495,6 +496,9 @@ public record PatternSizeCommand(double SizeNm) : ParsedCommand;
 public record MakeNormalApproachCommand : ParsedCommand;
 
 public record Cancel270Command : ParsedCommand;
+
+/// <summary>CNCLALT: cancel the "at or above" altitude of a pattern entry or CVA (PhaseList.PatternAltitudeFloorFt).</summary>
+public record CancelAltitudeRestrictionCommand : ParsedCommand;
 
 public record MakeLeftSTurnsCommand(int Count = 2) : ParsedCommand;
 
@@ -1475,14 +1479,15 @@ public record ListApproachesCommand(string? AirportCode) : ParsedCommand;
 /// <summary>
 /// <c>CVA</c>: a visual approach clearance (7110.65 7-4-3). <see cref="RunwayId"/> null is the airport-level form ("cleared
 /// visual approach to (airport)", 7-4-3.c.4), where the pilot picks the runway; <see cref="AirportCode"/> null is the
-/// aircraft's destination.
+/// aircraft's destination. <see cref="AtOrAboveFt"/> is the controller's "at or above" altitude (ft MSL) for the approach.
 /// </summary>
 public record ClearedVisualApproachCommand(
     string? RunwayId,
     string? AirportCode,
     PatternDirection? TrafficDirection,
     string? FollowCallsign,
-    bool Force
+    bool Force,
+    double? AtOrAboveFt
 ) : ParsedCommand;
 
 public record ReportFieldInSightCommand : ParsedCommand;

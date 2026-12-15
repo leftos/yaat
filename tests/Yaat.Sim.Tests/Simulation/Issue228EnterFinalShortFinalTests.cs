@@ -198,6 +198,7 @@ public class Issue228EnterFinalShortFinalTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",

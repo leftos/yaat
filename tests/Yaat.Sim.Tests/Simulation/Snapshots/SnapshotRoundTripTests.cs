@@ -1076,6 +1076,23 @@ public class SnapshotRoundTripTests
         Assert.Null(restored.TransitionPatternAltitude);
     }
 
+    /// <summary>
+    /// The controller's "at or above" altitude for the circuit (YAAT-3801) survives a snapshot, and a list with none does not write
+    /// it, so a snapshot without one serializes as it did before the field existed.
+    /// </summary>
+    [Fact]
+    public void PhaseList_PatternAltitudeFloor_RoundTrips_AndIsOmittedWhileNull()
+    {
+        var phases = new PhaseList { AssignedRunway = TestRunwayFactory.Make(designator: "29R", heading: 292), PatternAltitudeFloorFt = 2500 };
+
+        string json = JsonSerializer.Serialize(phases.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = PhaseList.FromSnapshot(JsonSerializer.Deserialize<PhaseListDto>(json, RecordingJsonOptions.Default)!, null);
+        string none = JsonSerializer.Serialize(new PhaseList().ToSnapshot(), RecordingJsonOptions.Default);
+
+        Assert.Equal<double?>(2500, restored.PatternAltitudeFloorFt);
+        Assert.DoesNotContain(nameof(PhaseListDto.PatternAltitudeFloorFt), none, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void PhaseList_RequestedExit_Null_RoundTrips()
     {

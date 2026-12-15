@@ -270,6 +270,9 @@ internal static class GoAroundHelper
         phaseList.CircuitDownwindWidthNm = null;
         // So was an IFR visual approach's pattern altitude.
         phaseList.CircuitPatternAltitudeFt = null;
+        // And the controller's "at or above" altitude: a go-around or missed approach cancels it.
+        phaseList.PatternAltitudeFloorFt = null;
+        phaseList.PatternAltitudeFloorAskedLower = false;
 
         // An altitude assigned before the go-around is no altitude for the missed approach, which climbs to the published
         // missed-approach altitude (AIM 5-5-5.a.4): it is cleared, so an altitude the controller gives with the go-around or

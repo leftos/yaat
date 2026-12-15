@@ -497,13 +497,13 @@ public partial class ReadbackAgreementTests
         AgreementRow.Compared(
             "CVA 28R left traffic",
             KoakFieldInSight,
-            () => One(new ClearedVisualApproachCommand("28R", null, PatternDirection.Left, null, false))
+            () => One(new ClearedVisualApproachCommand("28R", null, PatternDirection.Left, null, false, null))
         ),
-        AgreementRow.Compared("CVAF 28R", KoakFieldInSight, () => One(new ClearedVisualApproachCommand("28R", null, null, null, true))),
+        AgreementRow.Compared("CVAF 28R", KoakFieldInSight, () => One(new ClearedVisualApproachCommand("28R", null, null, null, true, null))),
         AgreementRow.Compared(
             "CVA O69 right traffic",
             PetalumaArrivalInWind,
-            () => One(new ClearedVisualApproachCommand(null, "O69", PatternDirection.Right, null, false))
+            () => One(new ClearedVisualApproachCommand(null, "O69", PatternDirection.Right, null, false, null))
         ),
         AgreementRow.Compared("EAPP VIS28R", KoakArrivalOnVectors, () => One(new ExpectApproachCommand("VIS28R", null))),
         AgreementRow.Compared(
@@ -988,7 +988,7 @@ public partial class ReadbackAgreementTests
     public void CvaFollow_Rsp_NamesTheTrafficCallsign()
     {
         AgreementFixture fixture = KoakFollowing("N456");
-        CompoundCommand command = One(new ClearedVisualApproachCommand("28R", null, PatternDirection.Right, "N456", false));
+        CompoundCommand command = One(new ClearedVisualApproachCommand("28R", null, PatternDirection.Right, "N456", false, null));
 
         CommandResult result = CommandDispatcher.DispatchCompound(command, fixture.Aircraft, fixture.Context);
 

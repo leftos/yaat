@@ -77,7 +77,7 @@ public class VisualApproachCommandTests : IDisposable
         // entry lies behind, so none is flown: the downwind ahead is joined.
         AircraftState aircraft = MakeAircraft(heading: 280);
         aircraft.Approach.HasReportedFieldInSight = true;
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.True(result.Success);
@@ -103,7 +103,7 @@ public class VisualApproachCommandTests : IDisposable
         // The lead-in entry lies behind, so none is flown: the downwind ahead is joined.
         AircraftState aircraft = MakeAircraft(heading: 220);
         aircraft.Approach.HasReportedFieldInSight = true;
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.True(result.Success);
@@ -124,7 +124,7 @@ public class VisualApproachCommandTests : IDisposable
         // Aircraft heading 100° toward runway heading 280° → 180° off
         AircraftState aircraft = MakeAircraft(heading: 100);
         aircraft.Approach.HasReportedFieldInSight = true;
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.True(result.Success);
@@ -144,7 +144,7 @@ public class VisualApproachCommandTests : IDisposable
         // Plain CVA requires the pilot to have the airport in sight first (RFIS).
         AircraftState aircraft = MakeAircraft(heading: 280);
         Assert.False(aircraft.Approach.HasReportedFieldInSight);
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.False(result.Success);
@@ -158,7 +158,7 @@ public class VisualApproachCommandTests : IDisposable
         // CVAF (forced) folds the RFISF in — no prior field-in-sight report needed.
         AircraftState aircraft = MakeAircraft(heading: 280);
         Assert.False(aircraft.Approach.HasReportedFieldInSight);
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, true);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, true, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.True(result.Success);
@@ -170,7 +170,7 @@ public class VisualApproachCommandTests : IDisposable
     {
         // CVAF is RPO-only, like RFISF/RTISF — solo students must use RFIS first.
         AircraftState aircraft = MakeAircraft(heading: 280);
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, true);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, true, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx(soloTrainingMode: true));
 
         Assert.False(result.Success);
@@ -188,7 +188,7 @@ public class VisualApproachCommandTests : IDisposable
         AircraftState aircraft = MakeAircraft(heading: 280);
         aircraft.Approach.HasReportedFieldInSight = true;
         aircraft.Approach.HasReportedTrafficInSight = true;
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, "UAL456", false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, "UAL456", false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.True(result.Success);
@@ -209,7 +209,7 @@ public class VisualApproachCommandTests : IDisposable
         aircraft.Approach.HasReportedTrafficInSight = true;
         aircraft.Approach.LastReportedTrafficCallsign = "UAL456";
 
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, "DAL789", false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, "DAL789", false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.False(result.Success);
@@ -226,7 +226,7 @@ public class VisualApproachCommandTests : IDisposable
     {
         AircraftState aircraft = MakeAircraft(heading: 100);
         aircraft.Approach.HasReportedFieldInSight = true;
-        var cmd = new ClearedVisualApproachCommand("28R", null, PatternDirection.Right, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, PatternDirection.Right, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.True(result.Success);
@@ -241,7 +241,7 @@ public class VisualApproachCommandTests : IDisposable
     {
         AircraftState aircraft = MakeAircraft();
         aircraft.FlightPlan.FlightRules = "VFR";
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.False(result.Success);
@@ -257,7 +257,7 @@ public class VisualApproachCommandTests : IDisposable
     {
         AircraftState aircraft = MakeAircraft();
         aircraft.Approach.HasReportedFieldInSight = true;
-        var cmd = new ClearedVisualApproachCommand("99L", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("99L", null, null, null, false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.False(result.Success);
@@ -276,7 +276,7 @@ public class VisualApproachCommandTests : IDisposable
         AircraftState aircraft = MakeAircraft(heading: 280);
         aircraft.Approach.HasReportedFieldInSight = true;
         aircraft.Targets.TargetSpeed = 210;
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         Assert.NotEqual(210, aircraft.Targets.TargetSpeed);
@@ -294,7 +294,7 @@ public class VisualApproachCommandTests : IDisposable
         aircraft.Approach.HasReportedTrafficInSight = true;
         aircraft.Approach.FollowingCallsign = "OLD123";
 
-        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false);
+        var cmd = new ClearedVisualApproachCommand("28R", null, null, null, false, null);
         ApproachCommandHandler.TryClearedVisualApproach(cmd, aircraft, Ctx());
 
         // The field report is what the CVA gate consumed — it survives as the clearance basis

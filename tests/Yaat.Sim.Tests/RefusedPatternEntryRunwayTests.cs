@@ -65,6 +65,7 @@ public class RefusedPatternEntryRunwayTests
     private static EnterPatternRequest Request(PatternEntryLeg leg, string runwayId, double? finalDistanceNm) =>
         new()
         {
+            AtOrAboveFt = null,
             RequestedDirection = PatternDirection.Right,
             EntryLeg = leg,
             RunwayId = runwayId,
@@ -142,6 +143,7 @@ public class RefusedPatternEntryRunwayTests
     private static EnterPatternRequest Final(string? runwayId) =>
         new()
         {
+            AtOrAboveFt = null,
             RequestedDirection = PatternDirection.Left,
             EntryLeg = PatternEntryLeg.Final,
             RunwayId = runwayId,

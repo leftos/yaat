@@ -318,6 +318,7 @@ public class FlightPlanCommandHandlerTests
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "30R",
@@ -401,6 +402,7 @@ public class FlightPlanCommandHandlerTests
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = "28L",

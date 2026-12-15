@@ -235,7 +235,9 @@ public sealed class BasePhase : Phase
         // not climb.
         double rolloutDistNm = finalDist + turnRadiusNm;
         double gsAlt = GlideSlopeGeometry.AltitudeAtDistance(rolloutDistNm, thresholdElev, ctx.Category);
-        double targetAlt = Math.Min(ctx.Aircraft.Altitude, gsAlt);
+        double profileAlt = Math.Min(ctx.Aircraft.Altitude, gsAlt);
+        PatternAltitudeFloor.CheckRequestLower(ctx, profileAlt);
+        double targetAlt = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, profileAlt);
 
         // Spread the descent over the base leg actually ahead: the aircraft's present
         // cross-track from the final centerline. After a downwind that is the pattern
@@ -407,7 +409,7 @@ public sealed class BasePhase : Phase
         }
 
         FollowWidenActive = true;
-        ctx.Targets.TargetAltitude = ctx.Aircraft.Altitude;
+        ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, ctx.Aircraft.Altitude);
         ctx.Targets.DesiredVerticalRate = null;
     }
 

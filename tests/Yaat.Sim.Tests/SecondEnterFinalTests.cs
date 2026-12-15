@@ -98,6 +98,7 @@ public class SecondEnterFinalTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = null,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = RunwayDesignator,

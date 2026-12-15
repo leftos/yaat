@@ -7,6 +7,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -1443,7 +1444,13 @@ public static class ApproachCommandHandler
             Procedure = null,
         };
 
-        aircraft.Phases = new PhaseList { AssignedRunway = approachRunway, ActiveApproach = clearance };
+        aircraft.Phases = new PhaseList
+        {
+            AssignedRunway = approachRunway,
+            ActiveApproach = clearance,
+            PatternAltitudeFloorFt = PatternAltitudeFloor.Carry(cmd.AtOrAboveFt, aircraft.Phases),
+            PatternAltitudeFloorAskedLower = PatternAltitudeFloor.CarryAskedLower(cmd.AtOrAboveFt, aircraft.Phases),
+        };
         // A new visual clearance starts with no loss of visual reference kept from an earlier one.
         aircraft.Approach.SuppressedVisualLoss = Phases.Tower.AutoGoAroundReasons.None;
         aircraft.Procedure.SetDestinationRunway(approachRunway.Designator, fromStar: false);
@@ -1585,8 +1592,8 @@ public static class ApproachCommandHandler
     /// <summary>
     /// The pilot's readback of a visual clearance to a runway, "cleared visual approach runway two eight right", then the
     /// pattern side and the traffic to follow (the RPO's text names its callsign), and the captures of
-    /// <see cref="PhraseologyRules.VisualApproachClearance"/>' rows: <c>{rwy}</c> the spoken runway, <c>{side}</c> and
-    /// <c>{follow}</c> the comma-led tail clauses, empty when the clearance has none.
+    /// <see cref="PhraseologyRules.VisualApproachClearance"/>' rows: <c>{rwy}</c> the spoken runway, <c>{side}</c>,
+    /// <c>{follow}</c> and <c>{floor}</c> (the "at or above" clause) the comma-led tail clauses, empty when the clearance has none.
     /// </summary>
     /// <param name="cmd">The visual clearance.</param>
     /// <param name="runwayId">The runway it clears to.</param>
@@ -1597,15 +1604,19 @@ public static class ApproachCommandHandler
     )
     {
         string traffic = TrafficSideClause(cmd);
+        (string floorTerminal, string floorSpoken) = FloorClause(cmd);
         string spokenRunway = PhraseologyVerbalizer.SpellRunway(runwayId);
         string terminal = $"cleared visual approach runway {PhraseologyVerbalizer.CompactRunway(runwayId)}{traffic}";
         string tts = $"cleared visual approach runway {spokenRunway}{traffic}";
-        PilotSpeechText readback = new(terminal, tts);
+        PilotSpeechText readback = new($"{terminal}{floorTerminal}", $"{tts}{floorSpoken}");
         string followClause = "";
         if (cmd.FollowCallsign is { } follow)
         {
             followClause = ", follow the traffic";
-            readback = new PilotSpeechText($"{terminal}{followClause}", $"{tts}{followClause}") { RpoTerminal = $"{terminal}, follow {follow}" };
+            readback = new PilotSpeechText($"{terminal}{followClause}{floorTerminal}", $"{tts}{followClause}{floorSpoken}")
+            {
+                RpoTerminal = $"{terminal}, follow {follow}{floorTerminal}",
+            };
         }
 
         var captures = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -1613,9 +1624,22 @@ public static class ApproachCommandHandler
             ["rwy"] = spokenRunway,
             ["side"] = traffic,
             ["follow"] = followClause,
+            ["floor"] = floorSpoken,
         };
         return (readback, captures);
     }
+
+    /// <summary>
+    /// The readback's "at or above" clause for a visual clearance with a floor, terminal and spoken (", at or above 2500" /
+    /// ", at or above two thousand five hundred"); empty without one.
+    /// </summary>
+    private static (string Terminal, string Spoken) FloorClause(ClearedVisualApproachCommand cmd) =>
+        cmd.AtOrAboveFt is { } floorFt
+            ? (
+                $", at or above {PhraseologyVerbalizer.CompactAltitude((int)floorFt)}",
+                $", at or above {PhraseologyVerbalizer.AltitudeWords((int)floorFt)}"
+            )
+            : ("", "");
 
     private static string TrafficSideClause(ClearedVisualApproachCommand cmd) =>
         cmd.TrafficDirection switch
@@ -1753,17 +1777,19 @@ public static class ApproachCommandHandler
     private static CommandResult AirportLevelVisualCleared(ClearedVisualApproachCommand cmd, string airport, string runway)
     {
         string traffic = TrafficSideClause(cmd);
+        (string floorTerminal, string floorSpoken) = FloorClause(cmd);
         string spokenAirport = SpokenFieldName(airport);
         string spokenRunway = PhraseologyVerbalizer.SpellRunway(runway);
         var readback = new PilotSpeechText(
-            $"cleared visual approach to {airport}, landing runway {PhraseologyVerbalizer.CompactRunway(runway)}{traffic}",
-            $"cleared visual approach to {spokenAirport}, landing runway {spokenRunway}{traffic}"
+            $"cleared visual approach to {airport}, landing runway {PhraseologyVerbalizer.CompactRunway(runway)}{traffic}{floorTerminal}",
+            $"cleared visual approach to {spokenAirport}, landing runway {spokenRunway}{traffic}{floorSpoken}"
         );
         var captures = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["apt"] = spokenAirport,
             ["rwy"] = spokenRunway,
             ["side"] = traffic,
+            ["floor"] = floorSpoken,
         };
         return new CommandResult(true, RspText(readback.Terminal, cmd.Force))
         {

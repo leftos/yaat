@@ -146,7 +146,7 @@ public sealed class Yaat3799CvaPatternEntryCaseTests
     {
         (_, AircraftState ac) = Build(new Placement(-0.5, 3.0, 180.0, 2500.0));
         double turnRadiusNm = TurnRadiusNm(ac);
-        var cmd = new ClearedVisualApproachCommand("29R", null, PatternDirection.Left, null, false);
+        var cmd = new ClearedVisualApproachCommand("29R", null, PatternDirection.Left, null, false, null);
 
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared));
 
@@ -256,7 +256,7 @@ public sealed class Yaat3799CvaPatternEntryCaseTests
     {
         (SimulationEngine engine, AircraftState ac) = Build(new Placement(0.5, 3.0, 180.0, 2500.0));
         double turnRadiusNm = TurnRadiusNm(ac);
-        var cmd = new ClearedVisualApproachCommand("29R", null, PatternDirection.Left, null, false);
+        var cmd = new ClearedVisualApproachCommand("29R", null, PatternDirection.Left, null, false, null);
 
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared));
 

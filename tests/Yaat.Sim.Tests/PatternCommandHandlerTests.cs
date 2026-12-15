@@ -86,6 +86,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = null,
@@ -114,6 +115,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = null,
@@ -140,6 +142,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Base,
                 RunwayId = null,
@@ -170,6 +173,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = null,
@@ -206,6 +210,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = null,
@@ -234,6 +239,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = null,
@@ -1947,6 +1953,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Crosswind,
                 RunwayId = null,
@@ -2008,6 +2015,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -2056,6 +2064,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",
@@ -2090,6 +2099,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -2122,6 +2132,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -2168,6 +2179,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -2215,6 +2227,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -2249,6 +2262,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -2283,6 +2297,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -2533,6 +2548,7 @@ public class PatternCommandHandlerTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = entryLeg,
                 RunwayId = null,

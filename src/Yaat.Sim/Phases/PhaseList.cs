@@ -349,6 +349,20 @@ public sealed class PhaseList
     public double? CircuitPatternAltitudeFt { get; set; }
 
     /// <summary>
+    /// The controller's "at or above" altitude (ft MSL) for the circuit or visual approach being flown, from the A token of a pattern
+    /// entry or CVA (<c>ERD 29R A025</c>): every leg flies no lower than it, climbing to it when below. Kept by a low approach,
+    /// a rebuild of the circuit (MLT/MRT, EXT, PS, a runway or side change) and a new entry or CVA without a token; cancelled by
+    /// a later CM or DM, CNCLALT, a landing clearance (CLAND, COPT, TG, SG), a go-around and the next circuit. Null for none.
+    /// </summary>
+    public double? PatternAltitudeFloorFt { get; set; }
+
+    /// <summary>
+    /// Whether the pilot has asked for lower under <see cref="PatternAltitudeFloorFt"/> (once per floor): false whenever a floor is
+    /// set, replaced or cleared; carried wherever the floor is carried unchanged.
+    /// </summary>
+    public bool PatternAltitudeFloorAskedLower { get; set; }
+
+    /// <summary>
     /// The runway the <em>next</em> circuit is built for — what <c>PhaseRunner</c>'s auto-cycle reads
     /// (<c>PatternRunway ?? AssignedRunway</c>). Its relationship to <see cref="AssignedRunway"/> depends
     /// on how it was set:
@@ -909,6 +923,8 @@ public sealed class PhaseList
             PatternRunway = dto.PatternRunway is not null ? RunwayInfo.FromSnapshot(dto.PatternRunway) : null,
             CircuitDownwindWidthNm = dto.CircuitDownwindWidthNm,
             CircuitPatternAltitudeFt = dto.CircuitPatternAltitudeFt,
+            PatternAltitudeFloorFt = dto.PatternAltitudeFloorFt,
+            PatternAltitudeFloorAskedLower = dto.PatternAltitudeFloorAskedLower,
             TransitionPatternAltitude = dto.TransitionPatternAltitude is { } deferred ? new DeferredPatternAltitude(deferred.AltitudeFt) : null,
             DepartureRunway = dto.DepartureRunway is not null ? RunwayInfo.FromSnapshot(dto.DepartureRunway) : null,
             ActiveApproach = dto.ActiveApproach is not null ? ApproachClearance.FromSnapshot(dto.ActiveApproach) : null,
@@ -1092,6 +1108,8 @@ public sealed class PhaseList
             PreClearedCrossing = PreClearedCrossing,
             CircuitDownwindWidthNm = CircuitDownwindWidthNm,
             CircuitPatternAltitudeFt = CircuitPatternAltitudeFt,
+            PatternAltitudeFloorFt = PatternAltitudeFloorFt,
+            PatternAltitudeFloorAskedLower = PatternAltitudeFloorAskedLower,
             RequestedExitIsCrossSide = ((CrossExitPreference is not null) && ReferenceEquals(CrossExitPreference, RequestedExit)) ? true : null,
             StoredTaxiDestinationRunway = StoredTaxiDestinationRunway,
             RequestedExitIsTaxiImplied = ((TaxiImpliedExit is not null) && ReferenceEquals(TaxiImpliedExit, RequestedExit)) ? true : null,

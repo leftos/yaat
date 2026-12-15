@@ -674,6 +674,9 @@ A follower level with or ahead of its lead turning to the downwind heading with 
 
 ## Approach clearances
 
+**Altitude floor** (pattern):
+The "at or above" altitude an `A025` token puts on a pattern entry or `CVA`, held on `PhaseList.PatternAltitudeFloorFt`: every leg and the final target the higher of their own altitude and the floor on the same lateral path, until `CNCLALT`, a `CM`/`DM`, a landing clearance, a go-around or the next circuit cancels it (`PatternAltitudeFloor`, docs/approach-and-pattern-geometry.md, *Altitude floor*).
+
 **Armed pattern runway**:
 The runway an option clearance's pattern modifier names (`COPT MLT 28L` flown on 28R), held on `PhaseList.PatternRunway` until the circuit for it is built; a pattern entry or a FOLLOW join onto it satisfies the arming.
 

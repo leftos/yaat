@@ -118,6 +118,7 @@ public class EfParallelSidestepTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -354,6 +355,7 @@ public class EfParallelSidestepTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -384,6 +386,7 @@ public class EfParallelSidestepTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -416,6 +419,7 @@ public class EfParallelSidestepTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28L",
@@ -447,6 +451,7 @@ public class EfParallelSidestepTests : IDisposable
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",

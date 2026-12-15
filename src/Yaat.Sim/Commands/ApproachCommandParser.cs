@@ -794,12 +794,24 @@ internal static partial class ApproachCommandParser
     }
 
     /// <summary>
-    /// Parses <c>CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]</c>. The runway (digits with an optional L/R/C) comes
+    /// Parses <c>CVA [runway] [airport] [LEFT|RIGHT] [FOLLOW callsign]</c>, with an "at or above" floor token (<c>A025</c>)
+    /// anywhere after the first argument, unless it is a known airport. The runway (digits with an optional L/R/C) comes
     /// first when given; any other non-keyword token in the leading slots is the airport, so <c>CVA OAK</c> is the
     /// airport-level visual, bare <c>CVA</c> is the airport-level visual to the destination, and an airport ahead of the
     /// runway (<c>CVA OAK 28R</c>) or a second airport is refused.
     /// </summary>
     internal static PR ParseCva(string? arg, bool force)
+    {
+        return PatternFloorToken.TryStrip(arg, out string? rest, out double? floorFt, out string? error, IsKnownAirport)
+            ? ParseCvaArguments(rest, force, floorFt)
+            : PR.Fail(error);
+    }
+
+    /// <summary>A known airport identifier (<c>A39</c>), which a CVA reads as its airport, never as an "at or above" floor.</summary>
+    private static bool IsKnownAirport(string token) => NavigationDatabase.Instance.GetAirportPosition(token) is not null;
+
+    /// <summary>The CVA arguments once the "at or above" floor token (<see cref="PatternFloorToken"/>) is out of them.</summary>
+    private static PR ParseCvaArguments(string? arg, bool force, double? floorFt)
     {
         string verb = force ? "CVAF" : "CVA";
         string[] tokens = (arg ?? "").ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -829,7 +841,7 @@ internal static partial class ApproachCommandParser
             }
         }
 
-        return PR.Ok(new ClearedVisualApproachCommand(runwayId, airport, direction, followCallsign, force));
+        return PR.Ok(new ClearedVisualApproachCommand(runwayId, airport, direction, followCallsign, force, floorFt));
     }
 
     /// <summary>

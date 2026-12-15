@@ -113,7 +113,7 @@ public static partial class CommandDispatcher
             (capp is { ApproachId: null, AtFix: null, DctFix: null, CrossFixAltitude: null })
             && ApproachIds.TryParseVisual(aircraft.Approach.Expected, out string? runway)
         )
-            ? new ClearedVisualApproachCommand(runway, capp.AirportCode, null, null, Force: false)
+            ? new ClearedVisualApproachCommand(runway, capp.AirportCode, null, null, Force: false, AtOrAboveFt: null)
             : null;
 
     /// <summary><paramref name="visual"/> names <paramref name="clearance"/>'s visual runway, and its airport when it names one.</summary>
@@ -137,7 +137,8 @@ public static partial class CommandDispatcher
     /// <summary>
     /// The same visual clearance again (<see cref="SameVisualClearance"/>): nothing changes — no acquisition or weather
     /// re-check, no speed cancellation, no supersede of queued blocks or pending WAITs, no "cancelled by" warning, the path
-    /// and the landing clearance kept — and the pilot reads it back as the first clearance was read back.
+    /// and the landing clearance kept — except the "at or above" altitude, which a token sets or replaces in place and none
+    /// keeps; the pilot reads it back as the first clearance was read back.
     /// </summary>
     private static CommandResult SameVisualNoOp(
         CompoundCommand compound,
@@ -151,6 +152,9 @@ public static partial class CommandDispatcher
             Log.LogDebug("[CVA] {Callsign} cleared {Approach} again: no change", aircraft.Callsign, clearance.ApproachId);
         }
 
+        // The same visual with an "at or above" token sets or replaces the floor in place; one without keeps it.
+        aircraft.Phases?.PatternAltitudeFloorAskedLower = PatternAltitudeFloor.CarryAskedLower(visual.AtOrAboveFt, aircraft.Phases);
+        aircraft.Phases?.PatternAltitudeFloorFt = PatternAltitudeFloor.Carry(visual.AtOrAboveFt, aircraft.Phases);
         CommandResult readback = ApproachCommandHandler.RunwayVisualCleared(visual, clearance.RunwayId);
         return compound.Blocks[0].Commands[0] is ClearedApproachCommand ? AsCappReadback(readback) : readback;
     }

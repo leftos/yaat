@@ -62,6 +62,12 @@ internal sealed record EnterPatternRequest
     /// </summary>
     public double? DownwindWidthNm { get; init; }
 
+    /// <summary>
+    /// The entry's "at or above" altitude (ft MSL, <see cref="PhaseList.PatternAltitudeFloorFt"/>); null keeps the floor the
+    /// aircraft already flies, if any.
+    /// </summary>
+    public required double? AtOrAboveFt { get; init; }
+
     /// <summary>The room's active runways; an airport that names none counts every runway.</summary>
     public required ActiveRunways ActiveRunways { get; init; }
 
@@ -835,6 +841,8 @@ internal static class PatternCommandHandler
             AssignedRunway = runway,
             ActiveApproach = BuildVisualClearanceForIfr(aircraft, runway),
             CircuitDownwindWidthNm = request.DownwindWidthNm,
+            PatternAltitudeFloorFt = PatternAltitudeFloor.Carry(request.AtOrAboveFt, aircraft.Phases),
+            PatternAltitudeFloorAskedLower = PatternAltitudeFloor.CarryAskedLower(request.AtOrAboveFt, aircraft.Phases),
         };
         NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runway.Designator);
         phases.LandingClearance = standingClearance;
@@ -993,9 +1001,13 @@ internal static class PatternCommandHandler
         string sideStr = isOnWrongSide ? " (crossing midfield)" : "";
         string widthStr = request.DownwindWidthNm is { } widthNm ? $", {widthNm.ToString("0.##", CultureInfo.InvariantCulture)} mile downwind" : "";
         return CommandDispatcher.Ok(
-            $"{verb}{RunwayClause(aircraft.Phases?.AssignedRunway, request.RunwayId is not null)}{distStr}{widthStr}{sideStr}"
+            $"{verb}{RunwayClause(aircraft.Phases?.AssignedRunway, request.RunwayId is not null)}{distStr}{widthStr}{FloorClause(request)}{sideStr}"
         );
     }
+
+    /// <summary>The entry's "at or above" altitude as its result reads it (", at or above 2500"); empty without one.</summary>
+    private static string FloorClause(EnterPatternRequest request) =>
+        request.AtOrAboveFt is { } floorFt ? $", at or above {PhraseologyVerbalizer.CompactAltitude((int)floorFt)}" : "";
 
     /// <summary>
     /// Whether the aircraft holds a takeoff clearance: one stored during taxi (<see cref="PhaseList.DepartureClearance"/> of
@@ -2145,6 +2157,9 @@ internal static class PatternCommandHandler
             CircuitDownwindWidthNm = aircraft.Phases.CircuitDownwindWidthNm,
             // A rebuild of a CVA circuit keeps its IFR pattern altitude; a runway change cleared it already.
             CircuitPatternAltitudeFt = aircraft.Phases.CircuitPatternAltitudeFt,
+            // The controller's "at or above" altitude survives every rebuild, a runway or side change included.
+            PatternAltitudeFloorFt = aircraft.Phases.PatternAltitudeFloorFt,
+            PatternAltitudeFloorAskedLower = aircraft.Phases.PatternAltitudeFloorAskedLower,
         };
         foreach (Phase phase in chain)
         {
@@ -3177,6 +3192,9 @@ internal static class PatternCommandHandler
             return;
         }
 
+        // The pre-issued clearance takes effect now, on the circuit the entry just built.
+        PatternAltitudeFloor.CancelForLandingClearance(aircraft.Phases, pending.Clearance);
+
         Phase? exactTerminal = pending.Clearance switch
         {
             ClearanceType.ClearedStopAndGo => new StopAndGoPhase(),
@@ -3435,6 +3453,22 @@ internal static class PatternCommandHandler
         }
 
         return new CommandResult(false, "No planned 270 to cancel");
+    }
+
+    /// <summary>
+    /// CNCLALT: cancels the "at or above" altitude of a pattern entry or CVA (<see cref="PhaseList.PatternAltitudeFloorFt"/>) and
+    /// the pilot's request under it; refused when none stands.
+    /// </summary>
+    internal static CommandResult TryCancelAltitudeRestriction(AircraftState aircraft)
+    {
+        if (aircraft.Phases?.PatternAltitudeFloorFt is null)
+        {
+            return new CommandResult(false, "No altitude restriction to cancel");
+        }
+
+        aircraft.Phases.PatternAltitudeFloorFt = null;
+        aircraft.Phases.PatternAltitudeFloorAskedLower = false;
+        return CommandDispatcher.Ok("Altitude restriction canceled");
     }
 
     internal static CommandResult TryPlan270(AircraftState aircraft)
@@ -3723,7 +3757,10 @@ internal static class PatternCommandHandler
         if (aircraft.Phases is null || aircraft.Phases.IsComplete)
         {
             var standalone = new MakeTurnPhase { Direction = direction, TargetDegrees = degrees };
+            PhaseList? finished = aircraft.Phases;
             aircraft.Phases = new PhaseList();
+            // The controller's "at or above" altitude stands through the turn until it is cancelled.
+            PatternAltitudeFloor.CarryOnto(finished, aircraft.Phases);
             aircraft.Phases.Add(standalone);
             // No route to the room's active runways: this handler is not given the dispatch context.
             PhaseContext startCtx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
@@ -3996,6 +4033,7 @@ internal static class PatternCommandHandler
         }
 
         aircraft.Phases.LandingClearance = clearance;
+        PatternAltitudeFloor.CancelForLandingClearance(aircraft.Phases, clearance);
         aircraft.Phases.ClearedRunwayId = aircraft.Phases.AssignedRunway?.Designator;
 
         // An option clearance amends an accepted LAHSO clearance (AIM 4-3-11.b.5): the landing terminator it
@@ -4087,6 +4125,7 @@ internal static class PatternCommandHandler
 
         var phase = new VfrHoldPhase { OrbitDirection = orbitDirection };
 
+        PhaseList? previous = aircraft.Phases;
         if (aircraft.Phases is not null)
         {
             // No route to the room's active runways: this handler is not given the dispatch context.
@@ -4099,6 +4138,8 @@ internal static class PatternCommandHandler
             aircraft.Phases = new PhaseList();
         }
 
+        // The controller's "at or above" altitude stands through the hold until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(previous, aircraft.Phases);
         aircraft.Phases.Add(phase);
         // No route to the room's active runways: this handler is not given the dispatch context.
         PhaseContext startCtx = CommandDispatcher.BuildMinimalContext(aircraft, ActiveRunways.Empty);
@@ -4136,7 +4177,10 @@ internal static class PatternCommandHandler
             aircraft.Phases.Clear(ctx);
         }
 
-        aircraft.Phases = new PhaseList { AssignedRunway = runway };
+        var held = new PhaseList { AssignedRunway = runway };
+        // The controller's "at or above" altitude stands through the hold until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(aircraft.Phases, held);
+        aircraft.Phases = held;
         if (runway is not null)
         {
             NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runway.Designator);
@@ -5441,6 +5485,7 @@ internal static class PatternCommandHandler
             if (CommandDispatcher.ReplaceApproachEnding(aircraft.Phases, landingCtl))
             {
                 aircraft.Phases.LandingClearance = ClearanceType.ClearedToLand;
+                PatternAltitudeFloor.CancelForLandingClearance(aircraft.Phases, ClearanceType.ClearedToLand);
                 aircraft.Phases.ClearedRunwayId = assignedRunway.Designator;
                 aircraft.Phases.TrafficDirection = null;
                 // CLAND signals full-stop intent — drop persistent pattern direction so
@@ -5471,6 +5516,7 @@ internal static class PatternCommandHandler
         if (following)
         {
             aircraft.Phases.LandingClearance = ClearanceType.ClearedToLand;
+            PatternAltitudeFloor.CancelForLandingClearance(aircraft.Phases, ClearanceType.ClearedToLand);
             aircraft.Phases.ClearedRunwayId = ctl.RunwayId is null ? null : RunwayIdentifier.NormalizeDesignator(ctl.RunwayId);
             if (ctl.NoDelete)
             {
@@ -5532,6 +5578,7 @@ internal static class PatternCommandHandler
             ConnectingFix = pending.ConnectingFix,
             LandingClearance = ClearanceType.ClearedToLand,
         };
+        PatternAltitudeFloor.CancelForLandingClearance(aircraft.Phases, ClearanceType.ClearedToLand);
 
         // Same side effects as a clearance on a live phase sequence: NODEL rides the clearance, the full-stop intent
         // drops any standing MLT/MRT so the circuit does not auto-cycle after touchdown, and a runway another aircraft
@@ -5917,6 +5964,7 @@ internal static class PatternCommandHandler
         phases.AssignedRunway = runwayB;
         NavigationCommandHandler.SyncDestinationRunwayWithActiveStar(aircraft, runwayB.Designator);
         phases.LandingClearance = ClearanceType.ClearedToLand;
+        PatternAltitudeFloor.CancelForLandingClearance(phases, ClearanceType.ClearedToLand);
         phases.ClearedRunwayId = runwayB.Designator;
         phases.LandingRunwayChangedFromLowApproach = true;
         phases.TrafficDirection = null;

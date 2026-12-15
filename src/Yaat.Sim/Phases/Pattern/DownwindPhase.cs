@@ -287,7 +287,7 @@ public sealed class DownwindPhase : Phase
 
         // Target pattern altitude, or the altitude a CVA-built leg holds to abeam. If still above it (e.g., from a high
         // pattern entry), continue descending at the pattern rate instead of using the slower default.
-        double legAltitudeFt = HoldAltitudeUntilAbeamFt ?? waypoints.PatternAltitude;
+        double legAltitudeFt = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, HoldAltitudeUntilAbeamFt ?? waypoints.PatternAltitude);
         ctx.Targets.TargetAltitude = legAltitudeFt;
         ctx.Targets.DesiredVerticalRate =
             (ctx.Aircraft.Altitude > legAltitudeFt + 100) ? -CategoryPerformance.PatternDescentRate(ctx.Category) : null;
@@ -798,7 +798,10 @@ public sealed class DownwindPhase : Phase
 
         if (_holdLevelFt is null)
         {
-            _holdLevelFt = _controllerAltitudeFt ?? Math.Min(ctx.Aircraft.Altitude, Waypoints.PatternAltitude);
+            _holdLevelFt = PatternAltitudeFloor.Clamp(
+                ctx.Aircraft.Phases,
+                _controllerAltitudeFt ?? Math.Min(ctx.Aircraft.Altitude, Waypoints.PatternAltitude)
+            );
             if (Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug("[Downwind] {Callsign}: downwind held, level at {Alt:F0}ft", ctx.Aircraft.Callsign, _holdLevelFt);
@@ -816,11 +819,12 @@ public sealed class DownwindPhase : Phase
     /// </summary>
     private void ReplanLineDescent(PhaseContext ctx, double aircraftAlongTrack)
     {
-        if (_descentTargetFt is not { } targetFt)
+        if (_descentTargetFt is not { } plannedFt)
         {
             return;
         }
 
+        double targetFt = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, plannedFt);
         double deltaFt = ctx.Aircraft.Altitude - targetFt;
         if (deltaFt <= 0)
         {
@@ -989,7 +993,9 @@ public sealed class DownwindPhase : Phase
         // altitude implied by sqrt(patternSize² + finalLen²).
         double finalLen = CategoryPerformance.MinShortApproachFinalNm(ctx.Category);
         double diagonalNm = Math.Sqrt(patternSize * patternSize + finalLen * finalLen);
-        double midAlt = thresholdElev + diagonalNm * GlideSlopeGeometry.FeetPerNm(gsAngle);
+        double profileMidAlt = thresholdElev + (diagonalNm * GlideSlopeGeometry.FeetPerNm(gsAngle));
+        PatternAltitudeFloor.CheckRequestLower(ctx, profileMidAlt);
+        double midAlt = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, profileMidAlt);
 
         // Required rate to lose the altitude delta over the remaining distance
         // to the base-turn point. Clamped at the category default (won't be slower
@@ -1029,14 +1035,25 @@ public sealed class DownwindPhase : Phase
         if (currentAlt <= rolloutAlt)
         {
             _descentTargetFt = null;
-            ctx.Targets.TargetAltitude = currentAlt;
+            ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, currentAlt);
             ctx.Targets.DesiredVerticalRate = -CategoryPerformance.PatternDescentRate(ctx.Category);
             return;
         }
 
         double baseLenNm = BaseDescentLengthNm(ctx.Aircraft.Position, waypoints.FinalHeading, turnRadiusNm);
         double remainingDwNm = Math.Max(BaseTriggerAlongTrackNm(ctx) - aircraftAlongTrack, MinDescentLegNm);
-        double targetFt = rolloutAlt + ((currentAlt - rolloutAlt) * baseLenNm / (remainingDwNm + baseLenNm));
+        double lineFt = rolloutAlt + ((currentAlt - rolloutAlt) * baseLenNm / (remainingDwNm + baseLenNm));
+        PatternAltitudeFloor.CheckRequestLower(ctx, lineFt);
+        double targetFt = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, lineFt);
+        if (targetFt >= currentAlt)
+        {
+            // The controller's "at or above" altitude stops the descent: the leg holds it (climbing to it when below).
+            _descentTargetFt = null;
+            ctx.Targets.TargetAltitude = targetFt;
+            ctx.Targets.DesiredVerticalRate = null;
+            return;
+        }
+
         _descentTargetFt = targetFt;
         ctx.Targets.TargetAltitude = targetFt;
         ctx.Targets.DesiredVerticalRate = -LineDescentRateFpm(ctx, aircraftAlongTrack, currentAlt - targetFt);

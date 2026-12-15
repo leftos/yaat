@@ -149,6 +149,8 @@ internal static class FlightCommandHandler
         aircraft.Procedure.IsExpediting = false;
         aircraft.Targets.TargetAltitude = cmd.Altitude;
         aircraft.Targets.AltitudeFloor = null;
+        aircraft.Phases?.PatternAltitudeFloorFt = null;
+        aircraft.Phases?.PatternAltitudeFloorAskedLower = false;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
         aircraft.NoteControllerAltitudeCommand();
@@ -268,6 +270,9 @@ internal static class FlightCommandHandler
     private static CommandResult ApplyVfrAltitudeRestriction(ClimbMaintainCommand cmd, AircraftState aircraft)
     {
         CancelViaClearances(aircraft);
+        // A CM A/B replaces the circuit's "at or above" altitude as any CM does.
+        aircraft.Phases?.PatternAltitudeFloorFt = null;
+        aircraft.Phases?.PatternAltitudeFloorAskedLower = false;
         aircraft.Procedure.IsExpediting = false;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
         aircraft.NoteControllerAltitudeCommand();
@@ -297,6 +302,8 @@ internal static class FlightCommandHandler
         aircraft.Procedure.IsExpediting = false;
         aircraft.Targets.TargetAltitude = cmd.Altitude;
         aircraft.Targets.AltitudeFloor = null;
+        aircraft.Phases?.PatternAltitudeFloorFt = null;
+        aircraft.Phases?.PatternAltitudeFloorAskedLower = false;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
         aircraft.NoteControllerAltitudeCommand();
@@ -314,6 +321,9 @@ internal static class FlightCommandHandler
         aircraft.VerticalSpeed = 0;
         aircraft.Targets.TargetAltitude = cmd.Altitude;
         aircraft.Targets.AltitudeFloor = null;
+        // A forced altitude cancels the controller's "at or above" altitude as CM and DM do; kept, it would climb straight back.
+        aircraft.Phases?.PatternAltitudeFloorFt = null;
+        aircraft.Phases?.PatternAltitudeFloorAskedLower = false;
         aircraft.Targets.AltitudeCeiling = null;
         aircraft.Targets.AssignedAltitude = cmd.Altitude;
         aircraft.NoteControllerAltitudeCommand();

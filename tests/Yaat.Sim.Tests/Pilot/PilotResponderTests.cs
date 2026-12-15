@@ -815,7 +815,7 @@ public class PilotResponderTests
             "join approach" => new JoinApproachCommand("ILS28R", null, false),
             "join straight in approach" => new JoinApproachStraightInCommand("ILS28R", null),
             "expect approach" => new ExpectApproachCommand("RNAV28RZ", null),
-            "cleared visual approach" => new ClearedVisualApproachCommand("28R", null, PatternDirection.Left, "N456CD", false),
+            "cleared visual approach" => new ClearedVisualApproachCommand("28R", null, PatternDirection.Left, "N456CD", false, null),
             "follow traffic airborne" => new FollowCommand("N456CD", false),
             "PTAC turn heading climb" => new PositionTurnAltitudeClearanceCommand(
                 new MagneticHeading(240),

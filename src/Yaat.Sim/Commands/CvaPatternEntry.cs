@@ -189,7 +189,7 @@ internal static class CvaPatternEntry
             LogCase(request, d0 < 0 ? "C" : "A", baseNm);
             TrueHeading outward = wp.FinalHeading + (wp.Direction == PatternDirection.Right ? 90.0 : -90.0);
             LatLon abeam = GeoMath.ProjectPoint(threshold, outward, offsetNm);
-            double? holdAltitudeFt = d0 < 0 ? request.Aircraft.Altitude : null;
+            double? holdAltitudeFt = d0 < 0 ? PatternAltitudeFloor.Clamp(request.Aircraft.Phases, request.Aircraft.Altitude) : null;
             return OnDownwind(circuit, Moved(wp, new MovedDownwind(abeam, offsetNm, baseNm)), holdAltitudeFt);
         }
 
@@ -216,7 +216,8 @@ internal static class CvaPatternEntry
         double baseNm = Math.Max(BaseDistanceNm(request, wp.PatternSizeNm, d0, turnRadiusNm), rejoinBaseNm);
         LogCase(request, "C (wrong side)", baseNm);
         var standardAbeam = new LatLon(wp.DownwindAbeamLat, wp.DownwindAbeamLon);
-        return OnDownwind(circuit, Moved(wp, new MovedDownwind(standardAbeam, wp.PatternSizeNm, baseNm)), request.Aircraft.Altitude);
+        double holdAltitudeFt = PatternAltitudeFloor.Clamp(request.Aircraft.Phases, request.Aircraft.Altitude);
+        return OnDownwind(circuit, Moved(wp, new MovedDownwind(standardAbeam, wp.PatternSizeNm, baseNm)), holdAltitudeFt);
     }
 
     /// <summary>d_base: the base distance out that gives the remaining downwind, base and final a 3 degree path's length.</summary>

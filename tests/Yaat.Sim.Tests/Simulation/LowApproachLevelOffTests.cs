@@ -413,6 +413,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "28R",
@@ -610,6 +611,7 @@ public class LowApproachLevelOffTests(ITestOutputHelper output)
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Right,
                 EntryLeg = PatternEntryLeg.Final,
                 RunwayId = "28R",

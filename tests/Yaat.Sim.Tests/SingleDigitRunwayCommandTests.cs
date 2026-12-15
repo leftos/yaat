@@ -87,6 +87,7 @@ public class SingleDigitRunwayCommandTests
             aircraft,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = "8R",

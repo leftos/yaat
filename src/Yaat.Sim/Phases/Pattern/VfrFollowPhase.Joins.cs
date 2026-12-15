@@ -775,6 +775,8 @@ public sealed partial class VfrFollowPhase
             PatternRunway = patternRunway,
             TransitionPatternAltitude = joinSatisfiesTheArming ? null : armedBefore.TransitionPatternAltitude,
         };
+        // The controller's "at or above" altitude stands on the joined circuit until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(phases, ctx.Aircraft.Phases);
         foreach (Phase p in legs)
         {
             ctx.Aircraft.Phases.Add(p);

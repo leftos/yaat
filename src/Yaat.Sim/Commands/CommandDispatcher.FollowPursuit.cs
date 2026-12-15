@@ -525,6 +525,7 @@ public static partial class CommandDispatcher
                 EntryLeg = PatternEntryLeg.Downwind,
                 RunwayId = queuedRunway.Designator,
                 FinalDistanceNm = null,
+                AtOrAboveFt = null,
                 ActiveRunways = ctx.ActiveRunways,
                 WarnRunwayCrossing = true,
                 GroundLayout = ctx.GroundLayout,
@@ -569,6 +570,8 @@ public static partial class CommandDispatcher
             PatternRunway = previous?.PatternRunway,
             TransitionPatternAltitude = previous?.TransitionPatternAltitude,
         };
+        // The controller's "at or above" altitude stands through the pursuit until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(previous, carried);
 
         // A restricted low approach (LA 600) keeps its altitude through the pursuit: the join rebuilds the terminal from the
         // clearance type alone, so the restriction rides on the pursuit phase.

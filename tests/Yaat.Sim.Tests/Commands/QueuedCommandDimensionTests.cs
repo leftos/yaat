@@ -1135,6 +1135,7 @@ public class QueuedCommandDimensionTests
             { "BookmarkCommand", CommandDimension.None },
             { "BreakConflictCommand", CommandDimension.Ground },
             { "Cancel270Command", CommandDimension.All },
+            { "CancelAltitudeRestrictionCommand", CommandDimension.Vertical },
             { "CancelAutoDeleteCommand", CommandDimension.None },
             { "CancelHandoffCommand", CommandDimension.None },
             { "CancelIfrCommand", CommandDimension.None },

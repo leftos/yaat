@@ -388,6 +388,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = PatternDirection.Left,
                         EntryLeg = PatternEntryLeg.Downwind,
                         RunwayId = eld.RunwayId,
+                        AtOrAboveFt = eld.AtOrAboveFt,
                         FinalDistanceNm = null,
                         DownwindWidthNm = eld.DownwindWidthNm,
                         ActiveRunways = ctx.ActiveRunways,
@@ -403,6 +404,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = PatternDirection.Right,
                         EntryLeg = PatternEntryLeg.Downwind,
                         RunwayId = erd.RunwayId,
+                        AtOrAboveFt = erd.AtOrAboveFt,
                         FinalDistanceNm = null,
                         DownwindWidthNm = erd.DownwindWidthNm,
                         ActiveRunways = ctx.ActiveRunways,
@@ -418,6 +420,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = PatternDirection.Left,
                         EntryLeg = PatternEntryLeg.Crosswind,
                         RunwayId = elc.RunwayId,
+                        AtOrAboveFt = elc.AtOrAboveFt,
                         FinalDistanceNm = null,
                         ActiveRunways = ctx.ActiveRunways,
                         WarnRunwayCrossing = true,
@@ -432,6 +435,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = PatternDirection.Right,
                         EntryLeg = PatternEntryLeg.Crosswind,
                         RunwayId = erc.RunwayId,
+                        AtOrAboveFt = erc.AtOrAboveFt,
                         FinalDistanceNm = null,
                         ActiveRunways = ctx.ActiveRunways,
                         WarnRunwayCrossing = true,
@@ -446,6 +450,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = PatternDirection.Left,
                         EntryLeg = PatternEntryLeg.Base,
                         RunwayId = elb.RunwayId,
+                        AtOrAboveFt = elb.AtOrAboveFt,
                         FinalDistanceNm = elb.FinalDistanceNm,
                         ActiveRunways = ctx.ActiveRunways,
                         WarnRunwayCrossing = true,
@@ -460,6 +465,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = PatternDirection.Right,
                         EntryLeg = PatternEntryLeg.Base,
                         RunwayId = erb.RunwayId,
+                        AtOrAboveFt = erb.AtOrAboveFt,
                         FinalDistanceNm = erb.FinalDistanceNm,
                         ActiveRunways = ctx.ActiveRunways,
                         WarnRunwayCrossing = true,
@@ -475,6 +481,7 @@ public static partial class CommandDispatcher
                         RequestedDirection = null,
                         EntryLeg = PatternEntryLeg.Final,
                         RunwayId = ef.RunwayId,
+                        AtOrAboveFt = ef.AtOrAboveFt,
                         FinalDistanceNm = null,
                         ActiveRunways = ctx.ActiveRunways,
                         WarnRunwayCrossing = true,
@@ -541,6 +548,8 @@ public static partial class CommandDispatcher
                 return PatternCommandHandler.TryMakeNormalApproach(aircraft);
             case Cancel270Command:
                 return PatternCommandHandler.TryCancel270(aircraft);
+            case CancelAltitudeRestrictionCommand:
+                return PatternCommandHandler.TryCancelAltitudeRestriction(aircraft);
             case MakeLeftSTurnsCommand mls:
                 return PatternCommandHandler.TryMakeSTurns(aircraft, TurnDirection.Left, mls.Count);
             case MakeRightSTurnsCommand mrs:

@@ -396,7 +396,7 @@ public class AirborneFollowTests : IDisposable
         AircraftState ac = MakeAircraft(type: "B738", heading: 280, altitude: 3000, lat: 37.05, lon: -122.1);
         ac.Approach.HasReportedTrafficInSight = false;
 
-        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", false);
+        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared));
 
         Assert.False(result.Success);
@@ -412,7 +412,7 @@ public class AirborneFollowTests : IDisposable
         ac.Approach.HasReportedFieldInSight = false;
         ac.Approach.HasReportedTrafficInSight = true;
 
-        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", false);
+        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success, $"Expected success but got: {result.Message}");
@@ -428,7 +428,7 @@ public class AirborneFollowTests : IDisposable
         AircraftState superLead = MakeAircraft(callsign: "BAW1", type: "A388", lat: 37.03, lon: -122.1);
         DispatchContext ctx = TestDispatch.Context(Random.Shared, findAircraft: cs => cs == "BAW1" ? superLead : null);
 
-        var cmd = new ClearedVisualApproachCommand("28", null, null, "BAW1", false);
+        var cmd = new ClearedVisualApproachCommand("28", null, null, "BAW1", false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, ctx);
 
         Assert.False(result.Success);
@@ -469,7 +469,7 @@ public class AirborneFollowTests : IDisposable
         CommandDispatcher.Dispatch(new ReportTrafficInSightForcedCommand("LEAD"), ac, TestDispatch.Context(Random.Shared));
 
         // Now CVA FOLLOW should work
-        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", false);
+        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", false, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
@@ -485,7 +485,7 @@ public class AirborneFollowTests : IDisposable
         ac.Approach.HasReportedFieldInSight = false;
         ac.Approach.HasReportedTrafficInSight = false;
 
-        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", true);
+        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", true, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared));
 
         Assert.True(result.Success);
@@ -497,7 +497,7 @@ public class AirborneFollowTests : IDisposable
     {
         AircraftState ac = MakeAircraft(type: "B738", heading: 280, altitude: 3000, lat: 37.05, lon: -122.1);
 
-        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", true);
+        var cmd = new ClearedVisualApproachCommand("28", null, null, "LEAD", true, null);
         CommandResult result = ApproachCommandHandler.TryClearedVisualApproach(cmd, ac, TestDispatch.Context(Random.Shared, soloTrainingMode: true));
 
         Assert.False(result.Success);

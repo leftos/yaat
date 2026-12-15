@@ -5,6 +5,8 @@
 ### Added
 
 - ERD and ELD take an optional downwind width after the runway, such as "ERD 29R 3", for that circuit only, read back as "three mile downwind".
+- Pattern entries and CVA take an "at or above" altitude after the runway, such as "ERD 29R A025"; the aircraft stays at or above it until cancelled.
+- CNCLALT cancels that restriction, as do CM, DM, a landing clearance or a go-around; left in place, the pilot asks lower once, then goes around.
 - The Radar adds CRC's LLL, RR, WX and PREF prompt keys, Home for .CONTACTME, Ctrl+F6 for .FP, and ERAM QD and WR.
 - "CTO, TLDCT SUNOL" and "CTO, TRDCT SUNOL" clear for takeoff with the turn and direct as the departure, as "CTO TLDCT SUNOL" does.
 - Issuing a CAPP on a vector steeper than 7110.65 allows warns the instructor with the cut and the limit.

@@ -1613,7 +1613,7 @@ public static partial class PilotResponder
             && ApproachIds.TryParseVisual(aircraft.Approach.Expected, out string? visualRunway)
         )
         {
-            return BuildVariedRunwayVisualClause(new ClearedVisualApproachCommand(visualRunway, null, null, null, false), visualRunway);
+            return BuildVariedRunwayVisualClause(new ClearedVisualApproachCommand(visualRunway, null, null, null, false, null), visualRunway);
         }
 
         (BuilderVariantSet Set, IReadOnlyDictionary<string, string> Captures)? variants = ApproachReadbackName.SpokenParts(approachId) is { } parts
@@ -3184,6 +3184,13 @@ public static partial class PilotResponder
     }
 
     /// <summary>
+    /// The go-around a controller's "at or above" altitude forces at the MAP point (<see cref="PatternAltitudeFloor.DecideAtMap"/>):
+    /// the pilot says why on the air (AIM 5-5-5.a.2), "going around, unable to descend".
+    /// </summary>
+    public static PilotSpeechText BuildGoingAroundUnableToDescend(AircraftState aircraft) =>
+        new("going around, unable to descend", $"{SpokenOwnCallsign(aircraft)}, going around, unable to descend");
+
+    /// <summary>
     /// Pilot transmission when approaching published DA/MDA without a landing clearance.
     /// Gives the solo-training controller a radio-visible chance to issue the clearance
     /// before the aircraft reaches minimums and initiates the missed approach.
@@ -4146,6 +4153,20 @@ public static partial class PilotResponder
         {
             RpoTerminal = $"unable {requestedNm:G} NM downwind, {compact} NM is the tightest for turn radius.",
         };
+    }
+
+    /// <summary>
+    /// The pilot's one request under a controller's "at or above" altitude that now stops the descent: "still at or
+    /// above two thousand five hundred, request lower".
+    /// </summary>
+    public static PilotSpeechText BuildFloorRequestLower(AircraftState aircraft, double floorFt)
+    {
+        string spoken = SpokenOwnCallsign(aircraft);
+        int altitudeFt = (int)floorFt;
+        return new PilotSpeechText(
+            $"still at or above {PhraseologyVerbalizer.CompactAltitude(altitudeFt)}, request lower",
+            $"{spoken}, still at or above {PhraseologyVerbalizer.AltitudeWords(altitudeFt)}, request lower"
+        );
     }
 
     /// <summary>

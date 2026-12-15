@@ -662,8 +662,12 @@ public static class CommandRegistry
                 ["ELB"],
                 [
                     O(null, [], "Enter left base for current runway"),
-                    O("Runway", [R("runway", "runway designator")], "Enter left base for runway"),
-                    O("Runway + Distance", [R("runway", "runway designator"), R("distance", "nm from threshold")], "Enter left base at distance"),
+                    O("Runway", [R("runway", "runway designator"), FloorToken()], "Enter left base for runway"),
+                    O(
+                        "Runway + Distance",
+                        [R("runway", "runway designator"), R("distance", "nm from threshold"), FloorToken()],
+                        "Enter left base at distance"
+                    ),
                 ]
             ),
             Cmd(
@@ -675,8 +679,12 @@ public static class CommandRegistry
                 ["ERB"],
                 [
                     O(null, [], "Enter right base for current runway"),
-                    O("Runway", [R("runway", "runway designator")], "Enter right base for runway"),
-                    O("Runway + Distance", [R("runway", "runway designator"), R("distance", "nm from threshold")], "Enter right base at distance"),
+                    O("Runway", [R("runway", "runway designator"), FloorToken()], "Enter right base for runway"),
+                    O(
+                        "Runway + Distance",
+                        [R("runway", "runway designator"), R("distance", "nm from threshold"), FloorToken()],
+                        "Enter right base at distance"
+                    ),
                 ]
             ),
             PatternEntry(EnterFinal, "Enter Final", CommandDimension.Lateral, ["EF"], takesDownwindWidth: false),
@@ -744,6 +752,14 @@ public static class CommandRegistry
                 ["MNA"]
             ),
             Bare(Cancel270, "Cancel 270", "Pattern", new QueueDimensions(CommandDimension.Lateral, CommandDimension.All), false, ["NO270"]),
+            Bare(
+                CancelAltitudeRestriction,
+                "Cancel Altitude Restriction",
+                "Pattern",
+                new QueueDimensions(CommandDimension.Vertical, CommandDimension.Vertical),
+                false,
+                ["CNCLALT"]
+            ),
             Bare(
                 MakeLeft360,
                 "Make Left 360",
@@ -2795,7 +2811,11 @@ public static class CommandRegistry
                 [
                     O(null, [], "Cleared visual approach to the destination (untowered; the pilot picks the runway)"),
                     O("Airport", [R("airport", "airport ID")], "Cleared visual approach to the airport (untowered; the pilot picks the runway)"),
-                    O("Runway", [R("runway", "runway designator"), Opt("airport", "airport ID")], "Clear for visual approach to runway"),
+                    O(
+                        "Runway",
+                        [R("runway", "runway designator"), Opt("airport", "airport ID"), FloorToken()],
+                        "Clear for visual approach to runway"
+                    ),
                 ]
             ),
             Cmd(
@@ -2814,7 +2834,7 @@ public static class CommandRegistry
                     ),
                     O(
                         "Runway",
-                        [R("runway", "runway designator"), Opt("airport", "airport ID")],
+                        [R("runway", "runway designator"), Opt("airport", "airport ID"), FloorToken()],
                         "Clear for visual approach without RFIS/RTIS first (RPO-only)"
                     ),
                 ]
@@ -3057,6 +3077,9 @@ public static class CommandRegistry
 
     private static CommandParameter Opt(string name, string typeHint) => new(name, typeHint, true);
 
+    /// <summary>The optional "at or above" altitude token of a pattern entry or CVA (<c>A025</c>), last after the runway.</summary>
+    private static CommandParameter FloorToken() => Opt("floor", "A<alt>: at or above altitude, e.g. A025");
+
     private static CommandParameter Rep(string name, string typeHint) => new(name, typeHint, false, Repeatable: true);
 
     private static CommandOverload O(string? variantLabel, CommandParameter[] parameters, string? usageHint) =>
@@ -3117,10 +3140,10 @@ public static class CommandRegistry
             ?
             [
                 O(null, [], $"{label} for current runway"),
-                O("Runway", [R("runway", "runway designator")], $"{label} for runway"),
-                O("Runway + Width", [R("runway", "runway designator"), R("width", "nm off the centreline")], $"{label} at that width"),
+                O("Runway", [R("runway", "runway designator"), FloorToken()], $"{label} for runway"),
+                O("Runway + Width", [R("runway", "runway designator"), R("width", "nm off the centreline"), FloorToken()], $"{label} at that width"),
             ]
-            : [O(null, [], $"{label} for current runway"), O("Runway", [R("runway", "runway designator")], $"{label} for runway")];
+            : [O(null, [], $"{label} for current runway"), O("Runway", [R("runway", "runway designator"), FloorToken()], $"{label} for runway")];
         return new CommandDefinition(type, label, "Pattern", false, aliases, overloads)
         {
             ProducesPilotUnable = true,

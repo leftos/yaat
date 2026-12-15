@@ -41,6 +41,7 @@ public class ClassifyCommandCompletenessTests(ITestOutputHelper output)
         "BookmarkCommand",
         "BreakConflictCommand",
         "Cancel270Command",
+        "CancelAltitudeRestrictionCommand",
         "CancelAutoDeleteCommand",
         "CancelHandoffCommand",
         "CancelIfrCommand",

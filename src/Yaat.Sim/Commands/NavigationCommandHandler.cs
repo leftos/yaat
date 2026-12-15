@@ -2188,7 +2188,10 @@ internal static class NavigationCommandHandler
             aircraft.Phases.Clear(ctx);
         }
 
-        aircraft.Phases = runway is not null ? new PhaseList { AssignedRunway = runway } : new PhaseList();
+        var held = new PhaseList { AssignedRunway = runway };
+        // The controller's "at or above" altitude stands through the hold until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(aircraft.Phases, held);
+        aircraft.Phases = held;
         aircraft.Phases.Add(phase);
 
         // No route to the room's active runways: this handler is not given the dispatch context.

@@ -694,7 +694,7 @@ public static class LiveTrafficAssumer
             {
                 ac.Approach.HasReportedFieldInSight = true;
                 CommandResult visual = ApproachCommandHandler.TryClearedVisualApproach(
-                    new ClearedVisualApproachCommand(runway.Designator, runway.AirportId, null, null, false),
+                    new ClearedVisualApproachCommand(runway.Designator, runway.AirportId, null, null, false, null),
                     ac,
                     ctx
                 );

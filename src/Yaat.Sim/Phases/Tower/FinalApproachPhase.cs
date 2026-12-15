@@ -4,6 +4,7 @@ using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -1128,7 +1129,7 @@ public sealed class FinalApproachPhase : Phase
         // assigned altitude until cleared for the approach and established on the glideslope.
         if (lateralOnly)
         {
-            ctx.Targets.TargetAltitude = ctx.Targets.AssignedAltitude ?? ctx.Aircraft.Altitude;
+            ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, ctx.Targets.AssignedAltitude ?? ctx.Aircraft.Altitude);
             ctx.Targets.DesiredVerticalRate = null;
             return false;
         }
@@ -1180,23 +1181,33 @@ public sealed class FinalApproachPhase : Phase
             LowApproachPhase? lowApproach = forceLanding ? null : PendingLowApproach(ctx.Aircraft.Phases);
             if (lowApproach is not null)
             {
-                double target = lowApproach.HoldAltitudeMsl(_thresholdElevation, ctx.Category, pathAheadFt, ctx.Aircraft.Altitude);
+                // The controller's "at or above" altitude holds a low approach at or above it too.
+                double target = PatternAltitudeFloor.Clamp(
+                    ctx.Aircraft.Phases,
+                    lowApproach.HoldAltitudeMsl(_thresholdElevation, ctx.Category, pathAheadFt, ctx.Aircraft.Altitude)
+                );
                 climbingToRestriction = (lowApproach.AtOrAboveFt is not null) && (ctx.Aircraft.Altitude < target - FlightPhysics.AltitudeSnapFt);
                 ctx.Targets.TargetAltitude = target;
             }
             else
             {
-                ctx.Targets.TargetAltitude = Math.Max(_thresholdElevation, pathAheadFt);
+                // The controller's "at or above" altitude holds the aircraft above the path; it never climbs to capture it.
+                double pathTargetFt = Math.Max(_thresholdElevation, pathAheadFt);
+                PatternAltitudeFloor.CheckRequestLower(ctx, pathTargetFt);
+                ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, pathTargetFt);
             }
         }
         else if (heldAltitude is { } held)
         {
-            ctx.Targets.TargetAltitude = held;
+            PatternAltitudeFloor.CheckRequestLower(ctx, held);
+            ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, held);
         }
         else
         {
             double assigned = ctx.Targets.AssignedAltitude ?? ctx.Aircraft.Altitude;
-            ctx.Targets.TargetAltitude = Math.Min(assigned, ctx.Aircraft.Altitude);
+            double levelFt = Math.Min(assigned, ctx.Aircraft.Altitude);
+            PatternAltitudeFloor.CheckRequestLower(ctx, levelFt);
+            ctx.Targets.TargetAltitude = PatternAltitudeFloor.Clamp(ctx.Aircraft.Phases, levelFt);
         }
 
         // Descent rate: geometry-based convergence when above GS, gentle recovery when below. The on-path rate is the
@@ -1382,18 +1393,34 @@ public sealed class FinalApproachPhase : Phase
         // qualifying clearance is granted.
         ctx.Aircraft.NoLandingClearanceWarningActive = _noClearanceFlashIssued && !hasLandingClearance;
 
+        // The controller's "at or above" altitude is judged at the MAP point on its own, cleared to land or not.
+        if (
+            (distNm <= _mapDistNm)
+            && !forceLanding
+            && PatternAltitudeFloor.DecideAtMap(
+                ctx,
+                TooHighCheckAltitudeFt(ctx.Aircraft.Phases?.ActiveApproach, _thresholdElevation),
+                PendingLowApproach(ctx.Aircraft.Phases) is not null
+            )
+        )
+        {
+            _goAroundTriggered = true;
+            return false;
+        }
+
         // Go-around if too high at the MAP to make it down safely. A restricted low approach (LA 600) is cleared to stay
-        // high and never comes down, so the check does not apply to it.
+        // high and never comes down, so the check does not apply to it, nor to a low approach a floor still holds high.
         if (
             (distNm <= _mapDistNm)
             && !_tooHighGoAroundChecked
             && hasLandingClearance
             && !forceLanding
             && (PendingLowApproach(ctx.Aircraft.Phases) is not { AtOrAboveFt: not null })
+            && (ctx.Aircraft.Phases?.PatternAltitudeFloorFt is null)
         )
         {
             _tooHighGoAroundChecked = true;
-            int mapAlt = MinimumsAltitudeFt(ctx.Aircraft.Phases?.ActiveApproach) ?? (int)(_thresholdElevation + 200);
+            int mapAlt = TooHighCheckAltitudeFt(ctx.Aircraft.Phases?.ActiveApproach, _thresholdElevation);
             if (IsTooHighAtMap(ctx, mapAlt))
             {
                 _goAroundTriggered = true;
@@ -1662,7 +1689,9 @@ public sealed class FinalApproachPhase : Phase
     /// <see cref="ApproachClearance.Procedure"/>, which is not: a rewind or recording restore must keep the same
     /// minimums.
     /// </summary>
-    private int? MinimumsAltitudeFt(ApproachClearance? clearance)
+    private int? MinimumsAltitudeFt(ApproachClearance? clearance) => MinimumsAltitudeFt(clearance, _thresholdElevation);
+
+    private static int? MinimumsAltitudeFt(ApproachClearance? clearance, double thresholdElevationFt)
     {
         if (clearance?.MapAltitudeFt is { } mapAltitudeFt)
         {
@@ -1674,8 +1703,16 @@ public sealed class FinalApproachPhase : Phase
             return null;
         }
 
-        return (int)(_thresholdElevation + 200);
+        return (int)(thresholdElevationFt + 200);
     }
+
+    /// <summary>
+    /// The altitude the too-high-at-MAP go-around judges against: the minimums (<see cref="MinimumsAltitudeFt(ApproachClearance?)"/>),
+    /// else threshold elevation + 200 ft. Shared with <see cref="PatternAltitudeFloor"/>, whose floor at or below it never holds
+    /// the aircraft high.
+    /// </summary>
+    internal static int TooHighCheckAltitudeFt(ApproachClearance? clearance, double thresholdElevationFt) =>
+        MinimumsAltitudeFt(clearance, thresholdElevationFt) ?? (int)(thresholdElevationFt + 200);
 
     /// <summary>
     /// Genuine-offset (≥ <see cref="OffsetApproachThresholdDeg"/>) ramp-start AGL derived

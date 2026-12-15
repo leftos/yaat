@@ -7,6 +7,7 @@ using Yaat.Sim.Data.Airspace;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
+using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Training;
@@ -1263,6 +1264,8 @@ public static class PilotProactive
         AirspaceBoundaryHoldPhase phase = BuildBoundaryHold(aircraft, crossing, reference, mode, levelOffCeiling);
 
         var phases = new PhaseList();
+        // The controller's "at or above" altitude stands through the boundary hold until it is cancelled.
+        PatternAltitudeFloor.CarryOnto(aircraft.Phases, phases);
         phases.Add(phase);
         aircraft.Phases = phases;
     }

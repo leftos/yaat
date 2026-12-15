@@ -789,6 +789,7 @@ public sealed partial class VfrFollowPhase(string targetCallsign, FollowPatternR
                 EntryLeg = leg,
                 RunwayId = null,
                 FinalDistanceNm = null,
+                AtOrAboveFt = null,
                 ActiveRunways = ctx.ActiveRunways,
                 WarnRunwayCrossing = false,
                 GroundLayout = ctx.GroundLayout,

@@ -89,6 +89,7 @@ public static class CommandDescriber
             PatternSizeCommand => CanonicalCommandType.PatternSize,
             MakeNormalApproachCommand => CanonicalCommandType.MakeNormalApproach,
             Cancel270Command => CanonicalCommandType.Cancel270,
+            CancelAltitudeRestrictionCommand => CanonicalCommandType.CancelAltitudeRestriction,
             MakeLeftSTurnsCommand => CanonicalCommandType.MakeLeftSTurns,
             MakeRightSTurnsCommand => CanonicalCommandType.MakeRightSTurns,
             OffsetLeftPatternCommand => CanonicalCommandType.OffsetLeftPattern,
@@ -679,13 +680,13 @@ public static class CommandDescriber
             LandAndHoldShortCommand cmd => $"LAHSO {cmd.CrossingRunwayId}",
             CancelLandingClearanceCommand => "CLC",
             GoAroundCommand ga => FormatGaCanonical(ga),
-            EnterLeftDownwindCommand eld => DescribePatternBase("ELD", eld.RunwayId, eld.DownwindWidthNm),
-            EnterRightDownwindCommand erd => DescribePatternBase("ERD", erd.RunwayId, erd.DownwindWidthNm),
-            EnterLeftCrosswindCommand elc => elc.RunwayId is not null ? $"ELC {elc.RunwayId}" : "ELC",
-            EnterRightCrosswindCommand erc => erc.RunwayId is not null ? $"ERC {erc.RunwayId}" : "ERC",
-            EnterLeftBaseCommand elb => DescribePatternBase("ELB", elb.RunwayId, elb.FinalDistanceNm),
-            EnterRightBaseCommand erb => DescribePatternBase("ERB", erb.RunwayId, erb.FinalDistanceNm),
-            EnterFinalCommand ef => ef.RunwayId is not null ? $"EF {ef.RunwayId}" : "EF",
+            EnterLeftDownwindCommand eld => DescribePatternBase("ELD", eld.RunwayId, eld.DownwindWidthNm) + FloorToken(eld.AtOrAboveFt),
+            EnterRightDownwindCommand erd => DescribePatternBase("ERD", erd.RunwayId, erd.DownwindWidthNm) + FloorToken(erd.AtOrAboveFt),
+            EnterLeftCrosswindCommand elc => (elc.RunwayId is not null ? $"ELC {elc.RunwayId}" : "ELC") + FloorToken(elc.AtOrAboveFt),
+            EnterRightCrosswindCommand erc => (erc.RunwayId is not null ? $"ERC {erc.RunwayId}" : "ERC") + FloorToken(erc.AtOrAboveFt),
+            EnterLeftBaseCommand elb => DescribePatternBase("ELB", elb.RunwayId, elb.FinalDistanceNm) + FloorToken(elb.AtOrAboveFt),
+            EnterRightBaseCommand erb => DescribePatternBase("ERB", erb.RunwayId, erb.FinalDistanceNm) + FloorToken(erb.AtOrAboveFt),
+            EnterFinalCommand ef => (ef.RunwayId is not null ? $"EF {ef.RunwayId}" : "EF") + FloorToken(ef.AtOrAboveFt),
             MakeLeftTrafficCommand mlt => FormatPatternModifierCanonical("MLT", mlt.RunwayId, mlt.Altitude, mlt.AltitudeText),
             MakeRightTrafficCommand mrt => FormatPatternModifierCanonical("MRT", mrt.RunwayId, mrt.Altitude, mrt.AltitudeText),
             TurnCrosswindCommand => "TC",
@@ -700,6 +701,7 @@ public static class CommandDescriber
             PatternSizeCommand ps => $"PS {ps.SizeNm:G}",
             MakeNormalApproachCommand => "MNA",
             Cancel270Command => "NO270",
+            CancelAltitudeRestrictionCommand => "CNCLALT",
             MakeLeftSTurnsCommand mls => mls.Count != 2 ? $"MLS {mls.Count}" : "MLS",
             MakeRightSTurnsCommand mrs => mrs.Count != 2 ? $"MRS {mrs.Count}" : "MRS",
             OffsetLeftPatternCommand ofl => ofl.OffsetNm is { } nm ? $"OFL {nm:G}" : "OFL",
@@ -1236,16 +1238,18 @@ public static class CommandDescriber
             CancelLandingClearanceCommand => "Cancel landing clearance",
             GoAroundCommand ga => DescribeGaNatural(ga),
             EnterLeftDownwindCommand eld => DescribePatternEntryNatural("left downwind", eld.RunwayId, null)
-                + DownwindWidthNatural(eld.DownwindWidthNm),
+                + DownwindWidthNatural(eld.DownwindWidthNm)
+                + FloorNatural(eld.AtOrAboveFt),
             EnterRightDownwindCommand erd => DescribePatternEntryNatural("right downwind", erd.RunwayId, null)
-                + DownwindWidthNatural(erd.DownwindWidthNm),
-            EnterLeftCrosswindCommand elc => DescribePatternEntryNatural("left crosswind", elc.RunwayId, null),
-            EnterRightCrosswindCommand erc => DescribePatternEntryNatural("right crosswind", erc.RunwayId, null),
-            EnterLeftBaseCommand elb => DescribePatternEntryNatural("left base", elb.RunwayId, elb.FinalDistanceNm),
-            EnterRightBaseCommand erb => DescribePatternEntryNatural("right base", erb.RunwayId, erb.FinalDistanceNm),
-            EnterFinalCommand ef => ef.RunwayId is not null
-                ? $"Make straight in, Runway {RunwayIdentifier.ToDisplayDesignator(ef.RunwayId)}"
-                : "Make straight in",
+                + DownwindWidthNatural(erd.DownwindWidthNm)
+                + FloorNatural(erd.AtOrAboveFt),
+            EnterLeftCrosswindCommand elc => DescribePatternEntryNatural("left crosswind", elc.RunwayId, null) + FloorNatural(elc.AtOrAboveFt),
+            EnterRightCrosswindCommand erc => DescribePatternEntryNatural("right crosswind", erc.RunwayId, null) + FloorNatural(erc.AtOrAboveFt),
+            EnterLeftBaseCommand elb => DescribePatternEntryNatural("left base", elb.RunwayId, elb.FinalDistanceNm) + FloorNatural(elb.AtOrAboveFt),
+            EnterRightBaseCommand erb => DescribePatternEntryNatural("right base", erb.RunwayId, erb.FinalDistanceNm) + FloorNatural(erb.AtOrAboveFt),
+            EnterFinalCommand ef => (
+                ef.RunwayId is not null ? $"Make straight in, Runway {RunwayIdentifier.ToDisplayDesignator(ef.RunwayId)}" : "Make straight in"
+            ) + FloorNatural(ef.AtOrAboveFt),
             MakeLeftTrafficCommand => "Make left traffic",
             MakeRightTrafficCommand => "Make right traffic",
             TurnCrosswindCommand => "Turn crosswind",
@@ -1266,6 +1270,7 @@ public static class CommandDescriber
             PatternSizeCommand ps => $"Pattern size {ps.SizeNm:G} NM",
             MakeNormalApproachCommand => "Make normal approach",
             Cancel270Command => "Cancel the 270",
+            CancelAltitudeRestrictionCommand => "Cancel altitude restriction",
             MakeLeftSTurnsCommand mls => $"S-turns, initial left, {mls.Count}",
             MakeRightSTurnsCommand mrs => $"S-turns, initial right, {mrs.Count}",
             OffsetLeftPatternCommand ofl => $"Offset pattern left {ofl.OffsetNm ?? 0.5:G} NM",
@@ -1657,6 +1662,7 @@ public static class CommandDescriber
                 or MakeShortApproachCommand
                 or MakeNormalApproachCommand
                 or Cancel270Command
+                or CancelAltitudeRestrictionCommand
                 or MakeLeftSTurnsCommand
                 or MakeRightSTurnsCommand
                 or OffsetLeftPatternCommand
@@ -2330,6 +2336,22 @@ public static class CommandDescriber
             _ => $"{verb} {runwayId} {distNm.Value.ToString("G", CultureInfo.InvariantCulture)}",
         };
 
+    /// <summary>
+    /// The " A025" suffix of a pattern entry or CVA that carries an "at or above" altitude, as typed (the hundreds form, feet when not
+    /// a whole hundred), so a described command parses back to the same floor; empty without one.
+    /// </summary>
+    private static string FloorToken(double? floorFt) =>
+        floorFt switch
+        {
+            null => "",
+            { } ft when ft % 100 == 0 => $" A{(ft / 100).ToString("000", CultureInfo.InvariantCulture)}",
+            { } ft => $" A{ft.ToString("0", CultureInfo.InvariantCulture)}",
+        };
+
+    /// <summary>The ", at or above 2,500" clause of a pattern entry or CVA that carries an "at or above" altitude; empty without one.</summary>
+    private static string FloorNatural(double? floorFt) =>
+        floorFt is { } ft ? $", at or above {ft.ToString("N0", CultureInfo.InvariantCulture)}" : "";
+
     /// <summary>The " (3nm downwind)" suffix of an ELD/ERD that carries a downwind width; empty without one.</summary>
     private static string DownwindWidthNatural(double? widthNm) =>
         widthNm is { } w ? $" ({w.ToString("G", CultureInfo.InvariantCulture)}nm downwind)" : "";
@@ -2896,7 +2918,7 @@ public static class CommandDescriber
         {
             parts.Add($"FOLLOW {cmd.FollowCallsign}");
         }
-        return string.Join(' ', parts);
+        return string.Join(' ', parts) + FloorToken(cmd.AtOrAboveFt);
     }
 
     private static string FormatCvaNatural(ClearedVisualApproachCommand cmd)
@@ -2919,7 +2941,7 @@ public static class CommandDescriber
         {
             msg += $", follow {cmd.FollowCallsign}";
         }
-        return msg;
+        return msg + FloorNatural(cmd.AtOrAboveFt);
     }
 
     private static string FormatTrafficAdvisoryCanonical(TrafficAdvisoryDetails details)

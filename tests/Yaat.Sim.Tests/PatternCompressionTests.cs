@@ -948,6 +948,7 @@ public class PatternCompressionTests
             ac,
             new EnterPatternRequest
             {
+                AtOrAboveFt = null,
                 RequestedDirection = PatternDirection.Left,
                 EntryLeg = PatternEntryLeg.Crosswind,
                 RunwayId = null,
