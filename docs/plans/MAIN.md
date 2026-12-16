@@ -778,7 +778,7 @@
 
 ## Command parser and queue
 
-### 1 Defects (23/60 done)
+### 1 Defects (24/64 done)
 - [ ] YAAT-336 Immediate preset CTO for a departure held for release is dropped instead of waiting for the release
 - [ ] YAAT-753 Line up on the end the aircraft holds at when CTO names a combined runway id
 - [ ] YAAT-1318 Keep a block's TAXI readback and run order the same whichever of TAXI and CROSS comes first
@@ -815,6 +815,9 @@
 - [ ] YAAT-3860 SPDN is cancelled by an older approach or via clearance still in its reaction delay
 - [ ] YAAT-3861 A heading that fires on its own condition starts what waits behind a running direct
 - [ ] YAAT-3866 A snapshot restored during a WAIT runs the work before the WAIT again
+- [/] YAAT-3872 A part behind DCT starts when the aircraft reaches the typed fix, not at the end of the route · release vNext
+- [ ] YAAT-3873 A command after the comma in AT {fix} HO {position}, … loses its condition and runs at once
+- [ ] YAAT-3875 A typed SAY with ", at {fix}" in its text is cut at the comma
 
 ### 2 Refinements and rulings (5/17 done)
 - [ ] YAAT-431 Decide whether a split queued block keeps its original dispatch's scripted provenance
@@ -1071,6 +1074,7 @@
 - [ ] YAAT-218 Map spoken 'follow <callsign>' on the ground to FOLLOWG by aircraft state
 - [ ] YAAT-3702 Ship the remaining FAA MissingRule phrasings from the phraseology coverage audit
 - [ ] YAAT-3824 Recognize CNCLALT and the at-or-above floor on pattern entries and CVA in speech
+- [ ] YAAT-3878 A plain-language line drops a clause it does not understand without saying so
 
 ## Traffic pattern and airborne FOLLOW
 
@@ -1272,7 +1276,6 @@
 - [ ] YAAT-3685 vStrips pen ink: keep each live stroke until its own echo, and limit the pen long-press in text boxes to bay strips
 - [ ] YAAT-3731 Project a crossing-runway departure before it reaches the arrival runway's hold line in the occupied-runway go-around
 - [ ] YAAT-3741 Say in the terminal when a scenario strip move is skipped
-- [ ] YAAT-3865 &nav in a queued or conditional part picks its fix when that part runs · release vNext
 
 ## Taxi append
 
@@ -1406,7 +1409,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (12/28 done)
+### 1 Defects (12/30 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [/] YAAT-1245 Push holds indefinitely for an aircraft parked at a neighbouring stand · release vNext
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
@@ -1423,6 +1426,8 @@
 - [ ] YAAT-396 TAXI from a nose-in OAK gate is accepted but the aircraft never moves · release vNext
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 - [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
+- [ ] YAAT-3876 A push past a parked aircraft can end where the TAXI turn does not clear it (KSFO D2 beside D3) · release vNext
+- [ ] YAAT-3877 A push that waits for an aircraft in the alley waits on the stand, and the two never block each other · release vNext
 
 ### 2 Refinements and rulings (6/25 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
