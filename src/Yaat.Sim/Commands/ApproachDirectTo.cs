@@ -371,7 +371,7 @@ internal static class ApproachDirectTo
         aircraft.Targets.AssignedMagneticHeading = null;
         if (phases.CurrentPhase is HoldingPatternPhase hold)
         {
-            hold.RecordFixPassed(aircraft.Targets);
+            hold.RecordFixPassed(aircraft);
         }
 
         phases.SkipAheadTo(end, ctx);
@@ -1079,7 +1079,7 @@ internal static class ApproachDirectTo
         aircraft.Targets.AssignedMagneticHeading = null;
         if (phases.CurrentPhase is HoldingPatternPhase hold)
         {
-            hold.RecordFixPassed(aircraft.Targets);
+            hold.RecordFixPassed(aircraft);
         }
 
         phases.SkipAheadTo(plan.PhaseIndex + 1, ctx);
@@ -1157,7 +1157,7 @@ internal static class ApproachDirectTo
         {
             if (phases.CurrentPhase is HoldingPatternPhase hold)
             {
-                hold.RecordFixPassed(aircraft.Targets);
+                hold.RecordFixPassed(aircraft);
             }
 
             phases.SkipAheadTo(plan.PhaseIndex, ctx);
@@ -1340,7 +1340,7 @@ internal static class ApproachDirectTo
         aircraft.Targets.PreferredTurnDirection = plan.Turn;
         if (phases.CurrentPhase is HoldingPatternPhase hold)
         {
-            hold.RecordFixPassed(aircraft.Targets);
+            hold.RecordFixPassed(aircraft);
         }
 
         phases.SkipAheadTo(end, ctx);

@@ -408,6 +408,7 @@ public sealed class ApproachNavigationPhase : Phase
         if (IsMissedApproach)
         {
             ctx.Targets.RecordSequencedFix(fix.Name);
+            ctx.Aircraft.Queue.MarkReachedFix(fix.Name, Fixes.Skip(_currentFixIndex).Select(f => f.Name));
         }
 
         // Before any AT-fix trigger fires, so an altitude that trigger assigns is held anew rather than released.

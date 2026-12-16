@@ -308,7 +308,7 @@ public static partial class CommandDispatcher
         bool cfixAtTheFix = commands.Any(c => (c is CrossFixCommand cfix) && cfix.FixName.Equals(hold.FixName, StringComparison.OrdinalIgnoreCase));
         if (!cfixAtTheFix)
         {
-            hold.RecordFixPassed(aircraft.Targets);
+            hold.RecordFixPassed(aircraft);
         }
     }
 

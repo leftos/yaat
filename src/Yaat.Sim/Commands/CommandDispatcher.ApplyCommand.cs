@@ -233,9 +233,9 @@ public static partial class CommandDispatcher
             case CrossFixCommand cmd:
                 return NavigationCommandHandler.DispatchCrossFix(cmd, aircraft, ctx);
             case ClimbViaCommand cmd:
-                return NavigationCommandHandler.DispatchClimbVia(cmd, aircraft, ctx);
+                return CancellingWaitingSpeeds(NavigationCommandHandler.DispatchClimbVia(cmd, aircraft, ctx), cmd, aircraft, ctx);
             case DescendViaCommand cmd:
-                return NavigationCommandHandler.DispatchDescendVia(cmd, aircraft, ctx.TransmissionId);
+                return CancellingWaitingSpeeds(NavigationCommandHandler.DispatchDescendVia(cmd, aircraft, ctx.TransmissionId), cmd, aircraft, ctx);
             case DescendViaExceptSpeedCommand cmd:
                 return NavigationCommandHandler.DispatchDescendViaExceptSpeed(cmd, aircraft, ctx);
 
@@ -268,7 +268,7 @@ public static partial class CommandDispatcher
                 // If a STAR is already active, extend the live NavigationRoute with the
                 // runway transition for the new runway — otherwise the published vector
                 // segment off the STAR's final fix never enters the route until CAPP.
-                NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, eappRunway.Designator);
+                NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, eappRunway.Designator, eapp);
                 return Ok(ApproachCommandHandler.ExpectApproachRsp(eapp.ApproachId, eappProc));
             }
 

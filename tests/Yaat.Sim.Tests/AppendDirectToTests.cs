@@ -194,7 +194,7 @@ public class AppendDirectToTests
     {
         AircraftState aircraft = CreateAircraftFlying("ALTAM");
 
-        CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], []), aircraft);
+        CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], [], 1), aircraft);
 
         Assert.True(result.Success);
         Assert.Equal("Then direct SUNOL; route ALTAM SUNOL", result.Message);
@@ -205,7 +205,7 @@ public class AppendDirectToTests
     {
         AircraftState aircraft = CreateAircraftFlying("ALTAM", "SUNOL TRACY MOD");
 
-        CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], []), aircraft);
+        CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], [], 1), aircraft);
 
         Assert.True(result.Success);
         Assert.Equal("Then direct SUNOL, then filed route; route ALTAM SUNOL TRACY MOD", result.Message);
@@ -216,7 +216,7 @@ public class AppendDirectToTests
     {
         AircraftState aircraft = CreateAircraft();
 
-        CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], []), aircraft);
+        CommandResult result = Dispatch(new AppendForceDirectToCommand([RealFix("SUNOL")], [], 1), aircraft);
 
         Assert.True(result.Success);
         Assert.Equal("Proceed direct to SUNOL (route SUNOL)", result.Message);

@@ -11,6 +11,11 @@
 - In commands, macros and favorites, &rte and &nav (or &rte1, &nav1) stand for filed or remaining route fixes; a waiting part picks &nav when it runs.
 - "Draw heading…" in the aircraft menu and quick commands starts a heading on the Radar with a turn preview; click to send it.
 
+### Changed
+
+- A part behind DCT or CFIX, such as "DCT SUNOL; CM 100", starts when the aircraft reaches the last fix you typed, not at the end of the route.
+- CVIA and DVIA cancel a speed still waiting for a fix, with a warning, as they cancel a speed in force; "DVIA SPD 210" restates one.
+
 ### Fixed
 
 - RTIS with a clock position, such as "RTIS 3 5 N C172", is sent as typed even when live callsigns contain that number.

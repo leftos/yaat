@@ -104,6 +104,68 @@ public class CfixCodedLegWindowTests
         Assert.Null(ac.Targets.AssignedAltitude);
     }
 
+    /// <summary>
+    /// The part behind a CFIX given before the SID hands its route over starts at that fix: PORTE, on the route handed over.
+    /// </summary>
+    [Fact]
+    public void PartBehindACfixBeforeTheHandover_StartsAtTheFix()
+    {
+        Departure departure = StartInDeparturePhase(null, new DepartureSpec("KOAK", "30", "KLAX", "CNDEL5 PORTE SUSEY", null, false));
+        AircraftState ac = departure.Aircraft;
+        Dispatch(ac, "CM 060, CFIX PORTE A050; SPD 250");
+        CommandBlock speed = ac.Queue.Blocks[^1];
+
+        FlyUntil(departure, () => ac.Targets.NavigationRoute.Exists(f => f.Name == "PORTE"), 900);
+        Assert.False(speed.IsApplied);
+        FlyUntil(departure, () => speed.IsApplied || ac.Targets.HasSequenced("PORTE"), 1800);
+
+        Assert.True(ac.Targets.HasSequenced("PORTE"), "the speed started before PORTE");
+        Assert.True(speed.IsApplied);
+        Assert.Equal("SUSEY", ac.Targets.NavigationRoute[0].Name);
+    }
+
+    /// <summary>
+    /// The route a SID hands over later is the aircraft's route already. A DEPART that fires on the coded legs leaves them flying and
+    /// the route pending, so it costs nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("FH 270", true)]
+    [InlineData("DCTF MCKEY", true)]
+    [InlineData("DEPART SEGUL 270", false)]
+    [InlineData("CLAND 30", false)]
+    [InlineData("EXT DOWNWIND", false)]
+    public void InstructionFiredBeforeTheHandover_IsJudgedByThePendingRoute(string command, bool isLost)
+    {
+        Departure departure = StartInDeparturePhase(null, Coast9());
+        AircraftState ac = departure.Aircraft;
+        Dispatch(ac, "CFIX SEGUL A050; SPD 250");
+        CommandBlock speed = ac.Queue.Blocks[^1];
+        Assert.Empty(ac.Targets.NavigationRoute);
+        Dispatch(ac, $"LV 008 {command}");
+        CommandBlock fired = ac.Queue.Blocks[^1];
+
+        FlyUntil(departure, () => fired.IsApplied, 120);
+
+        Assert.True(fired.IsApplied);
+        Assert.Equal(!isLost, ac.Queue.Blocks.Contains(speed));
+        Assert.Equal(isLost, ac.PendingWarnings.Exists(w => w.Contains($"queue cleared by LV 008 {command} (lost: ", StringComparison.Ordinal)));
+    }
+
+    /// <summary>A CFIX at a coded leg's fix is finished as that leg sequences, though the fix never reaches the live route.</summary>
+    [Fact]
+    public void CfixAtACodedFix_IsFinishedAsItsLegSequences()
+    {
+        Departure departure = StartInDeparturePhase(TdlsMaintainCoast9());
+        AircraftState ac = departure.Aircraft;
+        Dispatch(ac, "CFIX SEGUL 040; SPD 230");
+        TrackedCommand crossing = Assert.Single(ac.Queue.Blocks.First(b => b.IsApplied).Commands);
+        Assert.False(crossing.HasReachedFix);
+
+        FlyUntilLegSequenced(departure, RewindToLeg(departure, "SEGUL"));
+
+        Assert.True(crossing.HasReachedFix);
+    }
+
     [Fact]
     public void Coast9Via_CfixSegulAtOrAboveBelowTop_MetByViaTop_NoChange()
     {

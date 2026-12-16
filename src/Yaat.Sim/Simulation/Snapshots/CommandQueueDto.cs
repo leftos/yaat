@@ -110,6 +110,11 @@ public sealed class CommandBlockDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsNavigationFollowUp { get; init; }
 
+    // Whether a direct or CFIX ahead of this block in its transmission has finished at its typed fix. Additive, no schema bump:
+    // false (omitted) in older snapshots.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FollowsFinishedDirect { get; init; }
+
     // The runways a CROSS earlier in that transmission cleared, which a takeoff or line-up clearance here crosses on its
     // implicit taxi. Additive, no schema bump: null (omitted) in older snapshots.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -125,6 +130,16 @@ public sealed class TrackedCommandDto
 {
     public required int Type { get; init; }
     public required bool IsComplete { get; init; }
+
+    // The last typed fix of an applied direct or CFIX, at which it is finished. Additive, no schema bump: null (omitted) for any
+    // other command and in older snapshots, whose directs finish when the route is flown.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CompletesAtFix { get; init; }
+
+    // Whether the aircraft has reached that fix. Additive, no schema bump: false (omitted) until then, and in older snapshots,
+    // which hold no CompletesAtFix either.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasReachedFix { get; init; }
 }
 
 public sealed class BlockTriggerDto

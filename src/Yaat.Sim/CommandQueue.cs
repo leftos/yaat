@@ -195,9 +195,41 @@ public class TrackedCommand
     public required TrackedCommandType Type { get; init; }
     public bool IsComplete { get; set; }
 
-    public TrackedCommandDto ToSnapshot() => new() { Type = (int)Type, IsComplete = IsComplete };
+    /// <summary>
+    /// For an applied direct or CFIX: the last fix the controller typed, at which the command is finished whatever route follows
+    /// it (<see cref="HasReachedFix"/>). Set when its block applies, from the commands that applied, so a flown-route alias has
+    /// been picked by then. Null for every other command, before the apply, and for a block an older snapshot held applied.
+    /// </summary>
+    public string? CompletesAtFix { get; set; }
 
-    public static TrackedCommand FromSnapshot(TrackedCommandDto dto) => new() { Type = (TrackedCommandType)dto.Type, IsComplete = dto.IsComplete };
+    /// <summary>
+    /// Whether the aircraft has reached <see cref="CompletesAtFix"/>: that fix was sequenced and no target of its name is left on
+    /// the route (<see cref="CommandQueue.MarkReachedFix"/>), or the route held none when the block applied. A fix taken off the
+    /// route unflown is not reached. False with no such fix.
+    /// </summary>
+    public bool HasReachedFix { get; set; }
+
+    /// <summary>Notes that the aircraft has reached <paramref name="fixName"/>, when this command is not complete and finishes there.</summary>
+    internal void MarkReached(string fixName) =>
+        HasReachedFix |= !IsComplete && string.Equals(CompletesAtFix, fixName, StringComparison.OrdinalIgnoreCase);
+
+    public TrackedCommandDto ToSnapshot() =>
+        new()
+        {
+            Type = (int)Type,
+            IsComplete = IsComplete,
+            CompletesAtFix = CompletesAtFix,
+            HasReachedFix = HasReachedFix,
+        };
+
+    public static TrackedCommand FromSnapshot(TrackedCommandDto dto) =>
+        new()
+        {
+            Type = (TrackedCommandType)dto.Type,
+            IsComplete = dto.IsComplete,
+            CompletesAtFix = dto.CompletesAtFix,
+            HasReachedFix = dto.HasReachedFix,
+        };
 }
 
 public class CommandBlock
@@ -224,7 +256,43 @@ public class CommandBlock
     /// </summary>
     public bool IsPassed { get; set; }
 
+    /// <summary>
+    /// Whether a direct or CFIX ahead of this block in its transmission has finished at its last typed fix, set on the blocks not
+    /// yet applied when the queue advances past that direct (<see cref="CommandQueue.Pass"/>): the aircraft may still be flying the
+    /// route that direct gave it. Serialized; an older snapshot restores it as false.
+    /// </summary>
+    public bool FollowsFinishedDirect { get; set; }
+
     public bool AllComplete => Commands.TrueForAll(c => c.IsComplete);
+
+    /// <summary>
+    /// Makes this block, which has no condition of its own, wait for <paramref name="gate"/>'s: its trigger, how far that has come,
+    /// and its label on both descriptions, read from the text when a restore lost it.
+    /// </summary>
+    internal void TakeConditionOf(CommandBlock gate)
+    {
+        Trigger = gate.Trigger;
+        TriggerMet = gate.TriggerMet;
+        TriggerClosestApproach = gate.TriggerClosestApproach;
+        TriggerMissed = gate.TriggerMissed;
+        TriggerCrossingObserved = gate.TriggerCrossingObserved;
+        TriggerTerminatorObserved = gate.TriggerTerminatorObserved;
+        TriggerClimbObserved = gate.TriggerClimbObserved;
+        TriggerDepartureEnd = gate.TriggerDepartureEnd;
+        TriggerPatternExitObserved = gate.TriggerPatternExitObserved;
+        FollowsFinishedDirect |= gate.FollowsFinishedDirect;
+        DescriptionPrefix = LabelOf(gate.DescriptionPrefix, gate.Description);
+        NaturalDescriptionPrefix = LabelOf(gate.NaturalDescriptionPrefix, gate.NaturalDescription);
+        Description = DescriptionPrefix + Description;
+        NaturalDescription = NaturalDescriptionPrefix + NaturalDescription;
+    }
+
+    private static string LabelOf(string prefix, string description)
+    {
+        const string end = ": ";
+        int at = description.IndexOf(end, StringComparison.Ordinal);
+        return ((prefix.Length > 0) || (at < 0)) ? prefix : description[..(at + end.Length)];
+    }
 
     /// <summary>
     /// Aggregate command dimensions for this block (Lateral, Vertical, Speed).
@@ -319,7 +387,7 @@ public class CommandBlock
     /// Human-readable summary of this block (e.g., "CM 040, FH 090" or "at FIXIE: CM 040").
     /// Set by CommandDispatcher when building the queue.
     /// </summary>
-    public string Description { get; init; } = "";
+    public string Description { get; set; } = "";
 
     /// <summary>
     /// Natural-language description for broadcast when a triggered block executes
@@ -335,13 +403,13 @@ public class CommandBlock
     /// NOT serialized — like <see cref="ParsedCommands"/>, it is only needed for the current dispatch lifecycle: a
     /// block restored from a snapshot has no <see cref="ParsedCommands"/> and therefore cannot be split.
     /// </summary>
-    public string DescriptionPrefix { get; init; } = "";
+    public string DescriptionPrefix { get; set; } = "";
 
     /// <summary>
     /// The condition label <see cref="NaturalDescription"/> is prefixed with (e.g. <c>"At FIXIE: "</c>); empty for an
     /// unconditional block. See <see cref="DescriptionPrefix"/>.
     /// </summary>
-    public string NaturalDescriptionPrefix { get; init; } = "";
+    public string NaturalDescriptionPrefix { get; set; } = "";
 
     /// <summary>
     /// Deferred action that applies this block's commands to the aircraft.
@@ -484,6 +552,7 @@ public class CommandBlock
             TransmissionId = TransmissionId,
             IsPassed = IsPassed,
             IsNavigationFollowUp = IsNavigationFollowUp,
+            FollowsFinishedDirect = FollowsFinishedDirect,
             CrossingsClearedInTransmission = CrossingsClearedInTransmission is { } crossings ? [.. crossings] : null,
             CrossFeedsFollowingClearance = CrossFeedsFollowingClearance,
         };
@@ -521,6 +590,7 @@ public class CommandBlock
             TransmissionId = dto.TransmissionId,
             IsPassed = dto.IsPassed,
             IsNavigationFollowUp = dto.IsNavigationFollowUp,
+            FollowsFinishedDirect = dto.FollowsFinishedDirect,
             CrossingsClearedInTransmission = dto.CrossingsClearedInTransmission is { Count: > 0 } crossings ? [.. crossings] : null,
             CrossFeedsFollowingClearance = dto.CrossFeedsFollowingClearance,
             // ApplyAction is NOT restored here — this is a static context with no DispatchContext.
@@ -709,17 +779,201 @@ public class CommandQueue
     internal void RemoveTransmission(int transmissionId) => Blocks.RemoveAll(b => b.TransmissionId == transmissionId);
 
     /// <summary>
-    /// For a heading that fired from a condition (<paramref name="firing"/>): removes every other transmission's pending
-    /// navigation follow-on (<see cref="CommandBlock.IsNavigationFollowUp"/>) together with the rest of that transmission's
-    /// unapplied blocks, as a typed heading would. Returns the removed blocks' descriptions, in queue order.
+    /// Advances past <paramref name="block"/>. When it held a direct or CFIX that finishes at a typed fix, the unapplied blocks of its
+    /// transmission are marked as following it (<see cref="CommandBlock.FollowsFinishedDirect"/>). Blocks with no transmission id
+    /// form no chain and are not marked.
     /// </summary>
-    internal List<string> DiscardFollowUpsSupersededBy(CommandBlock firing)
+    internal void Pass(CommandBlock block)
+    {
+        block.IsPassed = true;
+        if ((block.TransmissionId == 0) || !block.Commands.Exists(c => c.CompletesAtFix is not null))
+        {
+            return;
+        }
+
+        foreach (CommandBlock later in Blocks)
+        {
+            later.FollowsFinishedDirect |= !later.IsApplied && (later.TransmissionId == block.TransmissionId);
+        }
+    }
+
+    /// <summary>
+    /// Notes on every applied direct and CFIX that the aircraft has just sequenced <paramref name="fixName"/>
+    /// (<see cref="TrackedCommand.HasReachedFix"/>), unless <paramref name="left"/>, the names of the fixes left to fly after it,
+    /// holds that name again.
+    /// </summary>
+    internal void MarkReachedFix(string fixName, IEnumerable<string> left)
+    {
+        if (left.Contains(fixName, StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        foreach (TrackedCommand cmd in Blocks.Where(b => b.IsApplied).SelectMany(b => b.Commands))
+        {
+            cmd.MarkReached(fixName);
+        }
+    }
+
+    /// <summary>Whether a target of <paramref name="route"/> bears the name <paramref name="fixName"/>.</summary>
+    internal static bool HoldsFix(IReadOnlyList<NavigationTarget> route, string fixName) =>
+        route.Any(target => string.Equals(target.Name, fixName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether <paramref name="block"/> still waits to reach a fix among <paramref name="fixes"/>.</summary>
+    internal static bool WaitsForFixOf(CommandBlock block, IReadOnlyList<NavigationTarget> fixes) =>
+        !block.IsApplied && !block.TriggerMet && (block.Trigger is { Type: BlockTriggerType.ReachFix, FixName: { } fix }) && HoldsFix(fixes, fix);
+
+    /// <summary>
+    /// The blocks lost when <paramref name="firing"/>, which just fired, took the aircraft off <paramref name="route"/>, as the typed
+    /// instruction would lose them. In another transmission: every unapplied block behind a direct it replaced
+    /// (<see cref="IsReplacedLeg"/>), and behind a finished direct the first block waiting for a fix of that route with every
+    /// unapplied block behind that one. In its own: each block ahead of it waiting for such a fix.
+    /// </summary>
+    internal List<CommandBlock> LostWithRoute(CommandBlock firing, List<NavigationTarget> route)
+    {
+        List<CommandBlock> ahead = Blocks[..Math.Max(Blocks.IndexOf(firing), 0)];
+        List<CommandBlock> lost = ahead.FindAll(b =>
+            (b.TransmissionId != 0) && (b.TransmissionId == firing.TransmissionId) && WaitsForFixOf(b, route)
+        );
+        var chains = new HashSet<int> { 0, firing.TransmissionId };
+        foreach (CommandBlock first in Blocks.FindAll(b => !b.IsApplied && IsLostWhenFiring(b, firing, route)))
+        {
+            if (chains.Add(first.TransmissionId))
+            {
+                lost.AddRange(Blocks.Skip(Blocks.IndexOf(first)).Where(b => !b.IsApplied && (b.TransmissionId == first.TransmissionId)));
+            }
+        }
+
+        return lost;
+    }
+
+    private bool IsLostWhenFiring(CommandBlock block, CommandBlock firing, List<NavigationTarget> route) =>
+        ((AppliedFrontierOf(block.TransmissionId) is { } leg) && IsReplacedLeg(leg, firing, route)) || WaitsBehindDirect(block, route);
+
+    /// <summary>
+    /// Whether <paramref name="block"/> waits for one of <paramref name="fixes"/> behind a direct or CFIX of its own transmission,
+    /// running or finished: what it waits for is part of the route that direct gave. A condition sent on its own is not.
+    /// </summary>
+    private bool WaitsBehindDirect(CommandBlock block, List<NavigationTarget> fixes) =>
+        WaitsForFixOf(block, fixes)
+        && (
+            block.FollowsFinishedDirect
+            || ((AppliedFrontierOf(block.TransmissionId) is { } leg) && leg.Commands.Exists(c => c.CompletesAtFix is not null))
+        );
+
+    private CommandBlock? AppliedFrontierOf(int transmissionId) => (FrontierOf(transmissionId) is { IsApplied: true } frontier) ? frontier : null;
+
+    /// <summary>
+    /// Whether <paramref name="block"/> is the one whose apply is running or stands behind it in its transmission, so it is a later
+    /// instruction than the one being carried out.
+    /// </summary>
+    internal bool IsBehindApplying(CommandBlock block) =>
+        (Applying is { } applying) && (block.TransmissionId == applying.TransmissionId) && (Blocks.IndexOf(block) >= Blocks.IndexOf(applying));
+
+    /// <summary>
+    /// Removes and returns what is lost when <paramref name="cut"/>, fixes not flown and no longer on the route, are taken off it: in
+    /// each transmission every unapplied block behind a running direct or CFIX that was to finish at one of them, else the first
+    /// block waiting for one of them behind a direct (<see cref="WaitsBehindDirect"/>) with every unapplied block behind it. What
+    /// stands behind the instruction that cut them stays (<see cref="IsBehindApplying"/>).
+    /// </summary>
+    internal List<CommandBlock> TakeBehindCutFixes(List<NavigationTarget> cut)
+    {
+        var chains = new HashSet<int>();
+        var lost = new List<CommandBlock>();
+        foreach (CommandBlock block in Blocks.Where(b => !b.IsApplied && (b.TransmissionId != 0) && !IsBehindApplying(b)))
+        {
+            int key = block.TransmissionId;
+            if (chains.Contains(key) || WaitsBehindDirect(block, cut) || FinishesAtOneOf(AppliedFrontierOf(key), cut))
+            {
+                chains.Add(key);
+                lost.Add(block);
+            }
+        }
+
+        Blocks.RemoveAll(lost.Contains);
+        return lost;
+    }
+
+    /// <summary>
+    /// Removes <paramref name="gate"/>, a conditional block whose commands are cancelled, without starting what stood behind it: the
+    /// next unapplied block of its transmission takes the condition over, unless it has one of its own. Returns the block that took
+    /// it, null when none did.
+    /// </summary>
+    internal CommandBlock? RemovePassingItsCondition(CommandBlock gate)
+    {
+        int index = Blocks.IndexOf(gate);
+        Blocks.RemoveAt(index);
+        CommandBlock? next =
+            (gate.TransmissionId == 0) ? null : Blocks.Skip(index).FirstOrDefault(b => !b.IsApplied && (b.TransmissionId == gate.TransmissionId));
+        if (next is not { Trigger: null })
+        {
+            return null;
+        }
+
+        next.TakeConditionOf(gate);
+        return next;
+    }
+
+    private static bool FinishesAtOneOf(CommandBlock? leg, List<NavigationTarget> fixes) =>
+        (leg is not null) && leg.Commands.Exists(c => !c.IsComplete && !c.HasReachedFix && (c.CompletesAtFix is { } fix) && HoldsFix(fixes, fix));
+
+    /// <summary>
+    /// Whether <paramref name="leg"/> is a running navigation instruction <paramref name="firing"/> replaced by taking the aircraft
+    /// off <paramref name="route"/>. One that has reached its typed fix is finished, not replaced.
+    /// </summary>
+    private static bool IsReplacedLeg(CommandBlock leg, CommandBlock firing, List<NavigationTarget> route) =>
+        route.Exists(target => !target.IsClearanceLimitDirect) && IsFlyingLeg(leg) && !HasReachedFixAt(leg, firing);
+
+    private static bool IsFlyingLeg(CommandBlock block) => block.Commands.Exists(c => !c.IsComplete && (c.Type == TrackedCommandType.Navigation));
+
+    /// <summary>
+    /// Whether <paramref name="leg"/> holds a direct or CFIX that has reached its typed fix, or whose fix is the one
+    /// <paramref name="firing"/> waited for: that condition is met by distance, and may be so before the fix is sequenced.
+    /// </summary>
+    private static bool HasReachedFixAt(CommandBlock leg, CommandBlock firing)
+    {
+        string? reached = (firing.Trigger is { Type: BlockTriggerType.ReachFix } trigger) ? trigger.FixName : null;
+        return leg.Commands.Exists(c =>
+            c.HasReachedFix || ((c.CompletesAtFix is { } fix) && string.Equals(fix, reached, StringComparison.OrdinalIgnoreCase))
+        );
+    }
+
+    /// <summary>
+    /// Ends the navigation instructions still running when <paramref name="firing"/>, which fired from the queue, took the aircraft
+    /// off their route, its own transmission's included, as a typed instruction ends the leg it replaces: no fix of theirs will be
+    /// sequenced any more.
+    /// </summary>
+    internal void CompleteReplacedLegs(CommandBlock firing)
+    {
+        foreach (CommandBlock block in Blocks.Where(b => b.IsApplied && !b.IsPassed && !ReferenceEquals(b, firing)))
+        {
+            foreach (TrackedCommand cmd in block.Commands.Where(c => c.Type == TrackedCommandType.Navigation))
+            {
+                cmd.IsComplete = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the conditionals behind <paramref name="block"/>, its chain's unapplied frontier, are still checked while its own
+    /// condition is unmet: they are behind a finished direct whose route is still flown, as while that direct was running.
+    /// </summary>
+    internal static bool KeepsLookaheadOpen(CommandBlock block, ControlTargets targets) => block.FollowsFinishedDirect && targets.HasRouteToFly;
+
+    /// <summary>
+    /// For an instruction that fired from the queue (<paramref name="firing"/>): removes <paramref name="lostWithRoute"/>, what it
+    /// cost by taking the aircraft off its route (<see cref="LostWithRoute"/>), and, when it is a heading
+    /// (<paramref name="supersedesFollowUps"/>), every other transmission's pending navigation follow-on
+    /// (<see cref="CommandBlock.IsNavigationFollowUp"/>) together with the rest of that transmission's unapplied blocks, as a typed
+    /// heading would. Returns the removed blocks' descriptions, in queue order.
+    /// </summary>
+    internal List<string> DiscardFollowUpsSupersededBy(CommandBlock firing, List<CommandBlock> lostWithRoute, bool supersedesFollowUps)
     {
         Span<int> storage = stackalloc int[TransmissionSet.StackCapacity];
         var chains = new TransmissionSet(storage);
         foreach (CommandBlock block in Blocks)
         {
-            if (IsFollowUpSupersededBy(block, firing))
+            if (supersedesFollowUps && IsFollowUpSupersededBy(block, firing))
             {
                 chains.Add(block.TransmissionId);
             }
@@ -729,7 +983,7 @@ public class CommandQueue
         for (int i = Blocks.Count - 1; i >= 0; i--)
         {
             CommandBlock block = Blocks[i];
-            if (!block.IsApplied && chains.Contains(block.TransmissionId))
+            if (!block.IsApplied && (chains.Contains(block.TransmissionId) || lostWithRoute.Contains(block)))
             {
                 discarded.Add(!string.IsNullOrEmpty(block.Description) ? block.Description : block.NaturalDescription);
                 Blocks.RemoveAt(i);

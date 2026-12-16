@@ -622,6 +622,34 @@ public static class CommandDescriber
         };
     }
 
+    /// <summary>
+    /// The fix at which <paramref name="command"/> is finished: the last fix the controller typed for a direct, or a CFIX's fix. Null
+    /// for every other command, which is finished by the rule of its <see cref="ClassifyCommand"/> type alone.
+    /// </summary>
+    internal static string? CompletionFixOf(ParsedCommand command) =>
+        command switch
+        {
+            CrossFixCommand cross => cross.FixName,
+            ConstrainedForceDirectToCommand { Fixes: [.., var last] } => last.Name,
+            _ => LastTypedFixOf(command),
+        };
+
+    /// <summary>The last typed fix of a direct the filed route's remainder may follow; null for any other command.</summary>
+    private static string? LastTypedFixOf(ParsedCommand command)
+    {
+        (List<ResolvedFix> fixes, int typed) = command switch
+        {
+            DirectToCommand d => (d.Fixes, d.TypedFixCount),
+            ForceDirectToCommand d => (d.Fixes, d.TypedFixCount),
+            TurnLeftDirectToCommand d => (d.Fixes, d.TypedFixCount),
+            TurnRightDirectToCommand d => (d.Fixes, d.TypedFixCount),
+            AppendDirectToCommand d => (d.Fixes, d.TypedFixCount),
+            AppendForceDirectToCommand d => (d.Fixes, d.TypedFixCount),
+            _ => ([], 0),
+        };
+        return fixes.ElementAtOrDefault(typed - 1)?.Name;
+    }
+
     public static string DescribeCommand(ParsedCommand command)
     {
         return command switch

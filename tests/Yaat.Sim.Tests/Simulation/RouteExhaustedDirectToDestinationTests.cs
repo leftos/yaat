@@ -414,7 +414,7 @@ public class RouteExhaustedDirectToDestinationTests
         LatLon berks = FixPosition("BERKS");
 
         CommandResult result = FlightCommandHandler.ApplyAppendForceDirectTo(
-            new AppendForceDirectToCommand([new ResolvedFix("BERKS", berks.Lat, berks.Lon)], []),
+            new AppendForceDirectToCommand([new ResolvedFix("BERKS", berks.Lat, berks.Lon)], [], 1),
             ac
         );
 

@@ -679,6 +679,21 @@ public sealed class AirspaceBoundaryHoldPhase : Phase
     public IReadOnlyList<NavigationTarget> StashedRoute => _originalRoute;
 
     /// <summary>
+    /// The route the aircraft takes up when the hold ends: a live one (the hold has not started, only caps the climb, or was given
+    /// a direct), none once a new heading is assigned, else the route the orbit put aside (<see cref="StashedRoute"/>).
+    /// </summary>
+    internal List<NavigationTarget> RouteToResume(ControlTargets targets)
+    {
+        if ((Mode != AirspaceHoldMode.Orbit) || !_started || targets.HasRouteToFly)
+        {
+            return targets.NavigationRoute;
+        }
+
+        bool isVectored = (targets.AssignedMagneticHeading is { } heading) && (heading != _headingStandingAtStart);
+        return isVectored ? [] : _originalRoute;
+    }
+
+    /// <summary>
     /// The scenario second the boundary hold in front of <paramref name="aircraft"/>'s held phase last ended by itself because
     /// the held path cleared the Class B (<see cref="HeldPathClearsTheBravo"/>); null when none has. Kept for the re-hold
     /// warning only, outside the snapshot.

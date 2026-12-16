@@ -1821,7 +1821,7 @@ internal static class FlightCommandHandler
         }
 
         HashSet<NavigationTarget> before = [.. route];
-        NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, runway);
+        NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, runway, cutBy: null);
         foreach (NavigationTarget added in route.Where(fix => !before.Contains(fix)))
         {
             added.AltitudeRestriction = null;
@@ -2792,7 +2792,7 @@ internal static class FlightCommandHandler
             CifpTransition? transition = star is not null ? NavigationCommandHandler.LookupRunwayTransition(star.RunwayTransitions, destRwy) : null;
             if (star is not null && transition is not null)
             {
-                NavigationCommandHandler.RemoveStaleStarRunwayTransitionFixes(aircraft, star, transition);
+                NavigationCommandHandler.RemoveStaleStarRunwayTransitionFixes(aircraft, star, transition, cutBy: null);
             }
         }
 

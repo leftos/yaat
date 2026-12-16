@@ -169,6 +169,8 @@ Commands can be combined using `,` (parallel) and `;` (sequential):
   ```
   Climb to 1,400 ft and turn to 090. Then turn to 180. Then proceed direct MYCOB.
 
+- **`;` after a direct or `CFIX` waits for its last typed fix.** `DCT SUNOL ALTAM; CM 100` starts the climb when the aircraft reaches ALTAM, with the rest of its route still ahead, not when the whole route is flown out. A fix cut from the route unflown (`DEPART` from an earlier fix, a runway change) drops what waits behind the direct instead (see below).
+
 - **`;` after a speed waits for the speed.** `SPD 170; DM 060` slows to 170 kt first and starts the descent only once it has slowed, which from a high speed can take a minute or two. `SPD 170, DM 060` slows and descends at once.
 
 - **Word aliases (`AND` / `THEN`)** — `AND` is a case-insensitive alias for `,` and `THEN` is a case-insensitive alias for `;`. Both are substituted at parse time, so `CM 014 AND FH 090 THEN FH 180` is treated exactly like `CM 014, FH 090; FH 180`. The aliases are skipped inside `SAY` / `SAYF` literal text, so `SAYF READING YOU LOUD AND CLEAR` is transmitted verbatim.
@@ -319,6 +321,22 @@ An approach clearance or a pattern entry drops a queued or pending `EAPP`: an ex
 A **queued pattern entry** (`ELD`/`ERD`/`ELC`/`ERC`/`ELB`/`ERB`/`EF`) or **queued approach clearance** (`CAPP`/`CVA`/`JFAC`/…) is lateral work for this purpose. After `DCT VPCOL; ERD 28R`, a vector — `RELR 20`, `FH 250`, or a fresh `DCT` — cancels the queued entry and warns which instruction was lost; `DM`/`CM` and `SPD` leave it queued.
 
 A vector or a fresh `DCT` that replaces a direct the aircraft is flying also drops everything queued behind that direct in its transmission, so a queued `CM 050` does not start because the direct was replaced (`queue cleared by FH 270 (lost: CM 050)`). `ADCT`, `ADCTF` and `DEPART` from a fix still ahead keep the running direct, so what waits behind it stays queued with no warning; lateral work queued behind it is still dropped. A transmission that also holds a replacing heading or direct replaces the leg.
+
+Once the direct has reached its last typed fix, a heading or direct that leaves the route drops the parts of that line still waiting for a fix on it (`DCT SUNOL; AT ALTAM CM 100`, past SUNOL, then `FH 270`), with the same warning.
+
+A heading or direct that fires from its own condition does the same, and so does one with no condition of its own behind a conditional part (`LV 060 CM 090; FH 270`), before or after the fix.
+
+A heading that fires ahead of an `AT PITTS …` part in its own line drops that part with the warning; what stands behind the heading stays.
+
+A `DEPART` from a fix ahead, typed or fired, takes only the lateral work waiting behind the direct; altitudes waiting on their own stay.
+
+`ADCT`, `ADCTF`, `CLAND`, `TG`, `SG`, `LA`, `COPT`, `EXT`, `SA`, `MNA` and `RWY`, typed or fired, drop nothing behind a direct.
+
+`CVIA` and `DVIA` drop a speed waiting for a fix on the route, with the warning; the rest of the block stays, and when a speed was all the block held, its condition passes to the next part (`AT PITTS SPD 210; CM 10000` becomes `CM 10000` at PITTS). `DVIA SPD 210` restates a speed.
+
+A direct or `CFIX` whose typed fix is cut from the route (a `DEPART` from an earlier fix, an `EAPP` or other runway change) drops what waits behind it, with `queue cleared by DEPART FESIK 270 (lost: CM 10000)`; it does not start when the route is flown out.
+
+A part waiting for a cut fix goes the same way when it stands behind a direct or `CFIX` of its own line; one sent alone (`AT PITTS CM 100`) stays, as after a heading.
 
 `CFIX` also leaves it queued: a crossing restriction annotates the route rather than replacing it, so a chain such as `CFIX NRRLI 210 280; CFIX WWAVS 160 280` stacks on the route without disturbing a queued clearance or an active `DCT`.
 

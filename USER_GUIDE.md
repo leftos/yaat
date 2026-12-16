@@ -3017,6 +3017,8 @@ FH 270, CM 100; FH 180
 
 The second turn waits for the heading-to-270 part, not necessarily for the climb all the way to 10,000 ft. If you want a later instruction to happen at an altitude, use `LV` or numeric `AT`.
 
+A `;` after a direct or `CFIX` waits for the last fix you typed, not for the end of the route: `DCT SUNOL ALTAM; CM 100` starts the climb at ALTAM with the rest of the route still ahead, and `DCT SUNOL; AT ALTAM CM 100; LV 100 FH 270` still watches every later condition while the route is flown.
+
 A `;` after `CVIA` or `DVIA` waits for the via's top or bottom (on a SID with only floors, FL190), so a speed meant to go with the via uses `,`: `CVIA, SPD 230` (7110.65 5-7-1.c and 5-7-2.e). `DVXM 250 SUNOL` gives a descend via with its own speed in one command (see COMMANDS.md).
 
 #### Word aliases: `AND` and `THEN`
@@ -3108,6 +3110,22 @@ When a new command replaces queued work, YAAT clears only conflicting control su
 
 This means adjusting speed does not cancel a turn, and issuing a heading does not cancel a previously queued altitude trigger unless that queued block also contained lateral work. A heading does cancel a pending `JRADO`, `JRADI`, `JAWY` or `DEPART` from an earlier transmission, together with the rest of that transmission (`JRADO SNS264; DCT SHOEY` then `FH 360` leaves only the heading). A heading or direct that replaces a direct the aircraft is flying also drops what was queued behind that direct, with one warning naming each item (`queue cleared by FH 270 (lost: CM 050)`); `ADCT`, `ADCTF` and `DEPART` from a fix still ahead keep the running direct and what waits behind it. `EXP` with an altitude cancels a pending `WAIT` climb or descent, as `CM` does. With the pilot-reaction delay on, `FHN`, `CMN` and `SPDN` are not undone by an older command still in its delay.
 
+Once the direct has reached its last typed fix, a heading or direct that leaves the route drops the parts of that line still waiting for a fix on it (`DCT SUNOL; AT ALTAM CM 100`, past SUNOL, then `FH 270`), with the same warning.
+
+A heading or direct that fires from its own condition does the same, and so does one with no condition of its own behind a conditional part (`LV 060 CM 090; FH 270`), before or after the fix.
+
+A heading that fires ahead of an `AT PITTS …` part in its own line drops that part with the warning; what stands behind the heading stays.
+
+A `DEPART` from a fix ahead, typed or fired, takes only the lateral work waiting behind the direct; altitudes waiting on their own stay.
+
+`ADCT`, `ADCTF`, `CLAND`, `TG`, `SG`, `LA`, `COPT`, `EXT`, `SA`, `MNA` and `RWY`, typed or fired, drop nothing behind a direct.
+
+`CVIA` and `DVIA` drop a speed waiting for a fix on the route, with the warning; the rest of the block stays, and when a speed was all the block held, its condition passes to the next part (the pending list shows `at PITTS: CM 10000`). `DVIA SPD 210` restates a speed.
+
+A direct or `CFIX` whose typed fix is cut from the route (a `DEPART` from an earlier fix, an `EAPP` or other runway change) drops what waits behind it, with `queue cleared by DEPART FESIK 270 (lost: CM 10000)`; it does not start when the route is flown out.
+
+A part waiting for a cut fix goes the same way when it stands behind a direct or `CFIX` of its own line; one sent alone (`AT PITTS CM 100`) stays, as after a heading.
+
 A bare `WAIT n` / `WAITD n` (or `SQ 1200; WAIT 30`) claims no dimension, so it drops nothing and leaves the phase alone; only `WARP`, `WARPG` and `DEL` clear the whole queue and every pending deferral, and say so in the warning. Any other command cancels a queued block or a pending `WAIT` only when it holds the same axis, judged on what the queued instruction would hold while it waits (`WAIT 120 CAPP I28R` survives `SPD 180`), and every cancelled `WAIT` is named in the warning. `APT`, a squawk, ident and `CT`/frequency change cancel nothing queued. An approach clearance or a pattern entry drops a queued or pending `EAPP`. `SPDN RFAS` is speed work like `SPDN`. `WAIT 180; HO 4U` holds the handoff until the wait ends and keeps the queued blocks.
 
 If a queued block is dropped, YAAT adds a terminal warning naming the lost block. Note that the supersede-on-conflict behavior applies only to **immediate** commands; commands gated by a precondition (`AT`/`ONHO`/`WAIT`/`BEHIND`/…) are additive and never cancel each other (see below).
@@ -3133,7 +3151,7 @@ The reasons an entry can show:
 | `active` | The block is running now; `active, 0:12 left` or `active, 2.4 nm left` while a `WAIT` or `WAITD` inside it counts down |
 | `in 0:42` / `in 2.4 nm` | A `WAIT` or `WAITD` counting down; the time ticks live |
 | `at 6,000 ft`, `at PANES`, `once holding short` | The command's own condition (`AT`, `LV`, `ONHO`, ...), not yet met |
-| `after [1]`, `after active` | An earlier block of the same transmission must finish first; `after [1], at PANES` when its own condition also waits |
+| `after [1]`, `after active` | An earlier block of the same transmission must finish first; `after [1], at PANES` when its own condition also waits. Behind a direct that has reached its last typed fix, a part shows only its own condition (`at PANES`), since it is watched while the route is flown |
 | `after Downwind` | The first block of a chain waits for the phase the aircraft is in to end |
 | `for release` | Held for a release |
 | `after crossing` | Waits for the runway crossing to finish |
@@ -3620,7 +3638,7 @@ A part of a line is the text between two semicolons. Only the first part can act
 
 `&nav` and `&navN` in a takeoff clearance (`CTO DCT &nav2`, `CTOPP`, `CTOMLT`, `CTOMRT`, `CTORH`, in any part of the line) name the filed route's fixes, as `&rte` and `&rteN` do, and are picked when the line is sent, because no route is flown before takeoff. In a hold, `&nav` names the holding fix while the aircraft flies to it, and nothing while it is outbound or in the turns.
 
-A part behind a direct starts only when the aircraft has flown the whole route out, not when it reaches the direct's fix, so `AT {fix}` is the useful form for a part that should start at a fix.
+A part behind a direct (`DCT`, `DCTF`, `TLDCT`, `TRDCT`, `ADCT`, `ADCTF`) or a `CFIX` starts when the aircraft reaches the last fix you typed, with the rest of its route still ahead, so `DCT SUNOL; CM 100` climbs at SUNOL. A fix taken off the route before the aircraft flew it (a `DEPART` from an earlier fix, a runway change) is never reached: what waits behind the direct is dropped with a `queue cleared by` warning.
 
 An alias picked when the line is sent that has nothing to name refuses the whole line and sends nothing, and the status line says why: `&nav1: N456 is not flying a route`, `&rte7: SWA12's filed route has 5 fixes`, `&rte: no aircraft selected` or `&nav0: fixes count from 1`.
 

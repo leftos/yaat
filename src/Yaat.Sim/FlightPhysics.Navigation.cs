@@ -92,10 +92,12 @@ public static partial class FlightPhysics
         route.RemoveAt(0);
         aircraft.Targets.RecordSequencedFix(sequenced);
 
-        // Fire any AT fix triggers in the command queue for this fix. The clearance-limit direct is not a fix the
-        // controller cleared: reaching the airport fires no trigger and releases no via bound.
+        // Note the directs that finish at this fix, then fire any AT fix triggers in the command queue for it. The
+        // clearance-limit direct is not a fix the controller cleared: reaching the airport finishes no direct, fires no
+        // trigger and releases no via bound.
         if (!sequenced.IsClearanceLimitDirect)
         {
+            aircraft.Queue.MarkReachedFix(sequenced.Name, route.Select(t => t.Name));
             NotifyFixSequenced(aircraft, sequenced.Name);
         }
 

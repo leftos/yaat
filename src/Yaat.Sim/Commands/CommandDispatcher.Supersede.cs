@@ -396,13 +396,151 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// The axes the unconditional blocks of <paramref name="compound"/> take when it is issued to <paramref name="aircraft"/>, with
-    /// those it takes from behind the running leg when it flies that leg on.
+    /// those it takes from behind the running leg when it flies that leg on, or the route it takes the aircraft off. A runway
+    /// assigned in flight leaves the leg and the route as they are (<see cref="OnlyAssignsARunway"/>), so it takes nothing lateral
+    /// behind a direct; a lateral plan queued on its own is still replaced.
     /// </summary>
-    private static SupersededAxes AxesTakenBy(CompoundCommand compound, AircraftState aircraft) =>
-        SupersededAxes.Both(CommandDescriber.GetUnconditionalDimensions(compound)) with
+    private static SupersededAxes AxesTakenBy(CompoundCommand compound, AircraftState aircraft)
+    {
+        CommandDimension axes = CommandDescriber.GetUnconditionalDimensions(compound);
+        List<ParsedCommand> commands = [.. compound.Blocks.Where(b => b.Condition is null).SelectMany(b => b.Commands)];
+        if (OnlyAssignsARunway(commands, aircraft))
         {
-            KeptLegAxes = KeptLegAxesOf(compound, aircraft),
+            return SupersededAxes.Both(axes) with { KeptLegAxes = axes & ~CommandDimension.Lateral };
+        }
+
+        // An instruction that flies the leg on takes the same axes everywhere: the altitude axis a DEPART claims is for the route
+        // it would take the aircraft off, so an altitude waiting on its own stays, as it does behind the leg.
+        CommandDimension? keptLegAxes = KeptLegAxesOf(compound, aircraft);
+        return new SupersededAxes(keptLegAxes ?? axes, axes)
+        {
+            KeptLegAxes = keptLegAxes,
+            LeftRoute = LeavesRoute(commands, aircraft) ? NavigationCommandHandler.RouteToResume(aircraft) : null,
         };
+    }
+
+    /// <summary>
+    /// Whether the lateral part of <paramref name="commands"/> is a runway assignment to an airborne aircraft and nothing else. What
+    /// a new runway cuts from an active STAR's route is judged where it is cut (<see cref="DropBehindCutFixes"/>).
+    /// </summary>
+    private static bool OnlyAssignsARunway(List<ParsedCommand> commands, AircraftState aircraft) =>
+        !aircraft.IsOnGround
+        && commands.Exists(c => c is AssignRunwayCommand)
+        && commands.TrueForAll(c => (c is AssignRunwayCommand) || ((CommandDescriber.GetCommandDimension(c) & CommandDimension.Lateral) == 0));
+
+    /// <summary>
+    /// Whether one of <paramref name="commands"/> is meant to take the aircraft off the route it flies: a lateral instruction that
+    /// does not fly that route on (<see cref="FliesRunningLegOn"/>). An approach clearance is not one, since the route may lead to
+    /// the approach, nor is a climb via or descend via, which is flown along the route, nor a runway assigned in flight: what that
+    /// cuts is judged where it is cut (<see cref="DropBehindCutFixes"/>).
+    /// </summary>
+    internal static bool LeavesRoute(IEnumerable<ParsedCommand> commands, AircraftState aircraft) =>
+        commands.Any(c =>
+            ((CommandDescriber.GetCommandDimension(c) & CommandDimension.Lateral) != 0)
+            && !CommandDescriber.IsApproachCommand(c)
+            && (c is not (ClimbViaCommand or DescendViaCommand or DescendViaExceptSpeedCommand))
+            && !((c is AssignRunwayCommand) && !aircraft.IsOnGround)
+            && !FliesRunningLegOn(c, aircraft)
+        );
+
+    /// <summary>
+    /// For an instruction that has just cut fixes from the route without leaving it (a DEPART from an earlier fix, another runway's
+    /// transition): drops what waited behind the cut (<see cref="CommandQueue.TakeBehindCutFixes"/>), with the queue-clear warning
+    /// naming <paramref name="cutBy"/>. A name of <paramref name="before"/> still on the route is not cut.
+    /// </summary>
+    internal static void DropBehindCutFixes(AircraftState aircraft, IReadOnlyList<NavigationTarget> before, string cutBy)
+    {
+        List<NavigationTarget> cut = [.. before.Where(t => !CommandQueue.HoldsFix(aircraft.Targets.NavigationRoute, t.Name))];
+        if (cut.Count > 0)
+        {
+            WarnLost(aircraft, aircraft.Queue.TakeBehindCutFixes(cut).Select(DescribeQueueBlock), cutBy);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="via"/>, the result of a climb via or descend via <paramref name="command"/>, once it has cancelled the speeds
+    /// still waiting for a fix of the route, as it cancels the one in force (7110.65 5-7-1): each goes with the queue-clear warning,
+    /// and what else waited for that fix stays (<see cref="CancelSpeedsAt"/>). What stands behind the clearance in its own line is a
+    /// later instruction and stays too.
+    /// </summary>
+    private static CommandResult CancellingWaitingSpeeds(CommandResult via, ParsedCommand command, AircraftState aircraft, DispatchContext ctx)
+    {
+        if (!via.Success)
+        {
+            return via;
+        }
+
+        CommandQueue queue = aircraft.Queue;
+        List<NavigationTarget> route = NavigationCommandHandler.RouteToResume(aircraft);
+        var lost = new List<string>();
+        foreach (CommandBlock gate in queue.Blocks.FindAll(b => CommandQueue.WaitsForFixOf(b, route)))
+        {
+            lost.AddRange(CancelSpeedsAt(gate, queue, ctx));
+        }
+
+        WarnLost(aircraft, lost, CommandDescriber.DescribeCommand(command));
+        return via;
+    }
+
+    /// <summary>
+    /// Cancels the speeds that wait for the condition of <paramref name="gate"/> and returns them described. The rest of a block that
+    /// holds more than a speed stays; when a speed was all it held, its condition passes to the part behind it
+    /// (<see cref="CommandQueue.RemovePassingItsCondition"/>), which is judged the same way, unless it stands behind the instruction
+    /// being carried out (<see cref="CommandQueue.IsBehindApplying"/>).
+    /// </summary>
+    private static List<string> CancelSpeedsAt(CommandBlock gate, CommandQueue queue, DispatchContext ctx)
+    {
+        var lost = new List<string>();
+        CommandBlock? block = gate;
+        while ((block is not null) && !queue.IsBehindApplying(block))
+        {
+            (CommandBlock? speeds, CommandBlock? rest) = SplitSpeeds(block, ctx);
+            if (speeds is not null)
+            {
+                lost.Add(DescribeQueueBlock(speeds));
+            }
+
+            if (rest is not null)
+            {
+                queue.Blocks[queue.Blocks.IndexOf(block)] = rest;
+                break;
+            }
+
+            block = queue.RemovePassingItsCondition(block);
+        }
+
+        return lost;
+    }
+
+    /// <summary>
+    /// <paramref name="block"/> in two: its commands that are a speed and nothing else, and the others; either is null when it has
+    /// none. A restored block not yet parsed again goes whole, when a speed is all it holds.
+    /// </summary>
+    private static (CommandBlock? Speeds, CommandBlock? Others) SplitSpeeds(CommandBlock block, DispatchContext ctx)
+    {
+        if ((block.ParsedCommands is not { } parsed) || (parsed.Count != block.Commands.Count))
+        {
+            return (block.Dimensions == CommandDimension.Speed) ? (block, null) : (null, block);
+        }
+
+        List<int> speeds = IndicesWhere(parsed, c => CommandDescriber.GetQueuedCommandDimension(c) == CommandDimension.Speed);
+        if (speeds.Count == 0)
+        {
+            return (null, block);
+        }
+
+        List<int> rest = [.. Enumerable.Range(0, parsed.Count).Except(speeds)];
+        return (rest.Count == 0) ? (block, null) : (RebuildKeeping(block, speeds, ctx), RebuildKeeping(block, rest, ctx));
+    }
+
+    private static void WarnLost(AircraftState aircraft, IEnumerable<string> lost, string by)
+    {
+        string names = string.Join(", ", lost);
+        if (names.Length > 0)
+        {
+            aircraft.PendingWarnings.Add($"{aircraft.Callsign} queue cleared by {by} (lost: {names})");
+        }
+    }
 
     /// <summary>
     /// <see cref="SupersededAxes.KeptLegAxes"/> for <paramref name="compound"/>: null when it holds no lateral command, or one that
@@ -430,9 +568,7 @@ public static partial class CommandDispatcher
         && command switch
         {
             AppendDirectToCommand or AppendForceDirectToCommand or DepartFixCommand { AliasText: not null } => true,
-            DepartFixCommand depart => aircraft.Targets.NavigationRoute.Exists(f =>
-                f.Name.Equals(depart.FixName, StringComparison.OrdinalIgnoreCase)
-            ),
+            DepartFixCommand depart => CommandQueue.HoldsFix(aircraft.Targets.NavigationRoute, depart.FixName),
             _ => false,
         };
 

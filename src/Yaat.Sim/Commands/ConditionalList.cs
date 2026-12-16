@@ -450,12 +450,13 @@ public static class ConditionalList
     /// The earlier entry of its chain that keeps the triggered block at <paramref name="position"/> from firing when its
     /// condition is met, or null. Mirrors the per-tick queue scan (<c>FlightPhysics.UpdateCommandQueue</c>): an untriggered block not
     /// yet applied ends its chain's scan, an unapplied WAIT on the block's event holds what follows it, and with no phase active
-    /// an unapplied frontier holds the whole chain. A block already applied holds nothing.
+    /// an unapplied frontier holds the whole chain, unless it is behind a finished direct whose route is still flown. A block
+    /// already applied holds nothing.
     /// </summary>
     private static ConditionalEntry? HolderOf(AircraftState aircraft, List<ConditionalEntry> entries, int position)
     {
         int transmissionId = BlockOf(aircraft, entries[position]).TransmissionId;
-        CommandBlock? holdingFrontier = aircraft.Phases?.CurrentPhase is null ? aircraft.Queue.FrontierOf(transmissionId) : null;
+        CommandBlock? holdingFrontier = HoldingFrontierOf(aircraft, transmissionId);
         for (int i = position - 1; i >= 0; i--)
         {
             CommandBlock earlier = BlockOf(aircraft, entries[i]);
@@ -472,6 +473,14 @@ public static class ConditionalList
 
         return EarlierWaitOnItsEvent(aircraft, entries, position);
     }
+
+    /// <summary>The chain's frontier when it lets nothing behind it fire before it, or null.</summary>
+    private static CommandBlock? HoldingFrontierOf(AircraftState aircraft, int transmissionId) =>
+        (aircraft.Phases?.CurrentPhase is null)
+        && (aircraft.Queue.FrontierOf(transmissionId) is { } frontier)
+        && !CommandQueue.KeepsLookaheadOpen(frontier, aircraft.Targets)
+            ? frontier
+            : null;
 
     private static string AfterEntry(ConditionalEntry entry) =>
         entry.Number == 0 ? $"after {PendingCommandText.ActiveReason}" : $"after [{entry.Number}]";

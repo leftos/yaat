@@ -1834,7 +1834,11 @@ public static class ApproachCommandHandler
         string designator = runway.Designator;
         aircraft.Approach.Expected = ApproachIds.Visual(designator);
         aircraft.Procedure.SetDestinationRunway(designator, fromStar: false);
-        NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(aircraft, designator);
+        NavigationCommandHandler.ExtendActiveStarWithRunwayTransition(
+            aircraft,
+            designator,
+            new ExpectApproachCommand(ApproachIds.Visual(designator), airportCode)
+        );
         return new CommandResult(true, $"Expect visual approach runway {RunwayIdentifier.ToDisplayDesignator(designator)}");
     }
 

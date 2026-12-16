@@ -205,7 +205,7 @@ public sealed class HoldingPatternPhase : Phase
     {
         if (endStatus == PhaseStatus.Completed)
         {
-            RecordFixPassed(ctx.Targets);
+            RecordFixPassed(ctx.Aircraft);
         }
     }
 
@@ -216,11 +216,13 @@ public sealed class HoldingPatternPhase : Phase
     /// (<see cref="CommandDispatcher"/>), except a block holding a CFIX at the holding fix. A hold still on its way to the fix
     /// records nothing: the aircraft has not flown it.
     /// </summary>
-    internal void RecordFixPassed(ControlTargets targets)
+    internal void RecordFixPassed(AircraftState aircraft)
     {
         if (_state != HoldState.NavigatingToFix)
         {
-            targets.RecordSequencedFix(FixName);
+            aircraft.Targets.RecordSequencedFix(FixName);
+            // The live route is the hold's own, at most its fix: nothing is left to fly after the fix until the hold has ended.
+            aircraft.Queue.MarkReachedFix(FixName, []);
         }
     }
 

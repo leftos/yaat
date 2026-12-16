@@ -427,6 +427,28 @@ public class ConditionalListTests
     }
 
     [Fact]
+    public void Items_DirectFinishedWithRouteLeft_LeavesTheList()
+    {
+        AircraftState ac = MakeAirborne();
+        ac.FlightPlan.Route = "SNS SHOEY";
+        Dispatch(ac, "DCT SNS; AT SHOEY SPD 230; CM 080");
+        CommandBlock speed = ac.Queue.Blocks[1];
+        CommandBlock climb = ac.Queue.Blocks[2];
+        Tick(ac, 1);
+
+        Assert.StartsWith("[Active] ", ConditionalList.ToLines(ac, 0)[0]);
+        Assert.Equal("at SHOEY", ReasonOf(ac, speed));
+        Assert.Equal("after [1]", ReasonOf(ac, climb));
+
+        TickUntilSequenced(ac, Sns);
+
+        Assert.Equal("SHOEY", Assert.Single(ac.Targets.NavigationRoute).Name);
+        Assert.DoesNotContain(ConditionalList.ToLines(ac, 0), line => line.StartsWith("[Active]", StringComparison.Ordinal));
+        Assert.Equal("at SHOEY", ReasonOf(ac, speed));
+        Assert.Equal("after [1]", ReasonOf(ac, climb));
+    }
+
+    [Fact]
     public void Items_AtAFixAheadOnTheRoute_BehindAWaitOnTheSameFix_IsHeld()
     {
         AircraftState ac = MakeAirborne();

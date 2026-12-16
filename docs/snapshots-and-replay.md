@@ -134,6 +134,10 @@ Five fields carry the transmission id a DVIA uses to tell a crossing restated in
 
 The saved queue holds only the blocks from the first not-passed one: `CommandQueue.TrimPassedPrefix` drops the passed leading blocks each tick, so `CommandQueueDto.Blocks` shrinks and `CurrentBlockIndex` is derived over what remains. No schema change: an older snapshot with its passed prefix restores whole and trims on its first tick.
 
+A direct's finish is saved in three fields, each written only when set and absent on older snapshots, with no schema bump: `TrackedCommandDto.CompletesAtFix` (the last typed fix of an applied direct or `CFIX`), `TrackedCommandDto.HasReachedFix` (the aircraft sequenced it) and `CommandBlockDto.FollowsFinishedDirect` (a direct ahead in the transmission has finished, so lookahead stays open while its route is flown).
+
+A direct restored from an older snapshot has none, so it finishes when its route is flown out.
+
 Five more `CommandBlockDto` fields ride the same way for the departure turn gate trigger (`BlockTriggerType.AfterDepartureTurnGate`, appended last and serialized as an int): `TriggerClimbObserved` (bool, the initial climb was seen, so the trigger's fallback fires only for a departure that flew one), `TriggerPatternExitObserved` (bool, a pattern exit was ahead, so its disappearance without completing drops the direct) and `TriggerDepartureEndLat` / `TriggerDepartureEndLon` / `TriggerDepartureEndCourseDeg` (double?, the runway's departure end a VFR trigger waits to pass; null restores none).
 
 `InitialClimbPhaseDto.TurnGateAltitude` (double?, the gate altitude in MSL computed at the phase's start; an older snapshot restores a still-armed deferred turn's altitude, else no gate) carries the other half. All are omitted at the default and absent on older snapshots, with no schema bump.

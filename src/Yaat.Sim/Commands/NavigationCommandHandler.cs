@@ -159,14 +159,9 @@ internal static class NavigationCommandHandler
 
         // Block 0 (immediate): navigate to fix along the kept route (navigation phase — clear assigned heading)
         aircraft.Targets.AssignedMagneticHeading = null;
-        if (fixIndex >= 0)
-        {
-            route.RemoveRange(fixIndex, route.Count - fixIndex);
-        }
-        else
-        {
-            route.Clear();
-        }
+        List<NavigationTarget> beyond = (fixIndex >= 0) ? route[fixIndex..] : [];
+        int kept = Math.Max(fixIndex, 0);
+        route.RemoveRange(kept, route.Count - kept);
 
         // Preserve any crossing restriction already assigned to the depart fix (e.g. a preceding `CFIX CASST 6000 210`): it
         // must not discard a cross-at altitude/speed the controller set on that same fix, otherwise the aircraft sails over
@@ -196,6 +191,8 @@ internal static class NavigationCommandHandler
                 SpeedTransmissionId = existing?.SpeedTransmissionId,
             }
         );
+
+        CommandDispatcher.DropBehindCutFixes(aircraft, beyond, CommandDescriber.DescribeCommand(cmd));
 
         // Block 1: on reaching fix, fly heading (controller heading). It goes directly behind this block, so the next ';'
         // block of the chain waits until the fix is reached and the heading flown.
@@ -750,6 +747,14 @@ internal static class NavigationCommandHandler
     /// </summary>
     internal static List<NavigationTarget> EffectiveRoute(AircraftState aircraft) =>
         PendingDepartureRoute(aircraft) ?? aircraft.Targets.NavigationRoute;
+
+    /// <summary>
+    /// The route the aircraft has, flown now or to be taken up again: the pending one of a SID handover
+    /// (<see cref="EffectiveRoute"/>), the one an orbit outside an airspace boundary put aside
+    /// (<see cref="AirspaceBoundaryHoldPhase.RouteToResume"/>), else the live route.
+    /// </summary>
+    internal static List<NavigationTarget> RouteToResume(AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is AirspaceBoundaryHoldPhase hold) ? hold.RouteToResume(aircraft.Targets) : EffectiveRoute(aircraft);
 
     /// <summary>
     /// The pending route of the current departure phase while a SID handover will load it
@@ -1609,15 +1614,28 @@ internal static class NavigationCommandHandler
     }
 
     /// <summary>
-    /// Removes nav-route targets that belong exclusively to non-selected STAR runway transitions.
+    /// Removes nav-route targets that belong exclusively to non-selected STAR runway transitions, with what waits in the queue to
+    /// reach one of them (<see cref="CommandDispatcher.DropBehindCutFixes"/>). <paramref name="cutBy"/> is the instruction the
+    /// warning names; null names the one being applied.
     /// </summary>
-    internal static void RemoveStaleStarRunwayTransitionFixes(AircraftState aircraft, CifpStarProcedure star, CifpTransition selectedTransition)
+    internal static void RemoveStaleStarRunwayTransitionFixes(
+        AircraftState aircraft,
+        CifpStarProcedure star,
+        CifpTransition selectedTransition,
+        ParsedCommand? cutBy
+    )
     {
         HashSet<string> stale = CollectExclusiveRunwayTransitionFixes(star, selectedTransition);
-        if (stale.Count > 0)
+        List<NavigationTarget> cut = aircraft.Targets.NavigationRoute.FindAll(t => stale.Contains(t.Name));
+        if (cut.Count == 0)
         {
-            aircraft.Targets.NavigationRoute.RemoveAll(t => stale.Contains(t.Name));
+            return;
         }
+
+        aircraft.Targets.NavigationRoute.RemoveAll(cut.Contains);
+        List<ParsedCommand> by = (cutBy is not null) ? [cutBy] : aircraft.Queue.Applying?.ParsedCommands ?? [];
+        string name = (by.Count > 0) ? string.Join(", ", by.Select(CommandDescriber.DescribeCommand)) : "runway change";
+        CommandDispatcher.DropBehindCutFixes(aircraft, cut, name);
     }
 
     /// <summary>
@@ -1627,7 +1645,7 @@ internal static class NavigationCommandHandler
     internal static void SyncDestinationRunwayWithActiveStar(AircraftState aircraft, string runwayDesignator)
     {
         aircraft.Procedure.SetDestinationRunway(runwayDesignator, fromStar: false);
-        ExtendActiveStarWithRunwayTransition(aircraft, runwayDesignator);
+        ExtendActiveStarWithRunwayTransition(aircraft, runwayDesignator, cutBy: null);
     }
 
     /// <summary>
@@ -1638,7 +1656,7 @@ internal static class NavigationCommandHandler
     /// <see cref="SelectRunwayTransitionLegsToAppend"/>), so a fix the aircraft has already
     /// flown is never re-added behind it.
     /// </summary>
-    internal static void ExtendActiveStarWithRunwayTransition(AircraftState aircraft, string runwayDesignator)
+    internal static void ExtendActiveStarWithRunwayTransition(AircraftState aircraft, string runwayDesignator, ParsedCommand? cutBy)
     {
         if (string.IsNullOrEmpty(aircraft.Procedure.ActiveStarId) || string.IsNullOrEmpty(aircraft.FlightPlan.Destination))
         {
@@ -1657,7 +1675,7 @@ internal static class NavigationCommandHandler
             return;
         }
 
-        RemoveStaleStarRunwayTransitionFixes(aircraft, star, transition);
+        RemoveStaleStarRunwayTransitionFixes(aircraft, star, transition, cutBy);
 
         List<string> routeNames = [.. aircraft.Targets.NavigationRoute.Select(t => t.Name)];
         List<CifpLeg> newLegs = SelectRunwayTransitionLegsToAppend(transition.Legs, star, routeNames);

@@ -15,6 +15,12 @@ public readonly record struct SupersededAxes(CommandDimension Queue, CommandDime
     /// </summary>
     public CommandDimension? KeptLegAxes { get; init; }
 
+    /// <summary>
+    /// For a command that takes the aircraft off the route it flies: that route, read before the command applies. What waits behind
+    /// a finished direct for a fix of it is lost. Null for a command that keeps the route.
+    /// </summary>
+    public IReadOnlyList<NavigationTarget>? LeftRoute { get; init; }
+
     /// <summary>Supersedes nothing.</summary>
     public static SupersededAxes None => default;
 
@@ -22,7 +28,7 @@ public readonly record struct SupersededAxes(CommandDimension Queue, CommandDime
     public static SupersededAxes Both(CommandDimension axes) => new(axes, axes);
 
     public static SupersededAxes operator |(SupersededAxes a, SupersededAxes b) =>
-        new(a.Queue | b.Queue, a.Waits | b.Waits) { KeptLegAxes = JoinKeptLeg(a, b) };
+        new(a.Queue | b.Queue, a.Waits | b.Waits) { KeptLegAxes = JoinKeptLeg(a, b), LeftRoute = a.LeftRoute ?? b.LeftRoute };
 
     /// <summary>The leg is flown on when one of the two flies it on and neither replaces it.</summary>
     private static CommandDimension? JoinKeptLeg(SupersededAxes a, SupersededAxes b) =>

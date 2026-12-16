@@ -30,6 +30,17 @@ public static partial class CommandDispatcher
             block.NaturalDescription = result.Message;
         }
 
+        TrackApplied(aircraft, block);
+
+        return result ?? new CommandResult(true);
+    }
+
+    /// <summary>
+    /// Starts the tracking of a block that just applied: its immediate commands are done, and each direct or CFIX takes the fix it is
+    /// finished at (<see cref="TrackedCommand.CompletesAtFix"/>). Both apply paths, the dispatch and the queue, go through here.
+    /// </summary>
+    internal static void TrackApplied(AircraftState aircraft, CommandBlock block)
+    {
         foreach (TrackedCommand cmd in block.Commands)
         {
             if (cmd.Type == TrackedCommandType.Immediate)
@@ -38,7 +49,27 @@ public static partial class CommandDispatcher
             }
         }
 
-        return result ?? new CommandResult(true);
+        StampCompletionFixes(block);
+        List<NavigationTarget> route = NavigationCommandHandler.EffectiveRoute(aircraft);
+        foreach (TrackedCommand cmd in block.Commands)
+        {
+            // The apply put nothing there to fly to, so no sequencing will ever note it.
+            cmd.HasReachedFix = (cmd.CompletesAtFix is { } fix) && !CommandQueue.HoldsFix(route, fix);
+        }
+    }
+
+    /// <summary>Writes the fix each command of <paramref name="block"/> is finished at, when its parsed commands line up with them.</summary>
+    private static void StampCompletionFixes(CommandBlock block)
+    {
+        if ((block.ParsedCommands is not { } parsed) || (parsed.Count != block.Commands.Count))
+        {
+            return;
+        }
+
+        for (int i = 0; i < parsed.Count; i++)
+        {
+            block.Commands[i].CompletesAtFix = CommandDescriber.CompletionFixOf(parsed[i]);
+        }
     }
 
     /// <summary>
@@ -183,7 +214,9 @@ public static partial class CommandDispatcher
     /// parts included: none is split off. A chain whose lateral leg is running loses every unapplied block behind that leg the
     /// same way, so none starts because the leg was replaced. A firing deferral still keeps the conditionals among them
     /// (<see cref="IsPreservedWhole"/>). An instruction that flies the running leg on (<see cref="SupersededAxes.KeptLegAxes"/>)
-    /// leaves that leg as it is and takes only those axes from what waits behind it.
+    /// leaves that leg as it is and takes only those axes from what waits behind it. A chain whose direct has finished loses, when
+    /// the instruction takes the aircraft off the route (<see cref="SupersededAxes.LeftRoute"/>), its first block still waiting for a
+    /// fix of that route and every unapplied block after it.
     /// </summary>
     private sealed class SupersedeScan(SupersededAxes incoming, DispatchContext ctx, bool preserveTriggeredBlocks)
     {
@@ -196,10 +229,23 @@ public static partial class CommandDispatcher
         /// </summary>
         public void NoteRunningLeg(CommandQueue queue, CommandBlock block)
         {
+            NoteFinishedDirect(block);
             if (((incoming.Queue & CommandDimension.Lateral) != 0) && IsRunningLeg(queue, block))
             {
                 HashSet<int> chains = (incoming.KeptLegAxes is null) ? _supersededChains : _keptLegChains;
                 chains.Add(block.TransmissionId);
+            }
+        }
+
+        /// <summary>
+        /// Notes the chain of <paramref name="block"/> when its direct has finished and the instruction flies on the route that direct
+        /// gave: what is left of the chain is judged as it was behind the running leg.
+        /// </summary>
+        private void NoteFinishedDirect(CommandBlock block)
+        {
+            if ((incoming.KeptLegAxes is not null) && block.FollowsFinishedDirect)
+            {
+                _keptLegChains.Add(block.TransmissionId);
             }
         }
 
@@ -210,11 +256,18 @@ public static partial class CommandDispatcher
         private CommandDimension AxesOn(CommandBlock block) =>
             ((incoming.KeptLegAxes is { } keptLegAxes) && _keptLegChains.Contains(block.TransmissionId)) ? keptLegAxes : incoming.Queue;
 
+        private bool IsLostWithRoute(CommandBlock block) =>
+            (incoming.LeftRoute is { } route)
+            && block.FollowsFinishedDirect
+            && CommandQueue.WaitsForFixOf(block, route)
+            && !IsPreservedWhole(block, preserveTriggeredBlocks);
+
         /// <summary>What is left of <paramref name="block"/>, or null when it is lost.</summary>
         public CommandBlock? Judge(CommandBlock block)
         {
+            NoteFinishedDirect(block);
             CommandDimension axes = AxesOn(block);
-            if (IsLaterallySuperseded(block, axes, preserveTriggeredBlocks))
+            if (IsLaterallySuperseded(block, axes, preserveTriggeredBlocks) || IsLostWithRoute(block))
             {
                 _supersededChains.Add(block.TransmissionId);
             }
@@ -851,6 +904,7 @@ public static partial class CommandDispatcher
         rebuilt.IsWaitCounting = block.IsWaitCounting;
         rebuilt.IsApplied = block.IsApplied;
         rebuilt.IsPassed = block.IsPassed;
+        rebuilt.FollowsFinishedDirect = block.FollowsFinishedDirect;
         rebuilt.TriggerMet = block.TriggerMet;
         rebuilt.TriggerCrossingObserved = block.TriggerCrossingObserved;
         rebuilt.TriggerTerminatorObserved = block.TriggerTerminatorObserved;
@@ -859,6 +913,14 @@ public static partial class CommandDispatcher
         rebuilt.TriggerPatternExitObserved = block.TriggerPatternExitObserved;
         rebuilt.TriggerMissed = block.TriggerMissed;
         rebuilt.TriggerClosestApproach = block.TriggerClosestApproach;
+        if (rebuilt.IsApplied)
+        {
+            StampCompletionFixes(rebuilt);
+            foreach (string fix in block.Commands.Where(c => c.HasReachedFix).Select(c => c.CompletesAtFix).OfType<string>())
+            {
+                rebuilt.Commands.ForEach(c => c.MarkReached(fix));
+            }
+        }
 
         return rebuilt;
     }

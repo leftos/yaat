@@ -161,7 +161,7 @@ public static partial class FlightPhysics
                 return FrontierStep.Lookahead;
             }
 
-            block.IsPassed = true;
+            queue.Pass(block);
             block = queue.FrontierOf(key);
             if (block is null || block.IsApplied)
             {
@@ -173,7 +173,8 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// An unapplied frontier: an unmet trigger holds the chain (no lookahead); otherwise the block applies. A triggered
+    /// An unapplied frontier: an unmet trigger holds the chain, with no lookahead unless it is behind a finished direct whose
+    /// route is still flown (<see cref="CommandQueue.KeepsLookaheadOpen"/>); otherwise the block applies. A triggered
     /// WAIT holds its payload until its countdown elapses, and the chain's following triggered blocks latch meanwhile so a
     /// ReachFix trigger survives the aircraft flying past the fix during the countdown. A Failed apply has already
     /// discarded the chain remainder and stops the tick; a Deferred one waits for its departure's release, unapplied.
@@ -187,7 +188,7 @@ public static partial class FlightPhysics
     {
         if ((block.Trigger is not null) && !LatchTrigger(aircraft, block, deltaSeconds, aircraftLookup))
         {
-            return FrontierStep.Done;
+            return CommandQueue.KeepsLookaheadOpen(block, aircraft.Targets) ? FrontierStep.Lookahead : FrontierStep.Done;
         }
 
         return ApplyOrCountdownWait(aircraft, block, deltaSeconds) switch
@@ -243,16 +244,30 @@ public static partial class FlightPhysics
         for (int i = 0; i < blocks.Count; i++)
         {
             CommandBlock block = blocks[i];
-            if (
-                scan.Visits(block, skipFrontiers)
-                && (ScanTriggeredBlock(aircraft, block, scan, deltaSeconds, aircraftLookup) == BlockApplyOutcome.Failed)
-            )
+            if (!scan.Visits(block, skipFrontiers))
+            {
+                continue;
+            }
+
+            if (ScanTriggeredBlock(aircraft, block, scan, deltaSeconds, aircraftLookup) == BlockApplyOutcome.Failed)
             {
                 // Chain remainder already discarded; the queue list mutated under this loop — stop scanning for the tick
                 // (latched triggers re-fire next sub-tick).
                 return;
             }
+
+            i = IndexOfVisited(blocks, block, i);
         }
+    }
+
+    /// <summary>
+    /// Where a scan of <paramref name="blocks"/> stands after it visited <paramref name="block"/> at <paramref name="index"/>: a block
+    /// that fires can remove blocks ahead of it, and going on from the old index would pass over others unvisited.
+    /// </summary>
+    private static int IndexOfVisited(List<CommandBlock> blocks, CommandBlock block, int index)
+    {
+        int at = blocks.IndexOf(block);
+        return (at < 0) ? index - 1 : at;
     }
 
     /// <summary>
@@ -324,6 +339,8 @@ public static partial class FlightPhysics
             {
                 return;
             }
+
+            i = IndexOfVisited(blocks, block, i);
         }
     }
 
@@ -607,6 +624,7 @@ public static partial class FlightPhysics
     /// </summary>
     private static BlockApplyOutcome FireBlock(AircraftState aircraft, CommandBlock block)
     {
+        FlownBefore? before = RouteItMayLeave(aircraft, block);
         block.IsApplied = true;
         CommandBlock? previous = aircraft.Queue.Applying;
         aircraft.Queue.Applying = block;
@@ -631,19 +649,15 @@ public static partial class FlightPhysics
             block.NaturalDescription = result.Message;
         }
 
-        foreach (TrackedCommand cmd in block.Commands)
-        {
-            if (cmd.Type == TrackedCommandType.Immediate)
-            {
-                cmd.IsComplete = true;
-            }
-        }
+        List<CommandBlock> lostWithRoute = LoseTheRouteLeft(aircraft, block, before);
+        CommandDispatcher.TrackApplied(aircraft, block);
 
         if (block.Trigger is not null)
         {
             aircraft.PendingNotifications.Add($"[Executing] {ExecutingLine(block)}");
-            DiscardFollowUpsSupersededByHeading(aircraft, block);
         }
+
+        DiscardSupersededByFiring(aircraft, block, lostWithRoute);
 
         // A Ground block whose commands are all Immediate has handed its effect to the running phase at apply and is
         // done, so the passed-prefix trim drops it on the next tick. A no-phase queue passes it through its chain
@@ -769,18 +783,63 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// A heading that takes effect from a condition supersedes the other transmissions' pending JRADO, JRADI, JAWY and DEPART
-    /// follow-ons as a typed heading does, at the moment it fires: each is dropped with the rest of its transmission's chain,
-    /// and one warning names what was dropped.
+    /// The route <paramref name="block"/>, about to fire, is meant to take the aircraft off (<see cref="CommandDispatcher.LeavesRoute"/>),
+    /// copied before it applies; null for any other block, a navigation follow-on included.
     /// </summary>
-    private static void DiscardFollowUpsSupersededByHeading(AircraftState aircraft, CommandBlock block)
+    private static FlownBefore? RouteItMayLeave(AircraftState aircraft, CommandBlock block) =>
+        !block.IsNavigationFollowUp && (block.ParsedCommands is { } commands) && CommandDispatcher.LeavesRoute(commands, aircraft)
+            ? new FlownBefore([.. NavigationCommandHandler.RouteToResume(aircraft)], aircraft.Phases?.CurrentPhase)
+            : null;
+
+    /// <summary>
+    /// The route an aircraft had (<see cref="NavigationCommandHandler.RouteToResume"/>) and the phase it was in before a block applied.
+    /// </summary>
+    private readonly record struct FlownBefore(List<NavigationTarget> Route, Phase? Phase)
     {
-        if (block.IsNavigationFollowUp || !block.Commands.Exists(c => c.Type == TrackedCommandType.Heading))
+        /// <summary>
+        /// Whether the aircraft has left the route: it flies to another target now, or a phase was installed, which takes the route
+        /// over when it starts.
+        /// </summary>
+        public bool IsLeftBy(AircraftState aircraft) =>
+            (Route.Count > 0)
+            && (
+                !ReferenceEquals(Route[0], NavigationCommandHandler.RouteToResume(aircraft).FirstOrDefault())
+                || ((aircraft.Phases?.CurrentPhase is { } phase) && !ReferenceEquals(phase, Phase))
+            );
+    }
+
+    /// <summary>
+    /// What <paramref name="block"/>, which just applied, cost the queue by taking the aircraft off its route, and ends
+    /// the legs it replaced. Judged by what it did: one that still flies to the target the aircraft was flying to (a landing
+    /// clearance, a pattern modifier, a runway assigned) left nothing, whatever it changed further on.
+    /// </summary>
+    private static List<CommandBlock> LoseTheRouteLeft(AircraftState aircraft, CommandBlock block, FlownBefore? before)
+    {
+        if ((before is not { } flown) || !flown.IsLeftBy(aircraft))
+        {
+            return [];
+        }
+
+        List<CommandBlock> lost = aircraft.Queue.LostWithRoute(block, flown.Route);
+        aircraft.Queue.CompleteReplacedLegs(block);
+        return lost;
+    }
+
+    /// <summary>
+    /// What an instruction that takes effect from the queue supersedes there, as the typed one does, at the moment it fires: a
+    /// heading that waited for a condition the other transmissions' pending JRADO, JRADI, JAWY and DEPART follow-ons, and one that
+    /// took the aircraft off its route <paramref name="lostWithRoute"/>. One warning names what was dropped.
+    /// </summary>
+    private static void DiscardSupersededByFiring(AircraftState aircraft, CommandBlock block, List<CommandBlock> lostWithRoute)
+    {
+        bool isHeading =
+            (block.Trigger is not null) && !block.IsNavigationFollowUp && block.Commands.Exists(c => c.Type == TrackedCommandType.Heading);
+        if (!isHeading && (lostWithRoute.Count == 0))
         {
             return;
         }
 
-        List<string> discarded = aircraft.Queue.DiscardFollowUpsSupersededBy(block);
+        List<string> discarded = aircraft.Queue.DiscardFollowUpsSupersededBy(block, lostWithRoute, supersedesFollowUps: isHeading);
         if (discarded.Count == 0)
         {
             return;
@@ -901,6 +960,8 @@ public static partial class FlightPhysics
             {
                 return;
             }
+
+            i = IndexOfVisited(queue.Blocks, block, i);
         }
     }
 
@@ -972,6 +1033,8 @@ public static partial class FlightPhysics
             {
                 return;
             }
+
+            i = IndexOfVisited(queue.Blocks, block, i);
         }
     }
 

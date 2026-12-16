@@ -30,7 +30,7 @@ public static partial class FlightPhysics
                 // assignment being flown out no longer shows as a null target; the aircraft is at the fastest speed it
                 // may fly here and the instruction is as done as it can be, which is what the chain advances on.
                 TrackedCommandType.Speed => (aircraft.Targets.TargetSpeed is null) || IsSpeedAssignmentHeldAtSpeedLimit(aircraft, cylinders),
-                TrackedCommandType.Navigation => !aircraft.Targets.HasRouteToFly,
+                TrackedCommandType.Navigation => IsNavigationFinished(aircraft, cmd),
                 TrackedCommandType.Established => IsEstablishedOnRoute(aircraft),
                 TrackedCommandType.Immediate => true,
                 TrackedCommandType.Wait => CheckWaitComplete(block, aircraft, deltaSeconds),
@@ -38,6 +38,12 @@ public static partial class FlightPhysics
             };
         }
     }
+
+    /// <summary>
+    /// Whether a navigation command is finished: a direct or CFIX once its last typed fix was sequenced, at the fly-by turn
+    /// (<see cref="TrackedCommand.HasReachedFix"/>), and any of them once no route is left to fly.
+    /// </summary>
+    private static bool IsNavigationFinished(AircraftState aircraft, TrackedCommand cmd) => !aircraft.Targets.HasRouteToFly || cmd.HasReachedFix;
 
     private static bool IsHeadingReached(AircraftState aircraft)
     {

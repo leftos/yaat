@@ -214,6 +214,10 @@ The altitude the pilot filed when the aircraft was created (`AircraftState.Filed
 Taken at spawn (a live-traffic assume keeps the shadow's and never takes one, so a shadow whose feed filed none stays unset), and, while unset, by the first filing that carries an altitude (any amendment with a route, departure, destination or type, which every editor save is). Pilot-side: once taken, a later STARS `++ddd`, `CRUISE`/`QZ`, ERAM `QZ`/`AM`/`DM` or Flight Plan Editor altitude change updates the plan, never the climb.
 _Avoid_: filed altitude (that is the scope-editable `FlightPlan.Altitude`)
 
+**Finished direct**:
+A direct or `CFIX` whose aircraft has sequenced its typed fix (`TrackedCommand.HasReachedFix`), whatever route is still ahead. The part queued behind it starts there, not when the route is flown out; a fix cut from the route unflown never finishes it, and cutting it drops what waits behind the direct.
+_Avoid_: completed direct (a direct also completes when no route is left to fly)
+
 **Latent restriction**:
 A published route altitude or speed restriction the radar Show-nav-route overlay draws dimmed because it is on the route but does not bind now. An altitude (`AltitudeRestrictionInForce.IsShownLatent`) is latent when it is not in force by its restriction source, or is a published restriction above a climb via's "except maintain" top or below a descend via's bottom.
 
@@ -231,6 +235,9 @@ _Avoid_: on course, on the final course (that is the final approach course, not 
 **Restriction source**:
 Who wrote a route altitude restriction (`CifpAltitudeRestriction.Source`, a `CifpAltitudeRestrictionSource`): Procedure (a SID's or STAR's published restriction, the default), Approach (a published approach-segment altitude inserted with an approach clearance), Atc (a controller's crossing, from a CFIX or constrained DCTF), or System (a point a phase inserts as the pilot's own plan: pattern entry, teardrop re-entry). It decides whether the altitude is in force.
 _Avoid_: crossing stamp (that one is the transmission id `CrossingTransmissionId`, which names the transmission, not the writer)
+
+**Running leg**:
+The applied, unfinished lateral command at a transmission's chain frontier (`CommandDispatcher.IsRunningLeg`): the direct or vector the aircraft is flying now. A heading or direct that replaces it drops what waits behind it; `ADCT`, `ADCTF` and `DEPART` from a fix ahead fly it on. A direct past its typed fix is a finished direct, no longer a running leg.
 
 **SID initial altitude**:
 The TDLS `DefaultInitialAlt` of a SID transition: the "maintain" altitude a bare `CTO`, `CTOPP` or `LUAW` gives a departure on that SID when the transition's TDLS default carries no climb via (`AircraftProcedure.SidInitialAltitudeFt`). A "- - - -" placeholder is no value. The facility's `InitialAlts` dropdown is never it.
@@ -263,6 +270,9 @@ The per-aircraft number (`CommandQueue.LastTransmissionId`) every accepted trans
 
 A descend via compares it to tell a crossing restated in its own transmission, which it keeps, from an earlier one, which it supersedes. A DVIA or CVIA stamps it on the aircraft (`AircraftProcedure.StarViaTransmissionId` / `ClimbViaTransmissionId`) so a CFIX of the same transmission knows the via clearance has applied.
 _Avoid_: command id, sequence number (a transmission is the whole `;`/`,` text sent to one aircraft at once)
+
+**Typed fix**:
+A fix the controller typed in a direct (`TypedFixCount` of the command), as against the filed route's remainder the parser appends behind it. The last one is where the direct is finished.
 
 **Waiting part**:
 A part of a line (the text between two semicolons) that does not act as the line is sent: every part but the first, and a first part behind a `WAIT` or a condition. A `&nav` alias in it is picked when the part runs, from the route flown then; one that names nothing drops the part alone with a warning (docs/command-chaining.md, Abort on fire-time failure).

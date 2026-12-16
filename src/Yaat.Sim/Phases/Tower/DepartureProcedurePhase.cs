@@ -177,6 +177,10 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         if (Legs[_legIndex].FixName is { } legFix)
         {
             ctx.Targets.RecordSequencedFix(legFix);
+            if (!IsFlownAgain(legFix))
+            {
+                ctx.Aircraft.Queue.MarkReachedFix(legFix, []);
+            }
         }
 
         _legIndex++;
@@ -189,6 +193,16 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             ApplyActiveLegHeading(ctx);
         }
     }
+
+    /// <summary>
+    /// Whether the current leg's fix <paramref name="name"/> is still ahead: on a later coded leg, or on the pending route past the
+    /// leading fixes the handover drops as flown (<see cref="Finish"/>).
+    /// </summary>
+    private bool IsFlownAgain(string name) =>
+        Legs.Skip(_legIndex + 1).Any(leg => name.Equals(leg.FixName, StringComparison.OrdinalIgnoreCase))
+        || PostRoute
+            .SkipWhile(target => Legs.Any(leg => target.Name.Equals(leg.FixName, StringComparison.OrdinalIgnoreCase)))
+            .Any(target => name.Equals(target.Name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Sets the initial target heading + preferred turn direction when a leg becomes active.</summary>
     private void ApplyActiveLegHeading(PhaseContext ctx)

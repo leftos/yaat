@@ -12,12 +12,9 @@ block fails after it was accepted. Read this before changing `FlightPhysics.Upda
 `FlightPhysics.UpdateCommandQueue` (its step in the `FlightPhysics.Update` order, [tick-loop.md](tick-loop.md)) picks one of three behaviors from
 `aircraft.Phases?.CurrentPhase`:
 
-- **A — free-flying (no phase).** The current applied block's per-command completion predicates run
-  (`UpdateBlockCompletion`), and `CommandBlock.ReadyToAdvance` gates passing the block (`CommandBlock.IsPassed`). A block
-  containing a lateral command (Heading/Navigation) advances on the lateral alone — altitude/speed
-  siblings run concurrently and never block the next instruction; a block with no lateral command
-  requires all its commands complete. Each transmission's chain steps on its own frontier (see below). While a frontier runs, `ApplyReadyConditionalBlocks`
-  scans the contiguous *triggered* run behind it, within its own chain, so `AT`/`LV`/`ATFN`/… can fire early.
+- **A — free-flying (no phase).** The current applied block's per-command completion predicates run (`UpdateBlockCompletion`), and `CommandBlock.ReadyToAdvance` gates passing the block (`CommandBlock.IsPassed`). A block containing a lateral command (Heading/Navigation) advances on the lateral alone — altitude/speed siblings run concurrently and never block the next instruction; a block with no lateral command requires all its commands complete.
+
+  Each transmission's chain steps on its own frontier (see below). While a frontier runs, `ApplyReadyConditionalBlocks` scans the contiguous *triggered* run behind it, within its own chain, so `AT`/`LV`/`ATFN`/… can fire early. A direct or `CFIX` is finished at its last typed fix, so the block behind it starts there with the rest of the route still ahead (see "A direct finishes at its last typed fix" below).
 - **B — active phase.** The phase owns `ControlTargets`; completion tracking does not run. Only
   *triggered* blocks fire (per-tick scan plus the event paths `NotifyFixSequenced`,
   `NotifyGroundEntityReached`, and the `NotifyPhaseAdvanced` head-block hook). Untriggered
@@ -48,9 +45,49 @@ Unapplied blocks of that chain before the superseded block split as before (`CM 
 
 A heading or direct that replaces a running direct drops every unapplied block queued behind it in that transmission too (altitude, speed, squawk, frequency change, conditional items), so none starts because the leg was replaced; one warning names each item (`queue cleared by FH 270 (lost: CM 050)`) and the aircraft keeps its last altitude. `ADCT`, `ADCTF` and `DEPART` from a fix still ahead keep the running direct, so what waits behind it stays queued with no warning; lateral work queued behind it is still dropped (`SupersedeScan`, `SupersededAxes.KeptLegAxes`). A transmission that also holds a replacing heading or direct replaces the leg.
 
+A heading or direct that fires from its own condition before the typed fix does the same to the other transmissions' chains: `DCT FESIK; CM 100` running and `AT OAK DCTF SUNOL` firing before FESIK drops the CM with `queue cleared by AT OAK DCTF SUNOL (lost: CM 100)`, as a typed `DCTF SUNOL` does (`CommandQueue.DiscardFollowUpsSupersededBy`, `FlightPhysics.DiscardSupersededByFiring`).
+
 A second part with no condition or `WAIT` is immediate for supersede, as it acts when the dispatch runs, but a flown-route alias in it (`&nav`) is picked when that part runs (`CommandDispatcher.PickFixes`). A `DEPART` from a fix such an alias still names always counts as flying the running leg and keeps it (`FliesRunningLegOn`).
 
 A later `CM`/`DM` does not touch the queue for crossings: it cancels the altitude of every ATC crossing an earlier transmission stamped on the route (`CFIX`; on the pending SID route or the live one), leaving the crossing speeds and their reverts to a later speed instruction. A crossing stamped in the maintain's own transmission stays, so `CFIX X 110, CM 150` keeps the crossing.
+
+**A direct finishes at its last typed fix.** A direct (`DCT`, `DCTF`, a constrained `DCTF`, `TLDCT`, `TRDCT`, `ADCT`, `ADCTF`) or a `CFIX` is finished when the aircraft sequences the last fix the controller typed (`TypedFixCount` of the command; the last fix of a constrained `DCTF`; the `CFIX`'s own fix), whatever route follows it.
+
+The part behind it starts there, not when the route is flown out: `DCT SUNOL; CM 100` climbs at SUNOL, `DCT SUNOL ALTAM; CM 100` at ALTAM, `CM 050; CFIX SUNOL 100; SPD 210` slows at SUNOL. Every other navigation command keeps the route rule (finished when no route is left to fly), and a direct flown under an active phase stays the phase's.
+
+`CommandDispatcher.TrackApplied` writes the fix on the tracked command (`TrackedCommand.CompletesAtFix`) when its block applies, from the commands that applied, so a `&nav` alias is already picked.
+
+`FlightPhysics.SequenceFix` sets the mark (`TrackedCommand.HasReachedFix`, through `CommandQueue.MarkReachedFix`) at the fly-by turn, once no target of that name is left on the route: a name is matched by name, so a fix that stands twice is reached at its last place, and the clearance-limit direct marks nothing. A route that holds no target of that name when the block applies sets the mark at once.
+
+A fix cut from the route is never sequenced, so it is never reached. A `DEPART` from an earlier fix, or an `EAPP` or other runway change, that takes the typed fix of a running direct or `CFIX` off the route drops what waits behind it, and a part waiting for the cut fix that stands behind a direct or `CFIX` of its own line, with `queue cleared by DEPART FESIK 270 (lost: CM 10000)`; the part does not start when the shortened route is flown out.
+
+The drop is made where the cut is made (`CommandDispatcher.DropBehindCutFixes`, `CommandQueue.TakeBehindCutFixes`), so a typed, a fired and a reaction-delayed command all go through it. A part sent alone (`AT PITTS CM 100`) survives a cut, as it survives a heading, and what stands behind the `DEPART` or `EAPP` in its own line stays. A name counts as cut only when no target of that name is left on the route.
+
+`TrackedCommand.HasReachedFix` is the only home of "reached"; `FlightPhysics.IsNavigationFinished` reads it or an empty route. Both fields are snapshotted and omitted when empty, so a direct restored from an older snapshot finishes when its route is flown out.
+
+When the queue passes a block holding such a direct (`CommandQueue.Pass`), it marks the transmission's unapplied blocks `CommandBlock.FollowsFinishedDirect`.
+
+A frontier whose own trigger is unmet normally holds its chain with no lookahead; behind a finished direct whose route is still flown (`CommandQueue.KeepsLookaheadOpen`) every conditional behind the frontier is still checked each tick, as while the direct ran (`DCT FESIK; AT PITTS SPD 210; LV 100 FH 270` fires the heading at 10,000 ft with PITTS still ahead). With the route flown out the old rule returns.
+
+The pending list reads the same (`ConditionalList.HolderOf`): those parts show their own condition and no `after [n]`.
+
+**What a later instruction drops behind a finished direct.** Past the typed fix the direct is finished, not replaced, so the replace rule above no longer applies; what it costs the parts still waiting is judged by the route it takes away.
+
+A heading or direct, or any lateral instruction that leaves the route (`CommandDispatcher.LeavesRoute`), drops the first block of that transmission still waiting for a fix on the route (a `ReachFix` trigger) and every unapplied block after it, under the same `queue cleared by …` warning (`DCT SUNOL; AT ALTAM CM 100`, past SUNOL, then `FH 270`). A block waiting on another condition (`LV`, `WAIT`), and any before the first waiting block, stay.
+
+The route judged is the one the aircraft really has (`NavigationCommandHandler.RouteToResume`): the pending route of a SID handover, or the route an orbit outside an airspace boundary put aside, else the live one.
+
+A heading or direct with no condition of its own behind a conditional part of its line (`LV 060 CM 090; FH 270`) costs another line's direct the same as a conditional one.
+
+`ADCT`, `ADCTF`, `DEPART` from a fix on the route and an approach clearance leave the route and drop nothing of this kind (lateral work queued behind the direct is still judged as behind a running one, and an altitude waiting on its own stays, typed or fired); a `DEPART` or a runway change drops by the cut rule above. `CLAND`, `TG`, `SG`, `LA`, `COPT`, `EXT`, `SA`, `MNA` and `RWY`, typed or fired, drop nothing behind a direct.
+
+`CVIA` and `DVIA`, typed or fired, drop a speed waiting for a fix on the route, behind a direct or alone, with the same warning (`CommandDispatcher.CancellingWaitingSpeeds`, as they cancel the speed in force). The rest of its block stays, and `DVIA SPD 210` restates a speed.
+
+A block that held only the speed hands its condition to the next part of the line when that part has none of its own (`CommandQueue.RemovePassingItsCondition`), so that part still starts at the fix and the pending list shows it as `at PITTS: CM 10000`. `DVXM` is unchanged.
+
+An instruction that fires from a condition costs the same (`CommandQueue.LostWithRoute`), judged after it applied by what it did: it left the route only when the aircraft flies to another target or a phase took the route over (`FlownBefore.IsLeftBy`), so a fired instruction that arms or assigns and leaves the route alone drops nothing.
+
+It ends the other transmissions' navigation commands still running (`CompleteReplacedLegs`) and drops, from its own line, the parts ahead of it waiting for a lost fix (`DCT FESIK; AT PITTS SPD 210; LV 100 FH 270`, the heading fires before PITTS: the `AT PITTS` part goes with the warning); what stands behind it stays.
 
 Blocks with no transmission id are skipped by both. `JAWY` with no fix behind the aircraft sets its trigger radial to the bearing from the first fix to the aircraft, so the intercept fires on the next tick and the aircraft goes direct to the first fix.
 
@@ -66,7 +103,7 @@ classifies `Immediate` to a curated allowlist — a new command silently falling
 | `Heading` | `NavigationRoute` empty and heading within 0.5° of target | `IsHeadingReached` |
 | `Altitude` | `Targets.TargetAltitude` nulled (within 10 ft) **or the aircraft is on the ground** | on-ground: `UpdateAltitude` early-returns, so a pre-issued climb counts as accepted-and-pending — the chain advances while the target stays armed for departure (while a ground phase owns the aircraft completion tracking does not run, so `FlightPhysics` marks each applied block's pending Altitude command complete there, for a climb queued behind a lined-up aircraft's chain) (the standard pre-departure "maintain" clearance, 7110.65 §4-3-2.e / AIM §4-4-10.7). Speed deliberately gets **no** such escape: `UpdateSpeed` runs on the ground and genuinely converges, so its target nulls normally — the asymmetry is intentional |
 | `Speed` | `Targets.TargetSpeed` nulled (within 2 kt), or `FlightPhysics.IsSpeedAssignmentHeldAtSpeedLimit` | An assignment above the speed limit (14 CFR 91.117 or the type's Vmo/Mmo) keeps its target standing at the cap; the block completes once IAS settles within 2 kt of `min(limit, SpeedCeiling)` (`SPD 210; H 090` under a Class B shelf advances at 200) |
-| `Navigation` | `Targets.NavigationRoute` fully consumed | 0.5 nm arrival / turn anticipation |
+| `Navigation` | A direct or `CFIX`: its last typed fix was sequenced (`TrackedCommand.HasReachedFix`); any navigation command: no route left to fly (`!HasRouteToFly`; the clearance-limit direct does not count) | `FlightPhysics.IsNavigationFinished`; 0.5 nm arrival / turn anticipation; see "A direct finishes at its last typed fix" |
 | `Immediate` | instantly on apply | one-shot commands, and **every phase-installing command** — see below |
 | `Wait` | countdown elapsed (`WaitRemainingSeconds` / `WaitRemainingDistanceNm`) | |
 
