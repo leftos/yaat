@@ -35,9 +35,9 @@ public static partial class GroundConflictDetector
     /// with the blocker as its yield target; one no longer blocked ends its wait, unless a HOLD or GIVEWAY keeps it on its stand until
     /// it is released. One told to break ends its wait now; a HOLD or GIVEWAY spends the BREAK, and the wait goes on after the release.
     /// A wait once begun outlasts the blocker's push (<see cref="KeepsStandWait"/>). Every one is judged against the state the pass
-    /// began with, and the verdicts applied after, so the order of the list changes nothing.
+    /// began with, and the verdicts applied after (<see cref="HoldAircraftWaitingOnStands"/>), so the order of the list changes nothing.
     /// </summary>
-    private static void HoldAircraftWaitingOnStand(List<AircraftState> aircraft)
+    private static List<StandWaitVerdict> JudgeStandWaits(List<AircraftState> aircraft)
     {
         List<StandWaitVerdict> verdicts = [];
         foreach (AircraftState ac in aircraft)
@@ -48,10 +48,7 @@ public static partial class GroundConflictDetector
             }
         }
 
-        foreach (StandWaitVerdict verdict in verdicts)
-        {
-            ApplyStandWait(verdict);
-        }
+        return verdicts;
     }
 
     private static StandWaitVerdict JudgeStandWait(AircraftState ac, TaxiingPhase taxi, List<AircraftState> aircraft)

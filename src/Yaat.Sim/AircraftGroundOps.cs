@@ -154,6 +154,21 @@ public class AircraftGroundOps
     public void SetTowTightPasses(IEnumerable<string> callsigns) => TowTightPasses = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The callsigns a push off a stand waits on the stand for, ignoring case: set from the plan's neighbours in the way
+    /// (<see cref="TugPassesNeighbourWarning"/>) when a tow is installed or re-planned mid-push, kept by
+    /// <see cref="GroundConflictDetector"/> each pass while the push has not moved (an aircraft off its stand that comes into the
+    /// way is added; one that has left it, by its pose and its remaining taxi route, is dropped), and cleared with
+    /// <see cref="TowTightPasses"/> when the tow ends. Out of the plain JSON form; a snapshot carries it
+    /// (<see cref="AircraftGroundOpsDto.TowWaitsFor"/>).
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string> TowWaitsFor { get; private set; } = FrozenSet<string>.Empty;
+
+    /// <summary>Sets <see cref="TowWaitsFor"/>, frozen once here.</summary>
+    /// <param name="callsigns">The callsigns the push waits for; empty for none.</param>
+    public void SetTowWaitsFor(IEnumerable<string> callsigns) => TowWaitsFor = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// The row clearances the tow under way has measured against its neighbours, reused tick after tick by
     /// <see cref="GroundConflictDetector"/> and forgotten when <see cref="TowRowAnchor"/> changes. Not snapshotted: each is
     /// a pure function of its inputs, measured again after a restore.
@@ -474,6 +489,7 @@ public class AircraftGroundOps
             ForcedTowIgnoresParked = ForcedTowIgnoresParked,
             TowRowAnchor = TowRowAnchor?.ToSnapshot(),
             TowTightPasses = TowTightPasses.Count == 0 ? null : [.. TowTightPasses.Order(StringComparer.Ordinal)],
+            TowWaitsFor = TowWaitsFor.Count == 0 ? null : [.. TowWaitsFor.Order(StringComparer.Ordinal)],
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
             AutoYieldTarget = AutoYieldTarget,
@@ -531,6 +547,7 @@ public class AircraftGroundOps
             ForcedTowIgnoresParked = dto.ForcedTowIgnoresParked,
             TowRowAnchor = dto.TowRowAnchor is { } towRowAnchor ? TugRowAnchor.FromSnapshot(towRowAnchor) : null,
             TowTightPasses = (dto.TowTightPasses ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TowWaitsFor = (dto.TowWaitsFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,
             AutoYieldTarget = dto.AutoYieldTarget,

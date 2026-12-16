@@ -154,6 +154,7 @@ public class Yaat1245PushHeldByParkedNeighbourTests(ITestOutputHelper output)
         TickUntil(engine, () => holder.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
         Assert.IsType<HoldingAfterPushbackPhase>(holder.Phases?.CurrentPhase);
 
+        LatLon start = pusher.Position;
         CommandResult push = engine.SendCommand("SWA969", "PUSH TE FACE S");
         output.WriteLine($"SWA969 PUSH TE FACE S: {push.Success} \"{push.Message}\"");
         Assert.True(push.Success, push.Message);
@@ -162,6 +163,8 @@ public class Yaat1245PushHeldByParkedNeighbourTests(ITestOutputHelper output)
         TickUntil(engine, () => (pusher.Ground.AutoYieldTarget == "SWA2436") && (pusher.GroundSpeed < 0.1));
         Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
         Assert.Equal("SWA2436", pusher.Ground.AutoYieldTarget);
+        double movedFt = GeoMath.DistanceNm(start, pusher.Position) * GeoMath.FeetPerNm;
+        Assert.True(movedFt < 0.1, $"left the stand by {movedFt:F1} ft while it waits");
 
         CommandResult taxi = engine.SendCommand("SWA2436", "TAXI TE U W RWY 30");
         Assert.True(taxi.Success, taxi.Message);

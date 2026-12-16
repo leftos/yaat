@@ -51,7 +51,7 @@ public sealed record NeighbourCandidate
             IsImmobile = aircraft.Ground.IsImmobile,
             PhaseName = StandPresence.PhaseNameSeenByOthers(aircraft),
             GroundSpeedKts = aircraft.GroundSpeed,
-            TargetSpeedKts = aircraft.Targets.TargetSpeed,
+            TargetSpeedKts = StandPresence.TargetSpeedSeenByOthers(aircraft),
         };
 
     /// <summary>The candidates of every aircraft on the ground among <paramref name="aircraft"/>.</summary>

@@ -68,6 +68,13 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? TowTightPasses { get; init; }
 
+    /// <summary>
+    /// The callsigns a push off a stand waits on the stand for, in order; null when there are none. Optional — earlier
+    /// snapshots restore none, and the first pass after the restore lists every aircraft in the way again.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? TowWaitsFor { get; init; }
+
     public required double ConflictBreakRemainingSeconds { get; init; }
     public double? SpeedLimit { get; init; }
 

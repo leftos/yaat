@@ -305,7 +305,7 @@ public static partial class GroundConflictDetector
         _brakedLastPass = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
-        HoldAircraftWaitingOnStand(aircraft);
+        HoldAircraftWaitingOnStands(aircraft);
 
         var byCallsign = new Dictionary<string, AircraftState>(StringComparer.OrdinalIgnoreCase);
         foreach (AircraftState ac in aircraft)
@@ -747,8 +747,8 @@ public static partial class GroundConflictDetector
             return ac.GroundSpeed > 0 ? (MovementState.External, ac.TrueHeading.Degrees) : (MovementState.Stationary, null);
         }
 
-        // Cleared to taxi but still on its stand, it is a parked aircraft to everyone else.
-        if (StandPresence.WaitsOnStand(ac))
+        // Cleared to taxi, or pushed, but still on its stand, it is a parked aircraft to everyone else.
+        if (StandPresence.WaitsOnStand(ac) || StandPresence.PushWaitsOnStand(ac))
         {
             return (MovementState.Stationary, null);
         }
@@ -2335,12 +2335,15 @@ public static partial class GroundConflictDetector
         (mover.Phases?.CurrentPhase is PushbackPhase tugMove) && IsParkedOrHeld(obstacle) ? tugMove : null;
 
     /// <summary>
-    /// An aircraft a forced tow does not stop for: on its stand (<see cref="StandPresence.IsStillOnStand"/>) or resting after a push
+    /// An aircraft a forced tow does not stop for: on its stand (<see cref="StandPresence.IsStillOnStand"/>), pushed but not yet moved
+    /// off it (<see cref="StandPresence.PushWaitsOnStand"/>), or resting after a push
     /// (<see cref="HoldingAfterPushbackPhase"/>). The parked cases of <see cref="IsParkedOrHeld(AircraftState)"/> without the
     /// held ones: an aircraft stopped on the pavement under a controller hold, or holding in position, is not parked.
     /// </summary>
     private static bool IsParkedAtStandOrAfterPush(AircraftState aircraft) =>
-        StandPresence.IsStillOnStand(aircraft) || (aircraft.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        StandPresence.IsStillOnStand(aircraft)
+        || StandPresence.PushWaitsOnStand(aircraft)
+        || (aircraft.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
 
     /// <summary>
     /// The rest of the run the tug goes straight on into after the move it is flying
@@ -3083,7 +3086,9 @@ public static partial class GroundConflictDetector
     /// is a mover, not an obstacle (#407, #409).
     /// </summary>
     internal static bool IsParkedOrHeld(AircraftState ac) =>
-        StandPresence.WaitsOnStand(ac) || IsParkedOrHeld(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
+        StandPresence.WaitsOnStand(ac)
+        || StandPresence.PushWaitsOnStand(ac)
+        || IsParkedOrHeld(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
 
     /// <summary>
     /// The same classification from the plain facts it reads, for a caller that holds no <see cref="AircraftState"/> —

@@ -15,7 +15,22 @@ internal static class StandPresence
     /// <summary>Whether the aircraft waits on its stand with a taxi clearance (<see cref="TaxiingPhase.WaitsOnStand"/>).</summary>
     public static bool WaitsOnStand(AircraftState aircraft) => aircraft.Phases?.CurrentPhase is TaxiingPhase { WaitsOnStand: true };
 
+    /// <summary>
+    /// Whether the aircraft's push off its stand has not moved it yet: its current phase is the stand push-off
+    /// (<see cref="PushbackPhase.StartsAtStand"/>), the move has not moved it (<see cref="PushbackPhase.HasMoved"/>), and it is at
+    /// rest by ground speed. The speed the push commands from its start does not count. To everyone else it is a parked aircraft.
+    /// </summary>
+    public static bool PushWaitsOnStand(AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is PushbackPhase { StartsAtStand: true, HasMoved: false })
+        && (aircraft.GroundSpeed < GroundConflictDetector.HeldStationarySpeedKts);
+
     /// <summary>The phase name other aircraft are judged by: that of a parked aircraft while it is still on its stand.</summary>
     public static string? PhaseNameSeenByOthers(AircraftState aircraft) =>
-        WaitsOnStand(aircraft) ? AtParkingPhase.PhaseName : aircraft.Phases?.CurrentPhase?.Name;
+        (WaitsOnStand(aircraft) || PushWaitsOnStand(aircraft)) ? AtParkingPhase.PhaseName : aircraft.Phases?.CurrentPhase?.Name;
+
+    /// <summary>
+    /// The commanded speed other aircraft are judged by, knots: none while a push has not moved the aircraft off its stand
+    /// (<see cref="PushWaitsOnStand"/>), which is parked to them; the commanded speed otherwise.
+    /// </summary>
+    public static double? TargetSpeedSeenByOthers(AircraftState aircraft) => PushWaitsOnStand(aircraft) ? null : aircraft.Targets.TargetSpeed;
 }

@@ -7464,6 +7464,7 @@ public static partial class GroundCommandHandler
         MarkRunningPushOff(pushOff, plan, terminus.EndTaxiway);
         aircraft.Ground.ForcedTowIgnoresParked = push.Forced;
         aircraft.Ground.SetTowTightPasses(plan.TightPasses);
+        aircraft.Ground.SetTowWaitsFor(WaitedFor(plan));
         LogForcedOverrides(aircraft, plan);
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -7795,17 +7796,9 @@ public static partial class GroundCommandHandler
         aircraft.Ground.ForcedTowIgnoresParked = tow.Forced;
         aircraft.Ground.TowRowAnchor = rowAnchor;
         aircraft.Ground.SetTowTightPasses(plan.TightPasses);
+        aircraft.Ground.SetTowWaitsFor(WaitedFor(plan));
         LogForcedOverrides(aircraft, plan);
-        switch (terminus.Kind)
-        {
-            case TugTerminusKind.Stand:
-                aircraft.Ground.ParkingSpot = terminus.Name;
-                break;
-            case TugTerminusKind.Spot:
-                aircraft.Ground.ParkingSpot = null;
-                break;
-        }
-
+        SetParkingSpotAtEnd(aircraft, terminus, atStand);
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
@@ -7816,6 +7809,38 @@ public static partial class GroundCommandHandler
                 atStand,
                 terminus.Kind
             );
+        }
+    }
+
+    /// <summary>The aircraft the plan passes inside the floor of, which a push off a stand waits on the stand for.</summary>
+    private static IEnumerable<string> WaitedFor(TugPlan plan) => plan.Warnings.OfType<TugPassesNeighbourWarning>().Select(w => w.Callsign);
+
+    /// <summary>
+    /// Records the stand a tow ends on (<see cref="AircraftGroundOps.ParkingSpot"/>): the terminus stand's name, or none for a
+    /// spot; any other terminus leaves it. A tow off a stand keeps the gate its own until the tug first moves it
+    /// (<see cref="PushbackPhase.ParkingSpotOnFirstMove"/>); any other records it now.
+    /// </summary>
+    private static void SetParkingSpotAtEnd(AircraftState aircraft, TugTerminus terminus, bool atStand)
+    {
+        ParkingSpotChange? change = terminus.Kind switch
+        {
+            TugTerminusKind.Stand => new ParkingSpotChange(terminus.Name),
+            TugTerminusKind.Spot => new ParkingSpotChange(null),
+            _ => null,
+        };
+        if (change is null)
+        {
+            return;
+        }
+
+        PushbackPhase? pushOff = atStand ? aircraft.Phases?.Phases.OfType<PushbackPhase>().FirstOrDefault(p => p.StartsAtStand) : null;
+        if (pushOff is not null)
+        {
+            pushOff.ParkingSpotOnFirstMove = change;
+        }
+        else
+        {
+            aircraft.Ground.ParkingSpot = change.StandName;
         }
     }
 

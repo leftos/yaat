@@ -158,6 +158,13 @@ public sealed class PushbackPhase : Phase
     /// </summary>
     public string? EndTaxiway { get; set; }
 
+    /// <summary>
+    /// On a stand push-off only: the stand the aircraft is recorded at (<see cref="AircraftGroundOps.ParkingSpot"/>) once this move
+    /// first moves it, the tow's terminus stand or none. Until then the gate stays its own. Null once applied, and on every
+    /// other move.
+    /// </summary>
+    public ParkingSpotChange? ParkingSpotOnFirstMove { get; set; }
+
     /// <summary>Push (tail-first) or pull (nose-first).</summary>
     public PushbackLegKind Kind => Move.Kind;
 
@@ -485,6 +492,7 @@ public sealed class PushbackPhase : Phase
 
         _progress = TugKinematics.Record(_progress, pose, Move, FeetBetween(_lastPosition, pose.Position));
         _lastPosition = pose.Position;
+        ApplyParkingSpotOnFirstMove(aircraft);
 
         // Completion is judged before the hold: the feet a braking tow covers still belong to the move, so a hold
         // that lands inside the braking distance can carry the move through its end, and a finished move hands over
@@ -560,19 +568,30 @@ public sealed class PushbackPhase : Phase
             ctx.Targets.TargetSpeed = 0;
         }
 
-        // A forced tow ignores parked aircraft, and every move of a tow is judged against the row it began in, until it
-        // ends: its last move completes, or anything else ends a move — a command clearing the tow, which a new tow's
-        // install sets all three again behind.
+        // A forced tow ignores parked aircraft, every move of a tow is judged against the row it began in, and a push off a
+        // stand waits for the aircraft in its way, until it ends: its last move completes, or anything else ends a move — a
+        // command clearing the tow, which a new tow's install sets them all again behind.
         if (!completed || IsLastMove)
         {
             ctx.Aircraft.Ground.ForcedTowIgnoresParked = false;
             ctx.Aircraft.Ground.TowRowAnchor = null;
             ctx.Aircraft.Ground.SetTowTightPasses([]);
+            ctx.Aircraft.Ground.SetTowWaitsFor([]);
         }
 
         if (!braking)
         {
             LetGo(ctx, completed);
+        }
+    }
+
+    /// <summary>Records the stand the tow ends on (<see cref="ParkingSpotOnFirstMove"/>) once this move has moved the aircraft.</summary>
+    private void ApplyParkingSpotOnFirstMove(AircraftState aircraft)
+    {
+        if (HasMoved && (ParkingSpotOnFirstMove is { } change))
+        {
+            aircraft.Ground.ParkingSpot = change.StandName;
+            ParkingSpotOnFirstMove = null;
         }
     }
 
@@ -1130,6 +1149,7 @@ public sealed class PushbackPhase : Phase
             ProgressPending = _progressPending,
             PendingPushedFromLatitude = _pendingPushedFrom?.Lat,
             PendingPushedFromLongitude = _pendingPushedFrom?.Lon,
+            ParkingSpotOnFirstMove = ParkingSpotOnFirstMove is { } change ? new ParkingSpotChangeDto { StandName = change.StandName } : null,
         };
 
     public static PushbackPhase FromSnapshot(PushbackPhaseDto dto)
@@ -1166,6 +1186,7 @@ public sealed class PushbackPhase : Phase
             EndTaxiway = dto.EndTaxiway,
             KeptPlan = dto.KeptPlan,
             Amendment = AmendmentFromSnapshot(dto),
+            ParkingSpotOnFirstMove = dto.ParkingSpotOnFirstMove is { } spot ? new ParkingSpotChange(spot.StandName) : null,
             _progress = new TugMoveProgress(
                 new LatLon(dto.ProgressStartLatitude, dto.ProgressStartLongitude),
                 dto.ProgressStartTravelTrueDeg,
@@ -1292,3 +1313,10 @@ public enum PushPlanKind
     /// <summary>A push past a point (<c>PUSHP</c>).</summary>
     PushPast,
 }
+
+/// <summary>
+/// The stand a tow off a stand records the aircraft at once it first moves (<see cref="PushbackPhase.ParkingSpotOnFirstMove"/>):
+/// the terminus stand's name, or null when the tow ends anywhere but a stand.
+/// </summary>
+/// <param name="StandName">The stand's name, or null for none.</param>
+public sealed record ParkingSpotChange(string? StandName);
