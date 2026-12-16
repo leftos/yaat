@@ -1,5 +1,6 @@
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Commands;
 
@@ -443,8 +444,9 @@ public static partial class CommandDispatcher
         private readonly BlockTaxiReadback _taxiReadback = new();
         private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _reRouteAs;
+        private PilotSpeechText? _remark;
 
-        /// <summary>Collects an applied command's message, readback, re-route, crossing unables and taxi readback.</summary>
+        /// <summary>Collects an applied command's message, readback, re-route, remark, crossing unables and taxi readback.</summary>
         public void Observe(CommandResult result)
         {
             if (result.Message is not null)
@@ -454,6 +456,7 @@ public static partial class CommandDispatcher
 
             _readbacks.AddRange(result.PilotReadbacks);
             _reRouteAs ??= result.ReRouteAppliedAs;
+            _remark ??= result.PilotRemark;
             _crossingUnables.AddRange(result.CrossingUnables ?? []);
             _taxiReadback.Observe(result);
         }
@@ -464,6 +467,7 @@ public static partial class CommandDispatcher
             {
                 ReRouteAppliedAs = _reRouteAs,
                 CrossingUnables = _crossingUnables,
+                PilotRemark = _remark,
             }.WithPilotReadbacks(_taxiReadback.Settle(_readbacks, captured, ac));
     }
 }

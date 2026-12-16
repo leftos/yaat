@@ -282,7 +282,7 @@ public static class ArrivalParkingPicker
             }
 
             if (
-                (other.Phases?.CurrentPhase is AtParkingPhase or PushbackPhase or HoldingAfterPushbackPhase)
+                (StandPresence.IsStillOnStand(other) || (other.Phases?.CurrentPhase is PushbackPhase or HoldingAfterPushbackPhase))
                 && other.Ground.ParkingSpot is { Length: > 0 } spot
             )
             {

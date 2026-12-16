@@ -736,13 +736,13 @@ public static partial class GroundCommandHandler
     /// <summary>A TAXI installed on the aircraft, with what the response reads from the state the install replaced.</summary>
     /// <param name="TaxiPhases">The fresh phase list, not yet started.</param>
     /// <param name="UnableEndHold">The no-destination end hold the aircraft is unable to make, or null.</param>
-    /// <param name="PushBackNote">The note on a stand normally pushed back from, or null.</param>
+    /// <param name="PushBackStand">The stand left, when it is one normally pushed back from, or null.</param>
     /// <param name="PushTurnAboutNote">The note on a push the aircraft turns about after, or null.</param>
     /// <param name="DroppedNote">The note naming the stored clearances the install dropped, or null.</param>
     private sealed record InstalledTaxi(
         PhaseList TaxiPhases,
         HoldShortTarget? UnableEndHold,
-        string? PushBackNote,
+        StandLeft? PushBackStand,
         string? PushTurnAboutNote,
         string? DroppedNote
     );
@@ -766,7 +766,7 @@ public static partial class GroundCommandHandler
         // A live TAXI / TAXIAUTO off a stand that is normally pushed back from is still accepted and taxis; the
         // response notes what the stand usually needs. Read here, while the aircraft is still at its stand: the
         // reset below drops the AtParkingPhase and the parking spot the note reads.
-        string? pushBackNote = PushBackStandTaxiNote(aircraft, groundLayout, category, options.IsScenarioScripted);
+        StandLeft? pushBackStand = PushBackStandTaxiedFrom(aircraft, groundLayout, category);
 
         // Read while the aircraft still holds after its push: the reset below replaces that phase.
         string? pushTurnAboutNote = PushTurnAboutResultNote(
@@ -820,7 +820,7 @@ public static partial class GroundCommandHandler
             taxiPhases.DepartureRunway = keptDepartureRunway;
         }
 
-        return new InstalledTaxi(taxiPhases, unableEndHold, pushBackNote, pushTurnAboutNote, droppedNote);
+        return new InstalledTaxi(taxiPhases, unableEndHold, pushBackStand, pushTurnAboutNote, droppedNote);
     }
 
     /// <summary>
@@ -1121,13 +1121,14 @@ public static partial class GroundCommandHandler
         taxiPhases.Add(new TaxiingPhase());
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, options.ActiveRunways, groundLayout);
         taxiPhases.Start(ctx);
+        StandTurn standTurn = JudgeStandTurn(aircraft, installed.PushBackStand, options);
 
         string msg = TaxiReadbackMessage(prepared, route, unableEndHold);
         msg = WithResponseNotes(
             msg,
             RouteWarningsFor(aircraft, route, groundLayout, inputs.Traffic, options.ResultReachesController),
             crossings.ImplicitCrossLabel,
-            installed.PushBackNote
+            standTurn.Note
         );
         if (pushTurnAboutNote is not null)
         {
@@ -1153,6 +1154,7 @@ public static partial class GroundCommandHandler
                 : RouteReadback(readbackSource, new RouteReadbackCrossings([], [], [])),
             // An unable answer is no route readback, so no CROSS or RES of the block reads it again.
             TaxiRouteReadback = (options.IsTaxiAuto || (unableEndHold is not null)) ? null : readbackSource,
+            PilotRemark = standTurn.PilotRemark,
         };
     }
 
@@ -2816,7 +2818,7 @@ public static partial class GroundCommandHandler
             && RampLaneReposition.StartsOffMovementArea(
                 groundLayout,
                 aircraft.Position,
-                aircraft.Phases?.CurrentPhase is AtParkingPhase,
+                StandPresence.IsStillOnStand(aircraft),
                 aircraft.AircraftType
             );
 
@@ -3626,12 +3628,7 @@ public static partial class GroundCommandHandler
     {
         if (
             (destination is not { Type: GroundNodeType.Spot })
-            || !RampLaneReposition.StartsOffMovementArea(
-                layout,
-                aircraft.Position,
-                aircraft.Phases?.CurrentPhase is AtParkingPhase,
-                aircraft.AircraftType
-            )
+            || !RampLaneReposition.StartsOffMovementArea(layout, aircraft.Position, StandPresence.IsStillOnStand(aircraft), aircraft.AircraftType)
         )
         {
             return route;
@@ -6428,7 +6425,7 @@ public static partial class GroundCommandHandler
             return TryAmendPushback(aircraft, phases, push, groundLayout, listAircraft);
         }
 
-        if (aircraft.Phases?.CurrentPhase is not (AtParkingPhase or HoldingAfterPushbackPhase))
+        if (!StandPresence.IsStillOnStand(aircraft) && (aircraft.Phases?.CurrentPhase is not HoldingAfterPushbackPhase))
         {
             return new CommandResult(false, "Pushback requires aircraft to be at parking");
         }
@@ -6440,7 +6437,7 @@ public static partial class GroundCommandHandler
         }
 
         PushbackPose start = PoseOf(aircraft);
-        bool atStand = aircraft.Phases.CurrentPhase is AtParkingPhase;
+        bool atStand = StandPresence.IsStillOnStand(aircraft);
         var request = new TugRequest
         {
             Start = start,
@@ -6483,25 +6480,6 @@ public static partial class GroundCommandHandler
     /// </summary>
     private static string? TaxiOutStandNote(AircraftState aircraft, AirportGroundLayout? groundLayout) =>
         ParkedStandDeparture.Of(aircraft, groundLayout) == StandDeparture.TaxiOut ? $"({aircraft.Ground.ParkingSpot} is a taxi-out stand)" : null;
-
-    /// <summary>
-    /// The RPO note for a live TAXI / TAXIAUTO off a stand whose departure is <see cref="StandDeparture.PushBack"/>
-    /// (<see cref="ParkedStandDeparture"/>), naming the stand: <c>(26 normally needs a push first)</c>. The taxi is still
-    /// made; the note tells the RPO the stand is normally left by push. Null for a scripted dispatch, for a piston or
-    /// helicopter, and on a taxi-out, either or unnamed stand. Read before the phases are cleared, while the aircraft is
-    /// still at its stand.
-    /// </summary>
-    private static string? PushBackStandTaxiNote(
-        AircraftState aircraft,
-        AirportGroundLayout? groundLayout,
-        AircraftCategory category,
-        bool isScenarioScripted
-    ) =>
-        (!isScenarioScripted)
-        && (category is AircraftCategory.Jet or AircraftCategory.Turboprop)
-        && (ParkedStandDeparture.Of(aircraft, groundLayout) == StandDeparture.PushBack)
-            ? $"({aircraft.Ground.ParkingSpot} normally needs a push first)"
-            : null;
 
     /// <summary>
     /// The warnings a TAXI / TAXIAUTO response lists: the route's own, then, when the route ends at a stand another aircraft
@@ -7577,7 +7555,8 @@ public static partial class GroundCommandHandler
         // ordinary. The plan is made from where the tug will have braked it to rest (TugReleasePhase.PredictedStopPose),
         // and InstallTugMove drops the running move along with every move still queued behind it, so the new move
         // replaces the old one whole.
-        if (aircraft.Phases?.CurrentPhase is not (AtParkingPhase or HoldingAfterPushbackPhase or PushbackPhase or TugReleasePhase))
+        bool atStand = StandPresence.IsStillOnStand(aircraft);
+        if (!atStand && (aircraft.Phases?.CurrentPhase is not (HoldingAfterPushbackPhase or PushbackPhase or TugReleasePhase)))
         {
             return new CommandResult(false, "A tug move requires the aircraft to be at parking, holding after a pushback, or already under tow");
         }
@@ -7589,7 +7568,7 @@ public static partial class GroundCommandHandler
 
         // Off tow a single point is plain PUSH's job. Under tow it is a redirect like any other: the tow re-plans from
         // the predicted stop pose to that one point and replaces the running move.
-        if ((goals.Count < 2) && (aircraft.Phases.CurrentPhase is not (PushbackPhase or TugReleasePhase)))
+        if ((goals.Count < 2) && (aircraft.Phases?.CurrentPhase is not (PushbackPhase or TugReleasePhase)))
         {
             return new CommandResult(false, "Unable, a tug move needs at least two points — use PUSH to reach a single one");
         }
@@ -7601,7 +7580,6 @@ public static partial class GroundCommandHandler
 
         // The planner works in degrees true; the controller names a magnetic facing.
         double? finalFacingTrueDeg = move.FinalFacing is { } facing ? MagneticDeclination.MagneticToTrue(facing.Degrees, aircraft.Position) : null;
-        bool atStand = aircraft.Phases.CurrentPhase is AtParkingPhase;
 
         // A redirect whose first move reverses the aircraft's last motion stops and dwells before it moves the other
         // way; a running reversal still in its dwell has not moved yet, so the last motion is the move before it.
@@ -7616,7 +7594,7 @@ public static partial class GroundCommandHandler
             ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
             DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
             FinalFacingTrueDeg = finalFacingTrueDeg,
-            PreviousKind = LastTugMotionKind(aircraft.Phases.CurrentPhase),
+            PreviousKind = LastTugMotionKind(aircraft.Phases?.CurrentPhase),
             Forced = move.Forced,
         };
         TugPlan? plan = TugMovePlanner.Plan(groundLayout, request, out string refusal);
@@ -7791,12 +7769,18 @@ public static partial class GroundCommandHandler
     )
     {
         TugTerminus terminus = tow.Terminus;
-        bool atStand = aircraft.Phases?.CurrentPhase is AtParkingPhase;
+        bool atStand = StandPresence.IsStillOnStand(aircraft);
+        bool waitedToTaxi = StandPresence.WaitsOnStand(aircraft);
         bool callsAfterThisPush = InitialCallupCall.BeforeTow(aircraft, atStand, terminus.Kind == TugTerminusKind.Spot ? terminus.Name : null);
         TugRowAnchor? rowAnchor =
             plan.Moves.Count > 0 ? new TugRowAnchor(TugReleasePhase.PredictedStopPose(aircraft), plan.Moves[0].Move.Kind) : null;
         PhaseContext ctx = CommandDispatcher.BuildMinimalContext(aircraft, activeRunways, groundLayout);
         aircraft.Phases!.Clear(ctx);
+        if (waitedToTaxi)
+        {
+            DropWaitingTaxi(aircraft);
+        }
+
         aircraft.Phases = new PhaseList();
         foreach (Phase phase in TugMovePhases(plan, atStand, tow, 0))
         {
@@ -8119,6 +8103,7 @@ public static partial class GroundCommandHandler
         BreakOffGroundFollow(aircraft, activeRunways);
         aircraft.Ground.Hold = HoldDirective.HoldPosition;
         EndRouteExpedite(aircraft);
+        SpendBreakOnStandHold(aircraft);
         return CommandDispatcher.Ok(message);
     }
 
@@ -8247,7 +8232,8 @@ public static partial class GroundCommandHandler
     ///
     /// <para>Only a stall or a crawl. A higher cap is the detector holding trail speed behind traffic that is
     /// itself moving — the aircraft is taxiing, just slower — and breaking detection there would switch off
-    /// collision protection for <see cref="BreakDurationSeconds"/> seconds on an aircraft nobody asked about.</para>
+    /// collision protection for <see cref="BreakDurationSeconds"/> seconds on an aircraft nobody asked about. Nor one waiting on its
+    /// stand: its 0 is its own wait, which the next detector pass ends once nothing blocks its turn.</para>
     /// </summary>
     internal static CommandResult TryResumeTaxi(AircraftState aircraft)
     {
@@ -8261,6 +8247,13 @@ public static partial class GroundCommandHandler
             if (!IsDetectorStalled(aircraft))
             {
                 return new CommandResult(false, "Aircraft is not held");
+            }
+
+            if (StandPresence.WaitsOnStand(aircraft))
+            {
+                // Held at 0 by its own wait on the stand, not by traffic: the next pass ends the wait, with no conflict break.
+                EndRouteExpedite(aircraft);
+                return CommandDispatcher.Ok("Resume taxi");
             }
 
             CommandResult broken = TryBreakConflict(aircraft);
@@ -11111,6 +11104,7 @@ public static partial class GroundCommandHandler
 
         aircraft.Ground.Hold = HoldDirective.GiveWay(targetCallsign);
         EndRouteExpedite(aircraft);
+        SpendBreakOnStandHold(aircraft);
         return CommandDispatcher.Ok($"Behind the traffic ({targetCallsign})");
     }
 

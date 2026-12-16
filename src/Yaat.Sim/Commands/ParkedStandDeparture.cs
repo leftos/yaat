@@ -1,5 +1,6 @@
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 
 namespace Yaat.Sim.Commands;
@@ -26,8 +27,8 @@ public static class ParkedStandDeparture
         Of(aircraft, layout, NavigationDatabase.InstanceOrNull?.AirportSidecars ?? AirportSidecarCatalog.Empty);
 
     /// <summary>
-    /// The departure of the stand the aircraft is parked on. Null when the aircraft is not at its stand (any phase but
-    /// <see cref="AtParkingPhase"/>), when there is no layout, and when its parking spot names no parking stand or
+    /// The departure of the stand the aircraft is parked on. Null when the aircraft is not on its stand
+    /// (<see cref="StandPresence.IsStillOnStand"/>), when there is no layout, and when its parking spot names no parking stand or
     /// helipad of the layout (a ramp spot, or an unknown name).
     /// </summary>
     /// <param name="aircraft">The aircraft.</param>
@@ -38,7 +39,7 @@ public static class ParkedStandDeparture
     {
         ArgumentNullException.ThrowIfNull(aircraft);
         ArgumentNullException.ThrowIfNull(sidecars);
-        if ((aircraft.Phases?.CurrentPhase is not AtParkingPhase) || (layout is null) || (aircraft.Ground.ParkingSpot is not { Length: > 0 } name))
+        if (!StandPresence.IsStillOnStand(aircraft) || (layout is null) || (aircraft.Ground.ParkingSpot is not { Length: > 0 } name))
         {
             return null;
         }

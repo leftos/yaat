@@ -605,6 +605,11 @@ public static partial class CommandDispatcher
             case ResumeCommand when GroundCommandHandler.RefusesResumeTaxi(aircraft):
                 return GroundCommandHandler.RefuseResumeAfterBreakOff(aircraft);
 
+            // RES while the aircraft waits on its stand with no hold: refused while an aircraft blocks the turn (only BREAK makes it go);
+            // once none does it is the ordinary RES, and the next pass ends the wait.
+            case ResumeCommand when GroundCommandHandler.ResumeRefusedWhileWaitingOnStand(aircraft, ctx.ListAircraft) is { } standWaitRefusal:
+                return standWaitRefusal;
+
             // RES with a follow armed behind a runway hold would start the follow at the bar, which stops at that
             // same bar again: only a RES that is a crossing clearance for the held runway releases it, putting the
             // crossing in front of the follow. The departure bar keeps HoldingShortPhase's own refusal (LUAW/CTO).
@@ -765,6 +770,9 @@ public static partial class CommandDispatcher
             case ExitTaxiwayCommand et:
                 return GroundCommandHandler.TryExitCommand(aircraft, new ExitPreference { Taxiway = et.Taxiway }, et.NoDelete, et.Expedite);
 
+            // BREAK while a HOLD or GIVEWAY keeps the aircraft waiting on its stand: spent on the hold, it arms no conflict break.
+            case BreakConflictCommand when GroundCommandHandler.BreakRefusedWhileHeldOnStand(aircraft, ctx.ListAircraft) is { } breakRefusal:
+                return breakRefusal;
             case BreakConflictCommand:
                 return GroundCommandHandler.TryBreakConflict(aircraft);
             case ClearRunwayCommand:

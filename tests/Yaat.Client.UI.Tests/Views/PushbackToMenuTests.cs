@@ -94,6 +94,30 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
         await Settle(list);
     }
 
+    /// <summary>
+    /// A taxi waiting on gate 26 for a parked aircraft is wired as Taxiing with its gate's name on it: its live push targets are the
+    /// parked aircraft's, with gate 27's aircraft, waiting too, checked as at its stand. Taxiing with no gate it has none.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task PushbackTo_TaxiWaitingOnItsGate_OffersTheParkedAircraftsTargets()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        AircraftModel neighbour = ClientMenuHostGroundTests.ParkedAt("27", ClientMenuHostGroundTests.Gate27Neighbour);
+        (AircraftModel target, _, ClientMenuHost host) = ClientMenuHostGroundTests.AtGate26(OakPushTargetSeedCopy.NoSeed(), neighbour);
+        PushTargetList parked = host.GetPushbackTargets(Callsign);
+        await Settle(parked);
+
+        target.CurrentPhase = "Taxiing";
+        neighbour.CurrentPhase = "Taxiing";
+        PushTargetList waiting = host.GetPushbackTargets(Callsign);
+        await Settle(waiting);
+        Assert.NotEmpty(parked.Targets);
+        Assert.Equal(parked.Targets.Select(t => (t.Command, t.BlockedBy)), waiting.Targets.Select(t => (t.Command, t.BlockedBy)));
+
+        target.ParkingSpot = "";
+        Assert.Empty(host.GetPushbackTargets(Callsign).Targets);
+    }
+
     [Fact]
     public void DistanceHint_RoundsToTheNearestFiveFeetWithAThousandsSeparator()
     {

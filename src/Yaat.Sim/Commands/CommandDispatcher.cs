@@ -75,6 +75,12 @@ public record CommandResult(
     internal GroundCommandHandler.TaxiRouteReadbackSource? TaxiRouteReadback { get; init; }
 
     /// <summary>
+    /// What the pilot adds at the very end of the readback of the whole transmission, after every other command of it
+    /// (<see cref="Pilot.PilotResponder.BuildReadbackAsApplied"/>), as a clause without the callsign; null for none.
+    /// </summary>
+    public PilotSpeechText? PilotRemark { get; init; }
+
+    /// <summary>
     /// Where a takeoff or line-up-and-wait clearance given at a taxiway hold short leaves the aircraft, so the dispatcher can build its
     /// readback with the clearance's "immediate" or "without delay" wording; null for any other result.
     /// </summary>
@@ -1139,6 +1145,7 @@ public static partial class CommandDispatcher
             MorePilotReadbacks = firstBlockResult.MorePilotReadbacks,
             ReRouteAppliedAs = firstBlockResult.ReRouteAppliedAs,
             CrossingUnables = firstBlockResult.CrossingUnables,
+            PilotRemark = firstBlockResult.PilotRemark,
         };
     }
 

@@ -599,6 +599,26 @@ public class GroundConflictDetectorTests
     }
 
     /// <summary>
+    /// YAAT-396: a stop names the parked neighbour however slowly the mover asks to go: a tight turn off a stand is asked for at under
+    /// the label's margin. A slow-down under that margin still names nothing.
+    /// </summary>
+    [Fact]
+    public void ParkedHolder_StoppingAMoverThatAsksForUnderTheMargin_IsNamed()
+    {
+        (AircraftState mover, TaxiingPhase _) = TaxiingOnTheSimpleLayout(commandedKts: 1.5);
+        double requestKts = Assert.NotNull(((TaxiingPhase)mover.Phases!.CurrentPhase!).NavRequestedSpeedKts);
+        Assert.InRange(requestKts, 0.1, GroundConflictDetector.ParkedHolderYieldMarginKts);
+        AircraftState parked = ParkedB738("PRK", mover.Position, bearingDeg: 30.0, distFt: 100.0);
+
+        GroundConflictDetector.ShowParkedHolderYield(mover, parked, requestKts / 2.0);
+        Assert.Null(mover.Ground.AutoYieldTarget);
+
+        GroundConflictDetector.ApplySpeedLimits([mover, parked], mover.Ground.Layout);
+        Assert.Equal(0.0, mover.Ground.SpeedLimit);
+        Assert.Equal("PRK", mover.Ground.AutoYieldTarget);
+    }
+
+    /// <summary>
     /// YAAT-576: a taxiing phase restored from a snapshot carries no navigator request until it next ticks. The detector's
     /// first pass after the restore falls back to the commanded taxi speed (here the category's), without throwing, and still
     /// names the parked neighbour that stops the mover.
@@ -695,11 +715,14 @@ public class GroundConflictDetectorTests
     /// A B738 started taxiing north from node 0 of <see cref="BuildSimpleLayout"/> and ticked three seconds, so its navigator
     /// has published a requested speed; with its taxiing phase.
     /// </summary>
-    private static (AircraftState Mover, TaxiingPhase Taxiing) TaxiingOnTheSimpleLayout()
+    private static (AircraftState Mover, TaxiingPhase Taxiing) TaxiingOnTheSimpleLayout() => TaxiingOnTheSimpleLayout(commandedKts: null);
+
+    private static (AircraftState Mover, TaxiingPhase Taxiing) TaxiingOnTheSimpleLayout(double? commandedKts)
     {
         (AirportGroundLayout? layout, GroundNode? n0, GroundNode _, GroundNode _) = BuildSimpleLayout();
         AircraftState mover = MakeAircraft("MOV", n0.Position, heading: 0, gs: 0, taxiRoute: SimpleLayoutRoute(layout));
         mover.Ground.Layout = layout;
+        mover.Ground.CommandedTaxiSpeedKts = commandedKts;
         var taxiing = new TaxiingPhase();
         mover.Phases = new PhaseList();
         mover.Phases.Add(taxiing);

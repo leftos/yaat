@@ -3,6 +3,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Pattern;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 
 namespace Yaat.Sim.Commands;
 
@@ -457,6 +458,7 @@ public static partial class CommandDispatcher
         private readonly BlockTaxiReadback _taxiReadback = new();
         private readonly List<HandlerReadback> _readbacks = [];
         private TaxiCommand? _siblingReRouteAs;
+        private PilotSpeechText? _siblingRemark;
 
         /// <summary>Starts the collection with the driver's result: its message, when it has one, its handler readbacks and its taxi readback.</summary>
         public TowerSiblingMessages(CommandResult towerResult)
@@ -470,7 +472,7 @@ public static partial class CommandDispatcher
             _taxiReadback.Observe(towerResult);
         }
 
-        /// <summary>Collects an applied sibling's message, its re-route and its taxi readback; null (nothing applied) is skipped.</summary>
+        /// <summary>Collects an applied sibling's message, re-route, remark and taxi readback; null (nothing applied) is skipped.</summary>
         public void Observe(CommandResult? subResult)
         {
             if (subResult is null)
@@ -485,6 +487,7 @@ public static partial class CommandDispatcher
 
             // A sibling RTAXI's applied TAXI rides out with the transmission's result, so the pilot reads the route back.
             _siblingReRouteAs ??= subResult.ReRouteAppliedAs;
+            _siblingRemark ??= subResult.PilotRemark;
             _taxiReadback.Observe(subResult);
         }
 
@@ -503,6 +506,7 @@ public static partial class CommandDispatcher
                 {
                     Message = _messages.Count <= 1 ? towerResult.Message : string.Join(", ", _messages),
                     ReRouteAppliedAs = towerResult.ReRouteAppliedAs ?? _siblingReRouteAs,
+                    PilotRemark = towerResult.PilotRemark ?? _siblingRemark,
                 }
             ).WithPilotReadbacks(_taxiReadback.Settle(_readbacks, gateBlock.Commands, aircraft));
     }

@@ -2813,6 +2813,9 @@ public sealed class RunwayExitPhase : Phase
             : new TaxiingPhase();
         ctx.Aircraft.Phases?.InsertAfterCurrent(taxi);
 
+        // Taxiing in from its landing, the aircraft is on no stand: a gate it left by a way that kept the name (FOLLOWG, CTOPP) goes.
+        ctx.Aircraft.Ground.ParkingSpot = null;
+
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(

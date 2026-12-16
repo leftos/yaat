@@ -1190,6 +1190,8 @@ public sealed class FollowingPhase(string targetCallsign) : Phase
             );
         }
         ctx.Aircraft.Ground.AssignedTaxiRoute = resumed;
+        // A follow begun on a stand keeps the stand's name; the taxi it goes back to has left the stand, as any TAXI has.
+        ctx.Aircraft.Ground.ParkingSpot = null;
         ctx.Aircraft.Phases?.InsertAfterCurrent(new TaxiingPhase());
         return true;
     }

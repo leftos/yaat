@@ -119,6 +119,71 @@ public sealed class TaxiingPhase : Phase
     /// <summary>The navigator steering the route (tests read its chord-chain state).</summary>
     internal GroundNavigator Navigator => _nav;
 
+    /// <summary>
+    /// The aircraft was cleared to taxi at its stand and still waits there, not yet moved, because a parked aircraft blocks its first
+    /// turn: the conflict detector ends the wait (<see cref="EndStandWait"/>) once the turn is clear. Snapshotted.
+    /// </summary>
+    public bool WaitsOnStand { get; private set; }
+
+    /// <summary>
+    /// The callsign of the aircraft the wait on the stand is for, which keeps it on until that aircraft is out of the turn, whatever
+    /// it is doing; null when the aircraft does not wait. Snapshotted.
+    /// </summary>
+    public string? StandWaitFor { get; private set; }
+
+    /// <summary>
+    /// Makes the aircraft wait on <paramref name="stand"/>, which stays its parking spot, before it starts its first turn, for the
+    /// aircraft <paramref name="blocker"/>.
+    /// </summary>
+    internal void StartStandWait(AircraftState aircraft, string stand, string blocker)
+    {
+        WaitsOnStand = true;
+        StandWaitFor = blocker;
+        aircraft.Ground.ParkingSpot = stand;
+        aircraft.Targets.TargetSpeed = 0;
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("[Taxi] {Callsign}: waits on the stand {Stand}, its first turn is blocked", aircraft.Callsign, stand);
+        }
+    }
+
+    /// <summary>Makes the wait one for <paramref name="blocker"/>, once the aircraft it was for is out of the turn.</summary>
+    internal void WaitOnStandFor(string blocker) => StandWaitFor = blocker;
+
+    /// <summary>Ends the wait for good: the aircraft leaves its stand and taxis as any other, with no push to call after.</summary>
+    internal void EndStandWait(AircraftState aircraft)
+    {
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("[Taxi] {Callsign}: wait on the stand {Stand} over", aircraft.Callsign, aircraft.Ground.ParkingSpot);
+        }
+
+        WaitsOnStand = false;
+        StandWaitFor = null;
+        aircraft.Ground.ParkingSpot = null;
+        DropOwedAfterPushCall(aircraft);
+    }
+
+    /// <summary>
+    /// Ends the after-push call the crew owed from the stand (<see cref="AtParkingPhase.OwesAfterPushCall"/>) when the aircraft
+    /// leaves the stand it waited on without a tow. A push that replaces the taxi arms it again (<c>InitialCallupCall.AfterTow</c>),
+    /// and so does a new taxi that waits on the stand.
+    /// </summary>
+    private static void DropOwedAfterPushCall(AircraftState aircraft)
+    {
+        if (!AtParkingPhase.OwesAfterPushCall(aircraft.Ground))
+        {
+            return;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[Taxi] {Callsign}: left the stand with its after-push call unmade; plan dropped", aircraft.Callsign);
+        }
+
+        aircraft.Ground.InitialCallup = InitialCallupPlan.None;
+    }
+
     public TaxiingPhase() { }
 
     /// <summary>
@@ -201,7 +266,40 @@ public sealed class TaxiingPhase : Phase
         }
     }
 
-    public override bool OnTick(PhaseContext ctx)
+    public override bool OnTick(PhaseContext ctx) =>
+        (WaitsOnStand && (ctx.Aircraft.Ground.AssignedTaxiRoute is { IsComplete: false } route)) ? TickStandWait(ctx, route) : TickTaxi(ctx);
+
+    /// <summary>Keeps the aircraft standing on its stand, its navigator set up so the turn it waits for can be judged after a restore.</summary>
+    private bool TickStandWait(PhaseContext ctx, TaxiRoute route)
+    {
+        if (!_initialized)
+        {
+            SetUpLate(ctx, route);
+        }
+
+        ctx.Targets.TargetSpeed = 0;
+        ctx.Aircraft.IndicatedAirspeed = 0;
+        return false;
+    }
+
+    /// <summary>Sets up the current segment of a phase that started without one or was restored from a snapshot.</summary>
+    private void SetUpLate(PhaseContext ctx, TaxiRoute route)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[Taxi] {Callsign}: late init in OnTick (groundLayout {HasLayout})",
+                ctx.Aircraft.Callsign,
+                ctx.GroundLayout is not null ? "present" : "NULL"
+            );
+        }
+
+        _nav.MaxSpeedKts = ctx.Aircraft.Ground.CommandedTaxiSpeedKts ?? CategoryPerformance.TaxiSpeed(ctx.Category);
+        _nav.RouteEndSpeedKts = RouteEndSpeedKts(ctx, route);
+        SetupCurrentSegment(ctx, route);
+    }
+
+    private bool TickTaxi(PhaseContext ctx)
     {
         TaxiRoute? route = ctx.Aircraft.Ground.AssignedTaxiRoute;
         if (route is not null && IsHoldAtStartOnly(route))
@@ -225,17 +323,7 @@ public sealed class TaxiingPhase : Phase
 
         if (!_initialized)
         {
-            if (Log.IsEnabled(LogLevel.Debug))
-            {
-                Log.LogDebug(
-                    "[Taxi] {Callsign}: late init in OnTick (groundLayout {HasLayout})",
-                    ctx.Aircraft.Callsign,
-                    ctx.GroundLayout is not null ? "present" : "NULL"
-                );
-            }
-            _nav.MaxSpeedKts = ctx.Aircraft.Ground.CommandedTaxiSpeedKts ?? CategoryPerformance.TaxiSpeed(ctx.Category);
-            _nav.RouteEndSpeedKts = RouteEndSpeedKts(ctx, route);
-            SetupCurrentSegment(ctx, route);
+            SetUpLate(ctx, route);
         }
 
         EndTurnAboutAtItsTarget(ctx, route);
@@ -418,6 +506,12 @@ public sealed class TaxiingPhase : Phase
         // The expedite acceleration is this phase's to publish, so it ends with the phase.
         ctx.Targets.DesiredAccelRate = null;
 
+        // Replaced while it waits on its stand, the taxi leaves the stand: a push that replaces it arms the call again.
+        if (WaitsOnStand)
+        {
+            DropOwedAfterPushCall(ctx.Aircraft);
+        }
+
         // Two completions keep their speed instead of snapping to a standstill:
         //
         //  - into a moving runway crossing — the CrossingRunwayPhase owns the speed and must not
@@ -452,6 +546,10 @@ public sealed class TaxiingPhase : Phase
             CanonicalCommandType.Speed or CanonicalCommandType.ResumeNormalSpeed => CommandAcceptance.Allowed,
             CanonicalCommandType.FollowGround => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.Delete => CommandAcceptance.ClearsPhase,
+            // Still on its stand, it is pushed as from any gate (AtParkingPhase.CanAcceptCommand).
+            CanonicalCommandType.Pushback or CanonicalCommandType.ForcedPushback or CanonicalCommandType.PushbackPast when WaitsOnStand =>
+                CommandAcceptance.ClearsPhase,
+            CanonicalCommandType.PushbackMulti or CanonicalCommandType.ForcedPushbackMulti when WaitsOnStand => CommandAcceptance.Allowed,
             _ => CommandAcceptance.Rejected("aircraft is taxiing; only HOLD/RES, CROSS, HS, SPD, or FOLLOWG apply, or issue a new TAXI"),
         };
     }
@@ -472,6 +570,8 @@ public sealed class TaxiingPhase : Phase
             PassedStartBarNodeId = _passedStartBarNodeId,
             PullUpCapKts = _pullUpCapKts,
             PullUpCapBarNodeId = _pullUpCapBarNodeId,
+            WaitsOnStand = WaitsOnStand,
+            StandWaitFor = StandWaitFor,
         };
 
     /// <summary>
@@ -650,6 +750,8 @@ public sealed class TaxiingPhase : Phase
             _passedStartBarNodeId = dto.PassedStartBarNodeId,
             _pullUpCapKts = dto.PullUpCapKts,
             _pullUpCapBarNodeId = dto.PullUpCapBarNodeId,
+            WaitsOnStand = dto.WaitsOnStand,
+            StandWaitFor = dto.StandWaitFor,
             Status = (PhaseStatus)dto.Status,
             ElapsedSeconds = dto.ElapsedSeconds,
         };

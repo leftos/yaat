@@ -51,14 +51,15 @@ public static partial class GroundCommandHandler
     private static double PushPastSearchLimitFt => 2.0 * TugMovePlanner.MaxGoalDistanceFt;
 
     /// <summary>
-    /// Why a PUSHP cannot start from <paramref name="current"/>, or null from a stand or the hold after a push: a cleared
+    /// Why a PUSHP cannot start from where <paramref name="aircraft"/> is, or null from a stand or the hold after a push: a cleared
     /// tow still braking takes no new push, a running tow is re-planned only by PUSHM or left by a taxi, and any other
     /// state is not at parking.
     /// </summary>
-    private static string? PushPastPhaseRefusal(Phase? current) =>
-        current switch
+    private static string? PushPastPhaseRefusal(AircraftState aircraft) =>
+        aircraft.Phases?.CurrentPhase switch
         {
-            AtParkingPhase or HoldingAfterPushbackPhase => null,
+            HoldingAfterPushbackPhase => null,
+            _ when StandPresence.IsStillOnStand(aircraft) => null,
             TugReleasePhase => "Unable, tug stopping",
             PushbackPhase => "Unable, a push past a point cannot change a tow under way — PUSHM re-plans it, or TAXI out",
             _ => "Pushback requires aircraft to be at parking",
@@ -79,8 +80,7 @@ public static partial class GroundCommandHandler
         ActiveRunways activeRunways
     )
     {
-        Phase? current = aircraft.Phases?.CurrentPhase;
-        if (PushPastPhaseRefusal(current) is { } phaseRefusal)
+        if (PushPastPhaseRefusal(aircraft) is { } phaseRefusal)
         {
             return new CommandResult(false, phaseRefusal);
         }
@@ -97,7 +97,7 @@ public static partial class GroundCommandHandler
         }
 
         LogPushPast(aircraft.Callsign, stop);
-        bool atStand = current is AtParkingPhase;
+        bool atStand = StandPresence.IsStillOnStand(aircraft);
         return PlanPushPast(new PushPastContext(aircraft, push, groundLayout, listAircraft, activeRunways, atStand), stop);
     }
 

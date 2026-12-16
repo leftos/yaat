@@ -133,6 +133,16 @@ public sealed partial class GroundNavigator
         return true;
     }
 
+    /// <summary>
+    /// The slow turn the navigator plays, or the one a restored navigator resumes at its first set-up; null when it is on any other
+    /// primitive, or on none.
+    /// </summary>
+    internal PathPrimitiveSlowTurn? CurrentSlowTurn =>
+        (_currentPrimitive ?? ((_restoredPlayback is { } saved) ? FromPrimitiveDto(saved.Primitive) : null)) as PathPrimitiveSlowTurn;
+
+    /// <summary>Whether the navigator has a primitive to fly: set up, or restored with the one it was playing.</summary>
+    internal bool HasPrimitive => (_currentPrimitive is not null) || (_restoredPlayback is not null);
+
     // ---- Snapshot ----
     // The snapshot carries the active primitive and its playback state (GroundNavigatorDto.Playback). FromSnapshot holds it
     // back, and the owning phase's first SetupSegment after the restore resumes it (TryResumeRestoredPlayback) instead of

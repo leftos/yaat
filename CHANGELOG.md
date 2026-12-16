@@ -44,6 +44,7 @@
 - "TAXI B W 30; CROSS 28R" clears the crossing at once, as "TAXI B W 30 CROSS 28R" does, instead of stopping at the bar first.
 - A PUSH past a parked aircraft is planned round it, passes as close as 10 ft, or is refused naming it, instead of stopping mid-push.
 - PUSH to a spot, stand or taxiway past an aircraft holding after its own push is accepted and waits, instead of being refused.
+- A TAXI off a gate whose turn a parked aircraft blocks says so, waits nose-in until it has left, and can be replaced by a PUSH.
 
 ## v0.21.5-beta [2026/12/14]
 

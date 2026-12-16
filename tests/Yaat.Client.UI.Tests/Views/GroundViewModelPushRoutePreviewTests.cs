@@ -45,6 +45,22 @@ public class GroundViewModelPushRoutePreviewTests
         Assert.Contains("2000 ft", draw.Ground.PushRouteRefusal, StringComparison.Ordinal);
     }
 
+    /// <summary>The target and its neighbour both waiting on their gates with a taxi clearance: the preview is the parked aircraft's.</summary>
+    [AvaloniaFact]
+    public async Task TaxisWaitingOnTheirGates_ThePreviewIsTheOneFromTheGate()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        PushDraw draw = StartDraw();
+        TugPlan parked = PlanTo(draw, draw.OnTe);
+        draw.Target.CurrentPhase = "Taxiing";
+        draw.Neighbour.CurrentPhase = "Taxiing";
+
+        Assert.True(draw.Ground.AddPushWaypoint(draw.OnTe.Id));
+        await Landed(draw.Ground.PushRoutePreviewSettled);
+
+        AssertSamePlan(parked, Assert.IsType<TugPlan>(draw.Ground.PushRoutePreview));
+    }
+
     [AvaloniaFact]
     public async Task TwoClicksInARow_ShowOnlyTheSecondsAnswer()
     {

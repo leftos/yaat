@@ -754,6 +754,17 @@ public sealed class TaxiingPhaseDto : PhaseDto
     /// <summary>The parallel runway bar's node <see cref="PullUpCapKts"/> holds until; null with no cap.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? PullUpCapBarNodeId { get; init; }
+
+    /// <summary>
+    /// The aircraft waits on the stand its TAXI was given at for a parked aircraft that blocks its first turn; false, and left out,
+    /// for every other taxi.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WaitsOnStand { get; init; }
+
+    /// <summary>The callsign of the aircraft <see cref="WaitsOnStand"/> is for; null, and left out, with no wait.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? StandWaitFor { get; init; }
 }
 
 public sealed class GroundNavigatorDto

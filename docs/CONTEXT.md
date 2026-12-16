@@ -415,9 +415,17 @@ _Avoid_: taxi-out stand (that one hides the push entries)
 **Stand-departure area rule**:
 A sidecar `standDepartureAreas` entry that classifies every stand on one side (left or right of the nose) of a runway end's extended centerline through its landing threshold, the first matching rule winning; a per-name `standDeparture` beats it and the layout's geometry yields to it (KOAK: right of 28R is the North Field, `TaxiOut`).
 
+**Wait on the stand**:
+An aircraft cleared to taxi that stays on its stand, nose-in and still on its gate, because an aircraft parked in its way blocks its first turn (`TaxiingPhase.WaitsOnStand`). It is held at 0 with the blocker as its yield target, counts as parked for everyone else (`StandPresence.IsStillOnStand`), takes any `PUSH` as from the gate, refuses `RES`, and taxis by itself once its turn is clear, or on `BREAK` (`GroundConflictDetector.HoldAircraftWaitingOnStand`, docs/ground/pushback.md).
+_Avoid_: hold (a controller `HOLD` is a different state a `RES` releases)
+
 **Taxi-out stand**:
 A stand whose aircraft park facing their way out, so they leave under their own power and get no precomputed push targets: its lead-in edge runs out within 90° of the stand's heading, or the sidecar says `TaxiOut`.
 _Avoid_: power-out stand (a power-back is a different thing)
+
+**Nose-in stand**:
+A stand whose aircraft park facing in, tail to the way out, so a jet leaves it by a push; the opposite of a taxi-out stand (`StandDeparture.PushBack`). A TAXI off one is still made: its turn off the stand can be blocked by an aircraft parked at the next stand, which the answer names and which the taxiing aircraft waits for (see **Wait on the stand**; `GroundCommandHandler.TaxiOffStand.cs`, docs/ground/pushback.md).
+_Avoid_: push-back stand (the departure class is `StandDeparture.PushBack`; this is the way the aircraft faces)
 
 **Straight-then-line**:
 The preferred shape of a push off a stand onto a spot: straight back along the stand's lead-in line, a pivot onto the spot's lane timed to land tangent on it, then the pull forward onto the mark (the planner's T0 candidate, docs/ground/pushback.md).

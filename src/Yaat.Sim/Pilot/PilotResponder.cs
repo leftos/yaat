@@ -196,7 +196,7 @@ public static partial class PilotResponder
     {
         CommandResult result = applied.Result;
         ActiveRunways activeRunways = applied.ActiveRunways;
-        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables);
+        var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables) { Remark = result.PilotRemark };
         // A CROSS chained behind a TAXI was flown as that TAXI's own crossing, so it is said once, in the route.
         CompoundCommand compound = WithReRouteAsTaxi(CommandDispatcher.FoldCrossingsIntoTaxi(applied.Compound), result.ReRouteAppliedAs);
         if (
@@ -279,6 +279,12 @@ public static partial class PilotResponder
     )
     {
         public static ClauseSources None { get; } = new([], null, null);
+
+        /// <summary>What the pilot adds after every clause of the transmission (<see cref="CommandResult.PilotRemark"/>); null for none.</summary>
+        public PilotSpeechText? Remark { get; init; }
+
+        /// <summary>The remark as the end of a readback, terminal and spoken; empty with no remark.</summary>
+        public (string Terminal, string Spoken) RemarkTail => (Remark is { } said) ? ($", {said.Terminal}", $", {said.Tts}") : ("", "");
     }
 
     /// <summary>Whether <paramref name="cmd"/> is a command of canonical type <paramref name="type"/>; an unsupported command is none.</summary>
@@ -362,7 +368,8 @@ public static partial class PilotResponder
                 ? spokenBody
                 : ApplyQuietFlavor(aircraft.Callsign, spokenBody, termBody, compound, speechContext);
         string rpoBody = string.Join(", then ", blocks.Select(block => block.Rpo));
-        return FrameReadback(aircraft, speechContext, termBody, ttsBody, rpoBody);
+        (string remark, string remarkSpoken) = sources.RemarkTail;
+        return FrameReadback(aircraft, speechContext, termBody + remark, ttsBody + remarkSpoken, rpoBody + remark);
     }
 
     /// <summary>
@@ -2210,7 +2217,7 @@ public static partial class PilotResponder
     }
 
     /// <summary>The location clause of a ready-to-taxi call, terminal and spoken.</summary>
-    private static (string Terminal, string Spoken) DescribeReadyToTaxiLocation(ReadyToTaxiLocation location)
+    internal static (string Terminal, string Spoken) DescribeReadyToTaxiLocation(ReadyToTaxiLocation location)
     {
         switch (location.Kind)
         {

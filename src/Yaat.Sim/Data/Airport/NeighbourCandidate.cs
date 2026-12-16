@@ -1,3 +1,5 @@
+using Yaat.Sim.Phases;
+
 namespace Yaat.Sim.Data.Airport;
 
 /// <summary>
@@ -47,7 +49,7 @@ public sealed record NeighbourCandidate
             AircraftType = aircraft.AircraftType,
             StandName = aircraft.Ground.ParkingSpot,
             IsImmobile = aircraft.Ground.IsImmobile,
-            PhaseName = aircraft.Phases?.CurrentPhase?.Name,
+            PhaseName = StandPresence.PhaseNameSeenByOthers(aircraft),
             GroundSpeedKts = aircraft.GroundSpeed,
             TargetSpeedKts = aircraft.Targets.TargetSpeed,
         };

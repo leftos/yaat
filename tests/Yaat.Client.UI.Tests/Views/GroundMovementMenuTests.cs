@@ -452,6 +452,25 @@ public class GroundMovementMenuTests
     public void CanPushBack_EitherStand_IsTrue() =>
         Assert.True(AircraftCommandApplicability.CanPushBack(GroundAircraft("UAL100", "At Parking", held: false, StandDeparture.Either)));
 
+    // A taxi waiting on its gate for a parked aircraft is wired as Taxiing with its gate's name still on it: the simulation
+    // pushes it as from the gate, so its push entries are the parked aircraft's, a taxi-out stand's none included.
+    [AvaloniaTheory]
+    [InlineData(StandDeparture.PushBack)]
+    [InlineData(StandDeparture.Either)]
+    [InlineData(StandDeparture.TaxiOut)]
+    public void GroundMenu_TaxiWaitingOnItsGate_OffersTheParkedAircraftsPushes(StandDeparture departure)
+    {
+        AircraftModel parked = GroundAircraft("UAL100", "At Parking", held: false, departure);
+        parked.ParkingSpot = "29";
+        AircraftModel waiting = GroundAircraft("UAL100", "Taxiing", held: false, departure);
+        waiting.ParkingSpot = "29";
+
+        List<string> headers = Headers(BuildGroundMenu(waiting));
+        Assert.Equal(Headers(BuildGroundMenu(parked)).Where(IsPushEntry), headers.Where(IsPushEntry));
+        Assert.Equal(departure != StandDeparture.TaxiOut, headers.Exists(IsPushEntry));
+        Assert.True(AircraftCommandApplicability.CanDrawTaxiRoute(waiting));
+    }
+
     [Fact]
     public void CanPushBack_AfterACompletedPushback_IgnoresTheStand() =>
         Assert.True(

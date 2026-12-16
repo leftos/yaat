@@ -338,6 +338,13 @@ public static class AircraftCommandApplicability
     // --- Ground movement ---
 
     /// <summary>
+    /// Whether the aircraft is on its stand: parked there, or cleared to taxi and waiting there for a parked aircraft that blocks its
+    /// turn. The simulation keeps the parking spot of a taxiing aircraft only while it waits, and pushes it as from the gate.
+    /// </summary>
+    public static bool IsOnItsStand(IMenuAircraft ac) =>
+        (ac.CurrentPhase is "At Parking") || ((ac.CurrentPhase is "Taxiing") && !string.IsNullOrEmpty(ac.ParkingSpot));
+
+    /// <summary>
     /// Push back (<c>PUSH</c>, including the heading and spot-destination variants). GroundCommandHandler.TryPushback
     /// accepts an aircraft at a stand and one resting on a ramp spot after a completed pushback ("Holding After
     /// Pushback"), so a pushed aircraft can be repositioned without a TAXI first. It refuses the other two holds
@@ -357,7 +364,7 @@ public static class AircraftCommandApplicability
             return false;
         }
 
-        return (ac.CurrentPhase is "Holding After Pushback") || ((ac.CurrentPhase is "At Parking") && (ac.StandDeparture != StandDeparture.TaxiOut));
+        return (ac.CurrentPhase is "Holding After Pushback") || (IsOnItsStand(ac) && (ac.StandDeparture != StandDeparture.TaxiOut));
     }
 
     /// <summary>

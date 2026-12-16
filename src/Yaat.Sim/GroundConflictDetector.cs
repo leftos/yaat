@@ -74,7 +74,7 @@ using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim;
 
-public static class GroundConflictDetector
+public static partial class GroundConflictDetector
 {
     private static readonly ILogger Log = SimLog.CreateLogger("GroundConflictDetector");
 
@@ -305,6 +305,7 @@ public static class GroundConflictDetector
         _brakedLastPass = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
+        HoldAircraftWaitingOnStand(aircraft);
 
         var byCallsign = new Dictionary<string, AircraftState>(StringComparer.OrdinalIgnoreCase);
         foreach (AircraftState ac in aircraft)
@@ -744,6 +745,12 @@ public static class GroundConflictDetector
         {
             // A stopped shadow is a passable obstacle (wingtip clearance applies); a moving one is External.
             return ac.GroundSpeed > 0 ? (MovementState.External, ac.TrueHeading.Degrees) : (MovementState.Stationary, null);
+        }
+
+        // Cleared to taxi but still on its stand, it is a parked aircraft to everyone else.
+        if (StandPresence.WaitsOnStand(ac))
+        {
+            return (MovementState.Stationary, null);
         }
 
         string? phaseName = ac.Phases?.CurrentPhase?.Name;
@@ -1973,7 +1980,7 @@ public static class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
-        var pair = new ClosingPair(mover, moveDir, obstacle, obstacleState, distFt);
+        var pair = new ClosingPair(mover, mover.Position, moveDir, obstacle, obstacleState, distFt);
         if (!IsClosing(pair, diagnosticLog))
         {
             return null;
@@ -1988,11 +1995,13 @@ public static class GroundConflictDetector
     }
 
     /// <summary>
-    /// The pair the closing check judges: the mover, the direction it moves in, the obstacle, how the obstacle moves, and how far
+    /// The pair the closing check judges: the mover, where it is judged (where it stands now, or a point of the path ahead of it,
+    /// <see cref="WouldStopForParked"/>), the direction it moves in there, the obstacle, how the obstacle moves, and how far
     /// apart the two are (ft).
     /// </summary>
     private readonly record struct ClosingPair(
         AircraftState Mover,
+        LatLon MoverPosition,
         double MoveDir,
         AircraftState Obstacle,
         MovementState ObstacleState,
@@ -2020,6 +2029,20 @@ public static class GroundConflictDetector
         return (ClosingSeparation(pair, diagnosticLog: null) is { } separation) && (pair.DistFt <= separation.TrailFt);
     }
 
+    /// <summary>
+    /// Whether the closing check (<see cref="ComputeClosingLimit"/>) would stop <paramref name="mover"/> for
+    /// <paramref name="parked"/>, an aircraft at rest at its stand, once the mover is at <paramref name="position"/> heading
+    /// <paramref name="headingDeg"/> on its assigned route.
+    /// </summary>
+    internal static bool WouldStopForParked(AircraftState mover, LatLon position, double headingDeg, AircraftState parked)
+    {
+        double distFt = GeoMath.DistanceNm(position, parked.Position) * FtPerNm;
+        var pair = new ClosingPair(mover, position, headingDeg, parked, MovementState.Stationary, distFt);
+        return IsClosing(pair, diagnosticLog: null)
+            && (ClosingSeparation(pair, diagnosticLog: null) is { } separation)
+            && (TrailBandLimit(pair, separation, diagnosticLog: null) is { Limit: <= 0.0 });
+    }
+
     /// <summary>Whether the mover is moving toward the obstacle: the obstacle lies less than 90° off its direction of travel.</summary>
     private static bool IsClosing(ClosingPair pair, Action<string>? diagnosticLog)
     {
@@ -2035,7 +2058,7 @@ public static class GroundConflictDetector
 
     /// <summary>How far (deg) the bearing to the obstacle lies off the mover's direction of travel.</summary>
     private static double ClosingAngleDeg(ClosingPair pair) =>
-        HeadingDifference(pair.MoveDir, GeoMath.BearingTo(pair.Mover.Position, pair.Obstacle.Position));
+        HeadingDifference(pair.MoveDir, GeoMath.BearingTo(pair.MoverPosition, pair.Obstacle.Position));
 
     /// <summary>
     /// The pair's stop ring and trail band (<see cref="GetSeparation"/>) for a mover closing on the obstacle that cannot pass it
@@ -2119,11 +2142,7 @@ public static class GroundConflictDetector
     private static bool PassesAlongRoute(ClosingPair pair, double requiredLateralFt, Action<string>? diagnosticLog)
     {
         bool staysPut = IsParkedOrHeld(pair.Obstacle) || (pair.Obstacle.IsShadow && (pair.ObstacleState == MovementState.Stationary));
-        if (
-            !staysPut
-            || (RouteLateralClearanceFt(pair.Mover, pair.Obstacle, pair.DistFt) is not { } routeLateralFt)
-            || (routeLateralFt <= requiredLateralFt)
-        )
+        if (!staysPut || (RouteLateralClearanceFt(pair) is not { } routeLateralFt) || (routeLateralFt <= requiredLateralFt))
         {
             return false;
         }
@@ -2179,12 +2198,12 @@ public static class GroundConflictDetector
     }
 
     /// <summary>
-    /// The closest <paramref name="mover"/>'s remaining taxi route passes <paramref name="obstacle"/>, in
+    /// The closest the mover's remaining taxi route passes the obstacle of <paramref name="pair"/>, in
     /// feet, or null when it has no route left to drive. Each segment is measured against the pavement it
     /// actually follows (<see cref="EdgeClearanceFt"/>), not the chord between its nodes.
     ///
     /// <para>The walk is charged only what is left to drive — the remainder of the current segment, then
-    /// whole segments — and stops at <c>1.5 × <paramref name="distFt"/></c> plus the obstacle's length. A
+    /// whole segments — and stops at 1.5 × the distance between the two plus the obstacle's length. A
     /// closing limit only ever applies inside the trail distance (~356 ft for the largest pair), so a pass
     /// point further along the route than that cannot matter this tick, and the 1.5 factor covers the route
     /// reaching the obstacle around an L rather than straight at it. The uncovered case is a route that
@@ -2194,13 +2213,15 @@ public static class GroundConflictDetector
     /// <para>The segment measured is always the whole current segment, including the part already behind the
     /// mover — that costs nothing and can only lower the answer, which is the safe direction.</para>
     /// </summary>
-    private static double? RouteLateralClearanceFt(AircraftState mover, AircraftState obstacle, double distFt)
+    private static double? RouteLateralClearanceFt(ClosingPair pair)
     {
+        AircraftState mover = pair.Mover;
+        AircraftState obstacle = pair.Obstacle;
         // A crossing aircraft's route stays on the crossing's entry segment until the crossing ends (docs/ground/navigator.md), so
         // its path ahead is read from the crossing phase instead: measured from the stale entry segment, a held aircraft just past
         // the far bar reads hundreds of feet off the path and the crosser drives into it.
-        double boundFt = (distFt * RouteClearanceBoundFactor) + AircraftLength.ResolveFt(obstacle.AircraftType);
-        var walk = new RouteClearanceWalk(mover.Position, obstacle.Position, boundFt);
+        double boundFt = (pair.DistFt * RouteClearanceBoundFactor) + AircraftLength.ResolveFt(obstacle.AircraftType);
+        var walk = new RouteClearanceWalk(pair.MoverPosition, obstacle.Position, boundFt);
         if ((mover.Phases?.CurrentPhase is CrossingRunwayPhase crossing) && (crossing.PathAhead(mover) is { } pathAhead))
         {
             if (WalkSegments(ref walk, pathAhead.Slice, pathAhead.SliceStart) && (pathAhead.Onward is { } onward))
@@ -2314,12 +2335,12 @@ public static class GroundConflictDetector
         (mover.Phases?.CurrentPhase is PushbackPhase tugMove) && IsParkedOrHeld(obstacle) ? tugMove : null;
 
     /// <summary>
-    /// An aircraft a forced tow does not stop for: at a stand (<see cref="AtParkingPhase"/>) or resting after a push
+    /// An aircraft a forced tow does not stop for: on its stand (<see cref="StandPresence.IsStillOnStand"/>) or resting after a push
     /// (<see cref="HoldingAfterPushbackPhase"/>). The parked cases of <see cref="IsParkedOrHeld(AircraftState)"/> without the
     /// held ones: an aircraft stopped on the pavement under a controller hold, or holding in position, is not parked.
     /// </summary>
     private static bool IsParkedAtStandOrAfterPush(AircraftState aircraft) =>
-        aircraft.Phases?.CurrentPhase is AtParkingPhase or HoldingAfterPushbackPhase;
+        StandPresence.IsStillOnStand(aircraft) || (aircraft.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
 
     /// <summary>
     /// The rest of the run the tug goes straight on into after the move it is flying
@@ -2628,7 +2649,8 @@ public static class GroundConflictDetector
 
     /// <summary>
     /// How far under the speed the mover asks for a parked or held neighbour's limit must hold it before the yield label names
-    /// that neighbour, knots: a marginal shave is not a hold anyone needs explaining.
+    /// that neighbour, knots: a marginal shave is not a hold anyone needs explaining. A limit of 0 needs no margin: it stops a
+    /// mover however slowly it asks to go.
     /// </summary>
     public const double ParkedHolderYieldMarginKts = 2.0;
 
@@ -2654,7 +2676,7 @@ public static class GroundConflictDetector
     /// limit is applied, so <see cref="AircraftGroundOps.SpeedLimit"/> is the binding limit of the pairs resolved so far.
     /// <list type="bullet">
     /// <item>The limit must hold the mover more than <see cref="ParkedHolderYieldMarginKts"/> under the speed it asks for now
-    /// (<see cref="LiveRequestedSpeedKts"/>, a corner's speed in a corner).</item>
+    /// (<see cref="LiveRequestedSpeedKts"/>, a corner's speed in a corner), or stop a mover that asks to move at all.</item>
     /// <item>A stricter limit already binding the mover keeps its label: the label names the binding holder only.</item>
     /// <item>A yield another pair already named this pass (a moving lead, a convergence) stays unless this limit is
     /// stricter than the binding one.</item>
@@ -2673,18 +2695,24 @@ public static class GroundConflictDetector
             return;
         }
 
-        if (
-            mover.IsShadow
-            || !IsParkedOrHeld(obstacle)
-            || (limitKts >= LiveRequestedSpeedKts(mover) - ParkedHolderYieldMarginKts)
-            || !BindsAheadOfEarlierPairs(mover, limitKts)
-        )
+        if (mover.IsShadow || !IsParkedOrHeld(obstacle) || !HoldsUnderRequest(mover, limitKts) || !BindsAheadOfEarlierPairs(mover, limitKts))
         {
             return;
         }
 
         mover.Ground.AutoYieldTarget = obstacle.Callsign;
         mover.Ground.AutoYieldIsFollowing = false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="limitKts"/> holds <paramref name="mover"/> far enough under the speed it asks for to name the holder
+    /// (<see cref="ShowParkedHolderYield"/>): a stop holds any mover that asks to move, since a tight turn off a stand is asked for
+    /// at under <see cref="ParkedHolderYieldMarginKts"/>; any other limit holds it by more than that margin.
+    /// </summary>
+    private static bool HoldsUnderRequest(AircraftState mover, double limitKts)
+    {
+        double requestedKts = LiveRequestedSpeedKts(mover);
+        return (limitKts <= 0.0) ? (requestedKts > 0.0) : (limitKts < requestedKts - ParkedHolderYieldMarginKts);
     }
 
     /// <summary>
@@ -2857,8 +2885,10 @@ public static class GroundConflictDetector
         }
 
         bool conflict =
-            ((priority.Dir is { } priorityDir) && IsClosingConflict(new ClosingPair(priority.Ac, priorityDir, yielder.Ac, yielder.State, distFt)))
-            || IsClosingConflict(new ClosingPair(yielder.Ac, yielderDir, priority.Ac, priority.State, distFt));
+            (
+                (priority.Dir is { } priorityDir)
+                && IsClosingConflict(new ClosingPair(priority.Ac, priority.Ac.Position, priorityDir, yielder.Ac, yielder.State, distFt))
+            ) || IsClosingConflict(new ClosingPair(yielder.Ac, yielder.Ac.Position, yielderDir, priority.Ac, priority.State, distFt));
         if (conflict)
         {
             bool onRunway = priority.Rank == RunwayRank.RunwayUser;
@@ -3053,7 +3083,7 @@ public static class GroundConflictDetector
     /// is a mover, not an obstacle (#407, #409).
     /// </summary>
     internal static bool IsParkedOrHeld(AircraftState ac) =>
-        IsParkedOrHeld(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
+        StandPresence.WaitsOnStand(ac) || IsParkedOrHeld(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
 
     /// <summary>
     /// The same classification from the plain facts it reads, for a caller that holds no <see cref="AircraftState"/> —

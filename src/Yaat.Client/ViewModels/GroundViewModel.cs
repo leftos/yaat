@@ -1353,14 +1353,15 @@ public partial class GroundViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Where the aircraft's Push back to… targets are planned from, by its phase alone: at parking, its stand
-    /// (<see cref="AircraftModel.ParkingSpot"/>); holding after a pushback, where it stands and on its heading, whatever
-    /// stand name it still carries. Null in every other phase, and at parking with no stand named.
+    /// Where the aircraft's Push back to… targets are planned from: on its stand
+    /// (<see cref="AircraftCommandApplicability.IsOnItsStand"/>), its stand (<see cref="AircraftModel.ParkingSpot"/>); holding after a
+    /// pushback, where it stands and on its heading, whatever stand name it still carries. Null in every other phase, and at parking
+    /// with no stand named.
     /// </summary>
     private static PushOrigin? PushOriginOf(AircraftModel ac) =>
         ac.CurrentPhase switch
         {
-            "At Parking" when !string.IsNullOrEmpty(ac.ParkingSpot) => PushOrigin.AtStand(ac.ParkingSpot),
+            _ when AircraftCommandApplicability.IsOnItsStand(ac) && !string.IsNullOrEmpty(ac.ParkingSpot) => PushOrigin.AtStand(ac.ParkingSpot),
             "Holding After Pushback" => PushOrigin.Held(new PushbackPose(ac.Position, ac.Heading.Degrees)),
             _ => null,
         };
@@ -3738,7 +3739,7 @@ public partial class GroundViewModel : ObservableObject
 
     /// <summary>
     /// The server's spot line-up (<see cref="RampLaneReposition.TryPlanSpotLineUp"/>) rebuilt from what the client
-    /// knows: the same start rule (at its stand — the "At Parking" phase — or off the movement area where it stands),
+    /// knows: the same start rule (on its stand, or off the movement area where it stands),
     /// the clearance's taxiways as broadcast, and every other aircraft on the ground the server's world holds. Null
     /// when the destination is not a spot, the aircraft starts on the movement area, or the plan declines.
     /// </summary>
@@ -3759,7 +3760,7 @@ public partial class GroundViewModel : ObservableObject
         if (
             (_domainLayout is null)
             || (destination.Type != GroundNodeType.Spot)
-            || !RampLaneReposition.StartsOffMovementArea(_domainLayout, ac.Position, ac.CurrentPhase == "At Parking", ac.AircraftType)
+            || !RampLaneReposition.StartsOffMovementArea(_domainLayout, ac.Position, AircraftCommandApplicability.IsOnItsStand(ac), ac.AircraftType)
         )
         {
             return null;
@@ -4889,7 +4890,7 @@ public partial class GroundViewModel : ObservableObject
         var request = new TugRequest
         {
             Start = new PushbackPose(aircraft.Position, aircraft.Heading.Degrees),
-            StartsAtStand = aircraft.CurrentPhase == "At Parking",
+            StartsAtStand = AircraftCommandApplicability.IsOnItsStand(aircraft),
             StandName = null,
             Footprint = AircraftFootprint.FromType(aircraft.AircraftType),
             MovementArea = MovementAreaClassification.For(layout),
@@ -4990,7 +4991,7 @@ public partial class GroundViewModel : ObservableObject
         return [.. all.Where(ac => (!ac.IsDelayed) && (ac.IsOnGround)).Select(TugCandidateOf)];
     }
 
-    /// <summary>The aircraft as the tug planner and the push-target live check see it.</summary>
+    /// <summary>The aircraft as the tug planner and the push-target live check see it: one waiting on its gate to taxi is parked there.</summary>
     internal static NeighbourCandidate TugCandidateOf(AircraftModel aircraft) =>
         new()
         {
@@ -5000,7 +5001,10 @@ public partial class GroundViewModel : ObservableObject
             AircraftType = aircraft.AircraftType,
             StandName = string.IsNullOrEmpty(aircraft.ParkingSpot) ? null : aircraft.ParkingSpot,
             IsImmobile = aircraft.IsHeld,
-            PhaseName = string.IsNullOrEmpty(aircraft.CurrentPhase) ? null : aircraft.CurrentPhase,
+            PhaseName =
+                AircraftCommandApplicability.IsOnItsStand(aircraft) ? "At Parking"
+                : string.IsNullOrEmpty(aircraft.CurrentPhase) ? null
+                : aircraft.CurrentPhase,
             GroundSpeedKts = aircraft.GroundSpeed,
             TargetSpeedKts = aircraft.TargetSpeedKts,
         };

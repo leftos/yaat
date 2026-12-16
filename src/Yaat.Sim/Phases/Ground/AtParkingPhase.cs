@@ -15,7 +15,9 @@ public sealed class AtParkingPhase : Phase
 {
     private static readonly ILogger Log = SimLog.CreateLogger("AtParkingPhase");
 
-    public override string Name => "At Parking";
+    internal const string PhaseName = "At Parking";
+
+    public override string Name => PhaseName;
 
     public override bool IsIdleAwaitingCommands => true;
 
@@ -81,18 +83,14 @@ public sealed class AtParkingPhase : Phase
     /// after-push call owed on a stand a tow ended on. A tow off the stand carries an uncalled call over itself
     /// (<c>GroundCommandHandler.InstallTugMove</c>), and an after-push aircraft still at its spawn stand and an
     /// after-arrival one keep theirs, since their call comes after the move this phase ends for — except one whose crew
-    /// asked for a push from here: leaving without the tow (a <c>TAXI</c> off the stand) leaves no push to call after.
+    /// asked for a push from here: leaving without the tow (a <c>TAXI</c> off the stand) leaves no push to call after. A
+    /// <c>TAXI</c> that waits on the stand has not left: it arms the after-push call again, and drops it when the wait ends in the
+    /// taxi (<c>TaxiingPhase.EndStandWait</c>).
     /// </summary>
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
         AircraftGroundOps ground = ctx.Aircraft.Ground;
-        bool afterPushOwed = (ground.InitialCallup == InitialCallupPlan.AfterPush) && !ground.InitialCallupDecisionProcessed;
-        bool owedHere =
-            (ground.InitialCallup == InitialCallupPlan.StandCall)
-            || (afterPushOwed && (ground.PushedBackFrom is not null))
-            // The pushback request made from this stand armed the after-push call; leaving by anything but a tow (which
-            // carries the call over itself) means there is no push for it to follow.
-            || (afterPushOwed && ground.HasAnnouncedReady);
+        bool owedHere = (ground.InitialCallup == InitialCallupPlan.StandCall) || OwesAfterPushCall(ground);
         if (owedHere)
         {
             if (Log.IsEnabled(LogLevel.Debug))
@@ -106,6 +104,15 @@ public sealed class AtParkingPhase : Phase
             ground.InitialCallup = InitialCallupPlan.None;
         }
     }
+
+    /// <summary>
+    /// Whether the crew owes the after-push call from its stand: armed and not yet made, after a tow that ended on the stand or a
+    /// pushback request made from it. Leaving the stand by anything but a tow, which carries the call over itself, ends it.
+    /// </summary>
+    internal static bool OwesAfterPushCall(AircraftGroundOps ground) =>
+        (ground.InitialCallup == InitialCallupPlan.AfterPush)
+        && !ground.InitialCallupDecisionProcessed
+        && ((ground.PushedBackFrom is not null) || ground.HasAnnouncedReady);
 
     public override CommandAcceptance CanAcceptCommand(CanonicalCommandType cmd)
     {

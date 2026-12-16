@@ -245,10 +245,21 @@ For `Converging` and `SameEdgeTrailing` the chosen yielder also gets a **display
 `Ground.AutoYieldTarget` (the other callsign) plus `Ground.AutoYieldIsFollowing` (true for in-trail). Both reset to
 their defaults at the top of `ApplySpeedLimits` and re-derive each tick, exactly like `SpeedLimit`. The annotation
 itself does **not** set `Hold`/`IsImmobile` and does not move the aircraft — the `SpeedLimit` cap does that (for a
-converging-merge yielder within stop distance the cap is a full stop until the leader pulls away, then it follows in
-trail). A **parked or held** holder (`IsParkedOrHeld`) is named the same way (not following) only when its limit is the one binding the mover (`ShowParkedHolderYield`): the limit must hold the mover more than `ParkedHolderYieldMarginKts` (2 kt) under the speed its navigator asks for now (`GroundNavigator.RequestedSpeedKts`), and a stricter limit already binding, or an earlier pair's yield at an equal limit, keeps its label. The right-click menu reads "Yielding to: {callsign} (auto-detected)". The annotation drives the client's "→{target} (auto)" ground datablock badge and the "Yielding to" /
-"Following" right-click wording, distinct from a controller GIVEWAY. The wire carries them on
-`AircraftStateDto.AutoYieldTarget`/`AutoYieldIsFollowing` (in the `TrainingDtoFingerprint` so the badge updates live).
+converging-merge yielder within stop distance the cap is a full stop until the leader pulls away, then it follows in trail).
+
+A **parked or held** holder (`IsParkedOrHeld`) is named the same way (not following) only when its limit is the one binding the mover (`ShowParkedHolderYield`): the limit must hold the mover more than `ParkedHolderYieldMarginKts` (2 kt) under the speed its navigator asks for now (`GroundNavigator.RequestedSpeedKts`), or be a stop (0) for a mover that asks to move at all, which needs no margin (`HoldsUnderRequest`), so an aircraft held in a tight turn it takes at 2 kt or less still shows whom it waits for;
+
+A stricter limit already binding, or an earlier pair's yield at an equal limit, keeps its label.
+
+The right-click menu reads "Yielding to: {callsign} (auto-detected)".
+
+The annotation drives the client's "→{target} (auto)" ground datablock badge and the "Yielding to" / "Following" right-click wording, distinct from a controller GIVEWAY. The wire carries them on `AircraftStateDto.AutoYieldTarget`/`AutoYieldIsFollowing` (in the `TrainingDtoFingerprint` so the badge updates live).
+
+The closing check judges a mover at a given position as well as where it stands (`ClosingPair.MoverPosition`): `GroundConflictDetector.WouldStopForParked` asks whether it would stop the mover (a closing limit of 0, `TrailBandLimit`) for an aircraft at rest at its stand, with the mover at a point of the path ahead of it. The TAXI note off a stand and the wait on it (docs/ground/pushback.md, Waiting on the stand) sample the first turn with it, so the note and the hold are one judgement.
+
+**Waiting on the stand** (`GroundConflictDetector.StandWait.cs`): `HoldAircraftWaitingOnStand` runs first in `ApplySpeedLimits`, right after the per-pass reset and before any pair is built. For each aircraft in `TaxiingPhase` with `WaitsOnStand` it judges the turn its navigator starts with (`FirstInStandTurn`, over `KeepsStandWait` aircraft: on a stand, parked or held, holding after a push, under a tug, or the aircraft waited for in any phase).
+
+One would stop it: the aircraft is held at 0 through `ApplyMinLimit` with the reason "waits on the stand" and `AutoYieldTarget` that aircraft. None would, or `BREAK` is on it with no hold: `TaxiingPhase.EndStandWait` ends the wait and the aircraft taxis under the ordinary rules. A `HOLD` or `GIVEWAY` keeps it on its stand until released: held at 0 naming the aircraft in the turn while one would stop it, else at 0 with no label. A held waiting aircraft never carries a conflict break: a `BREAK` under the hold is refused, and a `HOLD` or `GIVEWAY` given to a waiting aircraft spends one given before it (`GroundCommandHandler.SpendBreakOnStandHold`), so a later `RES` releases only the hold. Every waiting aircraft is judged before any verdict is applied, so the list order changes nothing. While it waits `StandPresence.IsStillOnStand` makes it a parked aircraft to every other pair (`Classify` reads it Stationary with no direction; `IsParkedOrHeld`, `IsParkedAtStandOrAfterPush` and `NeighbourCandidate.From` agree).
 
 A controller **GIVEWAY** is not stopped where it stands when its route meets the traffic's. The junction is `GroundConflictDetector.GiveWayJunctionOf`, the one judgement both the stop and the release use: a node both driven routes pass where the traffic enters from another edge than the held aircraft does (the traffic's route does not run ahead of it on the held taxiway, which in-trail spacing handles, nor head-on along it, which the head-on half of `GiveWayRouteVerdictOf` decides below). It is judged over the whole of both routes, whatever the heading difference and distance (no look-ahead cap).
 
