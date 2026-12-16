@@ -57,7 +57,7 @@ public class PushTargetLiveCheckSfoTests(ITestOutputHelper output)
 
         PrecomputedPushTarget t5A = Target(SfoD2Entries.Value, "D2", group, "T5A");
         var actual = AircraftFootprint.FromType(Regional);
-        PushTargetLiveCheckRequest request = Request(subject, actual, others);
+        PushTargetLiveCheckRequest request = Request(layout, subject, actual, others);
         TugRequest live = PushTargetPlanner.RequestFor(start, actual, classification, GoalOf(layout, start, t5A), startsAtStand: true) with
         {
             ParkedNeighbours = neighbours,
@@ -98,7 +98,7 @@ public class PushTargetLiveCheckSfoTests(ITestOutputHelper output)
         Assert.True(fromStandFt > TugParkedNeighbours.RangeFt, $"the held aircraft is {fromStandFt:F1} ft from the stand");
         Assert.Empty(TugParkedNeighbours.Build(subject, [held]));
 
-        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(spot5A, Request(subject, envelope, [held]));
+        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(spot5A, Request(layout, subject, envelope, [held]));
 
         Assert.Equal(PushTargetLiveVerdict.Blocked(Neighbour), verdict);
     }

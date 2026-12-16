@@ -13,15 +13,11 @@ public class PushTargetLiveCheckNeighbourTests(ITestOutputHelper output)
     /// <summary>
     /// With B738s on gates 25 and 27, gate 26's group-III targets (the B738's group: a group-IV envelope at a 737 gate
     /// already overlaps its neighbours) get the live planner's verdict, planned like for like with the envelope: a target
-    /// the planner refuses naming a neighbour is blocked by that neighbour, a spot target it plans as stored passed its
-    /// sweep and is clear, and a target a forced tow plans as stored is blocked by one of the neighbours the forced tow notes
-    /// passing inside the floor, or clear when it notes none.
+    /// the planner refuses naming a neighbour is blocked by that neighbour, and one it accepts is clear, for both neighbours
+    /// are at their stands and the planner finds a way past such an aircraft or refuses.
     ///
-    /// <para>The plain planner's keep is read as clearance for spot targets only, the faced goals. A taxilane or taxiway
-    /// target's plan is a bare <c>PUSH &lt;twy&gt;</c>, and <c>TugMovePlanner.NeighbourRefusal</c> judges no non-faced
-    /// goal: the tug stops short of a neighbour at fly time instead, so that keep carries no neighbour judgement at all.
-    /// For those targets the cross-check is the forced plan's <see cref="TugForcedPassesNeighbour"/> instead — forced as
-    /// stored with none noted is clear, and forced as stored with one noted is blocked by the neighbour it notes.</para>
+    /// <para>At least one accepted target's stored path passes a neighbour inside the usual floor, as the forced plan notes
+    /// (<see cref="TugForcedPassesNeighbour"/>), so the check's own way past a parked aircraft is exercised.</para>
     /// </summary>
     [Fact]
     public void GateNeighbours_LiveCheckAgreesWithTheLivePlanner()
@@ -39,9 +35,10 @@ public class PushTargetLiveCheckNeighbourTests(ITestOutputHelper output)
         ];
         IReadOnlyList<TugParkedNeighbour> neighbours = TugParkedNeighbours.Build(subject, others);
         Assert.Equal(2, neighbours.Count);
-        PushTargetLiveCheckRequest request = Request(subject, envelope, others);
+        PushTargetLiveCheckRequest request = Request(layout, subject, envelope, others);
         var classification = MovementAreaClassification.Build(layout, PushTargetPlannerTests.Sidecars.Value);
         int crossChecked = 0;
+        int acceptedPastTheFloor = 0;
         foreach (PrecomputedPushTarget target in Target(PushTargetPlannerFixtures.OakEntries.Value, "26", group))
         {
             PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, request);
@@ -61,29 +58,19 @@ public class PushTargetLiveCheckNeighbourTests(ITestOutputHelper output)
                 Assert.Equal(PushTargetLiveVerdict.Blocked(named.Callsign), verdict);
                 crossChecked++;
             }
-            else if ((plain is not null) && (target.Kind == PushTargetKind.Spot) && SameMoves(plain, target))
+            else if (plain is not null)
             {
+                Assert.Empty(plain.Warnings.OfType<TugPassesNeighbourWarning>());
                 Assert.Equal(PushTargetLiveVerdict.Clear, verdict);
                 crossChecked++;
-            }
-            else if ((forced is not null) && SameMoves(forced, target))
-            {
-                HashSet<string> passedInside = [.. forced.ForcedOverrides.OfType<TugForcedPassesNeighbour>().Select(o => o.Callsign)];
-                if (passedInside.Count == 0)
+                if ((forced is not null) && SameMoves(forced, target) && forced.ForcedOverrides.OfType<TugForcedPassesNeighbour>().Any())
                 {
-                    Assert.Equal(PushTargetLiveVerdict.Clear, verdict);
+                    acceptedPastTheFloor++;
                 }
-                else
-                {
-                    Assert.Equal(PushTargetLiveOutcome.Blocked, verdict.Outcome);
-                    Assert.NotNull(verdict.BlockerCallsign);
-                    Assert.Contains(verdict.BlockerCallsign, passedInside);
-                }
-
-                crossChecked++;
             }
         }
 
         Assert.True(crossChecked > 0, "no group-III target of gate 26 could be cross-checked against the live planner");
+        Assert.True(acceptedPastTheFloor > 0, "no accepted target's stored path passes a neighbour inside the usual floor");
     }
 }

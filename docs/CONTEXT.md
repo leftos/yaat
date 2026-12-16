@@ -444,6 +444,24 @@ The last push shape tried past a parked neighbour: push straight past the lane, 
 **Empty-stand footprint**:
 The outline an aircraft of the pushing type would occupy parked on an empty neighbouring stand; push shapes that stay out of it rank first (docs/ground/pushback.md).
 
+**At stand** (of a neighbour):
+A parked aircraft still At Parking (`TugParkedNeighbour.AtStand`): it will not move out of a push's way, so the push is planned round it, passed close or refused, where one held or holding after its own push is waited for (docs/ground/pushback.md).
+
+**Outline floor**:
+The least clearance a tug move's outline may keep from a parked or held neighbour: `min(pair buffer, clearance at the move's start, row clearance) − 0.5 ft`, never under 0.5 ft (`GroundOutlineSweep.FloorFt`); the planner and the conflict detector hold a tow to it by one sweep (docs/ground/pushback.md).
+
+**Row anchor**:
+The pose a tow started from (`TugRowAnchor.TowStartPose`), from which its outline is slid along its own nose axis to read the row clearance; set when a tug move is installed, carried through continuations, snapshotted and cleared when the tow ends (docs/ground/pushback.md).
+
+**Row clearance**:
+The least clearance the mover's outline keeps from a neighbour as it slides from the row anchor along its nose axis: the row's own wingtip gap, which lowers the outline floor for a neighbour on a staggered stand beside it (`GroundOutlineSweep.RowClearanceFt`, docs/ground/pushback.md).
+
+**Tight pass**:
+A push accepted past an aircraft at its stand at less than the usual 25 ft, down to 10 ft (`TugMovePlanner.TightPassBufferFt`), because no path keeps the usual floor from it; the readback says `(passes close to …)` and the detector holds the tow to the smaller floor against that aircraft alone (docs/ground/pushback.md).
+
+**Turned stop**:
+A push onto a taxiway moved to another stop on it to clear an aircraft at its stand, which leaves the nose 45° or more off the usual push's; the readback says `(ends facing north, not south, to clear …)` (docs/ground/pushback.md).
+
 **Aimed line over a fillet**:
 The straight a taxi flies in place of a fillet's curve when a node-aimed entry-alignment arc rolls out pointing at the fillet's far node from off the curve: from where the aircraft stands straight to that node (`GroundNavigator.InstallAimedLineOverFillet`, docs/ground/navigator.md). It survives a snapshot (`GroundNavigatorDto.OnAimedLineOverFillet`).
 _Avoid_: lead-in (a lead-in is the along-tangent shortfall before a curve the aircraft is flying)
@@ -1472,7 +1490,7 @@ A pushback that ends farther than the aircraft's own lead-in line, typically acr
 The source files whose hash is a precompute key's push-target algorithm hash: all of `Data/Airport` except `Precompute/`, so the tug planner included, plus the push-target `Precompute/` types and a few files outside it (`PrecomputePushTargetSource`); it moves whenever the layout hash does.
 
 **Push-target seed**:
-The shipped precompute entry for an aircraft's stand and design group (`PushTargetSeed`), which first fills the Push back to… submenu, live-checked, before the client's own live plan lands and replaces it in place; a stand with no current entry, and any held aircraft, show `Computing targets…` instead.
+The shipped precompute entry for an aircraft's stand and design group (`PushTargetSeed`), which first fills the Push back to… submenu, every target the aircraft flies and none yet checked against the aircraft about, before the client's own live plan lands and replaces it in place; a stand with no current entry, and any held aircraft, show `Computing targets…` instead.
 
 **Quick look**:
 A STARS function that shows another position's tracks with full data blocks without a handoff; SFO Local quick-looks the NCT final sectors because arrivals are never handed off to the tower (SFO ATCT SOP 4-4.b.ii; `sfo-local-video-lessons.md` K18).

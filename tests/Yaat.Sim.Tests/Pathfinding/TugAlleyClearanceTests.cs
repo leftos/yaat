@@ -171,6 +171,7 @@ public class TugAlleyClearanceTests(ITestOutputHelper output)
             MovementArea = MovementAreaClassification.For(layout),
             Goals = [goal],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

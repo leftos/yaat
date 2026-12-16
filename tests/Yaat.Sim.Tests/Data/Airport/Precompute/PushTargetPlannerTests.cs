@@ -146,6 +146,7 @@ public class PushTargetPlannerTests
             MovementArea = Classification(layout),
             Goals = [StraightBack(layout, gate, "TE")],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

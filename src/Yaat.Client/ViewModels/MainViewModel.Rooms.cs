@@ -984,7 +984,7 @@ public partial class MainViewModel
             // stale aircraft from a prior room.
             IsLiveSession = false;
             ResetRangeBearingEntries();
-            Aircraft.Clear();
+            ClearAircraftList();
             ClearBookmarks();
             foreach (AircraftDto dto in state.AllAircraft)
             {

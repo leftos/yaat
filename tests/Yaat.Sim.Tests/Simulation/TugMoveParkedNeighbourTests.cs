@@ -244,11 +244,11 @@ public class TugMoveParkedNeighbourTests(ITestOutputHelper output)
 
     /// <summary>
     /// OAK gate 25, <c>PUSH TE</c> (issue #222's push), with a B738 parked crossways on the push line 230 ft behind the
-    /// stand: the push would sweep through it, so the tug stops the aircraft short of it and the pusher shows the parked
-    /// aircraft as what it waits for.
+    /// stand: the push would sweep through it, it will not move and there is no way past it, so the push is refused
+    /// naming it.
     /// </summary>
     [Fact]
-    public void PushIntoAircraftParkedAcrossThePushLine_StopsShortOfItAndShowsIt()
+    public void PushIntoAircraftParkedAcrossThePushLine_IsRefusedNamingIt()
     {
         if (Build("OAK") is not { } built)
         {
@@ -260,31 +260,12 @@ public class TugMoveParkedNeighbourTests(ITestOutputHelper output)
         AircraftState pusher = SpawnOnStand(engine, layout, Mover, "25");
         double pushDeg = new TrueHeading(pusher.TrueHeading.Degrees + 180.0).Degrees;
         LatLon blockPosition = GeoMath.ProjectPoint(pusher.Position, new TrueHeading(pushDeg), 230.0 / GeoMath.FeetPerNm);
-        AircraftState parked = Spawn(engine, layout, Parked, (blockPosition, pushDeg + 90.0), new AtParkingPhase());
+        _ = Spawn(engine, layout, Parked, (blockPosition, pushDeg + 90.0), new AtParkingPhase());
 
         CommandResult push = engine.SendCommand(Mover, "PUSH TE");
-        Assert.True(push.Success, $"PUSH TE off gate 25 was refused: {push.Message}");
-        double wouldReachFt = PlannedPathClosestFt(pusher, parked);
-        output.WriteLine($"left alone, the push would bring the outlines to {wouldReachFt:F1} ft");
-        Assert.True(wouldReachFt <= 0.0, $"test setup: the planned push passes {wouldReachFt:F1} ft clear of the parked aircraft");
-
-        Run run = TickPast(engine, pusher, parked, pulled: false);
-        Report("push into a parked aircraft", pusher, parked, run);
-
-        Assert.True(run.CompletedSecond < 0, $"the push completed at t={run.CompletedSecond}s through the parked aircraft");
-        Assert.Equal(0.0, pusher.Ground.SpeedLimit);
-        Assert.True(pusher.GroundSpeed <= 0.01, $"the pusher is still rolling at {pusher.GroundSpeed:F2} kt");
-        Assert.Equal(Parked, pusher.Ground.AutoYieldTarget);
-
-        double finalGapFt = GroundOutline.ClearanceBetween(pusher, aTowedNoseFirst: false, parked);
-        output.WriteLine($"closest over the run {run.ClosestWithTugFt:F1} ft; at rest the outlines are {finalGapFt:F1} ft apart");
-        Assert.True(run.ClosestWithTugFt >= MinStopGapFt, $"the pusher's outline came within {run.ClosestWithTugFt:F1} ft of the parked aircraft's");
-        Assert.True(finalGapFt >= MinStopGapFt, $"the pusher came to rest {finalGapFt:F1} ft from the parked aircraft");
-        Assert.True(
-            run.LargestSpeedDropKt <= MaxSpeedDropKt,
-            $"the push lost {run.LargestSpeedDropKt:F2} kt in one second braking for the parked aircraft, past the towbar rate "
-                + $"({MaxSpeedDropKt:F2} kt/s)"
-        );
+        Assert.False(push.Success, $"PUSH TE off gate 25 was accepted: {push.Message}");
+        Assert.Contains($"would swing into {Parked}", push.Message);
+        Assert.IsType<AtParkingPhase>(pusher.Phases?.CurrentPhase);
     }
 
     /// <summary>

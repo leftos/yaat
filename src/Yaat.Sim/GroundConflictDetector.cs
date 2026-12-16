@@ -2492,7 +2492,8 @@ public static class GroundConflictDetector
     /// The tug move's remaining path swept against one parked or held neighbour (<see cref="GroundOutlineSweep.Sweep"/>),
     /// with the floor anchored to the move's start and to the row the tow began in. The row clearance is read from the
     /// tow's own measurements (<see cref="AircraftGroundOps.TowRowClearances"/>), measured once per neighbour for the tow
-    /// rather than on every physics sub-tick.
+    /// rather than on every physics sub-tick. A neighbour the tow was accepted past at the smaller margin
+    /// (<see cref="AircraftGroundOps.TowTightPasses"/>) is held to that margin while it is still at its stand.
     /// </summary>
     /// <param name="mover">The towed aircraft.</param>
     /// <param name="tugMove">Its running tug move.</param>
@@ -2512,10 +2513,11 @@ public static class GroundConflictDetector
                 obstacleFootprint
             )
             : null;
+        bool tightPass = mover.Ground.TowTightPasses.Contains(obstacle.Callsign) && TugParkedNeighbours.IsAtStand(NeighbourCandidate.From(obstacle));
         return GroundOutlineSweep.Sweep(
             path,
             tugMove.StartPose(mover),
-            rowFt,
+            TugNeighbourSweep.AnchorFt(rowFt, tightPass),
             new GroundOutlineFrame(mover.Position),
             GroundOutlineSize.Of(moverFootprint, towedNoseFirst: tugMove.Kind == PushbackLegKind.Pull),
             obstacle.Position,

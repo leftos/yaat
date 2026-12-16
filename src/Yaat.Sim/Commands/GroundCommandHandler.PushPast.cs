@@ -472,6 +472,7 @@ public static partial class GroundCommandHandler
             MovementArea = stop.Line.Classification,
             Goals = [goal],
             ParkedNeighbours = ParkedNeighboursNear(aircraft, ctx.ListAircraft),
+            DistantNeighbours = ParkedNeighboursBeyond(aircraft, ctx.ListAircraft),
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

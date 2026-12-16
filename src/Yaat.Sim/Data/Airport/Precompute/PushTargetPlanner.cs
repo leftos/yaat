@@ -143,6 +143,7 @@ public static class PushTargetPlanner
             MovementArea = movementArea,
             Goals = [goal],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

@@ -956,7 +956,11 @@ The design group of each taxiway is estimated from the airport's widest runway a
 
 When no path stays clear the push is still flown, on the path that reaches in least, and the readback says so: `(right wing will foul taxiway A, coordinate with ground)`. A `PUSH <taxiway>`, a bare `PUSH` and `PUSH FACE` are not held to this.
 
-A plain push (a bare `PUSH`, `PUSH <taxiway>`, `PUSH FACE`/`TAIL` or `PUSHM`, not a push to a spot, gate or node that has a facing goal, and not `PUSHF`/`PUSHMF`) that is planned to pass inside a parked neighbour's clearance, or to overlap it, is still accepted: the tug stops short of the neighbour, and the RPO readback adds `(holds short of SKW3398)` once per such neighbour. The pilot's readback is unchanged.
+A push past an aircraft parked at its own stand is planned round it, keeping 25 ft: the usual path, a longer straight back, the same stop reached with a pull forward, or another stop on the taxiway, at most 1,000 ft longer than the usual push. Where no path keeps 25 ft it may pass as close as 10 ft, and the RPO readback adds `(passes close to UAL300 at F10)`; with none at 10 ft it is refused, naming the aircraft (`Unable, … would swing into UAL300 at F10`).
+
+A stop moved to clear the aircraft that leaves the nose 45° or more off the usual push's adds `(ends facing north, not south, to clear UAL300 at F10)`.
+
+A push (a bare `PUSH`, `PUSH <taxiway>`, `PUSH FACE`/`TAIL`, or a push to a taxiway, spot or gate, or `PUSHM`; not `PUSHF`/`PUSHMF`) past an aircraft that is held or holding after its own push is accepted: the tug stops short of it until it moves, and the RPO readback adds `(holds short of SKW3398)` once per such aircraft. The pilot's readback is unchanged.
 
 **What the readback says.** Each form reads back what the tug will do, and the pilot says the same sentence (without the parenthesised notes):
 

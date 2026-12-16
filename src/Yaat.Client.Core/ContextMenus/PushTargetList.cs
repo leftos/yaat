@@ -35,7 +35,7 @@ public sealed class PushTargetList
     }
 
     /// <summary>A list a live plan will fill: it shows <paramref name="seed"/> until then, or nothing when there is no seed.</summary>
-    /// <param name="seed">The seed's targets, already checked against the aircraft about; null when there is no seed.</param>
+    /// <param name="seed">The seed's targets, not yet checked against the aircraft about; null when there is no seed.</param>
     /// <returns>The list.</returns>
     public static PushTargetList Pending(IReadOnlyList<MenuPushTarget>? seed) => new(seed ?? []);
 

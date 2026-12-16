@@ -89,6 +89,14 @@ public sealed class PushOffStandRule : IDecisionRule
     public void Reset() => _waits.Clear();
 
     /// <summary>
+    /// How many times the live check has planned a target again for <paramref name="callsign"/>'s wait; zero when it is not
+    /// waiting.
+    /// </summary>
+    /// <param name="callsign">The asking aircraft's callsign.</param>
+    /// <returns>The count.</returns>
+    internal int ReplansMadeFor(string callsign) => _waits.TryGetValue(callsign, out PushbackWait? wait) ? wait.Replans.ReplansMade : 0;
+
+    /// <summary>
     /// The aircraft the rule acts on: on the ground, still parked on a push-back stand, its pushback request open, and no
     /// push already under way.
     /// </summary>
@@ -300,7 +308,9 @@ public sealed class PushOffStandRule : IDecisionRule
         {
             Subject = NeighbourCandidate.From(ask.Aircraft),
             Actual = AircraftFootprint.FromType(ask.Aircraft.AircraftType),
+            Layout = ask.Layout,
             Others = NeighbourCandidate.OnGround(ask.Scope.Tick.Snapshot),
+            Replans = ask.Wait.Replans,
         };
         List<TargetVerdict> verdicts = [.. entry.Targets.Select(target => Grade(target, request, ask.Wait))];
         string outcomes = string.Join(", ", verdicts.Select(v => $"{v.Target.Command} {v.Text}"));
@@ -429,8 +439,8 @@ public sealed class PushOffStandRule : IDecisionRule
 
     /// <summary>
     /// What the rule keeps about one aircraft's wait for a push, for the request first made at
-    /// <see cref="RequestedAtSeconds"/>: the standbys answered, the targets found unflyable, what blocked it last pass,
-    /// and whether it was flagged.
+    /// <see cref="RequestedAtSeconds"/>: the standbys answered, the targets found unflyable, the targets planned again past a
+    /// parked aircraft, what blocked it last pass, and whether it was flagged.
     /// </summary>
     private sealed class PushbackWait(double requestedAtSeconds)
     {
@@ -439,6 +449,8 @@ public sealed class PushOffStandRule : IDecisionRule
         public int Standbys { get; set; }
 
         public HashSet<string> Unflyable { get; } = new(StringComparer.Ordinal);
+
+        public PushReplanMemo Replans { get; } = new();
 
         public HashSet<string> Blockers { get; set; } = new(StringComparer.Ordinal);
 

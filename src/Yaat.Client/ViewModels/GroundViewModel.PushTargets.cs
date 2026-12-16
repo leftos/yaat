@@ -17,17 +17,32 @@ public partial class GroundViewModel
     public const double SameHeldPoseDeg = 1.0;
 
     /// <summary>
-    /// <paramref name="targets"/> as menu targets, each checked live (<see cref="PushTargetLiveCheck.Check"/>): an
-    /// unflyable one left out, a blocked one naming its blocker.
+    /// <paramref name="targets"/> as menu targets to show before any is checked against the aircraft about: every one the
+    /// aircraft flies (<see cref="PushTargetLiveCheck.IsFlyable"/>), none blocked. It plans nothing, so the UI thread can
+    /// wait for it, and a target no check will keep never shows.
     /// </summary>
-    private static List<MenuPushTarget> ToMenuTargets(IReadOnlyList<PrecomputedPushTarget> targets, PushLiveCheckInputs inputs)
+    private static List<MenuPushTarget> ToUncheckedMenuTargets(
+        AirportGroundLayout layout,
+        IReadOnlyList<PrecomputedPushTarget> targets,
+        PushLiveCheckInputs inputs
+    )
     {
-        var request = new PushTargetLiveCheckRequest
-        {
-            Subject = inputs.Subject,
-            Actual = inputs.Actual,
-            Others = inputs.Others,
-        };
+        PushTargetLiveCheckRequest request = LiveCheckRequestOf(layout, inputs);
+        return [.. targets.Where(t => PushTargetLiveCheck.IsFlyable(t, request)).Select(t => ToMenuTarget(t, null, inputs.Position))];
+    }
+
+    /// <summary>
+    /// <paramref name="targets"/> as menu targets, each checked live (<see cref="PushTargetLiveCheck.Check"/>): an
+    /// unflyable one left out, a blocked one naming its blocker. A check may plan the push again past a parked aircraft, so
+    /// this runs off the UI thread.
+    /// </summary>
+    private static List<MenuPushTarget> ToMenuTargets(
+        AirportGroundLayout layout,
+        IReadOnlyList<PrecomputedPushTarget> targets,
+        PushLiveCheckInputs inputs
+    )
+    {
+        PushTargetLiveCheckRequest request = LiveCheckRequestOf(layout, inputs);
         var rows = new List<MenuPushTarget>(targets.Count);
         foreach (PrecomputedPushTarget target in targets)
         {
@@ -40,6 +55,17 @@ public partial class GroundViewModel
 
         return rows;
     }
+
+    /// <summary>The live check's request for one pass over the targets, with a fresh replan memo.</summary>
+    private static PushTargetLiveCheckRequest LiveCheckRequestOf(AirportGroundLayout layout, PushLiveCheckInputs inputs) =>
+        new()
+        {
+            Layout = layout,
+            Subject = inputs.Subject,
+            Actual = inputs.Actual,
+            Others = inputs.Others,
+            Replans = new PushReplanMemo(),
+        };
 
     /// <summary>
     /// <paramref name="target"/> as a menu target.

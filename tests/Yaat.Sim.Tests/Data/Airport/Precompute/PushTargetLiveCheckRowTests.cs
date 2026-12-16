@@ -33,6 +33,7 @@ public class PushTargetLiveCheckRowTests
         PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
             Target(OakRowEntries.Value, "27", GroupOf(Narrowbody), "TE"),
             Request(
+                layout,
                 Parked(Subject, Narrowbody, start, "27"),
                 AircraftFootprint.FromType(Narrowbody),
                 [Parked(Neighbour, Narrowbody, StartOf(Stand(layout, "29")), "29")]
@@ -54,6 +55,7 @@ public class PushTargetLiveCheckRowTests
         PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
             Target(OakRowEntries.Value, "27", GroupOf(Narrowbody), "TE"),
             Request(
+                layout,
                 Parked(Subject, Narrowbody, start, "27"),
                 AircraftFootprint.FromType(Narrowbody),
                 [Parked(Neighbour, Narrowbody, onPushLine, null)]
@@ -74,6 +76,7 @@ public class PushTargetLiveCheckRowTests
         PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
             Target(OakRowEntries.Value, "25", GroupOf(Narrowbody), "TE"),
             Request(
+                layout,
                 Parked(Subject, Narrowbody, start, "25"),
                 AircraftFootprint.FromType(Narrowbody),
                 [Parked(Neighbour, Narrowbody, StartOf(Stand(layout, "26")), "26")]

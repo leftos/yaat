@@ -131,34 +131,34 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
     }
 
     /// <summary>
-    /// Gate 26's TE row, blocked by the gate 27 neighbour, stays enabled, and a pointer click on it in the open All Commands
-    /// submenu sends nothing and leaves the menu open; it names its blocker and offers only the push-anyway chip, which
-    /// sends the forced push.
+    /// Stand 7's S row, blocked by the stand 9 neighbour once its check ends, stays enabled, and a pointer click on it in the
+    /// open All Commands submenu sends nothing and leaves the menu open; it names its blocker and offers only the push-anyway
+    /// chip, which sends the forced push.
     /// </summary>
     [AvaloniaFact]
-    public async Task PushbackTo_KoakGate26_BlockedRow_NamesItsBlockerAndOffersPushAnyway()
+    public async Task PushbackTo_KoakStand7_BlockedRow_NamesItsBlockerAndOffersPushAnyway()
     {
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
-        AircraftModel neighbour = ClientMenuHostGroundTests.ParkedAt("27", ClientMenuHostGroundTests.Gate27Neighbour);
-        (AircraftModel target, _, ClientMenuHost client) = ClientMenuHostGroundTests.AtGate26(seedCopy.NewSeed(), neighbour);
+        (AircraftModel target, _, ClientMenuHost client) = ClientMenuHostGroundTests.AtStand7BesideStand9(seedCopy.NewSeed());
         var host = new SendCapturingHost(client, "AB");
         PushTargetList list = client.GetPushbackTargets(Callsign);
         ContextMenu menu = OpenInWindow(AircraftMenuBuilder.Build(target, new MenuClick(Callsign, null, null, []), host, _ => []));
-        MenuItem row = Row(OpenPushBackToSubmenu(menu), "PUSH TE");
+        MenuItem pushTo = OpenPushBackToSubmenu(menu);
+        await Settle(list);
+        Dispatcher.UIThread.RunJobs();
+        MenuItem row = Row(pushTo, "PUSH S");
 
         Assert.True(row.IsEnabled);
         var content = (PushbackToMenu.PushTargetRow)row.Header!;
-        Assert.EndsWith($" · blocked by {ClientMenuHostGroundTests.Gate27Neighbour}", content.ToString());
+        Assert.EndsWith($" · blocked by {ClientMenuHostGroundTests.Stand9Neighbour}", content.ToString());
         Button chip = Assert.Single(HeaderView(row).GetLogicalDescendants().OfType<Button>());
-        Assert.Equal("PUSHF TE", AutomationProperties.GetName(chip));
+        Assert.Equal("PUSHF S", AutomationProperties.GetName(chip));
 
-        ClickOn(LabelOf(row, "TE"));
+        ClickOn(LabelOf(row, "S"));
         Assert.Empty(host.Sent);
         Assert.True(menu.IsOpen);
         chip.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal([(Callsign, "PUSHF TE", "AB")], host.Sent);
-
-        await Settle(list);
+        Assert.Equal([(Callsign, "PUSHF S", "AB")], host.Sent);
     }
 
     /// <summary>The sections read "Behind the aircraft" (taxilanes and taxiways) then "Taxi spots", apart by a separator.</summary>
@@ -682,9 +682,11 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
         Assert.NotNull(held);
         var request = new PushTargetLiveCheckRequest
         {
+            Layout = main.Ground.DomainLayout!,
             Subject = GroundViewModel.TugCandidateOf(target),
             Actual = AircraftFootprint.FromType(target.AircraftType),
             Others = [GroundViewModel.TugCandidateOf(target)],
+            Replans = new PushReplanMemo(),
         };
         return
         [

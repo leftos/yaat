@@ -652,7 +652,7 @@ public partial class MainViewModel
         }
 
         ResetRangeBearingEntries();
-        Aircraft.Clear();
+        ClearAircraftList();
 
         int delayed = 0;
         foreach (AircraftDto dto in manifest)
@@ -670,6 +670,20 @@ public partial class MainViewModel
         PendingDelayedSpawnCount = delayed;
     }
 
+    /// <summary>
+    /// Empties the aircraft list, first ending every Ground View's route drawing: a drawing holds the model of the aircraft it
+    /// was started for, which a re-added callsign does not bring back. The list is cleared nowhere else.
+    /// </summary>
+    private void ClearAircraftList()
+    {
+        foreach (GroundViewModel ground in AllGroundViews)
+        {
+            ground.CancelDrawRoute();
+        }
+
+        Aircraft.Clear();
+    }
+
     internal void OnAircraftDeleted(string callsign)
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -679,6 +693,7 @@ public partial class MainViewModel
             foreach (GroundViewModel ground in AllGroundViews)
             {
                 ground.RemoveShownTaxiRoute(callsign);
+                ground.CancelDrawRouteFor(callsign);
             }
 
             AircraftModel? ac = FindAircraft(callsign);

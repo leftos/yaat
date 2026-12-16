@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Yaat.Sim.Commands;
 
 namespace Yaat.Sim.Data.Airport;
 
@@ -259,6 +260,12 @@ public sealed record TugParkedNeighbour
     /// <summary>The stand it is parked on, or null when it is not on a named stand.</summary>
     public required string? StandName { get; init; }
 
+    /// <summary>
+    /// It is at parking, so it will not move out of a push's way: a plain push is planned around it or refused. False for an
+    /// aircraft held or holding, after its own push say, which a push may wait for.
+    /// </summary>
+    public required bool AtStand { get; init; }
+
     /// <summary>How a refusal names it: the callsign, with the stand when it is on one.</summary>
     /// <returns>For example <c>SKW3398 at D1</c>.</returns>
     public string Describe() => StandName is { } stand ? $"{Callsign} at {stand}" : Callsign;
@@ -300,6 +307,14 @@ public sealed record TugRequest
     /// caller has no view of the other aircraft, which plans the move blind to them.
     /// </summary>
     public required IReadOnlyList<TugParkedNeighbour> ParkedNeighbours { get; init; }
+
+    /// <summary>
+    /// The parked or held aircraft further from the start than <see cref="ParkedNeighbours"/> reaches
+    /// (<see cref="TugParkedNeighbours.BuildDistant"/>). They have no say in the first choice between a goal's templates; the
+    /// path a plain tow keeps is judged against those within reach of it, and a faced goal planned again past an aircraft in
+    /// its way is planned around them too. Empty when there are none or the caller has no view of them.
+    /// </summary>
+    public required IReadOnlyList<TugParkedNeighbour> DistantNeighbours { get; init; }
 
     /// <summary>A facing that overrides the last goal's, degrees true, or null.</summary>
     public required double? FinalFacingTrueDeg { get; init; }
@@ -376,8 +391,9 @@ internal readonly record struct TugNeighbourClearance(bool KeepsFloor, double Cl
 {
     /// <summary>
     /// The room the clearance band compares a plain tow's candidate by, feet: for each parked neighbour the closest the
-    /// candidate's outline comes to it, capped at the pair's wingtip buffer (<see cref="GroundOutlineSweep.PairWingtipBufferFt"/>),
-    /// and the least of those; <see cref="GroundOutlineSweep.WingtipBufferFt"/> when there is no neighbour.
+    /// candidate's outline comes to it, capped at the pair's wingtip buffer (<see cref="GroundOutlineSweep.PairWingtipBufferFt"/>;
+    /// at most <see cref="TugMovePlanner.TightPassBufferFt"/> for an aircraft at its stand that may be passed close), and the
+    /// least of those; <see cref="GroundOutlineSweep.WingtipBufferFt"/> when there is no neighbour.
     /// </summary>
     internal double RoomFt { get; init; }
 
@@ -433,8 +449,14 @@ public enum TugPlanWarningKind
     /// <summary>A plain push's path passes a parked neighbour inside the clearance floor the sweep holds it to.</summary>
     PassesParkedNeighbour,
 
+    /// <summary>A plain push's path passes an aircraft at its stand closer than the usual floor, and the tug flies on past it.</summary>
+    PassesCloseToStand,
+
     /// <summary>A <c>PUSHP</c> stop leaves the aircraft inside another taxiway's object-free area.</summary>
     StopsInTaxiwayClearance,
+
+    /// <summary>A push moved to another stop, to clear an aircraft at its stand, ends facing another way than the usual one.</summary>
+    TurnedStop,
 }
 
 /// <summary>Something the plan could not avoid, or that the RPO may not have meant, as data; the terminal text is formatted from it.</summary>
@@ -478,11 +500,28 @@ public sealed record TugLongTowWarning(string Taxiway, double TowFt) : TugPlanWa
 public sealed record TugPassesNeighbourWarning(string Callsign, double ClosestFt) : TugPlanWarning(TugPlanWarningKind.PassesParkedNeighbour);
 
 /// <summary>
+/// A plain push whose path passes an aircraft at its stand inside the usual floor but no closer than
+/// <see cref="TugMovePlanner.TightPassBufferFt"/>: the tug flies on past it (<see cref="TugPlan.TightPasses"/>), and the RPO is told.
+/// </summary>
+/// <param name="Aircraft">The aircraft passed, as the note names it (<see cref="TugParkedNeighbour.Describe"/>).</param>
+/// <param name="ClosestFt">The closest the two outlines come over the planned path, feet.</param>
+public sealed record TugPassesCloseWarning(string Aircraft, double ClosestFt) : TugPlanWarning(TugPlanWarningKind.PassesCloseToStand);
+
+/// <summary>
 /// A <c>PUSHP</c> whose stop past its point leaves the aircraft inside another taxiway's object-free half-width (the next
 /// junction down): accepted, but the RPO is told that junction is now blocked.
 /// </summary>
 /// <param name="Taxiway">The taxiway whose clearance the stopped aircraft is in.</param>
 public sealed record TugStopsInTaxiwayClearanceWarning(string Taxiway) : TugPlanWarning(TugPlanWarningKind.StopsInTaxiwayClearance);
+
+/// <summary>
+/// A push moved to another stop on its taxiway to clear an aircraft at its stand, where the aircraft ends up facing
+/// <see cref="TugMovePlanner.TurnedStopDeg"/> or more off the way the usual push leaves it: accepted, but the RPO is told both ways.
+/// </summary>
+/// <param name="End">Where the push now ends, facing its new way.</param>
+/// <param name="UsualNoseTrueDeg">The way the usual push would have left it facing, degrees true.</param>
+/// <param name="Aircraft">The aircraft cleared, as the note names it (<see cref="TugParkedNeighbour.Describe"/>).</param>
+public sealed record TugTurnedStopWarning(PushbackPose End, double UsualNoseTrueDeg, string Aircraft) : TugPlanWarning(TugPlanWarningKind.TurnedStop);
 
 /// <summary>A planned tug move: every move with its simulated path, where the aircraft ends up, and what to tell the RPO.</summary>
 /// <param name="Moves">The moves in order; each trace carries its <see cref="TugMove"/>.</param>
@@ -521,6 +560,13 @@ public sealed record TugPlan(
     /// other plan and for a forced one that overrode nothing.
     /// </summary>
     public required IReadOnlyList<TugForcedOverride> ForcedOverrides { get; init; }
+
+    /// <summary>
+    /// The callsigns of the aircraft at their stands the plan passes inside the usual floor, each no closer than
+    /// <see cref="TugMovePlanner.TightPassBufferFt"/> allows. The conflict detector holds the tow to the same smaller floor
+    /// against these alone (<see cref="AircraftGroundOps.TowTightPasses"/>). Empty for every other plan.
+    /// </summary>
+    public required IReadOnlyList<string> TightPasses { get; init; }
 }
 
 /// <summary>How a bare <c>PUSH &lt;taxiway&gt;</c> reaches the taxiway (<see cref="TugPlanBuilder.AcrossAngleDeg"/> splits the two).</summary>
@@ -613,6 +659,26 @@ public static class TugMovePlanner
     /// </summary>
     public const double LongPushToTaxiwayFt = 500.0;
 
+    /// <summary>
+    /// How close a push may pass an aircraft parked at its stand when no path keeps the usual wingtip buffer from it, feet: the
+    /// owner's ruling. One more term of the sweep floor's least (<see cref="TugNeighbourSweep.AnchorFt"/>), so the floor is
+    /// this less <see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/>.
+    /// </summary>
+    public const double TightPassBufferFt = 10.0;
+
+    /// <summary>
+    /// How much longer than the usual push, the one made with no aircraft about, a tow planned round an aircraft in its way may
+    /// be, feet: the owner's ruling. A longer way round is not taken: the push then passes the aircraft closer on a shorter path
+    /// (<see cref="TightPassBufferFt"/>), or is refused.
+    /// </summary>
+    public const double MaxReplannedTowExtraFt = 1000.0;
+
+    /// <summary>
+    /// How far off the usual push's final facing a moved stop's lies when the RPO is told (<see cref="TugTurnedStopWarning"/>),
+    /// degrees: one point of the eight-point compass the note names both facings by.
+    /// </summary>
+    public const double TurnedStopDeg = 45.0;
+
     /// <summary>What every distance in a push note is rounded to, feet: a note reads "about", not a survey.</summary>
     public const double NoteRoundingFt = 50.0;
 
@@ -652,7 +718,14 @@ public static class TugMovePlanner
     /// <see cref="TugGoalKind.StraightBackTo"/> goal, which has no facing to override; has no layout for a goal
     /// that needs one; or has a layout but no <see cref="TugRequest.MovementArea"/>, or one built for another airport.
     /// </exception>
-    public static TugPlan? Plan(AirportGroundLayout? layout, TugRequest request, out string refusal)
+    public static TugPlan? Plan(AirportGroundLayout? layout, TugRequest request, out string refusal) =>
+        PlanKeeping(layout, request, new TugFlownPaths(), out refusal);
+
+    /// <summary>
+    /// Plans a tug move as <see cref="Plan"/> does, keeping the paths it flies in <paramref name="paths"/>, new for this plan:
+    /// the planner tests read its counts.
+    /// </summary>
+    internal static TugPlan? PlanKeeping(AirportGroundLayout? layout, TugRequest request, TugFlownPaths paths, out string refusal)
     {
         ValidateRequest(request);
         if ((layout is null) && request.Goals.Any(g => g.Kind is not (TugGoalKind.Clear or TugGoalKind.Facing)))
@@ -663,9 +736,15 @@ public static class TugMovePlanner
             );
         }
 
-        var builder = new TugPlanBuilder(layout, request);
+        var builder = new TugPlanBuilder(layout, request) { TightPass = false, Paths = paths };
         if (!builder.TryPlan(out refusal))
         {
+            if (TightPlan(layout, request, builder) is { } tight)
+            {
+                refusal = string.Empty;
+                return tight;
+            }
+
             if (Log.IsEnabled(LogLevel.Debug))
             {
                 Log.LogDebug("Tug move refused: {Refusal}", refusal);
@@ -674,6 +753,29 @@ public static class TugMovePlanner
         }
 
         return builder.ToPlan();
+    }
+
+    /// <summary>
+    /// The plan of a plain request whose usual plan was refused with an aircraft at its stand in the way: the same request
+    /// planned again, in the same order, passing the aircraft at their stands as close as <see cref="TightPassBufferFt"/>.
+    /// Null when none is made, or when no such aircraft was in the way.
+    /// </summary>
+    private static TugPlan? TightPlan(AirportGroundLayout? layout, TugRequest request, TugPlanBuilder refused)
+    {
+        if (request.Forced || !refused.StandNeighbourFouled)
+        {
+            return null;
+        }
+
+        var builder = new TugPlanBuilder(layout, request) { TightPass = true, Paths = refused.Paths };
+        builder.MeasureAgainst(refused);
+        bool planned = builder.TryPlan(out string refusal);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Tug move planned again at {BufferFt} ft from aircraft at their stands: {Refusal}", TightPassBufferFt, refusal);
+        }
+
+        return planned ? builder.ToPlan() : null;
     }
 
     /// <summary>
@@ -753,6 +855,9 @@ public enum TugGoalShape
 public sealed record ResolvedTugGoal
 {
     public required TugGoal Goal { get; init; }
+
+    /// <summary>Where the goal stands among the request's, from 0: what tells two goals that name one point apart.</summary>
+    internal int Index { get; init; }
 
     public required TugGoalShape Shape { get; init; }
 
@@ -840,7 +945,7 @@ public static class TugGoalResolver
         TugGoal goal = request.Goals[index];
         bool isLast = index == (request.Goals.Count - 1);
         double? facing = FacingOf(goal, isLast ? request.FinalFacingTrueDeg : null);
-        ResolvedTugGoal basis = Basis(goal, isHint: !isLast);
+        ResolvedTugGoal basis = Basis(goal, isHint: !isLast) with { Index = index };
         return goal.Kind switch
         {
             TugGoalKind.Spot or TugGoalKind.Stand or TugGoalKind.Node or TugGoalKind.FreePose => ResolveNodeGoal(layout, request, basis, facing),
@@ -1019,25 +1124,33 @@ internal readonly record struct TugRun(PushbackLegKind Kind, double StartTravelD
 /// <summary>One candidate move list for a goal, simulated move by move as it is built.</summary>
 internal sealed class TugCandidate
 {
-    private readonly AircraftFootprint _footprint;
     private readonly List<TugMoveTrace> _traces = [];
 
+    /// <summary>A move was flown for this candidate, not taken from a path flown before, since it was last counted.</summary>
+    private bool _flown;
+
+    /// <summary>A candidate on its own, which shares its path with no other.</summary>
     internal TugCandidate(string template, AircraftFootprint footprint, PushbackPose start, PushbackLegKind? previousKind)
+        : this(template, new TugFlownPaths().From(footprint, start, previousKind)) { }
+
+    /// <summary>A candidate from <paramref name="start"/>, whose moves are taken from the paths kept there where they were flown before.</summary>
+    internal TugCandidate(string template, TugFlownPath start)
     {
         Template = template;
-        _footprint = footprint;
-        End = start;
-        LastKind = previousKind;
+        Path = start;
     }
 
     internal string Template { get; }
 
-    internal PushbackPose End { get; private set; }
+    /// <summary>The path flown so far, which every candidate of one plan with the same start and moves shares.</summary>
+    internal TugFlownPath Path { get; private set; }
 
-    internal PushbackLegKind? LastKind { get; private set; }
+    internal PushbackPose End => Path.End;
+
+    internal PushbackLegKind? LastKind => Path.LastKind;
 
     /// <summary>Every move so far finished inside its travel budget.</summary>
-    internal bool Flyable { get; private set; } = true;
+    internal bool Flyable => Path.Last is not { Completed: false };
 
     /// <summary>The junction with the facing taxiway a <c>PUSH &lt;taxiway&gt; &lt;facing taxiway&gt;</c> candidate points the nose toward.</summary>
     internal GroundNode? FacingJunction { get; set; }
@@ -1074,8 +1187,7 @@ internal sealed class TugCandidate
     internal string Describe() => string.Join(", ", _traces.Select(t => $"{t.Move.Kind} {t.Move.Shape} {t.PathLengthFt:F0} ft"));
 
     /// <summary>
-    /// Flies the move from the current end, marking it a reversal when its kind differs from the previous move's.
-    /// Does nothing once a move has proved unflyable.
+    /// Flies the move from the current end (<see cref="TugFlownPath.Onward"/>). Does nothing once a move has proved unflyable.
     /// </summary>
     internal void Add(TugMove move)
     {
@@ -1084,12 +1196,16 @@ internal sealed class TugCandidate
             return;
         }
 
-        TugMove flagged = move with { DwellBefore = (LastKind is { } last) && (last != move.Kind) };
-        TugMoveTrace trace = TugKinematics.Simulate(End, [flagged], _footprint, TugMovePlanner.StepFt).Moves[0];
-        _traces.Add(trace);
-        End = trace.End;
-        LastKind = flagged.Kind;
-        Flyable = trace.Completed;
+        (Path, bool flown) = Path.Onward(move);
+        _flown |= flown;
+        _traces.Add(Path.Last!);
+    }
+
+    /// <summary>Counts the candidate judged (<see cref="TugFlownPaths.CountJudged"/>); its flight once, however often it is judged.</summary>
+    internal void CountJudged()
+    {
+        Path.CountJudged(_flown);
+        _flown = false;
     }
 }
 
@@ -1633,8 +1749,42 @@ internal sealed class TugPlanBuilder
     private GroundNode? _facingJunction;
     private string? _facingTaxiwayName;
     private TugTaxiwayApproach? _taxiwayApproach;
+
+    /// <summary>
+    /// The parked neighbours the candidates are judged and ranked against: the request's own, except while a faced goal is
+    /// planned past them (<see cref="KeptPastNeighbours"/>).
+    /// </summary>
+    private IReadOnlyList<TugParkedNeighbour> _neighbours;
     private TugTaxiwayClearance? _clearance;
     private TugEmptyStands? _emptyStands;
+
+    /// <summary>The empty stands of the request's ramp with none of its parked neighbours on it: what the usual push is ranked by.</summary>
+    private TugEmptyStands? _emptyRampStands;
+
+    /// <summary>
+    /// The aircraft at their stands may be passed as close as <see cref="TugMovePlanner.TightPassBufferFt"/>; every other
+    /// neighbour keeps the usual floor.
+    /// </summary>
+    internal required bool TightPass { get; init; }
+
+    /// <summary>The paths flown for this plan, shared with every other builder of it.</summary>
+    internal TugFlownPaths Paths { get; init; } = new();
+
+    /// <summary>A path tried came inside the floor of an aircraft at its stand, so a plan at the smaller margin may exist.</summary>
+    internal bool StandNeighbourFouled { get; private set; }
+
+    /// <summary>
+    /// The usual push to each goal, by the goal's <see cref="ResolvedTugGoal.Index"/>: how far the tow has come when it ends on
+    /// the candidate the goal keeps with no aircraft about, feet (<see cref="NoteUsualTow"/>). A goal that keeps none has no
+    /// entry, and no limit on its tow.
+    /// </summary>
+    private readonly Dictionary<int, double> _usualTowFt = [];
+
+    /// <summary>The usual push to each goal measured so far, feet, by the goal's index in the request: what the planner tests read.</summary>
+    internal IReadOnlyDictionary<int, double> UsualTowFt => _usualTowFt;
+
+    /// <summary>How far the usual pushes tow the aircraft to where the plan has got to, feet.</summary>
+    private double _usualSoFarFt;
 
     /// <summary>The goal being kept's unprotected taxiways (<see cref="PrepareKeep"/>).</summary>
     private HashSet<string> _excludedTaxiways = new(StringComparer.OrdinalIgnoreCase);
@@ -1648,7 +1798,8 @@ internal sealed class TugPlanBuilder
     /// <summary>Of <see cref="_excludedStands"/>, those the stand push-off enters.</summary>
     private IReadOnlySet<string> _pushOffStands = new HashSet<string>();
 
-    // What a candidate's keep has measured of it; a candidate belongs to one goal, and its moves never change once judged.
+    // What a candidate's keep has measured of it; a candidate belongs to one goal, and its moves never change once judged. It
+    // is built for one group of neighbours too, so another candidate of the same path (TugCandidate.Path) shares none of this.
     private readonly Dictionary<TugCandidate, bool> _clearByCandidate = [];
     private readonly Dictionary<TugCandidate, TugTaxiwayFouling> _foulingByCandidate = [];
     private readonly Dictionary<TugCandidate, IReadOnlySet<string>> _standsByCandidate = [];
@@ -1696,6 +1847,7 @@ internal sealed class TugPlanBuilder
 
         _layout = layout;
         _request = request;
+        _neighbours = request.ParkedNeighbours;
         _standPushOff = TugMove.Straight(PushbackLegKind.Push, request.Footprint.LengthFt / 2.0);
         _end = request.Start;
         _lastKind = request.PreviousKind;
@@ -1703,18 +1855,122 @@ internal sealed class TugPlanBuilder
         _standBehindNames = StandBehindNames(_pathCheck, request);
     }
 
-    internal TugPlan ToPlan() =>
-        new(
+    /// <summary>Holds this plan's tows to the usual pushes another plan of the same request was measured against.</summary>
+    internal void MeasureAgainst(TugPlanBuilder other)
+    {
+        foreach ((int goal, double towFt) in other._usualTowFt)
+        {
+            _usualTowFt[goal] = towFt;
+        }
+    }
+
+    /// <summary>How far the aircraft has been towed when a candidate planned from where the plan has got to ends, feet.</summary>
+    private double TowedFt(TugCandidate candidate) => _moves.Sum(m => m.PathLengthFt) + candidate.PathLengthFt;
+
+    /// <summary>
+    /// Records a plain tow's usual push to a goal: the first candidate kept for it while it is planned around no aircraft, at the
+    /// end of the usual pushes to the goals before it. Nothing when none was kept, an aircraft is about or the tow is forced.
+    /// </summary>
+    private void NoteUsualTow(ResolvedTugGoal goal, TugCandidate? kept)
+    {
+        if ((kept is not null) && (_neighbours.Count == 0) && !_request.Forced)
+        {
+            _usualTowFt.TryAdd(goal.Index, _usualSoFarFt + kept.PathLengthFt);
+        }
+    }
+
+    /// <summary>
+    /// Measures a plain tow's usual push to a goal before any choice is made for it past the request's parked neighbours, so
+    /// that the first choice is held to the limit too. The goal is kept with no aircraft about (<see cref="KeptAgainst"/>), as
+    /// on an empty ramp: no stand counts as taken by a parked neighbour (<see cref="EmptyRampStands"/>). Nothing of that
+    /// choice but its length stays on the plan. Nothing when it is measured already, or when there is no parked neighbour:
+    /// the goal's own first choice is then its usual push.
+    /// </summary>
+    private void MeasureUsualTow(ResolvedTugGoal goal, bool offStand)
+    {
+        if (_request.Forced || (_request.ParkedNeighbours.Count == 0) || _usualTowFt.ContainsKey(goal.Index))
+        {
+            return;
+        }
+
+        Paths.CountUsualTow();
+        int warnings = _warnings.Count;
+        (HashSet<string> taxiways, IReadOnlySet<string> stands, IReadOnlySet<string> pushOff) = (_excludedTaxiways, _excludedStands, _pushOffStands);
+        TugEmptyStands? emptyStands = _emptyStands;
+        _emptyStands = EmptyRampStands();
+        KeptAgainst(goal, [], offStand);
+        (_excludedTaxiways, _excludedStands, _pushOffStands) = (taxiways, stands, pushOff);
+        _emptyStands = emptyStands;
+        DropWarningsFrom(warnings);
+    }
+
+    /// <summary>
+    /// The empty stands as they are with no parked neighbour on the ramp, built the first time they are asked for; null with
+    /// no layout, where no goal is kept off the movement area.
+    /// </summary>
+    private TugEmptyStands? EmptyRampStands() =>
+        _layout is null ? null : _emptyRampStands ??= new TugEmptyStands(_layout, _request with { ParkedNeighbours = [] });
+
+    /// <summary>
+    /// Whether a candidate tows more than <see cref="TugMovePlanner.MaxReplannedTowExtraFt"/> further than the goal's usual push.
+    /// </summary>
+    private bool TowsTooFar(ResolvedTugGoal goal, TugCandidate candidate) =>
+        _usualTowFt.TryGetValue(goal.Index, out double usualFt) && (TowedFt(candidate) > usualFt + TugMovePlanner.MaxReplannedTowExtraFt);
+
+    internal TugPlan ToPlan()
+    {
+        (List<TugPlanWarning> warnings, List<string> tightPasses) = PassedTight();
+        return new TugPlan(
             [.. _moves],
             _end,
-            [.. _warnings],
+            warnings,
             _facingJunction is { } junction ? GeoMath.DistanceNm(_end.Position, junction.Position) * GeoMath.FeetPerNm : null,
             _facingTaxiwayName
         )
         {
             TaxiwayApproach = _taxiwayApproach,
             ForcedOverrides = ForcedOverrides(),
+            TightPasses = tightPasses,
         };
+    }
+
+    /// <summary>
+    /// The aircraft at their stands the whole path kept passes inside the usual floor but not inside the smaller one
+    /// (<see cref="TugMovePlanner.TightPassBufferFt"/>), and the plan's warnings with each of those noted as passed close in
+    /// place of held short of. None for a forced plan, which stops for no parked aircraft.
+    /// </summary>
+    private (List<TugPlanWarning> Warnings, List<string> Callsigns) PassedTight()
+    {
+        List<TugPlanWarning> warnings = [.. _warnings];
+        List<string> callsigns = [];
+        if (_request.Forced)
+        {
+            return (warnings, callsigns);
+        }
+
+        foreach (TugParkedNeighbour neighbour in NeighboursInReach(_moves).Where(n => n.AtStand))
+        {
+            if ((FirstFoulFt(_moves, neighbour, tightPass: false) is null) || (FirstFoulFt(_moves, neighbour, tightPass: true) is not null))
+            {
+                continue;
+            }
+
+            callsigns.Add(neighbour.Callsign);
+            double closestFt = TugNeighbourSweep.ClosestFt(_moves, neighbour, _request.Start.Position, _request.Footprint);
+            var close = new TugPassesCloseWarning(neighbour.Describe(), closestFt);
+            int held = warnings.FindIndex(w => (w is TugPassesNeighbourWarning passes) && (passes.Callsign == neighbour.Callsign));
+            if (held < 0)
+            {
+                warnings.Add(close);
+            }
+            else
+            {
+                warnings[held] = close;
+            }
+        }
+
+        return (warnings, callsigns);
+    }
 
     /// <summary>
     /// The rules a forced plan overrode (<see cref="NoteForcedOverrides"/>), then — when the request had any parked
@@ -1760,8 +2016,9 @@ internal sealed class TugPlanBuilder
     /// <summary>
     /// Plans the arrival, whose candidates must pass every pending hint (<see cref="HintMissReason"/>). An arrival refused
     /// outright, or one no candidate of which was dropped only for missing a hint, is refused as it stands. Otherwise the tow
-    /// passes through the first pending hint (<see cref="TryPassFirstHint"/>) and the arrival is planned on from there, hint
-    /// by hint, while its candidates still miss one; when it still fails, the first arrival's refusal is the move's.
+    /// passes through the hints (<see cref="TryTowThroughHints"/>). When that ends without a plan, the arrival is planned past
+    /// the aircraft in its way, from the start with every hint still pending (<see cref="TryArrivePastNeighbours"/>), and a
+    /// move still refused names the aircraft at its stand that decides it, when one does.
     /// </summary>
     private bool TryArrive(int arrival, bool offStand, out string refusal)
     {
@@ -1777,26 +2034,109 @@ internal sealed class TugPlanBuilder
             return true;
         }
 
+        if (!hintMissed)
+        {
+            return false;
+        }
+
+        List<ResolvedTugGoal> hints = [.. _pendingHints];
+        bool planned = TryTowThroughHints(goal, offStand, ref refusal);
+        if (!planned && (_moves.Count > 0))
+        {
+            BackToTheStart(hints);
+            planned = TryArrivePastNeighbours(goal, offStand);
+        }
+
+        refusal = planned ? string.Empty : DecidingRefusal(goal, offStand, refusal);
+        return planned;
+    }
+
+    /// <summary>
+    /// Passes the first pending hint on a tow of its own (<see cref="TryPassFirstHint"/>) and plans the arrival on from there,
+    /// hint by hint, while its candidates still miss one. Where a hint cannot be passed, the arrival is planned from there past
+    /// the aircraft in its way (<see cref="TryArrivePastNeighbours"/>).
+    /// </summary>
+    /// <param name="goal">The arrival.</param>
+    /// <param name="offStand">The plan starts on a stand.</param>
+    /// <param name="refusal">
+    /// The first arrival's refusal; on failure the move's: the tow's when a hint could not be passed, the last arrival's when it
+    /// names an aircraft at its stand, else the first arrival's still.
+    /// </param>
+    /// <returns>True when the plan is complete.</returns>
+    private bool TryTowThroughHints(ResolvedTugGoal goal, bool offStand, ref string refusal)
+    {
         string arrivalRefusal = refusal;
+        bool hintMissed = true;
         while (hintMissed && (_pendingHints.Count > 0))
         {
             LogHintFallback(goal.Subject, _pendingHints[0].Goal.Label);
             if (!TryPassFirstHint(offStand, out refusal))
             {
-                return false;
+                return TryArrivePastNeighbours(goal, offStand);
             }
 
             offStand = false;
-            if (TryPlanResolved(goal, offStand, out _, out hintMissed))
+            if (TryPlanResolved(goal, offStand, out refusal, out hintMissed))
             {
-                refusal = string.Empty;
                 return true;
             }
         }
 
-        refusal = arrivalRefusal;
+        refusal = NamesStandNeighbour(refusal) ? refusal : arrivalRefusal;
         return false;
     }
+
+    /// <summary>
+    /// Plans and commits a plain tow's faced arrival past the aircraft in its way (<see cref="KeptPastNeighbours"/>), its
+    /// candidates still passing every pending hint; the plan then names an aircraft held or holding it waits for.
+    /// </summary>
+    private bool TryArrivePastNeighbours(ResolvedTugGoal goal, bool offStand)
+    {
+        if (!IsPlannedPastNeighbours(goal) || (KeptPastNeighbours(goal, offStand, fouled: null, firstSetTried: true, waiting: null) is not { } kept))
+        {
+            return false;
+        }
+
+        NoteAndCommit(goal, kept, offStand);
+        return true;
+    }
+
+    /// <summary>Whether a goal that keeps no candidate is planned again past the aircraft in its way: a plain tow's faced goal.</summary>
+    private bool IsPlannedPastNeighbours(ResolvedTugGoal goal) => !_request.Forced && (goal.Shape == TugGoalShape.Faced);
+
+    /// <summary>Takes back every move planned, and makes <paramref name="hints"/> pending again.</summary>
+    private void BackToTheStart(List<ResolvedTugGoal> hints)
+    {
+        _moves.Clear();
+        _usualSoFarFt = 0.0;
+        _warnings.Clear();
+        _end = _request.Start;
+        _lastKind = _request.PreviousKind;
+        _run = null;
+        _pendingHints.Clear();
+        _pendingHints.AddRange(hints);
+    }
+
+    /// <summary>
+    /// The refusal of an arrival no way was found to: <paramref name="refusal"/> when it names an aircraft at its stand, else
+    /// the one naming the aircraft at its stand that alone keeps the arrival from being planned
+    /// (<see cref="StandNeighbourBlocking"/>), else <paramref name="refusal"/>.
+    /// </summary>
+    private string DecidingRefusal(ResolvedTugGoal goal, bool offStand, string refusal)
+    {
+        if (NamesStandNeighbour(refusal) || !IsPlannedPastNeighbours(goal) || (StandNeighbourBlocking(goal, offStand) is not { } blocker))
+        {
+            return refusal;
+        }
+
+        string deciding = SwingRefusal(goal, blocker);
+        LogRefused(goal, deciding);
+        return deciding;
+    }
+
+    /// <summary>Whether a refusal is for swinging into an aircraft at its stand, which will not move.</summary>
+    private bool NamesStandNeighbour(string refusal) =>
+        _request.ParkedNeighbours.Concat(_request.DistantNeighbours).Any(n => n.AtStand && refusal.EndsWith(SwingsInto(n), StringComparison.Ordinal));
 
     private static void LogHintFallback(string subject, string hint)
     {
@@ -1807,64 +2147,604 @@ internal sealed class TugPlanBuilder
     }
 
     /// <summary>
-    /// Builds, judges and keeps a resolved goal's candidates from where the plan has got to, and commits the one kept;
-    /// false, with the refusal, when none is, and whether any candidate was dropped only for missing a pass-through hint.
+    /// Builds, judges and keeps a resolved goal's candidates from where the plan has got to, its usual push measured first
+    /// (<see cref="MeasureUsualTow"/>), and commits the one kept; false, with the refusal, when none is, and whether any
+    /// candidate was dropped only for missing a pass-through hint, so that a tow through the hint may still find a way.
     /// </summary>
     private bool TryPlanResolved(ResolvedTugGoal goal, bool offStand, out string refusal, out bool hintMissed)
     {
         hintMissed = false;
+        MeasureUsualTow(goal, offStand);
         if (!TryBuildCandidates(goal, offStand, out List<TugCandidate>? candidates, out refusal))
         {
             return false;
         }
 
-        TugChoiceTally tally = Choose(goal, candidates, offStand);
-        TugCandidate? best =
-            (IsKeptOffTheMovementArea(goal) ? KeepOffTheMovementArea(goal, tally, offStand) : tally.Best) ?? ForcedFallback(goal, tally, offStand);
+        int warnings = _warnings.Count;
+        TugCandidate? best = KeptCandidate(goal, candidates, offStand, out TugChoiceTally tally);
+        if (IsPlannedPastNeighbours(goal))
+        {
+            bool planned = TryPlanFaced(goal, (best, tally, warnings), offStand, out refusal);
+            hintMissed = !planned && tally.HintDropped;
+            return planned;
+        }
+
         if (best is null)
         {
             hintMissed = tally.HintDropped;
             return TryDeadEndStop(goal, candidates, tally, offStand, out refusal);
         }
 
+        if (!_request.Forced && (FirstStandNeighbourFouled(best) is { } blocker))
+        {
+            DropWarningsFrom(warnings);
+            return TryPlanAround(goal, (best, blocker), offStand, out refusal);
+        }
+
         refusal = string.Empty;
-        if (goal.Shape == TugGoalShape.TaxiwayLine)
-        {
-            NoteLongPush(goal, best);
-        }
-
-        if (!_request.Forced && (goal.Shape != TugGoalShape.Faced))
-        {
-            NotePassedNeighbours(best);
-        }
-
-        if (_request.Forced)
-        {
-            NoteForcedOverrides(goal, best, offStand);
-        }
-
-        Commit(best, goal);
+        NoteAndCommit(goal, best, offStand);
         return true;
     }
 
     /// <summary>
-    /// When a goal kept no candidate: the plan onto its dead-end stop (<see cref="DeadEndStopGoal"/>) when it has one and
-    /// a candidate onto it is kept; else the goal's refusal stands.
+    /// Commits a plain tow's faced goal: the candidate chosen when it keeps the floor from every aircraft about over its whole
+    /// path. When neighbours dropped every candidate, or the one chosen swings into an aircraft beyond those it was chosen
+    /// against, the goal is planned again past them (<see cref="KeptPastNeighbours"/>). When the aircraft it swings into is
+    /// held or holding and no way clears it, the one chosen is flown, and the plan names that aircraft, which it waits for.
+    /// Refused, naming the aircraft at its stand in the way, when that keeps none; in the goal's own words when no such
+    /// aircraft is in the way, or when a candidate only missed a pass-through hint and the tow has still to try passing it
+    /// (<see cref="TryArrive"/>).
     /// </summary>
-    private bool TryDeadEndStop(ResolvedTugGoal goal, List<TugCandidate> candidates, TugChoiceTally tally, bool offStand, out string refusal)
+    /// <param name="goal">The faced goal.</param>
+    /// <param name="choice">The candidate chosen, how all were judged, and how many warnings the plan held before the choice.</param>
+    /// <param name="offStand">The goal is the plan's first and the plan starts on a stand.</param>
+    /// <param name="refusal">Why the goal cannot be planned, or empty on success.</param>
+    private bool TryPlanFaced(
+        ResolvedTugGoal goal,
+        (TugCandidate? Best, TugChoiceTally Tally, int WarningsBefore) choice,
+        bool offStand,
+        out string refusal
+    )
     {
-        if ((DeadEndStopGoal(goal, candidates, tally) is { } deadEnd) && TryPlanResolved(deadEnd, offStand, out _, out _))
+        (TugCandidate? kept, TugChoiceTally tally, int warningsBefore) = choice;
+        bool neighboursLeftNone = OnlyNeighboursLeftNone(kept, tally);
+        TugParkedNeighbour? blocker = kept is null ? null : FirstStandNeighbourFouled(kept);
+        TugParkedNeighbour? fouled = blocker ?? FirstHeldNeighbourFouled(kept);
+        if ((fouled is not null) || neighboursLeftNone)
         {
-            refusal = string.Empty;
-            return true;
+            TugWaitingPath? waiting = TakeBack(kept, warningsBefore, waits: blocker is null);
+            kept = KeptPastNeighbours(goal, offStand, fouled, firstSetTried: true, waiting);
         }
 
-        refusal = Refusal(goal, tally);
+        if (kept is null)
+        {
+            refusal = FacedRefusal(goal, tally, blocker ?? (neighboursLeftNone ? StandNeighbourBlocking(goal, offStand) : null));
+            LogRefused(goal, refusal);
+            return false;
+        }
+
+        refusal = string.Empty;
+        NoteAndCommit(goal, kept, offStand);
+        return true;
+    }
+
+    private static string FacedRefusal(ResolvedTugGoal goal, TugChoiceTally tally, TugParkedNeighbour? blocker) =>
+        blocker is null ? Refusal(goal, tally) : SwingRefusal(goal, blocker);
+
+    /// <summary>
+    /// A path kept that swings into an aircraft held or holding, for which the tug would wait, and the warnings choosing it
+    /// raised: flown only when no other way clears every aircraft (<see cref="KeptPastNeighbours"/>).
+    /// </summary>
+    private sealed record TugWaitingPath(TugCandidate Kept, IReadOnlyList<TugPlanWarning> Warnings);
+
+    /// <summary>
+    /// Takes back the warnings raised since the plan held <paramref name="warningsBefore"/>, and returns the path they were
+    /// raised for with them when the tug <paramref name="waits"/> on it; null otherwise, or when no path was kept.
+    /// </summary>
+    private TugWaitingPath? TakeBack(TugCandidate? kept, int warningsBefore, bool waits)
+    {
+        List<TugPlanWarning> raised = [.. _warnings.Skip(warningsBefore)];
+        DropWarningsFrom(warningsBefore);
+        return (kept is not null) && waits ? new TugWaitingPath(kept, raised) : null;
+    }
+
+    /// <summary>Puts the warnings of a path taken back on the plan again, and returns the path; null when there is none.</summary>
+    private TugCandidate? PutBack(TugWaitingPath? waiting)
+    {
+        if (waiting is null)
+        {
+            return null;
+        }
+
+        _warnings.AddRange(waiting.Warnings);
+        return waiting.Kept;
+    }
+
+    /// <summary>Whether nothing was kept, neighbours dropped a candidate, and no candidate only missed a pass-through hint.</summary>
+    private static bool OnlyNeighboursLeftNone(TugCandidate? kept, TugChoiceTally tally) =>
+        (kept is null) && tally.NeighbourDropped && !tally.HintDropped;
+
+    /// <summary>Takes back the warnings raised since the plan held <paramref name="count"/>: the path they were raised for is not flown.</summary>
+    private void DropWarningsFrom(int count) => _warnings.RemoveRange(count, _warnings.Count - count);
+
+    private static void LogRefused(ResolvedTugGoal goal, string refusal)
+    {
         if (Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug("Tug {Subject}: refused: {Refusal}", goal.Subject, refusal);
         }
+    }
+
+    /// <summary>
+    /// The candidate a goal keeps of those built for it, or null, with the tally of how they were judged; the goal's usual push
+    /// when it is planned around no aircraft (<see cref="NoteUsualTow"/>).
+    /// </summary>
+    private TugCandidate? KeptCandidate(ResolvedTugGoal goal, List<TugCandidate> candidates, bool offStand, out TugChoiceTally tally)
+    {
+        tally = Choose(goal, candidates, offStand);
+        TugCandidate? kept =
+            (IsKeptOffTheMovementArea(goal) ? KeepOffTheMovementArea(goal, tally, offStand) : tally.Best) ?? ForcedFallback(goal, tally, offStand);
+        NoteUsualTow(goal, kept);
+        return kept;
+    }
+
+    /// <summary>Puts a kept candidate's notes on the plan, then its moves.</summary>
+    private void NoteAndCommit(ResolvedTugGoal goal, TugCandidate kept, bool offStand)
+    {
+        if (goal.Shape == TugGoalShape.TaxiwayLine)
+        {
+            NoteLongPush(goal, kept);
+        }
+
+        if (_request.Forced)
+        {
+            NoteForcedOverrides(goal, kept, offStand);
+        }
+        else
+        {
+            NotePassedNeighbours(kept);
+        }
+
+        Commit(kept, goal);
+    }
+
+    /// <summary>How much longer than usual a straight push back may be made to pass an aircraft at its stand, feet.</summary>
+    private const double MaxLongerStraightFt = 100.0;
+
+    /// <summary>The step the straight push back is lengthened in, feet.</summary>
+    private const double LongerStraightStepFt = 10.0;
+
+    /// <summary>How far from the usual stop another stop on the goal's taxiway may lie, feet.</summary>
+    private const double OtherStopRangeFt = 400.0;
+
+    /// <summary>The most other stops on the goal's taxiway tried.</summary>
+    private const int MaxOtherStops = 4;
+
+    /// <summary>How far off the usual push's final line a longer push may end and still end on it, feet.</summary>
+    private const double SameLineFt = 3.0;
+
+    /// <summary>How far off the usual push's final facing a longer push may end and still end facing the same way, degrees.</summary>
+    private const double SameFacingDeg = 2.0;
+
+    /// <summary>
+    /// Plans a single-shape goal another way when its usual push swings into an aircraft at its stand, which will not move.
+    /// In order, the first that passes every rule a plain plan passes and keeps the floor from every aircraft at its stand:
+    /// the same push with a longer straight back (<see cref="LongerStraightCandidates"/>); a faced stop exactly where the
+    /// usual push ends; for a push onto a taxiway, the faced stop elsewhere on it with the shortest tow
+    /// (<see cref="ShortestOtherStop"/>). Refused, naming the aircraft, when none does.
+    /// </summary>
+    private bool TryPlanAround(ResolvedTugGoal goal, (TugCandidate Candidate, TugParkedNeighbour Blocker) usual, bool offStand, out string refusal)
+    {
+        refusal = string.Empty;
+        foreach (TugCandidate longer in LongerStraightCandidates(goal, usual.Candidate, offStand))
+        {
+            if (KeepsEveryRule(goal, longer, offStand))
+            {
+                LogPlannedAround(goal, usual.Blocker, longer.Template);
+                NoteAndCommit(goal, longer, offStand);
+                return true;
+            }
+        }
+
+        PushbackPose usualEnd = usual.Candidate.End;
+        TugOtherStop? other =
+            StopPlannedAt(goal, (usualEnd.Position, usualEnd.NoseTrueDeg, null), usual.Blocker, offStand)
+            ?? StopFacings(goal, usualEnd)
+                .Select(facingDeg => ShortestOtherStop(goal, usual, facingDeg, offStand))
+                .FirstOrDefault(s => s is not null);
+        if (other is not null)
+        {
+            // A stop on a node of the taxiway lies along it, whichever way the usual push met it.
+            bool namesItsApproach = usual.Candidate.TaxiwayApproach is not null;
+            other.Kept.TaxiwayApproach = other.Moved && namesItsApproach ? TugTaxiwayApproach.Alongside : usual.Candidate.TaxiwayApproach;
+            other.Kept.FacingJunction = usual.Candidate.FacingJunction;
+            LogPlannedAround(goal, usual.Blocker, $"a faced stop on {other.Where}: {other.Kept.Template}");
+            _warnings.AddRange(other.Warnings);
+            NoteReplannedStop(goal, other, usual);
+            NoteAndCommit(other.Goal, other.Kept, offStand);
+            return true;
+        }
+
+        refusal = SwingRefusal(goal, usual.Blocker);
         return false;
+    }
+
+    /// <summary>
+    /// The notes a push onto a taxiway gets for ending on a faced stop in place of its usual push: the long tow before it is
+    /// lined up, as the usual push would get (<see cref="NoteLongPush"/>), and a stop that faces another way
+    /// (<see cref="TugTurnedStopWarning"/>).
+    /// </summary>
+    private void NoteReplannedStop(ResolvedTugGoal goal, TugOtherStop other, (TugCandidate Candidate, TugParkedNeighbour Blocker) usual)
+    {
+        if (goal.Shape == TugGoalShape.TaxiwayLine)
+        {
+            NoteLongPush(goal, other.Kept);
+        }
+
+        PushbackPose end = other.Kept.End;
+        double usualNoseDeg = usual.Candidate.End.NoseTrueDeg;
+        if (other.Moved && FacesAnotherWay(end, usualNoseDeg))
+        {
+            _warnings.Add(new TugTurnedStopWarning(end, usualNoseDeg, usual.Blocker.Describe()));
+        }
+    }
+
+    /// <summary>
+    /// Whether a stop's nose lies <see cref="TugMovePlanner.TurnedStopDeg"/> or more off the usual push's and the note has two
+    /// compass words for them: facings exactly that far apart can round to one.
+    /// </summary>
+    private static bool FacesAnotherWay(PushbackPose end, double usualNoseTrueDeg) =>
+        (TugMovePlanner.AbsDiffDeg(end.NoseTrueDeg, usualNoseTrueDeg) >= TugMovePlanner.TurnedStopDeg)
+        && (GroundCommandHandler.NoseWord(end) != GroundCommandHandler.NoseWord(end with { NoseTrueDeg = usualNoseTrueDeg }));
+
+    /// <summary>
+    /// Whether a push made in place of the usual one passes every rule the usual one is kept by: its shape and path, the floor
+    /// from every aircraft at its stand and, for a goal kept off the movement area, the protected taxiways' object-free areas.
+    /// </summary>
+    private bool KeepsEveryRule(ResolvedTugGoal goal, TugCandidate candidate, bool offStand) =>
+        !Judge(goal, candidate, offStand).Dropped
+        && (!IsKeptOffTheMovementArea(goal) || IsClear(candidate))
+        && (FirstStandNeighbourFouled(candidate) is null);
+
+    private static void LogPlannedAround(ResolvedTugGoal goal, TugParkedNeighbour blocker, string instead)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("Tug {Subject}: the usual push swings into {Blocker}; planned {Instead}", goal.Subject, blocker.Describe(), instead);
+        }
+    }
+
+    private static string SwingRefusal(ResolvedTugGoal goal, TugParkedNeighbour neighbour) => $"Unable, {goal.Subject}{SwingsInto(neighbour)}";
+
+    private static string SwingsInto(TugParkedNeighbour neighbour) => $" would swing into {neighbour.Describe()}";
+
+    /// <summary>
+    /// The usual push with more straight push before its first turn, every <see cref="LongerStraightStepFt"/> up to
+    /// <see cref="MaxLongerStraightFt"/>, of those that end on the same line facing the same way. The extra straight is a move
+    /// of its own after the stand push-off, which a mid-push facing change is already flying and cannot lengthen. None when
+    /// the push opens with a pull or never turns: a longer straight then flies through the same poses.
+    /// </summary>
+    private IEnumerable<TugCandidate> LongerStraightCandidates(ResolvedTugGoal goal, TugCandidate usual, bool offStand)
+    {
+        List<TugMove> moves = [.. usual.Traces.Select(t => t.Move)];
+        if ((moves[0].Kind != PushbackLegKind.Push) || moves.All(m => m.Shape == TugMoveShape.Straight))
+        {
+            yield break;
+        }
+
+        int lead = offStand && (moves[0].Shape == TugMoveShape.Straight) ? 1 : 0;
+        for (double extraFt = LongerStraightStepFt; extraFt <= MaxLongerStraightFt; extraFt += LongerStraightStepFt)
+        {
+            TugCandidate candidate = NewCandidate($"{usual.Template}, {extraFt:F0} ft further straight back first", pushOff: null);
+            candidate.FacingJunction = usual.FacingJunction;
+            candidate.TaxiwayApproach = usual.TaxiwayApproach;
+            foreach (TugMove move in moves.Take(lead).Append(TugMove.Straight(PushbackLegKind.Push, extraFt)).Concat(moves.Skip(lead)))
+            {
+                candidate.Add(move);
+            }
+
+            if (EndsAsUsual(goal, candidate.End, usual.End))
+            {
+                yield return candidate;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a push ends facing as the usual one does and, for a push onto a taxiway or a node, on the line it ends on; a
+    /// push that only turns onto a facing has no line.
+    /// </summary>
+    private static bool EndsAsUsual(ResolvedTugGoal goal, PushbackPose end, PushbackPose usualEnd)
+    {
+        double offLineFt =
+            Math.Abs(GeoMath.SignedCrossTrackDistanceNm(end.Position, usualEnd.Position, new TrueHeading(usualEnd.NoseTrueDeg))) * GeoMath.FeetPerNm;
+        return (TugMovePlanner.AbsDiffDeg(end.NoseTrueDeg, usualEnd.NoseTrueDeg) <= SameFacingDeg)
+            && ((goal.Shape == TugGoalShape.Facing) || (offLineFt <= SameLineFt));
+    }
+
+    /// <summary>
+    /// A faced stop planned in place of a push: its goal, the candidate it keeps, the warnings choosing it raised, and whether
+    /// it lies elsewhere than where the usual push ends, with where that is for the log.
+    /// </summary>
+    private sealed record TugOtherStop(ResolvedTugGoal Goal, TugCandidate Kept, IReadOnlyList<TugPlanWarning> Warnings)
+    {
+        internal required bool Moved { get; init; }
+
+        internal required string Where { get; init; }
+    }
+
+    /// <summary>
+    /// The faced plan onto a stop in place of <paramref name="goal"/>'s usual push, or null when none keeps every floor;
+    /// the stop's <c>Elsewhere</c> names it, or is null where the usual push ends. <paramref name="blocker"/> is the aircraft the
+    /// usual push swings into.
+    /// </summary>
+    private TugOtherStop? StopPlannedAt(
+        ResolvedTugGoal goal,
+        (LatLon Position, double FacingTrueDeg, string? Elsewhere) stop,
+        TugParkedNeighbour blocker,
+        bool offStand
+    )
+    {
+        ResolvedTugGoal faced = goal with { Shape = TugGoalShape.Faced, Stop = stop.Position, FacingTrueDeg = stop.FacingTrueDeg };
+        int before = _warnings.Count;
+        if (KeptPastNeighbours(faced, offStand, blocker, firstSetTried: false, waiting: null) is not { } kept)
+        {
+            return null;
+        }
+
+        List<TugPlanWarning> raised = [.. _warnings.Skip(before)];
+        _warnings.RemoveRange(before, raised.Count);
+        return new TugOtherStop(faced, kept, raised) { Moved = stop.Elsewhere is not null, Where = stop.Elsewhere ?? "the usual stop" };
+    }
+
+    /// <summary>
+    /// The facings along the taxiway another stop may end on, in the order tried: the one the goal gives, or, for a bare push,
+    /// which gives none, the one the usual push ends on and then its reciprocal.
+    /// </summary>
+    private static double[] StopFacings(ResolvedTugGoal goal, PushbackPose usualEnd) =>
+        goal.Goal.Kind == TugGoalKind.StraightBackTo
+            ? [usualEnd.NoseTrueDeg, new TrueHeading(usualEnd.NoseTrueDeg + 180.0).Degrees]
+            : [goal.FacingTrueDeg];
+
+    /// <summary>Of the other stops on the goal's taxiway (<see cref="OtherStops"/>) that can be planned, the one with the shortest tow.</summary>
+    private TugOtherStop? ShortestOtherStop(
+        ResolvedTugGoal goal,
+        (TugCandidate Candidate, TugParkedNeighbour Blocker) usual,
+        double facingDeg,
+        bool offStand
+    ) =>
+        OtherStops(goal, usual.Candidate, facingDeg)
+            .Select(s => StopPlannedAt(goal, s, usual.Blocker, offStand))
+            .OfType<TugOtherStop>()
+            .MinBy(s => s.Kept.PathLengthFt);
+
+    /// <summary>
+    /// The other stops a push onto a named taxiway may end on: the nodes on the taxiway's straight edges within
+    /// <see cref="OtherStopRangeFt"/> of the usual stop, nearest first, at most <see cref="MaxOtherStops"/>, each facing
+    /// along the taxiway on the side of <paramref name="facingDeg"/>, or, for a push that faces another taxiway, toward the
+    /// junction with it, which is itself no such stop. A node the taxiway does not lead on from that way
+    /// (<see cref="LeadsToward"/>) is none either. None for a goal that names no taxiway, or for a push sent to a point
+    /// along the line.
+    /// </summary>
+    private IEnumerable<(LatLon Position, double FacingTrueDeg, string? Elsewhere)> OtherStops(
+        ResolvedTugGoal goal,
+        TugCandidate usual,
+        double facingDeg
+    )
+    {
+        if (
+            (_layout is null)
+            || (goal.Goal.Kind is not (TugGoalKind.TaxiwayLine or TugGoalKind.StraightBackTo))
+            || (goal.Goal.StopAt is not null)
+            || (goal.Goal.ThenAlong.Count > 0)
+        )
+        {
+            return [];
+        }
+
+        string taxiway = goal.Goal.TaxiwayName!;
+        GroundNode? junction = usual.FacingJunction;
+        return _layout
+            .Nodes.Values.Where(n => n.Edges.Any(e => (e is GroundEdge) && e.MatchesTaxiway(taxiway)))
+            .Where(n => n.Id != junction?.Id)
+            .Select(n => (Node: n, Ft: FeetBetween(n.Position, usual.End.Position)))
+            .Where(n => n.Ft <= OtherStopRangeFt)
+            .Select(n => (n.Node, n.Ft, TowardDeg: junction is null ? facingDeg : GeoMath.BearingTo(n.Node.Position, junction.Position)))
+            .Where(n => LeadsToward(n.Node, taxiway, n.TowardDeg))
+            .OrderBy(n => n.Ft)
+            .ThenBy(n => n.Node.Id)
+            .Take(MaxOtherStops)
+            .Select(n => (n.Node.Position, AlongTaxiwayDeg(n.Node, taxiway, n.TowardDeg), (string?)$"{taxiway} at node {n.Node.Id}"));
+    }
+
+    /// <summary>
+    /// Whether the taxiway leads on from <paramref name="node"/> within <see cref="AheadDeg"/> of <paramref name="towardDeg"/>: some
+    /// edge of it, straight or a fillet arc, leaves the node that way. <see cref="AlongTaxiwayDeg"/> cannot tell, since it turns
+    /// a bearing the other way round when the taxiway only runs away.
+    /// </summary>
+    internal static bool LeadsToward(GroundNode node, string taxiway, double towardDeg) =>
+        node
+            .Edges.Where(e => !e.IsRunwayCenterline && e.MatchesTaxiway(taxiway))
+            .Select(e => e is GroundArc arc ? arc.TangentBearingAt(node, node) : GeoMath.BearingTo(node.Position, e.OtherNode(node).Position))
+            .Any(leavingDeg => TugMovePlanner.AbsDiffDeg(leavingDeg, towardDeg) <= AheadDeg);
+
+    private static double AlongTaxiwayDeg(GroundNode node, string taxiway, double towardDeg) =>
+        AirportGroundLayout.GetEdgeBearingForTaxiway(node, taxiway, towardDeg) ?? towardDeg;
+
+    /// <summary>
+    /// The candidate a faced goal keeps, or null: the first kept, when it is planned around each of
+    /// <see cref="FacedStopNeighbours"/> in turn, that clears every aircraft over its whole path; with none, the first whose
+    /// path swings only into an aircraft held or holding, which the tug waits for. An aircraft at its stand that a path kept
+    /// swings into is in every set after it, and one held or holding in every set that counts those.
+    /// </summary>
+    /// <param name="goal">The faced goal.</param>
+    /// <param name="offStand">The goal is the plan's first and the plan starts on a stand.</param>
+    /// <param name="fouled">The aircraft the path tried before swings into, or null.</param>
+    /// <param name="firstSetTried">The goal's choice was just made against the request's own neighbours, the first set.</param>
+    /// <param name="waiting">The path tried before when it swings only into an aircraft held or holding, or null.</param>
+    private TugCandidate? KeptPastNeighbours(
+        ResolvedTugGoal goal,
+        bool offStand,
+        TugParkedNeighbour? fouled,
+        bool firstSetTried,
+        TugWaitingPath? waiting
+    )
+    {
+        List<TugParkedNeighbour> inTheWay = fouled is null ? [] : [fouled];
+        foreach (IReadOnlyList<TugParkedNeighbour> neighbours in FacedStopNeighbours(inTheWay, firstSetTried))
+        {
+            int warnings = _warnings.Count;
+            if (KeptAgainst(goal, neighbours, offStand) is not { } kept)
+            {
+                DropWarningsFrom(warnings);
+                continue;
+            }
+
+            TugParkedNeighbour? blocker = FirstStandNeighbourFouled(kept);
+            if ((blocker ?? FirstHeldNeighbourFouled(kept)) is not { } next)
+            {
+                return kept;
+            }
+
+            inTheWay.Add(next);
+            TugWaitingPath? taken = TakeBack(kept, warnings, waits: blocker is null);
+            waiting ??= taken;
+        }
+
+        return PutBack(waiting);
+    }
+
+    /// <summary>
+    /// How far from the start a distant neighbour may stand and still be planned around by a faced goal, feet: past the
+    /// longest push measured off a stand beside one. The path kept is judged against those beyond it all the same, and one it
+    /// swings into is planned around however far it stands.
+    /// </summary>
+    private const double FacedStopNeighbourRangeFt = 1200.0;
+
+    /// <summary>
+    /// The neighbours a faced goal is planned around, in the order tried: the request's parked ones, then the distant ones
+    /// near enough as well, then both without those held or holding, which the tug can wait for. Every set also holds the
+    /// aircraft in <paramref name="inTheWay"/>, the last set only those of them at their stands. That list is read when a set is
+    /// asked for, and each of the last two sets is given again for as long as the list has grown. No set is given twice, nor
+    /// the request's parked neighbours alone when <paramref name="parkedTried"/>.
+    /// </summary>
+    private IEnumerable<IReadOnlyList<TugParkedNeighbour>> FacedStopNeighbours(List<TugParkedNeighbour> inTheWay, bool parkedTried)
+    {
+        List<TugParkedNeighbour> near = [.. _request.ParkedNeighbours.Union(inTheWay)];
+        if (!parkedTried || (near.Count > _request.ParkedNeighbours.Count))
+        {
+            yield return near;
+        }
+
+        List<TugParkedNeighbour> inRange =
+        [
+            .. _request.ParkedNeighbours,
+            .. _request.DistantNeighbours.Where(n => FeetBetween(n.Position, _request.Start.Position) <= FacedStopNeighbourRangeFt),
+        ];
+        int tried = near.Count;
+        for (List<TugParkedNeighbour> all = [.. inRange.Union(inTheWay)]; all.Count > tried; all = [.. inRange.Union(inTheWay)])
+        {
+            tried = all.Count;
+            yield return all;
+        }
+
+        List<TugParkedNeighbour> atStand = [.. inRange.Where(n => n.AtStand)];
+        tried = atStand.Count < inRange.Count ? -1 : tried;
+        IEnumerable<TugParkedNeighbour> parkedAbout = atStand.Union(inTheWay.Where(n => n.AtStand));
+        for (List<TugParkedNeighbour> parked = [.. parkedAbout]; parked.Count > tried; parked = [.. parkedAbout])
+        {
+            tried = parked.Count;
+            yield return parked;
+        }
+    }
+
+    /// <summary>The candidate a goal keeps when it is planned around <paramref name="neighbours"/>, or null.</summary>
+    private TugCandidate? KeptAgainst(ResolvedTugGoal goal, IReadOnlyList<TugParkedNeighbour> neighbours, bool offStand)
+    {
+        _neighbours = neighbours;
+        TugCandidate? kept = TryBuildCandidates(goal, offStand, out List<TugCandidate> candidates, out _)
+            ? KeptCandidate(goal, candidates, offStand, out _)
+            : null;
+        _neighbours = _request.ParkedNeighbours;
+        return kept;
+    }
+
+    /// <summary>
+    /// The first aircraft at its stand, along the path, that a candidate passes inside the sweep floor a plain tow is held
+    /// to, of every one within reach of the path (<see cref="NeighboursInReach"/>); null when it keeps the floor from them all.
+    /// </summary>
+    private TugParkedNeighbour? FirstStandNeighbourFouled(TugCandidate candidate)
+    {
+        TugParkedNeighbour? first = FirstFouled(candidate, atStand: true);
+        StandNeighbourFouled |= first is not null;
+        return first;
+    }
+
+    /// <summary>
+    /// The first aircraft held or holding, along the path, that a candidate passes inside that floor, as
+    /// <see cref="FirstStandNeighbourFouled"/> finds one at its stand; null also when there is no candidate.
+    /// </summary>
+    private TugParkedNeighbour? FirstHeldNeighbourFouled(TugCandidate? candidate) =>
+        candidate is null ? null : FirstFouled(candidate, atStand: false);
+
+    private TugParkedNeighbour? FirstFouled(TugCandidate candidate, bool atStand)
+    {
+        TugParkedNeighbour? first = null;
+        double firstFt = double.MaxValue;
+        foreach (TugParkedNeighbour neighbour in NeighboursInReach(candidate.Traces).Where(n => n.AtStand == atStand))
+        {
+            double? foulFt = FirstFoulFt(candidate.Traces, neighbour, TightPass && atStand);
+            if (foulFt < firstFt)
+            {
+                (first, firstFt) = (neighbour, foulFt.Value);
+            }
+        }
+
+        return first;
+    }
+
+    /// <summary>The request's parked neighbours, and those of the distant ones the flown path comes within reach of.</summary>
+    private IEnumerable<TugParkedNeighbour> NeighboursInReach(IReadOnlyList<TugMoveTrace> traces) =>
+        _request.ParkedNeighbours.Concat(
+            _request.DistantNeighbours.Where(n => TugParkedNeighbours.IsWithinReachOfPath(_request.Footprint, traces, n.Position, n.Footprint))
+        );
+
+    /// <summary>
+    /// When a goal kept no candidate: the plan onto its dead-end stop (<see cref="DeadEndStopGoal"/>) when it has one and
+    /// a candidate onto it is kept, past an aircraft held or holding if need be, which the plan then names. The goal kept no
+    /// usual push, so the stop's is the one its tow is measured against (<see cref="MeasureUsualTow"/>). When only an aircraft
+    /// at its stand keeps the stop from being planned, the refusal names it; else the goal's refusal stands.
+    /// </summary>
+    private bool TryDeadEndStop(ResolvedTugGoal goal, List<TugCandidate> candidates, TugChoiceTally tally, bool offStand, out string refusal)
+    {
+        ResolvedTugGoal? deadEnd = DeadEndStopGoal(goal, candidates, tally);
+        if (deadEnd is not null)
+        {
+            MeasureUsualTow(deadEnd, offStand);
+            if (KeptPastNeighbours(deadEnd, offStand, fouled: null, firstSetTried: false, waiting: null) is { } kept)
+            {
+                refusal = string.Empty;
+                NoteAndCommit(deadEnd, kept, offStand);
+                return true;
+            }
+        }
+
+        TugParkedNeighbour? blocker = deadEnd is null ? null : StandNeighbourBlocking(deadEnd, offStand);
+        refusal = blocker is null ? Refusal(goal, tally) : SwingRefusal(goal, blocker);
+        LogRefused(goal, refusal);
+        return false;
+    }
+
+    /// <summary>
+    /// The aircraft at its stand that keeps a faced stop from being planned: the first one the plan made with no other
+    /// aircraft about swings into. Null when there is no such plan, so something else refused it.
+    /// </summary>
+    private TugParkedNeighbour? StandNeighbourBlocking(ResolvedTugGoal goal, bool offStand)
+    {
+        int warnings = _warnings.Count;
+        TugCandidate? alone = KeptAgainst(goal, [], offStand);
+        DropWarningsFrom(warnings);
+        return alone is null ? null : FirstStandNeighbourFouled(alone);
     }
 
     /// <summary>
@@ -2012,13 +2892,13 @@ internal sealed class TugPlanBuilder
 
     /// <summary>
     /// Every parked neighbour the kept candidate passes inside the sweep floor a plain tow is held to
-    /// (<see cref="NeighbourPass"/>): the push is still made — the tug creeps up and stops short of the neighbour — but
-    /// the RPO is told how close it will pass. A faced goal is left out: <see cref="NeighbourRefusal"/> has already
-    /// refused or dropped the candidates that swing into a neighbour there.
+    /// (<see cref="NeighbourPass"/>), of every one within reach of its path: the push is still made — the tug creeps up and
+    /// waits short of the neighbour — but the RPO is told. No goal keeps a candidate that passes an aircraft at its stand
+    /// this way (<see cref="TryPlanAround"/>, <see cref="TryPlanFaced"/>).
     /// </summary>
     private void NotePassedNeighbours(TugCandidate kept)
     {
-        foreach (TugParkedNeighbour neighbour in _request.ParkedNeighbours)
+        foreach (TugParkedNeighbour neighbour in NeighboursInReach(kept.Traces))
         {
             if (NeighbourPass(kept.Traces, neighbour) is { KeepsFloor: false, ClosestFt: double closestFt })
             {
@@ -2080,7 +2960,7 @@ internal sealed class TugPlanBuilder
 
     private TugCandidate NewForcedFallback(string template, TugMove? pushOff)
     {
-        var candidate = new TugCandidate(template, _request.Footprint, _end, _lastKind) { IsForcedFallback = true };
+        var candidate = new TugCandidate(template, FromHere()) { IsForcedFallback = true };
         if (pushOff is not null)
         {
             candidate.Add(pushOff);
@@ -2135,13 +3015,13 @@ internal sealed class TugPlanBuilder
     /// with any parked neighbour. Every other tow with a parked neighbour is ranked by the clearance band
     /// (<see cref="RanksWithinClearanceBand"/>), and one without by the usual keys alone (<see cref="IsBetter"/>).
     /// </summary>
-    private bool RanksPastNeighbours => _request.Forced && (_request.ParkedNeighbours.Count > 0);
+    private bool RanksPastNeighbours => _request.Forced && (_neighbours.Count > 0);
 
     /// <summary>
     /// Whether a goal's choice — the ranking's own (<see cref="Choose"/>) and the keep pools' (<see cref="BestClear"/>) —
     /// is ranked by the clearance band (<see cref="BestWithinClearanceBand"/>): a plain tow with any parked neighbour.
     /// </summary>
-    private bool RanksWithinClearanceBand => !_request.Forced && (_request.ParkedNeighbours.Count > 0);
+    private bool RanksWithinClearanceBand => !_request.Forced && (_neighbours.Count > 0);
 
     /// <summary>
     /// A forced tow's choice among <paramref name="candidates"/>: the neighbour ranking step
@@ -2214,7 +3094,7 @@ internal sealed class TugPlanBuilder
     {
         if (!_neighbourClearanceByCandidate.TryGetValue(candidate, out TugNeighbourClearance clearance))
         {
-            List<TugNeighbourClearance> passes = [.. _request.ParkedNeighbours.Select(n => NeighbourPass(candidate.Traces, n))];
+            List<TugNeighbourClearance> passes = [.. _neighbours.Select(n => NeighbourPass(candidate.Traces, n))];
             double closestFt = passes.Count == 0 ? double.MaxValue : passes.Min(p => p.ClosestFt);
             clearance = new TugNeighbourClearance(passes.All(p => p.KeepsFloor), closestFt)
             {
@@ -2240,16 +3120,26 @@ internal sealed class TugPlanBuilder
     /// (<see cref="TugNeighbourSweep.FirstFoulAlongFt"/>), and the closest its outline comes to the neighbour's over its
     /// whole path, feet (<see cref="TugNeighbourSweep.ClosestFt"/>), which capped at the pair's wingtip buffer
     /// (<see cref="GroundOutlineSweep.PairWingtipBufferFt"/>, the towed aircraft's design group and the neighbour's) is its
-    /// room.
+    /// room. Where the aircraft at their stands may be passed close (<see cref="TightPass"/>), theirs is capped at
+    /// <see cref="TugMovePlanner.TightPassBufferFt"/>: candidates that all keep that tie, and the plainest is flown, not the widest.
     /// </summary>
     private TugNeighbourClearance NeighbourPass(IReadOnlyList<TugMoveTrace> traces, TugParkedNeighbour neighbour)
     {
         double closestFt = TugNeighbourSweep.ClosestFt(traces, neighbour, _request.Start.Position, _request.Footprint);
         double bufferFt = GroundOutlineSweep.PairWingtipBufferFt(DesignGroupOf(_request.Footprint), DesignGroupOf(neighbour.Footprint));
-        bool keepsFloor =
-            TugNeighbourSweep.FirstFoulAlongFt(traces, neighbour, _request.Start.Position, _request.Footprint, RowClearanceFt(traces, neighbour))
-            is null;
-        return new TugNeighbourClearance(keepsFloor, closestFt) { RoomFt = Math.Min(closestFt, bufferFt) };
+        double roomCapFt = TightPass && neighbour.AtStand ? Math.Min(bufferFt, TugMovePlanner.TightPassBufferFt) : bufferFt;
+        bool keepsFloor = FirstFoulFt(traces, neighbour, tightPass: false) is null;
+        return new TugNeighbourClearance(keepsFloor, closestFt) { RoomFt = Math.Min(closestFt, roomCapFt) };
+    }
+
+    /// <summary>
+    /// Where the flown moves first come inside the floor from one parked neighbour
+    /// (<see cref="TugNeighbourSweep.FirstFoulAlongFt"/>), the smaller one when <paramref name="tightPass"/>; null when they keep it.
+    /// </summary>
+    private double? FirstFoulFt(IReadOnlyList<TugMoveTrace> traces, TugParkedNeighbour neighbour, bool tightPass)
+    {
+        double? anchorFt = TugNeighbourSweep.AnchorFt(RowClearanceFt(traces, neighbour), tightPass);
+        return TugNeighbourSweep.FirstFoulAlongFt(traces, neighbour, _request.Start.Position, _request.Footprint, anchorFt);
     }
 
     private static AirplaneDesignGroup DesignGroupOf(AircraftFootprint footprint) =>
@@ -2282,6 +3172,7 @@ internal sealed class TugPlanBuilder
     private void Commit(TugCandidate best, ResolvedTugGoal goal)
     {
         _moves.AddRange(best.Traces);
+        _usualSoFarFt = _usualTowFt.TryGetValue(goal.Index, out double usualFt) ? usualFt : _moves.Sum(m => m.PathLengthFt);
         if (best.FacingJunction is { } facingJunction)
         {
             _facingJunction = facingJunction;
@@ -2903,7 +3794,7 @@ internal sealed class TugPlanBuilder
         double travelRad = _end.TravelTrueDeg(PushbackLegKind.Push) * Math.PI / 180.0;
         double AlongFt(OutlinePoint p) => (p.EastFt * Math.Sin(travelRad)) + (p.NorthFt * Math.Cos(travelRad));
         double halfLengthFt = _request.Footprint.LengthFt / 2.0;
-        foreach (TugParkedNeighbour neighbour in _request.ParkedNeighbours)
+        foreach (TugParkedNeighbour neighbour in _neighbours)
         {
             var outline = GroundOutline.At(
                 frame.ToLocal(neighbour.Position),
@@ -2926,8 +3817,8 @@ internal sealed class TugPlanBuilder
     private IEnumerable<double> AwayFromNeighbourSides()
     {
         var travel = new TrueHeading(_end.TravelTrueDeg(PushbackLegKind.Push));
-        return _request
-            .ParkedNeighbours.Select(n => travel.SignedAngleTo(new TrueHeading(GeoMath.BearingTo(_end.Position, n.Position))))
+        return _neighbours
+            .Select(n => travel.SignedAngleTo(new TrueHeading(GeoMath.BearingTo(_end.Position, n.Position))))
             .Where(relativeDeg => Math.Abs(relativeDeg) is > 0.0 and < 180.0)
             .Select(relativeDeg => relativeDeg < 0.0 ? 1.0 : -1.0)
             .Distinct()
@@ -3275,7 +4166,7 @@ internal sealed class TugPlanBuilder
     /// <summary>A T3N candidate: <paramref name="lead"/>'s moves, then <paramref name="arrival"/>'s, flown from the plan's end.</summary>
     private TugCandidate Joined(TugCandidate lead, TugCandidate arrival)
     {
-        var joined = new TugCandidate($"T3N push-near, {arrival.Template}", _request.Footprint, _end, _lastKind) { PushNear = true };
+        var joined = new TugCandidate($"T3N push-near, {arrival.Template}", FromHere()) { PushNear = true };
         foreach (TugMoveTrace trace in lead.Traces.Concat(arrival.Traces))
         {
             joined.Add(trace.Move);
@@ -4659,7 +5550,7 @@ internal sealed class TugPlanBuilder
     {
         string named =
             ((pushOff is { } other) && (other != _standPushOff)) ? $"{template}, off a {other.Shape} push-off {DescribePushOff(other)}" : template;
-        var candidate = new TugCandidate(named, _request.Footprint, _end, _lastKind);
+        var candidate = new TugCandidate(named, FromHere());
         if (pushOff is not null)
         {
             candidate.Add(pushOff);
@@ -4667,6 +5558,9 @@ internal sealed class TugPlanBuilder
 
         return candidate;
     }
+
+    /// <summary>The path, not moved yet, every candidate starts from: where the plan has got to.</summary>
+    private TugFlownPath FromHere() => Paths.From(_request.Footprint, _end, _lastKind);
 
     private static string DescribePushOff(TugMove pushOff) =>
         pushOff.Shape == TugMoveShape.TurnTo ? $"to {pushOff.FacingTrueDeg:F0}°" : $"{pushOff.StraightDistanceFt:F0} ft";
@@ -4795,7 +5689,7 @@ internal sealed class TugPlanBuilder
         }
 
         double roomFt = (RoomRetryOvershootFactor * overshootFt) + RoomRetryPadFt;
-        var retry = new TugCandidate($"{candidate.Template}, {roomFt:F1} ft room before the reversal", _request.Footprint, _end, _lastKind)
+        var retry = new TugCandidate($"{candidate.Template}, {roomFt:F1} ft room before the reversal", FromHere())
         {
             WanderBoundedByOverswing = candidate.WanderBoundedByOverswing,
         };
@@ -4892,18 +5786,19 @@ internal sealed class TugPlanBuilder
     }
 
     /// <summary>
-    /// Why a candidate is dropped: the shape rule it breaks (the travel budget, the stand push-off rule, the run
-    /// wander, the end tolerance or the overshoot), the pass-through hint it misses (<see cref="HintMissReason"/>, a step
-    /// apart from the refusals), and the flown-path rule it breaks. All null when it survives. The hint step comes before
-    /// the flown path: a candidate that misses a hint was never a way to fly the move, so its path is not checked. Every
-    /// other flyable candidate's path is, even one already dropped for its shape, so the log shows what it would have
-    /// crossed; only a shape-sound candidate's path hit can become the refusal.
+    /// Why a candidate is dropped: its length (<see cref="LengthDropReason"/>), with nothing else of it judged; else the shape
+    /// rule it breaks (the stand push-off rule, the run wander, the end tolerance or the overshoot), the pass-through hint it
+    /// misses (<see cref="HintMissReason"/>, a step apart from the refusals), and the flown-path rule it breaks. All null when
+    /// it survives. The hint step comes before the flown path: a candidate that misses a hint was never a way to fly the move,
+    /// so its path is not checked. Every other flyable candidate's path is, even one already dropped for its shape, so the log
+    /// shows what it would have crossed; only a shape-sound candidate's path hit can become the refusal.
     /// </summary>
     private TugVerdict Judge(ResolvedTugGoal goal, TugCandidate candidate, bool offStand)
     {
-        if (!candidate.Flyable)
+        candidate.CountJudged();
+        if (LengthDropReason(goal, candidate) is { } tooLong)
         {
-            return new TugVerdict("a move ran past its travel budget", null, null, null);
+            return new TugVerdict(tooLong, null, null, null);
         }
 
         (string? shapeReason, double? finalPullOvershootFt) = ShapeDropReason(goal, candidate, offStand);
@@ -4912,12 +5807,37 @@ internal sealed class TugPlanBuilder
             return new TugVerdict(shapeReason, null, finalPullOvershootFt, hintMiss);
         }
 
-        string? markedPoint = goal.Goal.Kind == TugGoalKind.FreePose ? goal.Name : null;
-        TugPathRefusal? path =
-            _pathCheck?.Check(candidate.Traces, goal.Judging, (goal.Subject, markedPoint), _request.Forced)
-            ?? (_request.Forced ? null : NeighbourRefusal(goal, candidate));
+        TugPathRefusal? path = PavementRefusal(goal, candidate) ?? (_request.Forced ? null : NeighbourRefusal(goal, candidate));
         return new TugVerdict(shapeReason, path, finalPullOvershootFt, null);
     }
+
+    /// <summary>
+    /// The flown-path rule a candidate breaks (<see cref="TugPathCheck.Check"/>), or null when it breaks none or there is no
+    /// layout: judged once for each path and goal (<see cref="TugFlownPath.PavementRefusal"/>).
+    /// </summary>
+    private TugPathRefusal? PavementRefusal(ResolvedTugGoal goal, TugCandidate candidate)
+    {
+        if (_pathCheck is not { } check)
+        {
+            return null;
+        }
+
+        TugTaxiwayJudging judging = goal.Judging;
+        (string Subject, string? MarkedPoint) naming = (goal.Subject, goal.Goal.Kind == TugGoalKind.FreePose ? goal.Name : null);
+        return candidate.Path.PavementRefusal(
+            TugPavementQuestion.Of(judging, naming, _request.Forced),
+            () => check.Check(candidate.Traces, judging, naming, _request.Forced)
+        );
+    }
+
+    /// <summary>
+    /// Why a candidate is too long to be a way to fly the move, or null: a move ran past its travel budget, or the tow is much
+    /// longer than the goal's usual push (<see cref="TowsTooFar"/>).
+    /// </summary>
+    private string? LengthDropReason(ResolvedTugGoal goal, TugCandidate candidate) =>
+        !candidate.Flyable ? "a move ran past its travel budget"
+        : TowsTooFar(goal, candidate) ? $"it tows over {TugMovePlanner.MaxReplannedTowExtraFt:F0} ft further than the usual push"
+        : null;
 
     /// <summary>
     /// The shape rule a candidate breaks, by its goal's shape: a faced goal's (<see cref="FacedDropReason"/>), with its final
@@ -5048,13 +5968,15 @@ internal sealed class TugPlanBuilder
     /// the run <c>GroundConflictDetector</c> brakes for as that move begins — against the same floor the detector
     /// anchors to that move's start pose, so the planner and the detector cannot disagree about which swing is flyable.
     ///
-    /// <para>Only a <see cref="TugGoalShape.Faced"/> goal is judged this way, because only it has templates to choose
-    /// between: dropping the one that swings into a neighbour leaves the others. The single-shape goals — a bare push,
-    /// a push straight back to a taxiway, a line capture, a facing — have nothing to fall back on, and refusing them
-    /// would take away the tug's own answer to a blocked alley, which is to creep up and stop short of the aircraft in
-    /// it (<see cref="GroundConflictDetector"/>'s outline stop). Those keep going to the tug.</para>
+    /// <para>Only a <see cref="TugGoalShape.Faced"/> goal's candidates are judged this way, because only it has templates to
+    /// choose between: dropping the one that swings into a neighbour leaves the others, and when none is left the goal is
+    /// planned again past them (<see cref="TryPlanFaced"/>). The single-shape goals — a bare push,
+    /// a push straight back to a taxiway, a line capture, a facing — are judged once, on the candidate kept: one that swings
+    /// into an aircraft at its stand, which will not move, is planned another way or refused (<see cref="TryPlanAround"/>);
+    /// one that swings into an aircraft held or holding goes to the tug, which creeps up and waits short of it
+    /// (<see cref="GroundConflictDetector"/>'s outline stop).</para>
     ///
-    /// <para>Limiting the check to faced goals is a judgement call: the towing references — AC 00-65A §11.9 and §11.17 —
+    /// <para>Dropping only a faced goal's candidates is a judgement call: the towing references — AC 00-65A §11.9 and §11.17 —
     /// leave the swing to the wing walkers and the tug crew and give no rule for which move to refuse, and the 7110.65
     /// and the AIM say nothing about towing at all.</para>
     /// </summary>
@@ -5064,7 +5986,7 @@ internal sealed class TugPlanBuilder
     private TugPathRefusal? NeighbourRefusal(ResolvedTugGoal goal, TugCandidate candidate)
     {
         IReadOnlyList<TugMoveTrace> traces = candidate.Traces;
-        if ((goal.Shape != TugGoalShape.Faced) || (_request.ParkedNeighbours.Count == 0))
+        if ((goal.Shape != TugGoalShape.Faced) || (_neighbours.Count == 0))
         {
             return null;
         }
@@ -5079,12 +6001,12 @@ internal sealed class TugPlanBuilder
             }
 
             var moverSize = GroundOutlineSize.Of(_request.Footprint, towedNoseFirst: traces[i].Move.Kind == PushbackLegKind.Pull);
-            foreach (TugParkedNeighbour neighbour in _request.ParkedNeighbours)
+            foreach (TugParkedNeighbour neighbour in _neighbours)
             {
                 GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(
                     path,
                     path[0].Pose,
-                    RowClearanceFt(traces, neighbour),
+                    TugNeighbourSweep.AnchorFt(RowClearanceFt(traces, neighbour), TightPass && neighbour.AtStand),
                     frame,
                     moverSize,
                     neighbour.Position,
@@ -5111,12 +6033,8 @@ internal sealed class TugPlanBuilder
                         foul.AlongFt
                     );
                 }
-                return new TugPathRefusal(
-                    TugPathSeverity.ParkedNeighbour,
-                    $"Unable, {goal.Subject} would swing into {neighbour.Describe()}",
-                    null,
-                    null
-                );
+                StandNeighbourFouled |= neighbour.AtStand;
+                return new TugPathRefusal(TugPathSeverity.ParkedNeighbour, SwingRefusal(goal, neighbour), null, null);
             }
         }
 

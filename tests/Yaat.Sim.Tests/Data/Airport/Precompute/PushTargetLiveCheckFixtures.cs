@@ -91,12 +91,6 @@ internal static class PushTargetLiveCheckFixtures
     /// <summary>How long the held push is ticked in one-second ticks, long past the time an unheld push from gate 26 takes.</summary>
     internal const int HoldSeconds = 120;
 
-    /// <summary>The phase a push held short of its neighbour stays in.</summary>
-    internal const string PushbackPhaseName = "Pushback";
-
-    /// <summary>The most ground speed a held push may read at the end of the hold, kt: at rest, not creeping.</summary>
-    internal const double HeldSpeedKts = 0.5;
-
     internal static readonly Lazy<DesignGroupEnvelopes> Envelopes = new(DesignGroupEnvelopes.LoadShipped);
 
     internal static readonly Lazy<Dictionary<string, FaaAircraftRecord>> PinnedRecords = new(PushTargetPlannerTests.PinnedRecords);
@@ -110,15 +104,18 @@ internal static class PushTargetLiveCheckFixtures
     internal static bool SameMoves(TugPlan plan, PrecomputedPushTarget target) => plan.Moves.Select(PushMoveEntry.From).SequenceEqual(target.Moves);
 
     internal static PushTargetLiveCheckRequest Request(
+        AirportGroundLayout layout,
         NeighbourCandidate subject,
         AircraftFootprint actual,
         IReadOnlyList<NeighbourCandidate> others
     ) =>
         new()
         {
+            Layout = layout,
             Subject = subject,
             Actual = actual,
             Others = others,
+            Replans = new PushReplanMemo(),
         };
 
     /// <summary>

@@ -6450,6 +6450,7 @@ public static partial class GroundCommandHandler
             MovementArea = groundLayout is null ? null : MovementAreaClassification.For(groundLayout),
             Goals = [target.Goal],
             ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
+            DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
             FinalFacingTrueDeg = target.FinalFacingTrueDeg,
             PreviousKind = null,
             Forced = push.Forced,
@@ -6788,9 +6789,26 @@ public static partial class GroundCommandHandler
             TugLongTowWarning tow => $"(tows {tow.TowFt:F0} ft; long push)",
             TugLongPushWarning longPush => $"(taxiway {longPush.Taxiway} is {longPush.DistanceFt:F0} ft away; long push)",
             TugPassesNeighbourWarning passes => $"(holds short of {passes.Callsign})",
+            TugPassesCloseWarning close => $"(passes close to {close.Aircraft})",
+            TugTurnedStopWarning turned => TurnedStopNote(turned),
             TugStopsInTaxiwayClearanceWarning stops => $"(stops in taxiway {stops.Taxiway}'s clearance)",
             _ => throw new InvalidOperationException($"No push readback note for a {warning.Kind} warning"),
         };
+
+    /// <summary>
+    /// The RPO note for a push moved to another stop that faces another way, both ways as the compass word of the magnetic
+    /// heading: <c>(ends facing north, not south, to clear UAL300 at F10)</c>.
+    /// </summary>
+    private static string TurnedStopNote(TugTurnedStopWarning turned)
+    {
+        string faces = NoseWord(turned.End);
+        string usual = NoseWord(turned.End with { NoseTrueDeg = turned.UsualNoseTrueDeg });
+        return $"(ends facing {faces}, not {usual}, to clear {turned.Aircraft})";
+    }
+
+    /// <summary>The way a pose's nose points, as the 8-point compass word of its magnetic heading.</summary>
+    internal static string NoseWord(PushbackPose pose) =>
+        GroundCommandParser.CardinalWord(new MagneticHeading(MagneticDeclination.TrueToMagnetic(pose.NoseTrueDeg, pose.Position)));
 
     private static string FootprintPartName(TugFootprintPart part) =>
         part switch
@@ -6889,14 +6907,7 @@ public static partial class GroundCommandHandler
     /// A bare <c>PUSH</c>: <c>Push straight back</c>, with the nose the plan ends on for the RPO as the 8-point compass
     /// word of its magnetic heading (<c>(nose west)</c>).
     /// </summary>
-    private static PushReadback StraightBackReadback(TugPlan plan)
-    {
-        double noseMagneticDeg = MagneticDeclination.TrueToMagnetic(plan.End.NoseTrueDeg, plan.End.Position);
-        return new PushReadback(
-            PushReadbackPhrases.StraightBack(),
-            $"(nose {GroundCommandParser.CardinalWord(new MagneticHeading(noseMagneticDeg))})"
-        );
-    }
+    private static PushReadback StraightBackReadback(TugPlan plan) => new(PushReadbackPhrases.StraightBack(), $"(nose {NoseWord(plan.End)})");
 
     /// <summary>
     /// A bare <c>PUSH &lt;taxiway&gt;</c>, read back as the plan reaches the taxiway: <c>Push onto A, nose along A</c> for
@@ -7458,6 +7469,7 @@ public static partial class GroundCommandHandler
             MovementArea = groundLayout is null ? null : MovementAreaClassification.For(groundLayout),
             Goals = [amended.Goal],
             ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
+            DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
             FinalFacingTrueDeg = amended.FinalFacingTrueDeg,
             PreviousKind = LastTugMotionKind(pushOff),
             Forced = push.Forced,
@@ -7473,6 +7485,7 @@ public static partial class GroundCommandHandler
         phases.ReplaceUpcoming(TugMovePhases(plan, true, new TugTow(terminus, null, PushPlanKind.None, push.Forced), 1));
         MarkRunningPushOff(pushOff, plan, terminus.EndTaxiway);
         aircraft.Ground.ForcedTowIgnoresParked = push.Forced;
+        aircraft.Ground.SetTowTightPasses(plan.TightPasses);
         LogForcedOverrides(aircraft, plan);
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -7601,6 +7614,7 @@ public static partial class GroundCommandHandler
             MovementArea = MovementAreaClassification.For(groundLayout),
             Goals = goals,
             ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
+            DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
             FinalFacingTrueDeg = finalFacingTrueDeg,
             PreviousKind = LastTugMotionKind(aircraft.Phases.CurrentPhase),
             Forced = move.Forced,
@@ -7698,6 +7712,18 @@ public static partial class GroundCommandHandler
         listAircraft is null ? [] : TugParkedNeighbours.Build(NeighbourCandidate.From(aircraft), listAircraft().Select(NeighbourCandidate.From));
 
     /// <summary>
+    /// The parked or held aircraft beyond those of <see cref="ParkedNeighboursNear"/>, built by
+    /// <see cref="TugParkedNeighbours.BuildDistant"/>. Empty when the caller has no view of the other aircraft.
+    /// </summary>
+    private static IReadOnlyList<TugParkedNeighbour> ParkedNeighboursBeyond(
+        AircraftState aircraft,
+        Func<IReadOnlyList<AircraftState>>? listAircraft
+    ) =>
+        listAircraft is null
+            ? []
+            : TugParkedNeighbours.BuildDistant(NeighbourCandidate.From(aircraft), listAircraft().Select(NeighbourCandidate.From));
+
+    /// <summary>
     /// Why a planned tug move may not be installed: the aircraft's <see cref="GroundOutline"/> already touches or
     /// overlaps a parked or held neighbour's where it stands — their clearance is under
     /// <see cref="GroundOutlineSweep.OutlineClearanceSlackFt"/>, the same half-foot of sampling and rounding noise
@@ -7784,6 +7810,7 @@ public static partial class GroundCommandHandler
         // tow begins, the same pose the planner judged it from (TugRequest.Start).
         aircraft.Ground.ForcedTowIgnoresParked = tow.Forced;
         aircraft.Ground.TowRowAnchor = rowAnchor;
+        aircraft.Ground.SetTowTightPasses(plan.TightPasses);
         LogForcedOverrides(aircraft, plan);
         switch (terminus.Kind)
         {

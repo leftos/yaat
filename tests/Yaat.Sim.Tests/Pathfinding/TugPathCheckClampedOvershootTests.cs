@@ -113,6 +113,7 @@ public partial class TugPathCheckClampedOvershootTests
             TrueHeadingDeg = new TrueHeading(pushDeg + 90.0).Degrees,
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
+            AtStand = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -365,6 +366,7 @@ public partial class TugPathCheckClampedOvershootTests
             MovementArea = null,
             Goals = [goal],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

@@ -161,6 +161,7 @@ public class PushmHintE2ETests(ITestOutputHelper output)
             MovementArea = MovementAreaClassification.For(layout),
             Goals = goals,
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

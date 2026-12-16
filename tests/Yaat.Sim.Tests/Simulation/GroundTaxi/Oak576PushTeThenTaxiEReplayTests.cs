@@ -1,70 +1,62 @@
 using Xunit;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 
 namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
 /// <summary>
-/// YAAT-576, replayed from the OAK S1-OAK-5 bundle: SWA919's <c>PUSH TE</c> off stand 20 stopped beside SWA2436, parked at
-/// stand 23, and the <c>TAXI $E</c> at t=815 routed through stand 23's parking node, where the conflict detector held SWA919
-/// for the rest of the session with no reason on its datablock. The taxi now starts clear of the occupied stand and gets going.
+/// Replayed from the OAK S1-OAK-5 bundle: SWA919's <c>PUSH TE; TAXI $E</c> off stand 20 (t=253) used to
+/// stop beside SWA2436, parked at stand 23, and wait for it for good. The push now goes round SWA2436 to the same stop, and the
+/// chained taxi carries SWA919 to spot E with nothing more from the controller. The taxi start beside an occupied stand is
+/// <see cref="TaxiStartOccupiedStandTests"/>'s.
 /// </summary>
 public class Oak576PushTeThenTaxiEReplayTests(ITestOutputHelper output)
 {
     private const string RecordingPath = "TestData/oak576-push-te-parked-neighbour-recording.yaat-bug-report-bundle.zip";
     private const string Callsign = "SWA919";
     private const string ParkedCallsign = "SWA2436";
-    private const string OccupiedStand = "23";
 
-    /// <summary>One second after the recorded <c>TAXI $E</c> (t=815.0).</summary>
-    private const double AfterTaxiSecond = 816;
+    /// <summary>The recorded <c>SQ; SQNORM; PUSH TE; TAXI $E</c>.</summary>
+    private const int PushSecond = 253;
 
-    /// <summary>The last second checked: the recording stalled SWA919 from about t=840 for good.</summary>
+    /// <summary>SWA919 is at spot E from t=726, once QXE2225 ahead of it taxies off the spot at t=708.</summary>
     private const int LastSecond = 960;
 
-    /// <summary>How far SWA919 must get from where the TAXI found it: well past the 64 ft to stand 23 it stalled inside.</summary>
-    private const double MinDistanceCoveredFt = 300.0;
+    /// <summary>Half a B737's length, which puts the nosewheel on the spot, and a little over.</summary>
+    private const double AtSpotFt = 65.0;
 
     [Fact]
-    public void PushTeThenTaxiE_NeverStallsAgainstParkedNeighbour()
+    public void PushTeThenTaxiE_ReachesSpotEWithoutWaitingForTheParkedNeighbour()
     {
-        SessionRecording? recording = RecordingLoader.Load(RecordingPath);
+        SessionRecording? recording = RecordingLoader.LoadFresh(RecordingPath);
         TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("TAXI $E starting clear of the occupied stand 23");
+        var groundData = RecordingGroundData.Evergreen("PUSH TE; TAXI $E off stand 20 passing the occupied stand 23");
         if ((recording is null) || (TestVnasData.NavigationDb is null) || (groundData.GetLayout("OAK") is not { } layout))
         {
             return;
         }
 
+        // The operator's BREAKs and second TAXI $E were the way out of the stall this test forbids.
+        recording.Actions.RemoveAll(a => (a is RecordedCommand { Callsign: Callsign }) && (a.ElapsedSeconds > PushSecond + 1));
+        GroundNode spot = layout.FindSpotNodeByName("E") ?? throw new InvalidOperationException("OAK has no spot E");
         var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped());
-        engine.Replay(recording, AfterTaxiSecond);
-
+        engine.Replay(recording, PushSecond);
         AircraftState aircraft = Assert.IsType<AircraftState>(engine.FindAircraft(Callsign));
-        TaxiRoute route = Assert.IsType<TaxiRoute>(aircraft.Ground.AssignedTaxiRoute);
-        GroundNode stand = layout.FindParkingByName(OccupiedStand) ?? throw new InvalidOperationException($"OAK has no stand {OccupiedStand}");
-        output.WriteLine($"route at t={AfterTaxiSecond}: {route.ToSummary()}");
-        Assert.DoesNotContain(route.Segments, s => (s.FromNodeId == stand.Id) || (s.ToNodeId == stand.Id));
-
-        LatLon taxiFrom = aircraft.Position;
-        double farthestFt = 0;
-        for (int t = (int)AfterTaxiSecond + 1; t <= LastSecond; t++)
+        for (int t = PushSecond + 1; t <= LastSecond; t++)
         {
             engine.ReplayOneSecond();
             aircraft = Assert.IsType<AircraftState>(engine.FindAircraft(Callsign));
-            farthestFt = Math.Max(farthestFt, GeoMath.DistanceNm(taxiFrom, aircraft.Position) * GeoMath.FeetPerNm);
-            if ((t % 10) == 0)
-            {
-                output.WriteLine(
-                    $"t={t} {aircraft.Phases?.CurrentPhase?.Name} gs={aircraft.GroundSpeed:F1} lim={aircraft.Ground.SpeedLimit} "
-                        + $"yield={aircraft.Ground.AutoYieldTarget} from={farthestFt:F0}ft"
-                );
-            }
+            Assert.True(
+                aircraft.Ground.AutoYieldTarget != ParkedCallsign,
+                $"t={t}: {Callsign} in '{aircraft.Phases?.CurrentPhase?.Name}' waits for {ParkedCallsign}, parked at its stand"
+            );
         }
 
-        Assert.True(
-            farthestFt >= MinDistanceCoveredFt,
-            $"{Callsign} got only {farthestFt:F0} ft from where TAXI $E found it by t={LastSecond}: stalled beside {ParkedCallsign}"
-        );
+        double offSpotFt = GeoMath.DistanceNm(aircraft.Position, spot.Position) * GeoMath.FeetPerNm;
+        output.WriteLine($"t={LastSecond}: {aircraft.Phases?.CurrentPhase?.Name}, {offSpotFt:F0} ft from spot E");
+        Assert.IsType<HoldingInPositionPhase>(aircraft.Phases?.CurrentPhase);
+        Assert.True(offSpotFt <= AtSpotFt, $"{Callsign} stands {offSpotFt:F0} ft from spot E at t={LastSecond}");
     }
 }

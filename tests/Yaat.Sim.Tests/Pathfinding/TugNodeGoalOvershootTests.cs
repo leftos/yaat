@@ -340,7 +340,7 @@ public class TugNodeGoalOvershootTests
         _output.WriteLine($"{layout.AirportId} {goal.Label} (node {node.Id})");
         var start = new PushbackPose(Project(node.Position, 0.0, StartBackFt), 0.0);
 
-        ResolvedTugGoal resolved = new TugPlanBuilder(layout, OffStand(layout, start, Narrowbody, goal)).ResolvedGoal(0);
+        ResolvedTugGoal resolved = new TugPlanBuilder(layout, OffStand(layout, start, Narrowbody, goal)) { TightPass = false }.ResolvedGoal(0);
 
         var edgeNames = new HashSet<string>(node.Edges.SelectMany(RampLaneReposition.EdgeNames), StringComparer.OrdinalIgnoreCase);
         Assert.Equal(TugGoalShape.ToNode, resolved.Shape);
@@ -537,7 +537,7 @@ public class TugNodeGoalOvershootTests
     )
     {
         TugRequest request = OffStand(layout, start, footprint, goal);
-        ResolvedTugGoal resolved = new TugPlanBuilder(layout, request).ResolvedGoal(0);
+        ResolvedTugGoal resolved = new TugPlanBuilder(layout, request) { TightPass = false }.ResolvedGoal(0);
         var check = new TugPathCheck(layout, request.MovementArea!, footprint, start.Position);
         string? markedPoint = goal.Kind == TugGoalKind.FreePose ? resolved.Name : null;
         TugPathRefusal? refusal = check.Check(traces, resolved.Judging, (resolved.Subject, markedPoint), forced: false);
@@ -749,6 +749,7 @@ public class TugNodeGoalOvershootTests
             MovementArea = MovementAreaClassification.For(layout),
             Goals = [goal],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

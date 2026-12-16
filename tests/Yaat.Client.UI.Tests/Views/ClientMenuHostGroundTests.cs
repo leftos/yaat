@@ -37,6 +37,9 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
     /// <summary>The B738 parked on gate 27, beside gate 26's pushes onto TE and TC.</summary>
     internal const string Gate27Neighbour = "SWA27";
 
+    /// <summary>The A320 parked on stand 9, which leaves an A333 on stand 7 no way onto S.</summary>
+    internal const string Stand9Neighbour = "FFT2196";
+
     /// <summary>How long a test waits for a background live plan to land: a hang guard a passing run never reaches.</summary>
     internal static readonly TimeSpan SettleHangGuard = TimeSpan.FromMinutes(5);
 
@@ -295,9 +298,11 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
         Assert.NotEmpty(live.Targets);
         var request = new PushTargetLiveCheckRequest
         {
+            Layout = main.Ground.DomainLayout!,
             Subject = GroundViewModel.TugCandidateOf(target),
             Actual = AircraftFootprint.FromType(target.AircraftType),
             Others = [GroundViewModel.TugCandidateOf(target)],
+            Replans = new PushReplanMemo(),
         };
         return
         [
@@ -334,22 +339,54 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
     }
 
     /// <summary>
-    /// A B738 parked on gate 27 sits beside gate 26's pushes onto TE and TC: the live check blocks both on it, from the
-    /// seed at once and from the live plan once it lands.
+    /// An A320 parked on stand 9 leaves an A333 on stand 7 no path onto S: once the check ends, the push is blocked by it.
     /// </summary>
     [AvaloniaFact]
     public async Task PushbackTargets_ParkedNeighbour_GreysTheTargetAndNamesIt()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        (_, _, ClientMenuHost host) = AtStand7BesideStand9(_seedCopy.NewSeed());
+
+        PushTargetList list = host.GetPushbackTargets(Callsign);
+
+        await list.Settled.WaitAsync(SettleHangGuard, TestContext.Current.CancellationToken);
+        Assert.Equal(Stand9Neighbour, Assert.Single(list.Targets, t => t.Command == "PUSH S").BlockedBy);
+    }
+
+    /// <summary>
+    /// The list comes back before any push is checked against the aircraft about: the push stand 9's A320 ends up refusing
+    /// is listed available, and names the A320 once the check ends, in the one change the list raises.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task PushbackTargets_RefusedPush_IsAvailableUntilItsCheckEnds()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        (_, _, ClientMenuHost host) = AtStand7BesideStand9(_seedCopy.NewSeed());
+
+        PushTargetList list = host.GetPushbackTargets(Callsign);
+        int changes = 0;
+        list.Changed += () => changes++;
+
+        Assert.False(list.Settled.IsCompleted);
+        Assert.Null(Assert.Single(list.Targets, t => t.Command == "PUSH S").BlockedBy);
+
+        await list.Settled.WaitAsync(SettleHangGuard, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Stand9Neighbour, Assert.Single(list.Targets, t => t.Command == "PUSH S").BlockedBy);
+        Assert.Equal(1, changes);
+    }
+
+    /// <summary>A B738 on gate 27 does not block gate 26's push onto TE: it is planned past, so the row ends available.</summary>
+    [AvaloniaFact]
+    public async Task PushbackTargets_ParkedNeighbourThePushPasses_EndsAvailable()
     {
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
         (_, _, ClientMenuHost host) = AtGate26(_seedCopy.NewSeed(), ParkedAt("27", Gate27Neighbour));
 
         PushTargetList list = host.GetPushbackTargets(Callsign);
 
-        Assert.Equal(Gate27Neighbour, Assert.Single(list.Targets, t => t.Command == "PUSH TE").BlockedBy);
-        Assert.Equal(Gate27Neighbour, Assert.Single(list.Targets, t => t.Command == "PUSH TC").BlockedBy);
-
         await list.Settled.WaitAsync(SettleHangGuard, TestContext.Current.CancellationToken);
-        Assert.Equal(Gate27Neighbour, Assert.Single(list.Targets, t => t.Command == "PUSH TE").BlockedBy);
+        Assert.Null(Assert.Single(list.Targets, t => t.Command == "PUSH TE").BlockedBy);
     }
 
     [AvaloniaFact]
@@ -1840,6 +1877,16 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
         MainViewModel main = OakMain(target, others);
         main.Ground.SetPushTargetSeedForTesting(seed);
         return (target, main, new ClientMenuHost(main, target, new Border()));
+    }
+
+    /// <summary>An A333 parked on OAK stand 7 with <see cref="Stand9Neighbour"/> on stand 9, as <see cref="AtStand"/> sets it up.</summary>
+    internal static (AircraftModel Target, MainViewModel Main, ClientMenuHost Host) AtStand7BesideStand9(PushTargetSeed seed)
+    {
+        AircraftModel neighbour = ParkedAt("9", Stand9Neighbour);
+        neighbour.AircraftType = "A320";
+        (AircraftModel Target, MainViewModel Main, ClientMenuHost Host) at = AtStand("7", seed, neighbour);
+        at.Target.AircraftType = "A333";
+        return at;
     }
 
     /// <summary>A B738 parked on the named OAK stand on its heading, at parking with its parking spot named.</summary>

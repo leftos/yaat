@@ -326,6 +326,53 @@ public class GroundRulesTests
     }
 
     /// <summary>
+    /// An A333 on OAK 7 asking for a push, the A320 on 9 leaving it no way out onto S: the rule plans each blocked target
+    /// past the A320 once for as long as nothing moves, and once more when the A320 has.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_UnchangedWait_PlansPastTheParkedAircraftOnce()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(ParkedAt("7", "A333", "430"), _zoa, 7, [ground]);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AircraftState blocker = ParkedOnTopOf(aircraft);
+        GroundNode stand9 = engine.ResolveGroundLayout(aircraft)!.FindParkingByName("9")!;
+        blocker.AircraftType = "A320";
+        blocker.Position = stand9.Position;
+        blocker.TrueHeading = stand9.TrueHeading!.Value;
+        blocker.Ground.ParkingSpot = "9";
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+        double now = engine.Scenario!.ElapsedSeconds;
+
+        rule.Evaluate(probe.Scope([aircraft, blocker], now));
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + AiPacing.ThinkMaxSeconds));
+        AiCommandRequest standby = Assert.Single(probe.Sink.Issued);
+        Assert.Equal("STBY", standby.Canonical);
+        Assert.Contains("PUSH S blocked by N9BLK", standby.Intent.Rationale, StringComparison.Ordinal);
+        int blockedTargets = standby.Intent.Rationale.Split("blocked by N9BLK").Length - 1;
+        Assert.Equal(blockedTargets, rule.ReplansMadeFor(AiTestFixture.Callsign));
+        DispatchStandby(engine, probe);
+
+        for (double t = 1; t <= 10; t += 1)
+        {
+            rule.Evaluate(probe.Scope([aircraft, blocker], now + AiPacing.ThinkMaxSeconds + t));
+            DispatchStandby(engine, probe);
+            Assert.Equal(blockedTargets, rule.ReplansMadeFor(AiTestFixture.Callsign));
+        }
+
+        blocker.Position = GeoMath.ProjectPoint(blocker.Position, blocker.TrueHeading, 1.0 / GeoMath.FeetPerNm);
+        rule.Evaluate(probe.Scope([aircraft, blocker], now + AiPacing.ThinkMaxSeconds + 11));
+
+        Assert.Equal(2 * blockedTargets, rule.ReplansMadeFor(AiTestFixture.Callsign));
+    }
+
+    /// <summary>
     /// Two jets asking for a push off neighbouring stands of one ramp: the first is pushed, the second is told to stand by
     /// and is pushed only once the first's tow has ended.
     /// </summary>

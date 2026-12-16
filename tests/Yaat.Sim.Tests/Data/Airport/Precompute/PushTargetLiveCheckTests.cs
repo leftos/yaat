@@ -98,15 +98,21 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         Assert.NotEmpty(gate26);
         foreach (PushTargetEntry entry in gate26)
         {
-            PushTargetLiveCheckRequest emptyApron = Request(Parked(Subject, Narrowbody, start, "26"), EnvelopeFootprint(entry.DesignGroup), []);
+            PushTargetLiveCheckRequest emptyApron = Request(
+                layout,
+                Parked(Subject, Narrowbody, start, "26"),
+                EnvelopeFootprint(entry.DesignGroup),
+                []
+            );
             Assert.All(entry.Targets, t => Assert.Equal(PushTargetLiveVerdict.Clear, PushTargetLiveCheck.Check(t, emptyApron)));
         }
     }
 
     /// <summary>
-    /// A group-II CRJ2 on gate 26's group-IV <c>PUSH TC</c> plan, a B738 parked parallel beside the push line: the CRJ2's
-    /// own outline passes it, the group-IV envelope's would not, so the check sweeps the actual aircraft's outline. The plan
-    /// is one straight push, so the turn radius plays no part and the outline alone decides.
+    /// A group-II CRJ2 on gate 26's group-IV <c>PUSH TC</c> plan, a B738 holding after its push parallel beside the push
+    /// line: the CRJ2's own outline passes it, the group-IV envelope's would not, so the check sweeps the actual aircraft's
+    /// outline. The plan is one straight push, so the turn radius plays no part and the outline alone decides. The B738 is
+    /// not at a stand, so the verdict is the stored path's own: no other way past it is planned.
     /// </summary>
     [Fact]
     public void SmallAircraftOnLargeGroupPlan_SweepsWithItsOwnOutline()
@@ -118,12 +124,12 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         LatLon aft = Offset(start, 180.0, BesideTheLineAftFt);
         var beside = new PushbackPose(Offset(new PushbackPose(aft, start.NoseTrueDeg), 90.0, BesideTheLineFt), start.NoseTrueDeg);
         NeighbourCandidate subject = Parked(Subject, GroupTwoType, start, "26");
-        List<NeighbourCandidate> others = [Parked(Neighbour, Narrowbody, beside, null)];
+        List<NeighbourCandidate> others = [Parked(Neighbour, Narrowbody, beside, null) with { PhaseName = "Holding After Pushback" }];
         PrecomputedPushTarget target = Target(PushTargetPlannerFixtures.OakEntries.Value, "26", "IV", "TC");
         Assert.All(target.Moves, m => Assert.Equal(TugMoveShape.Straight, m.Shape));
 
-        PushTargetLiveVerdict small = PushTargetLiveCheck.Check(target, Request(subject, AircraftFootprint.FromType(GroupTwoType), others));
-        PushTargetLiveVerdict envelope = PushTargetLiveCheck.Check(target, Request(subject, EnvelopeFootprint("IV"), others));
+        PushTargetLiveVerdict small = PushTargetLiveCheck.Check(target, Request(layout, subject, AircraftFootprint.FromType(GroupTwoType), others));
+        PushTargetLiveVerdict envelope = PushTargetLiveCheck.Check(target, Request(layout, subject, EnvelopeFootprint("IV"), others));
 
         Assert.Equal(PushTargetLiveVerdict.Clear, small);
         Assert.Equal(PushTargetLiveVerdict.Blocked(Neighbour), envelope);
@@ -168,7 +174,7 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
                 .IsType<TugStartOverlap>(TugParkedNeighbours.FindStartOverlap(subject, AircraftFootprint.FromType(Narrowbody), plan, [touching]))
                 .NeighbourCallsign
         );
-        PushTargetLiveCheckRequest request = Request(subject, AircraftFootprint.FromType(Narrowbody), [touching]);
+        PushTargetLiveCheckRequest request = Request(layout, subject, AircraftFootprint.FromType(Narrowbody), [touching]);
         Assert.All(targets, t => Assert.Equal(PushTargetLiveVerdict.Blocked(Neighbour), PushTargetLiveCheck.Check(t, request)));
     }
 
@@ -219,7 +225,7 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         NeighbourCandidate leadOnly = Parked(Neighbour, Narrowbody, inLineAhead, null);
         Assert.Null(TugParkedNeighbours.FindStartOverlap(subject, footprint, towedNoseFirst: false, [leadOnly]));
         Assert.NotNull(TugParkedNeighbours.FindStartOverlap(subject, footprint, towedNoseFirst: true, [leadOnly]));
-        PushTargetLiveCheckRequest request = Request(subject, footprint, [leadOnly]);
+        PushTargetLiveCheckRequest request = Request(layout, subject, footprint, [leadOnly]);
 
         Assert.Equal(PushTargetLiveVerdict.Blocked(Neighbour), PushTargetLiveCheck.Check(pullFirst, request));
         Assert.Equal(PushTargetLiveVerdict.Clear, PushTargetLiveCheck.Check(pushFirst, request));
@@ -241,7 +247,10 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         NeighbourCandidate far = Parked("SWA2", Narrowbody, new PushbackPose(Offset(start, 180.0, FarBlockerAftFt), start.NoseTrueDeg), null);
         NeighbourCandidate subject = Parked(Subject, Narrowbody, start, "26");
 
-        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, Request(subject, AircraftFootprint.FromType(Narrowbody), [far, near]));
+        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
+            target,
+            Request(layout, subject, AircraftFootprint.FromType(Narrowbody), [far, near])
+        );
 
         Assert.Equal(PushTargetLiveVerdict.Blocked(near.Callsign), verdict);
     }
@@ -268,7 +277,10 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         output.WriteLine($"{target.Command} for a {SmallGroupTwoType}: end {slideFt:F2} ft from the stored end");
         Assert.True(slideFt > PushTargetLiveCheck.EndDriftLimitFt(footprint), $"the end slid only {slideFt:F2} ft");
 
-        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, Request(Parked(Subject, SmallGroupTwoType, start, "26"), footprint, []));
+        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
+            target,
+            Request(layout, Parked(Subject, SmallGroupTwoType, start, "26"), footprint, [])
+        );
 
         Assert.Equal(PushTargetLiveVerdict.Clear, verdict);
     }
@@ -299,7 +311,10 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         output.WriteLine($"{target.Command} from {MisalignedDeg}° off the stand: end {driftFt:F1} ft from the stored end");
         Assert.True(driftFt > PushTargetLiveCheck.EndDriftLimitFt(footprint), $"the end drifted only {driftFt:F1} ft");
 
-        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, Request(Parked(Subject, Narrowbody, misaligned, "26"), footprint, []));
+        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
+            target,
+            Request(layout, Parked(Subject, Narrowbody, misaligned, "26"), footprint, [])
+        );
 
         Assert.Equal(PushTargetLiveVerdict.Unflyable, verdict);
     }
@@ -322,9 +337,53 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         var footprint = AircraftFootprint.FromType(SuperheavyType);
         Assert.False(Refly(target, turned, footprint).Completed);
 
-        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, Request(Parked(Subject, SuperheavyType, turned, "26"), footprint, []));
+        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(
+            target,
+            Request(layout, Parked(Subject, SuperheavyType, turned, "26"), footprint, [])
+        );
 
         Assert.Equal(PushTargetLiveVerdict.Unflyable, verdict);
+    }
+
+    /// <summary>
+    /// <see cref="PushTargetLiveCheck.IsFlyable"/> says what <see cref="PushTargetLiveCheck.Check"/> calls unflyable, over
+    /// every stored target of gates 25 and 26, flown by a B738 and an A388 on the stand's heading and turned
+    /// <see cref="PushTargetLiveCheckFixtures.UnflyableTurnDeg"/> off it, so both answers occur.
+    /// </summary>
+    [Fact]
+    public void IsFlyable_AgreesWithTheCheckOverEveryTarget()
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = PushTargetPlannerTests.Oak();
+        int flyable = 0;
+        int unflyable = 0;
+        foreach (PushTargetEntry entry in PushTargetPlannerFixtures.OakEntries.Value.Where(e => e.StandName is "25" or "26"))
+        {
+            PushbackPose stand = StartOf(Stand(layout, entry.StandName));
+            foreach (string type in (string[])[Narrowbody, SuperheavyType])
+            {
+                foreach (double turnDeg in (double[])[0.0, UnflyableTurnDeg])
+                {
+                    var start = new PushbackPose(stand.Position, new TrueHeading(stand.NoseTrueDeg + turnDeg).Degrees);
+                    PushTargetLiveCheckRequest request = Request(
+                        layout,
+                        Parked(Subject, type, start, entry.StandName),
+                        AircraftFootprint.FromType(type),
+                        []
+                    );
+                    foreach (PrecomputedPushTarget target in entry.Targets)
+                    {
+                        bool checkedFlyable = PushTargetLiveCheck.Check(target, request).Outcome != PushTargetLiveOutcome.Unflyable;
+                        Assert.Equal(checkedFlyable, PushTargetLiveCheck.IsFlyable(target, request));
+                        flyable += checkedFlyable ? 1 : 0;
+                        unflyable += checkedFlyable ? 0 : 1;
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"{flyable} flyable, {unflyable} unflyable");
+        Assert.True((flyable > 0) && (unflyable > 0), $"{flyable} flyable and {unflyable} unflyable: one answer never occurred");
     }
 
     /// <summary>

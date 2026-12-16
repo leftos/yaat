@@ -43,6 +43,9 @@ public partial class TugMovePlannerTests
     /// <summary>The OAK node where gate 32's lead-in meets TE (YAAT-1987).</summary>
     private const int Gate32LeadInTeJunction = 244;
 
+    /// <summary>The SFO apron node 377 ft of push behind stand B20.</summary>
+    private const int B20ApronNode = 1871;
+
     /// <summary>How far (ft) a stand's lead-in walk may run to the taxiway it meets, as the planner walks it.</summary>
     private const double LeadInWalkFt = 400.0;
 
@@ -915,9 +918,9 @@ public partial class TugMovePlannerTests
         TugRequest bare = StandStart(Parking(sfo, "D15"), TugGoal.Spot(Spot(sfo, "6A")));
         TugRequest oakArea = bare with { MovementArea = MovementAreaClassification.For(oak) };
 
-        Assert.Throws<ArgumentException>(() => new TugPlanBuilder(sfo, bare));
+        Assert.Throws<ArgumentException>(() => new TugPlanBuilder(sfo, bare) { TightPass = false });
         Assert.Throws<ArgumentException>(() => TugMovePlanner.Plan(sfo, bare, out _));
-        Assert.Throws<ArgumentException>(() => new TugPlanBuilder(sfo, oakArea));
+        Assert.Throws<ArgumentException>(() => new TugPlanBuilder(sfo, oakArea) { TightPass = false });
         Assert.Throws<ArgumentException>(() => TugMovePlanner.Plan(sfo, oakArea, out _));
     }
 
@@ -1507,6 +1510,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = 4.9,
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = "D1",
+            AtStand = true,
         };
         TugRequest request = StandStart(stand, FiveAlleyRegional, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
         _output.WriteLine($"D2 → 5A, {FiveAlleyRegional}, {neighbour.Describe()} {FeetBetween(stand.Position, neighbourStand.Position):F0} ft away");
@@ -1565,6 +1569,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = 4.9,
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = "D1",
+            AtStand = true,
         };
         TugRequest request = StandStart(Parking(layout, "D2"), FiveAlleyRegional, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
         Assert.True(AirportGroundLayout.TryGetSpotOutboundHeading(spot, out double facingDeg), "spot 5A has no nose-out heading");
@@ -1573,7 +1578,7 @@ public partial class TugMovePlannerTests
         double laneTurnDeg = new TrueHeading(request.Start.NoseTrueDeg).SignedAngleTo(new TrueHeading(facingDeg));
         double floorFt = GroundOutlineSweep.FloorFt(StartClearanceFt(request, neighbour), PairBufferFt(request, neighbour));
 
-        List<TugCandidate> kept = new TugPlanBuilder(layout, WithMovementArea(layout, request)).AcceptableMultiPointPaths();
+        List<TugCandidate> kept = new TugPlanBuilder(layout, WithMovementArea(layout, request)) { TightPass = false }.AcceptableMultiPointPaths();
 
         _output.WriteLine($"{kept.Count} multi-point paths kept; lane turn {laneTurnDeg:F1}°, floor {floorFt:F1} ft");
         Assert.NotEmpty(kept);
@@ -1603,7 +1608,7 @@ public partial class TugMovePlannerTests
                 $"{path.Template} swings the nose {swing.MaxDeg:F1}° for a lane turn of {laneTurnDeg:F1}°"
             );
             Assert.True(swing.LeftDeg <= 5.0, $"{path.Template} turns the nose {swing.LeftDeg:F1}° against the lane's right turn");
-            AssertEndsOnSpot(new TugPlan([.. moves], path.End, [], null, null) { ForcedOverrides = [] }, spot, FiveAlleyRegional);
+            AssertEndsOnSpot(new TugPlan([.. moves], path.End, [], null, null) { ForcedOverrides = [], TightPasses = [] }, spot, FiveAlleyRegional);
         }
     }
 
@@ -1672,6 +1677,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = new TrueHeading(pushDeg + 90.0).Degrees,
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
+            AtStand = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1691,8 +1697,10 @@ public partial class TugMovePlannerTests
     /// The same push with the neighbour moved 260 ft clear of the push line: the plan keeps the neighbour's sweep floor,
     /// so there is nothing to tell the RPO.
     /// </summary>
-    [Fact]
-    public void BarePushToTaxiway_WithANeighbourClearOfThePushLine_CarriesNoNeighbourWarning()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BarePushToTaxiway_WithANeighbourClearOfThePushLine_CarriesNoNeighbourWarning(bool atStand)
     {
         if (LoadOak() is not { } layout)
         {
@@ -1709,6 +1717,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = new TrueHeading(pushDeg + 90.0).Degrees,
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
+            AtStand = atStand,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1724,8 +1733,10 @@ public partial class TugMovePlannerTests
     /// The forced form of the first case: the tow still sweeps through the neighbour, so the forced plan says so once, as
     /// a forced override — the plain note would say the same thing a second time.
     /// </summary>
-    [Fact]
-    public void BarePushToTaxiway_ForcedPastANeighbour_CarriesOnlyItsForcedNote()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BarePushToTaxiway_ForcedPastANeighbour_CarriesOnlyItsForcedNote(bool atStand)
     {
         if (LoadOak() is not { } layout)
         {
@@ -1742,6 +1753,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = new TrueHeading(pushDeg + 90.0).Degrees,
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
+            AtStand = atStand,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour], Forced = true };
 
@@ -1780,6 +1792,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = new TrueHeading(pushDeg + 90.0).Degrees,
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
+            AtStand = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1793,6 +1806,72 @@ public partial class TugMovePlannerTests
             warning.ClosestFt < floorFt,
             $"test setup: the pass at {warning.ClosestFt:F1} ft keeps the {floorFt:F1} ft floor, so nothing warns"
         );
+    }
+
+    /// <summary>
+    /// The overlapped staging with the neighbour at its stand, which will not move: there is no way past it, so the push is
+    /// refused naming it.
+    /// </summary>
+    [Fact]
+    public void BarePushToTaxiway_WithANeighbourAtItsStandOnThePushLine_IsRefusedNamingIt()
+    {
+        if (LoadOak() is not { } layout)
+        {
+            return;
+        }
+
+        TugPlan? plan = PlanPastANeighbourAtItsStand(layout, rightFt: 0.0, out _, out string refusal);
+
+        Assert.Null(plan);
+        Assert.Contains("would swing into PRK1", refusal);
+    }
+
+    /// <summary>
+    /// The staging just inside the floor with the neighbour at its stand: no path keeps the usual floor, one keeps the smaller
+    /// one, so the push is planned past the neighbour, names it as passed close, and does not wait for it.
+    /// </summary>
+    [Fact]
+    public void BarePushToTaxiway_WithANeighbourAtItsStandJustInsideTheFloor_IsPlannedPassingItClose()
+    {
+        if (LoadOak() is not { } layout)
+        {
+            return;
+        }
+
+        TugPlan? plan = PlanPastANeighbourAtItsStand(layout, rightFt: 185.0, out double closestFt, out string refusal);
+
+        Assert.True(plan is not null, refusal);
+        _output.WriteLine($"the planned push passes {closestFt:F2} ft from PRK1 in {plan.Moves.Count} moves");
+        Assert.Equal(["PRK1"], plan.TightPasses);
+        Assert.Empty(plan.Warnings.OfType<TugPassesNeighbourWarning>());
+        TugPassesCloseWarning warning = Assert.Single(plan.Warnings.OfType<TugPassesCloseWarning>());
+        Assert.Equal("PRK1", warning.Aircraft);
+        Assert.InRange(warning.ClosestFt, TugMovePlanner.TightPassBufferFt - GroundOutlineSweep.OutlineClearanceSlackFt, 10.1);
+    }
+
+    /// <summary>
+    /// The plan for a bare <c>PUSH TE</c> off OAK gate 25 past a B738 at its stand, crossways 230 ft behind the aircraft and
+    /// <paramref name="rightFt"/> clear of the push line, with how close it comes.
+    /// </summary>
+    private static TugPlan? PlanPastANeighbourAtItsStand(AirportGroundLayout layout, double rightFt, out double closestFt, out string refusal)
+    {
+        GroundNode stand = Parking(layout, "25");
+        GroundNode exit = layout.FindExitByTaxiway(stand.Position, "TE") ?? throw new InvalidOperationException("no taxiway TE exit near gate 25");
+        double pushDeg = new TrueHeading(stand.TrueHeading!.Value.Degrees + 180.0).Degrees;
+        var neighbour = new TugParkedNeighbour
+        {
+            Callsign = "PRK1",
+            Position = ClearOfPushLine(stand, pushDeg, behindFt: 230.0, rightFt: rightFt),
+            TrueHeadingDeg = new TrueHeading(pushDeg + 90.0).Degrees,
+            Footprint = AircraftFootprint.FromType(Narrowbody),
+            StandName = null,
+            AtStand = true,
+        };
+        TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
+
+        TugPlan? plan = TugMovePlanner.Plan(layout, request with { MovementArea = MovementAreaClassification.For(layout) }, out refusal);
+        closestFt = plan is null ? 0.0 : ClosestSweptClearanceFt(plan.Moves, request, neighbour);
+        return plan;
     }
 
     /// <summary>
@@ -1819,12 +1898,14 @@ public partial class TugMovePlannerTests
     }
 
     /// <summary>
-    /// The other side of that split: a faced goal whose every template fouls is refused naming the neighbour. Another
-    /// E75L is standing on spot 5A itself, so every candidate ends inside it, whichever side and template it is flown
-    /// on.
+    /// The other side of that split: a faced goal whose every template fouls. Another E75L is standing on spot 5A itself, so
+    /// every candidate ends inside it, whichever side and template it is flown on: at parking there, which will not move, the
+    /// push is refused naming it; held or holding, it is planned and the warning names the aircraft it waits for.
     /// </summary>
-    [Fact]
-    public void PushToSpot_WithTheSpotOccupied_IsRefusedNamingTheNeighbour()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PushToSpot_WithTheSpotOccupied_IsRefusedOnlyForAnAircraftAtParking(bool atParking)
     {
         if (LoadSfo() is not { } layout)
         {
@@ -1839,12 +1920,18 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = 118.0,
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = null,
+            AtStand = atParking,
         };
         TugRequest request = StandStart(Parking(layout, "D2"), FiveAlleyRegional, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
 
-        string refusal = Refusal(layout, request);
+        if (atParking)
+        {
+            Assert.Contains("SKW3400", Refusal(layout, request), StringComparison.Ordinal);
+            return;
+        }
 
-        Assert.Contains("SKW3400", refusal, StringComparison.Ordinal);
+        TugPassesNeighbourWarning warning = Assert.IsType<TugPassesNeighbourWarning>(Assert.Single(PlanOrFail(layout, request).Warnings));
+        Assert.Equal("SKW3400", warning.Callsign);
     }
 
     /// <summary>
@@ -1871,6 +1958,7 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = neighbourStand.TrueHeading!.Value.Degrees,
             Footprint = AircraftFootprint.FromType(type),
             StandName = "C9V",
+            AtStand = true,
         };
         TugRequest request = StandStart(Parking(layout, "C11"), type, TugGoal.Spot(Spot(layout, "23"))) with { ParkedNeighbours = [neighbour] };
 
@@ -1883,12 +1971,12 @@ public partial class TugMovePlannerTests
     /// The multi-point paths (template T5) reached through the keep's pools: SFO C11 → spot 23, B738, with another B738
     /// standing on spot 23 itself. A parked neighbour drops the goal's templates, the stand push-off alone keeps its floor,
     /// and no shape built before the multi-point paths keeps the floor without overswinging, so the keep builds them. They
-    /// end on the spot too, so the push is still refused naming the aircraft on it. No request at SFO with the neighbour on
+    /// end on the spot too, so the push is planned to wait for the aircraft on it, which is not at parking. No request at SFO with the neighbour on
     /// a real stand opens that search (a sweep of 565 stand-to-spot requests, 2026-09-25): only an aircraft on the spot
     /// itself does, which is why the shape is pinned through the builder as well.
     /// </summary>
     [Fact]
-    public void PushToSpot_WithTheSpotOccupied_SearchesTheMultiPointPathsBeforeRefusing()
+    public void PushToSpot_WithTheSpotOccupied_SearchesTheMultiPointPathsBeforeWaiting()
     {
         if (LoadSfo() is not { } layout)
         {
@@ -1905,18 +1993,19 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = facingDeg,
             Footprint = AircraftFootprint.FromType(type),
             StandName = null,
+            AtStand = false,
         };
         TugRequest request = StandStart(Parking(layout, "C11"), type, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
         using var tap = new CapturingSimLogProvider(LogLevel.Debug, 50000);
         using ILoggerFactory factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(tap));
         SimLog.InitializeForTest(factory);
 
-        string refusal = Refusal(layout, request);
+        TugPlan plan = PlanOrFail(layout, request);
 
         List<string> planner = [.. tap.Drain().Where(r => r.Category == "TugMovePlanner").Select(r => r.Message)];
         Assert.Contains(planner, m => m.Contains("trying the multi-point paths", StringComparison.Ordinal));
         Assert.Contains(planner, m => m.Contains("T5 multi-point", StringComparison.Ordinal));
-        Assert.Equal("Unable, the move to spot 23 would swing into UAL1402", refusal);
+        Assert.Equal("UAL1402", Assert.Single(plan.Warnings.OfType<TugPassesNeighbourWarning>()).Callsign);
     }
 
     /// <summary>The clearance the plan's start pose has from the neighbour, feet — the pose its first move's floor is anchored to.</summary>
@@ -2055,6 +2144,101 @@ public partial class TugMovePlannerTests
     }
 
     /// <summary>
+    /// SFO B20 to the apron node behind it with a B738 on B27V: the longer straight back that clears B27V reaches into taxiway
+    /// M1's object-free area, which the usual push stays out of, so it is not flown; a plan that reaches into it says so.
+    /// </summary>
+    [Fact]
+    public void LongerStraightToANode_FoulingATaxiway_IsNotKept()
+    {
+        if (LoadSfo() is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode b27V = Parking(layout, "B27V");
+        var parked = new TugParkedNeighbour
+        {
+            Callsign = "PARKED1",
+            Position = b27V.Position,
+            TrueHeadingDeg = b27V.TrueHeading!.Value.Degrees,
+            Footprint = AircraftFootprint.FromType(Narrowbody),
+            StandName = "B27V",
+            AtStand = true,
+        };
+        TugRequest alone = WithMovementArea(
+            layout,
+            StandStart(Parking(layout, "B20"), TugGoal.AtNode(layout.Nodes[B20ApronNode], facingTrueDeg: null))
+        );
+        var clearance = new TugTaxiwayClearance(layout, alone.MovementArea!, alone.Footprint);
+        IReadOnlySet<string> fouledAtTheStand = clearance.TaxiwaysFouledAt(alone.Start);
+        TugPlan usual = PlanOrFail(layout, alone);
+        Assert.False(clearance.Fouls(usual.Moves, fouledAtTheStand), "the usual push fouls a taxiway");
+
+        TugPlan plan = PlanOrFail(layout, alone with { ParkedNeighbours = [parked] });
+        Assert.NotEqual(usual.Moves.Select(m => m.Move), plan.Moves.Select(m => m.Move));
+        Assert.True(
+            plan.Warnings.Any(w => w is TugFoulsTaxiwayWarning) || !clearance.Fouls(plan.Moves, fouledAtTheStand),
+            "the push fouls a taxiway and says nothing of it"
+        );
+        Assert.False(
+            (plan.Moves.Count == usual.Moves.Count + 1) && (plan.Moves[1].Move is { Kind: PushbackLegKind.Push, Shape: TugMoveShape.Straight }),
+            "the longer straight back was flown"
+        );
+    }
+
+    /// <summary>
+    /// SFO C7 to spot 5 with a B772 parked on C9, which no path clears by 25 ft: two of the paths with the fewest reversals
+    /// clear it by 10 ft, and the shorter one is flown, though the other keeps over 5 ft more room.
+    /// </summary>
+    [Fact]
+    public void TightPass_FliesTheShorterPath_NotTheRoomierOne()
+    {
+        if (LoadSfo() is not { } layout)
+        {
+            return;
+        }
+
+        GroundNode c9 = Parking(layout, "C9");
+        var parked = new TugParkedNeighbour
+        {
+            Callsign = "PARKED1",
+            Position = c9.Position,
+            TrueHeadingDeg = c9.TrueHeading!.Value.Degrees,
+            Footprint = AircraftFootprint.FromType("B772"),
+            StandName = "C9",
+            AtStand = true,
+        };
+        TugRequest request = WithMovementArea(
+            layout,
+            StandStart(Parking(layout, "C7"), Narrowbody, TugGoal.Spot(Spot(layout, "5"))) with
+            {
+                ParkedNeighbours = [parked],
+            }
+        );
+        Assert.False(new TugPlanBuilder(layout, request) { TightPass = false }.TryPlan(out _), "a path keeps the usual floor");
+        var builder = new TugPlanBuilder(layout, request) { TightPass = true };
+        Assert.True(builder.TryPlan(out string refusal), refusal);
+        TugPlan plan = builder.ToPlan();
+
+        TugBandChoice choice = builder.BandChoices[^1];
+        foreach (TugCandidate candidate in choice.RankedAmong.Select(r => r.Candidate))
+        {
+            _output.WriteLine($"{candidate.Template}: {candidate.PathLengthFt:F0} ft, passes {PassFt(candidate.Traces):F1} ft");
+        }
+
+        TugCandidate kept = choice.Kept.Candidate;
+        TugCandidate roomiest = choice.RankedAmong.Select(r => r.Candidate).MaxBy(c => PassFt(c.Traces))!;
+        Assert.Equal(roomiest.Reversals, kept.Reversals);
+        Assert.True(PassFt(roomiest.Traces) > PassFt(kept.Traces) + TugPlanBuilder.ClearanceTieBandFt, "the kept path is about as roomy");
+        Assert.True(kept.PathLengthFt < roomiest.PathLengthFt, $"kept {kept.PathLengthFt:F0} ft, not the shorter path");
+        Assert.Equal("T2 other kind first, Pull side, off a TurnTo push-off to 182°", kept.Template);
+        Assert.InRange(plan.Moves.Sum(m => m.PathLengthFt), 574.0, 584.0);
+        Assert.Equal(["PARKED1"], plan.TightPasses);
+
+        double PassFt(IReadOnlyList<TugMoveTrace> moves) => TugNeighbourSweep.ClosestFt(moves, parked, request.Start.Position, request.Footprint);
+    }
+
+    /// <summary>
     /// Plans <paramref name="moverType"/> off F5 onto spot 7A with <paramref name="parkedType"/> parked on E1 and returns
     /// every room the clearance band ranked; the design groups of the pair are logged.
     /// </summary>
@@ -2068,12 +2252,13 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = e1.TrueHeading!.Value.Degrees,
             Footprint = AircraftFootprint.FromType(parkedType),
             StandName = "E1",
+            AtStand = true,
         };
         AirplaneDesignGroup moverGroup = DesignGroup(moverType);
         _output.WriteLine($"{moverType} (ADG {moverGroup}) off F5 with {parkedType} (ADG {DesignGroup(parkedType)}) on E1");
         Assert.True(moverGroup <= AirplaneDesignGroup.II, $"{moverType} is ADG {moverGroup}");
         TugRequest request = StandStart(Parking(layout, "F5"), moverType, TugGoal.Spot(Spot(layout, "7A"))) with { ParkedNeighbours = [parked] };
-        var builder = new TugPlanBuilder(layout, WithMovementArea(layout, request));
+        var builder = new TugPlanBuilder(layout, WithMovementArea(layout, request)) { TightPass = false };
 
         Assert.True(builder.TryPlan(out string refusal), $"the push was refused: {refusal}");
         List<TugBandRoom> rooms = [.. builder.BandChoices.SelectMany(c => c.RankedAmong)];
@@ -2115,12 +2300,14 @@ public partial class TugMovePlannerTests
     }
 
     /// <summary>
-    /// A <c>PUSHM</c> whose arrival is refused for a neighbour — another E75L stands on spot 5A — with a hint every candidate
-    /// passes (the end of D2's stand push-off): no candidate misses the hint, so the neighbour's refusal stands and no
-    /// pass-through tow is tried.
+    /// A <c>PUSHM</c> whose every arrival swings into a neighbour — another E75L stands on spot 5A — with a hint every
+    /// candidate passes (the end of D2's stand push-off): no candidate misses the hint, so no pass-through tow is tried. With
+    /// the neighbour at parking the refusal names it; with it held or holding the move is planned and waits for it.
     /// </summary>
-    [Fact]
-    public void PushmArrivalRefusedForANeighbour_WithAHintEveryCandidatePasses_RefusedWithoutAPassThroughTow()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PushmArrivalIntoANeighbour_WithAHintEveryCandidatePasses_TriesNoPassThroughTow(bool atParking)
     {
         if (LoadSfo() is not { } layout)
         {
@@ -2139,16 +2326,26 @@ public partial class TugMovePlannerTests
             TrueHeadingDeg = 118.0,
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = null,
+            AtStand = atParking,
         };
         TugRequest request = StandStart(d2, FiveAlleyRegional, PushOffEndPoint(d2, FiveAlleyRegional), TugGoal.Spot(spot)) with
         {
             ParkedNeighbours = [neighbour],
+            DistantNeighbours = [],
         };
 
-        string refusal = Refusal(layout, request);
+        if (atParking)
+        {
+            string refusal = Refusal(layout, request);
+            Assert.StartsWith("Unable, the move to spot 5A ", refusal, StringComparison.Ordinal);
+            Assert.Contains("SKW3400", refusal, StringComparison.Ordinal);
+        }
+        else
+        {
+            TugPlan plan = PlanOrFail(layout, request);
+            Assert.Equal("SKW3400", Assert.Single(plan.Warnings.OfType<TugPassesNeighbourWarning>()).Callsign);
+        }
 
-        Assert.StartsWith("Unable, the move to spot 5A ", refusal, StringComparison.Ordinal);
-        Assert.Contains("SKW3400", refusal, StringComparison.Ordinal);
         Assert.Empty(FallbackLog(tap));
     }
 
@@ -2469,6 +2666,7 @@ public partial class TugMovePlannerTests
             MovementArea = null,
             Goals = goals,
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,
@@ -2485,6 +2683,7 @@ public partial class TugMovePlannerTests
             MovementArea = null,
             Goals = [goal],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

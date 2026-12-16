@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using Xunit;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
@@ -16,11 +17,14 @@ public class GroundViewModelPushRouteTests
 {
     public GroundViewModelPushRouteTests() => Yaat.Sim.Testing.TestVnasData.EnsureInitialized();
 
+    // Only a broken product reaches it: a passing run always lands the preview.
+    private static readonly TimeSpan PreviewHangGuard = TimeSpan.FromMinutes(5);
+
     private const double Lat0 = 37.620;
     private const double Lon0 = -122.380;
 
     [Fact]
-    public void FinishPushRoute_SpotThenSpot_EmitsBothTargetsWithSpotSigils()
+    public async Task FinishPushRoute_SpotThenSpot_EmitsBothTargetsWithSpotSigils()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -30,11 +34,11 @@ public class GroundViewModelPushRouteTests
         Assert.True(vm.AddPushWaypoint(2)); // Spot "A"
         Assert.True(vm.AddPushWaypoint(3)); // Spot "B"
 
-        Assert.Equal("PUSHM $A $B", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $A $B", await vm.FinishPushRouteAsync());
     }
 
     [Fact]
-    public void FinishPushRoute_PlainIntersectionTarget_EmitsNodeRef()
+    public async Task FinishPushRoute_PlainIntersectionTarget_EmitsNodeRef()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -44,11 +48,11 @@ public class GroundViewModelPushRouteTests
         Assert.True(vm.AddPushWaypoint(2)); // Spot "A"
         Assert.True(vm.AddPushWaypoint(4)); // plain taxiway intersection, unnamed
 
-        Assert.Equal("PUSHM $A #4", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $A #4", await vm.FinishPushRouteAsync());
     }
 
     [Fact]
-    public void UndoPushWaypoint_DropsLastLegAndShrinksPreviewToTheRemainingTargets()
+    public async Task UndoPushWaypoint_DropsLastLegAndShrinksPreviewToTheRemainingTargets()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -63,7 +67,7 @@ public class GroundViewModelPushRouteTests
         vm.UndoPushWaypoint();
 
         AssertSamePlan(PlanFor(vm, ac, 2, 3), vm.PushRoutePreview);
-        Assert.Equal("PUSHM $A $B", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $A $B", await vm.FinishPushRouteAsync());
     }
 
     [Fact]
@@ -139,7 +143,7 @@ public class GroundViewModelPushRouteTests
     }
 
     [Fact]
-    public void OneTarget_FinishSendsPlainPush()
+    public async Task OneTarget_FinishSendsPlainPush()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -148,12 +152,12 @@ public class GroundViewModelPushRouteTests
         vm.StartPushRoute(ac);
         Assert.True(vm.AddPushWaypoint(2)); // Spot "A"
 
-        Assert.Equal("PUSH $A", vm.FinishPushRoute());
+        Assert.Equal("PUSH $A", await vm.FinishPushRouteAsync());
         Assert.False(vm.IsDrawingRoute);
     }
 
     [Fact]
-    public void OneUnnamedNode_FinishSendsPushNode()
+    public async Task OneUnnamedNode_FinishSendsPushNode()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -162,14 +166,14 @@ public class GroundViewModelPushRouteTests
         vm.StartPushRoute(ac);
         Assert.True(vm.AddPushWaypoint(4)); // plain taxiway intersection, unnamed
 
-        Assert.Equal("PUSH #4", vm.FinishPushRoute());
+        Assert.Equal("PUSH #4", await vm.FinishPushRouteAsync());
         Assert.False(vm.IsDrawingRoute);
     }
 
     // Under tow a single clicked point is a `PUSHM`: the server re-plans the running tow to it, where plain `PUSH`
     // mid-tow is refused for everything but a face or tail amendment.
     [Fact]
-    public void OneTarget_WhileUnderTow_FinishSendsPushm()
+    public async Task OneTarget_WhileUnderTow_FinishSendsPushm()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -178,12 +182,12 @@ public class GroundViewModelPushRouteTests
         vm.StartPushRoute(ac);
         Assert.True(vm.AddPushWaypoint(2)); // Spot "A"
 
-        Assert.Equal("PUSHM $A", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $A", await vm.FinishPushRouteAsync());
         Assert.False(vm.IsDrawingRoute);
     }
 
     [Fact]
-    public void RefusedPlan_KeepsWaypointNullsPreviewAndRefusesToSend()
+    public async Task RefusedPlan_KeepsWaypointNullsPreviewAndRefusesToSend()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -196,7 +200,7 @@ public class GroundViewModelPushRouteTests
         Assert.Null(vm.PushRoutePreview);
         Assert.NotNull(vm.PushRouteRefusal);
         Assert.Contains("2000 ft", vm.PushRouteRefusal);
-        Assert.Null(vm.FinishPushRoute());
+        Assert.Null(await vm.FinishPushRouteAsync());
         // Still drawing, so the controller can undo the illegal leg with the refusal on screen.
         Assert.True(vm.IsDrawingRoute);
 
@@ -207,7 +211,7 @@ public class GroundViewModelPushRouteTests
         // "needs at least two points" the moment they undo (or pick "Push route…", which seeds exactly one).
         Assert.Null(vm.PushRouteRefusal);
         Assert.NotNull(vm.PushRoutePreview);
-        Assert.Equal("PUSH $A", vm.FinishPushRoute());
+        Assert.Equal("PUSH $A", await vm.FinishPushRouteAsync());
         Assert.False(vm.IsDrawingRoute);
     }
 
@@ -248,11 +252,12 @@ public class GroundViewModelPushRouteTests
     }
 
     // An E75L on stand D4 drawn to SFO spot 5A and on to 5B, with another E75L standing on 5A itself (303 ft off,
-    // inside the server's neighbour range): every candidate for the first goal ends inside it, so the server refuses
-    // the push naming it. The preview plans against the same parked neighbours, so it shows that refusal before the
-    // command is sent. (The simulation's D2 case puts 5A 528 ft off, outside that range.)
-    [Fact]
-    public void PushRoutePreview_SeesAParkedNeighbourAndRefusesLikeTheServer()
+    // inside the server's neighbour range): every candidate for the first goal ends inside it. It holds after its own
+    // push, so the server accepts the push, which waits for it. The preview plans against the same neighbours, so it shows the
+    // path and who it waits for before the command is sent. (The simulation's D2 case puts 5A 528 ft off, outside that range.)
+    // With an aircraft about the plan is made in the background, so the test waits for it to land on the UI thread.
+    [AvaloniaFact]
+    public async Task PushRoutePreview_SeesAnAircraftHoldingOnTheSpotAndWaitsForItLikeTheServer()
     {
         if (LoadSfoLayout() is not { } layout)
         {
@@ -262,10 +267,11 @@ public class GroundViewModelPushRouteTests
         GroundNode spot = SfoSpot(layout, "5A");
         AircraftModel neighbour = MakeFiveAlleyNeighbour(spot.Position, "Holding After Pushback", groundSpeedKts: 0, targetSpeedKts: null);
         GroundViewModel vm = StartFiveAlleyPush(layout, neighbour);
+        await vm.PushRoutePreviewSettled.WaitAsync(PreviewHangGuard, TestContext.Current.CancellationToken);
 
-        Assert.Null(vm.PushRoutePreview);
-        Assert.NotNull(vm.PushRouteRefusal);
-        Assert.Contains("SKW3400", vm.PushRouteRefusal, StringComparison.Ordinal);
+        Assert.Null(vm.PushRouteRefusal);
+        TugPlan plan = Assert.IsType<TugPlan>(vm.PushRoutePreview);
+        Assert.Contains(plan.Warnings, w => w is TugPassesNeighbourWarning { Callsign: "SKW3400" });
     }
 
     // The same push with the aircraft on 5A lining up — creeping at 2 kt under a 2 kt command. It is a mover, not a
@@ -336,7 +342,7 @@ public class GroundViewModelPushRouteTests
     // F8 → spot 7A → spot 7B with the 7A leg forced to a pull (the sim's ForcedPushLegPlannerTests fly F8 → 7A/PULL):
     // the target carries the suffix, the next one does not, and the preview is the planner's plan for the forced goals.
     [Fact]
-    public void ForcingAnEarlierLegToPull_SendsTheSuffix_AndThePreviewMatchesTheServerPlan()
+    public async Task ForcingAnEarlierLegToPull_SendsTheSuffix_AndThePreviewMatchesTheServerPlan()
     {
         if (LoadSfoLayout() is not { } layout)
         {
@@ -359,11 +365,11 @@ public class GroundViewModelPushRouteTests
             PlanForGoals(layout, ac, [TugGoal.Spot(spot7A) with { ForcedKind = PushbackLegKind.Pull }, TugGoal.Spot(spot7B)]),
             vm.PushRoutePreview
         );
-        Assert.Equal("PUSHM $7A/PULL $7B", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $7A/PULL $7B", await vm.FinishPushRouteAsync());
     }
 
     [Fact]
-    public void LetThePlannerChoose_ClearsTheSuffix()
+    public async Task LetThePlannerChoose_ClearsTheSuffix()
     {
         if (LoadSfoLayout() is not { } layout)
         {
@@ -383,13 +389,13 @@ public class GroundViewModelPushRouteTests
         Assert.Null(vm.PushTargetForcedKind(1));
         Assert.Null(vm.PushWaypointMarks![1].ForcedKind);
         AssertSamePlan(PlanForGoals(layout, ac, [TugGoal.Spot(spot7A), TugGoal.Spot(spot7B)]), vm.PushRoutePreview);
-        Assert.Equal("PUSHM $7A $7B", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $7A $7B", await vm.FinishPushRouteAsync());
     }
 
     // A Shift+click on the ramp north of the aircraft: the point is a marked point, not the nearest node, and the
     // preview plans the goal the sim mints for that very point.
     [Fact]
-    public void AFreePoint_WithoutFacing_SendsItsMarkedPointToken()
+    public async Task AFreePoint_WithoutFacing_SendsItsMarkedPointToken()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -407,13 +413,13 @@ public class GroundViewModelPushRouteTests
         var pose = new PushFreePose(Math.Round(point.Lat, 6), Math.Round(point.Lon, 6), null);
         TugGoal goal = GroundCommandHandler.ResolveMarkedPointGoal(pose, null, ac.Position, "the marked point");
         AssertSamePlan(PlanForGoals(vm.DomainLayout!, ac, [goal]), vm.PushRoutePreview);
-        Assert.Equal($"PUSH {PositionToken(point)}", vm.FinishPushRoute());
+        Assert.Equal($"PUSH {PositionToken(point)}", await vm.FinishPushRouteAsync());
     }
 
     // A Shift+drag due south from the point: the facing is the drag's true bearing converted to magnetic at the point
     // and rounded to the whole degree the token carries.
     [Fact]
-    public void AFreePoint_WithADragFacing_SendsTheMagneticFacing()
+    public async Task AFreePoint_WithADragFacing_SendsTheMagneticFacing()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -433,7 +439,7 @@ public class GroundViewModelPushRouteTests
         var pose = new PushFreePose(Math.Round(point.Lat, 6), Math.Round(point.Lon, 6), facing);
         TugGoal goal = GroundCommandHandler.ResolveMarkedPointGoal(pose, null, ac.Position, "the marked point");
         AssertSamePlan(PlanForGoals(vm.DomainLayout!, ac, [goal]), vm.PushRoutePreview);
-        Assert.Equal($"PUSH {PositionToken(point)}/{expected.ToDisplayString()}", vm.FinishPushRoute());
+        Assert.Equal($"PUSH {PositionToken(point)}/{expected.ToDisplayString()}", await vm.FinishPushRouteAsync());
     }
 
     // What the view model sends is read back by the sim's own parser as the very targets drawn: sigils, suffixes and
@@ -441,7 +447,7 @@ public class GroundViewModelPushRouteTests
     // spot A, pulls south, nose first, to a marked point ahead of where the aircraft started, then pushes north again to
     // the intersection. The marked point is passed through, so it carries no facing: only the last point takes one.
     [Fact]
-    public void SentPushRoute_ParsesBackToTheSameTargets()
+    public async Task SentPushRoute_ParsesBackToTheSameTargets()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -456,7 +462,7 @@ public class GroundViewModelPushRouteTests
         vm.SetPushTargetForcedKind(2, PushbackLegKind.Pull);
         Assert.Null(vm.PushRouteRefusal);
 
-        string? sent = vm.FinishPushRoute();
+        string? sent = await vm.FinishPushRouteAsync();
 
         Assert.NotNull(sent);
         ParseResult<ParsedCommand> parsed = CommandParser.Parse(sent!);
@@ -477,7 +483,7 @@ public class GroundViewModelPushRouteTests
     // appending a node after it previews the move instead of the sim's refusal, and the sent command carries no facing
     // on the earlier point.
     [Fact]
-    public void AddingAWaypointAfterAFacedFreePoint_DropsTheEarlierFacing()
+    public async Task AddingAWaypointAfterAFacedFreePoint_DropsTheEarlierFacing()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -491,11 +497,11 @@ public class GroundViewModelPushRouteTests
 
         Assert.Null(vm.PushRouteRefusal);
         Assert.Null(vm.PushWaypointMarks![1].FacingTrueDeg);
-        Assert.Equal($"PUSHM {PositionToken(point)} #4", vm.FinishPushRoute());
+        Assert.Equal($"PUSHM {PositionToken(point)} #4", await vm.FinishPushRouteAsync());
     }
 
     [Fact]
-    public void AddingAFreePointAfterAFacedFreePoint_DropsTheEarlierFacing()
+    public async Task AddingAFreePointAfterAFacedFreePoint_DropsTheEarlierFacing()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -509,11 +515,11 @@ public class GroundViewModelPushRouteTests
 
         Assert.Null(vm.PushRouteRefusal);
         Assert.Null(vm.PushWaypointMarks![1].FacingTrueDeg);
-        Assert.Equal($"PUSHM {PositionToken(first)} {PositionToken(second)}", vm.FinishPushRoute());
+        Assert.Equal($"PUSHM {PositionToken(first)} {PositionToken(second)}", await vm.FinishPushRouteAsync());
     }
 
     [Fact]
-    public void UndoingAForcedOrFreeTarget_DropsItsState()
+    public async Task UndoingAForcedOrFreeTarget_DropsItsState()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -540,7 +546,7 @@ public class GroundViewModelPushRouteTests
         PushWaypointMark last = vm.PushWaypointMarks![3];
         Assert.Null(last.FacingTrueDeg);
         Assert.Equal(Lat0 + 0.0015, last.Position.Lat, 9);
-        Assert.Equal("PUSHM $A $B #4", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $A $B #4", await vm.FinishPushRouteAsync());
     }
 
     // Markers are drawn in order, so the topmost one under the pointer is the highest index hit. The last target's
@@ -571,7 +577,7 @@ public class GroundViewModelPushRouteTests
     // A left-drag on a faced marked point's marker moves the point to where it was released (six decimals, as the command
     // carries it) and keeps its facing; the waypoint and the marker follow it, and the preview re-plans the moved point.
     [Fact]
-    public void MovingAMarkedPoint_KeepsItsFacingAndReplans()
+    public async Task MovingAMarkedPoint_KeepsItsFacingAndReplans()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -594,12 +600,12 @@ public class GroundViewModelPushRouteTests
         Assert.Null(vm.PushRouteRefusal);
         TugGoal goal = GroundCommandHandler.ResolveMarkedPointGoal(pose, null, ac.Position, "the marked point");
         AssertSamePlan(PlanForGoals(vm.DomainLayout!, ac, [goal]), vm.PushRoutePreview);
-        Assert.Equal($"PUSH {PositionToken(to)}/{facing.ToDisplayString()}", vm.FinishPushRoute());
+        Assert.Equal($"PUSH {PositionToken(to)}/{facing.ToDisplayString()}", await vm.FinishPushRouteAsync());
     }
 
     // A node target dragged off its node snaps to the node nearest the release, and keeps the tug motion forced on its leg.
     [Fact]
-    public void MovingANodeTarget_SnapsToTheNearestNode()
+    public async Task MovingANodeTarget_SnapsToTheNearestNode()
     {
         GroundViewModel vm = MakeViewModel();
         vm.SetLayoutForTesting(RampLayout());
@@ -625,7 +631,7 @@ public class GroundViewModelPushRouteTests
         };
         TugGoal node4 = GroundCommandHandler.ResolveTugGoal(layout, PushDestination.AtNode(4, null).Token)!;
         AssertSamePlan(PlanForGoals(layout, ac, [spotB, node4]), vm.PushRoutePreview);
-        Assert.Equal("PUSHM $B/PUSH #4", vm.FinishPushRoute());
+        Assert.Equal("PUSHM $B/PUSH #4", await vm.FinishPushRouteAsync());
     }
 
     // A move that would make a target the same point as the one before or after it is ignored: nothing is re-published or
@@ -680,7 +686,7 @@ public class GroundViewModelPushRouteTests
     // F8 → spot 7A alone with its leg forced to a pull (the sim's ForcedPushLegPlannerTests fly F8 → 7A/PULL): a
     // single-target route forced from the last marker's menu sends plain PUSH with the suffix, and previews the forced plan.
     [Fact]
-    public void ForcingTheLastLeg_SendsItsSuffix()
+    public async Task ForcingTheLastLeg_SendsItsSuffix()
     {
         if (LoadSfoLayout() is not { } layout)
         {
@@ -696,13 +702,13 @@ public class GroundViewModelPushRouteTests
 
         Assert.Null(vm.PushRouteRefusal);
         AssertSamePlan(PlanForGoals(layout, ac, [TugGoal.Spot(spot7A) with { ForcedKind = PushbackLegKind.Pull }]), vm.PushRoutePreview);
-        Assert.Equal("PUSH $7A/PULL", vm.FinishPushRoute());
+        Assert.Equal("PUSH $7A/PULL", await vm.FinishPushRouteAsync());
     }
 
     // The sim's refusal of a /PULL to an unfaced marked point 100 ft ahead of D15's nose (ForcedPushLegPlannerTests):
     // the stand needs its push-off and no pull may follow it to an unfaced point. The preview refuses in the same words.
     [Fact]
-    public void ForcedPullTheSimRefuses_IsRefusedByThePreviewInTheSameWords()
+    public async Task ForcedPullTheSimRefuses_IsRefusedByThePreviewInTheSameWords()
     {
         if (LoadSfoLayout() is not { } layout)
         {
@@ -725,7 +731,7 @@ public class GroundViewModelPushRouteTests
         Assert.Equal("Unable, the marked point cannot be reached by a pull", simRefusal);
         Assert.Null(vm.PushRoutePreview);
         Assert.Equal(simRefusal, vm.PushRouteRefusal);
-        Assert.Null(vm.FinishPushRoute());
+        Assert.Null(await vm.FinishPushRouteAsync());
     }
 
     // A token that no longer resolves in a multi-target route is refused in the server's words, as the one-target form
@@ -886,6 +892,7 @@ public class GroundViewModelPushRouteTests
             MovementArea = MovementAreaClassification.For(layout),
             Goals = goals,
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

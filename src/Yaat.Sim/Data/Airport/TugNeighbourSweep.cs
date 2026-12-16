@@ -18,7 +18,8 @@ internal static class TugNeighbourSweep
     /// <param name="frameOrigin">Where the tow starts; both outlines are built in a flat frame centred on it.</param>
     /// <param name="mover">The towed aircraft's dimensions; they set its outline.</param>
     /// <param name="rowClearanceFt">
-    /// The tow's row clearance from the neighbour (<see cref="RowClearanceFt"/>), feet, or null when it does not count.
+    /// The tow's row clearance from the neighbour (<see cref="RowClearanceFt"/>), feet, or null when it does not count; the
+    /// smaller margin when the pass is a tight one (<see cref="AnchorFt"/>).
     /// </param>
     /// <returns>How far along the path the first foul sits, feet, or null.</returns>
     internal static double? FirstFoulAlongFt(
@@ -115,6 +116,17 @@ internal static class TugNeighbourSweep
                 neighbour.Footprint
             )
             : null;
+
+    /// <summary>
+    /// The clearance a sweep's floor is anchored to beside the move's start: the row clearance, or
+    /// <see cref="TugMovePlanner.TightPassBufferFt"/> when the pass is a tight one and that is the smaller. The planner and
+    /// <see cref="GroundConflictDetector"/> both build it here, so a push accepted past an aircraft is not stopped by it.
+    /// </summary>
+    /// <param name="rowClearanceFt">The tow's row clearance from the neighbour, feet, or null when it does not count.</param>
+    /// <param name="tightPass">The tow may pass this neighbour at the smaller margin.</param>
+    /// <returns>The clearance to hand the sweep, feet, or null for a floor anchored to the start alone.</returns>
+    internal static double? AnchorFt(double? rowClearanceFt, bool tightPass) =>
+        tightPass ? Math.Min(rowClearanceFt ?? double.MaxValue, TugMovePlanner.TightPassBufferFt) : rowClearanceFt;
 
     /// <summary>
     /// The poses of move <paramref name="index"/> and of every move flown through from it before the first reversal,

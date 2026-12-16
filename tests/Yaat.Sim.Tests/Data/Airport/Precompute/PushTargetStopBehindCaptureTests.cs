@@ -66,9 +66,11 @@ public class PushTargetStopBehindCaptureTests(ITestOutputHelper output)
 
         var request = new PushTargetLiveCheckRequest
         {
+            Layout = layout,
             Subject = NeighbourCandidate.From(aircraft),
             Actual = AircraftFootprint.FromType(subject.Type),
             Others = NeighbourCandidate.OnGround(engine.World.GetSnapshot()),
+            Replans = new PushReplanMemo(),
         };
         Assert.Equal(PushTargetLiveOutcome.Clear, PushTargetLiveCheck.Check(target, request).Outcome);
 

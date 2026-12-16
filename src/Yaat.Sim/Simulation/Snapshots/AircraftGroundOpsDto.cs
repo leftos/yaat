@@ -60,6 +60,14 @@ public sealed class AircraftGroundOpsDto
     /// anchors the floor to each move's start alone.
     /// </summary>
     public TugRowAnchorDto? TowRowAnchor { get; init; }
+
+    /// <summary>
+    /// The callsigns the tow under way may pass at the smaller margin, in order; null when there are none. Optional — earlier
+    /// snapshots restore none. Written only when set, so a snapshot of any other tow is as it was before the member existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? TowTightPasses { get; init; }
+
     public required double ConflictBreakRemainingSeconds { get; init; }
     public double? SpeedLimit { get; init; }
 

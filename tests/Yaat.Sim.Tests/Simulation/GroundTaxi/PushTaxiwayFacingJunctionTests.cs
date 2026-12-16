@@ -203,6 +203,7 @@ public class PushTaxiwayFacingJunctionTests(ITestOutputHelper output)
             MovementArea = MovementAreaClassification.For(layout),
             Goals = [TugGoal.TaxiwayLine(exit, "A", facingDeg) with { FacingTaxiwayName = "F1" }],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

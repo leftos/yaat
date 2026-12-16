@@ -113,6 +113,7 @@ public class SfoAlleyPushSwingSweepTests(ITestOutputHelper output)
             MovementArea = movementArea,
             Goals = [TugGoal.Spot(w.Spot)],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,

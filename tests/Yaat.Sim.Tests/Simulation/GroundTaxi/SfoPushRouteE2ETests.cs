@@ -939,6 +939,7 @@ public class SfoPushRouteE2ETests(ITestOutputHelper output)
             MovementArea = MovementAreaClassification.For(layout),
             Goals = [TugGoal.Spot(Spot(layout, AlleySpot)), TugGoal.Spot(Spot(layout, EndSpot))],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = PushbackLegKind.Push,
             Forced = false,

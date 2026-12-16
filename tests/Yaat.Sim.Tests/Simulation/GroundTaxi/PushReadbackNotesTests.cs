@@ -191,38 +191,36 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// OAK gate 25, <c>PUSH TE</c>, with a B738 parked crossways on the push line 230 ft behind the stand: the push is
-    /// accepted (the tug creeps up and stops short of the neighbour) and the RPO is told it will hold short, once. The
-    /// pilot says none of it.
+    /// OAK gate 25, <c>PUSH TE</c>, with a B738 at parking crossways 230 ft behind the stand, on the push line: it will not
+    /// move and there is no way past it, so the push is refused naming it.
     /// </summary>
     [Fact]
-    public void PushTE_FromGate25_PastANeighbourOnThePushLine_ReadbackNotesTheHoldShort_ThePilotDoesNotSayIt()
+    public void PushTE_FromGate25_IntoANeighbourAtItsStandOnThePushLine_IsRefusedNamingIt()
     {
-        if (PushPastTheNeighbour("PUSH TE", rightFt: 0.0) is not { } pushed)
+        if (SendPastTheNeighbour("PUSH TE", rightFt: 0.0) is not { } sent)
         {
             return;
         }
 
-        Assert.Contains(NeighbourNote, pushed.Readback, StringComparison.Ordinal);
-        Assert.Single(NeighbourCallsignRegex().Matches(pushed.Readback));
-        AssertNotSpoken(pushed.Spoken, NeighbourCallsign, "holds short");
+        Assert.False(sent.Result.Success);
+        Assert.Contains($"would swing into {NeighbourCallsign}", sent.Result.Message);
     }
 
     /// <summary>
-    /// The same push with the neighbour only just inside its clearance floor: the planned path passes it, a few feet
-    /// clear rather than overlapping (the planner pins that side beside <c>TugMovePlannerTests</c>), and the RPO reads the
-    /// same hold-short note.
+    /// The same push with the neighbour only just inside the usual clearance floor: no path keeps that floor and one keeps the
+    /// smaller one, so the push is made and its readback names the neighbour as passed close. The pilot says nothing of it.
     /// </summary>
     [Fact]
-    public void PushTE_FromGate25_PassingANeighbourInsideItsFloor_ReadbackNotesTheHoldShort()
+    public void PushTE_FromGate25_PastANeighbourAtItsStandJustInsideTheFloor_ReadbackNotesThePassClose()
     {
         if (PushPastTheNeighbour("PUSH TE", rightFt: 185.0) is not { } pushed)
         {
             return;
         }
 
-        Assert.Contains(NeighbourNote, pushed.Readback, StringComparison.Ordinal);
-        Assert.Single(NeighbourCallsignRegex().Matches(pushed.Readback));
+        Assert.Contains($"(passes close to {NeighbourCallsign})", pushed.Readback, StringComparison.Ordinal);
+        Assert.DoesNotContain(NeighbourNote, pushed.Readback, StringComparison.Ordinal);
+        AssertNotSpoken(pushed.Spoken, NeighbourCallsign, "passes close", "holds short");
     }
 
     /// <summary>
@@ -269,15 +267,11 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     /// </summary>
     private (string Readback, PilotSpeechText? Spoken)? PushPastTheNeighbour(string command, double rightFt)
     {
-        if (BuildOak(output) is not { } ground)
+        if (SendPastTheNeighbour(command, rightFt) is not (AircraftState aircraft, CommandResult result))
         {
             return null;
         }
 
-        AircraftState aircraft = SfoGroundHarness.SpawnParked(ground, "N123AB", AircraftType, "25");
-        aircraft.Ground.ParkingSpot = "25";
-        SpawnAcrossThePushLine(ground, aircraft, NeighbourCallsign, AircraftType, behindFt: 230.0, rightFt: rightFt);
-        CommandResult result = ground.Engine.SendCommand(aircraft.Callsign, command);
         Assert.True(result.Success, $"{command} off gate 25 was refused: {result.Message}");
         string readback = Assert.IsType<string>(result.Message);
         PilotSpeechText? spoken = PilotResponder.BuildReadbackAsApplied(
@@ -289,6 +283,20 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
         );
         output.WriteLine($"{command} off gate 25: readback \"{readback}\"; spoken \"{spoken?.Terminal}\" / \"{spoken?.Tts}\"");
         return (readback, spoken);
+    }
+
+    /// <summary>The staging of <see cref="PushPastTheNeighbour"/>: the aircraft and what the command answered.</summary>
+    private (AircraftState Aircraft, CommandResult Result)? SendPastTheNeighbour(string command, double rightFt)
+    {
+        if (BuildOak(output) is not { } ground)
+        {
+            return null;
+        }
+
+        AircraftState aircraft = SfoGroundHarness.SpawnParked(ground, "N123AB", AircraftType, "25");
+        aircraft.Ground.ParkingSpot = "25";
+        SpawnAcrossThePushLine(ground, aircraft, NeighbourCallsign, AircraftType, behindFt: 230.0, rightFt: rightFt);
+        return (aircraft, ground.Engine.SendCommand(aircraft.Callsign, command));
     }
 
     /// <summary>

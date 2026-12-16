@@ -15,6 +15,7 @@
 
 - A part behind DCT or CFIX, such as "DCT SUNOL; CM 100", starts when the aircraft reaches the last fix you typed, not at the end of the route.
 - CVIA and DVIA cancel a speed still waiting for a fix, with a warning, as they cancel a speed in force; "DVIA SPD 210" restates one.
+- The Push back to… menu opens at once; a push that a parked aircraft blocks turns grey, with the reason, once it is checked.
 
 ### Fixed
 
@@ -41,6 +42,8 @@
 - CTOPP with a direct or a heading departs on it instead of dropping it and hovering.
 - A queued "PUSH; FH 270, TAXI B3" is refused with a warning when the push ends instead of waiting forever.
 - "TAXI B W 30; CROSS 28R" clears the crossing at once, as "TAXI B W 30 CROSS 28R" does, instead of stopping at the bar first.
+- A PUSH past a parked aircraft is planned round it, passes as close as 10 ft, or is refused naming it, instead of stopping mid-push.
+- PUSH to a spot, stand or taxiway past an aircraft holding after its own push is accepted and waits, instead of being refused.
 
 ## v0.21.5-beta [2026/12/14]
 

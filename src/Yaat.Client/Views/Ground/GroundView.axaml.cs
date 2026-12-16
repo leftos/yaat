@@ -881,20 +881,30 @@ public partial class GroundView : UserControl
     private void FinishPushRoute(GroundViewModel vm, int nodeId)
     {
         vm.AddPushWaypoint(nodeId);
-        SendPushRoute(vm);
+        _ = SendPushRouteAsync(vm);
     }
 
-    /// <summary>Sends the drawn tug move as it stands; a refused move sends nothing and stays in draw mode.</summary>
-    private void SendPushRoute(GroundViewModel vm)
+    /// <summary>
+    /// Sends the drawn tug move as it stands, once its plan has landed; a refused move sends nothing and stays in draw mode,
+    /// and a drawing changed or ended before then sends nothing. A failure is logged.
+    /// </summary>
+    private async Task SendPushRouteAsync(GroundViewModel vm)
     {
         string? callsign = vm.PushRouteCallsign;
-        string? command = vm.FinishPushRoute();
-        if (command is null || callsign is null)
+        try
         {
-            return;
-        }
+            string? command = await vm.FinishPushRouteAsync();
+            if (command is null || callsign is null)
+            {
+                return;
+            }
 
-        _ = vm.SendRawCommandAsync(callsign, GetInitials(), command);
+            await vm.SendRawCommandAsync(callsign, GetInitials(), command);
+        }
+        catch (Exception ex)
+        {
+            MenuLog.LogError(ex, "Push route: sending the drawn move for {Callsign} failed", callsign);
+        }
     }
 
     /// <summary>
@@ -939,7 +949,7 @@ public partial class GroundView : UserControl
         vm.AddPushFreePoint(point.Lat, point.Lon, facing);
         if (finish)
         {
-            SendPushRoute(vm);
+            _ = SendPushRouteAsync(vm);
         }
     }
 
@@ -970,7 +980,7 @@ public partial class GroundView : UserControl
         if (offerSend)
         {
             var send = new MenuItem { Header = "Send route" };
-            send.Click += (_, _) => SendPushRoute(vm);
+            send.Click += (_, _) => _ = SendPushRouteAsync(vm);
             menu.Items.Add(send);
             menu.Items.Add(new Separator());
         }

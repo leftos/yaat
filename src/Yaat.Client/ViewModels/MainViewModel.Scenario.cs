@@ -938,7 +938,7 @@ public partial class MainViewModel
         }
 
         ResetRangeBearingEntries();
-        Aircraft.Clear();
+        ClearAircraftList();
         ClearBookmarks();
         int delayed = 0;
         foreach (AircraftDto dto in bootstrap.Aircraft)
@@ -1155,7 +1155,7 @@ public partial class MainViewModel
         }
 
         ResetRangeBearingEntries();
-        Aircraft.Clear();
+        ClearAircraftList();
         // The server drops its ATPA/conflict caches on unload without broadcasting an empty set, so the
         // client's mirrors have to be dropped here too: an aircraft added incrementally in the next
         // scenario is seeded from them (SeedAtpaResult / SeedConflictPeer) and would otherwise inherit a

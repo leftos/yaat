@@ -48,7 +48,7 @@ The reference point travels along the aircraft's own axis: the main gear cannot 
 
 ## The planner — `TugMovePlanner`
 
-**Input** (`TugRequest`): the start pose, whether the aircraft is on a stand, the type, the goals in order, an optional final facing that overrides the last goal's, the kind of the move under way when re-planning a tow (`PreviousKind`, so a first move of the other kind dwells), and the parked neighbours (`ParkedNeighbours`, required — see the plan-time sweep below).
+**Input** (`TugRequest`): the start pose, whether the aircraft is on a stand, the type, the goals in order, an optional final facing that overrides the last goal's, the kind of the move under way when re-planning a tow (`PreviousKind`, so a first move of the other kind dwells), the parked neighbours (`ParkedNeighbours`, required — see the plan-time sweep below) and the ones beyond their reach (`DistantNeighbours`, required; empty when the caller has no view of them).
 
 **Goals** (`TugGoal`):
 
@@ -152,11 +152,15 @@ SFO C9 `PUSHM $5A $5B` takes the fallback, since `PUSH $5B` comes no closer than
 
 It is built by `TugParkedNeighbours.Build` over `NeighbourCandidate`s — the server maps its `AircraftState`s, the client's preview its `AircraftModel`s, both through `GroundConflictDetector.IsParkedOrHeld`'s plain-input overload; `TugParkedNeighbours.RangeFt` = 400 ft is a search radius covering the 2,000 ft goal reach's neighbouring stands, not an aviation figure.
 
+`TugRequest.DistantNeighbours` is the rest of them, `TugParkedNeighbours.BuildDistant`: the parked or held aircraft beyond that radius. They have no say in the first choice between a goal's templates; the path kept is judged against those within reach of it (`TugParkedNeighbours.IsWithinReachOfPath`), and a goal planned again past an aircraft in its way is planned around them too.
+
 `TugPlanBuilder.Judge` (`NeighbourRefusal`) sweeps it against each candidate: every move from its own start pose together with the moves flown through before the first reversal, the same run the detector brakes for, with the same floor (`GroundOutlineSweep.FloorFt`: `max(0.5, min(buffer, clearance at start) − 0.5)`, the buffer by the pair's design groups, see "Parked neighbours").
 
 A fouling candidate takes `TugPathRefusal(ParkedNeighbour, "Unable, the move to spot 5A would swing into SKW3398 at D1")`, ordered after `MovementArea`; `Choose` picks the best clearing candidate, and with none the refusal is what the RPO sees. Only faced goals (`TugGoalShape.Faced`: spot, stand, node-with-facing, `PUSHM` chains of them) are swept — they are the ones with a choice of template.
 
-`Clear`/`StraightBackTo`/`TaxiwayLine`/`Facing` (a bare `PUSH`, `PUSH <twy>`) keep the detector's creep-and-stop below: a bare push has one shape, and stopping short of the neighbour with it shown as the yield target is the documented outcome (OAK 25/26). The push is still accepted, and the RPO readback says so: `TugMovePlanner.NotePassedNeighbours` adds a `(holds short of <callsign>)` note for each neighbour the kept candidate passes inside the floor or overlaps (see the notes table).
+`Clear`/`StraightBackTo`/`TaxiwayLine`/`Facing` (a bare `PUSH`, `PUSH <twy>`) have one shape, so they are judged once, on the candidate kept. Past an aircraft held or holding (after its own push, say), which may move off, the push is accepted and the detector's creep-and-stop below holds the tug short of it, shown as the yield target (OAK 25/26).
+
+The RPO readback says so: `TugMovePlanner.NotePassedNeighbours` adds a `(holds short of <callsign>)` note for each such neighbour the kept candidate passes inside the floor or overlaps (see the notes table). Past an aircraft at its stand the push is planned another way, below.
 
 **When a neighbour dropped a candidate** (a faced goal off a stand, not a mid-push re-plan), the planner searches further before refusing, in pools tried in order and ranked by the usual keys.
 
@@ -167,6 +171,24 @@ The second is the **extended straights** (the T0 straight lengthened in 20 ft st
 Only when none of those keeps the floor within that bound comes the third, the **multi-point paths** (`T5`: push straight until the reference point is past the lane's centreline, push turn toward the lane, pull forward, push adjust onto the lane, creep pull — three reversals).
 
 None of the extra pools is built when the half-fuselage push-off alone breaks the floor, since every one starts with it. The refusal is unchanged.
+
+**Past an aircraft at its stand** (`TugParkedNeighbour.AtStand`: it is At Parking, so it will not move out of the push's way; one held or holding may). A plain push keeps its usual path only while the path keeps the floor from every such aircraft within reach of it, the distant ones included.
+
+When it does not, `TryPlanAround` plans another way. It takes the first of these that passes every rule a plain plan passes and keeps the usual floor from all of them: the same push with a longer straight back (`MaxLongerStraightFt`, 100 ft in 10 ft steps, ending on the usual line facing the usual way); a faced stop exactly where the usual push ends, which is the same stop reached with a pull forward; and, for a push onto a taxiway, a faced stop elsewhere on it with the shortest tow.
+
+The other stops are at most `MaxOtherStops` nodes of the taxiway within `OtherStopRangeFt` of the usual stop.
+
+A way round may tow at most `MaxReplannedTowExtraFt` (1,000 ft) further than the goal's usual push; a longer candidate is dropped (`TowsTooFar`). The usual push is the one the goal keeps with no aircraft about (`MeasureUsualTow`), measured over the whole tow from the request's start, so a `PUSHM` is held over all its legs and each point it names, twice included, has its own measure (`ResolvedTugGoal.Index`). Every choice a plain goal makes is held to it: the first choice, a way round, the bare push's lead-in onto the taxiway and the dead-end stop.
+
+One planning call flies each path once (`TugFlownPaths`): the traces of a candidate and their pavement verdict are kept for every set of neighbours tried and for the 10 ft pass, while what depends on the neighbours is judged afresh.
+
+When no way round keeps the usual floor, `TightPlan` plans the request once more with `TightPass`: an aircraft at its stand may be passed as close as `TugMovePlanner.TightPassBufferFt` (10 ft; one more term of the sweep floor's least, so the floor is 9.5 ft), and every other neighbour keeps the usual floor.
+
+That plan is accepted with `(passes close to <callsign> at <stand>)`, and `TugPlan.TightPasses` names the aircraft, which the detector holds the tow to alone (see Parked neighbours). With no plan even at 10 ft the push is refused naming the aircraft that decides it (`StandNeighbourBlocking`): `Unable, <the goal> would swing into <callsign> at <stand>`.
+
+A faced goal that the request's own neighbours leave no candidate, or whose candidate swings into an aircraft beyond them, is planned again around more of them in turn (`KeptPastNeighbours`, `FacedStopNeighbours`): the parked ones and any it swung into, then the distant ones within `FacedStopNeighbourRangeFt` (1,200 ft), then those at their stands alone.
+
+Only when no set clears every aircraft is a path that swings only into one held or holding flown, and the plan names it with `(holds short of <callsign>)`. So a push to a taxiway, spot or stand, or a `PUSHM`, past an aircraft holding after its own push is accepted and waits for it, where one an aircraft at its stand decides is refused naming that aircraft.
 
 Measured (SFO GC 28/01, `PUSH $5A` off D2 with an E75L at D1): the alley template's push leg swung to 23.4 ft against a 24.5 ft floor and the tow sat at 0 kt for 86 s; the planner pushes 100 ft further straight back before turning right onto T5A — 42.6 ft closest (on the push-off), ~125 s, one reversal.
 
@@ -270,11 +292,19 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
   An aircraft parked on a stand reads it through `ParkedStandDeparture.Of` (`src/Yaat.Sim/Commands/ParkedStandDeparture.cs`, outside the hashed `Data/Airport/` tree): while the aircraft is in `AtParkingPhase`, the parking stand its `Ground.ParkingSpot` names reads `StandDepartureOf`, a helipad is always `TaxiOut`, and a ramp spot, an unknown name or a missing layout is null; in any other phase it is null.
 
   Two readers use it besides this cache. The training hub sends it as `AircraftStateDto.StandDeparture`, and the client's `CanPushBack` hides every push entry (Push back, Push back, face, Push back to…, Push route…, the point menu's Push to, the quick list) at a `TaxiOut` stand and shows them at `PushBack` and `Either`. `PUSH` and `PUSHM` off a taxi-out stand are still made, live or as a scenario preset, and their readback carries the RPO note `(<stand> is a taxi-out stand)` (below). A live `TAXI` or `TAXIAUTO` of a jet or turboprop off a `PushBack` stand is still made, and its response carries `(<stand> normally needs a push first)` (below).
-- **Live check.** When a ground aircraft's Push Back To menu opens, and again on each target of its live plan, `PushTargetLiveCheck.Check` (`src/Yaat.Sim/Data/Airport/Precompute/PushTargetLiveCheck.cs`) re-flies each target from the aircraft's pose with its own outline and turn radius (`TugKinematics.Simulate` over the target's `PushMoveEntry.ToMove()` moves; it never re-plans).
+- **Live check.** When a ground aircraft's Push Back To menu opens, and again on each target of its live plan, `PushTargetLiveCheck.Check` (`src/Yaat.Sim/Data/Airport/Precompute/PushTargetLiveCheck.cs`) re-flies each target from the aircraft's pose with its own outline and turn radius (`TugKinematics.Simulate` over the target's `PushMoveEntry.ToMove()` moves; an aircraft at its stand blocking a target is the one case it plans again).
 
   It sweeps the path against the parked or held neighbours within reach of it, whatever the target's goal. The sweep is `TugNeighbourSweep`, the same body `TugMovePlanner` and `GroundConflictDetector` hold a candidate or a tow to.
 
-  The verdict is Clear, Blocked (the callsign of the first neighbour along the path whose sweep floor the path falls through, or one the aircraft's outline already touches at its stand, read through `TugParkedNeighbours.FindStartOverlap` with the aircraft footprint) or Unflyable (the re-flown moves do not complete, or end more than half the aircraft's length from the stored end). A target whose last move is a floating-stop line is judged on completion alone. The file is outside `PrecomputeSourceHashes.PushTargetFiles`, so it never stales an entry.
+  The verdict is Clear, Blocked (the callsign of the neighbour that blocks it, or one the aircraft's outline already touches at its stand, read through `TugParkedNeighbours.FindStartOverlap` with the aircraft footprint) or Unflyable (the re-flown moves do not complete, or end more than half the aircraft's length from the stored end). A target whose last move is a floating-stop line is judged on completion alone.
+
+  The file is outside `PrecomputeSourceHashes.PushTargetFiles`, so it never stales an entry.
+
+  The neighbour that blocks the stored path is the first along it whose sweep floor the path falls through. One held or holding blocks the target, since the simulation's push would wait for it.
+
+  One at its stand does not by itself: `VerdictPast` plans the target as the command would (`TugMovePlanner.Plan` on the request's layout, with its parked and distant neighbours), and the target is Clear when that plan is made, round the aircraft or past it close, and Blocked when the plan is refused or waits for an aircraft held or holding.
+
+  The plan is made once for the same inputs (`PushReplanMemo`, one per aircraft: its pose, stand, footprint and the neighbours within 3,000 ft).
 - **The AI Ground push plan.** AI Ground pushes a jet or turboprop off a `PushBack` stand (`PushOffStandRule`) to the first target of the stand's plan that the live check grades Clear. The plan is read from `PushPlanStore` (`Data/Airport/Precompute/PushPlanStore.cs`), keyed on the layout (by identity), the stand and the design group, and made off the tick: the shipped seed's entry where current, else `PushTargetPlanner.ComputeStand` with the shipped envelopes and the airport sidecars.
 
   When it is made: a scenario load's prepare and a reload plan every parked push-back stand of the scenario, delayed aircraft included (`PlanParked`, in parallel, through the server's `LoadSeeded`); a spawned aircraft plans its own stand (`PlanSpawned`, from `SimulationEngine.AfterAircraftSpawned`) only while the room's AI Ground is active. Placing a load's aircraft (`AfterLoadedAircraftPlaced`) and a replay plan nothing.
@@ -283,13 +313,19 @@ The precompute cache ([CONTEXT.md](../CONTEXT.md) *Precompute cache*) stores, pe
 
   A stand whose classification or planning throws is logged and skipped, left unstored; the rule then plans it on the tick (`PlanStand`), the fallback, so a missing plan costs a tick's work, never the push. A stand with no plan, or one whose every target is unflyable or blocked, opens `AiAnomalyKind.PushbackHeld` at the standby that finds it.
 
-- **The submenu.** The ground view's Push back to… submenu is built client-side (`GroundViewModel.GetPushbackTargets`, `GroundViewModel.PushTargets.cs`). For an aircraft at parking, `PushTargetSeed` (`Data/Airport/Precompute/PushTargetSeed.cs`) reads the shipped entry for its stand and design group (`AirplaneDesignGroups.GroupForType`) without materializing the layout, and the live check runs on it at once.
+  The rule's `PushbackWait` holds a `PushReplanMemo`, so the checks of one wait plan a target again only when an input changed.
+
+- **The submenu.** The ground view's Push back to… submenu is built client-side (`GroundViewModel.GetPushbackTargets`, `GroundViewModel.PushTargets.cs`).
+
+  For an aircraft at parking, `PushTargetSeed` (`Data/Airport/Precompute/PushTargetSeed.cs`) reads the shipped entry for its stand and design group (`AirplaneDesignGroups.GroupForType`) without materializing the layout, and the menu opens at once with every target the aircraft flies (`PushTargetLiveCheck.IsFlyable`), none yet checked against the aircraft about, so none is grey and nothing is planned on the UI thread.
 
   With no usable entry (no file, a file stale offline by `PrecomputeKey.PushTargetsMatchOffline`, no entry for the stand or group), the submenu shows `Computing targets…`.
 
-  A background client task then plans the origin live (`PushTargetPlanner.ComputeStand` for a stand, `ComputeHeld` for a held pose), live-checks every target and replaces the list in place (`PushTargetList`), so the live plan can add, remove or re-grade what the seed showed. The seed is only a first fill; there is no server compute, hub method or DTO for push targets.
+  A background client task then plans the origin live (`PushTargetPlanner.ComputeStand` for a stand, `ComputeHeld` for a held pose), live-checks every target (a check may plan a push again past a parked aircraft, so the checks run off the UI thread) and replaces the list in place (`PushTargetList`), so the live plan can add, remove or re-grade what the seed showed. The seed is only a first fill; there is no server compute, hub method or DTO for push targets.
 
-  A target the live check calls Unflyable is left out; a Blocked one is faded, inert, names its blocker and carries a `push anyway` chip (`PUSHF`). Rows sit in two sections, `Behind the aircraft` (badge TL for a taxilane, TW for a taxiway) and `Taxi spots` (badge S), each sorted by path length and labelled `~N ft` rounded to 5 ft. A taxilane or taxiway row with two or more stored facings shows a chip per magnetic 8-point cardinal (`PUSH <twy> FACE <dir>`); one facing is a dim note. A settled list with no target shows `No push targets from here`.
+  A target the live check calls Unflyable is left out; a Blocked one (a row turns so when its check lands in a refusal) is faded, inert, names its blocker and carries a `push anyway` chip (`PUSHF`). Rows sit in two sections, `Behind the aircraft` (badge TL for a taxilane, TW for a taxiway) and `Taxi spots` (badge S), each sorted by path length and labelled `~N ft` rounded to 5 ft.
+
+  A taxilane or taxiway row with two or more stored facings shows a chip per magnetic 8-point cardinal (`PUSH <twy> FACE <dir>`); one facing is a dim note. A settled list with no target shows `No push targets from here`.
 - **Held origin.** An aircraft in Holding After Pushback plans from where it stands: `ComputeHeld` takes its position and true heading as the start of a push that does not begin at a stand (`PushTargetPlanner.RequestFor(..., startsAtStand: false)`), finds each taxiway's exit from that position, and drops every target whose planned end is within `StayPutDistanceFt` (10 ft) and `StayPutHeadingDeg` (10°) of the held pose, such as a push to the spot it is sitting on.
 
   A held aircraft has no seed, so its submenu shows `Computing targets…` until the plan lands.
@@ -511,7 +547,9 @@ The stand-vs-surface rule is [phases.md](../phases.md)'s: only a stand parks. `H
 | `(<part> will foul taxiway <X>, coordinate with ground)` | `TugFoulsTaxiwayWarning` | No candidate for the spot/stand/node push kept the outline outside X's object-free area; the plan flown reaches in least, and `<part>` (nose, tail, left wing, right wing) reaches in deepest. |
 | `(taxiway <X> is <n> ft away; long push)` | `TugLongPushWarning` | `PUSH <X> …` tows more than 500 ft before the aircraft is lined up on X; `<n>` is that tow, rounded to 50 ft. Accepted — the RPO may mean it — but worth checking for a mis-typed taxiway. |
 | `(<facing> is <n> ft away; facing only)` | `FacingTaxiwayIsFar` | The facing taxiway's junction lies more than 1,500 ft from where the push ends, so the facing only chose which way along X the nose points; `<n>` rounded to 50 ft. |
-| `(holds short of <callsign>)` | `TugPassesNeighbourWarning` (`TugPlanWarningKind.PassesParkedNeighbour`) | A plain push (bare `PUSH`, `PUSH <twy>`, `PUSHM`, `PUSH FACE`/`TAIL` and the mid-push amendment; not a faced goal, not `PUSHF`/`PUSHMF`) whose planned path passes inside a parked neighbour's floor or overlaps it. Accepted: the conflict detector holds the tug at the floor. One note per callsign (`AddPassedNeighbour` keeps the closest pass); the pilot's readback is unchanged. `PUSHF`/`PUSHMF` keep their `(forced: passes N ft from X)` / `(forced: overlaps X)` and gain no plain note. |
+| `(holds short of <callsign>)` | `TugPassesNeighbourWarning` (`TugPlanWarningKind.PassesParkedNeighbour`) | A plain push (bare `PUSH`, `PUSH <twy>`, `PUSHM`, `PUSH FACE`/`TAIL` and the mid-push amendment; not `PUSHF`/`PUSHMF`) whose planned path passes inside the floor of, or overlaps, an aircraft held or holding (after its own push, say), which may move off; and a push to a taxiway, spot or stand, or a `PUSHM`, planned past such an aircraft when no other way clears it. Accepted: the conflict detector holds the tug at the floor until the aircraft moves. One note per callsign (`AddPassedNeighbour` keeps the closest pass); the pilot's readback is unchanged. A path past an aircraft at its stand is planned round it, passed close or refused instead (the next rows). `PUSHF`/`PUSHMF` keep their `(forced: passes N ft from X)` / `(forced: overlaps X)` and gain no plain note. |
+| `(passes close to <callsign> at <stand>)` | `TugPassesCloseWarning` (`TugPlanWarningKind.PassesCloseToStand`) | A plain push (not `PUSHF`/`PUSHMF`) for which no path keeps the usual floor from an aircraft at its stand, and which passes it no closer than `TugMovePlanner.TightPassBufferFt` (10 ft). Accepted; the detector holds the tow to that smaller floor against that aircraft alone (`TugPlan.TightPasses`). It replaces a hold-short note for the same aircraft. |
+| `(ends facing <dir>, not <dir>, to clear <callsign> at <stand>)` | `TugTurnedStopWarning` (`TugPlanWarningKind.TurnedStop`, `GroundCommandHandler.TurnedStopNote`) | A push onto a taxiway moved to another stop on it, to clear an aircraft at its stand, whose nose then lies `TugMovePlanner.TurnedStopDeg` (45°) or more off the usual push's and whose 8-point compass word differs (`FacesAnotherWay`). Both words read the magnetic heading, the new facing first. A stop where the usual push ends, or a longer straight back, gives none. |
 | `(<stand> is a taxi-out stand)` | `ParkedStandDeparture` (`TaxiOutStandNote`) | A `PUSH` or `PUSHM` off a stand whose departure is `TaxiOut`; it follows the readback's own note and comes before the plan's notes. The push is made; `PUSHF` and `PUSHMF` carry no such note. |
 | `(<stand> normally needs a push first)` | `ParkedStandDeparture` (`GroundCommandHandler.PushBackStandTaxiNote`, added by `WithResponseNotes`) | A live `TAXI` or `TAXIAUTO` of a jet or turboprop off a stand whose departure is `PushBack`; it follows the `[warnings]` and `(cross X)`. The taxi is made, never refused, and the note is never spoken. A scenario-scripted taxi, a piston or helicopter, and a `TaxiOut`, `Either` or unnamed stand carry none. |
 | `(<callsign> pushed facing <hdg> [on <lane>] and turns about to taxi; <pushes> would have faced the route)` | `GroundCommandHandler.PushTurnAboutNote.cs` (`PushTurnAboutResultNote`, read in `TryTaxiCore` before the phases reset) | A `TAXI` or `TAXIAUTO` of an aircraft in `HoldingAfterPushbackPhase` whose route turns it about: the start logic's turn-about target (`TaxiRoute.TurnAboutTargetNodeId`) lies, or else the route's first leg departs, at least `GroundNavigator.ReversalEntryThresholdDeg` (135°) off the nose. A bare push's facing stays the RPO's to give (the alongside rule is unchanged), so the taxi is made as cleared and the warning replaces any preset look-ahead. The lane is named only while the aircraft stands on that taxiway (`StandsOnTaxiway`: within `AtNodeToleranceFt` of a node or `OnTaxiEdgeMaxOffsetFt` of an edge). `<pushes>` are `PUSH <lane> <next taxiway>` (when it meets the lane) and `PUSH <lane> FACE <compass>`, or `PUSH FACE <compass>` with no lane, joined by `or`; the `FACE` is the reverse of the nose when the nose is within 45° of the occupied edge's axis (`AlongLaneToleranceDeg`), else the route's first-leg bearing. A live TAXI applied at once (`TaxiDispatch.ResultReachesController`) carries it as a parenthetical before any `(blocked by …)`; a typed `WAIT`, a reaction-delayed TAXI, a scripted TAXI and a TAXI in a queued block firing later put it on `PendingWarnings` as one amber line instead, and their result lines carry none. Never spoken. |
@@ -533,6 +571,11 @@ The segments have no width, so a modelled 25 ft is about 19 ft of skin clearance
   Real OAK 26/27 spacing for two B738s is unverified: 123.9 ft centre to centre is less than span plus Annex 14's stand clearance, so the vNAS stand points may be the oddity (`PushTargetLiveCheckHoldTests.Oak_Gate26_PushTe_B738OnGate27_HeldAsTheLiveCheckSays` and its `PushTc` twin pin the hold).
 
   The floor is anchored to the **move's start pose**, not the live one: a floor that followed the mover down ratcheted it into contact a foot at a time. Neighbouring stands usually start closer than 25 ft, and a move that never closes on them passes.
+- **Tight pass.** A tow accepted past an aircraft at its stand at the smaller margin (`TugPlan.TightPasses`, see the planner) carries that aircraft's callsign on `AircraftGroundOps.TowTightPasses`, set when the tow is installed or re-planned mid-push, cleared with the row anchor when the tow ends and snapshotted (`AircraftGroundOpsDto.TowTightPasses`).
+
+  Against it, while it is still at its stand, `TugNeighbourSweep.AnchorFt` lowers the row-clearance term of the floor to `TugMovePlanner.TightPassBufferFt` (10 ft) when that is the smaller, so the floor is 9.5 ft; against every other aircraft the floor is the usual one. The planner and the detector build the term in that one place, so a push accepted past an aircraft is not stopped by it.
+
+  The outline rule is for a neighbour that is parked or held (`IsParkedOrHeld`): once the neighbour is given a `TAXI` it is a mover, the outline rule and the tight floor end for it, and the moving-pair rules (`RequiredLateralClearanceFt`, 25 ft) judge the tow against it.
 - **Stop.** The sweep covers the whole **continuing run** of the tow — the rest of this move plus every queued move up to the first reversal (`GroundConflictDetector.TugRunContinuation`; a reversal is a full stop and a change of kind, so nothing past it needs braking for yet) — so a neighbour that a *later* move of a continuous tow would foul is seen one braking distance out, not at the move boundary with 5 kt on.
 
   The point where the swept clearance crosses the floor is interpolated between the last clear and first fouled samples.
@@ -565,12 +608,16 @@ A brief for pushback or tug-move work cites the rules above by section and quote
 **Premises a brief must not assume.**
 
 - **A plan exists.** "Unable, cannot line up on X from here" is a legal outcome for a spot or lane goal; a stand whose lead-in does not line up with its lane needs T0, T4 or T5, or has no plan.
-- **The planner routes round a neighbour.** Only faced goals are swept at plan time (the plan-time sweep under [The planner](#the-planner--tugmoveplanner)); bare `PUSH`, `PUSH <twy>` and `PUSH FACE` stop short of the neighbour at fly time with it shown as the yield target, and their readback carries `(holds short of <callsign>)`.
+- **The planner routes round a neighbour.** Past an aircraft at its stand it does, for every form: the push is planned round it (a longer straight back, the same stop with a pull forward, another stop on the taxiway), passed as close as 10 ft with `(passes close to …)`, or refused naming it, and never held at a standstill for it (the plan-time sweep under [The planner](#the-planner--tugmoveplanner)).
+
+  Only past an aircraft held or holding does a push stop short of it at fly time, shown as the yield target, with `(holds short of <callsign>)` in its readback.
 - **`PUSH <X> <facing-twy>` tows to the junction.** It stops one routine radius plus half a fuselage short of a near junction, and lined up at the exit when the junction is farther (rule 7).
 - **`PUSH <X>` ends lined up on X.** Across (≥ 45° crossing) stops on the centreline across it; a crossing just over 45° ends across the lane; a filleted end stops past the taxiway's end node on the stand heading, not lined up on X (rule 6).
 - **Spots abeam on parallel sub-lanes are reached without a reversal** (SFO 6A/6B always reverse; their two best plans differ by 1 ft).
 - **The fuselage may cross any taxiway behind.** The flown-path check refuses movement-area pavement outside the 300 ft behind-stand exemption and the leaving/arriving exemption.
-- **A plain plan's "as stored" is not a clearance check.** For a `PUSH <twy>` goal `TugMovePlanner.NeighbourRefusal` sweeps no neighbour, so a plain acceptance never refuses for parked aircraft; a neighbour the path passes inside the floor is flagged by the `(holds short of <callsign>)` note (`NotePassedNeighbours`), and a taxilane target can also be cross-checked with the forced plan's `TugForcedPassesNeighbour` note, `PushTargetLiveCheck` or a sim run.
+- **A plain plan's "as stored" is not a clearance check.** For a `PUSH <twy>` goal `TugMovePlanner.NeighbourRefusal` sweeps no neighbour: a plain push is judged once, on the candidate kept (`FirstStandNeighbourFouled`), so an aircraft at its stand decides it (planned round, passed close or refused).
+
+  One held or holding is flagged by the `(holds short of <callsign>)` note (`NotePassedNeighbours`); a taxilane target can also be cross-checked with the forced plan's `TugForcedPassesNeighbour` note, `PushTargetLiveCheck` or a sim run.
 - **The layout knows the ramp's real limits.** Jet bridges, terminal faces and pavement polygons are not in it; a push-off sweep toward the terminal is unchecked.
 
 **Refusal texts**, as the RPO sees them (pin them verbatim in a test):
@@ -588,7 +635,7 @@ A brief for pushback or tug-move work cites the rules above by section and quote
 | `Unable, <goal> is ahead of the nose — the aircraft has to be pushed back off the stand first` | `TugMovePlanner`, a node goal off a stand |
 | `Unable, cannot line up on <goal> from here` | `TugMovePlanner`, no candidate survives |
 | `Unable, <hint> is passed through; only the last point takes a facing` | `TugMovePlanner`, a `PUSHM` hint with a facing |
-| `Unable, the move to <goal> would swing into <callsign> at <stand>` | `TugPlanBuilder.Judge` (`NeighbourRefusal`), faced goals |
+| `Unable, the move to <goal> would swing into <callsign> at <stand>` | `TugPlanBuilder.Judge` (`NeighbourRefusal`) for faced goals; `SwingRefusal` after `TryPlanAround` and `TightPlan` for every goal, the aircraft being at its stand |
 
 **Rules under revision.**
 

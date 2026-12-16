@@ -309,6 +309,7 @@ public class SfoF8PushHintE2ETests(ITestOutputHelper output)
             MovementArea = MovementAreaClassification.For(layout),
             Goals = [TugGoal.Spot(Spot(layout, spotName))],
             ParkedNeighbours = [],
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,
@@ -858,12 +859,13 @@ public class SfoF8PushHintE2ETests(ITestOutputHelper output)
             MovementArea = MovementAreaClassification.For(layout),
             Goals = [TugGoal.Spot(Spot(layout, spotName))],
             ParkedNeighbours = neighbours,
+            DistantNeighbours = [],
             FinalFacingTrueDeg = null,
             PreviousKind = null,
             Forced = false,
         };
         Assert.NotEmpty(neighbours);
-        var builder = new TugPlanBuilder(layout, request);
+        var builder = new TugPlanBuilder(layout, request) { TightPass = false };
         Assert.True(builder.TryPlan(out string refusal), $"the planner refused the push it accepted as a command: {refusal}");
         Assert.NotEmpty(builder.BandChoices);
         return builder;

@@ -248,7 +248,7 @@ public partial class MainViewModel
         }
 
         ResetRangeBearingEntries();
-        Aircraft.Clear();
+        ClearAircraftList();
         if (result.Aircraft is not null)
         {
             foreach (AircraftDto dto in result.Aircraft)
@@ -1053,7 +1053,7 @@ public partial class MainViewModel
         ScopeMaps.ShowMvaHintsDefault = _preferences.GetMvaHintDefault(_studentPositionType);
 
         ResetRangeBearingEntries();
-        Aircraft.Clear();
+        ClearAircraftList();
         if (result.Aircraft is not null)
         {
             foreach (AircraftDto dto in result.Aircraft)

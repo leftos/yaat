@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases.Ground;
@@ -137,6 +138,20 @@ public class AircraftGroundOps
     }
 
     private TugRowAnchor? _towRowAnchor;
+
+    /// <summary>
+    /// The callsigns the tow under way may pass at the smaller margin (<see cref="TugPlan.TightPasses"/>), ignoring case:
+    /// <see cref="GroundConflictDetector"/> holds it to that margin against each while it is still at its stand, and to the
+    /// usual floor against everything else. Set when a tow is installed or re-planned mid-push, and cleared with
+    /// <see cref="TowRowAnchor"/> when the tow ends. Out of the plain JSON form, which cannot read a set it may not change; a
+    /// snapshot carries it (<see cref="AircraftGroundOpsDto.TowTightPasses"/>).
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string> TowTightPasses { get; private set; } = FrozenSet<string>.Empty;
+
+    /// <summary>Sets <see cref="TowTightPasses"/>, frozen once here.</summary>
+    /// <param name="callsigns">The callsigns the tow may pass at the smaller margin; empty for none.</param>
+    public void SetTowTightPasses(IEnumerable<string> callsigns) => TowTightPasses = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The row clearances the tow under way has measured against its neighbours, reused tick after tick by
@@ -458,6 +473,7 @@ public class AircraftGroundOps
             NoDeleteRequested = NoDeleteRequested,
             ForcedTowIgnoresParked = ForcedTowIgnoresParked,
             TowRowAnchor = TowRowAnchor?.ToSnapshot(),
+            TowTightPasses = TowTightPasses.Count == 0 ? null : [.. TowTightPasses.Order(StringComparer.Ordinal)],
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
             AutoYieldTarget = AutoYieldTarget,
@@ -514,6 +530,7 @@ public class AircraftGroundOps
             NoDeleteRequested = dto.NoDeleteRequested,
             ForcedTowIgnoresParked = dto.ForcedTowIgnoresParked,
             TowRowAnchor = dto.TowRowAnchor is { } towRowAnchor ? TugRowAnchor.FromSnapshot(towRowAnchor) : null,
+            TowTightPasses = (dto.TowTightPasses ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,
             AutoYieldTarget = dto.AutoYieldTarget,

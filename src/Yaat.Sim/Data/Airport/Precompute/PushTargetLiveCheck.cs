@@ -8,6 +8,9 @@ namespace Yaat.Sim.Data.Airport.Precompute;
 /// </summary>
 public sealed record PushTargetLiveCheckRequest
 {
+    /// <summary>The airport's ground layout, which a push blocked by an aircraft at its stand is planned on again.</summary>
+    public required AirportGroundLayout Layout { get; init; }
+
     /// <summary>
     /// The aircraft where it stands: the stored moves are flown again from its pose, and its callsign tells it apart from
     /// <see cref="Others"/>.
@@ -25,15 +28,21 @@ public sealed record PushTargetLiveCheckRequest
     /// (<see cref="TugParkedNeighbours"/>).
     /// </summary>
     public required IReadOnlyList<NeighbourCandidate> Others { get; init; }
+
+    /// <summary>
+    /// What earlier checks of this aircraft's targets planned again: a target is planned again only when its inputs have
+    /// changed since. A caller that checks once passes a fresh one.
+    /// </summary>
+    public required PushReplanMemo Replans { get; init; }
 }
 
 /// <summary>What the live check found for one stored target.</summary>
 public enum PushTargetLiveOutcome
 {
-    /// <summary>The aircraft flies the stored plan and passes every parked neighbour.</summary>
+    /// <summary>The aircraft flies the stored plan, or the one planned round an aircraft at its stand, and passes every parked neighbour.</summary>
     Clear,
 
-    /// <summary>A parked or held neighbour blocks it: the aircraft already touches it, or the swept path falls through its floor.</summary>
+    /// <summary>A parked or held neighbour blocks it: the aircraft already touches it, or no path keeps its floor.</summary>
     Blocked,
 
     /// <summary>
@@ -81,7 +90,8 @@ public sealed record PushTargetLiveVerdict
 /// Whether a stored push target can be flown right now: the target's stored moves — the design group's plan — are flown
 /// again from the aircraft's pose with the aircraft's own turn radius, and swept with its own outline against every
 /// parked neighbour by the same rule the tug planner holds a candidate to and <see cref="GroundConflictDetector"/> holds a
-/// tow under way to — every target, whatever its goal. The move list stays the stored one: the check never re-plans.
+/// tow under way to — every target, whatever its goal. Only when an aircraft at its stand blocks the stored moves is the
+/// target planned again, as the simulation then plans another way past it.
 /// </summary>
 public static class PushTargetLiveCheck
 {
@@ -96,7 +106,8 @@ public static class PushTargetLiveCheck
     /// floating-stop line (<see cref="EndsOnAFloatingLine"/>: a line with no stop, or a stop the stored end lies past, so the
     /// move ended at the line's capture), ends more than <see cref="EndDriftLimitFt"/> from the stored
     /// end (<see cref="EndDriftFt"/>); else blocked by the parked neighbour within reach of the re-flown path whose sweep
-    /// floor the path falls through first along it; else clear.
+    /// floor the path falls through first along it, unless that one is at its stand and the push can be planned another way past
+    /// it (<see cref="VerdictPast"/>); else clear.
     /// </summary>
     /// <param name="target">The stored target.</param>
     /// <param name="request">The aircraft and every aircraft about it.</param>
@@ -125,9 +136,36 @@ public static class PushTargetLiveCheck
             return PushTargetLiveVerdict.Clear;
         }
 
-        var start = new PushbackPose(request.Subject.Position, request.Subject.TrueHeadingDeg);
+        if (FlyStored(target, request) is not { } flown)
+        {
+            return PushTargetLiveVerdict.Unflyable;
+        }
+
+        return FirstBlocker(target, request, flown) is { } blocker ? VerdictPast(blocker, target, request) : PushTargetLiveVerdict.Clear;
+    }
+
+    /// <summary>
+    /// Whether the aircraft flies <paramref name="target"/>'s stored moves, whatever stands about it: they complete, and end
+    /// no more than <see cref="EndDriftLimitFt"/> from the stored end unless the last move is a floating-stop line
+    /// (<see cref="EndsOnAFloatingLine"/>). It sweeps no neighbour and plans nothing, so it is cheap; a target it fails is
+    /// the one <see cref="Check"/> calls unflyable, unless a neighbour already touches the aircraft, which
+    /// <see cref="Check"/> answers first.
+    /// </summary>
+    /// <param name="target">The stored target.</param>
+    /// <param name="request">The aircraft and every aircraft about it.</param>
+    /// <returns>Whether the aircraft flies it.</returns>
+    public static bool IsFlyable(PrecomputedPushTarget target, PushTargetLiveCheckRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(request);
+        return (target.Moves.Count == 0) || (FlyStored(target, request) is not null);
+    }
+
+    /// <summary>The target's stored moves as the aircraft flies them from where it stands, or null when it cannot.</summary>
+    private static TugSimulation? FlyStored(PrecomputedPushTarget target, PushTargetLiveCheckRequest request)
+    {
         List<TugMove> moves = [.. target.Moves.Select(m => m.ToMove())];
-        TugSimulation flown = TugKinematics.Simulate(start, moves, request.Actual, TugMovePlanner.StepFt);
+        TugSimulation flown = TugKinematics.Simulate(StartOf(request), moves, request.Actual, TugMovePlanner.StepFt);
         if (!flown.Completed)
         {
             if (Log.IsEnabled(LogLevel.Debug))
@@ -139,29 +177,99 @@ public static class PushTargetLiveCheck
                     request.Actual.TypeCode
                 );
             }
-            return PushTargetLiveVerdict.Unflyable;
+            return null;
         }
 
-        if (!EndsOnAFloatingLine(target))
+        if (EndsOnAFloatingLine(target))
         {
-            double driftFt = EndDriftFt(target, flown);
-            if (driftFt > EndDriftLimitFt(request.Actual))
-            {
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug(
-                        "{Stand} {Command}: {Type} ends {DriftFt:F1} ft from the stored end, over half its length; unflyable",
-                        StandOf(request),
-                        target.Command,
-                        request.Actual.TypeCode,
-                        driftFt
-                    );
-                }
-                return PushTargetLiveVerdict.Unflyable;
-            }
+            return flown;
         }
 
-        return FirstBlocker(target, request, start, flown) is { } blocker ? PushTargetLiveVerdict.Blocked(blocker) : PushTargetLiveVerdict.Clear;
+        double driftFt = EndDriftFt(target, flown);
+        if (driftFt <= EndDriftLimitFt(request.Actual))
+        {
+            return flown;
+        }
+
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Stand} {Command}: {Type} ends {DriftFt:F1} ft from the stored end, over half its length; unflyable",
+                StandOf(request),
+                target.Command,
+                request.Actual.TypeCode,
+                driftFt
+            );
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The verdict on a target whose stored path <paramref name="blocker"/> blocks. One held or holding after a push may
+    /// move off, and the simulation's push would wait for it, so the target is blocked by it. One at its stand will not: the
+    /// simulation plans another way past it or refuses, so the target is planned as the simulation would plan it, and is
+    /// clear when that plan is made and passes no other neighbour inside its floor. The plan is made once for the same
+    /// inputs (<see cref="PushTargetLiveCheckRequest.Replans"/>).
+    /// </summary>
+    private static PushTargetLiveVerdict VerdictPast(TugParkedNeighbour blocker, PrecomputedPushTarget target, PushTargetLiveCheckRequest request)
+    {
+        if (!blocker.AtStand || (GoalOf(target, request) is not { } goal))
+        {
+            return PushTargetLiveVerdict.Blocked(blocker.Callsign);
+        }
+
+        bool atStand = TugParkedNeighbours.IsAtStand(request.Subject);
+        TugRequest live = PushTargetPlanner.RequestFor(
+            StartOf(request),
+            request.Actual,
+            MovementAreaClassification.For(request.Layout),
+            goal,
+            startsAtStand: atStand
+        ) with
+        {
+            StandName = atStand ? request.Subject.StandName : null,
+            ParkedNeighbours = TugParkedNeighbours.Build(request.Subject, request.Others),
+            DistantNeighbours = TugParkedNeighbours.BuildDistant(request.Subject, request.Others),
+        };
+        return request.Replans.VerdictFor(target.Command, live, () => PlanPast(blocker, target, request, live));
+    }
+
+    /// <summary>
+    /// Plans the target past <paramref name="blocker"/> with <paramref name="live"/>: the verdict that plan, or its refusal,
+    /// gives.
+    /// </summary>
+    private static PushTargetLiveVerdict PlanPast(
+        TugParkedNeighbour blocker,
+        PrecomputedPushTarget target,
+        PushTargetLiveCheckRequest request,
+        TugRequest live
+    )
+    {
+        TugPlan? plan = TugMovePlanner.Plan(request.Layout, live, out string refusal);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Stand} {Command}: planned past {Neighbour}: {Answer}", StandOf(request), target.Command, blocker.Describe(), refusal);
+        }
+
+        if (plan is null)
+        {
+            return PushTargetLiveVerdict.Blocked(blocker.Callsign);
+        }
+
+        return plan.Warnings.OfType<TugPassesNeighbourWarning>().FirstOrDefault() is { } waitsFor
+            ? PushTargetLiveVerdict.Blocked(waitsFor.Callsign)
+            : PushTargetLiveVerdict.Clear;
+    }
+
+    /// <summary>The goal the target's command resolves to from where the aircraft stands, or null when the layout no longer has it.</summary>
+    private static TugGoal? GoalOf(PrecomputedPushTarget target, PushTargetLiveCheckRequest request)
+    {
+        if (target.Kind == PushTargetKind.Spot)
+        {
+            return request.Layout.FindSpotNodeByName(target.Name) is { } spot ? TugGoal.Spot(spot) : null;
+        }
+
+        return request.Layout.FindExitByTaxiway(request.Subject.Position, target.Name) is { } exit ? TugGoal.StraightBackTo(exit, target.Name) : null;
     }
 
     /// <summary>
@@ -221,8 +329,9 @@ public static class PushTargetLiveCheck
     /// Of the parked neighbours within reach of the re-flown path (<see cref="TugParkedNeighbours.WithinReachOfPath"/>),
     /// the one whose sweep floor the path falls through first along it, or null when it keeps every floor.
     /// </summary>
-    private static string? FirstBlocker(PrecomputedPushTarget target, PushTargetLiveCheckRequest request, PushbackPose start, TugSimulation flown)
+    private static TugParkedNeighbour? FirstBlocker(PrecomputedPushTarget target, PushTargetLiveCheckRequest request, TugSimulation flown)
     {
+        PushbackPose start = StartOf(request);
         var anchor = new TugRowAnchor(start, target.Moves[0].Kind);
         var rowClearances = new TugRowClearances();
         TugParkedNeighbour? first = null;
@@ -252,8 +361,10 @@ public static class PushTargetLiveCheck
             );
         }
 
-        return first?.Callsign;
+        return first;
     }
+
+    private static PushbackPose StartOf(PushTargetLiveCheckRequest request) => new(request.Subject.Position, request.Subject.TrueHeadingDeg);
 
     private static string StandOf(PushTargetLiveCheckRequest request) => request.Subject.StandName ?? "(no stand)";
 }

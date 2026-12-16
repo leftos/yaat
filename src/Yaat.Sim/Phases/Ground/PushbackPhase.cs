@@ -562,11 +562,12 @@ public sealed class PushbackPhase : Phase
 
         // A forced tow ignores parked aircraft, and every move of a tow is judged against the row it began in, until it
         // ends: its last move completes, or anything else ends a move — a command clearing the tow, which a new tow's
-        // install sets both again behind.
+        // install sets all three again behind.
         if (!completed || IsLastMove)
         {
             ctx.Aircraft.Ground.ForcedTowIgnoresParked = false;
             ctx.Aircraft.Ground.TowRowAnchor = null;
+            ctx.Aircraft.Ground.SetTowTightPasses([]);
         }
 
         if (!braking)

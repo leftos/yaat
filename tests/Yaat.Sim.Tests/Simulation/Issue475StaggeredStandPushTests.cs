@@ -58,9 +58,6 @@ public class Issue475StaggeredStandPushTests(ITestOutputHelper output)
 
     private const string DeepStaggeredStand = "RON5";
 
-    /// <summary>The least outline clearance a push stopped for an aircraft on its push line may leave it, feet.</summary>
-    private const double MinStopGapFt = 10.0;
-
     /// <summary>How far behind gate 27 along its push line the push-line neighbour is parked, feet.</summary>
     private const double PushLineNeighbourAftFt = 230.0;
 
@@ -221,7 +218,7 @@ public class Issue475StaggeredStandPushTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void PushTe_FromGate27_IntoParallelAircraftOnThePushLine_StopsShortOfIt()
+    public void PushTe_FromGate27_IntoParallelAircraftOnThePushLine_IsRefusedNamingIt()
     {
         if (Build() is not var (engine, layout))
         {
@@ -235,17 +232,12 @@ public class Issue475StaggeredStandPushTests(ITestOutputHelper output)
             PushLineNeighbourAftFt / GeoMath.FeetPerNm
         );
         AircraftState pusher = Spawn(engine, layout, Pusher, stand);
-        AircraftState neighbour = Spawn(engine, layout, Neighbour, new PushbackPose(onPushLine, stand.NoseTrueDeg));
+        _ = Spawn(engine, layout, Neighbour, new PushbackPose(onPushLine, stand.NoseTrueDeg));
 
         CommandResult result = engine.SendCommand(Pusher, "PUSH TE");
-        Assert.True(result.Success, $"PUSH TE off gate {PushingStand} was refused: {result.Message}");
-
-        PushRun run = TickTow(engine, pusher, neighbour, BudgetSeconds);
-        Report("PUSH TE into an aircraft on the push line", pusher, neighbour, run);
-
-        Assert.True(run.CompletedSecond < 0, $"{Pusher} completed PUSH TE at t={run.CompletedSecond}s through {Neighbour} on its push line");
-        Assert.Equal(Neighbour, pusher.Ground.AutoYieldTarget);
-        Assert.True(run.ClosestFt >= MinStopGapFt, $"the push came {run.ClosestFt:F1} ft from {Neighbour} before it stopped");
+        Assert.False(result.Success, $"PUSH TE off gate {PushingStand} was accepted: {result.Message}");
+        Assert.Contains($"would swing into {Neighbour}", result.Message);
+        Assert.IsType<AtParkingPhase>(pusher.Phases?.CurrentPhase);
     }
 
     /// <summary>How long the interrupted push runs before its snapshot, seconds: under way, short of the row's wingtips.</summary>

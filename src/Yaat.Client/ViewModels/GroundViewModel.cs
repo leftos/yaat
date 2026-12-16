@@ -333,6 +333,27 @@ public partial class GroundViewModel : ObservableObject
 
     private List<TaxiRoute> _drawSubRoutes = [];
 
+    /// <summary>
+    /// Counts the push route's preview requests, each refresh and each end of the drawing: a background answer is drawn only
+    /// while its own request is still the latest.
+    /// </summary>
+    private int _pushRoutePreviewVersion;
+
+    /// <summary>
+    /// The preview request a finish gesture last waited for, or null before the first: a second gesture on the same request
+    /// sends nothing.
+    /// </summary>
+    private int? _finishWaitsForPreviewVersion;
+
+    /// <summary>The latest preview request is being planned in the background, so the preview shown is an earlier one's.</summary>
+    private bool _isPushRoutePreviewPending;
+
+    /// <summary>
+    /// The latest preview request when its plan was accepted, so the drawing may be sent; null while it is pending, when it was
+    /// refused and when there is nothing to plan. Stored before the answer is shown, whatever a subscriber to that does.
+    /// </summary>
+    private int? _acceptedPushRouteVersion;
+
     /// <summary>Which route the active draw mode is building; <see cref="DrawRouteKind.Taxi"/> when idle.</summary>
     public DrawRouteKind DrawKind => _drawKind;
 
@@ -580,7 +601,7 @@ public partial class GroundViewModel : ObservableObject
     internal void SetLayoutForTesting(GroundLayoutDto dto)
     {
         DataBlockState.Clear();
-        _domainLayout = ReconstructLayout(dto);
+        InstallDomainLayout(ReconstructLayout(dto));
         Layout = dto;
         ShownAirportChanged?.Invoke();
     }
@@ -592,8 +613,22 @@ public partial class GroundViewModel : ObservableObject
     /// </summary>
     internal void SetDomainLayoutForTesting(AirportGroundLayout layout)
     {
-        _domainLayout = layout;
+        InstallDomainLayout(layout);
         ShownAirportChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Replaces or clears the domain layout, ending any route being drawn when it is another one: the drawing's nodes are the
+    /// old layout's.
+    /// </summary>
+    private void InstallDomainLayout(AirportGroundLayout? layout)
+    {
+        bool replaced = !ReferenceEquals(_domainLayout, layout);
+        _domainLayout = layout;
+        if (replaced && IsDrawingRoute)
+        {
+            CancelDrawRoute();
+        }
     }
 
     public async Task LoadLayoutAsync(string airportId)
@@ -612,7 +647,7 @@ public partial class GroundViewModel : ObservableObject
             {
                 _log.LogWarning("No ground layout for airport {Id}", airportId);
                 DataBlockState.Clear();
-                _domainLayout = null;
+                InstallDomainLayout(null);
                 ForgetRunwayEntryRoutes();
                 Layout = null;
                 ShownAirportChanged?.Invoke();
@@ -652,7 +687,7 @@ public partial class GroundViewModel : ObservableObject
         DataBlockState.Clear();
         // _domainLayout is assigned before Layout so any observer of the Layout change (a mirroring
         // extra window) sees a consistent DTO/domain pair.
-        _domainLayout = ReconstructLayout(dto);
+        InstallDomainLayout(ReconstructLayout(dto));
         Layout = dto;
         SetAirportCenter(dto);
     }
@@ -726,7 +761,7 @@ public partial class GroundViewModel : ObservableObject
     {
         _activeScenarioId = null;
         _activeAirportId = null;
-        _domainLayout = null;
+        InstallDomainLayout(null);
         ForgetRunwayEntryRoutes();
         Layout = null;
         HoverTaxiRoute = null;
@@ -804,7 +839,7 @@ public partial class GroundViewModel : ObservableObject
     {
         bool layoutChanged = !ReferenceEquals(Layout, source.Layout);
 
-        _domainLayout = source._domainLayout;
+        InstallDomainLayout(source._domainLayout);
         _activeAirportId = source._activeAirportId;
         Layout = source.Layout;
         // Reference copies only. The mirrored SKImage behind BackgroundImage belongs to the source and may
@@ -1277,11 +1312,12 @@ public partial class GroundViewModel : ObservableObject
     /// <summary>
     /// The Push back to… targets for the aircraft's push origin (<see cref="PushOriginOf"/>: its stand when at parking, or
     /// where it is held after a pushback) and design group (<see cref="AirplaneDesignGroups.GroupForType"/>). For a stand
-    /// the shipped seed's targets, checked against the aircraft about, come back at once, or a computing list when there is
-    /// no seed; a held aircraft has no seed and always computes. A background task then plans the origin live
-    /// (<see cref="PushTargetPlanner.ComputeStand"/> or <see cref="PushTargetPlanner.ComputeHeld"/>), checks each target,
-    /// and replaces the list's targets on the UI thread. A target the live check calls unflyable is left out; a blocked one
-    /// names its blocker. A settled empty list without a layout or a push origin.
+    /// the shipped seed's targets come back at once, every one the aircraft can fly and none checked against the aircraft
+    /// about, or a computing list when there is no seed; a held aircraft has no seed and always computes. A background task
+    /// then plans the origin live (<see cref="PushTargetPlanner.ComputeStand"/> or
+    /// <see cref="PushTargetPlanner.ComputeHeld"/>), checks each target, and replaces the list's targets on the UI thread;
+    /// when the plan throws it checks the seed's targets instead. A target the live check calls unflyable is left out; a
+    /// blocked one names its blocker. A settled empty list without a layout or a push origin.
     /// </summary>
     public PushTargetList GetPushbackTargets(AircraftModel ac)
     {
@@ -1304,12 +1340,13 @@ public partial class GroundViewModel : ObservableObject
             group,
             new PushLiveCheckInputs(TugCandidateOf(ac), AircraftFootprint.FromType(ac.AircraftType), ServerWorldCandidates(), ac.Position)
         );
-        var list = PushTargetList.Pending(SeedTargetsFor(request, ac.Callsign));
-        _pushTargetsInFlight[ac.Callsign] = new InFlightPushPlan(layout, origin, group, list);
         string callsign = ac.Callsign;
+        PushTargetEntry? seed = SeedFor(request);
+        var list = PushTargetList.Pending(SeedTargetsOrLog(seed, request, callsign, ToUncheckedMenuTargets));
+        _pushTargetsInFlight[callsign] = new InFlightPushPlan(layout, origin, group, list);
         _ = Task.Run(() =>
         {
-            IReadOnlyList<MenuPushTarget>? planned = PlanLiveOrLog(request, callsign);
+            IReadOnlyList<MenuPushTarget>? planned = PlanLiveOrLog(request, callsign) ?? SeedTargetsOrLog(seed, request, callsign, ToMenuTargets);
             Dispatcher.UIThread.Post(() => ApplyLivePushPlan(callsign, list, planned));
         });
         return list;
@@ -1329,13 +1366,11 @@ public partial class GroundViewModel : ObservableObject
         };
 
     /// <summary>
-    /// The shipped seed's targets for <paramref name="request"/>'s stand, checked live (<see cref="SeedTargetsOrLog"/>);
-    /// null when the origin is not a stand or the seed holds no entry for it, so the list computes.
+    /// The shipped seed's entry for <paramref name="request"/>'s stand; null when the origin is not a stand or the seed holds
+    /// no entry for it, so the list computes.
     /// </summary>
-    private List<MenuPushTarget>? SeedTargetsFor(LivePushPlanRequest request, string callsign) =>
-        (request.Origin.Stand is { } stand) && (PushTargetSeedInstance().Find(request.Layout.AirportId, stand, request.Group) is { } seed)
-            ? SeedTargetsOrLog(seed, request, callsign)
-            : null;
+    private PushTargetEntry? SeedFor(LivePushPlanRequest request) =>
+        request.Origin.Stand is { } stand ? PushTargetSeedInstance().Find(request.Layout.AirportId, stand, request.Group) : null;
 
     /// <summary>The push-target seed, created over the shipped <c>Data/PrecomputeCache</c> on first use.</summary>
     private PushTargetSeed PushTargetSeedInstance() =>
@@ -1345,20 +1380,31 @@ public partial class GroundViewModel : ObservableObject
         );
 
     /// <summary>
-    /// <paramref name="seed"/>'s targets checked live against the aircraft about; null, logged, when the live check
-    /// throws, so the list computes as it would with no seed.
+    /// <paramref name="seed"/>'s targets as <paramref name="toMenu"/> maps them (<see cref="ToUncheckedMenuTargets"/> or
+    /// <see cref="ToMenuTargets"/>); null when there is no seed, and null, logged, when the mapping throws. Reads only its
+    /// arguments, so it runs on either thread.
     /// </summary>
-    private List<MenuPushTarget>? SeedTargetsOrLog(PushTargetEntry seed, LivePushPlanRequest request, string callsign)
+    private List<MenuPushTarget>? SeedTargetsOrLog(
+        PushTargetEntry? seed,
+        LivePushPlanRequest request,
+        string callsign,
+        Func<AirportGroundLayout, IReadOnlyList<PrecomputedPushTarget>, PushLiveCheckInputs, List<MenuPushTarget>> toMenu
+    )
     {
+        if (seed is null)
+        {
+            return null;
+        }
+
         try
         {
-            return ToMenuTargets(seed.Targets, request.Check);
+            return toMenu(request.Layout, seed.Targets, request.Check);
         }
         catch (Exception ex)
         {
             _log.LogWarning(
                 ex,
-                "Push back to…: the live check of stand {Stand}'s seed at {Airport} for {Callsign} threw; planning it live with no seed",
+                "Push back to…: checking stand {Stand}'s seed at {Airport} for {Callsign} threw; its targets are not used",
                 request.Origin.Name,
                 request.Layout.AirportId,
                 callsign
@@ -1385,13 +1431,13 @@ public partial class GroundViewModel : ObservableObject
         try
         {
             IReadOnlyList<PrecomputedPushTarget>? targets = plan();
-            return targets is null ? [] : ToMenuTargets(targets, request.Check);
+            return targets is null ? [] : ToMenuTargets(request.Layout, targets, request.Check);
         }
         catch (Exception ex)
         {
             _log.LogWarning(
                 ex,
-                "Push back to…: planning {Origin} at {Airport} live for {Callsign} threw; the submenu keeps the seed's targets, if any",
+                "Push back to…: planning {Origin} at {Airport} live for {Callsign} threw; the submenu checks the seed's targets, if any, instead",
                 request.Origin.Name,
                 request.Layout.AirportId,
                 callsign
@@ -1401,8 +1447,8 @@ public partial class GroundViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Applies a landed live plan on the UI thread: <paramref name="planned"/>, or the seed's targets the list already
-    /// shows when the plan threw.
+    /// Applies a landed check on the UI thread: <paramref name="planned"/>, or the targets the list already shows when neither
+    /// the live plan nor the seed could be checked.
     /// </summary>
     private void ApplyLivePushPlan(string callsign, PushTargetList list, IReadOnlyList<MenuPushTarget>? planned)
     {
@@ -4134,6 +4180,7 @@ public partial class GroundViewModel : ObservableObject
             return;
         }
 
+        DropPendingPushRoutePreview();
         _drawAircraft = aircraft;
         _drawKind = DrawRouteKind.Taxi;
         _drawWaypointIds = [startNode.Value];
@@ -4276,8 +4323,18 @@ public partial class GroundViewModel : ObservableObject
 
     public void CancelDrawRoute() => ClearDrawState();
 
+    /// <summary>Ends the route being drawn for <paramref name="callsign"/>, which has left the aircraft list; another's goes on.</summary>
+    internal void CancelDrawRouteFor(string callsign)
+    {
+        if (IsDrawingRoute && string.Equals(_drawAircraft?.Callsign, callsign, StringComparison.OrdinalIgnoreCase))
+        {
+            CancelDrawRoute();
+        }
+    }
+
     private void ClearDrawState()
     {
+        DropPendingPushRoutePreview();
         _drawAircraft = null;
         _drawKind = DrawRouteKind.Taxi;
         _drawWaypointIds = [];
@@ -4330,6 +4387,7 @@ public partial class GroundViewModel : ObservableObject
             return;
         }
 
+        DropPendingPushRoutePreview();
         _drawAircraft = aircraft;
         _drawKind = DrawRouteKind.Push;
         _drawWaypointIds = [startNode.Value];
@@ -4598,7 +4656,11 @@ public partial class GroundViewModel : ObservableObject
     /// or more — or null when there is nothing to send. A refused move returns null and <em>keeps</em> draw mode, so the
     /// controller can undo the illegal leg (or press Esc) while the refusal is still on screen.
     /// </summary>
-    public string? FinishPushRoute()
+    /// <returns>
+    /// The command or null: at once, or, while the drawn move is still being planned, once that plan's answer lands. Null
+    /// when the drawing changes or ends before then, and when another call already waits for the same answer.
+    /// </returns>
+    public async Task<string?> FinishPushRouteAsync()
     {
         if (_drawKind != DrawRouteKind.Push)
         {
@@ -4612,25 +4674,55 @@ public partial class GroundViewModel : ObservableObject
             return null;
         }
 
-        // Sendability is its own gate, not a reading of the banner. A refused move shows its refusal but is
-        // still not a command — without this, committing it would send the very plan the sim just refused.
-        if (PushRouteRefusal is not null)
+        // Until the background answer lands the banner is an earlier route's.
+        int version = _pushRoutePreviewVersion;
+        if (_isPushRoutePreviewPending && !await PendingPushRouteAnswerLandsAsync())
         {
             return null;
         }
 
+        // Sendability is its own gate, not a reading of the banner: only the drawing as it stood at the call, its plan
+        // accepted, is a command. Without this, committing a refused move would send the very plan the sim just refused.
+        if (_acceptedPushRouteVersion != version)
+        {
+            return null;
+        }
+
+        string command = PushRouteCommand(targets);
+        ClearDrawState();
+        return command;
+    }
+
+    /// <summary>Waits for the pending preview's answer, for the one finish gesture that may send the drawing as it stands.</summary>
+    /// <returns>
+    /// True once the answer to the drawing as it stood at the call is shown. False when the drawing changed or ended while
+    /// waiting, or when an earlier call already waits for the same answer.
+    /// </returns>
+    private async Task<bool> PendingPushRouteAnswerLandsAsync()
+    {
+        int version = _pushRoutePreviewVersion;
+        if (_finishWaitsForPreviewVersion == version)
+        {
+            return false;
+        }
+
+        _finishWaitsForPreviewVersion = version;
+        await PushRoutePreviewSettled;
+        return version == _pushRoutePreviewVersion;
+    }
+
+    /// <summary>The command that sends the drawn <paramref name="targets"/>.</summary>
+    private string PushRouteCommand(List<PushDestination> targets)
+    {
         // One clicked point is plain `PUSH`, which takes a single $spot, @gate, #node or ~point destination, unless the
         // aircraft is already under tow: then one point is a `PUSHM` that re-plans the running tow to it, where `PUSH`
         // mid-tow is refused for everything but a face or tail amendment. The command carries exactly the drawn targets,
         // each with its forced kind: the sim plans the moves from them, and the sigil is the only thing telling a spot
         // apart from a gate of the same name.
         bool underTow = _drawAircraft?.CurrentPhase == "Pushback";
-        string command =
-            (targets.Count == 1) && !underTow
-                ? $"PUSH {targets[0].CanonicalToken}"
-                : $"PUSHM {string.Join(" ", targets.Select(t => t.CanonicalToken))}";
-        ClearDrawState();
-        return command;
+        return (targets.Count == 1) && !underTow
+            ? $"PUSH {targets[0].CanonicalToken}"
+            : $"PUSHM {string.Join(" ", targets.Select(t => t.CanonicalToken))}";
     }
 
     /// <summary>
@@ -4639,10 +4731,12 @@ public partial class GroundViewModel : ObservableObject
     /// executed move cannot disagree about which moves push, which pull, or where the aircraft ends up. One
     /// target is a complete move in itself (that is the plan <c>PUSH $spot</c> runs, or <c>PUSHM $spot</c> under
     /// tow, which resolves the same goal), so it is previewed the same way; only a route with no target clicked
-    /// yet — one the controller has just started — has nothing to plan.
+    /// yet — one the controller has just started — has nothing to plan. With a parked or held aircraft about, the planner may
+    /// plan again past it, so the plan is made in the background and the last preview stands until it lands.
     /// </summary>
     private void RefreshPushRoutePreview()
     {
+        DropPendingPushRoutePreview();
         List<PushDestination> targets = CurrentPushTargets();
 
         if (_domainLayout is null || _drawAircraft is null || targets.Count == 0)
@@ -4652,13 +4746,99 @@ public partial class GroundViewModel : ObservableObject
             return;
         }
 
-        (PushRoutePreview, PushRouteRefusal) = PlanPushMove(_domainLayout, _drawAircraft, targets);
+        (PushMoveInputs? inputs, string? goalRefusal) = PushMoveInputsOf(_domainLayout, _drawAircraft, targets, ServerWorldCandidates());
+        if (inputs is null)
+        {
+            ShowPushRouteAnswer((null, goalRefusal));
+        }
+        else if (inputs.HasNeighbours)
+        {
+            PushRoutePreviewSettled = PlanPushPreviewInBackground(inputs);
+        }
+        else
+        {
+            ShowPushRouteAnswer(PlanPushPreviewOrLog(inputs));
+        }
+    }
+
+    /// <summary>
+    /// Shows the latest preview request's answer, first storing whether it accepts the drawing: a subscriber to either property
+    /// may throw, and a refused move must not be sent for that.
+    /// </summary>
+    private void ShowPushRouteAnswer((TugPlan? Plan, string? Refusal) answer)
+    {
+        _acceptedPushRouteVersion = answer.Plan is null ? null : _pushRoutePreviewVersion;
+        (PushRoutePreview, PushRouteRefusal) = answer;
+    }
+
+    /// <summary>
+    /// Completes once the last push-route preview planned in the background has landed on the UI thread, drawn or dropped;
+    /// complete from the start when none has been.
+    /// </summary>
+    internal Task PushRoutePreviewSettled { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Makes the latest preview request no longer the latest, so its background answer is dropped when it lands.</summary>
+    private void DropPendingPushRoutePreview()
+    {
+        _pushRoutePreviewVersion++;
+        _isPushRoutePreviewPending = false;
+        _acceptedPushRouteVersion = null;
+    }
+
+    /// <summary>
+    /// Plans <paramref name="inputs"/> on a background thread and shows the answer on the UI thread, unless a later request
+    /// or the end of the drawing has made it stale.
+    /// </summary>
+    /// <returns>A task that completes once the answer has been shown or dropped, also when a subscriber to it throws.</returns>
+    private Task PlanPushPreviewInBackground(PushMoveInputs inputs)
+    {
+        int version = _pushRoutePreviewVersion;
+        _isPushRoutePreviewPending = true;
+        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = Task.Run(() =>
+        {
+            (TugPlan? Plan, string? Refusal) answer = PlanPushPreviewOrLog(inputs);
+            Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    if (version == _pushRoutePreviewVersion)
+                    {
+                        _isPushRoutePreviewPending = false;
+                        ShowPushRouteAnswer(answer);
+                    }
+                }
+                finally
+                {
+                    settled.SetResult();
+                }
+            });
+        });
+        return settled.Task;
+    }
+
+    /// <summary>
+    /// <see cref="PlanPushPreview"/>, or no plan and a refusal saying so, logged, when the planner throws. Reads only
+    /// <paramref name="inputs"/>, so it runs on either thread.
+    /// </summary>
+    private (TugPlan? Plan, string? Refusal) PlanPushPreviewOrLog(PushMoveInputs inputs)
+    {
+        try
+        {
+            return PlanPushPreview(inputs);
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Push route preview: planning a tug move for {Callsign} threw", inputs.Subject.Callsign);
+            return (null, "Push route could not be planned");
+        }
     }
 
     /// <summary>
     /// Whether the tug planner finds a move for <paramref name="aircraft"/> from where it stands to node
-    /// <paramref name="nodeId"/> as the one target — the plan Push route… would preview after a click there. False when
-    /// the node is not in the layout, the plan is refused, or the planner throws (logged).
+    /// <paramref name="nodeId"/> as the one target, were no other aircraft about. A parked aircraft in the way shows as the
+    /// preview's refusal after a click there: planning past it takes too long for a menu that is opening. False when the node
+    /// is not in the layout, the plan is refused, or the planner throws (logged).
     /// </summary>
     public bool CanPushRouteTo(AircraftModel aircraft, int nodeId)
     {
@@ -4669,7 +4849,8 @@ public partial class GroundViewModel : ObservableObject
 
         try
         {
-            return PlanPushMove(_domainLayout, aircraft, [PushTargetFor(node, null)]).Plan is not null;
+            return (PushMoveInputsOf(_domainLayout, aircraft, [PushTargetFor(node, null)], []).Inputs is { } inputs)
+                && (PlanPushPreview(inputs).Plan is not null);
         }
         catch (Exception ex)
         {
@@ -4684,11 +4865,17 @@ public partial class GroundViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Plans a tug move for <paramref name="aircraft"/> through <paramref name="targets"/>: resolves their goals
-    /// (<see cref="ResolvePushPreviewGoals"/>), then plans from where the aircraft stands (<see cref="PlanPushPreview"/>).
+    /// What <see cref="PlanPushPreview"/> plans a tug move for <paramref name="aircraft"/> through <paramref name="targets"/>
+    /// from: their goals (<see cref="ResolvePushPreviewGoals"/>), where the aircraft stands, and <paramref name="others"/>
+    /// about it. Read on the UI thread; the result holds no aircraft model.
     /// </summary>
-    /// <returns>The plan and no refusal, or no plan and the refusal.</returns>
-    private (TugPlan? Plan, string? Refusal) PlanPushMove(AirportGroundLayout layout, AircraftModel aircraft, List<PushDestination> targets)
+    /// <returns>The inputs and no refusal, or no inputs and the refusal of a target that resolves to no goal.</returns>
+    private static (PushMoveInputs? Inputs, string? GoalRefusal) PushMoveInputsOf(
+        AirportGroundLayout layout,
+        AircraftModel aircraft,
+        List<PushDestination> targets,
+        IReadOnlyList<NeighbourCandidate> others
+    )
     {
         (List<TugGoal>? goals, double? finalFacingTrueDeg, string? goalRefusal) = ResolvePushPreviewGoals(layout, aircraft, targets);
         if (goals is null)
@@ -4699,7 +4886,6 @@ public partial class GroundViewModel : ObservableObject
         // The neighbours are chosen by the same body the simulation plans the executed move with, from the aircraft
         // the server's world holds, so a push the server would refuse for a neighbour shows that refusal here.
         NeighbourCandidate subject = TugCandidateOf(aircraft);
-        List<NeighbourCandidate> others = ServerWorldCandidates();
         var request = new TugRequest
         {
             Start = new PushbackPose(aircraft.Position, aircraft.Heading.Degrees),
@@ -4709,12 +4895,28 @@ public partial class GroundViewModel : ObservableObject
             MovementArea = MovementAreaClassification.For(layout),
             Goals = goals,
             ParkedNeighbours = TugParkedNeighbours.Build(subject, others),
+            DistantNeighbours = TugParkedNeighbours.BuildDistant(subject, others),
             FinalFacingTrueDeg = finalFacingTrueDeg,
             PreviousKind = null,
             Forced = false,
         };
 
-        return PlanPushPreview(layout, request, subject, others);
+        return (new PushMoveInputs(layout, request, subject, others), null);
+    }
+
+    /// <summary>Everything one plan of a drawn tug move reads, so it can be made off the UI thread.</summary>
+    private sealed record PushMoveInputs(
+        AirportGroundLayout Layout,
+        TugRequest Request,
+        NeighbourCandidate Subject,
+        IReadOnlyList<NeighbourCandidate> Others
+    )
+    {
+        /// <summary>
+        /// Whether any parked or held aircraft is about. The planner may then plan the move again past one in its way, which
+        /// takes far longer than one plan.
+        /// </summary>
+        public bool HasNeighbours => (Request.ParkedNeighbours.Count > 0) || (Request.DistantNeighbours.Count > 0);
     }
 
     /// <summary>
@@ -4763,20 +4965,16 @@ public partial class GroundViewModel : ObservableObject
     /// overlaps a parked or held neighbour where it stands.
     /// </summary>
     /// <returns>The plan and no refusal, or no plan and the refusal the server would answer the command with.</returns>
-    private static (TugPlan? Plan, string? Refusal) PlanPushPreview(
-        AirportGroundLayout layout,
-        TugRequest request,
-        NeighbourCandidate subject,
-        IReadOnlyList<NeighbourCandidate> others
-    )
+    private static (TugPlan? Plan, string? Refusal) PlanPushPreview(PushMoveInputs inputs)
     {
-        TugPlan? plan = TugMovePlanner.Plan(layout, request, out string refusal);
+        NeighbourCandidate subject = inputs.Subject;
+        TugPlan? plan = TugMovePlanner.Plan(inputs.Layout, inputs.Request, out string refusal);
         if (plan is null)
         {
             return (null, refusal);
         }
 
-        return TugParkedNeighbours.FindStartOverlap(subject, AircraftFootprint.FromType(subject.AircraftType), plan, others) is { } overlap
+        return TugParkedNeighbours.FindStartOverlap(subject, AircraftFootprint.FromType(subject.AircraftType), plan, inputs.Others) is { } overlap
             ? (null, overlap.Refusal)
             : (plan, null);
     }

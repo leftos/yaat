@@ -17,8 +17,9 @@ public sealed record TugStartOverlap(string AircraftCallsign, string NeighbourCa
 
 /// <summary>
 /// The parked or held aircraft a tug move is planned around, as <see cref="TugMovePlanner"/> sees them: a candidate
-/// that would swing into one is dropped at planning time rather than accepted and then held at a standstill by
-/// <see cref="GroundConflictDetector"/> halfway through the manoeuvre. One body for the simulation, which plans the
+/// that would swing into one is dropped at planning time while another way is open. A path past an aircraft at its stand
+/// keeps its floor or is refused; one into an aircraft held or holding is accepted when no other way is open, and
+/// <see cref="GroundConflictDetector"/> makes the tug wait short of it until it moves. One body for the simulation, which plans the
 /// move that flies, and the client, which previews it.
 /// </summary>
 public static class TugParkedNeighbours
@@ -29,9 +30,10 @@ public static class TugParkedNeighbours
     /// and short enough that a ramp's worth of parked aircraft is not swept against every candidate.
     ///
     /// <para>The range is anchored on the start pose alone, so a longer relocation runs out of it — an SFO stand-to-spot
-    /// move can cover more than 500 ft (D15 to spot 6A is about 521 ft) — and a neighbour near the far end is never fed
-    /// to the planner. That is deliberate: the planner chooses the template that gets the aircraft off its stand, and
-    /// <see cref="GroundConflictDetector"/> owns the drive from there. A judgement call.</para>
+    /// move can cover more than 500 ft (D15 to spot 6A is about 521 ft). A neighbour near the far end therefore has no say
+    /// in the first choice of template, a judgement call; the path kept is judged against it all the same
+    /// (<see cref="BuildDistant"/>), and when that path swings into an aircraft at its stand, or none is kept, a faced goal is
+    /// planned again around the distant neighbours as well.</para>
     /// </summary>
     public const double RangeFt = 400.0;
 
@@ -54,7 +56,7 @@ public static class TugParkedNeighbours
                 continue;
             }
 
-            if ((GeoMath.DistanceNm(aircraft.Position, other.Position) * GeoMath.FeetPerNm) > RangeFt)
+            if (!IsInRange(aircraft, other))
             {
                 continue;
             }
@@ -75,6 +77,23 @@ public static class TugParkedNeighbours
     }
 
     /// <summary>
+    /// The parked or held aircraft further than <see cref="RangeFt"/> from the aircraft (<see cref="TugRequest.DistantNeighbours"/>):
+    /// the planner judges the path it keeps against those within reach of it.
+    /// </summary>
+    /// <param name="aircraft">The aircraft the move is planned for.</param>
+    /// <param name="others">Every aircraft the caller can see; may include the aircraft itself.</param>
+    /// <returns>The distant neighbours.</returns>
+    public static IReadOnlyList<TugParkedNeighbour> BuildDistant(NeighbourCandidate aircraft, IEnumerable<NeighbourCandidate> others) =>
+        [
+            .. others
+                .Where(other => IsParkedOrHeldOther(aircraft, other) && !IsInRange(aircraft, other))
+                .Select(other => NeighbourOf(other, AircraftFootprint.FromType(other.AircraftType))),
+        ];
+
+    private static bool IsInRange(NeighbourCandidate aircraft, NeighbourCandidate other) =>
+        (GeoMath.DistanceNm(aircraft.Position, other.Position) * GeoMath.FeetPerNm) <= RangeFt;
+
+    /// <summary>
     /// The parked or held aircraft, excluding the aircraft itself (by callsign), within both outlines' reach plus
     /// <see cref="GroundOutlineSweep.WingtipBufferFt"/> of any sample of a flown path: every one the sweep could find
     /// under its floor anywhere along it, however far from the start. Unlike <see cref="Build"/> it applies no range
@@ -93,7 +112,6 @@ public static class TugParkedNeighbours
         IEnumerable<NeighbourCandidate> others
     )
     {
-        double moverReachFt = GroundOutlineSize.Of(mover, towedNoseFirst: true).ReachFt;
         var near = new List<TugParkedNeighbour>();
         foreach (NeighbourCandidate other in others)
         {
@@ -103,14 +121,31 @@ public static class TugParkedNeighbours
             }
 
             var otherFootprint = AircraftFootprint.FromType(other.AircraftType);
-            double withinFt = moverReachFt + GroundOutlineSize.Of(otherFootprint, towedNoseFirst: false).ReachFt + GroundOutlineSweep.WingtipBufferFt;
-            if (flown.Any(t => t.Samples.Any(p => (GeoMath.DistanceNm(p.Position, other.Position) * GeoMath.FeetPerNm) <= withinFt)))
+            if (IsWithinReachOfPath(mover, flown, other.Position, otherFootprint))
             {
                 near.Add(NeighbourOf(other, otherFootprint));
             }
         }
 
         return near;
+    }
+
+    /// <summary>
+    /// Whether any sample of a flown path comes within both outlines' reach plus <see cref="GroundOutlineSweep.WingtipBufferFt"/>
+    /// of an aircraft standing at <paramref name="position"/>.
+    /// </summary>
+    /// <param name="mover">The towed aircraft's dimensions; its reach is taken with the tug lead.</param>
+    /// <param name="flown">The flown moves.</param>
+    /// <param name="position">Where the other aircraft stands.</param>
+    /// <param name="footprint">The other aircraft's dimensions.</param>
+    /// <returns>True when the path comes within reach.</returns>
+    internal static bool IsWithinReachOfPath(AircraftFootprint mover, IReadOnlyList<TugMoveTrace> flown, LatLon position, AircraftFootprint footprint)
+    {
+        double withinFt =
+            GroundOutlineSize.Of(mover, towedNoseFirst: true).ReachFt
+            + GroundOutlineSize.Of(footprint, towedNoseFirst: false).ReachFt
+            + GroundOutlineSweep.WingtipBufferFt;
+        return flown.Any(t => t.Samples.Any(p => (GeoMath.DistanceNm(p.Position, position) * GeoMath.FeetPerNm) <= withinFt));
     }
 
     /// <summary>
@@ -181,7 +216,16 @@ public static class TugParkedNeighbours
             TrueHeadingDeg = other.TrueHeadingDeg,
             Footprint = footprint,
             StandName = other.StandName,
+            AtStand = IsAtStand(other),
         };
+
+    /// <summary>
+    /// Whether an aircraft is at parking (<see cref="TugParkedNeighbour.AtStand"/>), read by its phase's name as the simulation
+    /// and the wire carry it.
+    /// </summary>
+    internal static bool IsAtStand(NeighbourCandidate aircraft) => aircraft.PhaseName == AtParkingPhaseName;
+
+    private const string AtParkingPhaseName = "At Parking";
 
     private static double ClearanceFt(
         NeighbourCandidate a,
