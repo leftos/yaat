@@ -79,7 +79,7 @@ public static partial class CommandDispatcher
         DispatchContext applyCtx = ctx;
         if (FiredDirectCancelsTheApproach(cmd, ac, currentPhase, block))
         {
-            string cancelledBy = string.IsNullOrEmpty(block.SourceText) ? CommandDescriber.DescribeNatural(cmd) : block.SourceText;
+            string cancelledBy = string.IsNullOrEmpty(block.InstructionText) ? CommandDescriber.DescribeNatural(cmd) : block.InstructionText;
             missedHold = MissedHoldAfterPreMapDirect(ac, block.Commands);
             applyCtx = ContextAfterClear(cmd, ac, ctx);
             ClearPhaseChainForBlock(ac, block.Commands, cancelledBy);
@@ -149,17 +149,26 @@ public static partial class CommandDispatcher
     ) => ApproachDirectCrossings.IsCarriedCrossing(cmd) ? new CommandResult(true) : ApproachDirectTo.TryKeep(cmd, keptBlock, ac, ctx);
 
     /// <summary>
-    /// How <see cref="ApplyBlockCommand"/> sees the block a command fires from: all its commands, the source text the queue kept
-    /// for it when any, <see cref="Kept"/> set to those commands when the block keeps the approach
+    /// How <see cref="ApplyBlockCommand"/> sees the block a command fires from: all its commands, the text a message names it by
+    /// when any (<see cref="InstructionTextOf"/>), <see cref="Kept"/> set to those commands when the block keeps the approach
     /// (<see cref="ApproachDirectTo.KeepsApproach"/>), and whether this command is the block's phase-gate driver, the one
     /// <see cref="DispatchWithPhase"/> gates for a live transmission.
     /// </summary>
     private readonly record struct FiredBlock(
         IReadOnlyList<ParsedCommand> Commands,
         IReadOnlyList<ParsedCommand>? Kept,
-        string? SourceText,
+        string? InstructionText,
         bool IsDriver
     );
+
+    /// <summary>
+    /// The text a message names a fired block by: the source text the queue kept for it, or, when a fix was picked as it fired, its
+    /// commands with that fix, since the kept text still holds the alias.
+    /// </summary>
+    private static string? InstructionTextOf(CommandBlock block, List<ParsedCommand> fired) =>
+        fired.Exists(static command => command.PickedText is not null)
+            ? string.Join(", ", fired.Select(command => command.PickedText ?? CommandDescriber.DescribeCommand(command)))
+            : block.SourceCommandText;
 
     /// <summary>
     /// Whether a direct-to firing from a queued or conditional block cancels the cleared approach: the fire-time twin of the
@@ -208,13 +217,14 @@ public static partial class CommandDispatcher
     {
         // Capture the parsed commands; they'll be applied when the block activates
         var captured = commands.ToList();
+        bool picksWhenFired = HoldsAlias(captured);
         return (ac, firedFromQueue) =>
         {
             // The lift spans the whole block, as DispatchCompoundCore's does: every command is judged against the held phase.
             HoldLift? lift = BeginHoldLift(ac);
             try
             {
-                return ApplyCapturedBlock(captured, ctx, block, ac, firedFromQueue);
+                return ApplyCapturedBlock(picksWhenFired ? PickedCommandsOf(block, captured) : captured, ctx, block, ac, firedFromQueue);
             }
             finally
             {
@@ -224,9 +234,17 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
+    /// What a block queued with a flown-route alias applies: its commands as they were picked when it came to fire
+    /// (<see cref="PickHeldFixes"/>), without its track commands, which the engine dispatches.
+    /// </summary>
+    private static List<ParsedCommand> PickedCommandsOf(CommandBlock block, List<ParsedCommand> captured) =>
+        block.ParsedCommands?.FindAll(static command => !TrackEngine.IsTrackCommand(command)) ?? captured;
+
+    /// <summary>
     /// The body of <see cref="BuildApplyAction"/>'s action: the captured block folds once, a go-around and an altitude in it
     /// becoming one go-around as a typed transmission's block does, and the folded list is judged whole
     /// (<see cref="FiredBlockRefusal"/>) and then applied in order, so the judgement and the application see the same commands.
+    /// A command whose fix was never picked has no position to fly to, so it fails the block rather than reach its handler.
     /// </summary>
     private static CommandResult ApplyCapturedBlock(
         List<ParsedCommand> captured,
@@ -236,6 +254,11 @@ public static partial class CommandDispatcher
         bool firedFromQueue
     )
     {
+        if (captured.Find(static command => command.AliasText is not null) is { } unpicked)
+        {
+            return new CommandResult(false, $"{unpicked.AliasText} reached its handler with no fix picked");
+        }
+
         (List<ParsedCommand> commands, CommandResult? goAroundRefusal) = GoAroundAltitudeFold.FoldBlock(captured);
         if (goAroundRefusal is not null)
         {
@@ -292,6 +315,7 @@ public static partial class CommandDispatcher
         IReadOnlyList<ParsedCommand>? keptBlock = ApproachDirectTo.KeepsApproach(ac, captured) ? captured : null;
         int driverIndex = FindPhaseGateDriverIndex(captured);
         int presentAltitudeFt = ApproachCommandHandler.PresentAltitudeRoundedToTravel(ac);
+        string? instruction = InstructionTextOf(block, captured);
 
         for (int index = 0; index < captured.Count; index++)
         {
@@ -301,7 +325,7 @@ public static partial class CommandDispatcher
                 return holdShortRefusal;
             }
 
-            var firedBlock = new FiredBlock(captured, keptBlock, block.SourceCommandText, index == driverIndex);
+            var firedBlock = new FiredBlock(captured, keptBlock, instruction, index == driverIndex);
             CommandResult result = ApplyBlockCommand(
                 cmd,
                 ac,

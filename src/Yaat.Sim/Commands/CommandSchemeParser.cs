@@ -338,7 +338,8 @@ public static partial class CommandSchemeParser
 
     /// <summary>
     /// When the first canonical block is a CFIX command, inject AT {fixname} on subsequent
-    /// blocks that don't already have a condition prefix (AT, LV, ATFN, ONHO, GIVEWAY, WAIT).
+    /// blocks that don't already have a condition prefix (AT, LV, ATFN, ONHO, GIVEWAY, WAIT). A crossing whose fix is still to
+    /// be picked injects none.
     /// Mutates <paramref name="canonicalBlocks"/> in place.
     /// </summary>
     private static void InjectCfixImplicitAtCondition(List<string> canonicalBlocks)
@@ -351,7 +352,7 @@ public static partial class CommandSchemeParser
 
         // Extract fix name: canonical form is "CFIX <fixname> <alt> [speed]"
         string[] tokens = firstBlock.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length < 2)
+        if ((tokens.Length < 2) || RouteFixAliasNames.IsFlown(tokens[1]))
         {
             return;
         }

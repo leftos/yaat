@@ -140,7 +140,7 @@ public sealed partial class SimulationEngine
 
         aircraft.DeferredDispatches.Add(deferred);
         string timer = deferred.IsDistanceBased ? $"{deferred.RemainingDistanceNm}nm" : $"{deferred.RemainingSeconds}s";
-        return new CommandResult(true, $"Will execute in {timer}: {DescribeDeferredPayload(deferred)}");
+        return new CommandResult(true, $"Will execute in {timer}: {DescribeDeferredPayload(deferred.Payload)}");
     }
 
     /// <summary>

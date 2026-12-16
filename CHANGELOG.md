@@ -8,7 +8,7 @@
 - A favorite can hold fields such as &alt: clicking it loads the command box, Tab steps through the fields, and Enter sends once they are filled.
 - The EuroScope tag shows the aircraft's next fix after its destination; clicking it opens a COPX list whose fixes send a direct.
 - The EuroScope tag shows a point out waiting for an answer as a yellow last line, "PO 1M>2N", naming the sectors it is from and to.
-- &rte1, &rte, &nav1 and &nav in commands, macros and favorites stand for an aircraft's filed-route fixes and the fixes it is still to fly.
+- In commands, macros and favorites, &rte and &nav (or &rte1, &nav1) stand for filed or remaining route fixes; a waiting part picks &nav when it runs.
 - "Draw heading…" in the aircraft menu and quick commands starts a heading on the Radar with a turn preview; click to send it.
 
 ### Fixed

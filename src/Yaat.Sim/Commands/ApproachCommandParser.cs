@@ -45,7 +45,7 @@ internal static partial class ApproachCommandParser
         {
             // AT fixName approachId
             string fixName = tokens[1].ToUpperInvariant();
-            (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+            (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
             if (pos is null)
             {
                 return PR.Fail($"fix '{fixName}' not found");
@@ -58,7 +58,7 @@ internal static partial class ApproachCommandParser
         {
             // DCT fixName [CFIX altToken] approachId
             string dctFixName = tokens[1].ToUpperInvariant();
-            (double Lat, double Lon)? dctPos = navDb.GetFixPosition(dctFixName, ctx);
+            (double Lat, double Lon)? dctPos = FlownAliasFix.Position(navDb, dctFixName, ctx);
             if (dctPos is null)
             {
                 return PR.Fail($"fix '{dctFixName}' not found");
@@ -307,7 +307,7 @@ internal static partial class ApproachCommandParser
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = tokens[0].ToUpperInvariant();
-        (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
         if (pos is null)
         {
             return PR.Fail($"fix '{fixName}' not found");
@@ -615,7 +615,7 @@ internal static partial class ApproachCommandParser
 
             string fixName = parts[2].ToUpperInvariant();
             NavigationDatabase navDb = NavigationDatabase.Instance;
-            (double Lat, double Lon)? fixPos = navDb.GetFixPosition(fixName, ctx);
+            (double Lat, double Lon)? fixPos = FlownAliasFix.Position(navDb, fixName, ctx);
             if (fixPos is null)
             {
                 return PR.Fail($"fix '{fixName}' not found");
@@ -659,7 +659,7 @@ internal static partial class ApproachCommandParser
         }
 
         string fixName = parts[1].ToUpperInvariant();
-        (double Lat, double Lon)? fixPos = NavigationDatabase.Instance.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? fixPos = FlownAliasFix.Position(NavigationDatabase.Instance, fixName, ctx);
         if (fixPos is null)
         {
             return PR.Fail($"fix '{fixName}' not found");
@@ -707,7 +707,7 @@ internal static partial class ApproachCommandParser
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = tokens[0].ToUpperInvariant();
-        (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
         if (pos is null)
         {
             return PR.Fail($"fix '{fixName}' not found");
@@ -766,7 +766,7 @@ internal static partial class ApproachCommandParser
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = tokens[0].ToUpperInvariant();
-        (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
         if (pos is null)
         {
             return PR.Fail($"fix '{fixName}' not found");
@@ -913,7 +913,7 @@ internal static partial class ApproachCommandParser
         }
 
         string fixName = token[..^3];
-        (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
         if (pos is null)
         {
             return PR.Fail($"fix '{fixName}' not found");

@@ -541,7 +541,7 @@ public static class PhraseologyMapper
             {
                 if (captures.TryGetValue(name, out string? rawValue))
                 {
-                    string? matched = PhoneticFixMatcher.TryMatch(rawValue, context.ProgrammedFixes);
+                    string? matched = CorrectFix(rawValue, context);
                     if (matched is not null)
                     {
                         // Only log on non-trivial rewrites — case-normalization ("cepin" →
@@ -781,6 +781,21 @@ public static class PhraseologyMapper
         }
         output = "";
         return false;
+    }
+
+    /// <summary>
+    /// The fix a captured word names, or null to keep the word. A stand-in fix (<see cref="MapContext.StandInFixes"/>) is itself
+    /// without asking <see cref="PhoneticFixMatcher"/>, and a word the matcher would correct to one is kept as it was typed.
+    /// </summary>
+    private static string? CorrectFix(string word, MapContext context)
+    {
+        if (context.StandInFixes.Contains(word))
+        {
+            return word.ToUpperInvariant();
+        }
+
+        string? matched = PhoneticFixMatcher.TryMatch(word, context.ProgrammedFixes);
+        return ((matched is not null) && context.StandInFixes.Contains(matched)) ? null : matched;
     }
 
     /// <summary>

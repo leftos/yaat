@@ -83,7 +83,7 @@ internal static class CallsignPrefixResolver
         // Unique match: only claim the prefix if the remainder parses as a real command.
         // Otherwise inputs like `RTIS N17` where `N17` happens to be a callsign-shaped
         // arg would be hijacked — the argument-position resolver handles those.
-        if (CommandSchemeParser.ParseCompound(remainder, scheme) is null)
+        if (CommandSchemeParser.ParseCompound(remainder, scheme, out _, FixResolutionContext.ForKeptText(null)) is null)
         {
             return NotAPrefixSingleton;
         }

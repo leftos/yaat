@@ -69,12 +69,12 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     public Func<string, string, bool>? Stage { get; init; }
 
     /// <summary>
-    /// Sends a menu command, its route-fix aliases replaced with the aircraft's fixes as of this click; one that names nothing is
-    /// refused in the status line, and nothing is sent or staged.
+    /// Sends a menu command, its route-fix aliases replaced with the aircraft's fixes as of this click, but for those of a part that
+    /// waits; one that names nothing is refused in the status line, and nothing is sent or staged.
     /// </summary>
     public Task SendAsync(string callsign, string command, string initials)
     {
-        if (!main.TryApplyMenuRouteFixAliases(FindAircraft(callsign), command, out string substituted))
+        if (!main.TryApplyMenuRouteFixAliases(FindAircraft(callsign), command, CommandScheme.Default(), out string substituted))
         {
             return Task.CompletedTask;
         }
@@ -83,20 +83,20 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     }
 
     /// <summary>
-    /// Sends a custom quick command, its route-fix aliases replaced with the aircraft's fixes as of this click; one that names
-    /// nothing is refused in the status line, and nothing is sent or staged.
+    /// Sends a custom quick command in canonical verbs, its route-fix aliases replaced with the aircraft's fixes as of this click, but
+    /// for those of a part that waits; one that names nothing is refused in the status line, and nothing is sent or staged.
     /// </summary>
     public Task SendGatedAsync(string callsign, string command, string initials)
     {
         AircraftModel? target = FindAircraft(callsign);
         if (RouteFixAliases.ContainsAlias(command))
         {
-            if (!main.TryApplyMenuRouteFixAliases(target, command, out string substituted))
+            if (!main.TryApplyMenuRouteFixAliases(target, command, main.Preferences.CommandScheme, out string substituted))
             {
                 return Task.CompletedTask;
             }
 
-            command = PreparedText(substituted, main.Preferences);
+            command = CanonicalText(substituted, main.Preferences);
         }
 
         return Staged(callsign, command) ? Task.CompletedTask : main.SendGatedCommandForViewAsync(target, callsign, command, initials);
@@ -498,7 +498,7 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
             command =>
             {
                 AircraftModel? target = FindAircraft(callsign);
-                return main.TryApplyMenuRouteFixAliases(target, command, out string substituted)
+                return main.TryApplyMenuRouteFixAliases(target, command, CommandScheme.Default(), out string substituted)
                     ? main.SendGatedCommandForViewAsync(target, callsign, substituted, initials)
                     : Task.CompletedTask;
             }
@@ -768,13 +768,25 @@ internal sealed class ClientMenuHost(MainViewModel main, AircraftModel? aircraft
     // got, so the server's rejection names it in the status line; the warning says why.
     private static string PreparedText(string text, UserPreferences preferences)
     {
-        bool ok = RouteFixAliases.TryPrepare(text, preferences.Macros, preferences.CommandScheme, out string prepared, out string? problem);
-        if (!ok && WarnedQuickCommandTexts.TryAdd(text, true))
-        {
-            Log.LogWarning("Custom quick command '{Text}' will be sent as '{Sent}': {Problem}", text, prepared, problem);
-        }
-
+        RouteFixAliases.TryPrepare(text, preferences.Macros, preferences.CommandScheme, out string prepared, out string? problem);
+        WarnOnceOf(problem, text, prepared);
         return prepared;
+    }
+
+    // A text whose aliases were picked by the click, put in canonical verbs; an alias still standing waits for its part to run.
+    private static string CanonicalText(string picked, UserPreferences preferences)
+    {
+        TypedCommandText.TryPrepare(picked, preferences.Macros, preferences.CommandScheme, out string prepared, out string? problem);
+        WarnOnceOf(problem, picked, prepared);
+        return prepared;
+    }
+
+    private static void WarnOnceOf(string? problem, string text, string sent)
+    {
+        if ((problem is not null) && WarnedQuickCommandTexts.TryAdd(text, true))
+        {
+            Log.LogWarning("Custom quick command '{Text}' will be sent as '{Sent}': {Problem}", text, sent, problem);
+        }
     }
 
     /// <summary>

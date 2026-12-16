@@ -10,7 +10,8 @@ namespace Yaat.Client.Services;
 /// <summary>
 /// Replaces the route-fix aliases in command text (<see cref="RouteFixAliasNames"/>) with an aircraft's fixes: <c>&amp;rte</c>
 /// and <c>&amp;rteN</c> from the filed route, <c>&amp;nav</c> and <c>&amp;navN</c> from the route being flown. One alias with nothing to
-/// name refuses the whole text.
+/// name refuses the whole text. In a command for an aircraft, a flown-route alias in a part that waits is left for the simulator
+/// to pick when that part runs (<see cref="TryPickOnSending"/>).
 /// </summary>
 public static class RouteFixAliases
 {
@@ -46,13 +47,70 @@ public static class RouteFixAliases
         "COLLI",
     ];
 
-    /// <summary>What one alias came to: the fixes it names, or why it names none.</summary>
-    private readonly record struct Answer(string Fixes, string? Refusal);
+    /// <summary>What the aliases of a command are read from.</summary>
+    /// <param name="Aircraft">The aircraft the command is for; null for none, which refuses every alias.</param>
+    /// <param name="NavDb">The navigation data the filed route is expanded with; null while it is not loaded.</param>
+    /// <param name="Scheme">The command scheme the text is written in, which says where its parts wait.</param>
+    public readonly record struct AliasReader(AircraftModel? Aircraft, NavigationDatabase? NavDb, CommandScheme Scheme);
+
+    /// <summary>The fixes chosen to stand in for the aliases of one text, carried through its mapping.</summary>
+    /// <param name="Text">The text with a stand-in fix in place of each alias.</param>
+    /// <param name="FixOf">The stand-in fix of each alias, as typed.</param>
+    public sealed record AliasPlaceholders(string Text, IReadOnlyDictionary<string, string> FixOf)
+    {
+        /// <summary>The fix names put in the text; empty when it holds no alias.</summary>
+        public IReadOnlySet<string> Fixes => FixOf.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// <paramref name="canonical"/>, parsed or mapped from <see cref="Text"/>, with each alias back wherever its stand-in is,
+        /// however often the parse repeated it.
+        /// </summary>
+        public string Restore(string canonical) =>
+            FixOf.Aggregate(canonical, (restored, pair) => restored.Replace(pair.Value, pair.Key, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// The first alias whose stand-in is fewer times in <paramref name="canonical"/>, mapped from <see cref="Text"/>, than in
+        /// <see cref="Text"/> itself; null when none was lost.
+        /// </summary>
+        public string? FirstLost(string canonical) =>
+            FixOf.Where(pair => CountOf(pair.Value, canonical) < CountOf(pair.Value, Text)).Select(pair => pair.Key).FirstOrDefault();
+    }
 
     /// <summary>Whether any alias stands in <paramref name="text"/>.</summary>
     public static bool ContainsAlias(string text) => AliasesIn(text).Any();
 
-    /// <summary>Replaces every alias in <paramref name="text"/> with the fixes it names for <paramref name="aircraft"/>.</summary>
+    /// <summary>
+    /// Replaces the aliases in a command for an aircraft that are picked when it is sent, and leaves standing the flown-route ones of
+    /// a part that waits (<see cref="RouteFixAliasText"/>). With no aircraft any alias is refused, one that would stay included.
+    /// </summary>
+    /// <param name="text">The command text, its macros expanded and its callsign prefix off.</param>
+    /// <param name="reader">What the aliases are read from.</param>
+    /// <param name="picked">The text to send; <paramref name="text"/> itself when it holds no alias or is refused.</param>
+    /// <param name="refusal">Why the first alias that names nothing was refused; null on success.</param>
+    /// <returns>False when an alias picked now names nothing, so nothing may be sent.</returns>
+    public static bool TryPickOnSending(string text, AliasReader reader, out string picked, [NotNullWhen(false)] out string? refusal)
+    {
+        if ((reader.Aircraft is null) && (AliasesIn(text).FirstOrDefault() is { } first))
+        {
+            picked = text;
+            refusal = NoAircraft(first.Value);
+            return false;
+        }
+
+        var fixes = new FixResolutionContext(reader.Aircraft?.Destination, reader.Aircraft?.Departure);
+        return RouteFixAliasText.TryPickOnSending(
+            text,
+            new AliasLineContext(reader.Scheme, fixes),
+            (alias, read) => Resolve(alias, read, reader.Aircraft, reader.NavDb),
+            out picked,
+            out refusal
+        );
+    }
+
+    /// <summary>
+    /// Replaces every alias in <paramref name="text"/> with the fixes it names for <paramref name="aircraft"/>, whatever part it
+    /// stands in: for a global verb, which no aircraft runs later.
+    /// </summary>
     /// <param name="text">The command text, its macros expanded and its callsign prefix off.</param>
     /// <param name="aircraft">The aircraft the command is for; null for none.</param>
     /// <param name="navDb">The navigation data the filed route is expanded with; null while it is not loaded.</param>
@@ -72,7 +130,8 @@ public static class RouteFixAliases
         var fixes = new Queue<string>();
         foreach (Match match in AliasesIn(text))
         {
-            Answer answer = Resolve(match, aircraft, navDb);
+            RouteFixAlias alias = RouteFixAliasNames.Parse(match.Groups[1].Value)!.Value;
+            AliasPick answer = Resolve(match.Value, alias, aircraft, navDb);
             if (answer.Refusal is not null)
             {
                 refusal = answer.Refusal;
@@ -109,33 +168,43 @@ public static class RouteFixAliases
     }
 
     /// <summary>
+    /// Chooses a fix to stand in for each alias of <paramref name="text"/>: a different one for each, none the text holds already,
+    /// and one of <paramref name="programmedFixes"/> only when no other is left. Aliases past the last free name share it.
+    /// </summary>
+    /// <param name="text">The text whose aliases need stand-ins.</param>
+    /// <param name="programmedFixes">
+    /// The fixes a mistyped word of the text may be corrected to, which a stand-in must not be taken for; empty with no aircraft.
+    /// </param>
+    public static AliasPlaceholders ChoosePlaceholders(string text, IReadOnlyCollection<string> programmedFixes)
+    {
+        var programmed = programmedFixes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string[] unused =
+        [
+            .. PlaceholderFixes.Where(fix => !text.Contains(fix, StringComparison.OrdinalIgnoreCase)).OrderBy(fix => programmed.Contains(fix)),
+        ];
+        string[] free = (unused.Length > 0) ? unused : PlaceholderFixes;
+        var fixOf = AliasesIn(text)
+            .Select(match => match.Value)
+            .Distinct(StringComparer.Ordinal)
+            .Select((alias, index) => (Alias: alias, Fix: free[Math.Min(index, free.Length - 1)]))
+            .ToDictionary(pair => pair.Alias, pair => pair.Fix, StringComparer.Ordinal);
+        return new AliasPlaceholders(ReplaceAliases(text, match => fixOf[match.Value]), fixOf);
+    }
+
+    /// <summary>
     /// <paramref name="text"/> with a fix name in place of each alias, to parse with no aircraft: a different one for each alias,
     /// and none the text holds already.
     /// </summary>
-    public static string WithPlaceholders(string text)
-    {
-        Dictionary<string, string> placeholders = PlaceholdersFor(text);
-        return ReplaceAliases(text, match => placeholders[match.Value]);
-    }
+    public static string WithPlaceholders(string text) => ChoosePlaceholders(text, []).Text;
 
     /// <summary>
     /// <paramref name="canonical"/>, parsed from <see cref="WithPlaceholders"/> of <paramref name="text"/>, with each alias back
     /// wherever its placeholder stands, however often the parse repeated it.
     /// </summary>
-    public static string RestoreAliases(string canonical, string text) =>
-        PlaceholdersFor(text).Aggregate(canonical, (restored, pair) => restored.Replace(pair.Value, pair.Key, StringComparison.OrdinalIgnoreCase));
+    public static string RestoreAliases(string canonical, string text) => ChoosePlaceholders(text, []).Restore(canonical);
 
-    /// <summary>The placeholder of each alias in <paramref name="text"/>; aliases past the last free name share it.</summary>
-    private static Dictionary<string, string> PlaceholdersFor(string text)
-    {
-        string[] unused = [.. PlaceholderFixes.Where(fix => !text.Contains(fix, StringComparison.OrdinalIgnoreCase))];
-        string[] free = (unused.Length > 0) ? unused : PlaceholderFixes;
-        return AliasesIn(text)
-            .Select(match => match.Value)
-            .Distinct(StringComparer.Ordinal)
-            .Select((alias, index) => (Alias: alias, Fix: free[Math.Min(index, free.Length - 1)]))
-            .ToDictionary(pair => pair.Alias, pair => pair.Fix, StringComparer.Ordinal);
-    }
+    private static int CountOf(string fix, string text) =>
+        Regex.Count(text, Regex.Escape(fix), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static IEnumerable<Match> AliasesIn(string text) =>
         MacroDefinition.ParamSlotRegex.Matches(text).Where(match => RouteFixAliasNames.IsAlias(match.Groups[1].Value));
@@ -143,61 +212,29 @@ public static class RouteFixAliases
     private static string ReplaceAliases(string text, Func<Match, string> replacement) =>
         MacroDefinition.ParamSlotRegex.Replace(text, match => RouteFixAliasNames.IsAlias(match.Groups[1].Value) ? replacement(match) : match.Value);
 
-    private static Answer Resolve(Match match, AircraftModel? aircraft, NavigationDatabase? navDb)
+    private static AliasPick Resolve(string alias, RouteFixAlias read, AircraftModel? aircraft, NavigationDatabase? navDb)
     {
-        string alias = match.Value;
         if (aircraft is null)
         {
-            return Refused($"{alias}: no aircraft selected");
+            return AliasPick.Refused(NoAircraft(alias));
         }
 
-        RouteFixAlias parsed = RouteFixAliasNames.Parse(match.Groups[1].Value)!.Value;
-        if (parsed.Position == 0)
-        {
-            return Refused($"{alias}: fixes count from 1");
-        }
-
-        return parsed.IsFiled ? ResolveFiled(alias, parsed.Position, aircraft, navDb) : ResolveFlown(alias, parsed.Position, aircraft);
+        return read.IsFiled
+            ? ResolveFiled(alias, read.Position, aircraft, navDb)
+            : FlownRouteFixes.Pick(alias, read.Position, aircraft.NavigationRoute, aircraft.Callsign);
     }
 
-    private static Answer ResolveFiled(string alias, int? position, AircraftModel aircraft, NavigationDatabase? navDb)
+    private static AliasPick ResolveFiled(string alias, int? position, AircraftModel aircraft, NavigationDatabase? navDb)
     {
-        string noRoute = $"{alias}: {aircraft.Callsign} has no filed route";
-        if (string.IsNullOrWhiteSpace(aircraft.Route))
+        if ((position == 0) || string.IsNullOrWhiteSpace(aircraft.Route))
         {
-            return Refused(noRoute);
+            return FlownRouteFixes.PickFiled(alias, position, [], aircraft.Callsign);
         }
 
-        if (navDb is null)
-        {
-            return Refused($"{alias}: navigation data is not loaded");
-        }
-
-        List<string> fixes = FixList.FiledRoute(aircraft, navDb);
-        return (fixes.Count == 0)
-            ? Refused(noRoute)
-            : Pick(fixes, position, $"{alias}: {aircraft.Callsign}'s filed route has {FixCount(fixes.Count)}");
+        return (navDb is null)
+            ? AliasPick.Refused($"{alias}: navigation data is not loaded")
+            : FlownRouteFixes.PickFiled(alias, position, FixList.FiledRoute(aircraft, navDb), aircraft.Callsign);
     }
 
-    private static Answer ResolveFlown(string alias, int? position, AircraftModel aircraft)
-    {
-        List<string> fixes = aircraft.NavigationRoute;
-        return (fixes.Count == 0)
-            ? Refused($"{alias}: {aircraft.Callsign} is not flying a route")
-            : Pick(fixes, position, $"{alias}: {aircraft.Callsign} has {FixCount(fixes.Count)} left to fly");
-    }
-
-    private static Answer Pick(List<string> fixes, int? position, string pastTheEnd)
-    {
-        if (position is not { } number)
-        {
-            return new Answer(string.Join(' ', fixes), null);
-        }
-
-        return (number > fixes.Count) ? Refused(pastTheEnd) : new Answer(fixes[number - 1], null);
-    }
-
-    private static Answer Refused(string reason) => new("", reason);
-
-    private static string FixCount(int count) => (count == 1) ? "1 fix" : $"{count} fixes";
+    private static string NoAircraft(string alias) => $"{alias}: no aircraft selected";
 }

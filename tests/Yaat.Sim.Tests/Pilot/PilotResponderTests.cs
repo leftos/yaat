@@ -59,6 +59,33 @@ public class PilotResponderTests
         Assert.Equal("descend and maintain five thousand, american one twenty three.", result);
     }
 
+    private static CompoundCommand KeepingAliases(string text) =>
+        CommandParser.ParseCompound(text, null, null, FixResolutionContext.ForKeptText(null)).Value!;
+
+    /// <summary>A command whose fix is still to be picked has nothing to read back yet; what stands beside it reads as it would alone.</summary>
+    [Theory]
+    [InlineData("SQ 1234; DCT &NAV2", "SQ 1234")]
+    [InlineData("SPD 210; DCT &NAV2", "SPD 210")]
+    [InlineData("AT FESIK DCT &NAV1, CM 070", "AT FESIK CM 070")]
+    [InlineData("AT FESIK DCT &NAV1, SPD 210", "AT FESIK SPD 210")]
+    public void Readback_LeavesOutAWaitingAlias(string text, string alone)
+    {
+        AircraftState ac = MakeAircraft("AAL123");
+
+        string? result = PilotResponder.BuildReadback(KeepingAliases(text), ac, ActiveRunways.Empty)?.Terminal;
+
+        Assert.NotNull(result);
+        Assert.DoesNotContain("&", result);
+        Assert.Equal(PilotResponder.BuildReadback(KeepingAliases(alone), ac, ActiveRunways.Empty)?.Terminal, result);
+    }
+
+    [Theory]
+    [InlineData("DCT &NAV2")]
+    [InlineData("AT SUNOL DCT &NAV2")]
+    [InlineData("WAIT 60 DCT &NAV2")]
+    public void Readback_OfOnlyAWaitingAlias_IsNone(string text) =>
+        Assert.Null(PilotResponder.BuildReadback(KeepingAliases(text), MakeAircraft("AAL123"), ActiveRunways.Empty));
+
     [Fact]
     public void BuildReadback_NNumber_SpokenForm()
     {

@@ -14,6 +14,7 @@ using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 using Yaat.Client.Views.Ground;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Situation;
 
@@ -110,6 +111,9 @@ public class RouteFixAliasMenuTests
     [AvaloniaTheory]
     [InlineData("DCT &nav1", "DCT ECA", null)]
     [InlineData("DCT &nav2", null, "&nav2: N456 has 1 fix left to fly")]
+    [InlineData("WAIT 60 DCT &nav2", "WAIT 60 DCT &nav2", null)]
+    [InlineData("** AT SUNOL DCT &nav2", "** AT SUNOL DCT &nav2", null)]
+    [InlineData("CTO DCT &nav1", null, "&nav1: N456 has no filed route")]
     public async Task CommandPopup_ReadsTheMenusAircraft(string text, string? expected, string? refusal)
     {
         MainViewModel vm = await NewVmAsync();
@@ -218,14 +222,8 @@ public class RouteFixAliasMenuTests
         return SentDuring(() => box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter }));
     }
 
-    private static void AssertTaxiSend(MainViewModel vm, List<string> sent, bool flyingARoute)
-    {
-        Assert.Equal(flyingARoute ? ["TAXI B; DCT SUNOL"] : [], sent);
-        if (!flyingARoute)
-        {
-            Assert.Equal($"&nav1: {vm.Ground.SelectedAircraft!.Callsign} is not flying a route", vm.StatusText);
-        }
-    }
+    // The direct waits behind the taxi, so its alias goes out standing whether or not the aircraft flies a route yet.
+    private static void AssertTaxiSend(List<string> sent) => Assert.Equal(["TAXI B; DCT &nav1"], sent);
 
     [AvaloniaTheory]
     [InlineData(true)]
@@ -247,7 +245,7 @@ public class RouteFixAliasMenuTests
             Popup popup = OverlayLayer.GetOverlayLayer(view)!.Children.OfType<Popup>().Last();
             TextBox box = Assert.Single(popup.Child!.GetSelfAndLogicalDescendants().OfType<TextBox>());
 
-            AssertTaxiSend(vm, Enter(box, "TAXI B; DCT &nav1"), flyingARoute);
+            AssertTaxiSend(Enter(box, "TAXI B; DCT &nav1"));
         }
         finally
         {
@@ -268,7 +266,7 @@ public class RouteFixAliasMenuTests
             TextBox? box = view.FindControl<TextBox>("TaxiInputBox");
             Assert.NotNull(box);
 
-            AssertTaxiSend(vm, Enter(box, "TAXI B; DCT &nav1"), flyingARoute);
+            AssertTaxiSend(Enter(box, "TAXI B; DCT &nav1"));
         }
         finally
         {
@@ -289,6 +287,32 @@ public class RouteFixAliasMenuTests
         clicked.NavigationRoute = ["SAC"];
 
         Assert.Equal(["DCT SAC"], Click(item));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WAIT 60 DCT &nav2", "WAIT 60; DCT &NAV2")]
+    [InlineData("!LATER", "WAIT 60; DCT &NAV2")]
+    [InlineData("HOLDON 60; GOTO &nav2", "WAIT 60; DCT &NAV2")]
+    public async Task CustomQuickCommand_ThatWaits_SendsTheAlias_InCanonicalVerbs(string text, string expected)
+    {
+        MainViewModel vm = await NewVmAsync();
+        vm.Preferences.SetMacros([new MacroDefinition { Name = "LATER", Expansion = "WAIT 60 DCT &nav2" }]);
+        var scheme = CommandScheme.Default();
+        scheme.Patterns[CanonicalCommandType.Wait] = new CommandPattern { Aliases = ["WAIT", "HOLDON"] };
+        scheme.Patterns[CanonicalCommandType.DirectTo] = new CommandPattern { Aliases = ["DCT", "GOTO"] };
+        vm.Preferences.SetCommandScheme(scheme);
+
+        Assert.Equal([expected], Click(QuickCommandItem(vm, vm.Aircraft[1], text)));
+    }
+
+    [AvaloniaFact]
+    public async Task MenuSend_ThatWaits_WithNoAircraft_IsRefused()
+    {
+        MainViewModel vm = await NewVmAsync();
+        var host = new ClientMenuHost(vm, null, new Border());
+
+        Assert.Empty(SentDuring(() => _ = host.SendAsync("GONE1", "WAIT 60 DCT &nav2", "AB")));
+        Assert.Equal("&nav2: no aircraft selected", vm.StatusText);
     }
 
     [AvaloniaFact]

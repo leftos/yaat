@@ -564,12 +564,8 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
-    /// Fires a queued block's <see cref="CommandBlock.ApplyAction"/>. Returns <see cref="BlockApplyOutcome.Applied"/> on success.
-    /// On failure (<see cref="BlockApplyOutcome.Failed"/>) the remainder of the block's own chain is discarded
-    /// (<see cref="CommandQueue.DiscardChainRemainder"/>) — the follow-on instructions were premised
-    /// on the failed one — and one warning names both the failure and the discarded blocks. Every
-    /// fire-time apply path funnels through here so the abort covers all of them; callers must stop
-    /// scanning the (now mutated) queue for the rest of the tick on a failure.
+    /// Fires a queued block whose turn has come (<see cref="FireBlock"/>), its flown-route aliases picked first
+    /// (<see cref="CommandDispatcher.PickHeldFixes"/>). One that names nothing then is dropped alone (<see cref="DropBlock"/>).
     /// Returns <see cref="BlockApplyOutcome.Deferred"/>, leaving the block unapplied and its chain intact, while the
     /// block waits for its departure's release (<see cref="WaitsForRelease"/>); the next scan retries it.
     /// </summary>
@@ -580,6 +576,37 @@ public static partial class FlightPhysics
             return BlockApplyOutcome.Deferred;
         }
 
+        return (CommandDispatcher.PickHeldFixes(aircraft, block) is { } refusal) ? DropBlock(aircraft, block, refusal) : FireBlock(aircraft, block);
+    }
+
+    /// <summary>
+    /// Drops a block whose flown-route alias names nothing, for <paramref name="refusal"/>: it counts as applied and done, its
+    /// track commands included, so its chain goes on with the block behind it, and a warning names what was lost.
+    /// </summary>
+    private static BlockApplyOutcome DropBlock(AircraftState aircraft, CommandBlock block, string refusal)
+    {
+        block.IsApplied = true;
+        block.IsPassed = true;
+        block.TrackApplied = true;
+        foreach (TrackedCommand cmd in block.Commands)
+        {
+            cmd.IsComplete = true;
+        }
+
+        aircraft.PendingWarnings.Add(CommandDispatcher.DroppedPartWarning(aircraft, block.Description, refusal));
+        return BlockApplyOutcome.Applied;
+    }
+
+    /// <summary>
+    /// Runs a queued block's <see cref="CommandBlock.ApplyAction"/>. Returns <see cref="BlockApplyOutcome.Applied"/> on success.
+    /// On failure (<see cref="BlockApplyOutcome.Failed"/>) the remainder of the block's own chain is discarded
+    /// (<see cref="CommandQueue.DiscardChainRemainder"/>) — the follow-on instructions were premised
+    /// on the failed one — and one warning names both the failure and the discarded blocks. Every
+    /// fire-time apply path funnels through here so the abort covers all of them; callers must stop
+    /// scanning the (now mutated) queue for the rest of the tick on a failure.
+    /// </summary>
+    private static BlockApplyOutcome FireBlock(AircraftState aircraft, CommandBlock block)
+    {
         block.IsApplied = true;
         CommandBlock? previous = aircraft.Queue.Applying;
         aircraft.Queue.Applying = block;
@@ -595,26 +622,7 @@ public static partial class FlightPhysics
 
         if (result is not null && !result.Success)
         {
-            Log.LogWarning("Triggered block failed during apply: {Message}", result.Message);
-
-            // CommandDispatcher.DryRunValidate only validates the first
-            // immediately-applied block — deferred blocks reach their handler
-            // here at trigger fire time. Surface failures so the RPO sees them
-            // in the terminal log rather than having them swallowed. The source text
-            // is quoted verbatim: the runway de-padder strips the leading zero from
-            // every 0-led token, and in an argument slot where a runway and an
-            // altitude compete a de-padded "015" reads back as runway 15.
-            string src = !string.IsNullOrEmpty(block.SourceCommandText)
-                ? block.SourceCommandText
-                : (!string.IsNullOrEmpty(block.Description) ? block.Description : block.NaturalDescription);
-            string reason = !string.IsNullOrEmpty(result.Message) ? result.Message : "command failed";
-            List<string> discarded = aircraft.Queue.DiscardChainRemainder(block);
-            string warning = $"{aircraft.Callsign} {src}: {reason}";
-            if (discarded.Count > 0)
-            {
-                warning += $" — rest of transmission discarded: {string.Join("; ", discarded)}";
-            }
-            aircraft.PendingWarnings.Add(warning);
+            AbortChain(aircraft, block, result);
             return BlockApplyOutcome.Failed;
         }
 
@@ -643,6 +651,32 @@ public static partial class FlightPhysics
         block.IsPassed |= PassesAtApply(aircraft, block);
 
         return BlockApplyOutcome.Applied;
+    }
+
+    /// <summary>Discards what stood behind a block whose apply failed with <paramref name="result"/>, and warns of both.</summary>
+    private static void AbortChain(AircraftState aircraft, CommandBlock block, CommandResult result)
+    {
+        Log.LogWarning("Triggered block failed during apply: {Message}", result.Message);
+
+        // CommandDispatcher.DryRunValidate only validates the first
+        // immediately-applied block — deferred blocks reach their handler
+        // at trigger fire time. Surface failures so the RPO sees them
+        // in the terminal log rather than having them swallowed. The source text
+        // is quoted verbatim: the runway de-padder strips the leading zero from
+        // every 0-led token, and in an argument slot where a runway and an
+        // altitude compete a de-padded "015" reads back as runway 15.
+        string src = !string.IsNullOrEmpty(block.SourceCommandText)
+            ? block.SourceCommandText
+            : (!string.IsNullOrEmpty(block.Description) ? block.Description : block.NaturalDescription);
+        string reason = !string.IsNullOrEmpty(result.Message) ? result.Message : "command failed";
+        List<string> discarded = aircraft.Queue.DiscardChainRemainder(block);
+        string warning = $"{aircraft.Callsign} {src}: {reason}";
+        if (discarded.Count > 0)
+        {
+            warning += $" — rest of transmission discarded: {string.Join("; ", discarded)}";
+        }
+
+        aircraft.PendingWarnings.Add(warning);
     }
 
     /// <summary>

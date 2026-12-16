@@ -23,7 +23,20 @@ public readonly struct ParseResult<T>
     public static ParseResult<T> Fail(string reason) => new(null, reason);
 }
 
-public abstract record ParsedCommand;
+public abstract record ParsedCommand
+{
+    /// <summary>
+    /// The command's own text while it holds a flown-route alias (<c>DCT &amp;NAV2</c>) still to be picked, null otherwise. When its
+    /// part runs, the text is parsed again with the fixes the alias then names; until then the command's fix has no real position.
+    /// </summary>
+    public string? AliasText { get; init; }
+
+    /// <summary>
+    /// The command's text with the fixes its aliases were picked to (<c>DCT SUNOL</c>), which a message about it names it by; null for
+    /// a command typed with no flown-route alias, or with one still to be picked (<see cref="AliasText"/>).
+    /// </summary>
+    public string? PickedText { get; init; }
+}
 
 public record FlyHeadingCommand(MagneticHeading MagneticHeading) : ParsedCommand
 {

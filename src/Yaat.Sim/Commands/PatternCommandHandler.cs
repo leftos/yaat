@@ -2907,7 +2907,7 @@ internal static class PatternCommandHandler
         ParseResult<CompoundCommand> reparsed = CommandParser.ParseCompound(
             block.SourceCommandText,
             aircraft.FlightPlan.Route,
-            ctx: FixResolutionContext.From(aircraft.FlightPlan)
+            ctx: FixResolutionContext.ForKeptText(aircraft.FlightPlan)
         );
         if (!reparsed.IsSuccess || reparsed.Value is null)
         {

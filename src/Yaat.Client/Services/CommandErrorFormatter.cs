@@ -27,7 +27,7 @@ internal static class CommandErrorFormatter
             // Re-derive the failure from the verb after the callsign so the message names
             // the real command, never the addressee.
             errorText = head[1].Trim();
-            CommandSchemeParser.ParseCompound(errorText, scheme, out parseFailure);
+            CommandSchemeParser.ParseCompound(errorText, scheme, out parseFailure, FixResolutionContext.ForKeptText(null));
         }
 
         if (parseFailure is not null)

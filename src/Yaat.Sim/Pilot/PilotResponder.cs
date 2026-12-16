@@ -286,6 +286,22 @@ public static partial class PilotResponder
         (cmd is not UnsupportedCommand) && (CommandDescriber.ToCanonicalType(cmd) == type);
 
     /// <summary>
+    /// <paramref name="compound"/> without the commands whose fix is still to be picked: the pilot has no fix to read back yet. What
+    /// stands beside one is read back as usual. A block stays even when nothing is left in it, so the others keep their places.
+    /// </summary>
+    private static CompoundCommand WithoutUnpickedCommands(CompoundCommand compound) =>
+        compound.Blocks.Exists(HoldsUnpickedFix)
+            ? compound with
+            {
+                Blocks = compound.Blocks.ConvertAll(block =>
+                    HoldsUnpickedFix(block) ? block with { Commands = block.Commands.FindAll(cmd => cmd.AliasText is null) } : block
+                ),
+            }
+            : compound;
+
+    private static bool HoldsUnpickedFix(ParsedBlock block) => block.Commands.Exists(cmd => cmd.AliasText is not null);
+
+    /// <summary>
     /// <see cref="BuildReadback(CompoundCommand, AircraftState, PilotSpeechContext, ActiveRunways)"/>, with the
     /// clause of the compound's first unused command of each handler-built readback's type taken from that readback, and the clause of the vector or direct into a Class B the pilot must remain outside replaced by the
     /// advisory (<see cref="ClauseSources"/>).
@@ -299,7 +315,7 @@ public static partial class PilotResponder
     )
     {
         // A CTOPP and the direct, heading or climb beside it are one clearance, read back as one.
-        compound = CommandDispatcher.WithPresentTakeoffsFolded(compound);
+        compound = CommandDispatcher.WithPresentTakeoffsFolded(WithoutUnpickedCommands(compound));
         IReadOnlyList<HandlerReadback> handlerReadbacks = sources.Handlers;
         // Per-block clause lists are joined internally with ", " (parallel commands within
         // a `,`-separated block); blocks themselves are joined with ", then " to mark the

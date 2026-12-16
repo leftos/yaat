@@ -816,6 +816,21 @@ public class PhraseologyMapperTests
         Assert.Equal("taxi via A B", PhraseologyMapper.MapWithTrace("taxi via alfa bravo", OuroborosParkingContext).Trace.NormalizedTokens);
     }
 
+    /// <summary>A stand-in fix is taken only where it stands exactly: never corrected, and never what another word is corrected to.</summary>
+    [Theory]
+    [InlineData("SUNSS", "proceed direct SUNOL", "DCT SUNOL")]
+    [InlineData("SUNSS", "proceed direct SUNSE, then proceed direct SUNOL", "DCT SUNSS, DCT SUNOL")]
+    [InlineData("SUNOL", "proceed direct SUNSE, then proceed direct SUNOL", "DCT SUNOL")]
+    [InlineData("SUNOL", "proceed direct SUNOX, then proceed direct SUNOL", "DCT SUNOL")]
+    public void StandInFix_IsKeptApartFromEveryOtherFix(string programmed, string transcript, string expected)
+    {
+        TestVnasData.EnsureInitialized();
+        var standIns = new HashSet<string>(["SUNOL"], StringComparer.OrdinalIgnoreCase);
+        var ctx = new MapContext([], [programmed]) { StandInFixes = standIns };
+
+        Assert.Equal(expected, PhraseologyMapper.Map(transcript, ctx)?.CanonicalCommand);
+    }
+
     [Fact]
     public void Taxi_ToParking_ValidatesAgainstTheLoadedLayout()
     {

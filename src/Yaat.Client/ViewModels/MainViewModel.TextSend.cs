@@ -279,9 +279,14 @@ public partial class MainViewModel
             return;
         }
 
+        if (await TrySendAliasedPlainLanguageAsync(line))
+        {
+            return;
+        }
+
         if (!TryApplyRouteFixAliases(line, out string? refusal))
         {
-            await AnswerRefusedAliasAsync(line, refusal);
+            line.Sink.ReportError(refusal);
             return;
         }
 
@@ -362,93 +367,140 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Replaces the route-fix aliases with the target's fixes, once the macros and the callsign prefix have settled it. False,
-    /// with the reason in <paramref name="refusal"/> for the caller to report, when one names nothing; the line is then unchanged.
+    /// Replaces the route-fix aliases with the target's fixes, once the macros and the callsign prefix have settled it, but for
+    /// those of a part that waits, which the simulator picks when it runs. False, with the reason in <paramref name="refusal"/> for
+    /// the caller to report, when one names nothing; the line is then unchanged.
     /// </summary>
     private static bool TryApplyRouteFixAliases(TypedLine line, [NotNullWhen(false)] out string? refusal)
     {
-        if (!RouteFixAliases.TrySubstitute(line.Command, line.Target, NavigationDatabase.InstanceOrNull, out string command, out refusal))
+        var reader = new RouteFixAliases.AliasReader(line.Target, NavigationDatabase.InstanceOrNull, line.Scheme);
+        if (!RouteFixAliases.TryPickOnSending(line.Command, reader, out string command, out refusal))
         {
             return false;
         }
 
-        line.AliasedCommand = RouteFixAliases.ContainsAlias(line.Command) ? line.Command : null;
+        line.HeldAlias = RouteFixAliases.ContainsAlias(line.Command);
         line.Command = command;
         return true;
     }
 
     /// <summary>
-    /// Answers a line whose alias names nothing for the line's own target. In a solo session a plain-language line may name
-    /// another aircraft, so it is tried for that one first; otherwise <paramref name="refusal"/> is reported.
+    /// In a solo session, sends a plain-language line that holds a route-fix alias: the line is mapped with a placeholder fix for each
+    /// alias, and the aliases of the mapped command are then picked for the aircraft the line names, or for its own target. False, with
+    /// nothing reported, for a line that parses as a typed command or that maps to no command: that one goes on as a typed line.
     /// </summary>
-    private async Task AnswerRefusedAliasAsync(TypedLine line, string refusal)
+    private async Task<bool> TrySendAliasedPlainLanguageAsync(TypedLine line)
     {
-        if (!SessionSoloTrainingMode || !await TryAnswerForNamedAircraftAsync(line))
+        if (!SessionSoloTrainingMode || !RouteFixAliases.ContainsAlias(line.Command))
         {
-            line.Sink.ReportError(refusal);
+            return false;
         }
+
+        // Chosen once, outside the fixes the mapping corrects a mistyped word to, and read by every step below.
+        SpeechContext context = BuildSpeechContext(includeRoom: false, line.Target);
+        RouteFixAliases.AliasPlaceholders placeholders = RouteFixAliases.ChoosePlaceholders(line.Command, context.ProgrammedFixes);
+        if (CommandSchemeParser.ParseCompound(placeholders.Text, line.Scheme, out _, FixesOf(line.Target)) is not null)
+        {
+            return false;
+        }
+
+        context = context with { StandInFixes = placeholders.Fixes };
+        if (await NormalizeSoloNaturalCommandAsync(placeholders.Text, context) is not { } normalization)
+        {
+            return false;
+        }
+
+        if (!TryAddressNamedAircraft(line, normalization.Callsign, out string? ambiguity))
+        {
+            if (ambiguity is null)
+            {
+                return false;
+            }
+
+            line.Sink.ReportError(ambiguity);
+            return true;
+        }
+
+        return await PickAndSendMappedAsync(line, normalization, placeholders);
     }
 
     /// <summary>
-    /// Finds the aircraft a refused plain-language line names, mapping it with a placeholder fix for each alias, and answers the
-    /// line for that one. False, with nothing reported, when the line parses as a typed command, is no plain-language command,
-    /// or names no aircraft but its own target.
+    /// Makes the aircraft <paramref name="callsign"/> names the line's target; with no callsign the line keeps its own. False when it
+    /// names none, or more than one, which <paramref name="ambiguity"/> then says.
     /// </summary>
-    private async Task<bool> TryAnswerForNamedAircraftAsync(TypedLine line)
+    private bool TryAddressNamedAircraft(TypedLine line, string? callsign, out string? ambiguity)
     {
-        string standIn = RouteFixAliases.WithPlaceholders(line.Command);
-        if (CommandSchemeParser.ParseCompound(standIn, line.Scheme) is not null)
+        ambiguity = null;
+        if (string.IsNullOrWhiteSpace(callsign))
         {
-            return false;
+            return true;
         }
 
-        NaturalCommandNormalization? normalization = await NormalizeSoloNaturalCommandAsync(line, standIn);
-        if (string.IsNullOrWhiteSpace(normalization?.Callsign))
-        {
-            return false;
-        }
-
-        (AircraftModel? named, CallsignMatcher.Outcome outcome, IReadOnlyList<AircraftModel> candidates) = CallsignMatcher.Match(
-            normalization.Callsign,
-            Aircraft
-        );
+        (AircraftModel? named, CallsignMatcher.Outcome outcome, IReadOnlyList<AircraftModel> candidates) = CallsignMatcher.Match(callsign, Aircraft);
         if (outcome == CallsignMatcher.Outcome.Ambiguous)
         {
-            line.Sink.ReportError(CallsignMatcher.FormatAmbiguityMessage(normalization.Callsign, candidates));
-            return true;
+            ambiguity = CallsignMatcher.FormatAmbiguityMessage(callsign, candidates);
         }
 
-        return (named is not null) && !ReferenceEquals(named, line.Target) && await DispatchSoloForAsync(line, named, line.Command);
+        if (named is null)
+        {
+            return false;
+        }
+
+        line.Target = named;
+        line.ResolvedCallsign = callsign;
+        return true;
     }
 
     /// <summary>
-    /// Replaces the aliases in <paramref name="aliased"/> with the fixes of <paramref name="target"/>, the aircraft a
-    /// plain-language line turned out to name, and maps the line again with them. True once it is sent or refused.
+    /// Picks the aliases of a mapped plain-language line for its target and sends it. True once it is sent or refused: when an alias
+    /// was lost in the mapping, or names nothing. False when the mapped text is no command.
     /// </summary>
-    private async Task<bool> DispatchSoloForAsync(TypedLine line, AircraftModel target, string aliased)
+    private async Task<bool> PickAndSendMappedAsync(
+        TypedLine line,
+        NaturalCommandNormalization normalization,
+        RouteFixAliases.AliasPlaceholders placeholders
+    )
     {
-        line.Target = target;
-        line.Command = aliased;
-        if (!TryApplyRouteFixAliases(line, out string? refusal))
+        if (placeholders.FirstLost(normalization.CanonicalCommand) is { } lost)
+        {
+            line.Sink.ReportError($"{lost}: not understood in this line");
+            return true;
+        }
+
+        string mapped = placeholders.Restore(normalization.CanonicalCommand);
+        var reader = new RouteFixAliases.AliasReader(line.Target, NavigationDatabase.InstanceOrNull, CommandScheme.Default());
+        if (!RouteFixAliases.TryPickOnSending(mapped, reader, out string picked, out string? refusal))
         {
             line.Sink.ReportError(refusal);
             return true;
         }
 
-        return await TryDispatchSoloNaturalCommandAsync(line);
+        return (line.Target is { } target)
+            && await TrySendSoloMappedAsync(line, target, normalization with { CanonicalCommand = picked }, line.ResolvedCallsign);
     }
 
     /// <summary>
     /// Replaces the route-fix aliases in a menu's command with the fixes of <paramref name="target"/>, the aircraft the menu was
-    /// opened on. A refusal shows as the VFR gate's does (<see cref="SendGatedCommandForViewAsync"/>), and nothing may be sent.
+    /// opened on, but for those of a part that waits. A refusal shows as the VFR gate's does
+    /// (<see cref="SendGatedCommandForViewAsync"/>), and nothing may be sent.
     /// </summary>
-    internal bool TryApplyMenuRouteFixAliases(AircraftModel? target, string command, out string substituted)
+    /// <param name="target">The aircraft the menu was opened on; null when it is gone.</param>
+    /// <param name="command">The menu's command.</param>
+    /// <param name="scheme">The scheme the command is written in: the canonical one for text the server reads as it stands.</param>
+    /// <param name="substituted">The command to go on with.</param>
+    internal bool TryApplyMenuRouteFixAliases(AircraftModel? target, string command, CommandScheme scheme, out string substituted)
     {
-        if (RouteFixAliases.TrySubstitute(command, target, NavigationDatabase.InstanceOrNull, out substituted, out string? refusal))
+        // The override prefix is no part of the command, so the first part is read from behind it.
+        int prefixLength = CommandInputController.OverridePrefixLength(command);
+        var reader = new RouteFixAliases.AliasReader(target, NavigationDatabase.InstanceOrNull, scheme);
+        if (RouteFixAliases.TryPickOnSending(command[prefixLength..], reader, out string picked, out string? refusal))
         {
+            substituted = command[..prefixLength] + picked;
             return true;
         }
 
+        substituted = command;
         StatusText = refusal;
         AddWarningEntry(refusal);
         return false;
@@ -497,12 +549,11 @@ public partial class MainViewModel
     /// </summary>
     private async Task<CompoundParseResult?> ParseCompoundOrReportAsync(TypedLine line)
     {
-        AircraftModel? target = line.Target;
         CompoundParseResult? compound = CommandSchemeParser.ParseCompound(
             line.Command,
             line.Scheme,
             out ParseFailure? parseFailure,
-            (target is null ? FixResolutionContext.None : new FixResolutionContext(target.Destination, target.Departure)) with
+            FixesOf(line.Target) with
             {
                 ChecksNavaidCapability = true,
             }
@@ -512,7 +563,8 @@ public partial class MainViewModel
             return compound;
         }
 
-        if (SessionSoloTrainingMode && await TryDispatchSoloNaturalCommandAsync(line))
+        // A line that held an alias has been tried as plain language already, before its aliases were picked.
+        if (SessionSoloTrainingMode && !line.HeldAlias && await TryDispatchSoloNaturalCommandAsync(line))
         {
             return null;
         }
@@ -524,6 +576,13 @@ public partial class MainViewModel
         line.Sink.ReportError(commandError.StatusText);
         return null;
     }
+
+    /// <summary>What the fixes of a line for <paramref name="target"/> are read against: its airports, when there is one.</summary>
+    private static FixResolutionContext FixesOf(AircraftModel? target) =>
+        ((target is null) ? FixResolutionContext.None : new FixResolutionContext(target.Destination, target.Departure)) with
+        {
+            AcceptsFlownAliases = true,
+        };
 
     /// <summary>
     /// Half-strip commands (HSC/HSA/HSD) are dual-mode: when no aircraft is targeted, they run globally with an empty callsign
@@ -639,7 +698,7 @@ public partial class MainViewModel
     /// </summary>
     private static string? CompoundRejection(AircraftModel target, string canonical)
     {
-        var targetFixes = new FixResolutionContext(target.Destination, target.Departure);
+        var targetFixes = new FixResolutionContext(target.Destination, target.Departure) { AcceptsFlownAliases = true };
         if (CompoundPolicy.FindNonCompoundableInChain(canonical, targetFixes) is { } nonCompoundable)
         {
             return $"{CommandDescriber.DescribeCommand(nonCompoundable)} cannot be part of a chained command";
@@ -652,8 +711,10 @@ public partial class MainViewModel
 
     private async Task<bool> TryDispatchSoloNaturalCommandAsync(TypedLine line)
     {
-        string input = (line.AliasedCommand is null) ? line.OriginalInput : line.Command;
-        NaturalCommandNormalization? normalization = await NormalizeSoloNaturalCommandAsync(line, input);
+        NaturalCommandNormalization? normalization = await NormalizeSoloNaturalCommandAsync(
+            line.OriginalInput,
+            BuildSpeechContext(includeRoom: false, line.Target)
+        );
         if (normalization is null)
         {
             return false;
@@ -667,18 +728,25 @@ public partial class MainViewModel
             return false;
         }
 
-        // The aliases were read from the line's own target; a callsign only the mapping recognised names another aircraft,
-        // so they are read again from that one and the line is mapped with its fixes.
-        if ((line.AliasedCommand is { } aliased) && !ReferenceEquals(target, line.Target))
-        {
-            return await DispatchSoloForAsync(line, target, aliased);
-        }
+        return await TrySendSoloMappedAsync(line, target, normalization, historyCallsign);
+    }
 
+    /// <summary>Parses a mapped command and sends it to <paramref name="target"/>; false when it is no command.</summary>
+    private async Task<bool> TrySendSoloMappedAsync(
+        TypedLine line,
+        AircraftModel target,
+        NaturalCommandNormalization normalization,
+        string? historyCallsign
+    )
+    {
         CompoundParseResult? mappedCompound = CommandSchemeParser.ParseCompound(
             normalization.CanonicalCommand,
             _preferences.CommandScheme,
             out ParseFailure? mappedFailure,
-            new FixResolutionContext(target.Destination, target.Departure) { ChecksNavaidCapability = true }
+            FixesOf(target) with
+            {
+                ChecksNavaidCapability = true,
+            }
         );
         if (mappedCompound is null)
         {
@@ -699,12 +767,12 @@ public partial class MainViewModel
         return true;
     }
 
-    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(TypedLine line, string input)
+    private Task<NaturalCommandNormalization?> NormalizeSoloNaturalCommandAsync(string input, SpeechContext context)
     {
         bool allowLlmFallback = _preferences.SpeechEnabled && _llmService.IsConfigured;
         return NaturalCommandNormalizer.TryNormalizeAsync(
             input,
-            BuildSpeechContext(includeRoom: false, line.Target),
+            context,
             _ruleMapper,
             allowLlmFallback ? _llmMapper : null,
             allowLlmFallback ? _llmCallsignResolver : null,
@@ -821,12 +889,13 @@ public partial class MainViewModel
         public string OriginalInput { get; set; } = "";
 
         /// <summary>
-        /// The command to parse: macros expanded, the callsign prefix off, callsign arguments rewritten, route-fix aliases replaced.
+        /// The command to parse: macros expanded, the callsign prefix off, callsign arguments rewritten, route-fix aliases replaced
+        /// but for those of a part that waits.
         /// </summary>
         public string Command { get; set; } = "";
 
-        /// <summary>The <see cref="Command"/> before its route-fix aliases were replaced; null when it held none.</summary>
-        public string? AliasedCommand { get; set; }
+        /// <summary>Whether the <see cref="Command"/> held a route-fix alias before its aliases were picked.</summary>
+        public bool HeldAlias { get; set; }
 
         public AircraftModel? Target { get; set; }
 

@@ -58,7 +58,7 @@ public static class VfrCommandGate
 
         ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(
             text,
-            ctx: new FixResolutionContext(target.Destination, target.Departure) { ChecksNavaidCapability = true }
+            ctx: new FixResolutionContext(target.Destination, target.Departure) { ChecksNavaidCapability = true, AcceptsFlownAliases = true }
         );
         if (!parsed.IsSuccess || parsed.Value is null)
         {

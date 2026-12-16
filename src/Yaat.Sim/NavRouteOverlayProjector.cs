@@ -143,7 +143,10 @@ public static class NavRouteOverlayProjector
                 continue;
             }
 
-            if (!held.Contains(block.TransmissionId) && (block.ParsedCommands?.OfType<HoldingPatternCommand>().Any() == true))
+            if (
+                !held.Contains(block.TransmissionId)
+                && (block.ParsedCommands?.Exists(static c => c is HoldingPatternCommand { AliasText: null }) == true)
+            )
             {
                 return true;
             }
@@ -379,7 +382,8 @@ public static class NavRouteOverlayProjector
 
     /// <summary>
     /// Every hold queued at a fix ahead — a <see cref="HoldingPatternCommand"/> in an unapplied block behind a reach-fix
-    /// trigger — with the altitude it will be held at. A block whose parsed commands were not recovered is skipped.
+    /// trigger — with the altitude it will be held at. A block whose parsed commands were not recovered is skipped, as is a hold
+    /// whose fix is still a flown-route alias, which has no position yet.
     /// </summary>
     private static IEnumerable<(HoldingPatternCommand Hold, double HoldAltitudeFt)> QueuedHolds(AircraftState aircraft)
     {
@@ -393,7 +397,10 @@ public static class NavRouteOverlayProjector
             double holdAltitudeFt = HoldLegAltitude.HeldAtFt(aircraft, commands);
             foreach (HoldingPatternCommand hold in commands.OfType<HoldingPatternCommand>())
             {
-                yield return (hold, holdAltitudeFt);
+                if (hold.AliasText is null)
+                {
+                    yield return (hold, holdAltitudeFt);
+                }
             }
         }
     }
@@ -423,25 +430,28 @@ public static class NavRouteOverlayProjector
         }
     }
 
-    /// <summary>The queued vector <paramref name="command"/> draws behind a <paramref name="trigger"/> block, or null.</summary>
+    /// <summary>
+    /// The queued vector <paramref name="command"/> draws behind a <paramref name="trigger"/> block, or null; a command whose fix is
+    /// still a flown-route alias has no place to draw one from.
+    /// </summary>
     private static QueuedVector? QueuedVectorOf(BlockTriggerType trigger, ParsedCommand command) =>
         (trigger, command) switch
         {
-            (BlockTriggerType.ReachFix, DepartFixCommand depart) => new QueuedVector(
+            (BlockTriggerType.ReachFix, DepartFixCommand { AliasText: null } depart) => new QueuedVector(
                 NavRouteShapeKind.PendingDepartHeading,
                 'D',
                 depart.FixName,
                 new LatLon(depart.FixLat, depart.FixLon),
                 depart.MagneticHeading.Degrees
             ),
-            (BlockTriggerType.InterceptRadial, JoinRadialOutboundCommand jrado) => new QueuedVector(
+            (BlockTriggerType.InterceptRadial, JoinRadialOutboundCommand { AliasText: null } jrado) => new QueuedVector(
                 NavRouteShapeKind.PendingJoinRadial,
                 'O',
                 jrado.FixName,
                 new LatLon(jrado.FixLat, jrado.FixLon),
                 jrado.Radial
             ),
-            (BlockTriggerType.InterceptRadial, JoinRadialInboundCommand jradi) => new QueuedVector(
+            (BlockTriggerType.InterceptRadial, JoinRadialInboundCommand { AliasText: null } jradi) => new QueuedVector(
                 NavRouteShapeKind.PendingJoinRadial,
                 'I',
                 jradi.FixName,

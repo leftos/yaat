@@ -12,6 +12,7 @@ using Yaat.Client.Theming;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views.Map;
 using Yaat.Sim;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 
 namespace Yaat.Client.Views.Ground;
@@ -1207,8 +1208,9 @@ public partial class GroundView : UserControl
     }
 
     /// <summary>
-    /// Sends the taxi box's text with its route-fix aliases replaced with the aircraft's fixes; one that names nothing is refused
-    /// in the status line, and nothing is sent. A view with no main view model above it has no aircraft to read and sends as typed.
+    /// Sends the taxi box's text with its route-fix aliases replaced with the aircraft's fixes, but for those of a part that waits;
+    /// one that names nothing is refused in the status line, and nothing is sent. A view with no main view model above it has no
+    /// aircraft to read and sends as typed.
     /// </summary>
     private Task SendTaxiInputAsync(GroundViewModel vm, string callsign, string initials, string text)
     {
@@ -1218,7 +1220,7 @@ public partial class GroundView : UserControl
         }
 
         AircraftModel? aircraft = main.Aircraft.FirstOrDefault(a => a.Callsign == callsign);
-        return main.TryApplyMenuRouteFixAliases(aircraft, text, out string substituted)
+        return main.TryApplyMenuRouteFixAliases(aircraft, text, CommandScheme.Default(), out string substituted)
             ? vm.SendRawCommandAsync(callsign, initials, substituted)
             : Task.CompletedTask;
     }

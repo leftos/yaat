@@ -55,7 +55,8 @@ public static class TypedCommandText
             return false;
         }
 
-        if (CommandSchemeParser.ParseCompound(prepared, scheme) is not { } compound)
+        // A route-fix alias still standing waits for its part to run, so it counts as a fix.
+        if (CommandSchemeParser.ParseCompound(prepared, scheme, out _, FixResolutionContext.ForKeptText(null)) is not { } compound)
         {
             problem = UnrecognizedCommand;
             return false;

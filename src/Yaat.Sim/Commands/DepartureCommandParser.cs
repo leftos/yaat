@@ -422,6 +422,11 @@ internal static class DepartureCommandParser
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = tokens[1].ToUpperInvariant();
+        if (FlownAliasFix.TakeoffRefusal(fixName, ctx) is { } aliasRefusal)
+        {
+            return PR.Fail(aliasRefusal);
+        }
+
         (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
         if (pos is null)
         {

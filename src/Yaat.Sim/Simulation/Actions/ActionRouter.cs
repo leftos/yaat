@@ -294,22 +294,61 @@ public sealed class ActionRouter
         // ActionRouterTests.WouldRecord_AgreesWithTheLog is the behavioural check that they still agree.
         (string? remainder, string? _) = TrackResolver.ExtractAsPrefix(command);
 
-        if (CompoundPolicy.FindNonCompoundableInChain(remainder) is not null)
+        // Route parses its chain checks with the aircraft's airports too, which a command's text alone does not name.
+        var fixes = FixResolutionContext.ForKeptText(null);
+        ConditionStandIns judged = RouteFixAliasText.StandInForConditions(remainder, CanonicalScheme);
+        if (ChainRefusal(judged, fixes) is not null)
         {
             return true;
         }
 
-        if (CompoundPolicy.FindTakeoffPairedWithImmediateTurn(remainder) is not null)
-        {
-            return true;
-        }
-
-        if (CompoundPolicy.TrySplitSpecialCompound(remainder, out List<CompoundUnit>? units))
+        if (TrySplitUnits(judged, fixes, out List<CompoundUnit> units))
         {
             return units.Any(unit => WouldRecord(unit.Text));
         }
 
+        // A fix picked for the line, or the refusal of one that names nothing, leaves the line on an arm of the same policy.
         return ArmTable.For(RecordedCommandClassifier.Classify(remainder).Kind).Recording == RecordingPolicy.Text;
+    }
+
+    /// <summary>The canonical scheme a routed command's text is written in.</summary>
+    private static readonly CommandScheme CanonicalScheme = CommandScheme.Default();
+
+    /// <summary>
+    /// Why <paramref name="judged"/> cannot be run as a chain, in words that name its aliases as they were sent, or null.
+    /// <para>
+    /// A chain containing a rejection-set verb (PAUSE, spawn, flight-plan ops, room-wide commands) has no chained semantics:
+    /// routed as one compound it would swallow the tail or queue a block that no-ops at fire time.
+    /// </para>
+    /// <para>
+    /// <c>CTO, R270</c> is the mis-spelling of the departure modifier <c>CTO MR270</c>: the turn is refused on the ground, so the
+    /// block would clear the aircraft for takeoff and drop half of what was typed. Refused whole, naming the modifier. The
+    /// sequential <c>CTO; R270</c> queues the turn until airborne and is left alone.
+    /// </para>
+    /// </summary>
+    private static CommandResult? ChainRefusal(ConditionStandIns judged, FixResolutionContext fixes)
+    {
+        string line = judged.Text;
+        if (CompoundPolicy.FindNonCompoundableInChain(line, fixes) is { } nonCompoundable)
+        {
+            string described = judged.Restore(CommandDescriber.DescribeCommand(nonCompoundable));
+            return new CommandResult(false, $"{described} cannot be part of a chained command");
+        }
+
+        return (CompoundPolicy.FindTakeoffPairedWithImmediateTurn(line, fixes) is { } pairedTurn)
+            ? new CommandResult(false, judged.Restore(CompoundPolicy.TakeoffPairedWithImmediateTurnMessage(pairedTurn)))
+            : null;
+    }
+
+    /// <summary>
+    /// The units of a compound that concatenates a track/coordination/strip/TDLS command with ';'/',', each as it was sent. Such a
+    /// line cannot be classified as one command: the single-command parser would swallow the separator tail as an argument.
+    /// </summary>
+    private static bool TrySplitUnits(ConditionStandIns judged, FixResolutionContext fixes, out List<CompoundUnit> units)
+    {
+        bool splits = CompoundPolicy.TrySplitSpecialCompound(judged.Text, out units, fixes);
+        units = units.ConvertAll(unit => unit with { Text = judged.Restore(unit.Text) });
+        return splits;
     }
 
     /// <summary>
@@ -322,39 +361,59 @@ public sealed class ActionRouter
         (string? remainder, string? asOverrideTcp) = TrackResolver.ExtractAsPrefix(input.Command);
 
         // The chain checks parse with the target aircraft's airports, as its dispatch will, so a fix that is only a CIFP
-        // terminal waypoint of them neither fails a check open nor stops a split.
-        var targetFixes = FixResolutionContext.From(_engine.FindAircraft(input.Callsign)?.FlightPlan);
-
-        // A chain containing a rejection-set verb (PAUSE, spawn, flight-plan ops, room-wide commands) has no chained
-        // semantics: routed as one compound it would swallow the tail or queue a block that no-ops at fire time.
-        if (CompoundPolicy.FindNonCompoundableInChain(remainder, targetFixes) is { } nonCompoundable)
+        // terminal waypoint of them neither fails a check open nor stops a split; a flown-route alias still to be picked parses
+        // for the same reason, and a made-up fix stands in for one that a condition waits for.
+        var targetFixes = FixResolutionContext.ForKeptText(_engine.FindAircraft(input.Callsign)?.FlightPlan);
+        ConditionStandIns judged = RouteFixAliasText.StandInForConditions(remainder, CanonicalScheme);
+        if (ChainRefusal(judged, targetFixes) is { } refusal)
         {
-            var refusal = new CommandResult(false, $"{CommandDescriber.DescribeCommand(nonCompoundable)} cannot be part of a chained command");
             var refusalTrace = new ActionTrace(RecordedCommandKind.Compound, ActionScope.Aircraft);
             return Finish(routing, refusal, refusalTrace, RecordingPolicy.Text, ctx: null);
         }
 
-        // `CTO, R270` is the mis-spelling of the departure modifier `CTO MR270`: the turn is refused on the ground,
-        // so the block would clear the aircraft for takeoff and drop half of what was typed. Refused whole, naming
-        // the modifier. The sequential `CTO; R270` queues the turn until airborne and is left alone.
-        if (CompoundPolicy.FindTakeoffPairedWithImmediateTurn(remainder, targetFixes) is { } pairedTurn)
+        return TrySplitUnits(judged, targetFixes, out List<CompoundUnit> units)
+            ? RouteUnits(routing, asOverrideTcp, units)
+            : RouteLine(routing, asOverrideTcp, remainder);
+    }
+
+    /// <summary>A line that runs as one: its text with the aliases picked on sending picked, what it classifies to, and why it is refused.</summary>
+    private readonly record struct PickedLine(string Text, RecordedCommandClassifier.Classification Classification, CommandResult? Refusal);
+
+    /// <summary>
+    /// Picks the flown-route aliases of a line addressed to an aircraft, off the route it flies now; those of a part that waits stay
+    /// for it, a line for any arm but the aviation one has every alias picked, and one that names nothing refuses the line in the
+    /// picker's words. A line that names no aircraft in the world, or one not addressed to an aircraft, is left as it was sent.
+    /// </summary>
+    private PickedLine PickOnReceipt(string line, string callsign)
+    {
+        RecordedCommandClassifier.Classification sent = RecordedCommandClassifier.Classify(line);
+        bool addressesAircraft = (sent.Scope == ActionScope.Aircraft) || (sent.Kind == RecordedCommandKind.Strip);
+        if (!addressesAircraft || (_engine.FindAircraft(callsign) is not { } aircraft))
         {
-            var refusal = new CommandResult(false, CompoundPolicy.TakeoffPairedWithImmediateTurnMessage(pairedTurn));
-            var refusalTrace = new ActionTrace(RecordedCommandKind.Compound, ActionScope.Aircraft);
-            return Finish(routing, refusal, refusalTrace, RecordingPolicy.Text, ctx: null);
+            return new PickedLine(line, sent, null);
         }
 
-        // A compound that concatenates a track/coordination/strip/TDLS command with ';'/',' cannot be classified as one
-        // command — the single-command parser would swallow the separator tail as an argument. Route each unit.
-        if (CompoundPolicy.TrySplitSpecialCompound(remainder, out List<CompoundUnit>? units, targetFixes))
+        if (!RouteFixAliasText.TryPickOnSending(line, CanonicalScheme, aircraft, out string picked, out string? unnamed))
         {
-            return RouteUnits(routing, asOverrideTcp, units);
+            return new PickedLine(line, sent, new CommandResult(false, unnamed));
         }
 
-        RecordedCommandClassifier.Classification classification = RecordedCommandClassifier.Classify(remainder);
+        return (picked == line) ? new PickedLine(line, sent, null) : new PickedLine(picked, RecordedCommandClassifier.Classify(picked), null);
+    }
+
+    /// <summary>Routes a line that is one unit: picks its aliases, classifies it, resolves its scope and runs its arm.</summary>
+    private ActionOutcome RouteLine(Routing routing, string? asOverrideTcp, string remainder)
+    {
+        (ActionInput? input, IActionHost? host, RecordedCommand? record) = routing;
+        PickedLine line = PickOnReceipt(remainder, input.Callsign);
+        RecordedCommandClassifier.Classification classification = line.Classification;
         ActionArm arm = ArmTable.For(classification.Kind);
         var trace = new ActionTrace(arm.Kind, arm.Scope);
         routing = routing with { Parsed = classification.Parsed };
+        if (line.Refusal is { } unnamed)
+        {
+            return Finish(routing, unnamed, trace, arm.Recording, ctx: null);
+        }
 
         // A kind that is never recorded (the session clock, bookmarks, the SHOW query) is never applied from a record
         // either: the legacy PAUSE / SIMRATE / BM records older recordings carry must not pause a rewind or re-add a
@@ -381,7 +440,7 @@ public sealed class ActionRouter
             Engine = _engine,
             Host = host,
             Input = input,
-            Remainder = remainder,
+            Remainder = line.Text,
             AsOverrideTcp = asOverrideTcp,
             Parsed = classification.Parsed,
             Aircraft = aircraft,

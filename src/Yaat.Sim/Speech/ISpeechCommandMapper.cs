@@ -74,6 +74,12 @@ public sealed record MapContext(IReadOnlyCollection<string> ActiveCallsigns, IRe
     /// and the validation post-pass skips its check.
     /// </summary>
     public IReadOnlyList<ProcedurePattern> Procedures { get; init; } = [];
+
+    /// <summary>
+    /// Fix names standing in a typed line for text the caller puts back afterwards (a route-fix alias). A <c>{fix}</c> capture that
+    /// is one of them passes through as itself, and no other word is ever corrected to one. Empty for speech.
+    /// </summary>
+    public IReadOnlySet<string> StandInFixes { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>

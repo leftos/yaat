@@ -105,6 +105,97 @@ public class RouteFixAliasSendTests
         AssertRefused(vm, sent, "DCT &rte1", "&rte1: no aircraft selected");
     }
 
+    [AvaloniaTheory]
+    [InlineData("WAIT 60 DCT &nav2", "UAL123 WAIT 60; DCT &NAV2")]
+    [InlineData("WAIT 60 DCT &nav2 SPD 210", "UAL123 WAIT 60; DCT &NAV2, SPD 210")]
+    [InlineData("N456 WAIT 60 DCT &nav2 SPD 210", "N456 WAIT 60; DCT &NAV2, SPD 210")]
+    [InlineData("DCT &nav1; DCT &nav9", "UAL123 DCT SUNOL; DCT &NAV9")]
+    [InlineData("AT &nav2 SPD 180", "UAL123 AT ECA SPD 180")]
+    [InlineData("AT SUNOL DCT &nav1", "UAL123 AT SUNOL DCT &NAV1")]
+    [InlineData("WAIT 60 DCT &rte1", "UAL123 WAIT 60; DCT OAK")]
+    [InlineData("!LATER", "UAL123 WAIT 60; DCT &NAV2")]
+    public async Task WaitingPart_KeepsTheAlias(string text, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.Preferences.SetMacros([new MacroDefinition { Name = "LATER", Expansion = "WAIT 60 DCT &nav2" }]);
+
+        await SendAsync(vm, text);
+
+        Assert.Equal([expected], sent);
+        Assert.Equal("", vm.CommandText);
+        Assert.Single(vm.CommandHistory);
+    }
+
+    // CFBMS is a terminal waypoint of KBCT alone, so the line splits only when it is read with the arrival's airports.
+    [AvaloniaTheory]
+    [InlineData("SP1 ABC; CFIX CFBMS 1400; AT CFBMS DCT &nav1", "UAL123 SP1 ABC; CFIX CFBMS 1400; AT CFBMS DCT &NAV1")]
+    public async Task WaitingPart_AtATerminalWaypointOfTheArrival_KeepsTheAlias(string text, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.Aircraft[0].Departure = "KBWI";
+        vm.Aircraft[0].Destination = "KBCT";
+
+        await SendAsync(vm, text);
+
+        Assert.Equal([expected], sent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("CTO DCT &nav2", "UAL123 CTO DCT FESIK")]
+    [InlineData("CTO, DCT &nav2", "UAL123 CTO, DCT FESIK")]
+    public async Task TakeoffClearance_NamesTheFiledRoutesFix(string text, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+
+        await SendAsync(vm, text);
+
+        Assert.Equal([expected], sent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("CTO DCT &nav9", "&nav9: UAL123's filed route has 8 fixes")]
+    [InlineData("WAIT 60 DCT &nav0", "&nav0: fixes count from 1")]
+    [InlineData("AT &nav9 DCT &nav1", "&nav9: UAL123 has 2 fixes left to fly")]
+    public async Task AliasPickedOnSending_WithNothingToName_RefusesTheLine(string text, string refusal)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+
+        await SendAsync(vm, text);
+
+        AssertRefused(vm, sent, text, refusal);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("WAIT 60 DCT &nav2", "&nav2: no aircraft selected")]
+    [InlineData("AT SUNOL DCT &nav1", "&nav1: no aircraft selected")]
+    [InlineData("CTO DCT &nav2", "&nav2: no aircraft selected")]
+    public async Task WaitingPart_WithNoAircraft_Refuses(string text, string refusal)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SelectedAircraft = null;
+
+        await SendAsync(vm, text);
+
+        AssertRefused(vm, sent, text, refusal);
+    }
+
+    // The client's own chain check reads the line with its alias standing, so it answers as it does for a typed fix.
+    [AvaloniaFact]
+    public async Task WaitingPart_BesideAClearanceThatCannotBeChained_IsRefusedAsWithATypedFix()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.Aircraft[0].FlightRules = "VFR";
+        await SendAsync(vm, "WAIT 60 DCT SUNOL; CTO, R270");
+        string typedFix = vm.StatusText;
+        Assert.Contains("MR270", typedFix, StringComparison.Ordinal);
+        vm.StatusText = "";
+
+        await SendAsync(vm, "WAIT 60 DCT &nav1; CTO, R270");
+
+        Assert.Equal(typedFix, vm.StatusText);
+        Assert.Empty(sent);
+    }
+
     [AvaloniaFact]
     public async Task OrdinarySlotName_IsSentAsTyped()
     {
@@ -153,6 +244,129 @@ public class RouteFixAliasSendTests
         await SendAsync(vm, text);
 
         Assert.Equal([expected], sent);
+    }
+
+    [AvaloniaFact]
+    public async Task SoloPlainLanguageLine_ThatStartsWithACondition_KeepsTheAlias()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+
+        await SendAsync(vm, "at SUNOL proceed direct &nav1");
+
+        Assert.Equal(["UAL123 AT SUNOL DCT &NAV1"], sent);
+    }
+
+    // The canonical text decides where an alias waits, whatever words, callsign or separators led to it.
+    [AvaloniaTheory]
+    [InlineData("runway 28R cleared for takeoff, then proceed direct &nav2", "UAL123 CTO 28R, DCT FESIK")]
+    [InlineData("united one two three at SUNOL proceed direct &nav1", "UAL123 AT SUNOL DCT &NAV1")]
+    [InlineData("at SUNOL proceed direct &rte2", "UAL123 AT SUNOL DCT FESIK")]
+    public async Task SoloPlainLanguageLine_IsPickedOnItsMappedCommand(string text, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+
+        await SendAsync(vm, text);
+
+        Assert.Equal([expected], sent);
+    }
+
+    [AvaloniaFact]
+    public async Task SoloPlainLanguageLine_KeepsTheClauseBehindTheAlias()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+        vm.Aircraft[0].FlightRules = "VFR";
+
+        await SendAsync(vm, "proceed direct &nav1, runway 28R cleared touch and go");
+
+        Assert.Equal(["UAL123 DCT SUNOL, TG"], sent);
+    }
+
+    // SUNSS, the arrival's last fix, is two edits from SUNOL, the first name an alias is mapped with; so is SUNSE, SUNSS mistyped.
+    [AvaloniaTheory]
+    [InlineData("descend and maintain 5000, then proceed direct &nav2", "SWA8 DM 5000, DCT BAYBI")]
+    [InlineData("at HOTTT proceed direct &nav2", "SWA8 AT HOTTT DCT &NAV2")]
+    [InlineData("proceed direct SUNSE, then proceed direct &nav2", "SWA8 DCT SUNSS, DCT BAYBI")]
+    public async Task SoloPlainLanguageLine_IsNotMappedToAProgrammedFixNearItsPlaceholder(string text, string expected)
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+        vm.Aircraft.Add(
+            new AircraftModel
+            {
+                Callsign = "SWA8",
+                FlightRules = "IFR",
+                Departure = "KTUS",
+                Destination = "KCHD",
+                Route = "TUS SUNSS8",
+                NavigationRoute = ["HOTTT", "BAYBI", "SQUEZ", "SUNSS"],
+            }
+        );
+        vm.SelectedAircraft = vm.Aircraft[^1];
+
+        await SendAsync(vm, text);
+
+        Assert.Equal([expected], sent);
+    }
+
+    // SUNOX is SUNOL mistyped, and SUNOL is also the first name an alias is mapped with.
+    [AvaloniaFact]
+    public async Task SoloPlainLanguageLine_WithAMistypedFixNearAPlaceholder_SendsBothDirects()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+        vm.Aircraft[0].Route = "OAK SUNOL ECA SAC";
+
+        await SendAsync(vm, "proceed direct SUNOX, then proceed direct &nav2");
+
+        Assert.Equal(["UAL123 DCT SUNOL, DCT ECA"], sent);
+    }
+
+    [AvaloniaFact]
+    public async Task SoloPlainLanguageLine_WithEveryPlaceholderProgrammed_NeverSendsAPlaceholder()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+        string[] placeholders = RouteFixAliases.WithPlaceholders(string.Join(' ', Enumerable.Range(1, 24).Select(n => $"&rte{n}"))).Split(' ');
+        Assert.Equal(24, placeholders.Distinct().Count());
+        vm.Aircraft[0].Route = $"OAK {string.Join(' ', placeholders)} SAC";
+        vm.Aircraft[0].NavigationRoute = ["SAC", "ECA"];
+        Assert.Superset(placeholders.ToHashSet(), vm.BuildSpeechContext(includeRoom: false, vm.Aircraft[0]).ProgrammedFixes.ToHashSet());
+
+        await SendAsync(vm, "proceed direct &nav1, then proceed direct &nav2");
+        Assert.Equal(["UAL123 DCT SAC, DCT ECA"], sent);
+
+        await SendAsync(vm, "proceed direct SUNOX, then proceed direct &nav2");
+        Assert.All(sent, command => Assert.DoesNotContain(placeholders, fix => command.Contains(fix, StringComparison.Ordinal)));
+    }
+
+    [AvaloniaFact]
+    public async Task SoloPlainLanguageLine_ThatLosesAnAlias_IsRefused()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+        const string text = "proceed direct SUNOL, wibble &nav1";
+
+        await SendAsync(vm, text);
+
+        AssertRefused(vm, sent, text, "&nav1: not understood in this line");
+    }
+
+    [AvaloniaFact]
+    public async Task SoloPlainLanguageLine_WhoseCallsignMatchesTwoAircraft_IsRefused()
+    {
+        (MainViewModel vm, List<string> sent) = await NewVmAsync();
+        vm.SessionSoloTrainingMode = true;
+        vm.Aircraft.Add(Aircraft("N457", "SAC"));
+        (AircraftModel? _, CallsignMatcher.Outcome outcome, IReadOnlyList<AircraftModel> both) = CallsignMatcher.Match("N45", vm.Aircraft);
+        Assert.Equal(CallsignMatcher.Outcome.Ambiguous, outcome);
+        const string text = "november four five proceed direct &nav1";
+
+        await SendAsync(vm, text);
+
+        AssertRefused(vm, sent, text, CallsignMatcher.FormatAmbiguityMessage("N45", both));
     }
 
     // What each aircraft flies in a solo case: UAL123 a route or a heading, N456 a route or a heading.
@@ -347,6 +561,7 @@ public class RouteFixAliasSendTests
     [AvaloniaTheory(Timeout = 60_000)]
     [InlineData("DCT &rte1")]
     [InlineData("DCT &nav")]
+    [InlineData("WAIT 60 DCT &nav2")]
     [InlineData("!GO")]
     public void QuickCommandsEditor_AcceptsAliasText(string text)
     {
@@ -369,6 +584,7 @@ public class RouteFixAliasSendTests
     [InlineData("!GO", "→ DCT &rte1")]
     [InlineData("DCT &rte1 SUNOL", "→ DCT &rte1 SUNOL")]
     [InlineData("DCT &rte1 &nav1 &rte1", "→ DCT &rte1 &nav1 &rte1")]
+    [InlineData("WAIT 60 DCT &nav2", "→ WAIT 60; DCT &nav2")]
     public void MacroTestBox_AcceptsAliasText_AndShowsTheAlias(string text, string expected)
     {
         new UserPreferences().SetMacros([new MacroDefinition { Name = "GO", Expansion = "DCT &rte1" }]);

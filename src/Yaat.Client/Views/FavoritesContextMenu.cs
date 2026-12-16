@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Yaat.Client.Models;
 using Yaat.Client.Services;
 using Yaat.Client.ViewModels;
+using Yaat.Sim.Commands;
 
 namespace Yaat.Client.Views;
 
@@ -44,7 +45,7 @@ public static class FavoritesContextMenu
                     return;
                 }
 
-                if (vm.TryApplyMenuRouteFixAliases(aircraft, text, out string command))
+                if (vm.TryApplyMenuRouteFixAliases(aircraft, text, CommandScheme.Default(), out string command))
                 {
                     await vm.SendGatedCommandForViewAsync(aircraft, callsign, command, initials);
                 }

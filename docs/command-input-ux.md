@@ -208,7 +208,7 @@ What it does:
 
 ## Favorite fields
 
-A favorite whose text holds macro placeholders (`&1`, `&name`, the `MacroDefinition.ParamSlotRegex` pattern, shared with `MacroExpander`) loads into the box instead of sending. A route-fix alias (`RouteFixAliasNames.IsAlias`: `&rte` or `&nav`, alone or with digits) is no field, so `CommandFields.NamesIn` leaves it out and a favorite holding only aliases sends at once. `CommandFields` (`Services/CommandFields.cs`) is the pure state: the names favorites declared and the field selected now with the text before and after it. `MainViewModel.Favorites.cs` keeps one (`_favoriteFields`, reset when the box empties).
+A favorite whose text holds macro placeholders (`&1`, `&name`, the `MacroDefinition.ParamSlotRegex` pattern, shared with `MacroExpander`) loads into the box instead of sending. A route-fix alias (`RouteFixAliasNames.IsAlias` in `Yaat.Sim/Commands`: `&rte` or `&nav`, alone or with digits) is no field, so `CommandFields.NamesIn` leaves it out and a favorite holding only aliases sends at once. `CommandFields` (`Services/CommandFields.cs`) is the pure state: the names favorites declared and the field selected now with the text before and after it. `MainViewModel.Favorites.cs` keeps one (`_favoriteFields`, reset when the box empties).
 
 The view model asks the view to select a span through `RequestCommandInputSelection`, routed to the docked or popped-out box as `RequestCommandInputFocus` is.
 

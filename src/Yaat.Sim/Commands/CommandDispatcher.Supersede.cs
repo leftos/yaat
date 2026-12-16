@@ -321,7 +321,10 @@ public static partial class CommandDispatcher
         }
 
         // Commands typed with only spaces between them are separated as the parse separates them.
-        string[] commandTexts = [.. text.Split(',').SelectMany(t => CommandSchemeParser.ExpandMultiCommand(t.Trim()).Split(','))];
+        string[] commandTexts =
+        [
+            .. text.Split(',').SelectMany(t => CommandSchemeParser.ExpandMultiCommand(t.Trim(), FixResolutionContext.ForKeptText(null)).Split(',')),
+        ];
         return (commandTexts.Length == whole.Commands.Count)
             ? string.Join(", ", commandTexts.Where((_, c) => kept.Commands.Contains(whole.Commands[c])).Select(t => t.Trim()))
             : null;
@@ -419,13 +422,14 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// Whether <paramref name="command"/> leaves the aircraft flying the route it is on: a direct appended to it (ADCT, ADCTF), or a
-    /// DEPART from a fix ahead on it. With no route to fly the same commands replace the leg.
+    /// DEPART from a fix ahead on it, which a flown-route alias still to be picked always names. With no route to fly the same
+    /// commands replace the leg.
     /// </summary>
     private static bool FliesRunningLegOn(ParsedCommand command, AircraftState aircraft) =>
         aircraft.Targets.HasRouteToFly
         && command switch
         {
-            AppendDirectToCommand or AppendForceDirectToCommand => true,
+            AppendDirectToCommand or AppendForceDirectToCommand or DepartFixCommand { AliasText: not null } => true,
             DepartFixCommand depart => aircraft.Targets.NavigationRoute.Exists(f =>
                 f.Name.Equals(depart.FixName, StringComparison.OrdinalIgnoreCase)
             ),

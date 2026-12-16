@@ -24,10 +24,11 @@ public enum RecordingPolicy
 }
 
 /// <summary>
-/// Everything an arm body sees: the engine and host of the run, the action, the text after any <c>AS</c> prefix, the
-/// parsed command (null for a multi-verb chain), the aircraft the router resolved for an aircraft-scoped arm and the
-/// identity it resolved for the issuing connection. An arm that draws (a reaction delay, a spawn jitter, a generated
-/// aircraft, a wall clock) writes the draw back here so the router bakes it into the record.
+/// Everything an arm body sees: the engine and host of the run, the action, the text after any <c>AS</c> prefix with the
+/// route-fix aliases of what acts at once picked, the parsed command (null for a multi-verb chain), the aircraft the
+/// router resolved for an aircraft-scoped arm and the identity it resolved for the issuing connection. An arm that draws
+/// (a reaction delay, a spawn jitter, a generated aircraft, a wall clock) writes the draw back here so the router bakes it
+/// into the record.
 /// </summary>
 public sealed class ArmContext
 {

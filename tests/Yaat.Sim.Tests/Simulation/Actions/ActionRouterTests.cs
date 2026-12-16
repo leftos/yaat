@@ -310,6 +310,11 @@ public class ActionRouterTests
             ("UAL123", "AN 1 RV", true),
             ("UAL123", "RDH", true),
             ("UAL123", "FH 270; TRACK", true),
+            ("UAL123", "WAIT 60; DCT &NAV2", true),
+            ("UAL123", "CM 090; AN 3 &NAV1", true),
+            ("UAL123", "SP1 ABC; AT &NAV2 SPD 180", true),
+            ("UAL123", "SP1 &NAV9", true),
+            ("UAL123", "AT &NAV2 PAUSE", true),
             // The two branches where each side hardcodes its answer instead of reading the arm table: Route passes a
             // literal RecordingPolicy.Text to Finish for a chain refusal, WouldRecord returns a literal true. Nothing
             // but these cases can catch the two drifting apart. "HO 3G; PAUSE" is the non-compoundable chain (PAUSE is

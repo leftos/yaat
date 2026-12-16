@@ -145,6 +145,12 @@ public sealed record SpeechContext(IReadOnlyList<string> ActiveCallsigns, IReadO
     public IReadOnlyList<ProcedurePattern> Procedures { get; init; } = [];
 
     /// <summary>
+    /// Fix names that stand in a typed natural command for its route-fix aliases. Passed through to
+    /// <see cref="MapContext.StandInFixes"/>; empty for speech and for a line with no alias.
+    /// </summary>
+    public IReadOnlySet<string> StandInFixes { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// The room the accurate speech mode decodes against, captured on the UI thread at push-to-talk press; null for a typed
     /// natural command, and when the client knows no room airport. <see cref="RoomSnapshot.ToRequest"/> turns it into the
     /// decoder's <see cref="RoomContextRequest"/> off the UI thread.
@@ -842,6 +848,7 @@ public sealed class SpeechRecognitionService(
             TaxiwayNames = ctx.TaxiwayNames,
             DestinationNames = ctx.DestinationNames,
             Procedures = ctx.Procedures,
+            StandInFixes = ctx.StandInFixes,
         };
 
         string? canonical = null;

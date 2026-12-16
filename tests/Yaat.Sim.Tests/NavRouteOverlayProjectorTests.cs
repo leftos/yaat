@@ -1588,6 +1588,37 @@ public class NavRouteOverlayProjectorTests
 
     // ---- Queued DEPART heading, JRADO and JRADI radial: dashed from the fix, as the queued block will fly it ----
 
+    /// <summary>A hold, depart or radial whose fix is still an alias has no place to be drawn.</summary>
+    [Theory]
+    [InlineData("HOLDP &NAV2 090 R", BlockTriggerType.ReachFix)]
+    [InlineData("DEPART &NAV2 270", BlockTriggerType.ReachFix)]
+    [InlineData("JRADO &NAV2090", BlockTriggerType.InterceptRadial)]
+    [InlineData("JRADI &NAV2090", BlockTriggerType.InterceptRadial)]
+    public void QueuedWork_WithItsFixStillToBePicked_DrawsNothing(string text, BlockTriggerType trigger)
+    {
+        AircraftState ac = QueuedVectorAircraft();
+        ParsedCommand command = CommandParser.Parse(text, null, FixResolutionContext.ForKeptText(null)).Value!;
+        CommandBlock block = QueuedBlock(command);
+        ac.Queue.Blocks.Add(
+            new CommandBlock
+            {
+                Trigger = new BlockTrigger
+                {
+                    Type = trigger,
+                    FixName = block.Trigger!.FixName,
+                    FixLat = block.Trigger.FixLat,
+                    FixLon = block.Trigger.FixLon,
+                },
+                ParsedCommands = block.ParsedCommands,
+            }
+        );
+
+        Assert.DoesNotContain(
+            NavRouteOverlayProjector.BuildShapes(ac),
+            s => s.Kind is NavRouteShapeKind.PendingHoldRacetrack or NavRouteShapeKind.PendingDepartHeading or NavRouteShapeKind.PendingJoinRadial
+        );
+    }
+
     /// <summary>An airborne aircraft north-west of SUNOL with the declination of its position.</summary>
     private static AircraftState QueuedVectorAircraft()
     {

@@ -105,6 +105,20 @@ public sealed class SoloBravoImplicitClearanceTests
         Assert.EndsWith(", cleared into the bravo", readback.Text);
     }
 
+    /// <summary>A direct whose fix is still to be picked points nowhere yet, so it clears nobody into the Bravo.</summary>
+    [Fact]
+    public void DirectWithItsFixStillToBePicked_GrantsNothing()
+    {
+        AircraftState ac = Airborne(FarWestRing, trueHeading: 270, destination: "KMOD");
+        (SimulationEngine engine, _) = SoloEngine(ac);
+
+        CommandResult result = engine.SendCommand(Callsign, "WAITD 5, DCT &nav1");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Null(ac.ClearedBravoIdent);
+        AssertNoBravoClause(ac);
+    }
+
     /// <summary>
     /// The grant is decided when the instruction is issued. With a pilot reaction delay the pattern entry has not been
     /// applied yet, so the airport must come from the command as its handler resolves it, not from the phase list the

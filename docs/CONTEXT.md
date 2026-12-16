@@ -264,6 +264,10 @@ The per-aircraft number (`CommandQueue.LastTransmissionId`) every accepted trans
 A descend via compares it to tell a crossing restated in its own transmission, which it keeps, from an earlier one, which it supersedes. A DVIA or CVIA stamps it on the aircraft (`AircraftProcedure.StarViaTransmissionId` / `ClimbViaTransmissionId`) so a CFIX of the same transmission knows the via clearance has applied.
 _Avoid_: command id, sequence number (a transmission is the whole `;`/`,` text sent to one aircraft at once)
 
+**Waiting part**:
+A part of a line (the text between two semicolons) that does not act as the line is sent: every part but the first, and a first part behind a `WAIT` or a condition. A `&nav` alias in it is picked when the part runs, from the route flown then; one that names nothing drops the part alone with a warning (docs/command-chaining.md, Abort on fire-time failure).
+_Avoid_: deferred part (a deferral is the `WAIT`/`BEHIND` record the simulator holds)
+
 **Baked draw**:
 A value a live action drew — a reaction delay, a spawned aircraft, a strip id — carried on its record
 so every later run reuses it instead of drawing again.
@@ -1276,7 +1280,7 @@ A session setting with no default in Settings › Scenario defaults: it belongs 
 _Avoid_: flyout-only setting (releases live in the Rundowns window, not the flyout)
 
 **Route-fix alias**:
-A `&rte`, `&rteN`, `&nav` or `&navN` name in command text that stands for the fixes of the filed route or of the route the aircraft is flying, replaced when the line is sent (docs/command-input-ux.md, Favorite fields); it is no macro parameter and no favorite field.
+A `&rte`, `&rteN`, `&nav` or `&navN` name in command text that stands for the fixes of the filed route or of the route the aircraft is flying, replaced by fixes: `&rte` names when the line is sent, `&nav` too in a part that acts at once and when the part runs in a Waiting part (docs/command-chaining.md, Abort on fire-time failure); it is no macro parameter and no favorite field.
 
 **Section link**:
 A button in a Settings section that opens the section where a shared setting lives (its one home), such as Radar's font-size link to Appearance; it carries that setting's search aliases, so a search finds the setting at its home and at each link (docs/client-settings-and-menus.md).

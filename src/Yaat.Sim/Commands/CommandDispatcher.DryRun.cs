@@ -287,10 +287,17 @@ public static partial class CommandDispatcher
 
     /// <summary>
     /// Judges <paramref name="compound"/> as the next transmission to <paramref name="aircraft"/>, handing its id back and
-    /// lifting the boundary hold for the span, so the aircraft is left as it was.
+    /// lifting the boundary hold for the span, so the aircraft is left as it was. Its flown-route aliases are judged as they name
+    /// fixes now; they are picked again, and a dropped part is warned of, when it dispatches.
     /// </summary>
     private static IssueJudgement JudgeTransmission(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx, bool judgesSupersede)
     {
+        compound = PickFixes(compound, aircraft).Compound;
+        if (compound.Blocks.Count == 0)
+        {
+            return new IssueJudgement(null, SupersededAxes.None);
+        }
+
         int lastTransmissionId = aircraft.Queue.LastTransmissionId;
         DispatchContext transmissionCtx = ForTransmission(compound, aircraft, ctx);
         HoldLift? lift = BeginHoldLift(aircraft);

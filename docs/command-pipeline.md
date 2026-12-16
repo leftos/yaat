@@ -448,6 +448,9 @@ Commands/CommandDefinition.cs       # ArgMode enum, CommandDefinition/CommandOve
 Commands/CommandRegistry.cs         # Single source of truth: CommandDefinition per type (label, category, aliases, overloads, modifiers, pilot-unable eligibility)
 Commands/CommandScheme.cs           # CanonicalCommandType → CommandPattern (aliases only); Default() from registry
 Commands/CommandSchemeParser.cs     # Parse/ParseCompound (;/, syntax); ExpandSpeedUntil; concatenation fallback; ToCanonical()
+Commands/CommandSchemeParser.SendingPicks.cs  # Partial of CommandSchemeParser: where a route-fix alias stands in a line (its part, its piece), and so whether it waits for its part (StaysForItsPart), is a takeoff clearance's (IsInTakeoffClearance) or a condition's fix (IsFixOfACondition); SeparateParts
+Commands/RouteFixAliasNames.cs      # RouteFixAlias and the `&rte`, `&rteN`, `&nav`, `&navN` slot names (Parse / IsAlias / IsFlown); every other name is null
+Commands/RouteFixAliasText.cs       # TryPickOnSending: the aliases of a line picked on sending (client and ActionRouter), those of a waiting part left standing
 Commands/ConditionalList.cs         # Unified conditional list: pending queue trigger blocks + DeferredDispatches (WAIT/WAITD/BEHIND)
                                     # Enumerate/Items/ToLines/Delete — backs SHOWAT/SHOWCOND, the pending-command displays, DELAT/DELCOND/DC; Items gives each entry's reason; excludes reaction-delay deferrals
 Commands/PendingCommandItem.cs      # PendingCommandItem(Number, Reason, Command, FiresAtSeconds) — the wire record for one conditional-list entry, shared by server and client; PendingCommandText composes the reason ("in 0:42") and the "[n] reason: command" line at a scenario second

@@ -122,7 +122,8 @@ public static class CommandParser
 
     /// <summary>
     /// When the first block is a CFIX command, inject AT {fixname} on subsequent
-    /// blocks that don't already have a condition. Mutates <paramref name="blocks"/> in place.
+    /// blocks that don't already have a condition. A crossing whose fix is still to be picked injects none. Mutates
+    /// <paramref name="blocks"/> in place.
     /// </summary>
     private static void InjectCfixImplicitAtCondition(List<ParsedBlock> blocks)
     {
@@ -132,7 +133,7 @@ public static class CommandParser
         }
 
         ParsedCommand? firstCmd = blocks[0].Commands.FirstOrDefault();
-        if (firstCmd is not CrossFixCommand cfix)
+        if (firstCmd is not CrossFixCommand { AliasText: null } cfix)
         {
             return;
         }
@@ -593,7 +594,19 @@ public static class CommandParser
             }
         }
 
-        return commands.Count > 0 ? commands : null;
+        return commands.Count > 0 ? RefusingTakeoffAlias(commands) : null;
+    }
+
+    /// <summary><paramref name="commands"/>, or null with the failure noted when a takeoff clearance stands beside a flown-route alias.</summary>
+    private static List<ParsedCommand>? RefusingTakeoffAlias(List<ParsedCommand> commands)
+    {
+        if (FlownAliasFix.TakeoffRefusal(commands) is not { } refusal)
+        {
+            return commands;
+        }
+
+        _lastBlockFailure = refusal;
+        return null;
     }
 
     private static bool StartsWithRegisteredAlias(string input, CanonicalCommandType type)
@@ -716,8 +729,22 @@ public static class CommandParser
             return null;
         }
 
-        // Final fallback: treat as a taxiway name. Layout existence is verified by
-        // CommandDispatcher.ConvertCondition; the parser stays layout-stateless.
+        return AtTaxiwayCondition(token, remainder);
+    }
+
+    /// <summary>
+    /// The final fallback of an <c>AT</c> condition: a taxiway name, whose existence on the layout
+    /// CommandDispatcher.ConvertCondition verifies (the parser stays layout-stateless). A route-fix alias is none: what a
+    /// condition waits for is picked when the line is sent, so one still standing here is refused.
+    /// </summary>
+    private static (BlockCondition Condition, string Remainder)? AtTaxiwayCondition(string token, string remainder)
+    {
+        if (token.StartsWith('&'))
+        {
+            _lastBlockFailure = $"AT takes a fix, not {token}";
+            return null;
+        }
+
         return (new AtGroundEntityCondition(GroundEntityKind.Taxiway, token), remainder);
     }
 
@@ -782,9 +809,18 @@ public static class CommandParser
     }
 
     /// <summary>
-    /// Parses a single command string. Extended to support DCT verb.
+    /// Parses a single command string. Extended to support DCT verb. A command holding a flown-route alias the parse accepts
+    /// (<see cref="FixResolutionContext.AcceptsFlownAliases"/>) keeps its text (<see cref="ParsedCommand.AliasText"/>).
     /// </summary>
     public static PR Parse(string input, string? aircraftRoute = null, FixResolutionContext ctx = default)
+    {
+        PR result = ParseCommand(input, aircraftRoute, ctx);
+        return (ctx.AcceptsFlownAliases && (result.Value is { } command) && (RouteFixAliasText.FirstFlownAlias(input) is not null))
+            ? PR.Ok(command with { AliasText = input.Trim() })
+            : result;
+    }
+
+    private static PR ParseCommand(string input, string? aircraftRoute, FixResolutionContext ctx)
     {
         string trimmed = input.Trim();
         if (string.IsNullOrEmpty(trimmed))
@@ -1563,7 +1599,7 @@ public static class CommandParser
         var resolved = new List<ResolvedFix>();
         foreach (string name in fixNames)
         {
-            (double Lat, double Lon)? pos = navDb.GetFixPosition(name, ctx);
+            (double Lat, double Lon)? pos = FlownAliasFix.PositionInList(navDb, name, ctx);
             if (pos is not null)
             {
                 resolved.Add(new ResolvedFix(name.ToUpperInvariant(), pos.Value.Lat, pos.Value.Lon));
@@ -1707,7 +1743,7 @@ public static class CommandParser
                 name = token;
             }
 
-            (double Lat, double Lon)? pos = navDb.GetFixPosition(name, ctx);
+            (double Lat, double Lon)? pos = FlownAliasFix.PositionInList(navDb, name, ctx);
             if (pos is not null)
             {
                 int fixIndex = resolved.Count;
@@ -2069,7 +2105,7 @@ public static class CommandParser
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = arg.Trim().ToUpperInvariant();
-        (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
         if (pos is null)
         {
             if (NavaidCapabilities.TypedFrdRefusal(navDb, fixName, ctx) is { } refusal)
@@ -2097,7 +2133,7 @@ public static class CommandParser
 
         NavigationDatabase navDb = NavigationDatabase.Instance;
         string fixName = arg.Trim().ToUpperInvariant();
-        (double Lat, double Lon)? pos = navDb.GetFixPosition(fixName, ctx);
+        (double Lat, double Lon)? pos = FlownAliasFix.Position(navDb, fixName, ctx);
         if (pos is null)
         {
             if (NavaidCapabilities.TypedFrdRefusal(navDb, fixName, ctx) is { } refusal)
@@ -2858,7 +2894,7 @@ public static class CommandParser
 
         double lat,
             lon;
-        (double Lat, double Lon)? fixPos = navDb.GetFixPosition(posToken, ctx);
+        (double Lat, double Lon)? fixPos = FlownAliasFix.Position(navDb, posToken, ctx);
         if (fixPos is not null)
         {
             lat = fixPos.Value.Lat;

@@ -311,7 +311,21 @@ public static partial class CommandDispatcher
             ReportsAnsweredByReadback = ReportsAnsweredByReadback(compound, ctx),
         };
 
+    /// <summary>
+    /// Dispatches <paramref name="compound"/> to <paramref name="aircraft"/>. The flown-route aliases of the part that applies now
+    /// are picked first (<see cref="PickFixes"/>), so no handler sees one; a part with nothing to name is dropped with a warning,
+    /// and a compound with no part left succeeds having done nothing.
+    /// </summary>
     public static CommandResult DispatchCompound(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
+    {
+        PickedCompound picked = PickFixes(compound, aircraft);
+        aircraft.PendingWarnings.AddRange(picked.Warnings);
+        return ((picked.Warnings.Count > 0) && (picked.Compound.Blocks.Count == 0))
+            ? new CommandResult(true)
+            : DispatchPicked(picked.Compound, aircraft, ctx);
+    }
+
+    private static CommandResult DispatchPicked(CompoundCommand compound, AircraftState aircraft, DispatchContext ctx)
     {
         if (IsLoneAssume(compound))
         {

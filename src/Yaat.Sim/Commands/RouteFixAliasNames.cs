@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Yaat.Client.Services;
+namespace Yaat.Sim.Commands;
 
 /// <summary>A route-fix alias as its name spells it.</summary>
 /// <param name="IsFiled">True for the filed route (<c>rte</c>), false for the route being flown (<c>nav</c>).</param>
@@ -18,6 +18,9 @@ public static class RouteFixAliasNames
 
     /// <summary>Whether <paramref name="name"/>, without its <c>&amp;</c>, is a route-fix alias.</summary>
     public static bool IsAlias(string name) => Parse(name) is not null;
+
+    /// <summary>Whether <paramref name="token"/>, its <c>&amp;</c> included, is an alias of the route being flown and nothing more.</summary>
+    public static bool IsFlown(string token) => token.StartsWith('&') && (Parse(token[1..]) is { IsFiled: false });
 
     /// <summary>The alias <paramref name="name"/> spells, without its <c>&amp;</c>; null when it is an ordinary slot name.</summary>
     public static RouteFixAlias? Parse(string name)

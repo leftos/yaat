@@ -72,7 +72,7 @@ public sealed partial class SimulationEngine
                 {
                     if (justExpired)
                     {
-                        string command = DescribeDeferredPayload(d);
+                        string command = DescribeDeferredPayload(d.Payload);
                         if (_logger.IsEnabled(LogLevel.Debug))
                         {
                             _logger.LogDebug("[Deferred] {Callsign}: {Command} held until pushback completes", aircraft.Callsign, command);
@@ -160,31 +160,7 @@ public sealed partial class SimulationEngine
 
         foreach (DeferredDispatch d in ready)
         {
-            // Reaction delays (the command-run delay) fire silently — the controller already saw
-            // the "complying in Ns" acknowledgement when the command was issued. WAIT/BEHIND/distance
-            // deferrals were explicitly requested, so they still announce themselves.
-            if (!d.IsReactionDelay)
-            {
-                AnnounceDeferredFire(d, aircraft);
-            }
-
-            // An instructor verb issued during the delay has already taken effect, so its axes go before the dispatch.
-            OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
-            var before = PendingBeforeFire.Of(aircraft);
-            if ((due.Payload.Blocks.Count == 0) || !FireDeferredDispatch(d, due.Payload, aircraft))
-            {
-                CommandDispatcher.WarnOvertakenCuts(aircraft, d, due.Cuts);
-                continue;
-            }
-
-            // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
-            // pattern entry that fired cancels the expected-approach WAITs among them by the issue-time rule.
-            CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, due.Payload, survivingDeferrals);
-            if (d.OvertakenBy.Count > 0)
-            {
-                DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, facilityHint: null) with { ActingAs = d.ActingAs };
-                CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
-            }
+            FireReadyDeferral(d, aircraft, survivingDeferrals);
         }
 
         if (survivingDeferrals.Count > 0)
@@ -193,10 +169,51 @@ public sealed partial class SimulationEngine
         }
     }
 
-    /// <summary>The "[Deferred] {condition} → {payload}" line of a WAIT, WAITD or BEHIND that is about to dispatch.</summary>
-    private void AnnounceDeferredFire(DeferredDispatch d, AircraftState aircraft)
+    /// <summary>
+    /// Dispatches one ready deferral: what its overtakes leave of it, with the flown-route aliases of the part that applies now
+    /// picked off the route being flown (<see cref="CommandDispatcher.PickFixes"/>), so the line announcing it names the fix. A part
+    /// with nothing to name is dropped with a warning.
+    /// </summary>
+    private void FireReadyDeferral(DeferredDispatch d, AircraftState aircraft, List<DeferredDispatch> survivingDeferrals)
     {
-        string payloadDesc = DescribeDeferredPayload(d);
+        // An instructor verb issued during the delay has already taken effect, so its axes go before the dispatch.
+        OvertakenPayload due = CommandDispatcher.CutOvertaken(d);
+        CommandDispatcher.PickedCompound picked = CommandDispatcher.PickFixes(due.Payload, aircraft);
+        CompoundCommand payload = picked.Compound;
+        aircraft.PendingWarnings.AddRange(picked.Warnings);
+
+        // Reaction delays (the command-run delay) fire silently — the controller already saw
+        // the "complying in Ns" acknowledgement when the command was issued. WAIT/BEHIND/distance
+        // deferrals were explicitly requested, so they still announce themselves.
+        if (!d.IsReactionDelay && (payload.Blocks.Count > 0))
+        {
+            AnnounceDeferredFire(d, payload, aircraft);
+        }
+
+        var before = PendingBeforeFire.Of(aircraft);
+        if ((payload.Blocks.Count == 0) || !FireDeferredDispatch(d, payload, aircraft))
+        {
+            CommandDispatcher.WarnOvertakenCuts(aircraft, d, due.Cuts);
+            return;
+        }
+
+        // The deferrals set aside for the fire are out of the dispatcher's sight: an approach clearance or
+        // pattern entry that fired cancels the expected-approach WAITs among them by the issue-time rule.
+        CommandDispatcher.CancelExpectedApproachDeferralsAndWarn(aircraft, payload, survivingDeferrals);
+        if (d.OvertakenBy.Count > 0)
+        {
+            DispatchContext ctx = BuildDispatchContext(aircraft, d.IsScenarioScripted, facilityHint: null) with { ActingAs = d.ActingAs };
+            CommandDispatcher.ApplyOvertakes(aircraft, d, due.Cuts, before, ctx);
+        }
+    }
+
+    /// <summary>
+    /// The "[Deferred] {condition} → {payload}" line of a WAIT, WAITD or BEHIND whose <paramref name="payload"/> is about to
+    /// dispatch.
+    /// </summary>
+    private void AnnounceDeferredFire(DeferredDispatch d, CompoundCommand payload, AircraftState aircraft)
+    {
+        string payloadDesc = DescribeDeferredPayload(payload);
         string conditionDesc;
         if (d.GiveWayTarget is not null)
         {
@@ -459,7 +476,7 @@ public sealed partial class SimulationEngine
         ParseResult<CompoundCommand> reparsed = CommandParser.ParseCompound(
             block.SourceCommandText,
             aircraft.FlightPlan.Route,
-            ctx: FixResolutionContext.From(aircraft.FlightPlan)
+            ctx: FixResolutionContext.ForKeptText(aircraft.FlightPlan)
         );
         if (!reparsed.IsSuccess || reparsed.Value is not { } compound)
         {
@@ -532,10 +549,10 @@ public sealed partial class SimulationEngine
     private static CommandAcceptance? AcceptanceOf(PushbackPhase pushback, ParsedCommand cmd) =>
         cmd is UnsupportedCommand ? null : pushback.CanAcceptCommand(CommandDescriber.ToCanonicalType(cmd));
 
-    private static string DescribeDeferredPayload(DeferredDispatch d)
+    private static string DescribeDeferredPayload(CompoundCommand payload)
     {
         var parts = new List<string>();
-        foreach (ParsedBlock block in CommandDispatcher.DeferredPayloadAsFired(d.Payload).Blocks)
+        foreach (ParsedBlock block in CommandDispatcher.DeferredPayloadAsFired(payload).Blocks)
         {
             string cmds = string.Join(", ", block.Commands.Select(CommandDescriber.DescribeNatural));
             parts.Add(cmds);

@@ -915,8 +915,16 @@ public sealed class DeferredDispatch
         // resolves to only the typed fix, flipping ApplyDirectTo's single-fix TryPreserveProcedure branch on fire and
         // diverging a rewind/reconstruction from the live session. Mirrors RehydrateRestoredBlock and
         // ResolveTrackCommandsForBlock, which also reparse with the route. The aircraft's airports resolve a payload fix
-        // that is only a CIFP terminal waypoint of its destination or departure, as the live parse did.
-        ParseResult<CompoundCommand> parseResult = Commands.CommandParser.ParseCompound(dto.SourceText, aircraftRoute, ctx: ctx);
+        // that is only a CIFP terminal waypoint of its destination or departure, as the live parse did. A flown-route alias the
+        // payload still holds is kept, to be picked when it fires.
+        ParseResult<CompoundCommand> parseResult = Commands.CommandParser.ParseCompound(
+            dto.SourceText,
+            aircraftRoute,
+            ctx: ctx with
+            {
+                AcceptsFlownAliases = true,
+            }
+        );
         if (!parseResult.IsSuccess)
         {
             return null;

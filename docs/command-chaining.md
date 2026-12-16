@@ -48,6 +48,8 @@ Unapplied blocks of that chain before the superseded block split as before (`CM 
 
 A heading or direct that replaces a running direct drops every unapplied block queued behind it in that transmission too (altitude, speed, squawk, frequency change, conditional items), so none starts because the leg was replaced; one warning names each item (`queue cleared by FH 270 (lost: CM 050)`) and the aircraft keeps its last altitude. `ADCT`, `ADCTF` and `DEPART` from a fix still ahead keep the running direct, so what waits behind it stays queued with no warning; lateral work queued behind it is still dropped (`SupersedeScan`, `SupersededAxes.KeptLegAxes`). A transmission that also holds a replacing heading or direct replaces the leg.
 
+A second part with no condition or `WAIT` is immediate for supersede, as it acts when the dispatch runs, but a flown-route alias in it (`&nav`) is picked when that part runs (`CommandDispatcher.PickFixes`). A `DEPART` from a fix such an alias still names always counts as flying the running leg and keeps it (`FliesRunningLegOn`).
+
 A later `CM`/`DM` does not touch the queue for crossings: it cancels the altitude of every ATC crossing an earlier transmission stamped on the route (`CFIX`; on the pending SID route or the live one), leaving the crossing speeds and their reverts to a later speed instruction. A crossing stamped in the maintain's own transmission stays, so `CFIX X 110, CM 150` keeps the crossing.
 
 Blocks with no transmission id are skipped by both. `JAWY` with no fix behind the aircraft sets its trigger radial to the bearing from the first fix to the aircraft, so the intercept fires on the next tick and the aircraft goes direct to the first fix.
@@ -118,6 +120,10 @@ amended clearance cancels). `CommandQueue.DiscardChainRemainder` removes every l
 not-yet-applied block with the same `TransmissionId` (for blocks with no id, the same `SourceCommandText` — blocks
 queued by *other* transmissions survive; a transmission whose first block fails at dispatch removes only its own blocks, `RemoveTransmission`), marks the failed block's commands complete so the queue
 advances past it, and one warning names both the failure and the discarded commands. A discarded or refused speed stamps no `ControlTargets.AssignedSpeedTransmissionId`, so a via or approach clearance of the same transmission does not treat it as restated: `NavigationCommandHandler.SpeedStandsUnderClearance` judges the speed in force when the clearance fires.
+
+A waiting part dropped for a flown-route alias that names nothing is the other exception: `FlightPhysics.ApplyBlock` asks `CommandDispatcher.PickHeldFixes` first and, when the block names nothing, drops that block alone (`DropBlock`: it counts applied and passed, its track commands included), one warning `{callsign} dropped {part} ({alias}: {reason})` names it, and the blocks behind it of its chain still run.
+
+A fired `WAIT`/`BEHIND` deferral does the same through `CommandDispatcher.PickFixes` in `SimulationEngine.FireReadyDeferral`: its part with nothing to name is left out and the rest dispatches.
 
 One block is not a fire-time failure: a CTO, CTOPP or LUAW block for a departure under a hold for release (`Ground.HeldForRelease`). `FlightPhysics.ApplyBlock` leaves it unapplied with its chain intact (`WaitsForRelease`) and returns `BlockApplyOutcome.Deferred`, not `Failed`: nothing is discarded.
 

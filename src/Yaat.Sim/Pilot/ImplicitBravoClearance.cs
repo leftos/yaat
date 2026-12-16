@@ -564,9 +564,10 @@ public static class ImplicitBravoClearance
             _ => null,
         };
 
+    /// <summary>The track to the first fix; null with none, or with one still to be picked, which has no position yet.</summary>
     private static TrueHeading? InitialTrackTo(AircraftState aircraft, List<ResolvedFix> fixes)
     {
-        if (fixes.Count == 0)
+        if ((fixes.Count == 0) || RouteFixAliasNames.IsFlown(fixes[0].Name))
         {
             return null;
         }

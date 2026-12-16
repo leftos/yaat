@@ -132,6 +132,8 @@ public class VfrCommandGateTests
     [InlineData("EF 28L; ELD 28L")]
     [InlineData("H 270, MLT")]
     [InlineData("ELD 28L; EF 28L")]
+    [InlineData("WAIT 60; DCT &NAV2; ELD 28L")]
+    [InlineData("WAIT 60 DCT &nav2, ELD 28L")]
     public void Compound_RejectsWhenAnyMemberIsBlocked(string canonical)
     {
         VfrGateResult result = VfrCommandGate.Evaluate(Ifr(), canonical, VfrCommandsForIfr.EnterFinalOnly);

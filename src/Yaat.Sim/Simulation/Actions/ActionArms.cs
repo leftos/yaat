@@ -36,20 +36,11 @@ internal static class ActionArms
     {
         SimulationEngine engine = ctx.Engine;
         AircraftState aircraft = ctx.Aircraft!;
-        ParseResult<CompoundCommand> parse = CommandParser.ParseCompound(
-            ctx.Remainder,
-            aircraft.FlightPlan.Route,
-            ctx: FixResolutionContext.From(aircraft.FlightPlan) with
-            {
-                ChecksNavaidCapability = ctx.ChecksNavaidCapability,
-            }
-        );
-        if (!parse.IsSuccess)
+        if (!TryReadLine(ctx, aircraft, out CompoundCommand? compound, out CommandResult? unread))
         {
-            return new CommandResult(false, $"Failed to parse command: {ctx.Remainder} — {parse.Reason}");
+            return unread;
         }
 
-        CompoundCommand compound = parse.Value!;
         if (TryRefuseNotOnFrequency(ctx, compound, out CommandResult refused))
         {
             return refused;
@@ -113,6 +104,37 @@ internal static class ActionArms
 
         engine.ApplyPostDispatch(aircraft, compound, result, origin, capture);
         return result;
+    }
+
+    /// <summary>
+    /// Parses an aviation line, whose flown-route aliases that are picked on sending the router has picked; those of a part that
+    /// waits are kept for it, and a filed-route alias, which has no reader here, is refused.
+    /// </summary>
+    private static bool TryReadLine(
+        ArmContext ctx,
+        AircraftState aircraft,
+        [NotNullWhen(true)] out CompoundCommand? compound,
+        [NotNullWhen(false)] out CommandResult? refusal
+    )
+    {
+        compound = null;
+        refusal = null;
+        ParseResult<CompoundCommand> parse = CommandParser.ParseCompound(
+            ctx.Remainder,
+            aircraft.FlightPlan.Route,
+            ctx: FixResolutionContext.ForKeptText(aircraft.FlightPlan) with
+            {
+                ChecksNavaidCapability = ctx.ChecksNavaidCapability,
+            }
+        );
+        compound = parse.Value;
+        if (compound is null)
+        {
+            refusal = new CommandResult(false, $"Failed to parse command: {ctx.Remainder} — {parse.Reason}");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>

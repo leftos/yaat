@@ -3612,9 +3612,23 @@ For example, `DCT &nav2` sends the aircraft direct to the fix after the one it i
 
 The aliases work in typed commands, macros, favorites, custom quick commands, the menu's Command popup, every aircraft-menu row that takes typed text (takeoff Direct and Custom, Custom taxi, Say, Note, scratchpad) and the Ground view's Taxi command box. A global command reads them from the selected aircraft, and a solo session's plain-language line from the aircraft the line names.
 
-The fixes are read when the line is sent, including in a part that waits (`WAIT`, `AT`, a sequence), so such a part keeps the fixes of that moment.
+A part of a line is the text between two semicolons. Only the first part can act at once, and only with no `WAIT` and no condition; every other part waits, even when the first one finishes at once. `&rte` and `&rteN` are always picked when the line is sent.
 
-An alias with nothing to name refuses the whole line and sends nothing, and the status line says why: `&nav1: N456 is not flying a route`, `&rte7: SWA12's filed route has 5 fixes` or `&rte: no aircraft selected`.
+`&nav` and `&navN` in a part that acts at once are picked when the line is sent too; in a part that waits they are picked when that part runs, from the route the aircraft is flying then, so `WAIT 60 DCT &nav2` names the second fix ahead after the 60 seconds. A fix inside a condition or a `WAIT` (`AT &nav2 SPD 180`) is picked when the line is sent, because the condition needs its place to watch for.
+
+`AT SUNOL DCT &nav1` never names SUNOL, the fix the part waited for, but the one after it. In a `SAY` the alias waits when the `SAY` waits. Strip, track and coordination commands act at once, so their aliases are picked when the line is sent.
+
+`&nav` and `&navN` in a takeoff clearance (`CTO DCT &nav2`, `CTOPP`, `CTOMLT`, `CTOMRT`, `CTORH`, in any part of the line) name the filed route's fixes, as `&rte` and `&rteN` do, and are picked when the line is sent, because no route is flown before takeoff. In a hold, `&nav` names the holding fix while the aircraft flies to it, and nothing while it is outbound or in the turns.
+
+A part behind a direct starts only when the aircraft has flown the whole route out, not when it reaches the direct's fix, so `AT {fix}` is the useful form for a part that should start at a fix.
+
+An alias picked when the line is sent that has nothing to name refuses the whole line and sends nothing, and the status line says why: `&nav1: N456 is not flying a route`, `&rte7: SWA12's filed route has 5 fixes`, `&rte: no aircraft selected` or `&nav0: fixes count from 1`.
+
+A takeoff clearance names the filed route, so `&nav9` there reads `&nav9: UAL123's filed route has 8 fixes`, and a solo plain-language line that loses its alias on the way to a command reads `&nav1: not understood in this line`.
+
+A part that waits and finds nothing to name when it runs is dropped whole, its comma siblings with it, and the parts behind it still run. The terminal shows one warning, such as `SWA100 dropped DCT &NAV2, SPD 210 (&NAV2: SWA100 is not flying a route)`. A part that waits shows the alias as typed in the pending list and in replies; once it runs, `[Deferred] WAIT expired` and the other messages about it name the fix it picked.
+
+The pilot's readback leaves out only the command whose fix is not picked yet: an altitude or speed beside it and the part's condition are read back as usual. A scenario preset may not hold `&nav`.
 
 A macro that declares a parameter named `rte` or `nav` uses it as a parameter inside that macro. `&rtefoo` and `&alt` stay ordinary names. The Quick Commands editor and the macro test box accept the aliases, and the test box shows each as typed.
 

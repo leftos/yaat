@@ -23,4 +23,17 @@ public readonly record struct FixResolutionContext(string? Destination, string? 
     /// CRC-originated commands, which keep resolving any anchor.
     /// </summary>
     public bool ChecksNavaidCapability { get; init; }
+
+    /// <summary>
+    /// Whether a flown-route alias (<c>&amp;nav2</c>) parses as a fix of that name, with no position of its own, for a part that
+    /// waits: its command keeps its text (<see cref="ParsedCommand.AliasText"/>) and the fix is picked when the part runs. Off (the
+    /// default) wherever nothing picks it later, scenario presets and speech included: there the alias is an unknown fix.
+    /// </summary>
+    public bool AcceptsFlownAliases { get; init; }
+
+    /// <summary>
+    /// The context for text that may hold a flown-route alias still to be picked: a line being dispatched, or kept text parsed
+    /// again.
+    /// </summary>
+    public static FixResolutionContext ForKeptText(AircraftFlightPlan? flightPlan) => From(flightPlan) with { AcceptsFlownAliases = true };
 }
