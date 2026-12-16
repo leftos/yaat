@@ -270,37 +270,50 @@ public static class ArrivalParkingPicker
     private static List<string> StandNames(IEnumerable<(GroundNode Node, string Name)> stands) =>
         [.. stands.Select(s => s.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)];
 
-    /// <summary>Spots other aircraft occupy or are heading for: parked on, the destination of a taxi route, or asked for in an open taxi-in request.</summary>
+    /// <summary>
+    /// Spots other aircraft occupy or are heading for: parked on, the stand a tow off a stand is bound for while it has not
+    /// moved (<see cref="PushbackPhase.ParkingSpotOnFirstMove"/>), the destination of a taxi route, or asked for in an open
+    /// taxi-in request.
+    /// </summary>
     public static HashSet<string> TakenSpots(IReadOnlyList<AircraftState> others, string selfCallsign)
     {
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (AircraftState other in others)
         {
-            if (string.Equals(other.Callsign, selfCallsign, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(other.Callsign, selfCallsign, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
-            }
-
-            if (
-                (StandPresence.IsStillOnStand(other) || (other.Phases?.CurrentPhase is PushbackPhase or HoldingAfterPushbackPhase))
-                && other.Ground.ParkingSpot is { Length: > 0 } spot
-            )
-            {
-                taken.Add(spot);
-            }
-
-            if (other.Ground.AssignedTaxiRoute?.DestinationParking is { Length: > 0 } destination)
-            {
-                taken.Add(destination);
-            }
-
-            if (other.PendingPilotRequest is { IsOpen: true, ParkingName: { Length: > 0 } requested })
-            {
-                taken.Add(requested);
+                taken.UnionWith(SpotsHeldBy(other));
             }
         }
 
         return taken;
+    }
+
+    /// <summary>The spots one aircraft occupies or is heading for (<see cref="TakenSpots"/>).</summary>
+    private static IEnumerable<string> SpotsHeldBy(AircraftState other)
+    {
+        if (
+            (StandPresence.IsStillOnStand(other) || (other.Phases?.CurrentPhase is PushbackPhase or HoldingAfterPushbackPhase))
+            && other.Ground.ParkingSpot is { Length: > 0 } spot
+        )
+        {
+            yield return spot;
+        }
+
+        if (other.Phases?.CurrentPhase is PushbackPhase { ParkingSpotOnFirstMove.StandName: { Length: > 0 } towedTo })
+        {
+            yield return towedTo;
+        }
+
+        if (other.Ground.AssignedTaxiRoute?.DestinationParking is { Length: > 0 } destination)
+        {
+            yield return destination;
+        }
+
+        if (other.PendingPilotRequest is { IsOpen: true, ParkingName: { Length: > 0 } requested })
+        {
+            yield return requested;
+        }
     }
 
     /// <summary>

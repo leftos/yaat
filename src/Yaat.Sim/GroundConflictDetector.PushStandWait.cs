@@ -112,14 +112,23 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Whether <paramref name="other"/> can keep a push on its stand: another aircraft on the ground, not at its own stand
-    /// (<see cref="StandPresence.IsStillOnStand"/>, a taxi waiting there included) and not itself pushing off one, whatever its
-    /// phase or speed. Told apart by callsign: a dry-run dispatch pushes a clone.
+    /// (<see cref="StandPresence.IsStillOnStand"/>, a taxi waiting there included), not itself pushing off one, and not an
+    /// aircraft with no phase at rest (a live-traffic shadow standing parked), whatever its phase or speed otherwise. Told apart
+    /// by callsign: a dry-run dispatch pushes a clone.
     /// </summary>
     private static bool CanKeepPushOnStand(AircraftState pusher, AircraftState other) =>
         other.IsOnGround
         && !string.Equals(other.Callsign, pusher.Callsign, StringComparison.OrdinalIgnoreCase)
         && !StandPresence.IsStillOnStand(other)
-        && !StandPresence.PushWaitsOnStand(other);
+        && !StandPresence.PushWaitsOnStand(other)
+        && !IsPhaselessAtRest(other);
+
+    /// <summary>
+    /// Whether the aircraft has no phase (a live-traffic shadow) and is at rest by ground speed
+    /// (<see cref="HeldStationarySpeedKts"/>): parked as far as a push off a stand is concerned. One rolling is waited for.
+    /// </summary>
+    private static bool IsPhaselessAtRest(AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is null) && (aircraft.GroundSpeed < HeldStationarySpeedKts);
 
     /// <summary>
     /// Whether an aircraft of <paramref name="other"/>'s type at <paramref name="pose"/> comes inside the floor of the push's

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
+using Yaat.Sim.LiveTraffic;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -42,6 +43,12 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
 
     private const double UsualFloorFt = GroundOutlineSweep.WingtipBufferFt - GroundOutlineSweep.OutlineClearanceSlackFt;
 
+    /// <summary>The stand D2's tow to a stand ends on.</summary>
+    private const string TowDestination = "D4";
+
+    /// <summary>The live-traffic shadow standing in D2's push path.</summary>
+    private const string ShadowCallsign = "SWA900";
+
     /// <summary>The aircraft on D2, pushed into the alley and cleared to taxi, points at D3, which pushes after it.</summary>
     [Fact]
     public void TaxiingAircraftPointingAtAnUnmovedPush_IsLimitedAsBesideTheSameAircraftParked()
@@ -70,6 +77,75 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         output.WriteLine(FormattableString.Invariant($"parked {parked}, unmoved push {unmoved}"));
 
         Assert.Equal(parked, unmoved);
+    }
+
+    /// <summary>
+    /// A tow from D2 to another stand waits on D2 for the aircraft in the alley: an arrival's stand pick is given neither its
+    /// gate nor the stand it is bound for.
+    /// </summary>
+    [Fact]
+    public void StandToStandTowWaitingOnItsStand_HoldsItsGateAndItsDestination()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, AircraftState holder) = Stage(ground);
+        PushIntoTheAlley(ground, holder);
+        var watch = new GapWatch(pusher, holder);
+        Send(ground, Pusher, $"PUSH @{TowDestination}");
+        Tick(ground, 2, watch);
+        AssertWaitsOnStand(pusher, watch.Start, Stand, Other);
+
+        HashSet<string> taken = ArrivalParkingPicker.TakenSpots([.. ground.Engine.World.GetSnapshot()], "UAL999");
+        Assert.Contains(Stand, taken);
+        Assert.Contains(TowDestination, taken);
+    }
+
+    /// <summary>
+    /// A live-traffic shadow, which has no phases, stands in D2's push path: at rest it is a parked aircraft and the push moves
+    /// at once; rolling, the push waits on the stand naming it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShadowInThePushPath_HoldsThePushOnlyWhileItMoves(bool moving)
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, Type, Stand);
+        pusher.Ground.ParkingSpot = Stand;
+        Send(ground, Pusher, Push);
+        LatLon at = ground.Layout.Nodes[AlleyNodeBeyondReversal].Position;
+        double speedKts = moving ? 5.0 : 0.0;
+        AircraftState shadow = LiveTrafficKinematics.CreateShadow(
+            ShadowCallsign,
+            Type,
+            new LiveTrafficSample(0, at.Lat, at.Lon, 13, speedKts, 118.0, 0, LiveTrafficSource.Asdex, 4521),
+            new AircraftFlightPlan { HasFlightPlan = true }
+        );
+        Assert.True(shadow.IsOnGround, "test setup: the shadow is airborne");
+        Assert.Null(shadow.Phases?.CurrentPhase);
+        Assert.Equal(moving, shadow.GroundSpeed >= GroundConflictDetector.HeldStationarySpeedKts);
+        Assert.NotNull(FirstFoulFt(pusher, [.. pusher.Phases!.Phases.OfType<PushbackPhase>().Select(p => p.Move)], shadow));
+
+        GroundConflictDetector.ApplySpeedLimits([pusher, shadow], ground.Layout);
+        if (moving)
+        {
+            Assert.Equal(ShadowCallsign, pusher.Ground.AutoYieldTarget);
+            Assert.Equal([ShadowCallsign], pusher.Ground.TowWaitsFor);
+            return;
+        }
+
+        Assert.Empty(pusher.Ground.TowWaitsFor);
+        ground.Engine.World.AddAircraft(shadow);
+        var watch = new GapWatch(pusher);
+        Tick(ground, 5, watch);
+        Assert.True(MovedFt(pusher, watch.Start) > 0.1, "the push waited for the shadow at rest");
     }
 
     [Fact]
@@ -251,6 +327,44 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         Assert.True((firstClear >= 0) && (firstClear < lastFoul), "test setup: the route does not cross back");
         Assert.True(firstMoved > lastFoul, $"pushed at second {firstMoved}, before the last crossing at second {lastFoul}");
         FlyToTheEnd(ground, pusher, watch);
+    }
+
+    /// <summary>
+    /// A snapshot taken once the aircraft waited for has taxied out of D2's path, with its route still to bring it back across,
+    /// restores a push that still waits on the stand for it.
+    /// </summary>
+    [Fact]
+    public void RestoredWhileTheRouteOfTheAircraftWaitedForCrossesBack_StillWaitsNamingIt()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, AircraftState holder) = StageHolding(ground, Stand, AlleyNodeCrossingBack, 177.0);
+        var watch = new GapWatch(pusher, holder);
+        Send(ground, Pusher, Push);
+        List<TugMove> moves = [.. pusher.Phases!.Phases.OfType<PushbackPhase>().Select(p => p.Move)];
+        Send(ground, Other, "TAXI A");
+        for (int s = 0; (s < BudgetSeconds) && (FirstFoulFt(pusher, moves, holder) is not null); s++)
+        {
+            Tick(ground, 1, watch);
+        }
+
+        Assert.Null(FirstFoulFt(pusher, moves, holder));
+        AssertWaitsOnStand(pusher, watch.Start, Stand, Other);
+
+        string json = JsonSerializer.Serialize(ground.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+        ground.Engine.RestoreFromSnapshot(
+            Assert.IsType<StateSnapshotDto>(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default))
+        );
+        AircraftState restored = ground.Engine.World.GetSnapshot().Single(a => a.Callsign == Pusher);
+        AircraftState restoredHolder = ground.Engine.World.GetSnapshot().Single(a => a.Callsign == Other);
+        ground.Engine.TickOneSecond();
+
+        Assert.Null(FirstFoulFt(restored, moves, restoredHolder));
+        AssertWaitsOnStand(restored, watch.Start, Stand, Other);
+        Assert.Contains(Other, restored.Ground.TowWaitsFor);
     }
 
     [Fact]

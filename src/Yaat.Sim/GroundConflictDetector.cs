@@ -748,7 +748,7 @@ public static partial class GroundConflictDetector
         }
 
         // Cleared to taxi, or pushed, but still on its stand, it is a parked aircraft to everyone else.
-        if (StandPresence.WaitsOnStand(ac) || StandPresence.PushWaitsOnStand(ac))
+        if (StandPresence.IsParkedOnStandForOthers(ac))
         {
             return (MovementState.Stationary, null);
         }
@@ -3086,8 +3086,7 @@ public static partial class GroundConflictDetector
     /// is a mover, not an obstacle (#407, #409).
     /// </summary>
     internal static bool IsParkedOrHeld(AircraftState ac) =>
-        StandPresence.WaitsOnStand(ac)
-        || StandPresence.PushWaitsOnStand(ac)
+        StandPresence.IsParkedOnStandForOthers(ac)
         || IsParkedOrHeld(ac.Ground.IsImmobile, ac.Phases?.CurrentPhase?.Name, ac.GroundSpeed, ac.Targets.TargetSpeed);
 
     /// <summary>
