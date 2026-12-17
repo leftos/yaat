@@ -904,8 +904,9 @@
 
 ## Airport layout data and sidecars
 
-### 1 Defects (0/1 done)
+### 1 Defects (0/2 done)
 - [ ] YAAT-3829 CMH ground map: taxiway C8 has a coordinate far off the field
+- [ ] YAAT-3885 StandFit rates staggered, fanned stands too small for the types that really use them (KSFO D2-D4)
 
 ### 2 Refinements and rulings (0/1 done)
 
@@ -1006,6 +1007,7 @@
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
 - [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext+1
+  - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
 
 ## STT tuning
 
@@ -1405,7 +1407,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (14/31 done)
+### 1 Defects (14/33 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1420,9 +1422,11 @@
 - [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 - [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
-- [ ] YAAT-3876 A push past a parked aircraft can end where the TAXI turn does not clear it (KSFO D2 beside D3) · release vNext
-- [ ] YAAT-3877 A push that waits for an aircraft in the alley waits on the stand, and the two never block each other · release vNext
-- [ ] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922)
+- [ ] YAAT-3876 A push past a parked aircraft can end where the TAXI turn does not clear it (KSFO D2 beside D3) · release vNext+1
+- [/] YAAT-3877 A push that waits for an aircraft in the alley waits on the stand, and the two never block each other · release vNext+1
+- [ ] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922) · release vNext+1
+- [ ] YAAT-3886 A push planned past a parked neighbour with a 0.1 ft margin stops for good when the detector re-sweeps from the flown pose (KSFO D3 between D2 and D4)
+- [ ] YAAT-3888 A moving push can close to contact with an aircraft that parks beside its path mid-push (KSFO G13S/G14T, D2/D1)
 
 ### 2 Refinements and rulings (6/25 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -1882,8 +1886,8 @@
 ### 2 Refinements and rulings (0/0 done)
 
 ### 3 Hygiene and tests (1/3 done)
-- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext
-- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext
+- [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning (sub-issue of YAAT-116) · release vNext+1
+- [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info (sub-issue of YAAT-116) · release vNext+1
 
 ### No milestone
 - [ ] YAAT-177 Find the Yaat.Client.Tests hang with hangdump; give test-all a timeout
@@ -1907,9 +1911,9 @@
 - [ ] YAAT-3293 Regenerate collection-weights.json so the Issue1356/Issue1357 replay classes carry weights after YAAT-3291
 - [ ] YAAT-3403 Route the mutation class proofs, hang hunt, TRX run and GuideCapture scenes through the gate, or declare them local
 - [ ] YAAT-3458 Cut the remaining per-tick costs: nearest-airport elevation search, CA pass sets, A* runway-crossing enumerator
-- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext
-  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext
-  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext
+- [ ] YAAT-116 Adopt AnalysisLevel latest-recommended rule by rule; analyzers verify in CI · release vNext+1
+  - [ ] YAAT-2344 Convert logging to LoggerMessage source-generated methods (CA1848) and raise it to warning · release vNext+1
+  - [ ] YAAT-2348 Clear the remaining analyzer rules by hand (CA1816, CA1869, CA1806, CA2016 and the residue), then verify analyzers at info · release vNext+1
 - [ ] YAAT-1617 Route the SpeechSandbox Release builds, single-step gate chains and the routing-census regen (gate census)
 - [ ] YAAT-3090 Tell agents to pin Windows-only test runs to the Windows builder, not --local
 - [ ] YAAT-1735 Route Windows-only proofs and local-binary builds instead of using --local
@@ -2081,7 +2085,3 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
-- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1610
-- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385
-- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
-- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
