@@ -1832,5 +1832,260 @@ def test_a_turn_after_shared_legs_goes_to_every_group() -> None:
 def test_a_branch_crossing_at_a_fix_passed_by_a_direct_leg_is_a_cross_note() -> None:
     """Reviewer's probe: only a hold is copied into the branch; a fix already passed keeps a crossing note, not a second DF."""
     clause = odps.parse_clause("ALL", "climb direct TNP VORTAC. Westbound aircraft cross TNP VORTAC at or above 7900", None, None)
-    assert _sig(clause) == "DF >TNP [branch@1,cross]"
-    assert {"cross": {"fix": "TNP", "at_or_above": 7900}} in clause["notes"]
+    assert _sig(clause) == "DF >TNP [branch@1]"
+    assert next(note["branch"] for note in clause["notes"] if "branch" in note)["cross"] == {"fix": "TNP", "at_or_above": 7900}
+
+
+# --- fix round 4: the case table, each group-scoped state against each group kind that can follow it --------------------
+# Rows: the branch direction (decisions 1, 2), the shared pending turn (round 3, decision 4, A3/A4), the branch crossing note
+# (decision 3, B) and the on-course turn (decision 4, A1/A2), each followed by another branch, a sector (applies_to_courses),
+# an on_course_when group, all other courses, the shared tail and the end of the clause. Probe texts are not FAA text, except
+# KOA 35 (2612). The reviewer's probes are a-f; A1-A4 are the orchestrator's rows for a sector or on_course_when group that
+# opens after another group.
+
+
+def _group_sig(clause: dict[str, Any]) -> str:
+    """The clause's _sig, then each group note in text order with its on course, on-course turn and crossing."""
+    parts = []
+    for note in clause["notes"]:
+        for key in odps.GROUP_NOTES:
+            group = note.get(key)
+            if isinstance(group, dict):
+                text = f"{key}@{group['leg']}" + (" +OC" if group.get("on_course") else "")
+                text += f" turn{group['turn_on_course']}" if group.get("turn_on_course") else ""
+                text += f" x{group['cross']['fix']}@{group['cross']['at_or_above']}" if "cross" in group else ""
+                parts.append(text)
+    return _sig(clause) + (" / " + "; ".join(parts) if parts else "")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            (
+                "Rwy 35, eastbound climb on heading 354\u00b0 to intercept MUE R-246 for assigned route; northwest bound climb "
+                "heading 354\u00b0 to 500 then climbing left turn to assigned route."
+            ),
+            "VI h354 | FM c66 MUER246 | VA h354 @500 +OC [branch@0,branch@2,turn_on_course] / branch@0 +OC; branch@2",
+            id="direction-own_branch_fixless_radial-KOA-35",
+        ),
+        pytest.param(
+            "Rwy 35, eastbound climb on MUE R-246 to ABBEY INT; westbound climb heading 300\u00b0 to 2000.",
+            "CF c246 MUER246 >ABBEY | VA h300 @2000 [branch@0,branch@1] / branch@0; branch@1",
+            id="direction-own_branch_radial_to_fix-probe_c",
+        ),
+        pytest.param(
+            "Rwy 35, eastbound climb heading 060\u00b0 to 2000. Aircraft departing on V23 climb on MUE R-200 to 5000.",
+            "VA h60 @2000 | CA c200 MUER200 @5000 [branch@0,branch@1] / branch@0; branch@1",
+            id="direction-branch-probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 35, eastbound climb heading 354\u00b0 to intercept MUE R-246 for assigned route. South departures "
+                "(150-210) climb on MUE R-200 to 5000."
+            ),
+            ("VI h354 | FM c66 MUER246 | CA c200 MUER200 @5000 [applies_to_courses@2,branch@0] / branch@0 +OC; applies_to_courses@2"),
+            id="direction-sector-probe_a",
+        ),
+        pytest.param(
+            ("Rwy 35, eastbound climb heading 060\u00b0 to 2000. For courses between 150\u00b0 CW 210\u00b0 climb on MUE R-200 to 5000."),
+            "VA h60 @2000 | CA c200 MUER200 @5000 [applies_to_courses@1,branch@0] / branch@0; applies_to_courses@1",
+            id="direction-courses_between-probe",
+        ),
+        pytest.param(
+            "Rwy 35, eastbound climb heading 060\u00b0 to 2000. Aircraft departing V23 climb on course via MUE R-200.",
+            "VA h60 @2000 | FM c200 MUER200 [branch@0,on_course_when@1] / branch@0; on_course_when@1",
+            id="direction-on_course_when-probe",
+        ),
+        pytest.param(
+            ("Rwy 35, eastbound climb heading 060\u00b0 to 2000 before turning right. All other courses climb on MUE R-200 to 5000."),
+            ("VA h60 @2000 | CA c200 MUER200 @5000 [branch@0,legs_for_other_courses@1] / branch@0 +OC turnR; legs_for_other_courses@1"),
+            id="direction-other_courses-probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 35, westbound climb heading 300\u00b0 to 2000; eastbound climb heading 060\u00b0 to 2000, thence... ...all "
+                "aircraft climb on MUE R-200 to 5000."
+            ),
+            ("VA h300 @2000 | VA h60 @2000 | CA c200 MUER200 @5000 [branch@0,branch@1,intercept_after@2] / branch@0; branch@1"),
+            id="direction-shared_tail-probe_b",
+        ),
+        pytest.param(
+            "Rwy 9, climb heading 092\u00b0 to 2000. Westbound aircraft climb on ABC R-090 to 5000.",
+            "VA h92 @2000 | CA c270 ABCR90 @5000 [branch@1] / branch@1",
+            id="direction-end_of_clause-probe_d",
+        ),
+        pytest.param(
+            "Rwy 9, climb heading 092\u00b0 to 2000. Westbound departures climb on ABC R-090 to 5000.",
+            "VA h92 @2000 | CA c270 ABCR90 @5000 [branch@1] / branch@1",
+            id="direction-end_of_clause-departures",
+        ),
+        pytest.param(
+            "Rwy 9, climb heading 092\u00b0 to 2000. For aircraft departing V-382 westbound, climb on ABC R-090 to 5000.",
+            "VA h92 @2000 | CA c270 ABCR90 @5000 [branch@1] / branch@1",
+            id="direction-end_of_clause-aircraft_departing",
+        ),
+        pytest.param(
+            ("Rwy 9, climb heading 092\u00b0 to 2000. Westbound (270\u00b0 CW 360\u00b0) departures climb on ABC R-090 to 5000."),
+            "VA h92 @2000 | CA c90 ABCR90 @5000 [branch@1] / branch@1",
+            id="direction-non_example-sector_in_name",
+        ),
+        pytest.param(
+            (
+                "Rwy 35, climbing right turn, thence... ...westbound aircraft climb on MUE R-270 to 5000; eastbound aircraft "
+                "climb on MUE R-090 to 5000."
+            ),
+            "CA(R) c270 MUER270 @5000 | CA(R) c90 MUER90 @5000 [branch@0,branch@1] / branch@0; branch@1",
+            id="shared_turn-branch-probe",
+        ),
+        pytest.param(
+            ("Rwy 35, climbing right turn, thence... ...south departures (150-210) climb on MUE R-200 to 5000. All other courses climb direct MUE."),
+            (
+                "CA(R) c200 MUER200 @5000 | DF(R) >MUE [applies_to_courses@0,legs_for_other_courses@1] / applies_to_courses@0; "
+                "legs_for_other_courses@1"
+            ),
+            id="shared_turn-sector_first-probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 35, climbing right turn, thence... ...westbound aircraft climb on MUE R-270 to 5000. South departures "
+                "(150-210) climb on MUE R-200 to 5000."
+            ),
+            ("CA(R) c270 MUER270 @5000 | CA(R) c200 MUER200 @5000 [applies_to_courses@1,branch@0] / branch@0; applies_to_courses@1"),
+            id="shared_turn-sector_after_branch-A3",
+        ),
+        pytest.param(
+            (
+                "climb heading 100\u00b0 to 2000 then climbing right turn, thence... ...aircraft departing ABC R-001 CW R-090 "
+                "climb on course. All others climb direct ABC"
+            ),
+            "VA h100 @2000 | DF(R) >ABC [branch@1,on_course_when@1] / on_course_when@1 turnR; branch@1",
+            id="shared_turn-on_course_when_first-round3_probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 35, climbing right turn, thence... ...westbound aircraft climb on MUE R-270 to 5000. Aircraft departing "
+                "V23 climb on course. All others climb direct MUE."
+            ),
+            ("CA(R) c270 MUER270 @5000 | DF(R) >MUE [branch@0,branch@1,on_course_when@1] / branch@0; on_course_when@1 turnR; branch@1"),
+            id="shared_turn-on_course_when_after_branch-A4",
+        ),
+        pytest.param(
+            ("Rwy 35, climbing right turn, thence... ...westbound aircraft climb on MUE R-270 to 5000. All other courses climb direct MUE."),
+            "CA(R) c270 MUER270 @5000 | DF(R) >MUE [branch@0,legs_for_other_courses@1] / branch@0; legs_for_other_courses@1",
+            id="shared_turn-other_courses-probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 35, climbing right turn, thence... ...westbound aircraft climb on MUE R-270 to 5000; eastbound aircraft "
+                "climb on MUE R-090 to 5000, thence... ...all aircraft climb direct MUE."
+            ),
+            "CA(R) c270 MUER270 @5000 | CA(R) c90 MUER90 @5000 | DF >MUE [branch@0,branch@1] / branch@0; branch@1",
+            id="shared_turn-shared_tail-probe",
+        ),
+        pytest.param(
+            "Rwy 35, climbing right turn, thence... ...aircraft departing ABC R-001 CW R-090 climb on course.",
+            "+OC [on_course_when@0,turn_on_course] / on_course_when@0",
+            id="shared_turn-end_of_clause-probe",
+        ),
+        pytest.param(
+            ("climb direct TNP VORTAC. Westbound aircraft cross TNP VORTAC at or above 7900. Eastbound aircraft cross TNP VORTAC at or above 7900"),
+            "DF >TNP [branch@1] / branch@1 xTNP@7900; branch@1 xTNP@7900",
+            id="cross-branch-probe_e",
+        ),
+        pytest.param(
+            (
+                "Westbound aircraft climb direct TNP VORTAC at or above 5000, cross TNP VORTAC at or above 7900. Eastbound "
+                "aircraft climb direct TNP VORTAC at or above 6000, cross TNP VORTAC at or above 7900."
+            ),
+            "DF >TNP @5000 | DF >TNP @6000 [branch@0,branch@1] / branch@0 xTNP@7900; branch@1 xTNP@7900",
+            id="cross-second_crossing_in_branches-probe",
+        ),
+        pytest.param(
+            ("climb direct TNP VORTAC. Westbound aircraft climb heading 270\u00b0. South departures (150-210) cross TNP VORTAC at or above 7900."),
+            "DF >TNP | VM h270 [applies_to_courses@2,branch@1] / branch@1; applies_to_courses@2 xTNP@7900",
+            id="cross-sector-probe",
+        ),
+        pytest.param(
+            ("climb direct TNP VORTAC. Westbound aircraft cross TNP VORTAC at or above 7900. Aircraft departing V23 climb on course."),
+            "DF >TNP [branch@1,on_course_when@1] / branch@1 xTNP@7900; on_course_when@1",
+            id="cross-on_course_when-probe",
+        ),
+        pytest.param(
+            ("climb direct TNP VORTAC. Westbound aircraft cross TNP VORTAC at or above 7900. All other courses cross TNP VORTAC at or above 6000."),
+            "DF >TNP [branch@1,legs_for_other_courses@1] / branch@1 xTNP@7900; legs_for_other_courses@1 xTNP@6000",
+            id="cross-other_courses-probe",
+        ),
+        pytest.param(
+            ("climb direct TNP VORTAC. Westbound aircraft climb heading 270\u00b0, thence... ...all aircraft cross TNP VORTAC at or above 7900."),
+            "DF >TNP | VM h270 [branch@1,cross] / branch@1",
+            id="cross-shared_tail-probe",
+        ),
+        pytest.param(
+            "climb direct TNP VORTAC at or above 5000. Cross TNP VORTAC at or above 7900.",
+            "DF >TNP @5000 [cross]",
+            id="cross-no_group-probe",
+        ),
+        pytest.param(
+            "Rwy 9, climb heading 092\u00b0 to 2000 before turning right. Westbound aircraft climb on ABC R-090 to 5000.",
+            "VA h92 @2000 | CA c270 ABCR90 @5000 [branch@1] / branch@1",
+            id="on_course_turn-first_branch-probe",
+        ),
+        pytest.param(
+            ("Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right. Eastbound aircraft climb heading 090\u00b0 to 2000."),
+            "VA h270 @2000 | VA h90 @2000 [branch@0,branch@1] / branch@0 +OC turnR; branch@1",
+            id="on_course_turn-branch-probe",
+        ),
+        pytest.param(
+            (
+                "climb heading 270\u00b0 to 2000 before turning right for courses between 300\u00b0 CW 090\u00b0. All other "
+                "courses climb heading 270\u00b0 to 4000 before turning."
+            ),
+            (
+                "VA h270 @2000 | VA h270 @4000 +OC [applies_to_courses@1,legs_for_other_courses@1] / applies_to_courses@1 +OC "
+                "turnR; legs_for_other_courses@1"
+            ),
+            id="on_course_turn-sector_first-probe_f",
+        ),
+        pytest.param(
+            (
+                "Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right. South departures (150-210) "
+                "climb on ABC R-200 to 5000."
+            ),
+            ("VA h270 @2000 | CA c200 ABCR200 @5000 [applies_to_courses@1,branch@0] / branch@0 +OC turnR; applies_to_courses@1"),
+            id="on_course_turn-sector_after_branch-A1",
+        ),
+        pytest.param(
+            ("Rwy 9, climb heading 092\u00b0 to 2000 before turning right. Aircraft departing V23 climb on course. All others climb direct ABC."),
+            "VA h92 @2000 | DF >ABC [branch@1,on_course_when@1] / on_course_when@1 turnR; branch@1",
+            id="on_course_turn-on_course_when_first-probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right. Aircraft departing V23 climb "
+                "on course. All others climb direct ABC."
+            ),
+            "VA h270 @2000 | DF >ABC [branch@0,branch@1,on_course_when@1] / branch@0 +OC turnR; on_course_when@1; branch@1",
+            id="on_course_turn-on_course_when_after_branch-A2",
+        ),
+        pytest.param(
+            ("Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right. All other courses climb direct ABC."),
+            "VA h270 @2000 | DF >ABC [branch@0,legs_for_other_courses@1] / branch@0 +OC turnR; legs_for_other_courses@1",
+            id="on_course_turn-other_courses-probe",
+        ),
+        pytest.param(
+            ("Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right, thence... ...all aircraft climb direct ABC."),
+            "VA h270 @2000 | DF(R) >ABC [branch@0] / branch@0",
+            id="on_course_turn-shared_tail-probe",
+        ),
+        pytest.param(
+            "Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right.",
+            "VA h270 @2000 +OC [branch@0,turn_on_course] / branch@0",
+            id="on_course_turn-end_of_clause-probe",
+        ),
+    ],
+)
+def test_group_scoped_state_case_table(text: str, expected: str) -> None:
+    clause = odps.parse_clause(_runway(text), text, None, None)
+    assert clause["status"] == "parsed", (clause["unparsed"], clause["guards"])
+    assert _group_sig(clause) == expected

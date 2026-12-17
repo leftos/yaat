@@ -192,7 +192,7 @@ Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"M
 | then on / via / to / for assigned route (or airway), for vectors to assigned route, MEA of intended route | `on_course` |
 | maintain ATC assigned altitude | note `climb_to` `"assigned"` |
 | climb and maintain at or above ALT, when at or above ALT, to at or above ALT | the altitude of the last leg |
-| cross / depart FIX at or above ALT when FIX's leg already has another altitude | note `cross` `{"fix", "at_or_above"}` |
+| cross / depart FIX at or above ALT when FIX's leg already has another altitude | note `cross` `{"fix", "at_or_above"}`; in a group, the group note's `cross` |
 | climbing left turn to BGQ VORTAC (a turn, no open course) | `DF` |
 | turn left/right | note `turn_either` |
 | a turn with nothing after it ("Rwy 5, left turn.") | `on_course`, note `turn_on_course` |
@@ -218,11 +218,11 @@ A VCOA with no legs of its own whose words end "before proceeding on course" sha
 
 A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) holds at that navaid. The VCOA section's text is coded the same way.
 
-A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900). Only a hold is copied; a crossing at a fix a direct or course leg already reached is the note `cross` `{"fix", "at_or_above"}`.
+A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900). Only a hold is copied; a crossing at a fix a direct or course leg already reached, like a second crossing at a leg that already has an altitude, is the `cross` `{"fix", "at_or_above"}` on the note of the group open since the last shared-tail marker, each group its own (a second crossing at another fix in the same group is left unread); with no group open it is the clause's note `cross`.
 
-A turn still pending when the first group opens, given before it or after the shared legs ("climbing right turn, thence... ...aircraft departing ..."), is every group's first turn; an on-course group's note carries it as `turn_on_course`.
+A turn still pending when the first group opens, given before it or after the shared legs ("climbing right turn, thence... ...aircraft departing ..."), is every group's first turn, unless it is the on-course turn of the words before the group ("climb heading 270° to 2000 before turning right for courses between 300° CW 090°"). When a branch, a sector (`applies_to_courses`) or an other-courses group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ..."); an `on_course_when` group, on course by its own words, gets `turn_on_course` only. A sector or `on_course_when` group that opens after another group closes that group the same way.
 
-A branch named by one direction word ("eastbound climb on heading 354° to intercept MUE R-246") sets the course of its fix-less radial legs that have no direction word of their own, by the same 90° rule (066). When a group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ...").
+A branch named by a direction ("Westbound", "Westbound aircraft", "Westbound departures", "aircraft departing V-382 southeast bound") sets the course of its own radial legs that end at no fix and have no direction word of their own, by the same 90° rule (KOA 35: 066, inbound to MUE); a radial leg that ends at a fix keeps the radial's course ("eastbound climb on MUE R-246 to ABBEY INT": 246). A name with more in it ("Westbound on V23", "Westbound (270° CW 360°) departures", "Takeoff Westbound") sets no direction. The direction ends where the next group opens (a branch, a sector, an `on_course_when` group, all other courses) and where the shared tail begins (a doubled ellipsis or "all aircraft").
 
 In a group: a radial named again after a branch is a new leg, and a "climb to ALT" in a branch with no leg yet is the branch's `climb_to`.
 

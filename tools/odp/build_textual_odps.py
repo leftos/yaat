@@ -563,6 +563,10 @@ BRANCH = (  # a branch of the procedure for some aircraft: "Westbound aircraft",
     rf"|(?:aircraft|departures?)\s+(?:departing\s+)?via\s+(?:{IDENT}\s+(?:{NAVTYPE}\s+)?)?R-?\d{{3}}\s+CW\s+R-?\d{{3}}"
     rf"|{ROUTE_CONDITION}{BRANCH_VERB}"  # "aircraft departing on V23 intercept ...", "Aircraft departing WATON LOM on bearings ..., climb"
 )
+DIRECTION_NAMED_RE = re.compile(  # a branch named by one direction: "Westbound", "Westbound aircraft", "aircraft departing V-382 southeast bound"
+    rf"(?:for\s+)?(?:(?:aircraft|departures?)\s+departing\s+(?:on\s+)?(?:{AIRWAY}\s+)?)?(?P<dir>{DIRECTION_WORD}\s?bound)(?:\s+(?:aircraft|departures?))?",
+    re.I,
+)
 ESTABLISHED_RE = re.compile(
     rf"established\s+on\s+(?:the\s+)?(?:{IDENT}\s+)?(?:{NAVTYPE}\s+)?R-?(?P<r>\d{{3}})(?:\s+(?P<dir>{DIRECTION_WORD}\s?bound))?", re.I
 )
@@ -628,7 +632,8 @@ class ClauseState:
     navaid: str | None = None  # the last navaid named, for "then via R-063 to TFD VORTAC"
     branch_start: int = 0  # the first leg of the current branch; no leg before it takes this branch's words
     branch_direction: str | None = None  # a branch named by one direction word: its fix-less radial legs fly that way
-    shared_turn: str | None = None  # a turn given before the first branch, when no leg precedes it: every branch's first leg takes it
+    shared_turn: str | None = None  # a turn pending at the first group, not its on-course turn: every group's first leg takes it
+    tail_notes: int = 0  # the notes before the last shared-tail marker; a group opened before it is closed
     after_crossing: bool = False  # a VCOA's legs: a climb (the visual climb) comes before the first leg
 
     def note(self, key: str, value: Any) -> None:
@@ -811,8 +816,8 @@ def _h_mca(state: ClauseState, match: re.Match[str]) -> bool:
 
 
 def _h_course_sector(state: ClauseState, match: re.Match[str]) -> bool:
+    _open_group(state)
     sector = {"text": match["dirs"], "from": int(match["f"]), "to": int(match["t"]), "clockwise": True, "leg": state.segment_start}
-    _first_group(state)
     state.note("applies_to_courses", sector)
     return True
 
@@ -820,15 +825,25 @@ def _h_course_sector(state: ClauseState, match: re.Match[str]) -> bool:
 GROUP_NOTES = ("branch", "applies_to_courses", "legs_for_other_courses", "on_course_when")
 
 
-def _groups(state: ClauseState) -> list[dict[str, Any]]:
-    """The notes that open a group of legs (a branch, a course condition, all other courses), in text order."""
-    return [note[key] for note in state.notes for key in GROUP_NOTES if key in note and isinstance(note[key], dict)]
+def _groups(state: ClauseState, start: int = 0) -> list[dict[str, Any]]:
+    """The notes from start that open a group of legs (a branch, a course condition, all other courses), in text order."""
+    return [note[key] for note in state.notes[start:] for key in GROUP_NOTES if key in note and isinstance(note[key], dict)]
 
 
-def _first_group(state: ClauseState) -> None:
-    """At the first group, a turn still pending (before the groups, or after the shared legs) is every group's first turn."""
+def _share_turn(state: ClauseState) -> None:
+    """At the first group, a turn still pending (before the groups, or after the shared legs) is every group's first turn, unless
+    it is the on-course turn of the words just closed ("climb heading 270\u00b0 to 2000 before turning right for courses between ...")."""
     if not _groups(state):
-        state.shared_turn = state.turn
+        state.shared_turn = None if state.on_course_at == len(state.legs) else state.turn
+
+
+def _open_group(state: ClauseState) -> None:
+    """A sector or on-course group: after another group it closes that group as a branch does; as the first group the pending
+    turn stays its own first leg's, and is shared with the groups after it."""
+    if _groups(state):
+        _open_branch(state)
+    else:
+        _share_turn(state)
 
 
 def _open_branch(state: ClauseState) -> None:
@@ -842,8 +857,7 @@ def _open_branch(state: ClauseState) -> None:
             previous["on_course"] = True
         if state.turn:
             previous["turn_on_course"] = state.turn
-    if not groups:
-        state.shared_turn = state.turn
+    _share_turn(state)
     state.turn = state.shared_turn
     state.branch_start = len(state.legs)
     state.branch_direction = None
@@ -885,7 +899,7 @@ def _h_note(key: str, group: str | None = None) -> Handler:
 
 
 def _h_route_on_course(state: ClauseState, match: re.Match[str]) -> bool:
-    _first_group(state)
+    _open_group(state)
     state.notes.append({"on_course_when": {"when": (match["what"] or match["bound"]).strip(" ,"), "leg": len(state.legs)}})
     return True
 
@@ -894,8 +908,9 @@ def _h_branch(state: ClauseState, match: re.Match[str]) -> bool:
     """The legs from here on fly only for the aircraft the branch names, until the next branch."""
     _open_branch(state)
     when = re.sub(r"\s+", " ", match["when"]).strip(" ,-")
-    if re.fullmatch(rf"{DIRECTION_WORD}\s?bound", when, re.I):  # "eastbound climb ... to intercept MUE R-246": inbound, 066
-        state.branch_direction = when
+    named = DIRECTION_NAMED_RE.fullmatch(when)
+    if named:  # "eastbound climb ... to intercept MUE R-246": its fix-less radial legs fly eastbound, 066
+        state.branch_direction = named["dir"]
     state.notes.append({"branch": {"when": when, "leg": len(state.legs)}})
     return True
 
@@ -1050,9 +1065,12 @@ def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
         open_course["_reopened"] = True
         state.target, state.segment_target = open_course, True
         return True
-    word = match["cdir"] if re.search("north|south|east|west", match["cdir"] or "", re.I) else state.branch_direction
-    course = (radial + HALF_CIRCLE) % FULL_CIRCLE if (match["io"] or "").lower() == "inbound" else direction_course(radial, word)
-    _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True))
+    word = match["cdir"] if re.search("north|south|east|west", match["cdir"] or "", re.I) else None
+    inbound = (match["io"] or "").lower() == "inbound"
+    course = (radial + HALF_CIRCLE) % FULL_CIRCLE if inbound else direction_course(radial, word)
+    leg = _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True))
+    if not (inbound or word):  # the branch's direction, resolved in finish_legs when the leg ends at no fix
+        leg["_branch_direction"] = state.branch_direction
     if match["awy"]:
         state.note("airway", match["awy"])
     return True
@@ -1127,22 +1145,29 @@ def _branch_copy(state: ClauseState, match: re.Match[str]) -> dict[str, Any] | N
     return _add_leg(state, {**copy, "source": match.group().strip()})
 
 
+def _cross_note(state: ClauseState, match: re.Match[str]) -> bool:
+    """A crossing no leg of the group takes goes on the note of the group open since the last shared-tail marker, each group its
+    own; with none open, on the clause. A group's second crossing at another fix is left unread."""
+    cross = {"fix": match["x"], "at_or_above": altitude_value(match["xa"])}
+    groups = _groups(state, state.tail_notes)
+    if not groups:
+        state.note("cross", cross)
+        return True
+    return groups[-1].setdefault("cross", cross) == cross  # a second crossing at another fix: unread
+
+
 def _h_cross(state: ClauseState, match: re.Match[str]) -> bool:
-    leg = _leg_at(state, match["x"])
-    course = _open_course(state)
-    if leg is None and course is not None:
-        _end_course(course, match, "x")
-        leg = course
-    leg = leg or _branch_copy(state, match)
-    if leg is None and _leg_at(state, match["x"], within_branch=False) is not None:
-        state.note("cross", {"fix": match["x"], "at_or_above": altitude_value(match["xa"])})
-        return True
+    found = _leg_at(state, match["x"])
+    course = None if found else _open_course(state)
+    if course is not None:
+        _end_course(course, match, "x")  # the leg it ends takes the crossing's words
+    leg = found or course or _branch_copy(state, match)  # a branch's copy has the crossing's words as its source
     if leg is None:
-        return False
+        return _leg_at(state, match["x"], within_branch=False) is not None and _cross_note(state, match)
     if not _set_altitude(leg, altitude_value(match["xa"])):  # a second crossing at a fix whose leg already has an altitude
-        state.note("cross", {"fix": match["x"], "at_or_above": altitude_value(match["xa"])})
-        return True
-    _touch(leg, match)
+        return _cross_note(state, match)
+    if found:
+        _touch(leg, match)
     state.target = leg
     state.segment_target = True
     return True
@@ -1229,8 +1254,8 @@ def _h_before_turn(state: ClauseState, match: re.Match[str]) -> bool:
 
 
 def _h_courses_between(state: ClauseState, match: re.Match[str]) -> bool:
+    _open_group(state)
     sector = {"text": match.group().strip(" ,"), "from": int(match["f"]), "to": int(match["t"]), "clockwise": True, "leg": state.segment_start}
-    _first_group(state)
     state.note("applies_to_courses", sector)
     return True
 
@@ -1264,6 +1289,16 @@ def _h_turn(state: ClauseState, match: re.Match[str]) -> bool:
 
 def _h_airway(state: ClauseState, match: re.Match[str]) -> bool:
     state.note("airway", match["awy"])
+    return True
+
+
+def _h_shared_tail(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "thence... ...all aircraft": the words every aircraft flies. The open group ends there: its direction no longer sets a
+    course, and a crossing after it is the clause's."""
+    if "\u2026" in match.group():
+        close_segment(state)
+    state.branch_direction = None
+    state.tail_notes = len(state.notes)
     return True
 
 
@@ -1448,6 +1483,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
         ),
         (r"(?:climbing\s+|climb\s+)?(?:(?P<a>left/right|left|right)\s+(?:climbing\s+)?turn|turn\s+(?P<b>left/right|left|right))", _h_turn),
         (rf"(?:(?:on|via)\s+(?:airway\s+)?|\(\s*)(?P<awy>{AIRWAY})\)?(?:\s+{COMPASS})?", _h_airway),
+        (r"\u2026[\s.,]*\u2026|all\s+aircraft", _h_shared_tail),  # last: only the words no rule above reads
     )
 )
 
@@ -1506,6 +1542,8 @@ def finish_legs(state: ClauseState) -> list[dict[str, Any]]:
         last_of_group = index >= first_group and index + 1 in group_starts
         following = legs[index + 1] if index + 1 < len(legs) and not last_of_group else None
         leg["type"] = _leg_type(leg, following)
+        if leg.get("_branch_direction") and leg["fix"] is None:  # a leg ending at a fix keeps its radial's course
+            leg["course"] = direction_course(leg["radial"], leg["_branch_direction"])
     starts = {value["leg"] for note in state.notes for value in note.values() if isinstance(value, dict) and "leg" in value}
     for index, leg in enumerate(legs[1:], start=1):
         previous = legs[index - 1]
