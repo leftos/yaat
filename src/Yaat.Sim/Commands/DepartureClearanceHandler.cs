@@ -2026,26 +2026,12 @@ internal static class DepartureClearanceHandler
             }
 
             case OdpDeparture odp:
-                return ResolveOdpRoute(odp, aircraft);
+                // The takeoff clearance has already refused one that cannot be flown; R18 is a clearance-time check.
+                return OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude: null).Route;
 
             default:
                 return null;
         }
-    }
-
-    /// <summary>
-    /// The departure route of a textual obstacle departure. The takeoff clearance has already refused one that cannot be flown, so a
-    /// refusal here (the route or the flight plan changed since) is logged as a warning and gives no route.
-    /// </summary>
-    private static DepartureRouteResult? ResolveOdpRoute(OdpDeparture odp, AircraftState aircraft)
-    {
-        OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp);
-        if (resolution.Refusal is { } refusal)
-        {
-            Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
-        }
-
-        return resolution.Route;
     }
 
     /// <summary>
@@ -2717,8 +2703,8 @@ internal static class DepartureClearanceHandler
             return;
         }
 
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(stored.Departure, aircraft);
-        if (KeepsEarlierObstacleDepartureRoute(aircraft, stored.Departure, routeResult))
+        DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, stored.Departure, out string? odpRefusal);
+        if (WarnKeptObstacleDepartureRoute(aircraft, stored.Departure, odpRefusal, alreadyWarned: false))
         {
             return;
         }
@@ -2757,13 +2743,16 @@ internal static class DepartureClearanceHandler
             return;
         }
 
+        // RefreshStoredDepartureClearance has already warned about a stored obstacle departure on the same amendment.
+        bool warned = aircraft.Phases.DepartureClearance is { Departure: OdpDeparture };
         var pending = aircraft.Phases.Phases.OfType<InitialClimbPhase>().Where(p => p.Status == PhaseStatus.Pending).ToList();
         foreach (InitialClimbPhase? climb in pending)
         {
             DepartureInstruction departure = climb.Departure ?? new DefaultDeparture();
-            DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft);
-            if ((routeResult is null) || KeepsEarlierObstacleDepartureRoute(aircraft, departure, routeResult))
+            DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, departure, out string? odpRefusal);
+            if (routeResult is null)
             {
+                warned |= WarnKeptObstacleDepartureRoute(aircraft, departure, odpRefusal, warned);
                 continue;
             }
 
@@ -2772,22 +2761,43 @@ internal static class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// True when <paramref name="departure"/> is an obstacle departure the amended route leaves unresolved
-    /// (<paramref name="routeResult"/> is null): the departure keeps its earlier route, and the instructor's log says why (R16).
+    /// The departure route a refresh gives <paramref name="departure"/> on the amended flight plan, and for an obstacle departure the
+    /// refusal that left it unresolved (null otherwise). R18 is a clearance-time check, so no assigned altitude is passed.
     /// </summary>
-    private static bool KeepsEarlierObstacleDepartureRoute(AircraftState aircraft, DepartureInstruction departure, DepartureRouteResult? routeResult)
+    private static DepartureRouteResult? ResolveForRefresh(AircraftState aircraft, DepartureInstruction departure, out string? odpRefusal)
     {
-        if ((routeResult is not null) || (departure is not OdpDeparture odp))
+        if (departure is OdpDeparture odp)
+        {
+            OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude: null);
+            odpRefusal = resolution.Refusal;
+            return resolution.Route;
+        }
+
+        odpRefusal = null;
+        return ResolveDepartureRoute(departure, aircraft);
+    }
+
+    /// <summary>
+    /// Logs R16 for an obstacle departure the amendment left unresolved (<paramref name="odpRefusal"/> set), unless
+    /// <paramref name="alreadyWarned"/>; the departure keeps its earlier route. True when the departure is such an obstacle departure.
+    /// </summary>
+    private static bool WarnKeptObstacleDepartureRoute(AircraftState aircraft, DepartureInstruction departure, string? odpRefusal, bool alreadyWarned)
+    {
+        if ((departure is not OdpDeparture odp) || (odpRefusal is null))
         {
             return false;
         }
 
-        string refusal = OdpRouteResolver.Resolve(aircraft, odp).Refusal ?? "no route";
-        string rwy = RunwayIdentifier.ToDisplayDesignator(odp.Runway);
-        Log.LogWarning(
-            "{Warning}",
-            $"{aircraft.Callsign}: the amended route leaves the runway {rwy} obstacle departure unresolved ({refusal}); the departure keeps its earlier route"
-        );
+        if (!alreadyWarned)
+        {
+            string rwy = RunwayIdentifier.ToDisplayDesignator(odp.Runway);
+            Log.LogWarning(
+                "{Warning}",
+                $"{aircraft.Callsign}: the amended route leaves the runway {rwy} obstacle departure unresolved ({odpRefusal}); "
+                    + "the departure keeps its earlier route"
+            );
+        }
+
         return true;
     }
 

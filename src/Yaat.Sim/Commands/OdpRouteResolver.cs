@@ -53,20 +53,25 @@ internal static class OdpRouteResolver
     /// then the VFR refusal, in that order). <paramref name="assignedAltitude"/> is the altitude the clearance assigns, refused
     /// when it is below a leg's at-or-above altitude; null checks no assigned altitude.
     /// </summary>
-    internal static OdpResolution Resolve(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude = null)
+    internal static OdpResolution Resolve(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude)
     {
         string airport = AirportOf(aircraft);
         var place = new OdpPlace(airport, RunwayIdentifier.ToDisplayDesignator(odp.Runway));
         string? refusal = SelectClause(airport, odp.Runway, place, out OdpProcedure? clause);
-        refusal ??= RefuseClause(clause!, odp, place);
-        refusal ??= RefuseBelowAssigned(clause!, assignedAltitude, place);
+        if (clause is null)
+        {
+            return new OdpResolution(null, refusal, null);
+        }
+
+        refusal ??= RefuseClause(clause, odp, place);
+        refusal ??= RefuseBelowAssigned(clause, assignedAltitude, place);
         refusal ??= IsVfr(aircraft) ? OdpVfrRefusal : null;
         if (refusal is not null)
         {
             return new OdpResolution(null, refusal, null);
         }
 
-        List<CifpLeg> cifpLegs = BuildCifpLegs(clause!.Legs, RunwayMagneticHeading(aircraft, airport, odp.Runway));
+        List<CifpLeg> cifpLegs = BuildCifpLegs(clause.Legs, RunwayMagneticHeading(aircraft, airport, odp.Runway));
         return new OdpResolution(BuildRoute(aircraft, cifpLegs), null, null);
     }
 
@@ -147,7 +152,8 @@ internal static class OdpRouteResolver
 
         if (clause.Referral is { } referral)
         {
-            return $"The runway {place.Runway} obstacle departure at {place.Airport} is the {referral.Name} departure, which the navigation data does not carry";
+            return $"The runway {place.Runway} obstacle departure at {place.Airport} is the {referral.Name} departure, "
+                + "which the navigation data does not carry";
         }
 
         return RefuseHeading(clause, odp, place) ?? RefuseSymbolicAltitude(clause, place);
@@ -219,12 +225,15 @@ internal static class OdpRouteResolver
         if (clause.HeadingRange is { } range)
         {
             string alternatives = string.Concat(clause.HeadingRangeAlternatives.Select(a => $" or between {a.From:000} and {a.To:000} clockwise"));
-            return $"CTO ODP{place.Runway} needs an initial heading: the runway {place.Runway} obstacle departure at {place.Airport} climbs on a heading between {range.From:000} and {range.To:000} clockwise{alternatives}. Give it as CTO ODP{place.Runway} HHH";
+            return $"CTO ODP{place.Runway} needs an initial heading: the runway {place.Runway} obstacle departure at {place.Airport} "
+                + $"climbs on a heading between {range.From:000} and {range.To:000} clockwise{alternatives}. "
+                + $"Give it as CTO ODP{place.Runway} HHH";
         }
 
         if (clause.AssignedHeading is not null)
         {
-            return $"CTO ODP{place.Runway} needs a heading: the runway {place.Runway} obstacle departure at {place.Airport} ends on an assigned heading. Give it as CTO ODP{place.Runway} HHH";
+            return $"CTO ODP{place.Runway} needs a heading: the runway {place.Runway} obstacle departure at {place.Airport} "
+                + $"ends on an assigned heading. Give it as CTO ODP{place.Runway} HHH";
         }
 
         return odp.InitialHeading is null
@@ -247,7 +256,8 @@ internal static class OdpRouteResolver
             if (symbol is not null)
             {
                 string at = fix ?? place.Airport;
-                return $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to the {symbol} at {at} for the route of flight, and no {symbol} is known for the filed route from {at}";
+                return $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to the {symbol} at {at} for the route of flight, "
+                    + $"and no {symbol} is known for the filed route from {at}";
             }
         }
 
@@ -263,7 +273,7 @@ internal static class OdpRouteResolver
         }
 
         int? climb = clause.Legs.Select(l => l.Altitude?.AtOrAbove?.Feet).Max();
-        return (climb is { } alt) && (assigned < alt)
+        return ((climb is { } alt) && (assigned < alt))
             ? $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to {alt:N0}; climb and maintain {assigned:N0} is below it"
             : null;
     }
@@ -276,7 +286,7 @@ internal static class OdpRouteResolver
     {
         string designator = RunwayIdentifier.NormalizeDesignator(runway);
         RunwayInfo? info =
-            aircraft.Phases?.AssignedRunway is { } assigned && (assigned.Designator == designator)
+            (aircraft.Phases?.AssignedRunway is { } assigned) && (assigned.Designator == designator)
                 ? assigned
                 : NavigationDatabase.Instance.GetRunway(airport, runway);
         return info?.TrueHeading.ToMagnetic(aircraft.Declination).Degrees;
@@ -398,7 +408,7 @@ internal static class OdpRouteResolver
         foreach (ProcedureLeg leg in legs)
         {
             bool courseLeg = leg.Type is ProcedureLegType.CourseToAltitude or ProcedureLegType.CourseToIntercept;
-            CifpLeg? source = courseLeg && (courseLegs.Count > 0) ? courseLegs.Dequeue() : null;
+            CifpLeg? source = (courseLeg && (courseLegs.Count > 0)) ? courseLegs.Dequeue() : null;
             anchored.Add(source is null ? leg : WithNavaidAnchor(leg, source.RecommendedNavaidId));
         }
 
@@ -427,22 +437,29 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The filed route ahead as targets: the route with a leading SID token dropped, expanded for navigation, after
-    /// <paramref name="lastLegFix"/> when the route repeats it; the destination when the route gives no fix.
+    /// <paramref name="lastLegFix"/> when the route repeats it; the destination, after any leg fixes, when the route gives no fix.
     /// </summary>
     private static List<NavigationTarget> RouteAheadTargets(AircraftState aircraft, string? lastLegFix)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
         var targets = new List<NavigationTarget>();
+        bool routeGaveFix = false;
         foreach (string name in navDb.ExpandRouteForNavigation(RouteWithoutLeadingSid(aircraft, navDb), aircraft.FlightPlan.Departure))
         {
+            if (navDb.ResolveFixOrFrd(name) is not { } pos)
+            {
+                continue;
+            }
+
             bool repeatsLegFix = (targets.Count == 0) && string.Equals(name, lastLegFix, StringComparison.OrdinalIgnoreCase);
-            if (!repeatsLegFix && (navDb.ResolveFixOrFrd(name) is { } pos))
+            routeGaveFix = true;
+            if (!repeatsLegFix)
             {
                 targets.Add(new NavigationTarget { Name = name.ToUpperInvariant(), Position = new LatLon(pos.Lat, pos.Lon) });
             }
         }
 
-        if ((targets.Count == 0) && (lastLegFix is null))
+        if (!routeGaveFix)
         {
             AddDestination(aircraft, navDb, targets);
         }

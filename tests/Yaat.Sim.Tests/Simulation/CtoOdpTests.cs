@@ -41,7 +41,7 @@ public class CtoOdpTests
         return ac;
     }
 
-    private CommandResult Cto(AircraftState ac, string text, int? altitude = null)
+    private CommandResult Cto(AircraftState ac, string text, int? altitude)
     {
         ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse(text).Value);
         if (altitude is not null)
@@ -66,7 +66,7 @@ public class CtoOdpTests
         Assert.Equal(turn, leg.Turn);
     }
 
-    private void AssertRefused(AircraftState ac, string text, string expected, int? altitude = null)
+    private void AssertRefused(AircraftState ac, string text, string expected, int? altitude)
     {
         List<Phase> before = [.. ac.Phases!.Phases];
 
@@ -84,7 +84,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");
 
-        CommandResult result = Cto(ac, "CTO ODP31");
+        CommandResult result = Cto(ac, "CTO ODP31", null);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal("Cleared for takeoff runway 31, obstacle departure procedure", result.Message);
@@ -100,7 +100,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("KNUQ", "I S P 32L OSI");
 
-        CommandResult result = Cto(ac, "CTO ODP32L");
+        CommandResult result = Cto(ac, "CTO ODP32L", null);
 
         Assert.True(result.Success, result.Message);
         List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
@@ -114,7 +114,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("O41", "I S P 36 ILA.MYV");
 
-        CommandResult result = Cto(ac, "CTO ODP36");
+        CommandResult result = Cto(ac, "CTO ODP36", null);
 
         Assert.True(result.Success, result.Message);
         InitialClimbPhase climb = Climb(ac);
@@ -131,7 +131,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("KSJC", "I S P 30L OAK");
 
-        CommandResult result = Cto(ac, "CTO ODP30L");
+        CommandResult result = Cto(ac, "CTO ODP30L", null);
 
         Assert.True(result.Success, result.Message);
         InitialClimbPhase climb = Climb(ac);
@@ -151,7 +151,8 @@ public class CtoOdpTests
         AssertRefused(
             ac,
             "CTO ODP10L",
-            $"The runway 10L obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet"
+            $"The runway 10L obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet",
+            null
         );
     }
 
@@ -163,7 +164,8 @@ public class CtoOdpTests
         AssertRefused(
             ac,
             "CTO ODP13L",
-            $"The runway 13L obstacle departure at {AirportOf(ac)} needs an airway intercept, which YAAT does not fly yet"
+            $"The runway 13L obstacle departure at {AirportOf(ac)} needs an airway intercept, which YAAT does not fly yet",
+            null
         );
     }
 
@@ -172,7 +174,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("KSCK", "I S P 29R ECA");
 
-        AssertRefused(ac, "CTO ODP29R", $"No obstacle departure procedure is coded for {AirportOf(ac)}");
+        AssertRefused(ac, "CTO ODP29R", $"No obstacle departure procedure is coded for {AirportOf(ac)}", null);
     }
 
     [Fact]
@@ -180,7 +182,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");
 
-        AssertRefused(ac, "CTO VCOA31", $"No VCOA is published for runway 31 at {AirportOf(ac)}");
+        AssertRefused(ac, "CTO VCOA31", $"No VCOA is published for runway 31 at {AirportOf(ac)}", null);
     }
 
     [Fact]
@@ -188,7 +190,7 @@ public class CtoOdpTests
     {
         AircraftState ac = Spawn("KMER", "I S P 13 FRA");
 
-        AssertRefused(ac, "CTO VCOA13", $"YAAT does not fly the runway 13 VCOA at {AirportOf(ac)} yet");
+        AssertRefused(ac, "CTO VCOA13", $"YAAT does not fly the runway 13 VCOA at {AirportOf(ac)} yet", null);
     }
 
     [Fact]
@@ -210,14 +212,14 @@ public class CtoOdpTests
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");
         ac.FlightPlan.FlightRules = "VFR";
 
-        AssertRefused(ac, "CTO ODP31", "CTO ODP is an IFR departure procedure; the aircraft is VFR");
+        AssertRefused(ac, "CTO ODP31", "CTO ODP is an IFR departure procedure; the aircraft is VFR", null);
     }
 
     [Fact]
     public void Merced31_RouteAmendedAfterCtoOdp_KeepsTheOdpLegs()
     {
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");
-        Assert.True(Cto(ac, "CTO ODP31").Success);
+        Assert.True(Cto(ac, "CTO ODP31", null).Success);
 
         ac.FlightPlan.Route = "LIN";
         DepartureClearanceHandler.RefreshStoredDepartureClearance(ac);
@@ -227,5 +229,59 @@ public class CtoOdpTests
         Assert.IsType<OdpDeparture>(climb.Departure);
         AssertLeg(Assert.Single(climb.DepartureProcedureLegs!), ProcedureLegType.HeadingToAltitude, 306, 1100, null);
         Assert.Equal(["LIN"], climb.DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void SanJose30L_NoFiledRoute_HeadsForTheDestinationAfterOakland()
+    {
+        AircraftState ac = Spawn("KSJC", "I S P 30L OAK");
+        ac.FlightPlan.Route = "";
+        ac.FlightPlan.Destination = "KSAC";
+        ac.ClearedDestination = "KSAC";
+
+        CommandResult result = Cto(ac, "CTO ODP30L", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(["OAK", "KSAC"], Climb(ac).DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Merced31_AmendmentLeavesTheOdpUnresolved_KeepsTheEarlierRouteAndWarnsOnce()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+        Assert.True(Cto(ac, "CTO ODP31", null).Success);
+        var capture = WarningLogCapture.Install();
+
+        ac.FlightPlan.FlightRules = "VFR";
+        ac.FlightPlan.Route = "LIN";
+        DepartureClearanceHandler.RefreshStoredDepartureClearance(ac);
+        DepartureClearanceHandler.RefreshPendingInitialClimbPhases(ac);
+
+        InitialClimbPhase climb = Climb(ac);
+        AssertLeg(Assert.Single(climb.DepartureProcedureLegs!), ProcedureLegType.HeadingToAltitude, 306, 1100, null);
+        Assert.Equal(["FRA"], climb.DepartureRoute.Select(t => t.Name));
+        string warning = Assert.Single(capture.Warnings, w => w.Contains("obstacle departure", StringComparison.Ordinal));
+        Assert.Equal(
+            $"{ac.Callsign}: the amended route leaves the runway 31 obstacle departure unresolved "
+                + "(CTO ODP is an IFR departure procedure; the aircraft is VFR); the departure keeps its earlier route",
+            warning
+        );
+    }
+
+    [Fact]
+    public void Oakland28R_HeadingCtoThenRvSidAmendment_KeepsNoRouteAndNoSidHeading()
+    {
+        AircraftState ac = Spawn("KOAK", "I S P 28R SAC");
+        var cto = new ClearedForTakeoffCommand(new FlyHeadingDeparture(new MagneticHeading(270), null));
+        CommandResult result = CommandDispatcher.Dispatch(cto, ac, TestDispatch.Context(Random.Shared));
+        Assert.True(result.Success, result.Message);
+
+        ac.FlightPlan.Route = "NIMI6 OAK SAU";
+        DepartureClearanceHandler.RefreshPendingInitialClimbPhases(ac);
+
+        InitialClimbPhase climb = Climb(ac);
+        Assert.IsType<FlyHeadingDeparture>(climb.Departure);
+        Assert.Empty(climb.DepartureRoute);
+        Assert.Null(climb.SidDepartureHeadingMagnetic);
     }
 }
