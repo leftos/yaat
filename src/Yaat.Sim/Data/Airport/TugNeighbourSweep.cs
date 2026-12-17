@@ -31,7 +31,7 @@ internal static class TugNeighbourSweep
     )
     {
         var frame = new GroundOutlineFrame(frameOrigin);
-        var neighbourSize = GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: false);
+        var neighbourSize = GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: neighbour.TowedNoseFirst);
         double? firstFt = null;
         double runStartFt = 0.0;
         for (int i = 0; (i < traces.Count) && (runStartFt < (firstFt ?? double.MaxValue)); i++)
@@ -73,7 +73,7 @@ internal static class TugNeighbourSweep
         var outline = GroundOutline.At(
             frame.ToLocal(neighbour.Position),
             neighbour.TrueHeadingDeg,
-            GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: false)
+            GroundOutlineSize.Of(neighbour.Footprint, towedNoseFirst: neighbour.TowedNoseFirst)
         );
         double closestFt = double.MaxValue;
         foreach (TugMoveTrace trace in traces)

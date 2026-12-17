@@ -266,6 +266,9 @@ public sealed record TugParkedNeighbour
     /// </summary>
     public required bool AtStand { get; init; }
 
+    /// <summary>Its move is a tug pull, so a tug and towbar lead its nose.</summary>
+    public bool TowedNoseFirst { get; init; }
+
     /// <summary>How a refusal names it: the callsign, with the stand when it is on one.</summary>
     /// <returns>For example <c>SKW3398 at D1</c>.</returns>
     public string Describe() => StandName is { } stand ? $"{Callsign} at {stand}" : Callsign;
@@ -567,6 +570,14 @@ public sealed record TugPlan(
     /// against these alone (<see cref="AircraftGroundOps.TowTightPasses"/>). Empty for every other plan.
     /// </summary>
     public required IReadOnlyList<string> TightPasses { get; init; }
+
+    /// <summary>
+    /// The callsigns of every aircraft parked or held the plan was judged against: the request's
+    /// <see cref="TugRequest.ParkedNeighbours"/> and <see cref="TugRequest.DistantNeighbours"/>. An aircraft that parks at a stand
+    /// after the tow was accepted is not among them (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>). Null for a plan the
+    /// planner did not build.
+    /// </summary>
+    public IReadOnlyList<string>? JudgedNeighbours { get; init; }
 }
 
 /// <summary>How a bare <c>PUSH &lt;taxiway&gt;</c> reaches the taxiway (<see cref="TugPlanBuilder.AcrossAngleDeg"/> splits the two).</summary>
@@ -1931,6 +1942,7 @@ internal sealed class TugPlanBuilder
             TaxiwayApproach = _taxiwayApproach,
             ForcedOverrides = ForcedOverrides(),
             TightPasses = tightPasses,
+            JudgedNeighbours = [.. _request.ParkedNeighbours.Concat(_request.DistantNeighbours).Select(n => n.Callsign)],
         };
     }
 
@@ -2706,7 +2718,9 @@ internal sealed class TugPlanBuilder
     /// <summary>The request's parked neighbours, and those of the distant ones the flown path comes within reach of.</summary>
     private IEnumerable<TugParkedNeighbour> NeighboursInReach(IReadOnlyList<TugMoveTrace> traces) =>
         _request.ParkedNeighbours.Concat(
-            _request.DistantNeighbours.Where(n => TugParkedNeighbours.IsWithinReachOfPath(_request.Footprint, traces, n.Position, n.Footprint))
+            _request.DistantNeighbours.Where(n =>
+                TugParkedNeighbours.IsWithinReachOfPath(_request.Footprint, traces, n.Position, n.Footprint, n.TowedNoseFirst)
+            )
         );
 
     /// <summary>

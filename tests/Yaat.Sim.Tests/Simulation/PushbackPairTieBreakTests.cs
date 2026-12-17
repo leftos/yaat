@@ -26,6 +26,9 @@ public class PushbackPairTieBreakTests
     /// <summary>How far apart the two tails start, feet: inside the pushback buffer, on one line so neither can pass.</summary>
     private const double SeparationFt = 150.0;
 
+    /// <summary>The usual outline floor a push keeps from another aircraft, feet.</summary>
+    private const double UsualFloorFt = GroundOutlineSweep.WingtipBufferFt - GroundOutlineSweep.OutlineClearanceSlackFt;
+
     private readonly ITestOutputHelper _output;
 
     public PushbackPairTieBreakTests(ITestOutputHelper output)
@@ -102,6 +105,29 @@ public class PushbackPairTieBreakTests
     }
 
     /// <summary>
+    /// A push still waiting on its stand for the other pusher is its tie-break loser: when that pusher's leg runs straight
+    /// into it, the pusher brakes at the stop ring and names the waiting push as what it is held for.
+    /// </summary>
+    [Fact]
+    public void WaitingOnItsStand_WhenThePusherLegRunsIntoIt_HeldPusherNamesIt()
+    {
+        var goesStart = new PushStart("AAA1", StartsAtStand: true, ContinuesStandPushOff: false, MovedFt: 0.0);
+        var waitsStart = new PushStart("ZZZ1", StartsAtStand: true, ContinuesStandPushOff: false, MovedFt: 0.0);
+        (AirportGroundLayout layout, LatLon origin, LatLon south) = Ramp();
+        AircraftState goes = Pusher(layout, goesStart, origin, pushDeg: 180, Along(origin, 180, 300.0));
+        AircraftState waits = Pusher(layout, waitsStart, south, pushDeg: 0, Along(south, 0, 300.0));
+        waits.IndicatedAirspeed = 0;
+        waits.Ground.SetTowWaitsFor([goes.Callsign]);
+        Assert.True(StandPresence.PushWaitsOnStand(waits), "test setup: the waiting push is not on its stand");
+        string trace = RunPass([goes, waits], layout);
+
+        double? limit = goes.Ground.SpeedLimit;
+        string state = $"{goes.Callsign} limit={limit} yield={goes.Ground.AutoYieldTarget ?? "none"}{Environment.NewLine}{trace}";
+        Assert.True(limit is { } applied && (applied < goes.IndicatedAirspeed), state);
+        Assert.True(goes.Ground.AutoYieldTarget == waits.Callsign, state);
+    }
+
+    /// <summary>
     /// The ranks alone pick the pusher whose leg runs into the other (the two are equal but for the callsign), while the
     /// other's leg clears it: the clearing side goes, finishes its push past the holder, and the holder then finishes too.
     /// Ranked alone, the winner braked to the stop ring, the loser held for it, and neither moved again.
@@ -109,37 +135,12 @@ public class PushbackPairTieBreakTests
     [Fact]
     public void OnlyOneSideClears_ThatSideGoes_AndBothFinish()
     {
-        TestVnasData.EnsureInitialized();
-        var groundData = RecordingGroundData.Evergreen("a replay-free pushback pair on the KOAK layout");
-        if ((TestVnasData.NavigationDb is null) || (groundData.GetLayout("OAK") is not { } layout))
+        if (StageClearingPair() is not { } pair)
         {
             return;
         }
 
-        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped())
-        {
-            Scenario = new SimScenarioState
-            {
-                ScenarioId = "test-pushback-pair-one-side-clears",
-                ScenarioName = "Pushback pair, one side clears",
-                RngSeed = 42,
-                OriginalScenarioJson = "{}",
-                PrimaryAirportId = "OAK",
-                AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
-            },
-        };
-        LatLon origin = layout.FindParkingByName("S7")!.Position;
-        // 190 ft apart, inside the pushback buffer: the clearing leg keeps about 189 ft from the other against the 142 ft
-        // a B738 pair needs, with room to spare as it moves.
-        LatLon south = Along(origin, 180, 190.0);
-        AircraftState runsIn = Pusher(layout, new PushStart("AAA1", true, false, 0.0), origin, pushDeg: 180, Along(origin, 180, 300.0));
-        AircraftState clears = Pusher(layout, new PushStart("ZZZ1", true, false, 0.0), south, pushDeg: 0, Along(Along(south, 0, 30.0), 90, 300.0));
-        foreach (AircraftState pusher in new[] { runsIn, clears })
-        {
-            pusher.AirportId = "OAK";
-            engine.World.AddAircraft(pusher);
-        }
-
+        (SimulationEngine engine, AirportGroundLayout layout, AircraftState runsIn, AircraftState clears, LatLon origin, LatLon south) = pair;
         int second = 0;
         for (; (second < 600) && ((runsIn.Phases?.CurrentPhase is PushbackPhase) || (clears.Phases?.CurrentPhase is PushbackPhase)); second++)
         {
@@ -159,11 +160,96 @@ public class PushbackPairTieBreakTests
     [Fact]
     public void OnlyOneSideClears_TheClearingSideIsNeverHeldForTheOneWaitingOnItsStand()
     {
+        if (StageClearingPair() is not { } pair)
+        {
+            return;
+        }
+
+        (SimulationEngine engine, _, AircraftState runsIn, AircraftState clears, LatLon origin, LatLon south) = pair;
+        bool seenWaiting = false;
+        double closestFt = double.MaxValue;
+        List<string> stoppedNamingWaiting = [];
+        GroundConflictDetector.DebugSink = line =>
+        {
+            if (
+                line.Contains("[ApplyMinLimit] ZZZ1:", StringComparison.Ordinal)
+                && line.Contains("limit=0.0", StringComparison.Ordinal)
+                && line.Contains("other=AAA1", StringComparison.Ordinal)
+            )
+            {
+                stoppedNamingWaiting.Add(line);
+            }
+        };
+        try
+        {
+            for (int second = 0; (second < 600) && ArePushing(runsIn, clears); second++)
+            {
+                engine.TickOneSecond();
+                bool clearsPulled = clears.Phases?.CurrentPhase is PushbackPhase { Move.Kind: PushbackLegKind.Pull };
+                bool runsInPulled = runsIn.Phases?.CurrentPhase is PushbackPhase { Move.Kind: PushbackLegKind.Pull };
+                closestFt = Math.Min(
+                    closestFt,
+                    Math.Min(
+                        GroundOutline.ClearanceBetween(clears, clearsPulled, runsIn),
+                        GroundOutline.ClearanceBetween(runsIn, runsInPulled, clears)
+                    )
+                );
+                if (StandPresence.PushWaitsOnStand(runsIn))
+                {
+                    seenWaiting = true;
+                    if (clears.Ground.AutoYieldTarget == runsIn.Callsign)
+                    {
+                        Assert.True(
+                            (clears.Ground.SpeedLimit is not 0.0),
+                            $"after {second + 1}s: {Describe(clears, south)}, SpeedLimit=0 while yielding to {runsIn.Callsign} "
+                                + "waiting on its stand for it"
+                        );
+                    }
+                }
+            }
+        }
+        finally
+        {
+            GroundConflictDetector.DebugSink = null;
+        }
+
+        Assert.True(seenWaiting, $"{runsIn.Callsign} was never seen waiting on its stand for pushback");
+        Assert.True(
+            stoppedNamingWaiting.Count == 0,
+            $"ZZZ1 was stopped naming AAA1 while AAA1 waited on its stand: {string.Join(" | ", stoppedNamingWaiting)}"
+        );
+        Assert.True(
+            (runsIn.Phases?.CurrentPhase is not PushbackPhase) && (clears.Phases?.CurrentPhase is not PushbackPhase),
+            $"{Describe(runsIn, origin)} | {Describe(clears, south)}"
+        );
+        _output.WriteLine(FormattableString.Invariant($"closest {closestFt:F1} ft"));
+        Assert.True(
+            closestFt >= UsualFloorFt,
+            FormattableString.Invariant($"came {closestFt:F1} ft from {runsIn.Callsign}, floor {UsualFloorFt:F1} ft")
+        );
+    }
+
+    private static bool ArePushing(AircraftState a, AircraftState b) =>
+        (a.Phases?.CurrentPhase is PushbackPhase) || (b.Phases?.CurrentPhase is PushbackPhase);
+
+    /// <summary>
+    /// The KOAK clearing pair: <c>AAA1</c> at stand S7 pushing south into <c>ZZZ1</c>'s path, and <c>ZZZ1</c> 198 ft south of
+    /// it pushing north with its leg arcing east so the rest of it clears <c>AAA1</c>.
+    /// </summary>
+    private static (
+        SimulationEngine Engine,
+        AirportGroundLayout Layout,
+        AircraftState RunsIn,
+        AircraftState Clears,
+        LatLon Origin,
+        LatLon South
+    )? StageClearingPair()
+    {
         TestVnasData.EnsureInitialized();
         var groundData = RecordingGroundData.Evergreen("a replay-free pushback pair on the KOAK layout");
         if ((TestVnasData.NavigationDb is null) || (groundData.GetLayout("OAK") is not { } layout))
         {
-            return;
+            return null;
         }
 
         var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped())
@@ -179,7 +265,9 @@ public class PushbackPairTieBreakTests
             },
         };
         LatLon origin = layout.FindParkingByName("S7")!.Position;
-        LatLon south = Along(origin, 180, 190.0);
+        // 198 ft apart, inside the pushback buffer: the clearing leg passes well clear of the other against the 142 ft a
+        // B738 pair needs, and the outlines keep the floor as it moves.
+        LatLon south = Along(origin, 180, 198.0);
         AircraftState runsIn = Pusher(layout, new PushStart("AAA1", true, false, 0.0), origin, pushDeg: 180, Along(origin, 180, 300.0));
         AircraftState clears = Pusher(layout, new PushStart("ZZZ1", true, false, 0.0), south, pushDeg: 0, Along(Along(south, 0, 30.0), 90, 300.0));
         foreach (AircraftState pusher in new[] { runsIn, clears })
@@ -188,17 +276,7 @@ public class PushbackPairTieBreakTests
             engine.World.AddAircraft(pusher);
         }
 
-        for (int second = 0; (second < 600) && (clears.Phases?.CurrentPhase is PushbackPhase); second++)
-        {
-            engine.TickOneSecond();
-            if (StandPresence.PushWaitsOnStand(runsIn))
-            {
-                Assert.True(
-                    clears.Ground.AutoYieldTarget != runsIn.Callsign,
-                    $"after {second + 1}s: {Describe(clears, south)}, held for {runsIn.Callsign} waiting on its stand for it"
-                );
-            }
-        }
+        return (engine, layout, runsIn, clears, origin, south);
     }
 
     private static string Describe(AircraftState pusher, LatLon start) =>

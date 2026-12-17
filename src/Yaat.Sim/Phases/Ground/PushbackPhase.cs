@@ -576,7 +576,9 @@ public sealed class PushbackPhase : Phase
             ctx.Aircraft.Ground.ForcedTowIgnoresParked = false;
             ctx.Aircraft.Ground.TowRowAnchor = null;
             ctx.Aircraft.Ground.SetTowTightPasses([]);
+            ctx.Aircraft.Ground.SetTowJudgedNeighbours(null);
             ctx.Aircraft.Ground.SetTowWaitsFor([]);
+            ctx.Aircraft.Ground.SetTowHeldWarnings([]);
         }
 
         if (!braking)

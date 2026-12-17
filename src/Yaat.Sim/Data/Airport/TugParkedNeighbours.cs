@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Yaat.Sim.Data.Airport;
 
 /// <summary>
@@ -121,7 +123,7 @@ public static class TugParkedNeighbours
             }
 
             var otherFootprint = AircraftFootprint.FromType(other.AircraftType);
-            if (IsWithinReachOfPath(mover, flown, other.Position, otherFootprint))
+            if (IsWithinReachOfPath(mover, flown, other.Position, otherFootprint, obstacleTowedNoseFirst: false))
             {
                 near.Add(NeighbourOf(other, otherFootprint));
             }
@@ -138,15 +140,55 @@ public static class TugParkedNeighbours
     /// <param name="flown">The flown moves.</param>
     /// <param name="position">Where the other aircraft stands.</param>
     /// <param name="footprint">The other aircraft's dimensions.</param>
+    /// <param name="obstacleTowedNoseFirst">The other aircraft is on a tug pull, so a tug and towbar lead its nose.</param>
     /// <returns>True when the path comes within reach.</returns>
-    internal static bool IsWithinReachOfPath(AircraftFootprint mover, IReadOnlyList<TugMoveTrace> flown, LatLon position, AircraftFootprint footprint)
+    internal static bool IsWithinReachOfPath(
+        AircraftFootprint mover,
+        IReadOnlyList<TugMoveTrace> flown,
+        LatLon position,
+        AircraftFootprint footprint,
+        bool obstacleTowedNoseFirst
+    )
     {
         double withinFt =
             GroundOutlineSize.Of(mover, towedNoseFirst: true).ReachFt
-            + GroundOutlineSize.Of(footprint, towedNoseFirst: false).ReachFt
+            + GroundOutlineSize.Of(footprint, towedNoseFirst: obstacleTowedNoseFirst).ReachFt
             + GroundOutlineSweep.WingtipBufferFt;
-        return flown.Any(t => t.Samples.Any(p => (GeoMath.DistanceNm(p.Position, position) * GeoMath.FeetPerNm) <= withinFt));
+        foreach (TugMoveTrace trace in flown)
+        {
+            if (trace.Samples.Count == 0)
+            {
+                continue;
+            }
+
+            if ((GeoMath.DistanceNm(trace.Samples[0].Position, position) * GeoMath.FeetPerNm) > (withinFt + TraceRadiusFt(trace)))
+            {
+                continue;
+            }
+
+            if (trace.Samples.Any(p => (GeoMath.DistanceNm(p.Position, position) * GeoMath.FeetPerNm) <= withinFt))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
+
+    /// <summary>The farthest any sample of <paramref name="trace"/> lies from its first sample, feet, computed once per trace.</summary>
+    private static double TraceRadiusFt(TugMoveTrace trace) =>
+        TraceRadii
+            .GetValue(
+                trace,
+                static t => new TraceRadius(
+                    t.Samples.Count == 0 ? 0.0 : t.Samples.Max(s => GeoMath.DistanceNm(t.Samples[0].Position, s.Position) * GeoMath.FeetPerNm)
+                )
+            )
+            .RadiusFt;
+
+    private sealed record TraceRadius(double RadiusFt);
+
+    private static readonly ConditionalWeakTable<TugMoveTrace, TraceRadius> TraceRadii = [];
 
     /// <summary>
     /// The first parked or held aircraft whose outline the aircraft already touches or overlaps where it stands, with

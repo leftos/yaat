@@ -1514,7 +1514,8 @@ public static partial class GroundConflictDetector
     /// through to the symmetric calls unchanged). Returns the pusher when that give-way took the pair, since the
     /// give-way then settled the pusher's limit itself (no limit when it lets the push continue); else null.
     /// A push still waiting on its stand for the other pusher is that pusher's tie-break loser instead
-    /// (<see cref="LetStandWaitYieldToPusher"/>), not a parked aircraft the pusher stops for.
+    /// (<see cref="LetStandWaitYieldToPusher"/>): the pusher goes on while its leg clears the waiting push and brakes at the
+    /// stop ring against it otherwise, naming it; the waiting push stays held by its stand wait either way.
     /// </summary>
     private static AircraftState? ResolvePushbackYield(
         AircraftState a,
@@ -1585,12 +1586,48 @@ public static partial class GroundConflictDetector
                 diagnosticLog?.Invoke(
                     $"    [Pushback] {waiting.Aircraft.Callsign} waits on its stand for pushback {goes.Aircraft.Callsign}, which goes"
                 );
-                LetTieBreakWinnerGo(goes, waiting, distFt, diagnosticLog);
+                double? heldKts = LetTieBreakWinnerGo(goes, waiting, distFt, diagnosticLog);
+                if (heldKts is { } limitKts)
+                {
+                    ShowTugMoveYield(goes.Aircraft, waiting.Aircraft, limitKts);
+                    WarnHeldForLateParked(goes.Aircraft, waiting.Aircraft, limitKts);
+                }
+
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="other"/> parked at its stand after <paramref name="mover"/>'s tow was accepted: the tow was planned
+    /// (<see cref="AircraftGroundOps.TowJudgedNeighbours"/> is set), the other aircraft is on its stand
+    /// (<see cref="StandPresence.IsParkedOnStandForOthers"/>, or parked), and the plan did not judge it. False for a tow the
+    /// planner did not build.
+    /// </summary>
+    private static bool IsLateParked(AircraftState mover, AircraftState other) =>
+        (mover.Ground.TowJudgedNeighbours is { } judged)
+        && (StandPresence.IsParkedOnStandForOthers(other) || (other.Phases?.CurrentPhase is AtParkingPhase))
+        && !judged.Contains(other.Callsign);
+
+    /// <summary>
+    /// Warns the RPO, once per tow (<see cref="AircraftGroundOps.TowHeldWarnings"/>), that a mover is held at a stop for a push
+    /// that parked after the mover's tow was accepted (<see cref="IsLateParked"/>) and waits on its stand for it: neither moves
+    /// until the mover is given a new PUSH, which is planned from where it stands round the waiting aircraft.
+    /// </summary>
+    private static void WarnHeldForLateParked(AircraftState mover, AircraftState waiting, double limitKts)
+    {
+        if ((limitKts > 0.0) || !IsLateParked(mover, waiting) || mover.Ground.TowHeldWarnings.Contains(waiting.Callsign))
+        {
+            return;
+        }
+
+        mover.Ground.SetTowHeldWarnings([.. mover.Ground.TowHeldWarnings, waiting.Callsign]);
+        string waitingAt = waiting.Ground.ParkingSpot ?? "its gate";
+        mover.PendingWarnings.Add(
+            $"{mover.Callsign} is held at {waitingAt} for {waiting.Callsign}, which waits at its gate: give {mover.Callsign} a new PUSH"
+        );
     }
 
     /// <summary>
@@ -1613,35 +1650,52 @@ public static partial class GroundConflictDetector
     /// for it, but — the pair kind being exclusive, so nothing else stops it — it does not push through that pusher either.
     /// It continues when the rest of its push leg clears the holder laterally (<see cref="PushLegClearanceFt"/>), and
     /// otherwise brakes to the stop ring against it as against a stationary aircraft, the same treatment
-    /// <see cref="TryResolveGiveWayToPushback"/> gives a pusher a mover holds for.
+    /// <see cref="TryResolveGiveWayToPushback"/> gives a pusher a mover holds for. A holder that parked at its stand after the
+    /// winner's tow was accepted (<see cref="IsLateParked"/>) is judged by the outline floor alone, as the planner judges a
+    /// parked neighbour, however far its leg passes. Returns the closing limit it applied, or null when the winner continues
+    /// unheld.
     /// </summary>
-    private static void LetTieBreakWinnerGo(PushbackParty winner, PushbackParty holder, double distFt, Action<string>? diagnosticLog)
+    private static double? LetTieBreakWinnerGo(PushbackParty winner, PushbackParty holder, double distFt, Action<string>? diagnosticLog)
     {
         if (winner.Direction is not { } pushDir)
         {
-            return;
+            return null;
         }
 
-        if (
-            (PushLegClearanceFt(winner.Aircraft, holder.Aircraft) is { } pushPathClearanceFt)
-            && (RequiredLateralClearanceFt(winner.Aircraft, holder.Aircraft) is { } requiredLateralFt)
-        )
+        var clearance = PushLegClearance.Of(winner.Aircraft, holder.Aircraft);
+        if (clearance.Clears && (clearance.LegFt is { } legFt) && !IsLateParked(winner.Aircraft, holder.Aircraft))
         {
-            if (pushPathClearanceFt > requiredLateralFt)
-            {
-                diagnosticLog?.Invoke(
-                    $"    [Pushback] {winner.Aircraft.Callsign} push path clears {holder.Aircraft.Callsign} by {pushPathClearanceFt:F0}ft, continues"
-                );
-                return;
-            }
+            diagnosticLog?.Invoke(
+                $"    [Pushback] {winner.Aircraft.Callsign} push path clears {holder.Aircraft.Callsign} by {legFt:F0}ft, continues"
+            );
+            return null;
+        }
 
+        if ((clearance.LegFt is { } pushPathClearanceFt) && (clearance.RequiredFt is { } requiredLateralFt))
+        {
             diagnosticLog?.Invoke(
                 $"    [Pushback] {winner.Aircraft.Callsign} push path passes {holder.Aircraft.Callsign} at "
                     + $"{pushPathClearanceFt:F0}ft < clear({requiredLateralFt:F0}ft)"
             );
         }
 
-        ApplyClosingLimit(winner.Aircraft, pushDir, holder.Aircraft, MovementState.Stationary, distFt, diagnosticLog);
+        return ApplyClosingLimit(winner.Aircraft, pushDir, holder.Aircraft, MovementState.Stationary, distFt, diagnosticLog);
+    }
+
+    /// <summary>
+    /// The tie-break winner's test of the rest of its push leg against the holder: the lateral clearance of its leg
+    /// (<see cref="PushLegClearanceFt"/>) and the clearance the pair needs (<see cref="RequiredLateralClearanceFt"/>), each
+    /// null when unknown. It clears (<see cref="Clears"/>) when both are known and the leg's clearance is the greater; the
+    /// winner then continues past the holder and otherwise brakes at the stop ring (<see cref="LetTieBreakWinnerGo"/>).
+    /// </summary>
+    private readonly record struct PushLegClearance(double? LegFt, double? RequiredFt)
+    {
+        /// <summary>True when the leg passes the holder with room to spare, so the winner continues unheld.</summary>
+        public bool Clears => (LegFt is { } legFt) && (RequiredFt is { } requiredFt) && (legFt > requiredFt);
+
+        /// <summary>The test of <paramref name="pusher"/>'s rest of push leg against <paramref name="holder"/>.</summary>
+        public static PushLegClearance Of(AircraftState pusher, AircraftState holder) =>
+            new(PushLegClearanceFt(pusher, holder), RequiredLateralClearanceFt(pusher, holder));
     }
 
     /// <summary>
@@ -2784,7 +2838,7 @@ public static partial class GroundConflictDetector
             ?? CategoryPerformance.TaxiSpeed(AircraftCategorization.Categorize(mover.AircraftType));
     }
 
-    private static void ApplyClosingLimit(
+    private static double? ApplyClosingLimit(
         AircraftState mover,
         double moveDir,
         AircraftState obstacle,
@@ -2796,7 +2850,10 @@ public static partial class GroundConflictDetector
         if (ComputeClosingLimit(mover, moveDir, obstacle, obstacleState, distFt, diagnosticLog) is { } result)
         {
             ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
+            return result.Limit;
         }
+
+        return null;
     }
 
     /// <summary>

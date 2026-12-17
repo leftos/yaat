@@ -75,6 +75,21 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? TowWaitsFor { get; init; }
 
+    /// <summary>
+    /// The callsigns the tow under way was planned against, in order; null for a tow the planner did not build and for no tow.
+    /// Optional — earlier snapshots restore none, as for a tow the planner did not build. An empty list is a planned tow that
+    /// was judged against no aircraft.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? TowJudgedNeighbours { get; init; }
+
+    /// <summary>
+    /// The callsigns of the aircraft waiting on their stands the tow under way has warned the RPO it is held for, in order; null
+    /// when there are none. Optional — earlier snapshots restore none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? TowHeldWarnings { get; init; }
+
     public required double ConflictBreakRemainingSeconds { get; init; }
     public double? SpeedLimit { get; init; }
 

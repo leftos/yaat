@@ -169,6 +169,33 @@ public class AircraftGroundOps
     public void SetTowWaitsFor(IEnumerable<string> callsigns) => TowWaitsFor = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The callsigns of every aircraft parked or held that the planner judged the tow under way against
+    /// (<see cref="TugPlan.JudgedNeighbours"/>), ignoring case: an aircraft at its stand that is not among them parked there after
+    /// the tow was accepted. Null for a tow the planner did not build, never empty for want of a plan. Set when a tow is
+    /// installed or re-planned mid-push, and cleared with <see cref="TowTightPasses"/> when the tow ends. Out of the plain JSON
+    /// form; a snapshot carries it (<see cref="AircraftGroundOpsDto.TowJudgedNeighbours"/>).
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string>? TowJudgedNeighbours { get; private set; }
+
+    /// <summary>Sets <see cref="TowJudgedNeighbours"/>, frozen once here.</summary>
+    /// <param name="callsigns">The callsigns the plan was judged against; null for a tow the planner did not build.</param>
+    public void SetTowJudgedNeighbours(IEnumerable<string>? callsigns) =>
+        TowJudgedNeighbours = callsigns?.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The callsigns of the aircraft waiting on their stands the tow under way has warned the RPO it is held for, ignoring case,
+    /// so each warning is given once per tow (<see cref="GroundConflictDetector"/>). Cleared with <see cref="TowWaitsFor"/> when
+    /// the tow ends. Out of the plain JSON form; a snapshot carries it (<see cref="AircraftGroundOpsDto.TowHeldWarnings"/>).
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string> TowHeldWarnings { get; private set; } = FrozenSet<string>.Empty;
+
+    /// <summary>Sets <see cref="TowHeldWarnings"/>, frozen once here.</summary>
+    /// <param name="callsigns">The callsigns already warned of; empty for none.</param>
+    public void SetTowHeldWarnings(IEnumerable<string> callsigns) => TowHeldWarnings = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// The row clearances the tow under way has measured against its neighbours, reused tick after tick by
     /// <see cref="GroundConflictDetector"/> and forgotten when <see cref="TowRowAnchor"/> changes. Not snapshotted: each is
     /// a pure function of its inputs, measured again after a restore.
@@ -490,6 +517,8 @@ public class AircraftGroundOps
             TowRowAnchor = TowRowAnchor?.ToSnapshot(),
             TowTightPasses = TowTightPasses.Count == 0 ? null : [.. TowTightPasses.Order(StringComparer.Ordinal)],
             TowWaitsFor = TowWaitsFor.Count == 0 ? null : [.. TowWaitsFor.Order(StringComparer.Ordinal)],
+            TowJudgedNeighbours = TowJudgedNeighbours is null ? null : [.. TowJudgedNeighbours.Order(StringComparer.Ordinal)],
+            TowHeldWarnings = TowHeldWarnings.Count == 0 ? null : [.. TowHeldWarnings.Order(StringComparer.Ordinal)],
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
             AutoYieldTarget = AutoYieldTarget,
@@ -548,6 +577,8 @@ public class AircraftGroundOps
             TowRowAnchor = dto.TowRowAnchor is { } towRowAnchor ? TugRowAnchor.FromSnapshot(towRowAnchor) : null,
             TowTightPasses = (dto.TowTightPasses ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             TowWaitsFor = (dto.TowWaitsFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TowJudgedNeighbours = dto.TowJudgedNeighbours?.ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TowHeldWarnings = (dto.TowHeldWarnings ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,
             AutoYieldTarget = dto.AutoYieldTarget,

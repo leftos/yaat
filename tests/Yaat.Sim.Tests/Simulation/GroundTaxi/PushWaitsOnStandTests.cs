@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.LiveTraffic;
+using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Pilot;
 using Yaat.Sim.Simulation;
@@ -13,11 +15,10 @@ namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 /// <summary>
 /// A push off a stand that has not moved yet is a parked aircraft to everyone else: traffic passes it as it passes one parked
 /// there, another push is planned round it as round one at its stand, an arrival is not given its gate, and the gate stays its
-/// own until the tug first moves it. Real SFO stands and taxiways, B738s.
+/// own until the tug first moves it. Real SFO stands and taxiways, each stand's real aircraft type.
 /// </summary>
 public class PushWaitsOnStandTests(ITestOutputHelper output)
 {
-    private const string Type = "B738";
     private const string Pusher = "UAL462";
     private const string Other = "UAL300";
     private const string Stand = "D2";
@@ -41,6 +42,9 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     /// <summary>The layout node in SFO's D alley from which a taxi on A leaves D2's path and crosses it again.</summary>
     private const int AlleyNodeCrossingBack = 501;
 
+    /// <summary>The layout node on taxiway A a FOLLOWG lead stands at for the follow route to cross D2's path again.</summary>
+    private const int FollowLeadNode = 69;
+
     private const double UsualFloorFt = GroundOutlineSweep.WingtipBufferFt - GroundOutlineSweep.OutlineClearanceSlackFt;
 
     /// <summary>The stand D2's tow to a stand ends on.</summary>
@@ -49,7 +53,12 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     /// <summary>The live-traffic shadow standing in D2's push path.</summary>
     private const string ShadowCallsign = "SWA900";
 
-    /// <summary>The aircraft on D2, pushed into the alley and cleared to taxi, points at D3, which pushes after it.</summary>
+    /// <summary>The layout node and heading where an aircraft being pulled puts only its tug into D2's push path.</summary>
+    private const int PullingFoulingNode = 500;
+
+    private const double PullingFoulingHeading = 60.0;
+
+    /// <summary>The aircraft on D5, pushed into the alley and cleared to taxi, points at D4, which pushes after it.</summary>
     [Fact]
     public void TaxiingAircraftPointingAtAnUnmovedPush_IsLimitedAsBesideTheSameAircraftParked()
     {
@@ -58,7 +67,7 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
             return;
         }
 
-        (AircraftState pusher, AircraftState mover) = Stage(ground, "D3", "D2");
+        (AircraftState pusher, AircraftState mover) = Stage(ground, "D4", "D5");
         CommandResult first = ground.Engine.SendCommand(Other, "PUSH");
         Assert.True(first.Success, first.Message);
         TickUntil(ground, () => mover.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
@@ -70,6 +79,7 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         }
 
         (double? Limit, string? Target) parked = Limits(ground, mover, pusher);
+        Assert.True(parked.Limit is not null, $"parked reading has no limit: {parked}");
         CommandResult push = ground.Engine.SendCommand(Pusher, Push);
         Assert.True(push.Success, push.Message);
         Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
@@ -117,14 +127,14 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
             return;
         }
 
-        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, Type, Stand);
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, TypeFor(Stand), Stand);
         pusher.Ground.ParkingSpot = Stand;
         Send(ground, Pusher, Push);
         LatLon at = ground.Layout.Nodes[AlleyNodeBeyondReversal].Position;
         double speedKts = moving ? 5.0 : 0.0;
         AircraftState shadow = LiveTrafficKinematics.CreateShadow(
             ShadowCallsign,
-            Type,
+            TypeFor(Stand),
             new LiveTrafficSample(0, at.Lat, at.Lon, 13, speedKts, 118.0, 0, LiveTrafficSource.Asdex, 4521),
             new AircraftFlightPlan { HasFlightPlan = true }
         );
@@ -399,9 +409,9 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         }
 
         (AircraftState pusher, AircraftState holder) = Stage(ground);
-        AircraftState third = SfoGroundHarness.SpawnParked(ground, Third, Type, "D4");
-        third.Ground.ParkingSpot = "D4";
         PushIntoTheAlley(ground, holder);
+        AircraftState third = SfoGroundHarness.SpawnParked(ground, Third, TypeFor("D4"), "D4");
+        third.Ground.ParkingSpot = "D4";
         var watch = new GapWatch(pusher, holder, third);
         Send(ground, Pusher, Push);
         Tick(ground, WaitSeconds, watch);
@@ -571,6 +581,382 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         );
     }
 
+    /// <summary>A non-shadow aircraft with no current phase, at rest in the push path, is waited for, not passed as a shadow.</summary>
+    [Fact]
+    public void PhaselessNonShadowAtRestInThePushPath_IsWaitedFor()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, "B737", Stand);
+        pusher.Ground.ParkingSpot = Stand;
+        Send(ground, Pusher, Push);
+        AircraftState holder = SfoGroundHarness.SpawnAt(
+            ground,
+            Other,
+            "B38M",
+            (ground.Layout.Nodes[AlleyNodeBeyondReversal], new TrueHeading(118.0)),
+            new HoldingInPositionPhase()
+        );
+        holder.Phases = null;
+        Assert.False(holder.IsShadow);
+        Assert.Null(holder.Phases?.CurrentPhase);
+
+        GroundConflictDetector.ApplySpeedLimits([pusher, holder], ground.Layout);
+        Assert.Contains(Other, pusher.Ground.TowWaitsFor);
+        Assert.Equal(0.0, pusher.Ground.SpeedLimit);
+    }
+
+    /// <summary>
+    /// A FOLLOWG follower whose follow route leaves D2's push path and crosses it again keeps D2's push waiting until the last
+    /// crossing is behind it.
+    /// </summary>
+    [Fact]
+    public void FollowGroundRouteCrossingBack_ThePushWaitsUntilTheLastCrossingIsPassed()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, "B737", Stand);
+        pusher.Ground.ParkingSpot = Stand;
+        AircraftState holder = SfoGroundHarness.SpawnAt(
+            ground,
+            Other,
+            "B38M",
+            (ground.Layout.Nodes[AlleyNodeCrossingBack], new TrueHeading(177.0)),
+            new HoldingInPositionPhase()
+        );
+        GroundNode leadNode = ground.Layout.Nodes[FollowLeadNode];
+        SfoGroundHarness.SpawnAt(
+            ground,
+            Third,
+            "B38M",
+            (leadNode, TaxiCoverageRunner.TaxiwayDepartureHeading(ground.Layout, leadNode)),
+            new HoldingInPositionPhase()
+        );
+        Send(ground, Other, $"FOLLOWG {Third}");
+        Send(ground, Pusher, Push);
+        var watch = new GapWatch(pusher, holder);
+        List<TugMove> moves = [.. pusher.Phases!.Phases.OfType<PushbackPhase>().Select(p => p.Move)];
+        bool poseWasFoul = false;
+        bool poseCleared = false;
+        var trace = new System.Text.StringBuilder();
+        for (int s = 0; (s < BudgetSeconds) && !poseCleared; s++)
+        {
+            Tick(ground, 1, watch);
+            bool foulsNow = FirstFoulFt(pusher, moves, holder) is not null;
+            poseWasFoul |= foulsNow;
+            poseCleared = poseWasFoul && !foulsNow;
+            trace.Append(foulsNow ? '#' : '.');
+        }
+
+        Assert.True(
+            poseCleared,
+            $"test setup: the holder's pose never left the push path: {trace} holder={holder.Phases?.CurrentPhase?.Name} moved={MovedFt(holder, watch.Start):F0}ft pushed={MovedFt(pusher, watch.Start):F0}ft waits=[{string.Join(",", pusher.Ground.TowWaitsFor)}]"
+        );
+        Tick(ground, 2, watch);
+        string state =
+            $"{pusher.Callsign} {pusher.Phases?.CurrentPhase?.Name} moved={MovedFt(pusher, watch.Start):F1}ft waits=[{string.Join(",", pusher.Ground.TowWaitsFor)}]";
+        output.WriteLine(state);
+        Assert.True(pusher.Ground.TowWaitsFor.Contains(Other), $"push released while the follow route still crosses its path: {state}");
+        Assert.True(MovedFt(pusher, watch.Start) < 0.1, $"push moved while the follow route still crosses its path: {state}");
+    }
+
+    /// <summary>
+    /// A real SFO curved fillet on taxiway A comes into D2's push path where its straight chord does not: a route holding it
+    /// keeps the push waiting.
+    /// </summary>
+    [Fact]
+    public void CurvedRouteEdgeComingIntoThePushPath_KeepsThePushWaiting()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        GroundArc? arc = ground.Layout.Arcs.FirstOrDefault(a =>
+            a.MatchesTaxiway("A") && a.MatchesTaxiway("T5A") && a.Nodes.Any(n => n.Id == AlleyNodeAheadOfPull)
+        );
+        Assert.NotNull(arc);
+        var edge = new DirectionalEdge
+        {
+            Edge = arc,
+            FromNode = arc.Nodes[0],
+            ToNode = arc.Nodes[1],
+        };
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, "B737", Stand);
+        pusher.Ground.ParkingSpot = Stand;
+        Send(ground, Pusher, Push);
+        AircraftState holder = SfoGroundHarness.SpawnAt(
+            ground,
+            Other,
+            "B38M",
+            (edge.FromNode, new TrueHeading(edge.DepartureBearing)),
+            new HoldingInPositionPhase()
+        );
+        holder.Ground.AssignedTaxiRoute = new TaxiRoute
+        {
+            Segments = [new TaxiRouteSegment { Edge = edge, TaxiwayName = "A" }],
+            HoldShortPoints = [],
+            CurrentSegmentIndex = 0,
+        };
+        pusher.Ground.SetTowWaitsFor([Other]);
+
+        GroundConflictDetector.ApplySpeedLimits([pusher, holder], ground.Layout);
+        Assert.Contains(Other, pusher.Ground.TowWaitsFor);
+        Assert.Equal(0.0, pusher.Ground.SpeedLimit);
+    }
+
+    /// <summary>
+    /// An aircraft being pulled past D2's stand in only its tug's outline is waited for: the outline of a waited-for aircraft
+    /// that is itself being pulled includes its tug.
+    /// </summary>
+    [Fact]
+    public void AircraftBeingPulled_TugOutlineInThePushPath_IsWaitedFor()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, "B737", Stand);
+        pusher.Ground.ParkingSpot = Stand;
+        Send(ground, Pusher, Push);
+        LatLon pullEnd = ground.Layout.Nodes[AlleyNodeBeyondReversal].Position;
+        AircraftState pulled = SfoGroundHarness.SpawnAt(
+            ground,
+            Other,
+            "B38M",
+            (ground.Layout.Nodes[PullingFoulingNode], new TrueHeading(PullingFoulingHeading)),
+            new HoldingInPositionPhase()
+        );
+        pulled.Phases = new PhaseList();
+        pulled.Phases.Add(
+            new PushbackPhase
+            {
+                Move = TugMove.ToPoint(PushbackLegKind.Pull, pullEnd),
+                PlannedEnd = pullEnd,
+                StartsAtStand = false,
+                ContinuesIntoNextMove = false,
+                ContinuesStandPushOff = false,
+            }
+        );
+        pulled.Phases.Start(CommandDispatcher.BuildMinimalContext(pulled, ActiveRunways.Empty, ground.Layout));
+        Assert.IsType<PushbackPhase>(pulled.Phases?.CurrentPhase);
+        Assert.Equal(PushbackLegKind.Pull, Assert.IsType<PushbackPhase>(pulled.Phases?.CurrentPhase).Move.Kind);
+
+        GroundConflictDetector.ApplySpeedLimits([pusher, pulled], ground.Layout);
+        Assert.Contains(Other, pusher.Ground.TowWaitsFor);
+        Assert.Equal(0.0, pusher.Ground.SpeedLimit);
+    }
+
+    /// <summary>
+    /// G pushes off C5 to spot 5A while D1 stands empty; an arrival parks at D1 30 s after G first moves, so G's plan never
+    /// saw it, and D1's push lists G because G's push path fouls D1's. G's remaining push cannot pass D1 above the usual floor,
+    /// so both stay: G is held for D1, D1 waits on its stand for G, and G is warned once to be given a new PUSH.
+    /// </summary>
+    [Fact]
+    public void ArrivalParkingAfterThePushWasAccepted_BothStayAndTheMoverIsWarned()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        LateParked staged = StageLateParked(ground, ("C5", "B739", "PUSH $5A"), ("D1", "B38M"), 30);
+        (AircraftState g, AircraftState p) = (staged.Mover, staged.Waiting);
+        bool alwaysListed = true;
+        for (int s = 0; s < 600; s++)
+        {
+            ground.Engine.TickOneSecond();
+            staged.Watch.Sample();
+            alwaysListed &= p.Ground.TowWaitsFor.Contains(Pusher);
+        }
+
+        string waited = Describe(staged, "after 600s");
+        output.WriteLine(waited);
+        Assert.True(alwaysListed, $"D1's push stopped listing C5's: {waited}");
+        Assert.Contains(Pusher, p.Ground.TowWaitsFor);
+        Assert.True(StandPresence.PushWaitsOnStand(p), waited);
+        Assert.IsType<PushbackPhase>(g.Phases?.CurrentPhase);
+        Assert.Equal(0.0, g.Ground.SpeedLimit);
+        Assert.Equal(Other, g.Ground.AutoYieldTarget);
+        Assert.True(staged.Watch.ClosestFt >= UsualFloorFt, waited);
+        Assert.Equal([HeldWarning("D1")], staged.Warnings.Where(w => w.StartsWith(Pusher, StringComparison.Ordinal)));
+
+        CommandResult again = ground.Engine.SendCommand(Pusher, "PUSH $5A");
+        output.WriteLine($"{Pusher} PUSH $5A while held: {again.Success} \"{again.Message}\"");
+        Assert.Equal((false, "Unable, the move to spot 5A would swing into UAL300 at D1. To force it: PUSHF $5A"), (again.Success, again.Message));
+    }
+
+    /// <summary>
+    /// G pushes off F7 while F8 stands empty; an arrival parks at F8 15 s after G first moves. G's remaining push passes F8 above
+    /// the usual floor, so G finishes; F8's push waits on its stand for it while G is in its way, and then pushes; no warning
+    /// is given.
+    /// </summary>
+    [Fact]
+    public void ArrivalParkingAfterThePushWasAccepted_ClearOfTheRestOfThePush_MoverFinishesThenTheOtherPushes()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        LateParked staged = StageLateParked(ground, ("F7", "E75L", "PUSH"), ("F8", "E75L"), 15);
+        (AircraftState g, AircraftState p) = (staged.Mover, staged.Waiting);
+        bool listed = false;
+        bool gStoppedForP = false;
+        bool pMovedWhileListed = false;
+        LatLon pStart = p.Position;
+        int? gDoneAt = null;
+        for (int s = 0; s < 300; s++)
+        {
+            ground.Engine.TickOneSecond();
+            staged.Watch.Sample();
+            listed |= p.Ground.TowWaitsFor.Contains(Pusher);
+            gStoppedForP |= (g.Ground.SpeedLimit == 0.0) && (g.Ground.AutoYieldTarget == Other) && (g.Phases?.CurrentPhase is PushbackPhase);
+            gDoneAt ??= g.Phases?.CurrentPhase is PushbackPhase ? null : s;
+            pMovedWhileListed |= (MovedFt(p, pStart) > 0.1) && p.Ground.TowWaitsFor.Contains(Pusher);
+        }
+
+        string done = Describe(staged, $"G done at {gDoneAt}");
+        output.WriteLine(done);
+        Assert.True(listed, $"F8's push never listed F7's: {done}");
+        Assert.False(gStoppedForP, done);
+        Assert.True(gDoneAt is not null, done);
+        Assert.False(pMovedWhileListed, $"F8's push left its stand while it waited for F7's: {done}");
+        Assert.IsNotType<PushbackPhase>(p.Phases?.CurrentPhase);
+        Assert.True(staged.Watch.ClosestFt >= UsualFloorFt, done);
+        Assert.DoesNotContain(staged.Warnings, w => w.StartsWith(Pusher, StringComparison.Ordinal) && w.Contains(Other, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// G pushes off E2 onto T7B; an arrival parks at E3K the second G first moves, inside the rest of G's push. G is held
+    /// above the usual floor rather than passing E3K's waiting push closer, both stay, and G is warned once.
+    /// </summary>
+    [Fact]
+    public void ArrivalParkingAsThePushMoves_InsideTheRestOfThePush_IsPassedNoCloserThanTheFloor()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        LateParked staged = StageLateParked(ground, ("E2", "E75L", "PUSH T7B"), ("E3K", "E75L"), 0);
+        (AircraftState g, AircraftState p) = (staged.Mover, staged.Waiting);
+        for (int s = 0; s < 600; s++)
+        {
+            ground.Engine.TickOneSecond();
+            staged.Watch.Sample();
+        }
+
+        string waited = Describe(staged, "after 600s");
+        output.WriteLine(waited);
+        Assert.True(staged.Watch.ClosestFt >= UsualFloorFt, waited);
+        Assert.IsType<PushbackPhase>(g.Phases?.CurrentPhase);
+        Assert.True(StandPresence.PushWaitsOnStand(p), waited);
+        Assert.Equal([HeldWarning("E3K")], staged.Warnings.Where(w => w.StartsWith(Pusher, StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// A new PUSH on a push under way: refused while the tow moves, and while a push has not moved off its stand; once a tow
+    /// that has moved is held at a stop, planned from where the aircraft stands and answered by the planner, here with its
+    /// reason for having no plan.
+    /// </summary>
+    [Fact]
+    public void NewPushDuringAPush_RefusedWhileMovingOrUnmoved_PlannedWhenHeldAtAStop()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState g = SfoGroundHarness.SpawnParked(ground, Pusher, "E75L", "E2");
+        g.Ground.ParkingSpot = "E2";
+        Send(ground, Pusher, "PUSH T7B");
+        TickUntil(ground, () => g.Phases?.CurrentPhase is not PushbackPhase { HasMoved: false });
+        ground.Engine.TickOneSecond();
+        Assert.True(
+            (g.Phases?.CurrentPhase is PushbackPhase { HasMoved: true }) && (g.Ground.SpeedLimit != 0.0),
+            $"test setup: the push is not moving: {g.Phases?.CurrentPhase?.Name} limit={g.Ground.SpeedLimit}"
+        );
+        AssertPushRefused(ground, Pusher, "PUSH T7B");
+
+        AircraftState p = SfoGroundHarness.SpawnParked(ground, Other, "E75L", "E3K");
+        p.Ground.ParkingSpot = "E3K";
+        Send(ground, Other, "PUSH");
+        TickUntil(ground, () => (g.Ground.SpeedLimit == 0.0) && (g.Ground.AutoYieldTarget == Other));
+        Assert.True(
+            (g.Phases?.CurrentPhase is PushbackPhase { HasMoved: true }) && (g.Ground.SpeedLimit == 0.0),
+            $"test setup: the push is not held at a stop: {g.Phases?.CurrentPhase?.Name} limit={g.Ground.SpeedLimit}"
+        );
+        Assert.True(StandPresence.PushWaitsOnStand(p) && (p.Ground.SpeedLimit == 0.0), "test setup: E3K's push does not wait on its stand");
+        AssertPushRefused(ground, Other, "PUSH");
+
+        CommandResult held = ground.Engine.SendCommand(Pusher, "PUSH T7B");
+        output.WriteLine($"{Pusher} PUSH T7B while held: {held.Success} \"{held.Message}\"");
+        Assert.Equal((false, "Unable, taxiway T7B is not behind the aircraft"), (held.Success, held.Message));
+    }
+
+    /// <summary>A G push off one stand, moved, and a P aircraft parked on another a given time after G first moved, then given a bare PUSH.</summary>
+    private sealed record LateParked(AircraftState Mover, AircraftState Waiting, GapWatch Watch, List<string> Warnings);
+
+    /// <summary>
+    /// G parked at its stand is given its push; once it first moves and a further delay has passed, P is spawned parked at its
+    /// stand clear of G's outline floor and given a bare PUSH. Every warning the engine emits from then on is collected.
+    /// </summary>
+    private LateParked StageLateParked(
+        SfoGround ground,
+        (string Stand, string Type, string Command) mover,
+        (string Stand, string Type) waiting,
+        int delaySeconds
+    )
+    {
+        AircraftState g = SfoGroundHarness.SpawnParked(ground, Pusher, mover.Type, mover.Stand);
+        g.Ground.ParkingSpot = mover.Stand;
+        Send(ground, Pusher, mover.Command);
+        TickUntil(ground, () => g.Phases?.CurrentPhase is not PushbackPhase { HasMoved: false });
+        for (int s = 0; s < delaySeconds; s++)
+        {
+            ground.Engine.TickOneSecond();
+        }
+
+        Assert.IsType<PushbackPhase>(g.Phases?.CurrentPhase);
+        AircraftState p = SfoGroundHarness.SpawnParked(ground, Other, waiting.Type, waiting.Stand);
+        p.Ground.ParkingSpot = waiting.Stand;
+        Assert.True(GroundOutline.ClearanceBetween(g, false, p) >= UsualFloorFt, "test setup: the arrival parked inside G's outline floor");
+        var watch = new GapWatch(g, p);
+        watch.Sample();
+        List<string> warnings = [];
+        ground.Engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        Send(ground, Other, "PUSH");
+        return new LateParked(g, p, watch, warnings);
+    }
+
+    /// <summary>The amber warning the held mover is given once, naming the stand the other push waits on.</summary>
+    private static string HeldWarning(string waitingStand) =>
+        $"{Pusher} is held at {waitingStand} for {Other}, which waits at its gate: give {Pusher} a new PUSH";
+
+    private static string Describe(LateParked staged, string when)
+    {
+        (AircraftState g, AircraftState p) = (staged.Mover, staged.Waiting);
+        return $"{when}: {Pusher} {g.Phases?.CurrentPhase?.Name} limit={g.Ground.SpeedLimit} yield={g.Ground.AutoYieldTarget ?? "none"}; "
+            + $"{Other} {p.Phases?.CurrentPhase?.Name} limit={p.Ground.SpeedLimit} waits=[{string.Join(",", p.Ground.TowWaitsFor)}]; "
+            + $"closest {staged.Watch.ClosestFt.ToString("F1", CultureInfo.InvariantCulture)} ft; warnings [{string.Join(" | ", staged.Warnings)}]";
+    }
+
+    private void AssertPushRefused(SfoGround ground, string callsign, string command)
+    {
+        CommandResult result = ground.Engine.SendCommand(callsign, command);
+        output.WriteLine($"{callsign} {command}: {result.Success} \"{result.Message}\"");
+        Assert.False(result.Success, $"{command} was accepted");
+        Assert.Equal("Unable, only face/tail amendment accepted during pushback", result.Message);
+    }
+
     /// <summary>
     /// The D2 push waits for D3's aircraft in the alley, optionally restored mid-wait: the second it first moves after D3's
     /// taxi, and its end pose.
@@ -629,12 +1015,13 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     /// <summary>The other aircraft holding in position at a layout node, nose on the given true heading, and the pusher on its stand.</summary>
     private static (AircraftState Pusher, AircraftState Other) StageHolding(SfoGround ground, string stand, int nodeId, double headingDeg)
     {
-        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, Type, stand);
+        string type = TypeFor(stand);
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, type, stand);
         pusher.Ground.ParkingSpot = stand;
         AircraftState other = SfoGroundHarness.SpawnAt(
             ground,
             Other,
-            Type,
+            type,
             (ground.Layout.Nodes[nodeId], new TrueHeading(headingDeg)),
             new HoldingInPositionPhase()
         );
@@ -643,7 +1030,7 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
 
     private static double? FirstFoulFt(AircraftState pusher, IReadOnlyList<TugMove> moves, AircraftState other, bool withTug = true)
     {
-        var footprint = AircraftFootprint.FromType(Type);
+        var footprint = AircraftFootprint.FromType(pusher.AircraftType);
         var start = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees);
         IReadOnlyList<TugMoveTrace> traces = TugKinematics.Simulate(start, moves, footprint, TugMovePlanner.StepFt).Moves;
         if (!withTug)
@@ -763,12 +1150,25 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
 
     private static (AircraftState Pusher, AircraftState Other) Stage(SfoGround ground, string stand, string otherStand)
     {
-        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, Type, stand);
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, TypeFor(stand), stand);
         pusher.Ground.ParkingSpot = stand;
-        AircraftState other = SfoGroundHarness.SpawnParked(ground, Other, Type, otherStand);
+        AircraftState other = SfoGroundHarness.SpawnParked(ground, Other, TypeFor(otherStand), otherStand);
         other.Ground.ParkingSpot = otherStand;
         return (pusher, other);
     }
+
+    /// <summary>The aircraft type that really uses <paramref name="stand"/> at SFO.</summary>
+    private static string TypeFor(string stand) =>
+        stand switch
+        {
+            "D2" => "B737",
+            "D3" => "B38M",
+            "D4" => "B38M",
+            "D5" => "A320",
+            "D15" => "A319",
+            "E5" => "B39M",
+            _ => throw new ArgumentOutOfRangeException(nameof(stand), stand, "stand has no staged real aircraft type"),
+        };
 
     private static void TickUntil(SfoGround ground, Func<bool> done)
     {
