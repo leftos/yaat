@@ -116,15 +116,21 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// A referral clause flown as if the departure it names were assigned: the SID by its id, else by its name; R6 when the
-    /// navigation data carries neither, R17 when the SID has no transition for the runway. The SID is read at index 0 of the
+    /// A referral clause flown as if the departure it names were assigned: the SID by its id, else by its name. R20 first when the
+    /// flight plan names no departure airport, R6 when the navigation data carries neither, R17 when the SID has no transition for
+    /// the runway or builds no route from it. The SID is read at index 0 of the
     /// filed route when the route leads with it; another filed SID leading the route is dropped.
     /// </summary>
     private static OdpResolution ResolveReferral(AircraftState aircraft, OdpReferralEntry referral, string runway, OdpPlace place)
     {
+        if (string.IsNullOrEmpty(aircraft.FlightPlan.Departure))
+        {
+            string? named = referral.SidId ?? referral.Name?.Replace(" ", "", StringComparison.Ordinal);
+            return Refused($"The {named} departure needs a departure airport in the flight plan");
+        }
+
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        string airport = aircraft.FlightPlan.Departure ?? place.Airport;
-        CifpSidProcedure? sid = FindReferralSid(navDb, airport, referral, out ProcedureSource? source);
+        CifpSidProcedure? sid = FindReferralSid(navDb, aircraft.FlightPlan.Departure, referral, out ProcedureSource? source);
         if (sid is null)
         {
             return Refused(
@@ -141,15 +147,8 @@ internal static class OdpRouteResolver
 
         string[] tokens = ReferralRouteTokens(aircraft, navDb, sid, out int sidTokenIndex);
         DepartureRouteResult? route = DepartureClearanceHandler.BuildSidRoute(aircraft, sid, source, tokens, sidTokenIndex);
-        return (route is null) ? Refused(NoSidRoute(aircraft, sid.ProcedureId, noTransition)) : new OdpResolution(route, null, sid.ProcedureId);
+        return (route is null) ? Refused(noTransition) : new OdpResolution(route, null, sid.ProcedureId);
     }
-
-    /// <summary>
-    /// Why a SID that serves the runway built no route: R20 when the flight plan names no departure airport, else R17
-    /// (<paramref name="noTransition"/>).
-    /// </summary>
-    private static string NoSidRoute(AircraftState aircraft, string sidId, string noTransition) =>
-        string.IsNullOrEmpty(aircraft.FlightPlan.Departure) ? $"The {sidId} departure needs a departure airport in the flight plan" : noTransition;
 
     private static CifpSidProcedure? FindReferralSid(NavigationDatabase navDb, string airport, OdpReferralEntry referral, out ProcedureSource? source)
     {

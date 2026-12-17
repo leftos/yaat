@@ -749,11 +749,14 @@ public class CtoOdpTests
         );
     }
 
-    [Fact]
-    public void Auburn7_ReferralOdp_NoDepartureAirportInTheFlightPlan_IsRefused()
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Auburn7_ReferralOdp_NoDepartureAirportInTheFlightPlan_IsRefused(string? departure)
     {
         AircraftState ac = Spawn("KAUN", "I S P 7 MYV");
-        ac.FlightPlan.Departure = null!;
+        // The null row forces a state the non-nullable Departure forbids; "" is the flight plan's own "no departure".
+        ac.FlightPlan.Departure = departure!;
 
         AssertRefused(ac, "CTO ODP7", "The YUBBA1 departure needs a departure airport in the flight plan", null);
     }
