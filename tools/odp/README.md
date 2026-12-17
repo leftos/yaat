@@ -110,7 +110,7 @@ The parser reads every `<VOL>.json` the extractor wrote for a cycle (a folder wi
 ```
 SW-2: 211 clauses, 211 parsed (100.0%), 0 partial (0.0%), 0 unparsed (0.0%)
 ...
-TOTAL: 3200 clauses, 3126 parsed (97.7%), 70 partial (2.2%), 4 unparsed (0.1%)
+TOTAL: 3200 clauses, 3123 parsed (97.6%), 73 partial (2.3%), 4 unparsed (0.1%)
 top remainder patterns (remainders, airports, pattern):
      10    5  ID
 ```
@@ -128,7 +128,7 @@ A clause:
 | `runway` | The runway key from `departure_by_runway` (`"30"`, `"28R"`, `"ALL"`). A runway with two clauses has two clause records, in order. An airport-level referral with no `"ALL"` clause becomes an `"ALL"` clause carrying it. |
 | `text` | The clause as the extractor wrote it, runway prefix included. |
 | `status` | `parsed`: every word except filler went into a leg or a field, and no guard fired. `partial`: legs or fields came out but words remain, or a guard fired. `unparsed`: nothing came out. |
-| `guards` | Why a clause whose words were all read still cannot be flown as coded: `dangling_thence` (a "thence…" nothing follows, its shared tail missing), `vm_before_leg` (a heading leg with no altitude that another leg follows: no path terminator ends it). Any guard makes the clause `partial`. |
+| `guards` | Why a clause whose words were all read still cannot be flown as coded: `dangling_thence` (a "thence…" nothing follows, its shared tail missing, in the IFR path, or in a VCOA path with no shared tail), `vm_before_leg` (a heading leg with no altitude that another leg follows: no path terminator ends it), `hold_without_pattern` (a climb in a hold whose pattern the text never gives; a VCOA hold takes the pattern the IFR text gives at the same fix). Any guard makes the clause `partial`. |
 | `legs` | The coded legs in flying order (below). |
 | `on_course` | True when the text ends on course after the last leg ("before proceeding on course", "for direction of flight", "before turning", "then as filed", ...). |
 | `heading_range` | `{"from", "to", "clockwise", "turn", "altitude", "leg"}` when the controller assigns the heading ("climb on a heading between 100° CW to 325° from DER", "diverse departures authorized 300° to 120° CW"). `turn` is the turn the text gives, `altitude` the "to ALT" that follows. A second range joined by "or" goes in `notes` as `heading_range`. |
@@ -159,12 +159,15 @@ Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"M
 | heading H to NAV nn DME | `VD` |
 | direct FIX | `DF` |
 | intercept / via / on / and NAV R-NNN [outbound] to FIX | `CF` course NNN to FIX |
+| NAV R-NNN westbound / northeast bound (no fix) | the course the direction word gives along the radial: R-088 westbound is 268, R-231 northeast bound is 051; the radial when the word agrees with it within 90°. A direction in "until established on R-336 southeast bound" sets that leg's course the same way |
+| ... R-297 to 7200, then right turn to intercept R-297 to BKE | two legs: `CA` to 7200, then `CF` to BKE with the turn. A radial named again without "intercept" ("... to 7000. All aircraft proceed on R-221 to GLL") is the same leg |
+| climb to airway MEA for direction of flight direct YAK | "for direction/route of flight" before a leg qualifies the altitude; it is not on course |
 | NAV R-NNN to NAV, NAV R-NNN inbound, NAV R-NNN direct NAV | `CF` course NNN+180 to the navaid |
 | NAV R-NNN to ALT, no fix | `CA` |
 | NAV R-NNN to NAV nn DME | `CD` |
 | a radial named again ("intercept TFD R-063, then via R-063 to TFD") | the same leg |
 | NNN° bearing from / on course NNN° | `CF` course NNN, ended by the fix that follows; "bearing to NDB" ends at the NDB |
-| a course with no fix and no altitude | `CI` when a leg follows, else `FM` |
+| a course with no fix and no altitude | `CI` when a leg of its own group follows, else `FM` (a branch's last course leg is `FM`; the shared legs before the groups lead into them) |
 | intercept V27 / V-23/T-261 / V107-301 | a course leg with `course` `null` and note `intercept_airway` (the loader takes the airway's course); `CF` when a fix follows, else `FM` |
 | cross FIX at or above ALT, depart FIX at or above ALT, at or above / at/above / at or below ALT, MCA ALT | the altitude of that fix's leg (or the last leg) |
 | cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes` |
@@ -179,7 +182,7 @@ Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"M
 | NA, departure NA at night, NA-Terrain | note `not_authorised` (+ `reason`) |
 | diverse departure(s) NA / authorized | note `diverse_departure` |
 | min climb of 320'/NM to 5100 for all other courses | note `climb_gradient` (a `std w/min climb` reaches the parser as `takeoff_minimums`) |
-| do not exceed 200 KIAS until ... (until established on R-NNN: on the leg before the R-NNN leg) | the last leg's `speed_max_kias`, note `speed_max_kias` + `until` |
+| do not exceed 200 KIAS until ... | the last leg's `speed_max_kias`, note `speed_max_kias` + `until`. "until established on R-NNN": on the leg before the R-NNN leg, or on the R-NNN leg itself when a `VA` precedes it (the intercept turn is in it) or it is the IFR path's first leg; in a VCOA, a limit that ends on its first leg holds on the visual climb (no leg). "until completion of turn" after a heading range: on the range (`heading_range.speed_max_kias`) |
 | All other courses: ... | note `legs_for_other_courses` `{"leg"}`: the legs from that index fly when the heading range does not apply |
 | All others / all other aircraft, after a branch or an on-course condition | note `branch` `{"when": "All others", "leg"}`; elsewhere it is filler |
 | direct BIG VORTAC or DJN NDB | the first fix is the leg's; note `alternative_fixes` `["DJN"]` |
@@ -215,7 +218,11 @@ A VCOA with no legs of its own whose words end "before proceeding on course" sha
 
 A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) holds at that navaid. The VCOA section's text is coded the same way.
 
-A branch's legs never take words from the branch before it: a radial named again after a branch is a new leg, and a "climb to ALT" in a branch with no leg yet is the branch's `climb_to`.
+A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900).
+
+A turn given before the first group with no leg before it ("climbing right turn, thence... ...aircraft departing ...") is every group's first turn. When a group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ...").
+
+In a group: a radial named again after a branch is a new leg, and a "climb to ALT" in a branch with no leg yet is the branch's `climb_to`.
 
 Filler (consumed without a field): punctuation, ellipses, `then`, `thence`, `and`, `climb`, `climbing`, `continue`, `all aircraft`, `all other aircraft`, `all others`. `then`, `thence`, an ellipsis and a sentence end close a segment, which is what a "climb to ALT" with no leg of its own belongs to.
 
