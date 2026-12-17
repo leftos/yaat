@@ -593,4 +593,27 @@ public class FavoriteExportTests : IDisposable
         FavoriteCommand restored = Assert.Single(target.GetSetFavorites(imported.Id));
         Assert.Equal(FavoriteCommandCategory.All, restored.Category);
     }
+
+    [Fact]
+    public void SetZip_RoundTripsShowOnBarFalse()
+    {
+        FavoriteStore source = NewStore("source");
+        FavoriteSet set = source.CreateNamedSet("BarChoices")!;
+        FavoriteCommand hidden = Fav("PanelOnly");
+        hidden.ShowOnBar = false;
+        source.SaveFavorite(hidden);
+        source.AddToSet(set.Id, hidden.Id);
+
+        using var buffer = new MemoryStream();
+        FavoriteExport.ExportSet(source, set.Id, buffer);
+        buffer.Position = 0;
+
+        FavoriteStore target = NewStore("target");
+        FavoriteExport.ImportFile(target, $"BarChoices{FavoriteExport.SetExportExtension}", buffer, FavoriteImportMode.Merge);
+
+        FavoriteSet? imported = target.FindNamedSet("BarChoices");
+        Assert.NotNull(imported);
+        FavoriteCommand restored = Assert.Single(target.GetSetFavorites(imported.Id));
+        Assert.False(restored.ShowOnBar);
+    }
 }

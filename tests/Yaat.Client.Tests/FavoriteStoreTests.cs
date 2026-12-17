@@ -448,6 +448,56 @@ public class FavoriteStoreTests : IDisposable
     }
 
     [Fact]
+    public void FavoriteJson_WithoutShowOnBar_LoadsTrue_AndRewriteWritesIt()
+    {
+        string commandsDir = Path.Combine(_root, "commands");
+        Directory.CreateDirectory(commandsDir);
+        string path = Path.Combine(commandsDir, "Legacy.0123abcd.json");
+        File.WriteAllText(
+            path,
+            """
+            {
+              "id": "0123abcd",
+              "isSpacer": false,
+              "label": "Legacy",
+              "commandText": "FH 270"
+            }
+            """
+        );
+
+        FavoriteStore store = NewStore();
+        FavoriteCommand? favorite = store.GetFavorite("0123abcd");
+
+        Assert.NotNull(favorite);
+        Assert.True(favorite.ShowOnBar);
+
+        store.SaveFavorite(favorite);
+        Assert.Contains("\"showOnBar\": true", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void ShowOnBarFalse_RoundTripsThroughDisk_AndSurvivesClone()
+    {
+        FavoriteStore store = NewStore();
+        var favorite = new FavoriteCommand
+        {
+            Label = "PanelOnly",
+            CommandText = "FH 090",
+            ShowOnBar = false,
+        };
+        store.SaveFavorite(favorite);
+        store.AddToSet(store.GlobalSet.Id, favorite.Id);
+
+        FavoriteCommand clone = favorite.Clone();
+        Assert.False(clone.ShowOnBar);
+        Assert.NotSame(favorite, clone);
+
+        FavoriteStore reloaded = NewStore();
+        FavoriteCommand restored = Assert.Single(reloaded.GetSetFavorites(reloaded.GlobalSet.Id));
+        Assert.False(restored.ShowOnBar);
+    }
+
+    [Fact]
     public void DuplicateIntoSet_CopiesEveryFieldUnderNewIds_InSourceOrder()
     {
         FavoriteStore store = NewStore();

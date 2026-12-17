@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
+
 ## v0.21.6-beta [2026/12/16]
 
 ### Highlights

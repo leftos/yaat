@@ -46,6 +46,9 @@ public sealed class FavoriteCommand
     public string TextColor { get; set; } = FavoriteCommandDefaults.TextColor;
     public double ButtonHeight { get; set; } = FavoriteCommandDefaults.ButtonHeight;
 
+    /// <summary>Whether this favorite's button shows on the inline favorites bar; the pop-out panel always shows every favorite.</summary>
+    public bool ShowOnBar { get; set; } = true;
+
     /// <summary>
     /// Member-wise copy (same Id) for staging an edit before committing it back through the store, and
     /// the base of every duplication copy — a new favorite field belongs in here too.
@@ -62,6 +65,7 @@ public sealed class FavoriteCommand
             BackgroundColor = BackgroundColor,
             TextColor = TextColor,
             ButtonHeight = ButtonHeight,
+            ShowOnBar = ShowOnBar,
         };
 }
 

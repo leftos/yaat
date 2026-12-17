@@ -507,6 +507,36 @@ public class FavoritesPanelInteractionTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static CheckBox EditFlyoutCheckBox(FavoritesBarView view, string content) =>
+        Assert
+            .IsAssignableFrom<Control>(Assert.Single(view.OpenEditorFlyouts).Content)
+            .GetLogicalDescendants()
+            .OfType<CheckBox>()
+            .Single(c => (c.Content as string) == content);
+
+    private static (Window Window, FavoritesBarView Bar, FavoritesBarView Palette) ShowBarAndPalette(MainViewModel vm)
+    {
+        var bar = new FavoritesBarView();
+        var palette = new FavoritesBarView { IsPaletteMode = true };
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        Grid.SetRow(bar, 0);
+        Grid.SetRow(palette, 1);
+        grid.Children.Add(bar);
+        grid.Children.Add(palette);
+        var window = new Window
+        {
+            Width = 1000,
+            Height = 700,
+            Content = grid,
+            DataContext = vm,
+        };
+        window.ShowAndRunLayout();
+        return (window, bar, palette);
+    }
+
+    private static bool ShowsButton(FavoritesBarView view, string label) =>
+        view.GetVisualDescendants().OfType<Button>().Any(b => (b.Tag is FavoriteDisplayEntry entry) && (entry.Favorite.Label == label));
+
     private static void DeleteAll(MainViewModel vm, IEnumerable<string> favoriteIds)
     {
         foreach (string id in favoriteIds)
@@ -1402,6 +1432,160 @@ public class FavoritesPanelInteractionTests
             window.Close();
             Dispatcher.UIThread.RunJobs();
             DeleteAll(vm, [.. vm.FavoriteStore.AllFavorites.Select(f => f.Id).Where(id => !before.Contains(id))]);
+        }
+    }
+
+    [AvaloniaFact]
+    public void Bar_ShowsOnlyTickedFavorites_WhilePaletteShowsAll()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        HashSet<string> before = [.. vm.FavoriteStore.AllFavorites.Select(f => f.Id)];
+        FavoriteSet set = LoadedSet(vm, "FPI-BarFilter");
+        AddTo(vm, set.Id, RealButton("FPI-BarTicked"));
+        AddTo(
+            vm,
+            set.Id,
+            new FavoriteCommand
+            {
+                Label = "FPI-BarUnticked",
+                CommandText = "FH 180",
+                ShowOnBar = false,
+                ButtonHeight = 40,
+            }
+        );
+        (Window window, FavoritesBarView bar, FavoritesBarView palette) = ShowBarAndPalette(vm);
+        try
+        {
+            Assert.True(ShowsButton(bar, "FPI-BarTicked"));
+            Assert.False(ShowsButton(bar, "FPI-BarUnticked"));
+            Assert.True(ShowsButton(palette, "FPI-BarTicked"));
+            Assert.True(ShowsButton(palette, "FPI-BarUnticked"));
+        }
+        finally
+        {
+            CloseAndCleanup(window, vm, before, set);
+        }
+    }
+
+    [AvaloniaFact]
+    public void EditFlyout_ShowOnBarCheckbox_UnticksAndTicksTheBarButton()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        HashSet<string> before = [.. vm.FavoriteStore.AllFavorites.Select(f => f.Id)];
+        FavoriteSet set = LoadedSet(vm, "FPI-BarToggle");
+        FavoriteCommand favorite = AddTo(vm, set.Id, RealButton("FPI-BarToggleFav"));
+        (Window window, FavoritesBarView bar, FavoritesBarView palette) = ShowBarAndPalette(vm);
+        try
+        {
+            Assert.True(ShowsButton(bar, "FPI-BarToggleFav"));
+
+            OpenEditFlyout(window, palette, favorite.Id, set.Id);
+            CheckBox showOnBar = EditFlyoutCheckBox(palette, "Show on bar");
+            Assert.True(showOnBar.IsChecked);
+            showOnBar.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            ClickEditFlyoutButton(palette, "Save");
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(vm.FavoriteStore.GetFavorite(favorite.Id)!.ShowOnBar);
+            Assert.False(ShowsButton(bar, "FPI-BarToggleFav"));
+            Assert.True(ShowsButton(palette, "FPI-BarToggleFav"));
+
+            OpenEditFlyout(window, palette, favorite.Id, set.Id);
+            CheckBox again = EditFlyoutCheckBox(palette, "Show on bar");
+            Assert.False(again.IsChecked);
+            again.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            ClickEditFlyoutButton(palette, "Save");
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(vm.FavoriteStore.GetFavorite(favorite.Id)!.ShowOnBar);
+            Assert.True(ShowsButton(bar, "FPI-BarToggleFav"));
+        }
+        finally
+        {
+            foreach (Flyout flyout in palette.OpenEditorFlyouts.ToList())
+            {
+                flyout.Hide();
+            }
+
+            CloseAndCleanup(window, vm, before, set);
+        }
+    }
+
+    [AvaloniaFact]
+    public void AddFlyout_NewFavorite_ShowsOnTheBar()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        HashSet<string> before = [.. vm.FavoriteStore.AllFavorites.Select(f => f.Id)];
+        (Window window, FavoritesBarView bar, _) = ShowBarAndPalette(vm);
+        try
+        {
+            bar.OpenAddFlyoutForCommand("FH 270");
+            Dispatcher.UIThread.RunJobs();
+            Control content = Assert.IsAssignableFrom<Control>(Assert.Single(bar.OpenEditorFlyouts).Content);
+            content.GetLogicalDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "Label (e.g. FH 270)").Text = "FPI-BarAdded";
+            content
+                .GetLogicalDescendants()
+                .OfType<Button>()
+                .Single(b => (b.Content as string) == "Add")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            FavoriteCommand added = vm.FavoriteStore.AllFavorites.Single(f => f.Label == "FPI-BarAdded");
+            Assert.True(added.ShowOnBar);
+            Assert.True(ShowsButton(bar, "FPI-BarAdded"));
+        }
+        finally
+        {
+            CloseAndCleanup(window, vm, before);
+        }
+    }
+
+    [AvaloniaFact]
+    public void EditFlyout_MoveRightOnTheBar_SkipsFavoritesHiddenFromTheBar()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        HashSet<string> before = [.. vm.FavoriteStore.AllFavorites.Select(f => f.Id)];
+        FavoriteSet set = LoadedSet(vm, "FPI-BarMove");
+        FavoriteCommand first = AddTo(vm, set.Id, RealButton("FPI-MoveA"));
+        AddTo(
+            vm,
+            set.Id,
+            new FavoriteCommand
+            {
+                Label = "FPI-MoveHidden",
+                CommandText = "FH 180",
+                ShowOnBar = false,
+                ButtonHeight = 40,
+            }
+        );
+        AddTo(vm, set.Id, RealButton("FPI-MoveB"));
+        (Window window, FavoritesBarView bar, _) = ShowBarAndPalette(vm);
+        try
+        {
+            OpenEditFlyout(window, bar, first.Id, set.Id);
+            ClickEditFlyoutButton(bar, "Move Right");
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            List<string> barOrder =
+            [
+                .. bar.GetVisualDescendants().OfType<Button>().Select(b => b.Tag).OfType<FavoriteDisplayEntry>().Select(e => e.Favorite.Label),
+            ];
+            Assert.Equal(["FPI-MoveB", "FPI-MoveA"], barOrder);
+        }
+        finally
+        {
+            foreach (Flyout flyout in bar.OpenEditorFlyouts.ToList())
+            {
+                flyout.Hide();
+            }
+
+            CloseAndCleanup(window, vm, before, set);
         }
     }
 }

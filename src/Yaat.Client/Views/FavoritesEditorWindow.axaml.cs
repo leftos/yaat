@@ -145,7 +145,47 @@ public partial class FavoritesEditorWindow : Window
             return;
         }
 
-        list.ItemsSource = GetSelectedContainerFavorites().Select(DescribeFavorite).ToList();
+        list.ItemsSource = GetSelectedContainerFavorites().Select(CreateFavoriteRow).ToList();
+    }
+
+    private ListBoxItem CreateFavoriteRow(FavoriteCommand favorite)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        if (!favorite.IsSpacer)
+        {
+            row.Children.Add(CreateBarCheckBox(favorite));
+        }
+
+        row.Children.Add(new TextBlock { Text = DescribeFavorite(favorite), VerticalAlignment = VerticalAlignment.Center });
+        return new ListBoxItem { Content = row };
+    }
+
+    private CheckBox CreateBarCheckBox(FavoriteCommand favorite)
+    {
+        string favoriteId = favorite.Id;
+        var barBox = new CheckBox
+        {
+            Content = "Bar",
+            IsChecked = favorite.ShowOnBar,
+            Margin = new Avalonia.Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ToolTip.SetTip(barBox, "Show this favorite on the favorites bar (the panel always shows it)");
+        barBox.IsCheckedChanged += (_, _) => SetFavoriteShowOnBar(favoriteId, barBox.IsChecked == true);
+        return barBox;
+    }
+
+    /// <summary>Saves a clone with the new flag: the bar redraws only for a new entity instance.</summary>
+    private void SetFavoriteShowOnBar(string favoriteId, bool showOnBar)
+    {
+        if ((_store.GetFavorite(favoriteId) is not { } favorite) || (favorite.ShowOnBar == showOnBar))
+        {
+            return;
+        }
+
+        FavoriteCommand copy = favorite.Clone();
+        copy.ShowOnBar = showOnBar;
+        _store.SaveFavorite(copy);
     }
 
     private List<FavoriteCommand> GetSelectedContainerFavorites() =>

@@ -246,6 +246,9 @@ public partial class FavoritesBarView : UserControl
         return root;
     }
 
+    /// <summary>Whether the inline bar draws a button for the favorite: real favorites ticked for the bar only.</summary>
+    private static bool IsShownOnBar(FavoriteCommand favorite) => (!favorite.IsSpacer) && favorite.ShowOnBar;
+
     private void RebuildButtons()
     {
         // A rebuild re-creates the buttons an open editor flyout is anchored to, which closes it and
@@ -282,7 +285,7 @@ public partial class FavoritesBarView : UserControl
 
         _panel.Children.Clear();
 
-        foreach (FavoriteDisplayEntry? entry in vm.DisplayFavorites.Where(f => !f.Favorite.IsSpacer))
+        foreach (FavoriteDisplayEntry? entry in vm.DisplayFavorites.Where(f => IsShownOnBar(f.Favorite)))
         {
             Button btn = CreateFavoriteButton(entry);
             _panel.Children.Add(btn);
@@ -1062,6 +1065,7 @@ public partial class FavoritesBarView : UserControl
                 BackgroundColor = ToHex(backgroundPicker.Color),
                 TextColor = ToHex(textPicker.Color),
                 ButtonHeight = GetDimensionValue(heightBox, FavoriteCommandDefaults.ButtonHeight),
+                ShowOnBar = true,
             };
 
             vm.AddFavorite(fav, containerPicker.ResolveSelectedSetIds(vm));
@@ -1128,6 +1132,7 @@ public partial class FavoritesBarView : UserControl
             containerPicker,
             footer
         );
+        CheckBox showOnBarBox = AddShowOnBarCheckBox(panel, fav);
 
         var flyout = new Flyout { Content = panel, Placement = PlacementMode.Top };
         AddCopyPasteRow(footer, vm, entry, flyout);
@@ -1152,6 +1157,7 @@ public partial class FavoritesBarView : UserControl
                 BackgroundColor = ToHex(backgroundPicker.Color),
                 TextColor = ToHex(textPicker.Color),
                 ButtonHeight = GetDimensionValue(heightBox, GetButtonHeight(fav)),
+                ShowOnBar = showOnBarBox.IsChecked ?? true,
             };
 
             vm.UpdateFavorite(updated, containerPicker.ResolveSelectedSetIds(vm));
@@ -1255,6 +1261,7 @@ public partial class FavoritesBarView : UserControl
                 BackgroundColor = isFavorite ? ToHex(backgroundPicker.Color) : FavoriteCommandDefaults.BackgroundColor,
                 TextColor = isFavorite ? ToHex(textPicker.Color) : FavoriteCommandDefaults.TextColor,
                 ButtonHeight = GetDimensionValue(heightBox, GetButtonHeight(fav)),
+                ShowOnBar = fav.ShowOnBar,
             };
 
             vm.UpdateFavorite(updated, containerPicker.ResolveSelectedSetIds(vm));
@@ -1387,6 +1394,22 @@ public partial class FavoritesBarView : UserControl
         return panel;
     }
 
+    /// <summary>
+    /// Adds the "Show on bar" checkbox to an Edit flyout's panel, directly above its "In" row, and returns it.
+    /// </summary>
+    private static CheckBox AddShowOnBarCheckBox(StackPanel panel, FavoriteCommand favorite)
+    {
+        var box = new CheckBox
+        {
+            Content = "Show on bar",
+            IsChecked = favorite.ShowOnBar,
+            Margin = new Thickness(0, 0, 0, 4),
+        };
+        ToolTip.SetTip(box, "Show this favorite on the favorites bar (the panel always shows every favorite)");
+        panel.Children.Insert(panel.Children.Count - 2, box);
+        return box;
+    }
+
     /// <summary>Disables the save button whenever no container is checked.</summary>
     private static void BindSaveToContainers(Button saveBtn, FavoriteContainerPicker containerPicker)
     {
@@ -1422,12 +1445,12 @@ public partial class FavoritesBarView : UserControl
         flyout.Hide();
     }
 
-    /// <summary>The favorites a reorder moves among: in palette mode those the given tab shows, in the bar every favorite.</summary>
+    /// <summary>The favorites a reorder moves among: in palette mode those the given tab shows, in the bar the favorites it shows.</summary>
     private IEnumerable<FavoriteDisplayEntry> GetReorderContext(MainViewModel vm, FavoriteCommandCategory showingTab)
     {
         return IsPaletteMode
             ? vm.DisplayFavorites.Where(f => IsShownInTab(f.Favorite, showingTab))
-            : vm.DisplayFavorites.Where(f => !f.Favorite.IsSpacer);
+            : vm.DisplayFavorites.Where(f => IsShownOnBar(f.Favorite));
     }
 
     private static Button CreateDeleteButton()

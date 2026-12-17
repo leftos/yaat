@@ -1,9 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 using Yaat.Client.Services;
 using Yaat.Client.UI.Tests.Fakes;
+using Yaat.Client.UI.Tests.Helpers;
 using Yaat.Client.ViewModels;
 using Yaat.Client.Views;
 
@@ -18,6 +20,20 @@ namespace Yaat.Client.UI.Tests.Views;
 public class FavoritesEditorWindowTests
 {
     private static FavoriteStore NewStore() => new(Path.Combine(Path.GetTempPath(), "yaat-editor-tests", Guid.NewGuid().ToString("N")));
+
+    private static List<ListBoxItem> FavoriteRows(FavoritesEditorWindow editor)
+    {
+        ListBox? favorites = editor.FindControl<ListBox>("FavoritesList");
+        Assert.NotNull(favorites);
+        return [.. Assert.IsAssignableFrom<IEnumerable<ListBoxItem>>(favorites.ItemsSource)];
+    }
+
+    private static string RowText(ListBoxItem row) => string.Join(" ", ((StackPanel)row.Content!).Children.OfType<TextBlock>().Select(t => t.Text));
+
+    private static CheckBox? RowBarCheckBox(ListBoxItem row) => ((StackPanel)row.Content!).Children.OfType<CheckBox>().SingleOrDefault();
+
+    private static bool BarShowsFavorite(FavoritesBarView bar, string label) =>
+        bar.GetVisualDescendants().OfType<Button>().Any(b => (b.Tag is FavoriteDisplayEntry entry) && (entry.Favorite.Label == label));
 
     [AvaloniaFact]
     public void Editor_ListsContainers_AndShowsSelectedSetFavorites()
@@ -49,9 +65,8 @@ public class FavoritesEditorWindowTests
 
             ListBox? favorites = editor.FindControl<ListBox>("FavoritesList");
             Assert.NotNull(favorites);
-            var rows = Assert.IsAssignableFrom<IEnumerable<string>>(favorites.ItemsSource).ToList();
-            string row = Assert.Single(rows);
-            Assert.Contains("SmokeFav", row);
+            ListBoxItem row = Assert.Single(FavoriteRows(editor));
+            Assert.Contains("SmokeFav", RowText(row));
         }
         finally
         {
@@ -269,5 +284,63 @@ public class FavoritesEditorWindowTests
         var items = Assert.IsAssignableFrom<IEnumerable<ListBoxItem>>(containers.ItemsSource).ToList();
         containers.SelectedItem = items.Single(i => string.Equals(i.Tag as string, containerId, StringComparison.Ordinal));
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void Editor_BarCheckbox_ShowsFlag_TogglesItAndTheBarUpdates()
+    {
+        var vm = new MainViewModel(new FakeFilePickerService());
+        string globalId = vm.FavoriteStore.GlobalSet.Id;
+        var favorite = new FavoriteCommand
+        {
+            Label = "FSE-BarToggle",
+            CommandText = "FH 090",
+            ShowOnBar = false,
+        };
+        vm.AddFavorite(favorite, [globalId]);
+        var bar = new FavoritesBarView();
+        var window = new Window
+        {
+            Width = 800,
+            Height = 300,
+            Content = bar,
+            DataContext = vm,
+        };
+        var editor = new FavoritesEditorWindow(vm.Preferences, vm.FavoriteStore);
+        window.ShowAndRunLayout();
+        editor.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            Assert.False(BarShowsFavorite(bar, "FSE-BarToggle"));
+            ListBoxItem row = Assert.Single(FavoriteRows(editor));
+            CheckBox barBox = Assert.IsType<CheckBox>(RowBarCheckBox(row));
+            Assert.Equal("Bar", barBox.Content as string);
+            Assert.False(barBox.IsChecked);
+
+            barBox.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(vm.FavoriteStore.GetFavorite(favorite.Id)!.ShowOnBar);
+            Assert.NotSame(favorite, vm.FavoriteStore.GetFavorite(favorite.Id));
+            Assert.True(BarShowsFavorite(bar, "FSE-BarToggle"));
+
+            barBox.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(vm.FavoriteStore.GetFavorite(favorite.Id)!.ShowOnBar);
+            Assert.False(BarShowsFavorite(bar, "FSE-BarToggle"));
+        }
+        finally
+        {
+            editor.Close();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            vm.DeleteFavorite(favorite.Id);
+        }
     }
 }
