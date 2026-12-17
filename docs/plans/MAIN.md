@@ -1012,6 +1012,7 @@
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
 - [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext
   - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
+  - [ ] YAAT-3897 CTO flyout offers the obstacle departure procedure where one applies
 
 ## STT tuning
 
@@ -1411,7 +1412,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (14/35 done)
+### 1 Defects (15/35 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1427,14 +1428,13 @@
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 - [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
 - [ ] YAAT-3876 A push past a parked aircraft can end where the TAXI turn does not clear it (KSFO D2 beside D3) · release vNext
-- [/] YAAT-3877 A push that waits for an aircraft in the alley waits on the stand, and the two never block each other · release vNext
 - [ ] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922) · release vNext
 - [ ] YAAT-3886 A push planned past a parked neighbour with a 0.1 ft margin stops for good when the detector re-sweeps from the flown pose (KSFO D3 between D2 and D4)
 - [ ] YAAT-3888 A moving push can close to contact with an aircraft that parks beside its path mid-push (KSFO G13S/G14T, D2/D1)
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 
-### 2 Refinements and rulings (6/25 done)
+### 2 Refinements and rulings (6/28 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1453,6 +1453,9 @@
 - [ ] YAAT-2138 Sidecar gate information: pushback per gate
 - [ ] YAAT-3755 PUSHP on a densely drawn curve: the all-stub fallback chord can end the tow ~30° off the centreline
 - [ ] YAAT-3762 Walk the PUSHP stop line once instead of per search step
+- [ ] YAAT-3893 A push waiting on its stand names the alphabetically first aircraft, not the one that blocks first
+- [ ] YAAT-3894 Two pushes waiting on their stands for the same traffic start in the same pass
+- [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 
 ### 3 Hygiene and tests (6/14 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1949,7 +1952,7 @@
 - [ ] YAAT-390 Name the app tools that verify a feature in its issue plan
 - [ ] YAAT-3819 Document checking a pair's yaat-server half against main before chasing a branch-only red
 
-### 3 Hygiene and tests (67/104 done)
+### 3 Hygiene and tests (67/105 done)
 - [ ] YAAT-3008 Give FrdResolver and SpawnParser their SimLog loggers
 - [ ] YAAT-2304 Document the routed census regenerate (--env, --bring-tracked), never --local
 - [ ] YAAT-3512 Reword the --srt FOLLOW-montage references now that tools/montage is gone
@@ -1984,6 +1987,7 @@
 - [ ] YAAT-2530 Sort the glossary entries in docs/CONTEXT.md alphabetically
 - [ ] YAAT-3226 Replace line-number citations in docs/approach-and-pattern-geometry.md with symbols
 - [ ] YAAT-3288 Fix the test-suite profiling skill: alloc_ticks build, PollGCWorker attribution, stale numbers, lane count
+- [ ] YAAT-3896 tools/tests cannot run as one suite: four test files miss their modules
 
 ### No milestone
 - [ ] YAAT-1317 Run the prek format hooks through the gate check-only so they route (GATE-847)
