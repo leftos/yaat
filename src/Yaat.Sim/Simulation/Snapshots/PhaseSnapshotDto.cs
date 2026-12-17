@@ -2548,6 +2548,26 @@ public sealed class HoldingPatternPhaseDto : PhaseDto
     public required double CorrectedOutboundHeadingDeg { get; init; }
     public required double LegTimerSeconds { get; init; }
     public required int CircuitsCompleted { get; init; }
+
+    /// <summary>The altitude a climb in the hold leaves it at, on a crossing of the fix at or above it. Optional (null for
+    /// every other hold) and written only when set, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ClimbToAltitudeFt { get; init; }
+
+    /// <summary>A climb hold times each minute-based leg from the altitude at its start. Optional (defaults false) and written
+    /// only when true, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegTimeByAltitude { get; init; }
+
+    /// <summary>The speed ceiling a climb hold found when it started, put back when it ends. Optional and written only when
+    /// set, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PriorSpeedCeilingKts { get; init; }
+
+    /// <summary>The climb hold has set its speed ceiling and puts <see cref="PriorSpeedCeilingKts"/> back when it ends.
+    /// Optional (defaults false) and written only when true, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SpeedCeilingHeld { get; init; }
 }
 
 public sealed class ProcedureTurnPhaseDto : PhaseDto

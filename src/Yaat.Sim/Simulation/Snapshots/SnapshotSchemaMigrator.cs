@@ -594,6 +594,10 @@ public static class SnapshotSchemaMigrator
         // V61 (no bump): ProcedureLegDto.OnCourseTurn and JoinsRouteAhead added, the on-course turn and route join after an
         //   obstacle departure procedure's last leg; additive.
 
+        // V61 (no bump): HoldingPatternPhaseDto.ClimbToAltitudeFt, written only when set.
+        //   With it LegTimeByAltitude and SpeedCeilingHeld (written only when true) and PriorSpeedCeilingKts (written only when
+        //   set); additive.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

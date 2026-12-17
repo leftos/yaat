@@ -9,7 +9,9 @@ namespace Yaat.Sim.Phases.Approach;
 /// AIM 5-3-8 holding pattern with inbound course, turn direction, leg timing,
 /// and automatic entry determination (Direct, Teardrop, Parallel).
 /// State machine: Navigate → Entry → Outbound → TurnToInbound → Inbound → TurnToOutbound → repeat.
-/// Never self-completes — most RPO commands exit via ClearsPhase; CM/DM/Speed are allowed without exiting.
+/// Never self-completes — most RPO commands exit via ClearsPhase; CM/DM/Speed are allowed without exiting — except after
+/// <see cref="MaxCircuits"/> laps, or, climbing in the hold (<see cref="ClimbToAltitudeFt"/>), on a crossing of the fix at
+/// or above the altitude.
 /// </summary>
 public sealed class HoldingPatternPhase : Phase
 {
@@ -23,6 +25,14 @@ public sealed class HoldingPatternPhase : Phase
     private const double TripleDriftFactor = 3.0;
     private const double MinOutboundSeconds = 20.0;
     private const double MaxOutboundSeconds = 300.0;
+
+    // AIM 5-3-8.j.2, TBL 5-3-24 exception 6: a climb in a holding pattern is flown at up to 310 KIAS.
+    private const double ClimbHoldSpeedCeilingKts = 310.0;
+
+    // AIM 5-3-8.j.4.a: 1-minute inbound legs at or below 14,000 ft MSL, 1.5 minutes above.
+    private const double StandardLegAltitudeFt = 14_000.0;
+    private const double StandardLegMinutesLow = 1.0;
+    private const double StandardLegMinutesHigh = 1.5;
 
     public required string FixName { get; init; }
     public required double FixLat { get; init; }
@@ -70,6 +80,32 @@ public sealed class HoldingPatternPhase : Phase
     /// which leaves the altitude to the aircraft's targets.
     /// </summary>
     public double? HoldAltitudeFt { get; init; }
+
+    /// <summary>
+    /// Set for a climb in the holding pattern (an obstacle departure's HA leg): the hold ends on a crossing of the fix at or
+    /// above this altitude — arrival at the fix (so an aircraft already that high flies no entry), the return to the fix
+    /// that ends a teardrop or parallel entry, or inbound passage; reaching it anywhere else flies on to the fix. The hold
+    /// flies no holding speed (AIM 5-3-8.j.2, TBL 5-3-24): the speed ceiling is at most
+    /// <see cref="ClimbHoldSpeedCeilingKts"/> while it runs, and the one it found comes back when it ends. Null for every
+    /// other hold, which behaves as before.
+    /// </summary>
+    public double? ClimbToAltitudeFt { get; init; }
+
+    /// <summary>
+    /// A climb hold given no leg length: each minute-based outbound leg is timed from the altitude at its start, 1 minute at
+    /// or below 14,000 ft MSL and 1.5 above (AIM 5-3-8.j.4.a), in place of <see cref="LegLength"/>. Read only with
+    /// <see cref="ClimbToAltitudeFt"/> set and <see cref="IsMinuteBased"/>.
+    /// </summary>
+    public bool LegTimeByAltitude { get; init; }
+
+    /// <summary>The speed ceiling the climb hold found when it started, put back when it ends; null when there was none.</summary>
+    private double? _priorSpeedCeiling;
+
+    /// <summary>
+    /// True once the climb hold has set its speed ceiling (<see cref="HoldClimbSpeedCeiling"/>), so only a hold that set
+    /// one puts the prior one back: a hold skipped before it started leaves the ceiling alone.
+    /// </summary>
+    private bool _ceilingHeld;
 
     private HoldState _state = HoldState.NavigatingToFix;
     private bool _holdingSpeedReductionStarted;
@@ -168,6 +204,8 @@ public sealed class HoldingPatternPhase : Phase
                 IsClearanceLimitHold = IsClearanceLimitHold,
                 ClearanceLimitReported = ClearanceLimitReported,
                 _holdingSpeedReductionStarted = _holdingSpeedReductionStarted,
+                ClimbToAltitudeFt = ClimbToAltitudeFt,
+                LegTimeByAltitude = LegTimeByAltitude,
             }
         );
 
@@ -185,6 +223,7 @@ public sealed class HoldingPatternPhase : Phase
             ? new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, new LatLon(FixLat, FixLon)))
             : ctx.Aircraft.TrueHeading;
         _entry = Entry ?? HoldingEntryCalculator.ComputeEntry(entryHeading, InboundCourse, Direction);
+        HoldClimbSpeedCeiling(ctx);
 
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -203,6 +242,7 @@ public sealed class HoldingPatternPhase : Phase
     /// <summary>A hold that ends on its own, its circuits flown, leaves its fix behind the aircraft (<see cref="RecordFixPassed"/>).</summary>
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
+        RestoreClimbSpeedCeiling(ctx);
         if (endStatus == PhaseStatus.Completed)
         {
             RecordFixPassed(ctx.Aircraft);
@@ -220,10 +260,15 @@ public sealed class HoldingPatternPhase : Phase
     {
         if (_state != HoldState.NavigatingToFix)
         {
-            aircraft.Targets.RecordSequencedFix(FixName);
-            // The live route is the hold's own, at most its fix: nothing is left to fly after the fix until the hold has ended.
-            aircraft.Queue.MarkReachedFix(FixName, []);
+            SequenceFix(aircraft);
         }
+    }
+
+    private void SequenceFix(AircraftState aircraft)
+    {
+        aircraft.Targets.RecordSequencedFix(FixName);
+        // The live route is the hold's own, at most its fix: nothing is left to fly after the fix until the hold has ended.
+        aircraft.Queue.MarkReachedFix(FixName, []);
     }
 
     public override bool OnTick(PhaseContext ctx)
@@ -235,18 +280,21 @@ public sealed class HoldingPatternPhase : Phase
         }
 
         FlyHoldInLieuAltitude(ctx);
+        return TickState(ctx);
+    }
 
+    /// <summary>Runs the present state's tick; true when the hold ends.</summary>
+    private bool TickState(PhaseContext ctx)
+    {
         switch (_state)
         {
             case HoldState.NavigatingToFix:
-                TickNavigatingToFix(ctx);
-                break;
+                return TickNavigatingToFix(ctx);
             case HoldState.EntryOutbound:
                 TickEntryOutbound(ctx);
                 break;
             case HoldState.EntryReturn:
-                TickEntryReturn(ctx);
-                break;
+                return TickEntryReturn(ctx);
             case HoldState.TurnToOutbound:
                 TickTurnToOutbound(ctx);
                 break;
@@ -257,11 +305,7 @@ public sealed class HoldingPatternPhase : Phase
                 TickTurnToInbound(ctx);
                 break;
             case HoldState.Inbound:
-                if (TickInbound(ctx))
-                {
-                    return true;
-                }
-                break;
+                return TickInbound(ctx);
         }
 
         return false;
@@ -282,22 +326,20 @@ public sealed class HoldingPatternPhase : Phase
         ctx.Targets.TargetAltitude = altitude;
     }
 
-    private void TickNavigatingToFix(PhaseContext ctx)
+    private bool TickNavigatingToFix(PhaseContext ctx)
     {
-        if (StartHoldingSpeedReductionWhenNear(ctx))
-        {
-            DecelerateToHoldingSpeed(ctx);
-        }
-
+        ReduceToHoldingSpeedWhenNear(ctx);
         if (!AtFix(ctx))
         {
-            return;
+            return false;
         }
 
-        // A Mach hold is flown to the fix and ends there, so the holding speed is flown in the pattern rather than
-        // rewritten each tick from the Mach, whether the MACH came before the HOLD or after it.
-        Commands.FlightCommandHandler.EndMachHoldAndSpeedMax(ctx.Aircraft);
-        DecelerateToHoldingSpeed(ctx);
+        if (LeavesOnArrival(ctx))
+        {
+            return true;
+        }
+
+        EnterAtHoldingSpeed(ctx);
         ctx.Targets.NavigationRoute.Clear();
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -316,6 +358,132 @@ public sealed class HoldingPatternPhase : Phase
                 StartParallelOutbound(ctx);
                 break;
         }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The holding-speed reduction near the fix (<see cref="StartHoldingSpeedReductionWhenNear"/>); a climb hold flies none
+    /// (AIM 5-3-8.j.2, TBL 5-3-24 exception 6).
+    /// </summary>
+    private void ReduceToHoldingSpeedWhenNear(PhaseContext ctx)
+    {
+        if ((ClimbToAltitudeFt is null) && StartHoldingSpeedReductionWhenNear(ctx))
+        {
+            DecelerateToHoldingSpeed(ctx);
+        }
+    }
+
+    /// <summary>
+    /// At the fix, the holding speed is flown in the pattern: a Mach hold is flown to the fix and ends there, so the holding
+    /// speed is not rewritten each tick from the Mach, whether the MACH came before the HOLD or after it. A climb hold keeps
+    /// its speed, the Mach and the SMAX (TBL 5-3-24 exception 6).
+    /// </summary>
+    private void EnterAtHoldingSpeed(PhaseContext ctx)
+    {
+        if (ClimbToAltitudeFt is not null)
+        {
+            return;
+        }
+
+        Commands.FlightCommandHandler.EndMachHoldAndSpeedMax(ctx.Aircraft);
+        DecelerateToHoldingSpeed(ctx);
+    }
+
+    /// <summary>True when a climb hold is at or above its altitude (<see cref="ClimbToAltitudeFt"/>).</summary>
+    private bool AtOrAboveClimbAltitude(PhaseContext ctx) => (ClimbToAltitudeFt is { } altitude) && (ctx.Aircraft.Altitude >= altitude);
+
+    /// <summary>
+    /// A climb hold reaching its fix at or above its altitude on the way to it ends there with no entry flown, the fix
+    /// passed.
+    /// </summary>
+    private bool LeavesOnArrival(PhaseContext ctx)
+    {
+        if (!AtOrAboveClimbAltitude(ctx))
+        {
+            return false;
+        }
+
+        ctx.Targets.NavigationRoute.Clear();
+        SequenceFix(ctx.Aircraft);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[HoldingPattern] {Callsign}: reached {Fix} at or above {Alt:F0}ft, no hold",
+                ctx.Aircraft.Callsign,
+                FixName,
+                ClimbToAltitudeFt
+            );
+        }
+
+        return true;
+    }
+
+    /// <summary>A climb hold crossing its fix in the pattern (an entry's return, inbound passage) at or above its altitude ends.</summary>
+    private bool LeavesOnClimbCrossing(PhaseContext ctx)
+    {
+        if (!AtOrAboveClimbAltitude(ctx))
+        {
+            return false;
+        }
+
+        ctx.Targets.NavigationRoute.Clear();
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[HoldingPattern] {Callsign}: crossed {Fix} at {Alt:F0}ft, leaving the hold",
+                ctx.Aircraft.Callsign,
+                FixName,
+                ctx.Aircraft.Altitude
+            );
+        }
+
+        return true;
+    }
+
+    /// <summary>A climb hold's speed ceiling: the one it found, capped at <see cref="ClimbHoldSpeedCeilingKts"/>.</summary>
+    private static double ClimbSpeedCeiling(double? prior) => Math.Min(prior ?? ClimbHoldSpeedCeilingKts, ClimbHoldSpeedCeilingKts);
+
+    /// <summary>A climb hold saves the speed ceiling it finds and flies under min(it, 310 KIAS) (TBL 5-3-24 exception 6).</summary>
+    private void HoldClimbSpeedCeiling(PhaseContext ctx)
+    {
+        if (ClimbToAltitudeFt is null)
+        {
+            return;
+        }
+
+        _priorSpeedCeiling = ctx.Targets.SpeedCeiling;
+        ctx.Targets.SpeedCeiling = ClimbSpeedCeiling(_priorSpeedCeiling);
+        _ceilingHeld = true;
+    }
+
+    /// <summary>
+    /// A climb hold, however it ends, puts back the speed ceiling it found, unless something has set another since: that one
+    /// stands.
+    /// </summary>
+    private void RestoreClimbSpeedCeiling(PhaseContext ctx)
+    {
+        if ((!_ceilingHeld) || (ctx.Targets.SpeedCeiling != ClimbSpeedCeiling(_priorSpeedCeiling)))
+        {
+            return;
+        }
+
+        ctx.Targets.SpeedCeiling = _priorSpeedCeiling;
+        _ceilingHeld = false;
+    }
+
+    /// <summary>
+    /// The minutes of a minute-based leg: <see cref="LegLength"/>, or for a climb hold timed by altitude
+    /// (<see cref="LegTimeByAltitude"/>) the standard for the present altitude (AIM 5-3-8.j.4.a).
+    /// </summary>
+    private double LegMinutes(PhaseContext ctx)
+    {
+        if ((ClimbToAltitudeFt is null) || (!LegTimeByAltitude))
+        {
+            return LegLength;
+        }
+
+        return (ctx.Aircraft.Altitude <= StandardLegAltitudeFt) ? StandardLegMinutesLow : StandardLegMinutesHigh;
     }
 
     private void TickEntryOutbound(PhaseContext ctx)
@@ -327,13 +495,21 @@ public sealed class HoldingPatternPhase : Phase
         }
     }
 
-    private void TickEntryReturn(PhaseContext ctx)
+    private bool TickEntryReturn(PhaseContext ctx)
     {
-        if (AtFix(ctx))
+        if (!AtFix(ctx))
         {
-            ctx.Targets.NavigationRoute.Clear();
-            StartTurnToOutbound(ctx);
+            return false;
         }
+
+        if (LeavesOnClimbCrossing(ctx))
+        {
+            return true;
+        }
+
+        ctx.Targets.NavigationRoute.Clear();
+        StartTurnToOutbound(ctx);
+        return false;
     }
 
     private void TickTurnToOutbound(PhaseContext ctx)
@@ -396,13 +572,8 @@ public sealed class HoldingPatternPhase : Phase
                 Log.LogDebug("[HoldingPattern] {Callsign}: circuit {N} complete", ctx.Aircraft.Callsign, _circuitsCompleted);
             }
 
-            if (MaxCircuits is { } max && _circuitsCompleted >= max)
+            if (LeavesAfterCircuit(ctx))
             {
-                ctx.Targets.NavigationRoute.Clear();
-                if (Log.IsEnabled(LogLevel.Debug))
-                {
-                    Log.LogDebug("[HoldingPattern] {Callsign}: max circuits reached, exiting", ctx.Aircraft.Callsign);
-                }
                 return true;
             }
 
@@ -411,6 +582,28 @@ public sealed class HoldingPatternPhase : Phase
         }
 
         return false;
+    }
+
+    /// <summary>At inbound passage, the hold ends on a climb hold's crossing at or above its altitude, or its last circuit.</summary>
+    private bool LeavesAfterCircuit(PhaseContext ctx)
+    {
+        if (LeavesOnClimbCrossing(ctx))
+        {
+            return true;
+        }
+
+        if ((MaxCircuits is not { } max) || (_circuitsCompleted < max))
+        {
+            return false;
+        }
+
+        ctx.Targets.NavigationRoute.Clear();
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("[HoldingPattern] {Callsign}: max circuits reached, exiting", ctx.Aircraft.Callsign);
+        }
+
+        return true;
     }
 
     private void StartTeardropOutbound(PhaseContext ctx)
@@ -512,7 +705,7 @@ public sealed class HoldingPatternPhase : Phase
     {
         if (IsMinuteBased)
         {
-            return LegLength * 60.0;
+            return LegMinutes(ctx) * 60.0;
         }
 
         // Distance-based: estimate time from current speed.
@@ -534,7 +727,8 @@ public sealed class HoldingPatternPhase : Phase
             return speedNmPerSec > 0 ? LegLength / speedNmPerSec : 60.0;
         }
 
-        double targetInboundSeconds = LegLength * 60.0;
+        double legMinutes = LegMinutes(ctx);
+        double targetInboundSeconds = legMinutes * 60.0;
 
         if (ctx.Weather is null)
         {
@@ -562,7 +756,7 @@ public sealed class HoldingPatternPhase : Phase
         double gsOutbound = Math.Max(tas + headwindInbound, 1.0);
 
         // Distance covered at inbound groundspeed during the target inbound time.
-        double inboundDistanceNm = gsInbound * (LegLength / 60.0);
+        double inboundDistanceNm = gsInbound * (legMinutes / 60.0);
 
         // Time to cover that same distance at outbound groundspeed.
         double outboundSeconds = (inboundDistanceNm / gsOutbound) * 3600.0;
@@ -729,6 +923,10 @@ public sealed class HoldingPatternPhase : Phase
             CorrectedOutboundHeadingDeg = _correctedOutboundHeading.Degrees,
             LegTimerSeconds = _legTimerSeconds,
             CircuitsCompleted = _circuitsCompleted,
+            ClimbToAltitudeFt = ClimbToAltitudeFt,
+            LegTimeByAltitude = LegTimeByAltitude,
+            PriorSpeedCeilingKts = _priorSpeedCeiling,
+            SpeedCeilingHeld = _ceilingHeld,
         };
 
     public static HoldingPatternPhase FromSnapshot(HoldingPatternPhaseDto dto)
@@ -758,6 +956,10 @@ public sealed class HoldingPatternPhase : Phase
             _correctedOutboundHeading = TrueHeading.FromSnapshot(dto.CorrectedOutboundHeadingDeg),
             _legTimerSeconds = dto.LegTimerSeconds,
             _circuitsCompleted = dto.CircuitsCompleted,
+            ClimbToAltitudeFt = dto.ClimbToAltitudeFt,
+            LegTimeByAltitude = dto.LegTimeByAltitude,
+            _priorSpeedCeiling = dto.PriorSpeedCeilingKts,
+            _ceilingHeld = dto.SpeedCeilingHeld,
         };
         return phase;
     }
