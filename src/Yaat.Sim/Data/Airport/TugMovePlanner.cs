@@ -1952,7 +1952,9 @@ internal sealed class TugPlanBuilder
             TightPasses = tightPasses,
             JudgedNeighbours =
             [
-                .. _request.ParkedNeighbours.Concat(_request.DistantNeighbours).Select(n => new TugJudgedNeighbour(n.Callsign, n.StandName)),
+                .. _request
+                    .ParkedNeighbours.Concat(_request.DistantNeighbours)
+                    .Select(n => new TugJudgedNeighbour(n.Callsign, n.AtStand ? n.StandName : null)),
             ],
         };
     }

@@ -61,6 +61,15 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     /// <summary>How far past <see cref="PullingFoulingNode"/> a tow pulled out of D2's path along the line from the alley ends, feet.</summary>
     private const double TowOutBeyondFt = 150.0;
 
+    /// <summary>The stand inside D2's path to spot 5A an aircraft parks on after D2's push was accepted.</summary>
+    private const string LateStand = "D3";
+
+    /// <summary>The aircraft parked late in D2's path, ordered before <see cref="Other"/> so the push names it first.</summary>
+    private const string LateCallsign = "AAL301";
+
+    /// <summary>A stand outside D2's path to spot 5A.</summary>
+    private const string FarStand = "D15";
+
     /// <summary>The aircraft on D5, pushed into the alley and cleared to taxi, points at D4, which pushes after it.</summary>
     [Fact]
     public void TaxiingAircraftPointingAtAnUnmovedPush_IsLimitedAsBesideTheSameAircraftParked()
@@ -680,6 +689,81 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// An aircraft that parks on a stand inside the waiting push's path after the push was accepted is waited for too, named
+    /// first, and the RPO is warned once to give the push a new PUSH, a snapshot restore included.
+    /// </summary>
+    [Fact]
+    public void AircraftParkedLateInThePushPath_ThePushStaysOnTheStandAndTheRpoIsWarnedOnce()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, GapWatch watch, _) = StartWaitingPush(ground);
+        List<string> warnings = [];
+        ground.Engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        AircraftState parked = SfoGroundHarness.SpawnParked(ground, LateCallsign, TypeFor(LateStand), LateStand);
+        parked.Ground.ParkingSpot = LateStand;
+        double? foulFt = FirstFoulFt(pusher, QueuedMoves(pusher), parked);
+        output.WriteLine(
+            $"{LateCallsign} on {LateStand}: first foul {foulFt?.ToString("F1", CultureInfo.InvariantCulture) ?? "none"} ft along {Pusher}'s path"
+        );
+        Assert.NotNull(foulFt);
+
+        AssertHeldForLateParked(ground, watch.Start, LateCallsign, LateStand, warnings);
+    }
+
+    /// <summary>
+    /// The owner's story: the aircraft in the alley the push waits for taxis to a stand inside the push's path and parks there;
+    /// the push stays on its stand waiting for it and the RPO is warned once to give it a new PUSH.
+    /// </summary>
+    [Fact]
+    public void AlleyHolderTaxiesToAStandInThePushPath_ThePushStaysOnTheStandAndTheRpoIsWarnedOnce()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, AircraftState holder, GapWatch watch, _) = StartWaitingPush(ground);
+        IReadOnlyDictionary<string, string?> judged = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(
+            pusher.Ground.TowJudgedNeighbours
+        );
+        Assert.Null(Assert.Contains(Other, judged));
+        List<string> warnings = [];
+        ground.Engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        Send(ground, Other, $"TAXI @{LateStand}");
+        TickUntil(ground, () => holder.Phases?.CurrentPhase is AtParkingPhase);
+        Assert.IsType<AtParkingPhase>(holder.Phases?.CurrentPhase);
+        AssertHeldForLateParked(ground, watch.Start, Other, LateStand, warnings);
+    }
+
+    /// <summary>An aircraft that parks late on a stand outside the waiting push's path neither holds the push nor warns.</summary>
+    [Fact]
+    public void AircraftParkedLateOutsideThePushPath_NeitherHoldsNorWarns()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, GapWatch watch, _) = StartWaitingPush(ground);
+        List<string> warnings = [];
+        ground.Engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        AircraftState parked = SfoGroundHarness.SpawnParked(ground, Third, TypeFor(FarStand), FarStand);
+        parked.Ground.ParkingSpot = FarStand;
+        Assert.Null(FirstFoulFt(pusher, QueuedMoves(pusher), parked));
+
+        Tick(ground, WaitSeconds, watch);
+        Assert.Equal([Other], pusher.Ground.TowWaitsFor.Order(StringComparer.Ordinal));
+        Send(ground, Other, "TAXI A");
+        TickUntil(ground, () => MovedFt(pusher, watch.Start) > 0.1);
+        Assert.True(MovedFt(pusher, watch.Start) > 0.1, "the push did not start once the alley cleared");
+        Assert.Empty(warnings);
+    }
+
+    /// <summary>
     /// Stages the pusher on D2 and the other aircraft pushed into the alley, sends the push, and lets it wait on the stand.
     /// </summary>
     private (AircraftState Pusher, AircraftState Holder, GapWatch Watch, CommandResult Push) StartWaitingPush(SfoGround ground)
@@ -694,6 +778,48 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         AssertWaitsOnStand(pusher, watch.Start, Stand, Other);
         return (pusher, holder, watch, push);
     }
+
+    /// <summary>
+    /// The push on D2 still waits on its stand for <paramref name="parked"/>, which parked late at <paramref name="parkedStand"/>,
+    /// with exactly one warning naming it, kept through 60 more seconds and through a snapshot restore and 30 seconds after it.
+    /// </summary>
+    private void AssertHeldForLateParked(SfoGround ground, LatLon start, string parked, string parkedStand, List<string> warnings)
+    {
+        AircraftState pusher = ground.Engine.World.GetSnapshot().Single(a => a.Callsign == Pusher);
+        Tick(ground, 2, new GapWatch(pusher));
+        output.WriteLine($"waits for [{string.Join(",", pusher.Ground.TowWaitsFor)}]; warnings [{string.Join(" | ", warnings)}]");
+        AssertWaitsOnStandFor(pusher, start, parked);
+        Assert.Equal([LateParkedWarning(parked, parkedStand)], warnings);
+
+        Tick(ground, 60, new GapWatch(pusher));
+        AssertWaitsOnStandFor(pusher, start, parked);
+        Assert.Single(warnings);
+
+        string json = JsonSerializer.Serialize(ground.Engine.CaptureSnapshot(), RecordingJsonOptions.Default);
+        ground.Engine.RestoreFromSnapshot(
+            Assert.IsType<StateSnapshotDto>(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default))
+        );
+        AircraftState restored = ground.Engine.World.GetSnapshot().Single(a => a.Callsign == Pusher);
+        Tick(ground, 30, new GapWatch(restored));
+        AssertWaitsOnStandFor(restored, start, parked);
+        Assert.Single(warnings);
+    }
+
+    /// <summary>The push is still on its stand, unmoved, waiting for <paramref name="parked"/> and naming it as its yield target.</summary>
+    private static void AssertWaitsOnStandFor(AircraftState pusher, LatLon start, string parked)
+    {
+        Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
+        Assert.True(MovedFt(pusher, start) < 0.1, $"left the stand by {MovedFt(pusher, start):F1} ft while it waits");
+        Assert.Contains(parked, pusher.Ground.TowWaitsFor);
+        Assert.Equal(parked, pusher.Ground.AutoYieldTarget);
+    }
+
+    /// <summary>The amber warning the waiting push is given once for an aircraft that parked late in its path.</summary>
+    private static string LateParkedWarning(string parked, string parkedStand) =>
+        $"{Pusher} is held at {Stand} for {parked}, which parked at {parkedStand} in its push path: give {Pusher} a new PUSH";
+
+    /// <summary>The moves of the aircraft's current tug phase and every one queued behind it.</summary>
+    private static List<TugMove> QueuedMoves(AircraftState aircraft) => [.. aircraft.Phases!.Phases.OfType<PushbackPhase>().Select(p => p.Move)];
 
     private static string StatusOf(AircraftState aircraft) => AircraftStatusDescriber.Describe(aircraft, AircraftStatusContext.None).Text;
 

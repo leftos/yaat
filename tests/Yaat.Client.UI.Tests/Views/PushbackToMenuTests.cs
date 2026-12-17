@@ -325,6 +325,34 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
         Assert.DoesNotContain(Chips(row), c => AutomationProperties.GetName(c)!.Contains(" FACE ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A row whose push would wait on the stand for an aircraft names it, "waits for UAL300", is not faded, offers its facing
+    /// chips and no push-anyway chip, and its click sends the plain push and closes the flyout and the menu.
+    /// </summary>
+    [AvaloniaFact]
+    public void WaitsForRow_NamesTheAircraftAndSendsThePlainPush()
+    {
+        MenuPushTarget waiting = Target(MenuPushTargetKind.Taxilane, "TE", 250, ["N", "S"], null) with { WaitsFor = "UAL300" };
+        var host = new RecordingMenuHost("") { PushbackTargets = PushTargetList.Ready([waiting]) };
+        ContextMenu menu = OpenInWindow(Build(host));
+        MenuFlyout flyout = OpenStripFlyout(menu);
+        MenuItem row = RowOf(flyout.Items, "PUSH TE");
+        var content = (PushbackToMenu.PushTargetRow)row.Header!;
+
+        Assert.Contains("waits for UAL300", RowTexts(row));
+        Assert.EndsWith(" · waits for UAL300", content.ToString());
+        Assert.False(content.IsBlocked);
+        Assert.False(row.StaysOpenOnClick);
+        Assert.DoesNotContain(row.GetVisualDescendants(), v => v.Opacity == MenuGlyphRowTemplate.DimmedOpacity);
+        Assert.Equal(["PUSH TE FACE N", "PUSH TE FACE S"], Chips(row).Select(AutomationProperties.GetName));
+
+        ClickOn(LabelOf(row, "TE"));
+
+        Assert.Equal([(Callsign, "PUSH TE", "AB")], host.Sent);
+        Assert.False(flyout.IsOpen);
+        Assert.False(menu.IsOpen);
+    }
+
     /// <summary>A blocked row's "push anyway" chip sends the forced push and closes the flyout and the menu.</summary>
     [AvaloniaFact]
     public void BlockedRow_PushAnyway_SendsTheForcedPush()
@@ -720,7 +748,8 @@ public class PushbackToMenuTests(OakPushTargetSeedCopy seedCopy) : IClassFixture
                     v.Target.Kind.ToString(),
                     v.Target.Command,
                     v.Target.PathLengthFt,
-                    v.Verdict.BlockerCallsign
+                    v.Verdict.BlockerCallsign,
+                    v.Verdict.WaitsForCallsign
                 )),
         ];
     }

@@ -187,9 +187,11 @@ public class AircraftGroundOps
             .ToFrozenDictionary(n => n.Callsign, n => n.StandName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The callsigns of the aircraft waiting on their stands the tow under way has warned the RPO it is held for, ignoring case,
-    /// so each warning is given once per tow (<see cref="GroundConflictDetector"/>). Cleared with <see cref="TowWaitsFor"/> when
-    /// the tow ends. Out of the plain JSON form; a snapshot carries it (<see cref="AircraftGroundOpsDto.TowHeldWarnings"/>).
+    /// The callsigns of the aircraft on their stands the tow has warned the RPO it is held for, ignoring case, so each warning is
+    /// given once per tow (<see cref="GroundConflictDetector"/>): a tow under way held at a stop for a push waiting on its stand,
+    /// and a push waiting on its own stand for an aircraft that parked in its path after the push was accepted. Cleared with
+    /// <see cref="TowWaitsFor"/> when the tow ends. Out of the plain JSON form; a snapshot carries it
+    /// (<see cref="AircraftGroundOpsDto.TowHeldWarnings"/>).
     /// </summary>
     [JsonIgnore]
     public IReadOnlySet<string> TowHeldWarnings { get; private set; } = FrozenSet<string>.Empty;

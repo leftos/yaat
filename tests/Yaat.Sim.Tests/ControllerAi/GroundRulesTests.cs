@@ -521,6 +521,41 @@ public class GroundRulesTests
     }
 
     /// <summary>
+    /// A jet on stand 25 whose push targets all run into a B738 holding after its push behind the stand: a push the simulation
+    /// would make wait on the stand for it is graded blocked by it, so AI Ground stands by at every asking and issues no PUSH,
+    /// flagging the wait at the third standby.
+    /// </summary>
+    [Fact]
+    public void PushOffStand_BlockerHoldingAfterItsPush_StaysOnStandby()
+    {
+        if (_zoa is null)
+        {
+            return;
+        }
+
+        AiPositionConfig ground = TestAiPositions.OakGround(_zoa);
+        SimulationEngine engine = AiTestFixture.Load(JetAt("25"), _zoa, 7, [ground]);
+        AircraftState aircraft = PushbackRequested(engine, AiTestFixture.Callsign, 15);
+        AirportGroundLayout layout = engine.ResolveGroundLayout(aircraft)!;
+        AircraftState held = HeldBehind(layout, "25", HeldBehindFt);
+        var probe = new RuleProbe(engine, ground);
+        var rule = new PushOffStandRule();
+
+        int standbys = 0;
+        for (int second = 0; (second < 600) && (standbys < PushOffStandRule.StandbysBeforeAnomaly); second++)
+        {
+            rule.Evaluate(probe.Scope([aircraft, held], engine.Scenario!.ElapsedSeconds));
+            standbys = probe.Sink.Issued.Count(issued => issued.Canonical == "STBY");
+            DispatchStandby(engine, probe);
+            AiTestFixture.Tick(engine, 1);
+        }
+
+        Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
+        Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY", issued.Canonical));
+        Assert.True(Flagged(engine, ground, AiTestFixture.Callsign), "the third standby did not flag the wait");
+    }
+
+    /// <summary>
     /// A tug pushing at another airport, off a stand that has the name of one in this stand's ramp area, does not hold the
     /// push: only pushers on this aircraft's ground layout count.
     /// </summary>
@@ -694,6 +729,32 @@ public class GroundRulesTests
         engine.Scenario!.AiAnomalies.IsOpen(AiAnomalyKind.PushbackHeld, ground.PositionId, callsign);
 
     private static LatLon StandPosition(AirportGroundLayout layout, string stand) => layout.FindParkingByName(stand)!.Position;
+
+    /// <summary>How far behind stand 25 the held B738 stands, feet: clear of the jet on the stand, inside every push off it.</summary>
+    private const double HeldBehindFt = 250.0;
+
+    /// <summary>
+    /// A B738 holding after its push, not in the engine, <paramref name="feet"/> straight behind <paramref name="stand"/> on OAK's
+    /// ground and facing the way the stand faces.
+    /// </summary>
+    private static AircraftState HeldBehind(AirportGroundLayout layout, string stand, double feet)
+    {
+        GroundNode parking = layout.FindParkingByName(stand)!;
+        TrueHeading nose = parking.TrueHeading!.Value;
+        var held = new AircraftState
+        {
+            Callsign = "N9HLD",
+            AircraftType = "B738",
+            Position = GeoMath.ProjectPoint(parking.Position, new TrueHeading(nose.Degrees + 180.0), feet / GeoMath.FeetPerNm),
+            TrueHeading = nose,
+            IsOnGround = true,
+            AirportId = "OAK",
+            Phases = new PhaseList(),
+        };
+        held.Phases.Add(new HoldingAfterPushbackPhase());
+        held.Phases.Start(CommandDispatcher.BuildMinimalContext(held, ActiveRunways.Empty, layout));
+        return held;
+    }
 
     /// <summary>The first thing a fresh push rule issues over <paramref name="world"/> once the think time has run.</summary>
     private static AiCommandRequest FirstAnswer(SimulationEngine engine, AiPositionConfig ground, List<AircraftState> world) =>

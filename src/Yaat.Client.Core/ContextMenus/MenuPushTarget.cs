@@ -21,8 +21,8 @@ public sealed record MenuPushFacing(string Cardinal, string Command);
 /// <summary>
 /// One target the Push back to… submenu offers, planned as a tug move from the aircraft's stand or from the pose it is
 /// held at after a pushback, and checked against the aircraft about it: what it is, its name, how the move meets it,
-/// how long the planned tow is, the command it sends, the facings it can end on, and the parked neighbour that blocks
-/// it now.
+/// how long the planned tow is, the command it sends, the facings it can end on, the parked neighbour that blocks
+/// it now, and the aircraft its push would wait on the stand for.
 /// </summary>
 /// <param name="Kind">What the target is.</param>
 /// <param name="Name">The taxiway's or spot's own name, as the layout names it.</param>
@@ -34,6 +34,10 @@ public sealed record MenuPushFacing(string Cardinal, string Command);
 /// <c>PUSH &lt;twy&gt; FACE &lt;dir&gt;</c>; <c>[]</c> for a spot or a target with no stored facing.
 /// </param>
 /// <param name="BlockedBy">The callsign of the parked or held neighbour that blocks the target now; null when it is clear.</param>
+/// <param name="WaitsFor">
+/// The callsign of the aircraft that may move off whose push the simulation would accept and hold on the stand for; null
+/// when it would not wait.
+/// </param>
 public sealed record MenuPushTarget(
     MenuPushTargetKind Kind,
     string Name,
@@ -41,7 +45,8 @@ public sealed record MenuPushTarget(
     double PathLengthFt,
     string Command,
     IReadOnlyList<MenuPushFacing> Facings,
-    string? BlockedBy
+    string? BlockedBy,
+    string? WaitsFor = null
 )
 {
     /// <summary>The verb, with its trailing space, every target's <see cref="Command"/> starts with.</summary>

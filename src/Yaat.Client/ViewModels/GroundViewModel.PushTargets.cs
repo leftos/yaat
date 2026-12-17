@@ -28,12 +28,13 @@ public partial class GroundViewModel
     )
     {
         PushTargetLiveCheckRequest request = LiveCheckRequestOf(layout, inputs);
-        return [.. targets.Where(t => PushTargetLiveCheck.IsFlyable(t, request)).Select(t => ToMenuTarget(t, null, inputs.Position))];
+        return [.. targets.Where(t => PushTargetLiveCheck.IsFlyable(t, request)).Select(t => ToMenuTarget(t, null, null, inputs.Position))];
     }
 
     /// <summary>
     /// <paramref name="targets"/> as menu targets, each checked live (<see cref="PushTargetLiveCheck.Check"/>): an
-    /// unflyable one left out, a blocked one naming its blocker. A check may plan the push again past a parked aircraft, so
+    /// unflyable one left out, a blocked one naming its blocker, one whose push would wait on the stand naming the aircraft it
+    /// waits for. A check may plan the push again past a parked aircraft, so
     /// this runs off the UI thread.
     /// </summary>
     private static List<MenuPushTarget> ToMenuTargets(
@@ -49,7 +50,7 @@ public partial class GroundViewModel
             PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(target, request);
             if (verdict.Outcome != PushTargetLiveOutcome.Unflyable)
             {
-                rows.Add(ToMenuTarget(target, verdict.BlockerCallsign, inputs.Position));
+                rows.Add(ToMenuTarget(target, verdict.BlockerCallsign, verdict.WaitsForCallsign, inputs.Position));
             }
         }
 
@@ -68,13 +69,14 @@ public partial class GroundViewModel
         };
 
     /// <summary>
-    /// <paramref name="target"/> as a menu target.
+    /// <paramref name="target"/> as a menu target, blocked by <paramref name="blockedBy"/> or waiting for
+    /// <paramref name="waitsFor"/> when either is set.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The target's command does not start with <see cref="MenuPushTarget.PushVerb"/>, so the menu could neither send its
     /// facings nor force it.
     /// </exception>
-    private static MenuPushTarget ToMenuTarget(PrecomputedPushTarget target, string? blockedBy, LatLon position)
+    private static MenuPushTarget ToMenuTarget(PrecomputedPushTarget target, string? blockedBy, string? waitsFor, LatLon position)
     {
         if (!target.Command.StartsWith(MenuPushTarget.PushVerb, StringComparison.Ordinal))
         {
@@ -90,7 +92,8 @@ public partial class GroundViewModel
             target.PathLengthFt,
             target.Command,
             FacingChoices(target, position),
-            blockedBy
+            blockedBy,
+            waitsFor
         );
     }
 

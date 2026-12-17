@@ -86,7 +86,9 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// The aircraft a push off a stand waits for: each on the ground, off its stand and not itself pushing off one, whose outline
-    /// comes inside the floor of the push's whole path (<see cref="FoulsPushPath"/>). One already waited for
+    /// comes inside the floor of the push's whole path (<see cref="FoulsPushPath"/>), and each that parked on a stand inside it
+    /// after the push was accepted (<see cref="IsLateParkedOnStand"/>), which the push waits for as for any other until it
+    /// leaves or the push is given a new command. One already waited for
     /// (<see cref="AircraftGroundOps.TowWaitsFor"/>) is also kept while what is left of its path comes into the path
     /// (<see cref="RemainingPathFoulsPushPath"/>). In ordinal callsign order.
     /// </summary>
@@ -96,6 +98,15 @@ public static partial class GroundConflictDetector
         List<AircraftState> waitsFor = [];
         foreach (AircraftState other in aircraft)
         {
+            if (
+                IsLateParkedOnStand(pusher, other)
+                && FoulsPushPath(pusher, path, other, new PushbackPose(other.Position, other.TrueHeading.Degrees), useRow: true)
+            )
+            {
+                waitsFor.Add(other);
+                continue;
+            }
+
             if (!CanKeepPushOnStand(pusher, other))
             {
                 continue;
@@ -128,6 +139,19 @@ public static partial class GroundConflictDetector
         && !StandPresence.IsStillOnStand(other)
         && !StandPresence.PushWaitsOnStand(other)
         && !IsShadowAtRest(other);
+
+    /// <summary>
+    /// Whether <paramref name="other"/> parked on its stand after the push's tow was accepted (<see cref="IsLateParked"/>): another
+    /// aircraft on the ground, parked or a taxi waiting there (<see cref="StandPresence.IsStillOnStand"/>, so never itself a push
+    /// waiting on its stand), and not a live-traffic shadow at rest. The planner never judged it, so where it comes inside the
+    /// push's path the push waits for it rather than pushing into it.
+    /// </summary>
+    private static bool IsLateParkedOnStand(AircraftState pusher, AircraftState other) =>
+        other.IsOnGround
+        && !string.Equals(other.Callsign, pusher.Callsign, StringComparison.OrdinalIgnoreCase)
+        && StandPresence.IsStillOnStand(other)
+        && !IsShadowAtRest(other)
+        && IsLateParked(pusher, other);
 
     /// <summary>
     /// Whether the aircraft is a live-traffic shadow at rest, matching <see cref="Classify"/>'s shadow branch: a stopped
@@ -419,8 +443,9 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Records what a push off a stand waits for (<see cref="AircraftGroundOps.TowWaitsFor"/>) and, while it waits for anything,
-    /// holds it at 0 naming the first in ordinal order, unless the push itself was told to break. The first pass that finds its
-    /// way clear lets it start.
+    /// holds it at 0 naming the first in ordinal order, unless the push itself was told to break. Each aircraft it waits for
+    /// that parked in its path after it was accepted is warned of once (<see cref="WarnWaitsForLateParked"/>). The first pass
+    /// that finds its way clear lets it start.
     /// </summary>
     private static void ApplyPushStandWait(PushStandWaitVerdict verdict)
     {
@@ -437,10 +462,39 @@ public static partial class GroundConflictDetector
             return;
         }
 
+        foreach (AircraftState other in waitsFor)
+        {
+            if (IsLateParkedOnStand(ac, other))
+            {
+                WarnWaitsForLateParked(ac, other);
+            }
+        }
+
         AircraftState first = waitsFor[0];
         double distFt = GeoMath.DistanceNm(ac.Position, first.Position) * FtPerNm;
         ApplyMinLimit(ac, 0, new LimitCause("waits on the stand", first, distFt, RoomFt: null, StopClosure.None));
         ac.Ground.AutoYieldTarget = first.Callsign;
         ac.Ground.AutoYieldIsFollowing = false;
+    }
+
+    /// <summary>
+    /// Warns the RPO, once per tow (<see cref="AircraftGroundOps.TowHeldWarnings"/>), that a push waiting on its stand is held for
+    /// <paramref name="parked"/>, which parked in its push path after the push was accepted: the push is not planned again, so it
+    /// waits there until the aircraft leaves or it is given a new PUSH.
+    /// </summary>
+    private static void WarnWaitsForLateParked(AircraftState pusher, AircraftState parked)
+    {
+        if (pusher.Ground.TowHeldWarnings.Contains(parked.Callsign))
+        {
+            return;
+        }
+
+        pusher.Ground.SetTowHeldWarnings([.. pusher.Ground.TowHeldWarnings, parked.Callsign]);
+        string pusherStand = pusher.Ground.ParkingSpot ?? "its gate";
+        string parkedStand = parked.Ground.ParkingSpot ?? "a stand";
+        string callsign = pusher.Callsign;
+        pusher.PendingWarnings.Add(
+            $"{callsign} is held at {pusherStand} for {parked.Callsign}, which parked at {parkedStand} in its push path: give {callsign} a new PUSH"
+        );
     }
 }
