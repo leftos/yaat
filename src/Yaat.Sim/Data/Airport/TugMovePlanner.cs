@@ -2001,23 +2001,29 @@ internal sealed class TugPlanBuilder
 
     /// <summary>
     /// Notes an aircraft at its stand as passed close in place of held short of; when the taxi out is already noted as blocked by
-    /// it (<see cref="TugTaxiOutBlockedWarning"/>), that note stands for both, and the held-short one goes.
+    /// it (<see cref="TugTaxiOutBlockedWarning"/>), the held-short note goes and the passes-close note goes just before the
+    /// taxi-out one, so the answer carries both.
     /// </summary>
     private static void NotePassedClose(List<TugPlanWarning> warnings, TugPassesCloseWarning close, string callsign)
     {
         int held = warnings.FindIndex(w => (w is TugPassesNeighbourWarning passes) && (passes.Callsign == callsign));
-        bool blocked = warnings.Exists(w => (w is TugTaxiOutBlockedWarning taxiOut) && (taxiOut.Aircraft == close.Aircraft));
-        if (blocked && (held >= 0))
+        if (held >= 0)
         {
             warnings.RemoveAt(held);
         }
-        else if (!blocked && (held < 0))
+
+        int blocked = warnings.FindIndex(w => (w is TugTaxiOutBlockedWarning taxiOut) && (taxiOut.Aircraft == close.Aircraft));
+        if (blocked >= 0)
+        {
+            warnings.Insert(blocked, close);
+        }
+        else if (held >= 0)
+        {
+            warnings.Insert(held, close);
+        }
+        else
         {
             warnings.Add(close);
-        }
-        else if (!blocked)
-        {
-            warnings[held] = close;
         }
     }
 

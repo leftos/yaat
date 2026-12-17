@@ -74,9 +74,9 @@ public class Yaat3876PushTaxiOutTests(ITestOutputHelper output)
     /// the answer says the taxi out is blocked, and by whom, in place of any passes-close note.
     /// </summary>
     [Theory]
-    [InlineData("D2", "D3", "Push straight back (nose northwest) (taxi out blocked by UAL462 at D3)")]
-    [InlineData("D3", "D4", "Push straight back (nose north) (taxi out blocked by UAL462 at D4)")]
-    [InlineData("D4", "D5", "Push straight back (nose northwest) (taxi out blocked by UAL462 at D5)")]
+    [InlineData("D2", "D3", "Push straight back (nose northwest) (passes close to UAL462 at D3) (taxi out blocked by UAL462 at D3)")]
+    [InlineData("D3", "D4", "Push straight back (nose north) (passes close to UAL462 at D4) (taxi out blocked by UAL462 at D4)")]
+    [InlineData("D4", "D5", "Push straight back (nose northwest) (passes close to UAL462 at D5) (taxi out blocked by UAL462 at D5)")]
     [InlineData("E9", "E11V", "Push straight back (nose west) (taxi out blocked by UAL462 at E11V)")]
     public void BarePush_OntoAFacedStopWhoseTaxiOutIsBlocked_AnswerSaysSo(string stand, string parkedStand, string pushAnswer)
     {

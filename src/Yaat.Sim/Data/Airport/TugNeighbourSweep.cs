@@ -61,7 +61,10 @@ internal static class TugNeighbourSweep
         return firstFt;
     }
 
-    /// <summary>The closest the mover's outline comes to one parked neighbour's over every sample of the flown moves, feet.</summary>
+    /// <summary>
+    /// The closest the mover's outline comes to one parked neighbour's over every sample of the flown moves, split at
+    /// <see cref="TugPathSamples.SpacingFt"/> and <see cref="TugPathSamples.TurnDeg"/>, as the conflict detector splits them, feet.
+    /// </summary>
     /// <param name="traces">The moves as flown, in order.</param>
     /// <param name="neighbour">The parked neighbour.</param>
     /// <param name="frameOrigin">Where the tow starts; both outlines are built in a flat frame centred on it.</param>
@@ -79,7 +82,7 @@ internal static class TugNeighbourSweep
         foreach (TugMoveTrace trace in traces)
         {
             var moverSize = GroundOutlineSize.Of(mover, towedNoseFirst: trace.Move.Kind == PushbackLegKind.Pull);
-            foreach (PushbackPose pose in trace.Samples)
+            foreach ((PushbackPose pose, _) in TugPathSamples.Subdivide(trace.Samples, TugPathSamples.SpacingFt, TugPathSamples.TurnDeg))
             {
                 closestFt = Math.Min(
                     closestFt,
@@ -130,27 +133,22 @@ internal static class TugNeighbourSweep
 
     /// <summary>
     /// The poses of move <paramref name="index"/> and of every move flown through from it before the first reversal,
-    /// each with how far along that run it sits, feet.
+    /// each with how far along that run it sits, feet, split at <see cref="TugPathSamples.SpacingFt"/> and <see cref="TugPathSamples.TurnDeg"/>
+    /// (<see cref="TugPathSamples.Subdivide"/>). The split points lie on the samples' chords, so the run's length is still
+    /// the chord sum <see cref="SampledLengthFt"/> counts.
     /// </summary>
     /// <param name="traces">The moves as flown, in order.</param>
     /// <param name="index">The move the run starts at.</param>
     /// <returns>The run's poses with their along-distances.</returns>
     internal static List<(PushbackPose Pose, double AlongFt)> RunPathFrom(IReadOnlyList<TugMoveTrace> traces, int index)
     {
-        var path = new List<(PushbackPose Pose, double AlongFt)>();
-        double alongFt = 0.0;
-        LatLon? previous = null;
+        var samples = new List<PushbackPose>();
         for (int i = index; (i < traces.Count) && (traces[i].Move.Kind == traces[index].Move.Kind); i++)
         {
-            foreach (PushbackPose pose in traces[i].Samples)
-            {
-                alongFt += previous is { } from ? FeetBetween(from, pose.Position) : 0.0;
-                path.Add((pose, alongFt));
-                previous = pose.Position;
-            }
+            samples.AddRange(traces[i].Samples);
         }
 
-        return path;
+        return TugPathSamples.Subdivide(samples, TugPathSamples.SpacingFt, TugPathSamples.TurnDeg);
     }
 
     /// <summary>

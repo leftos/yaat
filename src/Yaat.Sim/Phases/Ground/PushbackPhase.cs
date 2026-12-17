@@ -67,10 +67,10 @@ public sealed class PushbackPhase : Phase
     private const double FtPerSecPerKt = GeoMath.FeetPerNm / 3600.0;
 
     /// <summary>The farthest apart two <see cref="RemainingPath"/> samples lie, feet.</summary>
-    private const double RemainingPathSpacingFt = 5.0;
+    private const double RemainingPathSpacingFt = TugPathSamples.SpacingFt;
 
     /// <summary>The most the nose turns between two <see cref="RemainingPath"/> samples, degrees.</summary>
-    private const double RemainingPathTurnDeg = 5.0;
+    private const double RemainingPathTurnDeg = TugPathSamples.TurnDeg;
 
     /// <summary>How far the aircraft moves before <see cref="RemainingPath"/> simulates the move again, feet.</summary>
     private const double RemainingPathRebuildFt = 2.0;
@@ -382,29 +382,7 @@ public sealed class PushbackPhase : Phase
             }
         }
 
-        var path = new List<(PushbackPose Pose, double AlongFt)>(samples.Count * 2) { (samples[0], 0.0) };
-        double alongFt = 0.0;
-        for (int i = 1; i < samples.Count; i++)
-        {
-            PushbackPose from = samples[i - 1];
-            PushbackPose to = samples[i];
-            double stepFt = FeetBetween(from.Position, to.Position);
-            double turnDeg = new TrueHeading(from.NoseTrueDeg).SignedAngleTo(new TrueHeading(to.NoseTrueDeg));
-            int pieces = Math.Max(1, (int)Math.Ceiling(Math.Max(stepFt / RemainingPathSpacingFt, Math.Abs(turnDeg) / RemainingPathTurnDeg)));
-            for (int piece = 1; piece <= pieces; piece++)
-            {
-                double fraction = (double)piece / pieces;
-                var position = new LatLon(
-                    from.Position.Lat + (fraction * (to.Position.Lat - from.Position.Lat)),
-                    from.Position.Lon + (fraction * (to.Position.Lon - from.Position.Lon))
-                );
-                path.Add((new PushbackPose(position, from.NoseTrueDeg + (fraction * turnDeg)), alongFt + (fraction * stepFt)));
-            }
-
-            alongFt += stepFt;
-        }
-
-        return path;
+        return TugPathSamples.Subdivide(samples, RemainingPathSpacingFt, RemainingPathTurnDeg);
     }
 
     /// <summary>
