@@ -325,6 +325,8 @@ public sealed class LahsoTargetDto
 [JsonDerivedType(typeof(PresentPositionHoverDepartureDto), "PresentPositionHover")]
 [JsonDerivedType(typeof(PatternExitDepartureDto), "PatternExit")]
 [JsonDerivedType(typeof(ClosedTrafficDepartureDto), "ClosedTraffic")]
+[JsonDerivedType(typeof(OdpDepartureDto), "Odp")]
+[JsonDerivedType(typeof(VcoaDepartureDto), "Vcoa")]
 public abstract class DepartureInstructionDto;
 
 public sealed class DefaultDepartureDto : DepartureInstructionDto;
@@ -360,6 +362,23 @@ public sealed class DirectFixDepartureDto : DepartureInstructionDto
 public sealed class PresentPositionHoverDepartureDto : DepartureInstructionDto
 {
     public required int HoverAltitudeAglFt { get; init; }
+}
+
+/// <summary>The runway's textual obstacle departure procedure (<c>CTO ODP30</c>).</summary>
+public sealed class OdpDepartureDto : DepartureInstructionDto
+{
+    /// <summary>The runway whose obstacle departure is flown.</summary>
+    public required string Runway { get; init; }
+
+    /// <summary>The controller's initial heading (degrees magnetic) for a procedure that assigns one; null otherwise.</summary>
+    public double? InitialHeadingDeg { get; init; }
+}
+
+/// <summary>The runway's visual climb over airport (<c>CTO VCOA30</c>).</summary>
+public sealed class VcoaDepartureDto : DepartureInstructionDto
+{
+    /// <summary>The runway whose VCOA is flown.</summary>
+    public required string Runway { get; init; }
 }
 
 public sealed class PatternExitDepartureDto : DepartureInstructionDto

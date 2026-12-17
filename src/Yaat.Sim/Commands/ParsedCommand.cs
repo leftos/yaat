@@ -242,6 +242,9 @@ public abstract record DepartureInstruction
 {
     public abstract DepartureInstructionDto ToSnapshot();
 
+    /// <summary>The runway whose obstacle departure (ODP or VCOA) this instruction flies, or null for any other departure.</summary>
+    internal virtual string? ObstacleDepartureRunway => null;
+
     public static DepartureInstruction FromSnapshot(DepartureInstructionDto dto) =>
         dto switch
         {
@@ -264,6 +267,11 @@ public abstract record DepartureInstruction
             {
                 PatternAltitudeText = ct.PatternAltitudeText,
             },
+            OdpDepartureDto odp => new OdpDeparture(
+                odp.Runway,
+                odp.InitialHeadingDeg.HasValue ? new MagneticHeading(odp.InitialHeadingDeg.Value) : null
+            ),
+            VcoaDepartureDto vcoa => new VcoaDeparture(vcoa.Runway),
             DefaultDepartureDto => new DefaultDeparture(),
             _ => new DefaultDeparture(),
         };
@@ -371,6 +379,28 @@ public record ClosedTrafficDeparture(PatternDirection Direction, string? RunwayI
 public record PatternExitDeparture(PatternEntryLeg ExitLeg, PatternDirection Direction) : DepartureInstruction
 {
     public override DepartureInstructionDto ToSnapshot() => new PatternExitDepartureDto { ExitLeg = (int)ExitLeg, Direction = (int)Direction };
+}
+
+/// <summary>
+/// Fly the runway's textual obstacle departure procedure (<c>CTO ODP30</c>). A procedure that climbs on an assigned
+/// heading takes it as <see cref="InitialHeading"/> (<c>CTO ODP15 120</c>); every other procedure takes none.
+/// </summary>
+/// <param name="Runway">The runway whose obstacle departure is flown, normalised as <see cref="Arguments.RunwayArgument.TryParse"/> gives it.</param>
+/// <param name="InitialHeading">The controller's initial heading for a procedure that assigns one; null otherwise.</param>
+public record OdpDeparture(string Runway, MagneticHeading? InitialHeading) : DepartureInstruction
+{
+    internal override string? ObstacleDepartureRunway => Runway;
+
+    public override DepartureInstructionDto ToSnapshot() => new OdpDepartureDto { Runway = Runway, InitialHeadingDeg = InitialHeading?.Degrees };
+}
+
+/// <summary>Climb in visual conditions over the airport: the runway's visual climb over airport (<c>CTO VCOA30</c>).</summary>
+/// <param name="Runway">The runway whose VCOA is flown, normalised as <see cref="Arguments.RunwayArgument.TryParse"/> gives it.</param>
+public record VcoaDeparture(string Runway) : DepartureInstruction
+{
+    internal override string? ObstacleDepartureRunway => Runway;
+
+    public override DepartureInstructionDto ToSnapshot() => new VcoaDepartureDto { Runway = Runway };
 }
 
 // Tower commands

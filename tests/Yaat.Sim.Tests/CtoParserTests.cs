@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests;
 
@@ -652,5 +655,89 @@ public class CtoParserTests : IDisposable
         CompoundParseResult? scheme = CommandSchemeParser.ParseCompound(input, CommandScheme.Default());
         Assert.NotNull(scheme);
         Assert.Equal(canonical, scheme.CanonicalString);
+    }
+
+    // ---- Obstacle departure procedures: CTO ODP{runway} [heading] [altitude], CTO VCOA{runway} [altitude] ----
+
+    [Fact]
+    public void Cto_Odp_ParsesTheObstacleDepartureOfItsRunway()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP30").Value);
+        Assert.Equal(new OdpDeparture("30", null), cto.Departure);
+        Assert.Equal("30", cto.Runway);
+        Assert.Null(cto.AssignedAltitude);
+        Assert.Equal("CTO ODP30", CommandDescriber.DescribeCommand(cto));
+        Assert.Equal("Runway 30, cleared for takeoff, obstacle departure procedure", CommandDescriber.DescribeNatural(cto));
+    }
+
+    [Fact]
+    public void Cto_OdpWithHeading_CarriesTheInitialHeading()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP15 120").Value);
+        OdpDeparture odp = Assert.IsType<OdpDeparture>(cto.Departure);
+        Assert.Equal("15", odp.Runway);
+        Assert.Equal(new MagneticHeading(120), odp.InitialHeading);
+        Assert.Null(cto.AssignedAltitude);
+        Assert.Equal("CTO ODP15 120", CommandDescriber.DescribeCommand(cto));
+        Assert.Equal("Runway 15, cleared for takeoff, obstacle departure procedure, heading 120", CommandDescriber.DescribeNatural(cto));
+    }
+
+    [Fact]
+    public void Cto_OdpWithHeadingAndAltitude_CarriesBoth()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP28R 120 50").Value);
+        Assert.Equal(new OdpDeparture("28R", new MagneticHeading(120)), cto.Departure);
+        Assert.Equal(5000, cto.AssignedAltitude);
+        Assert.Equal("CTO ODP28R 120 5000", CommandDescriber.DescribeCommand(cto));
+    }
+
+    [Fact]
+    public void Cto_Vcoa_ParsesTheVisualClimbOfItsRunway()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO VCOA30").Value);
+        Assert.Equal(new VcoaDeparture("30"), cto.Departure);
+        Assert.Equal("30", cto.Runway);
+        Assert.Equal("CTO VCOA30", CommandDescriber.DescribeCommand(cto));
+        Assert.Equal("Runway 30, cleared for takeoff, climb in visual conditions over the airport", CommandDescriber.DescribeNatural(cto));
+    }
+
+    [Fact]
+    public void Cto_OtherRunwayThenOdp_IsRefused()
+    {
+        ParseResult<ParsedCommand> cmd = CommandParser.Parse("CTO 28L ODP30");
+        Assert.False(cmd.IsSuccess, $"parsed as {cmd.Value}");
+        Assert.Contains("CTO names runway 28L and the obstacle departure of runway 30", cmd.Reason!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cto_OdpOfNoRunway_IsRefused()
+    {
+        ParseResult<ParsedCommand> cmd = CommandParser.Parse("CTO ODP37");
+        Assert.False(cmd.IsSuccess, $"parsed as {cmd.Value}");
+        Assert.Contains(
+            "CTO does not understand 'ODP37' — expected ODP or VCOA and a runway (ODP30, VCOA28R)",
+            cmd.Reason!,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void Cto_OdpLowerCase_ParsesTheSame() => Assert.Equal(CommandParser.Parse("CTO ODP30").Value, CommandParser.Parse("cto odp30").Value);
+
+    [Fact]
+    public void ObstacleDepartures_SurviveTheSnapshotRoundTrip()
+    {
+        DepartureInstruction[] departures =
+        [
+            new OdpDeparture("28R", new MagneticHeading(120)),
+            new OdpDeparture("30", null),
+            new VcoaDeparture("07"),
+        ];
+        foreach (DepartureInstruction departure in departures)
+        {
+            string json = JsonSerializer.Serialize(departure.ToSnapshot(), RecordingJsonOptions.Default);
+            DepartureInstructionDto restored = JsonSerializer.Deserialize<DepartureInstructionDto>(json, RecordingJsonOptions.Default)!;
+            Assert.Equal(departure, DepartureInstruction.FromSnapshot(restored));
+        }
     }
 }
