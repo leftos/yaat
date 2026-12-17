@@ -2027,11 +2027,26 @@ internal static class DepartureClearanceHandler
 
             case OdpDeparture odp:
                 // The takeoff clearance has already refused one that cannot be flown; R18 is a clearance-time check.
-                return OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude: null).Route;
+                return ResolveOdpRouteForClearance(aircraft, odp);
 
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The route of an obstacle departure for a clearance the takeoff hook has already judged; a refusal here is logged as a
+    /// warning and its null route returned.
+    /// </summary>
+    private static DepartureRouteResult? ResolveOdpRouteForClearance(AircraftState aircraft, OdpDeparture odp)
+    {
+        OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude: null);
+        if (resolution.Refusal is { } refusal)
+        {
+            Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
+        }
+
+        return resolution.Route;
     }
 
     /// <summary>

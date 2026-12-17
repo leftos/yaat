@@ -303,6 +303,46 @@ public class CtoOdpTests
     }
 
     [Fact]
+    public void Merced31_HeadingGivenToAClauseThatAssignsNone_IsRefused()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+
+        AssertRefused(ac, "CTO ODP31 270", $"The runway 31 obstacle departure at {AirportOf(ac)} assigns no heading: use CTO ODP31", null);
+    }
+
+    [Fact]
+    public void Merced_Vcoa13_VfrAircraft_IsRefused()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        ac.FlightPlan.FlightRules = "VFR";
+
+        AssertRefused(ac, "CTO VCOA13", "CTO VCOA is an IFR departure procedure; the aircraft is VFR", null);
+    }
+
+    [Fact]
+    public void Merced31_SvfrAircraft_IsRefusedAsVfr()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+        ac.FlightPlan.FlightRules = "SVFR";
+
+        AssertRefused(ac, "CTO ODP31", "CTO ODP is an IFR departure procedure; the aircraft is VFR", null);
+    }
+
+    [Fact]
+    public void MoffettField14L_ClimbToTheMeaAtOsi_IsRefused()
+    {
+        AircraftState ac = Spawn("KNUQ", "I S P 14L OSI");
+
+        AssertRefused(
+            ac,
+            "CTO ODP14L",
+            $"The runway 14L obstacle departure at {AirportOf(ac)} climbs to the MEA at OSI for the route of flight, "
+                + "and no MEA is known for the filed route from OSI",
+            null
+        );
+    }
+
+    [Fact]
     public void Merced31_VfrAircraft_IsRefused()
     {
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");

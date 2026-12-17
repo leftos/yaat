@@ -141,7 +141,7 @@ internal static class OdpRouteResolver
 
         if (clause.NotAuthorised is { } notAuthorised)
         {
-            string reason = notAuthorised.Reason is null ? "" : $" ({notAuthorised.Reason})";
+            string reason = (notAuthorised.Reason is null) ? "" : $" ({notAuthorised.Reason})";
             return $"The obstacle departure procedure at {place.Airport} does not authorise departures from runway {place.Runway}{reason}";
         }
 
@@ -170,7 +170,7 @@ internal static class OdpRouteResolver
             return "a climb in a holding pattern";
         }
 
-        if (clause.Legs.Any(l => l.Type is "HF" or "HM") || HasNote(clause, "expect_further_clearance"))
+        if ((clause.Legs.Any(l => l.Type is "HF" or "HM")) || (HasNote(clause, "expect_further_clearance")))
         {
             return "a hold for further clearance";
         }
@@ -236,7 +236,7 @@ internal static class OdpRouteResolver
                 + $"ends on an assigned heading. Give it as CTO ODP{place.Runway} HHH";
         }
 
-        return odp.InitialHeading is null
+        return (odp.InitialHeading is null)
             ? null
             : $"The runway {place.Runway} obstacle departure at {place.Airport} assigns no heading: use CTO ODP{place.Runway}";
     }
@@ -328,7 +328,7 @@ internal static class OdpRouteResolver
     private static bool IsHeadingOrCourseLeg(CifpPathTerminator terminator) =>
         terminator is CifpPathTerminator.VA or CifpPathTerminator.VI or CifpPathTerminator.VM or CifpPathTerminator.CA or CifpPathTerminator.CI;
 
-    private static char? TurnOf(OdpLegEntry leg) => leg.Turn is { Length: > 0 } turn ? char.ToUpperInvariant(turn[0]) : null;
+    private static char? TurnOf(OdpLegEntry leg) => (leg.Turn is { Length: > 0 } turn) ? char.ToUpperInvariant(turn[0]) : null;
 
     /// <summary>
     /// The leg's fix and its position: an FM leg's navaid, else the fix ident when it resolves, else the FRD
@@ -337,7 +337,7 @@ internal static class OdpRouteResolver
     private static (string Name, (double Lat, double Lon)? Position) ResolveLegFix(OdpLegEntry leg, CifpPathTerminator terminator)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        string? ident = terminator == CifpPathTerminator.FM ? leg.Navaid ?? leg.Fix?.Ident : leg.Fix?.Ident;
+        string? ident = (terminator == CifpPathTerminator.FM) ? (leg.Navaid ?? leg.Fix?.Ident) : leg.Fix?.Ident;
         if (string.IsNullOrWhiteSpace(ident))
         {
             return ("", null);
@@ -384,7 +384,7 @@ internal static class OdpRouteResolver
         }
 
         List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(cifpLegs);
-        targets.AddRange(RouteAheadTargets(aircraft, targets.Count > 0 ? targets[^1].Name : null));
+        targets.AddRange(RouteAheadTargets(aircraft, (targets.Count > 0) ? targets[^1].Name : null));
         DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
         if (Log.IsEnabled(LogLevel.Debug))
         {
@@ -414,7 +414,7 @@ internal static class OdpRouteResolver
         {
             bool courseLeg = leg.Type is ProcedureLegType.CourseToAltitude or ProcedureLegType.CourseToIntercept;
             CifpLeg? source = (courseLeg && (courseLegs.Count > 0)) ? courseLegs.Dequeue() : null;
-            anchored.Add(source is null ? leg : WithNavaidAnchor(leg, source.RecommendedNavaidId));
+            anchored.Add((source is null) ? leg : WithNavaidAnchor(leg, source.RecommendedNavaidId));
         }
 
         return anchored;
