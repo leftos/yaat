@@ -1,4 +1,4 @@
-"""Tests for the ODP export of tools/odp (part B1: parsed clauses into the ARTCC Odps sidecars).
+"""Tests for the ODP export of tools/odp (parsed clauses into the ARTCC Odps sidecars).
 
 The airport records are the extractor fixtures in fixtures/odp/ (cycle 2612). The NASR tables are row cuts of
 the cycle 2612 28-day CSV subscription in fixtures/odp/nasr/: the header and the rows these tests use. Nothing

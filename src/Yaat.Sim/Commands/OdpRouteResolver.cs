@@ -50,9 +50,13 @@ internal static class OdpRouteResolver
         };
 
     /// <summary>
-    /// The departure route of the runway's obstacle departure clause, or the refusal (section 4.8's R1, R2, R5 choice, R3, R4, R19,
-    /// the group's R12 or R5, R5 on the path flown, R6, R17, R7-R10, R11, R18, then the VFR refusal, in that order). A referral
-    /// clause flies the departure it names, as if assigned. <paramref name="assignedAltitude"/> is the altitude the clearance
+    /// The departure route of the runway's obstacle departure clause, or the refusal, in this order: no procedure coded for the
+    /// airport, none for the runway, a choice between clauses, a clause not fully coded, one not authorised, a filed charted
+    /// obstacle departure that is not this runway's, no branch for the filed route or a branch YAAT cannot read, a feature on the
+    /// path flown that YAAT does not fly yet; for a referral, no departure airport in the flight plan, a SID the navigation data
+    /// does not carry, then a SID with no route for the runway; for any other clause, the heading rules, then an altitude not
+    /// known for the route; then an assigned altitude below the climb, then the VFR refusal. A referral clause flies the
+    /// departure it names, as if assigned. <paramref name="assignedAltitude"/> is the altitude the clearance
     /// assigns, refused when it is below a leg's at-or-above altitude; null checks no assigned altitude.
     /// </summary>
     internal static OdpResolution Resolve(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude)
@@ -122,10 +126,10 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// A referral clause flown as if the departure it names were assigned: the SID by its id, else by its name. R20 first when the
-    /// flight plan names no departure airport, R6 when the navigation data carries neither, R17 when the SID has no transition for
-    /// the runway or builds no route from it. The SID is read at index 0 of the
-    /// filed route when the route leads with it; another filed SID leading the route is dropped.
+    /// A referral clause flown as if the departure it names were assigned: the SID by its id, else by its name. Refused first when
+    /// the flight plan names no departure airport, then when the navigation data carries neither, then when the SID has no
+    /// transition for the runway or builds no route from it. The SID is read at index 0 of the filed route when the route leads
+    /// with it; another filed SID leading the route is dropped.
     /// </summary>
     private static OdpResolution ResolveReferral(AircraftState aircraft, OdpReferralEntry referral, string runway, OdpPlace place)
     {
@@ -198,8 +202,8 @@ internal static class OdpRouteResolver
         (tokens.Length > 0) ? FiledProcedureLookup.FindSid(navDb, aircraft.FlightPlan.Departure, tokens[0])?.Id : null;
 
     /// <summary>
-    /// The refusal of <c>CTO VCOAnn</c>: R13 when no clause for the runway publishes a VCOA, then the VFR refusal, else R14 (the
-    /// climb in visual conditions is not flown yet).
+    /// The refusal of <c>CTO VCOAnn</c>: none published when no clause for the runway publishes a VCOA, then the VFR refusal,
+    /// else not flown yet (the climb in visual conditions is not flown yet).
     /// </summary>
     internal static string RefuseVcoa(AircraftState aircraft, VcoaDeparture vcoa)
     {
@@ -220,8 +224,8 @@ internal static class OdpRouteResolver
         aircraft.FlightPlan.IsVfr || aircraft.FlightPlan.FlightRules.Equals("SVFR", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The one clause that serves the runway (an exact runway match, else <c>ALL</c>), with VCOA-only clauses dropped; R1 when the
-    /// airport has no file, R2 when no clause serves the runway, R5 when more than one does.
+    /// The one clause that serves the runway (an exact runway match, else <c>ALL</c>), with VCOA-only clauses dropped; refused when
+    /// the airport has no file or no clause serves the runway, and as a choice YAAT does not fly yet when more than one does.
     /// </summary>
     private static string? SelectClause(string airport, string runway, OdpPlace place, out OdpProcedure? clause)
     {
@@ -251,10 +255,10 @@ internal static class OdpRouteResolver
         (clause.Legs.Count == 0) && (clause.HeadingRange is null) && (clause.Referral is null) && !clause.OnCourse;
 
     /// <summary>
-    /// The refusals of the clause itself, in order: R3 not fully coded, R4 not authorised, R19 a filed charted obstacle departure
-    /// that is not this runway's, then the group selection (R12 no branch, R5 a branch YAAT cannot read) that gives
-    /// <paramref name="path"/>, then the refusals of that path (<see cref="RefusePath"/>). A referral's own refusals (R6, R17) come
-    /// when it is flown.
+    /// The refusals of the clause itself, in order: not fully coded, not authorised, a filed charted obstacle departure that is
+    /// not this runway's, then the group selection (no branch for the route, or a branch YAAT cannot read) that gives
+    /// <paramref name="path"/>, then the refusals of that path (<see cref="RefusePath"/>). A referral's own refusals (no
+    /// departure airport, a SID the navigation data does not carry, a SID with no route for the runway) come when it is flown.
     /// </summary>
     private static string? RefuseClause(AircraftState aircraft, OdpProcedure clause, OdpDeparture odp, OdpPlace place, out OdpPath? path)
     {
@@ -273,8 +277,8 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// The path the clause's group selection chooses for the filed route; R5 for a branch YAAT cannot read, R12 when no branch
-    /// serves the route.
+    /// The path the clause's group selection chooses for the filed route; a feature YAAT does not fly yet for a branch it
+    /// cannot read, a refusal when no branch serves the route.
     /// </summary>
     private static string? SelectPath(AircraftState aircraft, OdpProcedure clause, OdpPlace place, out OdpPath? path)
     {
@@ -290,8 +294,9 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// The refusals of the path flown: R5 a feature on its legs YAAT does not fly yet, then for a clause that is not a referral
-    /// the heading rules (R7-R10) and R11 an altitude not known for the route, which otherwise resolves the path's altitudes.
+    /// The refusals of the path flown: a feature on its legs YAAT does not fly yet, then for a clause that is not a referral the
+    /// heading rules (<see cref="RefuseHeading"/>) and an altitude not known for the route, which otherwise resolves the path's
+    /// altitudes.
     /// </summary>
     private static string? RefusePath(AircraftState aircraft, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
     {
@@ -316,7 +321,7 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// R19: the filed route leads with a charted obstacle departure (a SID one of the airport's clauses refers to) that is not the
+    /// Refused when the filed route leads with a charted obstacle departure (a SID one of the airport's clauses refers to) that is not the
     /// runway's: the refusal names the runway's referral, or says the runway's textual procedure is not the filed one. Null when
     /// the route leads with no such SID or with the runway's own.
     /// </summary>
@@ -355,7 +360,7 @@ internal static class OdpRouteResolver
     private static string Unsupported(OdpPlace place, string feature) =>
         $"The runway {place.Runway} obstacle departure at {place.Airport} needs {feature}, which YAAT does not fly yet";
 
-    /// <summary>The first feature on the clause's flown path that YAAT does not fly yet, as R5 names it; null when there is none.</summary>
+    /// <summary>The first feature on the clause's flown path that YAAT does not fly yet, as its refusal names it; null when there is none.</summary>
     private static string? UnsupportedFeature(OdpProcedure clause, IReadOnlyList<OdpLegEntry> legs)
     {
         if (legs.Any(l => l.Type == "HA"))
@@ -381,7 +386,7 @@ internal static class OdpRouteResolver
         return UnsupportedNote(clause);
     }
 
-    /// <summary>The R5 feature a note of the clause names; null when no note needs one.</summary>
+    /// <summary>The feature YAAT does not fly yet that a note of the clause names; null when no note needs one.</summary>
     private static string? UnsupportedNote(OdpProcedure clause)
     {
         if (HasNote(clause, "sector_altitudes"))
@@ -405,9 +410,9 @@ internal static class OdpRouteResolver
     private static bool HasNote(OdpProcedure clause, string kind) => clause.Notes.Any(n => n.ContainsKey(kind));
 
     /// <summary>
-    /// For a clause that climbs on a range of headings, R7 when no heading is given and R9 for one outside the range and its
-    /// alternatives; R8 for one that ends on an assigned heading (until the assigned-heading form is flown), R10 for a heading
-    /// given to a clause that assigns none.
+    /// For a clause that climbs on a range of headings, a refusal when no heading is given and for one outside the range and its
+    /// alternatives; a refusal for one that ends on an assigned heading (until the assigned-heading form is flown), and for a
+    /// heading given to a clause that assigns none.
     /// </summary>
     private static string? RefuseHeading(OdpProcedure clause, OdpDeparture odp, OdpPlace place)
     {
@@ -441,7 +446,7 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// Resolves the path's altitudes for the filed route (<see cref="OdpMinimumAltitudes.Resolve"/>); R11 for the first symbol
+    /// Resolves the path's altitudes for the filed route (<see cref="OdpMinimumAltitudes.Resolve"/>); refused for the first symbol
     /// (MEA, MCA, MOCA) on the path, a crossing or a route altitude that no airway minimum gives for the route.
     /// </summary>
     private static string? ResolveAltitudes(AircraftState aircraft, OdpProcedure clause, OdpPlace place, ref OdpPath path)
@@ -472,7 +477,7 @@ internal static class OdpRouteResolver
     private static int Mod360(int degrees) => ((degrees % 360) + 360) % 360;
 
     /// <summary>
-    /// R18 when the clearance's assigned altitude is below the highest at-or-above altitude flown: the path's legs at their
+    /// Refused when the clearance's assigned altitude is below the highest at-or-above altitude flown: the path's legs at their
     /// resolved altitudes, and the range's altitude when a heading inside a range is flown.
     /// </summary>
     private static string? RefuseBelowAssigned(OdpProcedure clause, OdpPath path, OdpDeparture odp, int? assignedAltitude, OdpPlace place)
@@ -509,7 +514,7 @@ internal static class OdpRouteResolver
         return info?.TrueHeading.ToMagnetic(aircraft.Declination).Degrees;
     }
 
-    /// <summary>The path's legs as CIFP legs, in order, at their resolved at-or-above altitudes (section 4.2).</summary>
+    /// <summary>The path's legs as CIFP legs, in order, at their resolved at-or-above altitudes.</summary>
     private static List<CifpLeg> BuildCifpLegs(OdpPath path, double? runwayMagnetic) =>
         [.. path.Legs.Select((leg, i) => ToCifpLeg(leg, i, path.Altitudes[i], runwayMagnetic))];
 
@@ -588,7 +593,7 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The route to fly: every resolved leg (not only the leading coded run) as procedure legs, and as targets the legs' fixes then
-    /// the filed route ahead (section 4.5).
+    /// the filed route ahead.
     /// </summary>
     private static DepartureRouteResult BuildRoute(AircraftState aircraft, List<CifpLeg> cifpLegs, string? onCourseTurn, bool joinsRouteAhead)
     {

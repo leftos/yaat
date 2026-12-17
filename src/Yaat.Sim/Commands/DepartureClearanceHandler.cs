@@ -2026,7 +2026,8 @@ internal static class DepartureClearanceHandler
             }
 
             case OdpDeparture odp:
-                // The takeoff clearance has already refused one that cannot be flown; R18 is a clearance-time check.
+                // The takeoff clearance has already refused one that cannot be flown; the assigned altitude is checked against
+                // its climb only at clearance time.
                 return ResolveOdpRouteForClearance(aircraft, odp);
 
             default:
@@ -2777,7 +2778,8 @@ internal static class DepartureClearanceHandler
 
     /// <summary>
     /// The departure route a refresh gives <paramref name="departure"/> on the amended flight plan, and for an obstacle departure the
-    /// refusal that left it unresolved (null otherwise). R18 is a clearance-time check, so no assigned altitude is passed.
+    /// refusal that left it unresolved (null otherwise). The assigned altitude is checked against the climb only at clearance
+    /// time, so none is passed.
     /// </summary>
     private static DepartureRouteResult? ResolveForRefresh(AircraftState aircraft, DepartureInstruction departure, out string? odpRefusal)
     {
@@ -2793,7 +2795,7 @@ internal static class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// Logs R16 for an obstacle departure the amendment left unresolved (<paramref name="odpRefusal"/> set), unless
+    /// Logs the one warning for an obstacle departure the amendment left unresolved (<paramref name="odpRefusal"/> set), unless
     /// <paramref name="alreadyWarned"/>; the departure keeps its earlier route. True when the departure is such an obstacle departure.
     /// </summary>
     private static bool WarnKeptObstacleDepartureRoute(AircraftState aircraft, DepartureInstruction departure, string? odpRefusal, bool alreadyWarned)

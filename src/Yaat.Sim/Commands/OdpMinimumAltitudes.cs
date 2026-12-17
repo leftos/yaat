@@ -6,13 +6,13 @@ namespace Yaat.Sim.Commands;
 /// <summary>
 /// The altitudes an obstacle departure's legs climb to for the filed route: a route altitude whose route matches the route after
 /// the leg's fix (airway, then direction by the 90 degree rule), else the leg's own, a symbol (MEA, MCA, MOCA) resolved by the
-/// MEA rule (section 4.4) from the airway minimums of the segment the route leaves the fix by.
+/// MEA rule from the airway minimums of the segment the route leaves the fix by.
 /// </summary>
 internal static class OdpMinimumAltitudes
 {
     /// <summary>
     /// <paramref name="path"/> with every leg's at-or-above altitude resolved; null with <paramref name="unknown"/> naming the
-    /// symbol and its fix (R11) when one is not known for the route, or a crossing or route altitude is symbolic.
+    /// symbol and its fix when one is not known for the route, or a crossing or route altitude is symbolic.
     /// <paramref name="route"/> is the filed route with its leading SID token dropped.
     /// </summary>
     internal static OdpPath? Resolve(OdpProcedure clause, OdpPath path, string[] route, out (string Symbol, string? Fix)? unknown)

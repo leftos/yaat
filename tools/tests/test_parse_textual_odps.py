@@ -1,4 +1,4 @@
-"""Tests for the runway-clause parser of tools/odp/build_textual_odps.py (part A2: clauses into coded legs).
+"""Tests for the runway-clause parser of tools/odp/build_textual_odps.py (clauses into coded legs).
 
 Every clause text here is copied from the cycle 2612 extractor output (.tmp/odp/out/2612/SW-2.json and SW-4.json),
 never written by hand. Nothing here touches the network.
@@ -716,7 +716,7 @@ def test_vcoa_section_crossing_with_a_hyphenated_direction() -> None:
     assert (vcoa["airport"], vcoa["at_or_above"]) == ("Oroville Muni", 1000)
 
 
-# --- part A3: alternatives and takeoff-minimum notes ------------------------------------------------------------
+# --- alternatives and takeoff-minimum notes ---------------------------------------------------------------------
 # Texts copied from the cycle 2612 extractor output of AK-1 (BIG, CDB, YAK, 7KA), NE-1 (DDH) and NE-3 (NHK).
 
 BIG_19 = (
@@ -828,7 +828,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
     ]
 
 
-# --- part A3 step 2: the remainder of PC-1, SW-1, SW-3 and AK-1, and the NAS shapes it shares --------------------
+# --- the remainder of PC-1, SW-1, SW-3 and AK-1, and the NAS shapes it shares ------------------------------------
 # Texts copied from the cycle 2612 extractor output. A rule with one airport says why its shape is general in README.md.
 
 

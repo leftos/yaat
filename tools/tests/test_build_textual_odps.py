@@ -291,7 +291,7 @@ def test_justified_single_column_page_reads_line_by_line() -> None:
     assert [line.text for line in lines] == ["start end", "across-the-middle", "next"]
 
 
-# --- part A3: second runway heads, runway pairs, headings and takeoff-minimum text in the procedure ---------------
+# --- second runway heads, runway pairs, headings and takeoff-minimum text in the procedure ------------------------
 # Every text below is copied from the cycle 2612 extractor output or the volume's page text, never written by hand.
 
 SEVEN_KA = (

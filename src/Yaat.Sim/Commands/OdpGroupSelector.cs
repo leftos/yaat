@@ -19,7 +19,7 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
 }
 
 /// <summary>
-/// Chooses the group (branch) of an obstacle departure clause by the course of flight (section 4.3): the magnetic bearing from the
+/// Chooses the group (branch) of an obstacle departure clause by the course of flight: the magnetic bearing from the
 /// group's anchor (the fix of the last shared leg, else the airport) to the first fix of the filed route ahead of that anchor.
 /// A group with a sector matches a course inside it, clockwise from its first bearing to its last, both included; a group naming a
 /// direction ("westbound") matches a course within 90 degrees of it; "all others" is the fallback.
@@ -35,9 +35,9 @@ internal static partial class OdpGroupSelector
     private static partial Regex DirectionWord();
 
     /// <summary>
-    /// The path the clause flies for the aircraft's filed route; null with <paramref name="unreadable"/> set (the R5 feature) when
-    /// a group that is not the fallback has neither a sector nor a direction word, null alone (R12) when no group matches and none
-    /// is the fallback. A clause with no groups flies all its legs.
+    /// The path the clause flies for the aircraft's filed route; null with <paramref name="unreadable"/> set (the feature YAAT does
+    /// not fly yet) when a group that is not the fallback has neither a sector nor a direction word, null alone (no branch for the
+    /// route) when no group matches and none is the fallback. A clause with no groups flies all its legs.
     /// </summary>
     internal static OdpPath? Select(AircraftState aircraft, OdpProcedure clause, string airport, out string? unreadable)
     {
