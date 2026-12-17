@@ -1511,6 +1511,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = "D1",
             AtStand = true,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, FiveAlleyRegional, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
         _output.WriteLine($"D2 → 5A, {FiveAlleyRegional}, {neighbour.Describe()} {FeetBetween(stand.Position, neighbourStand.Position):F0} ft away");
@@ -1570,6 +1571,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = "D1",
             AtStand = true,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(Parking(layout, "D2"), FiveAlleyRegional, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
         Assert.True(AirportGroundLayout.TryGetSpotOutboundHeading(spot, out double facingDeg), "spot 5A has no nose-out heading");
@@ -1608,7 +1610,16 @@ public partial class TugMovePlannerTests
                 $"{path.Template} swings the nose {swing.MaxDeg:F1}° for a lane turn of {laneTurnDeg:F1}°"
             );
             Assert.True(swing.LeftDeg <= 5.0, $"{path.Template} turns the nose {swing.LeftDeg:F1}° against the lane's right turn");
-            AssertEndsOnSpot(new TugPlan([.. moves], path.End, [], null, null) { ForcedOverrides = [], TightPasses = [] }, spot, FiveAlleyRegional);
+            AssertEndsOnSpot(
+                new TugPlan([.. moves], path.End, [], null, null)
+                {
+                    ForcedOverrides = [],
+                    TightPasses = [],
+                    JudgedNeighbours = [],
+                },
+                spot,
+                FiveAlleyRegional
+            );
         }
     }
 
@@ -1678,6 +1689,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
             AtStand = false,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1718,6 +1730,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
             AtStand = atStand,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1754,6 +1767,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
             AtStand = atStand,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour], Forced = true };
 
@@ -1793,6 +1807,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
             AtStand = false,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1866,6 +1881,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
             AtStand = true,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 
@@ -1921,6 +1937,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = null,
             AtStand = atParking,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(Parking(layout, "D2"), FiveAlleyRegional, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
 
@@ -1959,6 +1976,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(type),
             StandName = "C9V",
             AtStand = true,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(Parking(layout, "C11"), type, TugGoal.Spot(Spot(layout, "23"))) with { ParkedNeighbours = [neighbour] };
 
@@ -1994,6 +2012,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(type),
             StandName = null,
             AtStand = false,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(Parking(layout, "C11"), type, TugGoal.Spot(spot)) with { ParkedNeighbours = [neighbour] };
         using var tap = new CapturingSimLogProvider(LogLevel.Debug, 50000);
@@ -2164,6 +2183,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = "B27V",
             AtStand = true,
+            TowedNoseFirst = false,
         };
         TugRequest alone = WithMovementArea(
             layout,
@@ -2207,6 +2227,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType("B772"),
             StandName = "C9",
             AtStand = true,
+            TowedNoseFirst = false,
         };
         TugRequest request = WithMovementArea(
             layout,
@@ -2253,6 +2274,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(parkedType),
             StandName = "E1",
             AtStand = true,
+            TowedNoseFirst = false,
         };
         AirplaneDesignGroup moverGroup = DesignGroup(moverType);
         _output.WriteLine($"{moverType} (ADG {moverGroup}) off F5 with {parkedType} (ADG {DesignGroup(parkedType)}) on E1");
@@ -2327,6 +2349,7 @@ public partial class TugMovePlannerTests
             Footprint = AircraftFootprint.FromType(FiveAlleyRegional),
             StandName = null,
             AtStand = atParking,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(d2, FiveAlleyRegional, PushOffEndPoint(d2, FiveAlleyRegional), TugGoal.Spot(spot)) with
         {

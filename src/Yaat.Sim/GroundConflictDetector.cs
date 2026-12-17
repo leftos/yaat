@@ -1514,8 +1514,9 @@ public static partial class GroundConflictDetector
     /// through to the symmetric calls unchanged). Returns the pusher when that give-way took the pair, since the
     /// give-way then settled the pusher's limit itself (no limit when it lets the push continue); else null.
     /// A push still waiting on its stand for the other pusher is that pusher's tie-break loser instead
-    /// (<see cref="LetStandWaitYieldToPusher"/>): the pusher goes on while its leg clears the waiting push and brakes at the
-    /// stop ring against it otherwise, naming it; the waiting push stays held by its stand wait either way.
+    /// (<see cref="LetStandWaitYieldToPusher"/>): the pusher goes on while its leg clears the waiting push and is otherwise held
+    /// against it, a parked or held holder, by the outline stop (<see cref="TugMoveLimit"/>, through
+    /// <see cref="ApplyClosingLimit"/>), naming it; the waiting push stays held by its stand wait either way.
     /// </summary>
     private static AircraftState? ResolvePushbackYield(
         AircraftState a,
@@ -1603,13 +1604,17 @@ public static partial class GroundConflictDetector
     /// <summary>
     /// Whether <paramref name="other"/> parked at its stand after <paramref name="mover"/>'s tow was accepted: the tow was planned
     /// (<see cref="AircraftGroundOps.TowJudgedNeighbours"/> is set), the other aircraft is on its stand
-    /// (<see cref="StandPresence.IsParkedOnStandForOthers"/>, or parked), and the plan did not judge it. False for a tow the
-    /// planner did not build.
+    /// (<see cref="StandPresence.IsParkedOnStandForOthers"/>, or parked), and the plan did not judge it there: its callsign is not
+    /// among the judged aircraft with the stand it is recorded at now (<see cref="AircraftGroundOps.ParkingSpot"/>), ignoring
+    /// case, so an aircraft that took a judged callsign at another stand was not judged. False for a tow the planner did not build.
     /// </summary>
     private static bool IsLateParked(AircraftState mover, AircraftState other) =>
         (mover.Ground.TowJudgedNeighbours is { } judged)
         && (StandPresence.IsParkedOnStandForOthers(other) || (other.Phases?.CurrentPhase is AtParkingPhase))
-        && !judged.Contains(other.Callsign);
+        && !(
+            judged.TryGetValue(other.Callsign, out string? stand)
+            && string.Equals(stand, other.Ground.ParkingSpot, StringComparison.OrdinalIgnoreCase)
+        );
 
     /// <summary>
     /// Warns the RPO, once per tow (<see cref="AircraftGroundOps.TowHeldWarnings"/>), that a mover is held at a stop for a push
@@ -1648,9 +1653,10 @@ public static partial class GroundConflictDetector
     /// <summary>
     /// The tie-break winner's side of a mutually yielding pusher pair: it takes no pushback yield for the pusher holding
     /// for it, but — the pair kind being exclusive, so nothing else stops it — it does not push through that pusher either.
-    /// It continues when the rest of its push leg clears the holder laterally (<see cref="PushLegClearanceFt"/>), and
-    /// otherwise brakes to the stop ring against it as against a stationary aircraft, the same treatment
-    /// <see cref="TryResolveGiveWayToPushback"/> gives a pusher a mover holds for. A holder that parked at its stand after the
+    /// It continues when the rest of its push leg clears the holder laterally (<see cref="PushLegClearanceFt"/>). Otherwise a
+    /// parked or held holder, a push waiting on its stand among them, holds it by the outline stop (<see cref="TugMoveLimit"/>,
+    /// through <see cref="ApplyClosingLimit"/>), and any other holder brakes it to the stop ring as a stationary aircraft would,
+    /// the same treatment <see cref="TryResolveGiveWayToPushback"/> gives a pusher a mover holds for. A holder that parked at its stand after the
     /// winner's tow was accepted (<see cref="IsLateParked"/>) is judged by the outline floor alone, as the planner judges a
     /// parked neighbour, however far its leg passes. Returns the closing limit it applied, or null when the winner continues
     /// unheld.
@@ -1671,15 +1677,30 @@ public static partial class GroundConflictDetector
             return null;
         }
 
-        if ((clearance.LegFt is { } pushPathClearanceFt) && (clearance.RequiredFt is { } requiredLateralFt))
+        LogTieBreakWinnerHeld(winner.Aircraft, holder.Aircraft, clearance, diagnosticLog);
+        return ApplyClosingLimit(winner.Aircraft, pushDir, holder.Aircraft, MovementState.Stationary, distFt, diagnosticLog);
+    }
+
+    /// <summary>
+    /// Logs why the tie-break winner is not let past the holder (<see cref="LetTieBreakWinnerGo"/>): a leg that clears a holder
+    /// that parked after the winner's tow was accepted (<see cref="IsLateParked"/>), judged by the outline floor instead, or a leg
+    /// that passes inside the clearance the pair needs.
+    /// </summary>
+    private static void LogTieBreakWinnerHeld(AircraftState winner, AircraftState holder, PushLegClearance clearance, Action<string>? diagnosticLog)
+    {
+        if (clearance.Clears && (clearance.LegFt is { } legFt))
         {
             diagnosticLog?.Invoke(
-                $"    [Pushback] {winner.Aircraft.Callsign} push path passes {holder.Aircraft.Callsign} at "
-                    + $"{pushPathClearanceFt:F0}ft < clear({requiredLateralFt:F0}ft)"
+                $"    [Pushback] {winner.Callsign} push path clears {holder.Callsign} by {legFt:F0}ft, but {holder.Callsign} parked after the "
+                    + "tow was accepted: judged by the outline floor"
             );
         }
-
-        return ApplyClosingLimit(winner.Aircraft, pushDir, holder.Aircraft, MovementState.Stationary, distFt, diagnosticLog);
+        else if ((clearance.LegFt is { } pushPathClearanceFt) && (clearance.RequiredFt is { } requiredLateralFt))
+        {
+            diagnosticLog?.Invoke(
+                $"    [Pushback] {winner.Callsign} push path passes {holder.Callsign} at {pushPathClearanceFt:F0}ft < clear({requiredLateralFt:F0}ft)"
+            );
+        }
     }
 
     /// <summary>

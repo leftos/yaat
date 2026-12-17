@@ -259,6 +259,7 @@ public static class TugParkedNeighbours
             Footprint = footprint,
             StandName = other.StandName,
             AtStand = IsAtStand(other),
+            TowedNoseFirst = false,
         };
 
     /// <summary>

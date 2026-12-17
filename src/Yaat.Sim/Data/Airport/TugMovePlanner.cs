@@ -267,12 +267,20 @@ public sealed record TugParkedNeighbour
     public required bool AtStand { get; init; }
 
     /// <summary>Its move is a tug pull, so a tug and towbar lead its nose.</summary>
-    public bool TowedNoseFirst { get; init; }
+    public required bool TowedNoseFirst { get; init; }
 
     /// <summary>How a refusal names it: the callsign, with the stand when it is on one.</summary>
     /// <returns>For example <c>SKW3398 at D1</c>.</returns>
     public string Describe() => StandName is { } stand ? $"{Callsign} at {stand}" : Callsign;
 }
+
+/// <summary>
+/// One aircraft a tug plan was judged against (<see cref="TugPlan.JudgedNeighbours"/>): its callsign, and the stand it stood on
+/// then (<see cref="TugParkedNeighbour.StandName"/>), or null when it was on none.
+/// </summary>
+/// <param name="Callsign">Its callsign.</param>
+/// <param name="StandName">The stand it stood on when the plan was made, or null when it was on none.</param>
+public sealed record TugJudgedNeighbour(string Callsign, string? StandName);
 
 /// <summary>What to plan: where the aircraft is, what it is, and where the tug is to take it.</summary>
 public sealed record TugRequest
@@ -572,12 +580,12 @@ public sealed record TugPlan(
     public required IReadOnlyList<string> TightPasses { get; init; }
 
     /// <summary>
-    /// The callsigns of every aircraft parked or held the plan was judged against: the request's
+    /// Every aircraft parked or held the plan was judged against, each with the stand it stood on: the request's
     /// <see cref="TugRequest.ParkedNeighbours"/> and <see cref="TugRequest.DistantNeighbours"/>. An aircraft that parks at a stand
-    /// after the tow was accepted is not among them (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>). Null for a plan the
-    /// planner did not build.
+    /// after the tow was accepted is not among them by callsign and stand (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>).
+    /// Empty for a plan judged against no aircraft.
     /// </summary>
-    public IReadOnlyList<string>? JudgedNeighbours { get; init; }
+    public required IReadOnlyList<TugJudgedNeighbour> JudgedNeighbours { get; init; }
 }
 
 /// <summary>How a bare <c>PUSH &lt;taxiway&gt;</c> reaches the taxiway (<see cref="TugPlanBuilder.AcrossAngleDeg"/> splits the two).</summary>
@@ -1942,7 +1950,10 @@ internal sealed class TugPlanBuilder
             TaxiwayApproach = _taxiwayApproach,
             ForcedOverrides = ForcedOverrides(),
             TightPasses = tightPasses,
-            JudgedNeighbours = [.. _request.ParkedNeighbours.Concat(_request.DistantNeighbours).Select(n => n.Callsign)],
+            JudgedNeighbours =
+            [
+                .. _request.ParkedNeighbours.Concat(_request.DistantNeighbours).Select(n => new TugJudgedNeighbour(n.Callsign, n.StandName)),
+            ],
         };
     }
 

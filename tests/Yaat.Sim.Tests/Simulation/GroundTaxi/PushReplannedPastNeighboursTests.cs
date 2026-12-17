@@ -751,6 +751,7 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
             Footprint = AircraftFootprint.FromType(Type),
             StandName = standName,
             AtStand = standName is not null,
+            TowedNoseFirst = false,
         };
 
     private static TugRequest Past(TugRequest request, List<TugParkedNeighbour> about)

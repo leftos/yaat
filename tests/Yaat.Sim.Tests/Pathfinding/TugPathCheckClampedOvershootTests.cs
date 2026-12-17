@@ -114,6 +114,7 @@ public partial class TugPathCheckClampedOvershootTests
             Footprint = AircraftFootprint.FromType(Narrowbody),
             StandName = null,
             AtStand = false,
+            TowedNoseFirst = false,
         };
         TugRequest request = StandStart(stand, Narrowbody, TugGoal.StraightBackTo(exit, "TE")) with { ParkedNeighbours = [neighbour] };
 

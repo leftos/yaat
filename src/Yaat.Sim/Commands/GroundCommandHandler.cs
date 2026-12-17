@@ -6395,12 +6395,13 @@ public static partial class GroundCommandHandler
 
     /// <summary>
     /// <c>PUSH</c> in every form. During a pushback only a heading-only <c>PUSH FACE</c> / <c>PUSH TAIL</c> is taken,
-    /// as an amendment (<see cref="TryAmendPushback"/>), unless the tow has moved and is held at a stop
+    /// as an amendment (<see cref="TryAmendPushback"/>), unless the tow has moved and is held at rest
     /// (<see cref="IsHeldMidPush"/>): then any form is taken as a new push from where the aircraft stands, planned round every
-    /// parked aircraft as one from off a stand is. Otherwise the form resolves to one tug goal — a bare push
-    /// clears the stand, a facing turns onto it, a taxiway is pushed straight back to or lined up on, a gate or spot
-    /// is reached — and <see cref="TugMovePlanner"/> plans the move from where the aircraft is. A refused plan
-    /// leaves the aircraft untouched.
+    /// parked aircraft as one from off a stand is, its first move a reversal when it goes the other way from the tow's last
+    /// motion, and the stand record follows the new terminus at once (<see cref="SetParkingSpotOnReplan"/>). Otherwise the form
+    /// resolves to one tug goal — a bare push clears the stand, a facing turns onto it, a taxiway is pushed straight back to or
+    /// lined up on, a gate or spot is reached — and <see cref="TugMovePlanner"/> plans the move from where the aircraft is. A
+    /// refused plan leaves the aircraft untouched.
     /// </summary>
     /// <param name="aircraft">The aircraft to push.</param>
     /// <param name="push">The parsed command.</param>
@@ -6429,6 +6430,7 @@ public static partial class GroundCommandHandler
 
         PushbackPose start = PoseOf(aircraft);
         bool atStand = StandPresence.IsStillOnStand(aircraft);
+        var heldTow = aircraft.Phases?.CurrentPhase as PushbackPhase;
         var request = new TugRequest
         {
             Start = start,
@@ -6440,7 +6442,7 @@ public static partial class GroundCommandHandler
             ParkedNeighbours = ParkedNeighboursNear(aircraft, listAircraft),
             DistantNeighbours = ParkedNeighboursBeyond(aircraft, listAircraft),
             FinalFacingTrueDeg = target.FinalFacingTrueDeg,
-            PreviousKind = null,
+            PreviousKind = LastTugMotionKind(heldTow),
             Forced = push.Forced,
         };
         TugPlan? plan = TugMovePlanner.Plan(groundLayout, request, out string refusal);
@@ -6460,6 +6462,7 @@ public static partial class GroundCommandHandler
         TugAmendment? amendment = atStand ? TugAmendment.For(target.Goal, start) : null;
         string? standNote = push.Forced ? null : TaxiOutStandNote(aircraft, groundLayout);
         InstallTugMove(aircraft, groundLayout, plan, new TugTow(target.Terminus, amendment, KeptPlanOf([target.Goal]), push.Forced), activeRunways);
+        SetParkingSpotOnReplan(aircraft, heldTow, target.Terminus);
         return PushAccepted(CanonicalCommandType.Pushback, WithRpoNote(target.Readback(plan), standNote), plan);
     }
 
@@ -6484,7 +6487,7 @@ public static partial class GroundCommandHandler
 
         if (aircraft.Phases is { CurrentPhase: PushbackPhase running } phases)
         {
-            return IsHeldMidPush(aircraft, running) ? null : TryAmendPushback(aircraft, phases, push, groundLayout, listAircraft);
+            return IsHeldMidPush(aircraft, phases, running) ? null : TryAmendPushback(aircraft, phases, push, groundLayout, listAircraft);
         }
 
         if (!StandPresence.IsStillOnStand(aircraft) && (aircraft.Phases?.CurrentPhase is not HoldingAfterPushbackPhase))
@@ -6496,11 +6499,39 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// Whether a tow under way has moved the aircraft and is held at a stop (<see cref="AircraftGroundOps.SpeedLimit"/> 0): the
-    /// RPO's new <c>PUSH</c> then replaces it. A push that has not moved off its stand is not: it waits on the stand.
+    /// Whether a tow under way has moved the aircraft (<see cref="TowHasMoved"/>), is held at a stop
+    /// (<see cref="AircraftGroundOps.SpeedLimit"/> 0) and has braked to rest (<see cref="TugReleasePhase.AtRestKts"/>): the RPO's
+    /// new <c>PUSH</c> then replaces it. A push that has not moved off its stand is not (it waits on the stand), nor a tow from
+    /// off a stand held before its first foot, nor one still rolling to the hold.
     /// </summary>
-    private static bool IsHeldMidPush(AircraftState aircraft, PushbackPhase running) =>
-        running.HasMoved && (aircraft.Ground.SpeedLimit is { } limitKts) && (limitKts <= 0.0);
+    private static bool IsHeldMidPush(AircraftState aircraft, PhaseList phases, PushbackPhase running) =>
+        TowHasMoved(phases, running) && (aircraft.Ground.SpeedLimit is <= 0.0) && (aircraft.GroundSpeed <= TugReleasePhase.AtRestKts);
+
+    /// <summary>
+    /// Whether the tow that <paramref name="running"/> is a move of has moved the aircraft: this move has
+    /// (<see cref="PushbackPhase.HasMoved"/>), or the phase straight before it is a move of the same tow, which ran to its end — a
+    /// reversal still in its dwell, or a later move before its first foot. Ended phases stay in the list below
+    /// <see cref="PhaseList.CurrentIndex"/>, and each tow is installed as a list of its own.
+    /// </summary>
+    private static bool TowHasMoved(PhaseList phases, PushbackPhase running) =>
+        running.HasMoved || ((phases.CurrentIndex > 0) && (phases.Phases[phases.CurrentIndex - 1] is PushbackPhase));
+
+    /// <summary>
+    /// Records the stand a held tow re-planned mid-push (<see cref="IsHeldMidPush"/>) ends on, at once, since the tow has moved
+    /// the aircraft already (<see cref="AircraftGroundOps.ParkingSpot"/>): the terminus stand when the new tow ends on one, else
+    /// none, as a push off a stand to a taxiway or a spot records once it moves. Nothing for a push not under tow, which
+    /// <see cref="SetParkingSpotAtEnd"/> records.
+    /// </summary>
+    /// <param name="aircraft">The aircraft re-planned.</param>
+    /// <param name="heldTow">The held tow the new one replaced, or null for a push not under tow.</param>
+    /// <param name="terminus">Where the new tow ends.</param>
+    private static void SetParkingSpotOnReplan(AircraftState aircraft, PushbackPhase? heldTow, TugTerminus terminus)
+    {
+        if (heldTow is not null)
+        {
+            aircraft.Ground.ParkingSpot = terminus.Kind == TugTerminusKind.Stand ? terminus.Name : null;
+        }
+    }
 
     /// <summary>
     /// The RPO note for a push off a taxi-out stand (<see cref="ParkedStandDeparture"/>), naming the stand:

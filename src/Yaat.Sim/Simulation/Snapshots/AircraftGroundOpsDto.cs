@@ -12,6 +12,16 @@ public sealed class TugRowAnchorDto
     public required PushbackLegKind FirstKind { get; init; }
 }
 
+/// <summary>One aircraft a tow under way was planned against (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>).</summary>
+public sealed class TowJudgedNeighbourDto
+{
+    /// <summary>Its callsign.</summary>
+    public required string Callsign { get; init; }
+
+    /// <summary>The stand it stood on when the tow was planned, or null when it was on none.</summary>
+    public string? StandName { get; init; }
+}
+
 /// <summary>A <see cref="PresetTaxiStop"/>: the stop a spawn's timed TAXI preset ends at.</summary>
 public sealed class PresetTaxiStopDto
 {
@@ -76,12 +86,12 @@ public sealed class AircraftGroundOpsDto
     public List<string>? TowWaitsFor { get; init; }
 
     /// <summary>
-    /// The callsigns the tow under way was planned against, in order; null for a tow the planner did not build and for no tow.
-    /// Optional — earlier snapshots restore none, as for a tow the planner did not build. An empty list is a planned tow that
-    /// was judged against no aircraft.
+    /// The aircraft the tow under way was planned against, each with the stand it stood on, in ordinal callsign order; null for a
+    /// tow the planner did not build and for no tow. Optional — earlier snapshots restore none, as for a tow the planner did not
+    /// build. An empty list is a planned tow that was judged against no aircraft.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<string>? TowJudgedNeighbours { get; init; }
+    public List<TowJudgedNeighbourDto>? TowJudgedNeighbours { get; init; }
 
     /// <summary>
     /// The callsigns of the aircraft waiting on their stands the tow under way has warned the RPO it is held for, in order; null

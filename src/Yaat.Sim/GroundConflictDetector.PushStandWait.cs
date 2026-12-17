@@ -87,8 +87,8 @@ public static partial class GroundConflictDetector
     /// <summary>
     /// The aircraft a push off a stand waits for: each on the ground, off its stand and not itself pushing off one, whose outline
     /// comes inside the floor of the push's whole path (<see cref="FoulsPushPath"/>). One already waited for
-    /// (<see cref="AircraftGroundOps.TowWaitsFor"/>) is also kept while its remaining taxi route comes into the path
-    /// (<see cref="RouteFoulsPushPath"/>). In ordinal callsign order.
+    /// (<see cref="AircraftGroundOps.TowWaitsFor"/>) is also kept while what is left of its path comes into the path
+    /// (<see cref="RemainingPathFoulsPushPath"/>). In ordinal callsign order.
     /// </summary>
     private static List<AircraftState> PushStandWaitsFor(AircraftState pusher, PushbackPhase push, List<AircraftState> aircraft)
     {
@@ -106,7 +106,7 @@ public static partial class GroundConflictDetector
             {
                 waitsFor.Add(other);
             }
-            else if (listed && RouteFoulsPushPath(pusher, path, other))
+            else if (listed && RemainingPathFoulsPushPath(pusher, path, other))
             {
                 waitsFor.Add(other);
             }
@@ -203,6 +203,39 @@ public static partial class GroundConflictDetector
         return false;
     }
 
+    /// <summary>
+    /// Whether what is left of the path of <paramref name="other"/>, an aircraft the push already waits for, comes into the push's
+    /// path: its remaining taxi route (<see cref="RouteFoulsPushPath"/>) or, on a tow, its remaining tug moves
+    /// (<see cref="TowFoulsPushPath"/>).
+    /// </summary>
+    private static bool RemainingPathFoulsPushPath(AircraftState pusher, PushStandWaitPath path, AircraftState other) =>
+        RouteFoulsPushPath(pusher, path, other)
+        || ((other.Phases?.CurrentPhase is PushbackPhase otherPush) && TowFoulsPushPath(pusher, path, other, otherPush));
+
+    /// <summary>
+    /// Whether what is left of <paramref name="other"/>'s tow comes into the push's path: its current move and every one queued
+    /// behind it, simulated from its live pose as the push's own path is (<see cref="PushStandWaitPathOf"/>), each pose along
+    /// them judged by the floor alone (<see cref="FoulsPushPath"/>). The live pose itself is left out, having been judged
+    /// already with the row, as <see cref="RouteFoulsPushPath"/> leaves it out of a route.
+    /// </summary>
+    private static bool TowFoulsPushPath(AircraftState pusher, PushStandWaitPath path, AircraftState other, PushbackPhase otherPush)
+    {
+        PushStandWaitPath towPath = PushStandWaitPathOf(other, otherPush);
+        for (int i = 0; i < towPath.Traces.Count; i++)
+        {
+            IReadOnlyList<PushbackPose> samples = towPath.Traces[i].Samples;
+            for (int j = (i == 0) ? 1 : 0; j < samples.Count; j++)
+            {
+                if (FoulsPushPath(pusher, path, other, samples[j], useRow: false))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static bool SegmentFoulsPushPath(AircraftState pusher, PushStandWaitPath path, AircraftState other, DirectionalEdge edge)
     {
         (string Callsign, string AircraftType, int FromNodeId, int ToNodeId) key = (
@@ -242,7 +275,7 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static List<PushbackPose> EdgeSamples(LatLon from, DirectionalEdge edge, bool skipFirst)
     {
-        List<(LatLon Position, double AlongFt, double HeadingDeg)> samples = edge.Edge switch
+        List<(LatLon Position, double HeadingDeg)> samples = edge.Edge switch
         {
             GroundArc arc => ArcEdgeSamples(arc, edge.FromNode),
             GroundEdge { IntermediatePoints.Count: > 0 } straight => PolylineEdgeSamples(straight, edge.FromNode),
@@ -268,69 +301,50 @@ public static partial class GroundConflictDetector
         return [.. samples.Skip(nearest + 1).Select(s => new PushbackPose(s.Position, s.HeadingDeg))];
     }
 
-    private static List<(LatLon Position, double AlongFt, double HeadingDeg)> StraightEdgeSamples(LatLon from, DirectionalEdge edge)
+    private static List<(LatLon Position, double HeadingDeg)> StraightEdgeSamples(LatLon from, DirectionalEdge edge)
     {
         LatLon to = edge.ToNode.Position;
         double lengthFt = GeoMath.DistanceNm(from, to) * FtPerNm;
         double headingDeg = (lengthFt > 0.0) ? GeoMath.BearingTo(from, to) : edge.DepartureBearing;
         int steps = Math.Max(1, (int)Math.Ceiling(lengthFt / RouteSampleSpacingFt));
-        var samples = new List<(LatLon, double, double)>();
-        double alongFt = 0.0;
-        LatLon previous = from;
+        var samples = new List<(LatLon, double)>();
         for (int step = 0; step <= steps; step++)
         {
             double fraction = (double)step / steps;
             var position = new LatLon(from.Lat + ((to.Lat - from.Lat) * fraction), from.Lon + ((to.Lon - from.Lon) * fraction));
-            if (step > 0)
-            {
-                alongFt += GeoMath.DistanceNm(previous, position) * FtPerNm;
-            }
-
-            samples.Add((position, alongFt, headingDeg));
-            previous = position;
+            samples.Add((position, headingDeg));
         }
 
         return samples;
     }
 
-    private static List<(LatLon Position, double AlongFt, double HeadingDeg)> ArcEdgeSamples(GroundArc arc, GroundNode fromNode)
+    private static List<(LatLon Position, double HeadingDeg)> ArcEdgeSamples(GroundArc arc, GroundNode fromNode)
     {
         CubicBezier curve = arc.ToBezier();
         bool forward = fromNode.Id == arc.Nodes[0].Id;
         double lengthFt = arc.DistanceNm * FtPerNm;
         int steps = Math.Max(ArcClearanceSamples, (int)Math.Ceiling(lengthFt / RouteSampleSpacingFt));
-        var samples = new List<(LatLon, double, double)>();
-        double alongFt = 0.0;
-        LatLon? previous = null;
+        var samples = new List<(LatLon, double)>();
         for (int i = 0; i <= steps; i++)
         {
             double fraction = (double)i / steps;
             double t = forward ? fraction : 1.0 - fraction;
             (double Lat, double Lon) raw = curve.Evaluate(t);
-            var position = new LatLon(raw.Lat, raw.Lon);
             double headingDeg = curve.TangentBearing(t) + (forward ? 0.0 : 180.0);
-            if (previous is { } prev)
-            {
-                alongFt += GeoMath.DistanceNm(prev, position) * FtPerNm;
-            }
-
-            samples.Add((position, alongFt, headingDeg % 360.0));
-            previous = position;
+            samples.Add((new LatLon(raw.Lat, raw.Lon), headingDeg % 360.0));
         }
 
         return samples;
     }
 
-    private static List<(LatLon Position, double AlongFt, double HeadingDeg)> PolylineEdgeSamples(GroundEdge edge, GroundNode fromNode)
+    private static List<(LatLon Position, double HeadingDeg)> PolylineEdgeSamples(GroundEdge edge, GroundNode fromNode)
     {
         bool forward = fromNode.Id == edge.Nodes[0].Id;
         var points = new List<LatLon> { fromNode.Position };
         IEnumerable<(double Lat, double Lon)> intermediate = forward ? edge.IntermediatePoints : edge.IntermediatePoints.AsEnumerable().Reverse();
         points.AddRange(intermediate.Select(p => new LatLon(p.Lat, p.Lon)));
         points.Add(edge.OtherNode(fromNode).Position);
-        var samples = new List<(LatLon, double, double)>();
-        double alongFt = 0.0;
-        LatLon? previous = null;
+        var samples = new List<(LatLon, double)>();
         for (int segment = 1; segment < points.Count; segment++)
         {
             LatLon start = points[segment - 1];
@@ -347,13 +361,7 @@ public static partial class GroundConflictDetector
             {
                 double fraction = (double)step / steps;
                 var position = new LatLon(start.Lat + ((end.Lat - start.Lat) * fraction), start.Lon + ((end.Lon - start.Lon) * fraction));
-                if (previous is { } prev)
-                {
-                    alongFt += GeoMath.DistanceNm(prev, position) * FtPerNm;
-                }
-
-                samples.Add((position, alongFt, headingDeg));
-                previous = position;
+                samples.Add((position, headingDeg));
             }
         }
 
@@ -361,8 +369,9 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// The push's whole path from its live pose: the current move and every queued one, reversals included, simulated as the
-    /// planner simulates them (<see cref="TugKinematics.Simulate"/>). Kept for the push while its pose and moves stay the same.
+    /// The whole path of a push, or of a tow a push waits for (<see cref="TowFoulsPushPath"/>), from its live pose: the current
+    /// move and every queued one, reversals included, simulated as the planner simulates them
+    /// (<see cref="TugKinematics.Simulate"/>). Kept for the tow while its pose and moves stay the same.
     /// </summary>
     private static PushStandWaitPath PushStandWaitPathOf(AircraftState pusher, PushbackPhase push)
     {

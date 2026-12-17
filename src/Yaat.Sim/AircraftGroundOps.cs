@@ -169,19 +169,22 @@ public class AircraftGroundOps
     public void SetTowWaitsFor(IEnumerable<string> callsigns) => TowWaitsFor = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The callsigns of every aircraft parked or held that the planner judged the tow under way against
-    /// (<see cref="TugPlan.JudgedNeighbours"/>), ignoring case: an aircraft at its stand that is not among them parked there after
-    /// the tow was accepted. Null for a tow the planner did not build, never empty for want of a plan. Set when a tow is
-    /// installed or re-planned mid-push, and cleared with <see cref="TowTightPasses"/> when the tow ends. Out of the plain JSON
-    /// form; a snapshot carries it (<see cref="AircraftGroundOpsDto.TowJudgedNeighbours"/>).
+    /// Every aircraft parked or held that the planner judged the tow under way against (<see cref="TugPlan.JudgedNeighbours"/>), by
+    /// callsign ignoring case, each to the stand it stood on then or null: an aircraft at its stand that is not among them under
+    /// its callsign with that stand parked there after the tow was accepted. Null for a tow the planner did not build, never
+    /// empty for want of a plan. Set when a tow is installed or re-planned mid-push, and cleared with
+    /// <see cref="TowTightPasses"/> when the tow ends. Out of the plain JSON form; a snapshot carries it
+    /// (<see cref="AircraftGroundOpsDto.TowJudgedNeighbours"/>).
     /// </summary>
     [JsonIgnore]
-    public IReadOnlySet<string>? TowJudgedNeighbours { get; private set; }
+    public FrozenDictionary<string, string?>? TowJudgedNeighbours { get; private set; }
 
-    /// <summary>Sets <see cref="TowJudgedNeighbours"/>, frozen once here.</summary>
-    /// <param name="callsigns">The callsigns the plan was judged against; null for a tow the planner did not build.</param>
-    public void SetTowJudgedNeighbours(IEnumerable<string>? callsigns) =>
-        TowJudgedNeighbours = callsigns?.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Sets <see cref="TowJudgedNeighbours"/>, frozen once here; a callsign listed twice keeps its first stand.</summary>
+    /// <param name="judged">The aircraft the plan was judged against, with their stands; null for a tow the planner did not build.</param>
+    public void SetTowJudgedNeighbours(IEnumerable<TugJudgedNeighbour>? judged) =>
+        TowJudgedNeighbours = judged
+            ?.DistinctBy(n => n.Callsign, StringComparer.OrdinalIgnoreCase)
+            .ToFrozenDictionary(n => n.Callsign, n => n.StandName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The callsigns of the aircraft waiting on their stands the tow under way has warned the RPO it is held for, ignoring case,
@@ -517,7 +520,14 @@ public class AircraftGroundOps
             TowRowAnchor = TowRowAnchor?.ToSnapshot(),
             TowTightPasses = TowTightPasses.Count == 0 ? null : [.. TowTightPasses.Order(StringComparer.Ordinal)],
             TowWaitsFor = TowWaitsFor.Count == 0 ? null : [.. TowWaitsFor.Order(StringComparer.Ordinal)],
-            TowJudgedNeighbours = TowJudgedNeighbours is null ? null : [.. TowJudgedNeighbours.Order(StringComparer.Ordinal)],
+            TowJudgedNeighbours = TowJudgedNeighbours is null
+                ? null
+                :
+                [
+                    .. TowJudgedNeighbours
+                        .OrderBy(n => n.Key, StringComparer.Ordinal)
+                        .Select(n => new TowJudgedNeighbourDto { Callsign = n.Key, StandName = n.Value }),
+                ],
             TowHeldWarnings = TowHeldWarnings.Count == 0 ? null : [.. TowHeldWarnings.Order(StringComparer.Ordinal)],
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
@@ -577,7 +587,7 @@ public class AircraftGroundOps
             TowRowAnchor = dto.TowRowAnchor is { } towRowAnchor ? TugRowAnchor.FromSnapshot(towRowAnchor) : null,
             TowTightPasses = (dto.TowTightPasses ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             TowWaitsFor = (dto.TowWaitsFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
-            TowJudgedNeighbours = dto.TowJudgedNeighbours?.ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TowJudgedNeighbours = dto.TowJudgedNeighbours?.ToFrozenDictionary(n => n.Callsign, n => n.StandName, StringComparer.OrdinalIgnoreCase),
             TowHeldWarnings = (dto.TowHeldWarnings ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,
