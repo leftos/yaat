@@ -1,0 +1,79 @@
+{
+  "departures": [
+    {
+      "fa_flight_id": "DAL2159-1797224882-fa-1491p",
+      "ident": "DAL2159",
+      "aircraft_type": "B739 ",
+      "gate_origin": "C6",
+      "gate_destination": "F13",
+      "origin": {
+        "code_icao": "KSFO"
+      },
+      "destination": {
+        "code_icao": "KMSP"
+      },
+      "actual_off": "2026-12-17T00:11:41Z",
+      "actual_on": null
+    },
+    {
+      "fa_flight_id": "ASA630-1797228404-airline-987p",
+      "ident": "ASA630",
+      "aircraft_type": "B738 ",
+      "gate_origin": "B6",
+      "gate_destination": "D4",
+      "origin": {
+        "code_icao": "KSFO"
+      },
+      "destination": {
+        "code_icao": "KSEA"
+      },
+      "actual_off": "2026-12-17T00:05:55Z",
+      "actual_on": null
+    },
+    {
+      "fa_flight_id": "UAL2386-1797236869-airline-2079p",
+      "ident": "UAL2386",
+      "aircraft_type": "B38M ",
+      "gate_origin": "G3",
+      "gate_destination": "B11",
+      "origin": {
+        "code_icao": "KSFO"
+      },
+      "destination": {
+        "code_icao": "KDCA"
+      },
+      "actual_off": "2026-12-17T00:04:31Z",
+      "actual_on": null
+    },
+    {
+      "fa_flight_id": "EJM750-1797400847-sw-84p",
+      "ident": "EJM750",
+      "aircraft_type": "C750 ",
+      "gate_origin": null,
+      "gate_destination": null,
+      "origin": {
+        "code_icao": "KSFO"
+      },
+      "destination": {
+        "code_icao": "KBZN"
+      },
+      "actual_off": "2026-12-17T00:02:11Z",
+      "actual_on": null
+    },
+    {
+      "fa_flight_id": "EJA980-1797399915-sw-1045p",
+      "ident": "EJA980",
+      "aircraft_type": "C68A ",
+      "gate_origin": null,
+      "gate_destination": null,
+      "origin": {
+        "code_icao": "KSFO"
+      },
+      "destination": {
+        "code_icao": "KMKE"
+      },
+      "actual_off": "2026-12-17T00:00:05Z",
+      "actual_on": null
+    }
+  ]
+}
