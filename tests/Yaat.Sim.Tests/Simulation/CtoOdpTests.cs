@@ -72,7 +72,13 @@ public class CtoOdpTests
     /// Flies the aircraft from its takeoff clearance until its DepartureProcedurePhase hands over, and returns at the hand-over
     /// tick, before that second's physics.
     /// </summary>
-    private void FlyUntilTheProcedureHandsOver(AircraftState ac)
+    private void FlyUntilTheProcedureHandsOver(AircraftState ac) => FlyUntilTheProcedureHandsOver(ac, _ => { });
+
+    /// <summary>
+    /// As <see cref="FlyUntilTheProcedureHandsOver(AircraftState)"/>, running <paramref name="onProcedureStart"/> once, on the
+    /// first tick the DepartureProcedurePhase is current.
+    /// </summary>
+    private void FlyUntilTheProcedureHandsOver(AircraftState ac, Action<AircraftState> onProcedureStart)
     {
         PhaseContext minimal = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
         var ctx = new PhaseContext
@@ -95,6 +101,11 @@ public class CtoOdpTests
             {
                 _output.WriteLine($"handed over at t={t}: alt={ac.Altitude:F0}");
                 return;
+            }
+
+            if (inProcedure && !sawProcedure)
+            {
+                onProcedureStart(ac);
             }
 
             sawProcedure |= inProcedure;
@@ -154,6 +165,49 @@ public class CtoOdpTests
         FlyUntilTheProcedureHandsOver(ac);
 
         Assert.Equal(["MYV"], ac.Targets.NavigationRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void O41Rwy18_CrossingSpeedOnIlaDuringTheOdp_IsRestoredWhenIlaIsDroppedAtHandover()
+    {
+        AircraftState ac = Spawn("O41", "I S P 18 ILA.MYV");
+        Assert.True(Cto(ac, "CTO ODP18", null).Success);
+        NavigationTarget? ila = null;
+
+        FlyUntilTheProcedureHandsOver(
+            ac,
+            aircraft =>
+            {
+                CrossIlaAt140(aircraft);
+                ila = Assert.Single(Assert.IsType<DepartureProcedurePhase>(aircraft.Phases!.CurrentPhase).PostRoute, t => t.Name == "ILA");
+                Assert.True(NavigationCommandHandler.HasSpeedRevert(ila), "setup: the CFIX left no speed revert on ILA");
+                Assert.Equal(140, aircraft.Targets.AssignedSpeed);
+            }
+        );
+
+        Assert.Equal(["MYV"], ac.Targets.NavigationRoute.Select(t => t.Name));
+        Assert.NotNull(ila);
+        Assert.Equal(150, ac.Targets.AssignedSpeed);
+        Assert.Equal(150, ac.Targets.TargetSpeed);
+    }
+
+    private void CrossIlaAt140(AircraftState ac)
+    {
+        DispatchCompound(ac, "SPD 150");
+        DispatchCompound(ac, "CFIX ILA A080 140");
+    }
+
+    private void DispatchCompound(AircraftState ac, string text)
+    {
+        ParseResult<CompoundCommand> parsed = CommandParser.ParseCompound(text);
+        Assert.True(parsed.IsSuccess, $"parse failed for '{text}': {parsed.Reason}");
+        CommandResult result = CommandDispatcher.DispatchCompound(
+            Assert.IsType<CompoundCommand>(parsed.Value),
+            ac,
+            TestDispatch.Context(Random.Shared)
+        );
+        _output.WriteLine($"{text}: Success={result.Success} Message={result.Message}");
+        Assert.True(result.Success, result.Message);
     }
 
     [Fact]

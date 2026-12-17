@@ -658,8 +658,8 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             ctx.Targets.NavigationRoute.Add(PostRoute[i]);
         }
 
+        JoinRouteAhead(ctx, holders);
         NavigationCommandHandler.ApplyTakenSpeedReverts(ctx.Aircraft, holders);
-        JoinRouteAhead(ctx);
         _handedOver = true;
 
         if (Log.IsEnabled(LogLevel.Debug))
@@ -675,11 +675,12 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
 
     /// <summary>
     /// An obstacle departure that ends on course (<see cref="ProcedureLeg.JoinsRouteAhead"/> on its last leg) joins the route
-    /// ahead: the leading route fixes already behind the aircraft are dropped, and the published turn onto course
+    /// ahead: the leading route fixes already behind the aircraft are dropped, their pending speed reverts taken into
+    /// <paramref name="holders"/> for the hand-over to apply, and the published turn onto course
     /// (<see cref="ProcedureLeg.OnCourseTurn"/>) is set toward the first fix left. The heading is set with the turn, as
     /// <c>InitialClimbPhase.SetupDepartureNavigation</c> does, because FlightPhysics clears the turn on its first tick otherwise.
     /// </summary>
-    private void JoinRouteAhead(PhaseContext ctx)
+    private void JoinRouteAhead(PhaseContext ctx, List<NavigationTarget> holders)
     {
         if ((Legs.Count == 0) || !Legs[^1].JoinsRouteAhead)
         {
@@ -689,6 +690,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         List<NavigationTarget> route = ctx.Targets.NavigationRoute;
         while ((route.Count >= 2) && IsPast(ctx.Aircraft.Position, route[0].Position, route[1].Position))
         {
+            holders.AddRange(NavigationCommandHandler.TakePendingSpeedReverts([route[0]]));
             route.RemoveAt(0);
         }
 
