@@ -201,6 +201,18 @@ public class AircraftGroundOps
     public void SetTowHeldWarnings(IEnumerable<string> callsigns) => TowHeldWarnings = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The callsigns of the tug-moved aircraft this taxier held for in the last <see cref="GroundConflictDetector"/> pass, ignoring
+    /// case: a taxier at rest that was holding for a tow stays held while its own pose fouls that tow's path. Written by the pass
+    /// that applied the holds; a snapshot carries it (<see cref="AircraftGroundOpsDto.TaxierHeldFor"/>).
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string> TaxierHeldFor { get; private set; } = FrozenSet<string>.Empty;
+
+    /// <summary>Sets <see cref="TaxierHeldFor"/>, frozen once here.</summary>
+    /// <param name="callsigns">The tows the taxier held for; empty for none.</param>
+    public void SetTaxierHeldFor(IEnumerable<string> callsigns) => TaxierHeldFor = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// The row clearances the tow under way has measured against its neighbours, reused tick after tick by
     /// <see cref="GroundConflictDetector"/> and forgotten when <see cref="TowRowAnchor"/> changes. Not snapshotted: each is
     /// a pure function of its inputs, measured again after a restore.
@@ -531,6 +543,7 @@ public class AircraftGroundOps
                         .Select(n => new TowJudgedNeighbourDto { Callsign = n.Key, StandName = n.Value }),
                 ],
             TowHeldWarnings = TowHeldWarnings.Count == 0 ? null : [.. TowHeldWarnings.Order(StringComparer.Ordinal)],
+            TaxierHeldFor = TaxierHeldFor.Count == 0 ? null : [.. TaxierHeldFor.Order(StringComparer.Ordinal)],
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
             AutoYieldTarget = AutoYieldTarget,
@@ -591,6 +604,7 @@ public class AircraftGroundOps
             TowWaitsFor = (dto.TowWaitsFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             TowJudgedNeighbours = dto.TowJudgedNeighbours?.ToFrozenDictionary(n => n.Callsign, n => n.StandName, StringComparer.OrdinalIgnoreCase),
             TowHeldWarnings = (dto.TowHeldWarnings ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TaxierHeldFor = (dto.TaxierHeldFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,
             AutoYieldTarget = dto.AutoYieldTarget,

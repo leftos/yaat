@@ -303,6 +303,7 @@ public static partial class GroundConflictDetector
         _crossingStopCurveCarried = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         _crossingStopCurveBoundTravel = new Dictionary<AircraftState, double>(ReferenceEqualityComparer.Instance);
         _brakedLastPass = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
+        OpenTaxierPastTowPass();
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
         HoldAircraftWaitingOnStands(aircraft);
@@ -334,6 +335,7 @@ public static partial class GroundConflictDetector
 
         RecordDetectorBraking(aircraft);
         ZeroLapsedBoundClosureTravel(aircraft);
+        CloseTaxierPastTowPass(aircraft);
         _tugRunContinuations = null;
         _runwayRanks = null;
         _crossingStopCurveCarried = null;
@@ -1529,7 +1531,8 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
-        if (distFt > PushbackBufferFt)
+        // A taxier holding before its turn for this push takes its hold, and the push owes it nothing.
+        if (TryHoldTaxierForPush(a, b, distFt, diagnosticLog) || (distFt > PushbackBufferFt))
         {
             return null;
         }
@@ -2007,6 +2010,12 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
+        // A taxier holding for this push is never yielded to: the push goes on and the taxier waits (one-way wait).
+        if (TaxierHoldsForTow(other.Aircraft, pusher))
+        {
+            return;
+        }
+
         if (IsParkedOrHeld(other.Aircraft))
         {
             if (ComputeClosingLimit(pusher, pushDir, other.Aircraft, other.State, distFt, diagnosticLog) is { } closing)
@@ -2088,6 +2097,12 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
+        // A taxier against a tug move is judged by its swept outline first: the obstacle may lie behind or abeam it.
+        if (JudgeTaxierPastTow(mover, obstacle, diagnosticLog) is { } verdict)
+        {
+            return verdict.Limit;
+        }
+
         var pair = new ClosingPair(mover, mover.Position, moveDir, obstacle, obstacleState, distFt);
         if (!IsClosing(pair, diagnosticLog))
         {
@@ -2777,6 +2792,7 @@ public static partial class GroundConflictDetector
     )
     {
         ShowParkedHolderYield(mover, obstacle, result.Limit);
+        NoteTaxierPastTowHold(mover, obstacle, result.Limit);
         ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
     }
 

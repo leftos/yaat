@@ -100,6 +100,13 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? TowHeldWarnings { get; init; }
 
+    /// <summary>
+    /// The callsigns of the tug-moved aircraft the taxier held for in the last ground conflict pass, in order; null when there
+    /// are none. Optional — earlier snapshots restore none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? TaxierHeldFor { get; init; }
+
     public required double ConflictBreakRemainingSeconds { get; init; }
     public double? SpeedLimit { get; init; }
 
