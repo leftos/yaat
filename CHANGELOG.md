@@ -9,6 +9,7 @@
 ### Fixed
 
 - A push with an aircraft in its path now waits at the gate, reads "waiting to push", and starts once the path clears.
+- A plain PUSH beside a parked aircraft pushes further back when that lets it taxi out, and says "(taxi out blocked by …)" when nothing does.
 
 ## v0.21.6-beta [2026/12/16]
 

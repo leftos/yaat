@@ -957,7 +957,7 @@ The design group of each taxiway is estimated from the airport's widest runway a
 
 When no path stays clear the push is still flown, on the path that reaches in least, and the readback says so: `(right wing will foul taxiway A, coordinate with ground)`. A `PUSH <taxiway>`, a bare `PUSH` and `PUSH FACE` are not held to this.
 
-A push past an aircraft parked at its own stand is planned round it, keeping 25 ft: the usual path, a longer straight back, the same stop reached with a pull forward, or another stop on the taxiway, at most 1,000 ft longer than the usual push. Where no path keeps 25 ft it may pass as close as 10 ft, and the RPO readback adds `(passes close to UAL300 at F10)`; with none at 10 ft it is refused, naming the aircraft (`Unable, … would swing into UAL300 at F10`).
+A push past an aircraft parked at its own stand is planned round it, keeping 25 ft: the usual path, a longer straight back, the same stop reached with a pull forward, or another stop on the taxiway, at most 1,000 ft longer than the usual push. A bare `PUSH` prefers an end from which the first turn onto the taxilane clears every parked neighbour, with a longer straight back (up to 100 ft more); when none does, the readback adds `(taxi out blocked by UAL462 at D3)` in place of a holds-short or passes-close note for that aircraft. Where no path keeps 25 ft it may pass as close as 10 ft, and the RPO readback adds `(passes close to UAL300 at F10)`; with none at 10 ft it is refused, naming the aircraft (`Unable, … would swing into UAL300 at F10`).
 
 A stop moved to clear the aircraft that leaves the nose 45° or more off the usual push's adds `(ends facing north, not south, to clear UAL300 at F10)`.
 

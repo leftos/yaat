@@ -6879,6 +6879,7 @@ public static partial class GroundCommandHandler
             TugPassesNeighbourWarning passes when atStand => $"(waits at the gate for {passes.Callsign})",
             TugPassesNeighbourWarning passes => $"(holds short of {passes.Callsign})",
             TugPassesCloseWarning close => $"(passes close to {close.Aircraft})",
+            TugTaxiOutBlockedWarning blocked => $"(taxi out blocked by {blocked.Aircraft})",
             TugTurnedStopWarning turned => TurnedStopNote(turned),
             TugStopsInTaxiwayClearanceWarning stops => $"(stops in taxiway {stops.Taxiway}'s clearance)",
             _ => throw new InvalidOperationException($"No push readback note for a {warning.Kind} warning"),

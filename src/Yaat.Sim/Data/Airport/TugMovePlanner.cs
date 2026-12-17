@@ -468,6 +468,9 @@ public enum TugPlanWarningKind
 
     /// <summary>A push moved to another stop, to clear an aircraft at its stand, ends facing another way than the usual one.</summary>
     TurnedStop,
+
+    /// <summary>A bare push no stop of which lets the aircraft turn onto the taxilane clear of every aircraft at its stand.</summary>
+    TaxiOutBlocked,
 }
 
 /// <summary>Something the plan could not avoid, or that the RPO may not have meant, as data; the terminal text is formatted from it.</summary>
@@ -517,6 +520,14 @@ public sealed record TugPassesNeighbourWarning(string Callsign, double ClosestFt
 /// <param name="Aircraft">The aircraft passed, as the note names it (<see cref="TugParkedNeighbour.Describe"/>).</param>
 /// <param name="ClosestFt">The closest the two outlines come over the planned path, feet.</param>
 public sealed record TugPassesCloseWarning(string Aircraft, double ClosestFt) : TugPlanWarning(TugPlanWarningKind.PassesCloseToStand);
+
+/// <summary>
+/// A bare push that ends where the first turn onto the taxilane, either way, comes inside the floor of an aircraft at its stand
+/// (<see cref="TugTaxiOutCheck"/>), and no other stop the planner tried clears it: the push is flown, and the RPO is told the
+/// taxi out is blocked and by whom. It takes the place of a held-short or passes-close note for the same aircraft.
+/// </summary>
+/// <param name="Aircraft">The aircraft in the way, as the note names it (<see cref="TugParkedNeighbour.Describe"/>).</param>
+public sealed record TugTaxiOutBlockedWarning(string Aircraft) : TugPlanWarning(TugPlanWarningKind.TaxiOutBlocked);
 
 /// <summary>
 /// A <c>PUSHP</c> whose stop past its point leaves the aircraft inside another taxiway's object-free half-width (the next
@@ -1982,19 +1993,32 @@ internal sealed class TugPlanBuilder
 
             callsigns.Add(neighbour.Callsign);
             double closestFt = TugNeighbourSweep.ClosestFt(_moves, neighbour, _request.Start.Position, _request.Footprint);
-            var close = new TugPassesCloseWarning(neighbour.Describe(), closestFt);
-            int held = warnings.FindIndex(w => (w is TugPassesNeighbourWarning passes) && (passes.Callsign == neighbour.Callsign));
-            if (held < 0)
-            {
-                warnings.Add(close);
-            }
-            else
-            {
-                warnings[held] = close;
-            }
+            NotePassedClose(warnings, new TugPassesCloseWarning(neighbour.Describe(), closestFt), neighbour.Callsign);
         }
 
         return (warnings, callsigns);
+    }
+
+    /// <summary>
+    /// Notes an aircraft at its stand as passed close in place of held short of; when the taxi out is already noted as blocked by
+    /// it (<see cref="TugTaxiOutBlockedWarning"/>), that note stands for both, and the held-short one goes.
+    /// </summary>
+    private static void NotePassedClose(List<TugPlanWarning> warnings, TugPassesCloseWarning close, string callsign)
+    {
+        int held = warnings.FindIndex(w => (w is TugPassesNeighbourWarning passes) && (passes.Callsign == callsign));
+        bool blocked = warnings.Exists(w => (w is TugTaxiOutBlockedWarning taxiOut) && (taxiOut.Aircraft == close.Aircraft));
+        if (blocked && (held >= 0))
+        {
+            warnings.RemoveAt(held);
+        }
+        else if (!blocked && (held < 0))
+        {
+            warnings.Add(close);
+        }
+        else if (!blocked)
+        {
+            warnings[held] = close;
+        }
     }
 
     /// <summary>
@@ -2207,8 +2231,87 @@ internal sealed class TugPlanBuilder
         }
 
         refusal = string.Empty;
-        NoteAndCommit(goal, best, offStand);
+        NoteAndCommit(goal, TaxiOutChoice(goal, best, KeptLongerStraights(goal, best, offStand)), offStand);
         return true;
+    }
+
+    /// <summary>
+    /// A bare push's choice by its taxi out (<see cref="TugTaxiOutCheck"/>): <paramref name="kept"/> when its end lets the
+    /// aircraft turn onto the taxilane clear of every aircraft at its stand, one way or the other; else the first of
+    /// <paramref name="others"/> whose end does; else <paramref name="kept"/>, with the taxi out noted as blocked by the aircraft in
+    /// the way (<see cref="TugTaxiOutBlockedWarning"/>). Never a reason to refuse. Every other goal, and a forced or layout-free
+    /// plan, keeps <paramref name="kept"/>, and <paramref name="others"/> is never read.
+    /// </summary>
+    private TugCandidate TaxiOutChoice(ResolvedTugGoal goal, TugCandidate kept, IEnumerable<TugCandidate> others)
+    {
+        if ((TaxiOutLayout(goal) is not { } layout) || (TaxiOutBlocker(layout, kept) is not { } blocker))
+        {
+            return kept;
+        }
+
+        TugCandidate? clear = others.FirstOrDefault(c => TaxiOutBlocker(layout, c) is null);
+        if (clear is null)
+        {
+            _warnings.Add(new TugTaxiOutBlockedWarning(blocker.Describe()));
+        }
+
+        return clear ?? kept;
+    }
+
+    /// <summary>
+    /// Notes a bare push kept on a faced stop in place of its usual push (<see cref="TryPlanAround"/>) as blocking its own taxi
+    /// out when it does (<see cref="TugTaxiOutBlockedWarning"/>): in place of a held-short or passes-close note for the same
+    /// aircraft, else as a note of its own. Nothing for any other goal (<see cref="TaxiOutLayout"/>), or when the taxi out
+    /// clears. <paramref name="goal"/> is the goal as given, not the faced stop planned for it.
+    /// </summary>
+    private void NoteTaxiOutBlocked(ResolvedTugGoal goal, TugCandidate kept)
+    {
+        if ((TaxiOutLayout(goal) is not { } layout) || (TaxiOutBlocker(layout, kept) is not { } blocker))
+        {
+            return;
+        }
+
+        var blocked = new TugTaxiOutBlockedWarning(blocker.Describe());
+        int same = _warnings.FindIndex(w => NamesTheSameAircraft(w, blocker));
+        if (same < 0)
+        {
+            _warnings.Add(blocked);
+        }
+        else
+        {
+            _warnings[same] = blocked;
+        }
+    }
+
+    /// <summary>Whether a warning is a held-short or passes-close note for <paramref name="neighbour"/>.</summary>
+    private static bool NamesTheSameAircraft(TugPlanWarning warning, TugParkedNeighbour neighbour) =>
+        ((warning is TugPassesNeighbourWarning passes) && (passes.Callsign == neighbour.Callsign))
+        || ((warning is TugPassesCloseWarning close) && (close.Aircraft == neighbour.Describe()));
+
+    /// <summary>
+    /// The layout a goal's choice weighs the taxi out on: the plan's own for a plain bare push planned on one; null for every
+    /// other goal, a forced plan or a plan without a layout, whose choice does not weigh it.
+    /// </summary>
+    private AirportGroundLayout? TaxiOutLayout(ResolvedTugGoal goal) => (!_request.Forced && (goal.Shape == TugGoalShape.Clear)) ? _layout : null;
+
+    /// <summary>The aircraft at its stand that blocks the taxi out from a candidate's end both ways, or null.</summary>
+    private TugParkedNeighbour? TaxiOutBlocker(AirportGroundLayout layout, TugCandidate candidate) =>
+        TugTaxiOutCheck.FirstBlocker(layout, candidate.End, _request.Footprint, _request.ParkedNeighbours);
+
+    /// <summary>
+    /// The longer straight backs of <paramref name="usual"/> (<see cref="LongerStraightCandidates"/>) that keep every rule,
+    /// built as read.
+    /// </summary>
+    private IEnumerable<TugCandidate> KeptLongerStraights(ResolvedTugGoal goal, TugCandidate usual, bool offStand) =>
+        LongerStraightCandidates(goal, usual, offStand).Where(c => KeepsEveryRule(goal, c, offStand));
+
+    /// <summary>What is left of <paramref name="source"/>, read on from where it stands.</summary>
+    private static IEnumerable<T> Rest<T>(IEnumerator<T> source)
+    {
+        while (source.MoveNext())
+        {
+            yield return source.Current;
+        }
     }
 
     /// <summary>
@@ -2354,21 +2457,22 @@ internal sealed class TugPlanBuilder
     /// <summary>
     /// Plans a single-shape goal another way when its usual push swings into an aircraft at its stand, which will not move.
     /// In order, the first that passes every rule a plain plan passes and keeps the floor from every aircraft at its stand:
-    /// the same push with a longer straight back (<see cref="LongerStraightCandidates"/>); a faced stop exactly where the
-    /// usual push ends; for a push onto a taxiway, the faced stop elsewhere on it with the shortest tow
-    /// (<see cref="ShortestOtherStop"/>). Refused, naming the aircraft, when none does.
+    /// the same push with a longer straight back (<see cref="LongerStraightCandidates"/>), and for a bare push, of those, the
+    /// first whose taxi out clears (<see cref="TaxiOutChoice"/>); a faced stop exactly where the usual push ends; for a push
+    /// onto a taxiway, the faced stop elsewhere on it with the shortest tow (<see cref="ShortestOtherStop"/>). A bare push kept
+    /// on a faced stop whose taxi out is blocked notes it (<see cref="NoteTaxiOutBlocked"/>). Refused, naming the aircraft,
+    /// when none does.
     /// </summary>
     private bool TryPlanAround(ResolvedTugGoal goal, (TugCandidate Candidate, TugParkedNeighbour Blocker) usual, bool offStand, out string refusal)
     {
         refusal = string.Empty;
-        foreach (TugCandidate longer in LongerStraightCandidates(goal, usual.Candidate, offStand))
+        using IEnumerator<TugCandidate> longer = KeptLongerStraights(goal, usual.Candidate, offStand).GetEnumerator();
+        if (longer.MoveNext())
         {
-            if (KeepsEveryRule(goal, longer, offStand))
-            {
-                LogPlannedAround(goal, usual.Blocker, longer.Template);
-                NoteAndCommit(goal, longer, offStand);
-                return true;
-            }
+            TugCandidate chosen = TaxiOutChoice(goal, longer.Current, Rest(longer));
+            LogPlannedAround(goal, usual.Blocker, chosen.Template);
+            NoteAndCommit(goal, chosen, offStand);
+            return true;
         }
 
         PushbackPose usualEnd = usual.Candidate.End;
@@ -2386,6 +2490,7 @@ internal sealed class TugPlanBuilder
             LogPlannedAround(goal, usual.Blocker, $"a faced stop on {other.Where}: {other.Kept.Template}");
             _warnings.AddRange(other.Warnings);
             NoteReplannedStop(goal, other, usual);
+            NoteTaxiOutBlocked(goal, other.Kept);
             NoteAndCommit(other.Goal, other.Kept, offStand);
             return true;
         }
@@ -2447,12 +2552,13 @@ internal sealed class TugPlanBuilder
     /// The usual push with more straight push before its first turn, every <see cref="LongerStraightStepFt"/> up to
     /// <see cref="MaxLongerStraightFt"/>, of those that end on the same line facing the same way. The extra straight is a move
     /// of its own after the stand push-off, which a mid-push facing change is already flying and cannot lengthen. None when
-    /// the push opens with a pull or never turns: a longer straight then flies through the same poses.
+    /// the push opens with a pull, or never turns and is not a bare push (<see cref="NeverTurns"/>): a longer straight then
+    /// flies through the same poses. A bare push's longer straight backs are stops further out, tried for its taxi out.
     /// </summary>
     private IEnumerable<TugCandidate> LongerStraightCandidates(ResolvedTugGoal goal, TugCandidate usual, bool offStand)
     {
         List<TugMove> moves = [.. usual.Traces.Select(t => t.Move)];
-        if ((moves[0].Kind != PushbackLegKind.Push) || moves.All(m => m.Shape == TugMoveShape.Straight))
+        if ((moves[0].Kind != PushbackLegKind.Push) || NeverTurns(goal, moves))
         {
             yield break;
         }
@@ -2474,6 +2580,13 @@ internal sealed class TugPlanBuilder
             }
         }
     }
+
+    /// <summary>
+    /// Whether a push never turns, so that a longer straight flies through the same poses: none is tried then, but for a bare
+    /// push, whose longer straight back is a stop further out for its taxi out (<see cref="TaxiOutChoice"/>).
+    /// </summary>
+    private static bool NeverTurns(ResolvedTugGoal goal, List<TugMove> moves) =>
+        (goal.Shape != TugGoalShape.Clear) && moves.All(m => m.Shape == TugMoveShape.Straight);
 
     /// <summary>
     /// Whether a push ends facing as the usual one does and, for a push onto a taxiway or a node, on the line it ends on; a

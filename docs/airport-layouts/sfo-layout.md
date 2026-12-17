@@ -37,7 +37,7 @@ Auto-generated from `sfo.geojson` with manual verification. For use in E2E test 
 
 Read this before choosing a push to test, scan or tune the planner on: a push the real ramp never flies is not a case worth building for.
 
-`RealStandTypes` is the helper SFO push tests use to stage a stand with the aircraft type that really parks there (no push test uses it yet): `RealStandTypes.MostCommon` reads `tests/Yaat.Sim.Tests/TestData/StandTypes/KSFO.json`, a table of the aircraft types FlightAware AeroAPI reported per gate over the span in the table's own `from` and `to` fields (departures and arrivals counted).
+`RealStandTypes` is the helper SFO push tests use to stage a stand with the aircraft type that really parks there (`Yaat3876PushTaxiOutTests` uses it): `RealStandTypes.MostCommon` reads `tests/Yaat.Sim.Tests/TestData/StandTypes/KSFO.json`, a table of the aircraft types FlightAware AeroAPI reported per gate over the span in the table's own `from` and `to` fields (departures and arrivals counted).
 
 Refresh the table with `pwsh tools/run-aeroapi-stand-types.ps1 pull --airport KSFO --days 10 --cache-dir <dir>`, then `pwsh tools/run-aeroapi-stand-types.ps1 table --airport KSFO --cache-dir <dir> --out tests/Yaat.Sim.Tests/TestData/StandTypes/KSFO.json`.
 

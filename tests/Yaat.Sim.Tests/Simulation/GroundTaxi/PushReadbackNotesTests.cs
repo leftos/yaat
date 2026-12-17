@@ -24,6 +24,9 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     /// <summary>The RPO note a plain push that breaks a parked neighbour's floor carries.</summary>
     private const string NeighbourNote = "(holds short of SWA2436)";
 
+    /// <summary>How far behind gate 25 the push-line rows park the neighbour, feet.</summary>
+    private const double OnThePushLineFt = 230.0;
+
     /// <summary>
     /// F3 <c>PUSH A F1</c>: A's line lies ~1,285 ft across the ramp from F3 and the A/F1 junction far along A beyond it,
     /// so the readback notes both the long push and that F1 only chose the direction.
@@ -197,7 +200,7 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     [Fact]
     public void PushTE_FromGate25_IntoANeighbourAtItsStandOnThePushLine_IsRefusedNamingIt()
     {
-        if (SendPastTheNeighbour("PUSH TE", rightFt: 0.0) is not { } sent)
+        if (SendPastTheNeighbour("PUSH TE", rightFt: 0.0, OnThePushLineFt) is not { } sent)
         {
             return;
         }
@@ -213,7 +216,7 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     [Fact]
     public void PushTE_FromGate25_PastANeighbourAtItsStandJustInsideTheFloor_ReadbackNotesThePassClose()
     {
-        if (PushPastTheNeighbour("PUSH TE", rightFt: 185.0) is not { } pushed)
+        if (PushPastTheNeighbour("PUSH TE", rightFt: 185.0, OnThePushLineFt) is not { } pushed)
         {
             return;
         }
@@ -231,7 +234,7 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     [Fact]
     public void PushTE_FromGate25_WithANeighbourClearOfThePushLine_ReadbackCarriesNoNote()
     {
-        if (PushPastTheNeighbour("PUSH TE", rightFt: 260.0) is not { } pushed)
+        if (PushPastTheNeighbour("PUSH TE", rightFt: 260.0, OnThePushLineFt) is not { } pushed)
         {
             return;
         }
@@ -241,13 +244,30 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A bare <c>PUSH</c> off gate 25 with the neighbour crossways 210 ft behind and 120 ft clear of the push line: the push
+    /// passes it, but the first turn onto the taxilane comes inside its floor either way, and no longer straight back clears it,
+    /// so the readback names it as blocking the taxi out, once and with no passes-close note. The pilot says nothing of it.
+    /// </summary>
+    [Fact]
+    public void Push_FromGate25_WhereNoStopLetsTheTaxiOutTurnClearANeighbour_ReadbackNotesTheTaxiOutBlocked()
+    {
+        if (PushPastTheNeighbour("PUSH", rightFt: 120.0, behindFt: 210.0) is not { } pushed)
+        {
+            return;
+        }
+
+        Assert.Equal($"Push straight back (nose northeast) (taxi out blocked by {NeighbourCallsign})", pushed.Readback);
+        AssertNotSpoken(pushed.Spoken, NeighbourCallsign, "taxi out", "blocked");
+    }
+
+    /// <summary>
     /// The forced form: <c>PUSHF TE</c> past the same neighbour says it once, as its forced note, and never as the plain
     /// note — the two would say the same thing twice.
     /// </summary>
     [Fact]
     public void PushfTE_FromGate25_PastANeighbourOnThePushLine_ReadbackCarriesOneForcedNote()
     {
-        if (PushPastTheNeighbour("PUSHF TE", rightFt: 0.0) is not { } pushed)
+        if (PushPastTheNeighbour("PUSHF TE", rightFt: 0.0, OnThePushLineFt) is not { } pushed)
         {
             return;
         }
@@ -261,13 +281,13 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Parks a B738 on OAK gate 25, parks <see cref="NeighbourCallsign"/> crossways on its push line 230 ft behind it
+    /// Parks a B738 on OAK gate 25, parks <see cref="NeighbourCallsign"/> crossways on its push line <paramref name="behindFt"/> behind it
     /// (<paramref name="rightFt"/> clear of the line), sends <paramref name="command"/> (which must be accepted), and
     /// returns its readback and the pilot's; null when OAK's layout is missing.
     /// </summary>
-    private (string Readback, PilotSpeechText? Spoken)? PushPastTheNeighbour(string command, double rightFt)
+    private (string Readback, PilotSpeechText? Spoken)? PushPastTheNeighbour(string command, double rightFt, double behindFt)
     {
-        if (SendPastTheNeighbour(command, rightFt) is not (AircraftState aircraft, CommandResult result))
+        if (SendPastTheNeighbour(command, rightFt, behindFt) is not (AircraftState aircraft, CommandResult result))
         {
             return null;
         }
@@ -286,7 +306,7 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
     }
 
     /// <summary>The staging of <see cref="PushPastTheNeighbour"/>: the aircraft and what the command answered.</summary>
-    private (AircraftState Aircraft, CommandResult Result)? SendPastTheNeighbour(string command, double rightFt)
+    private (AircraftState Aircraft, CommandResult Result)? SendPastTheNeighbour(string command, double rightFt, double behindFt)
     {
         if (BuildOak(output) is not { } ground)
         {
@@ -295,7 +315,7 @@ public partial class PushReadbackNotesTests(ITestOutputHelper output)
 
         AircraftState aircraft = SfoGroundHarness.SpawnParked(ground, "N123AB", AircraftType, "25");
         aircraft.Ground.ParkingSpot = "25";
-        SpawnAcrossThePushLine(ground, aircraft, NeighbourCallsign, AircraftType, behindFt: 230.0, rightFt: rightFt);
+        SpawnAcrossThePushLine(ground, aircraft, NeighbourCallsign, AircraftType, behindFt: behindFt, rightFt: rightFt);
         return (aircraft, ground.Engine.SendCommand(aircraft.Callsign, command));
     }
 
