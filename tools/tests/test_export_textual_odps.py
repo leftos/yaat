@@ -11,6 +11,7 @@ import importlib.util
 import json
 import sys
 import zipfile
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ import pytest
 TOOLS_DIR = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "odp"
 NASR_FIXTURES = FIXTURES / "nasr"
+USAGE_EXIT = 2
 sys.path.insert(0, str(TOOLS_DIR / "odp"))
 
 import nasr  # noqa: E402  (tools/odp is a script folder, not a package)
@@ -35,6 +37,17 @@ def _load_module() -> Any:
 
 
 odps = _load_module()
+_airac_spec = importlib.util.spec_from_file_location("airac", TOOLS_DIR / "airac.py")
+assert _airac_spec is not None and _airac_spec.loader is not None
+airac = importlib.util.module_from_spec(_airac_spec)
+_airac_spec.loader.exec_module(airac)
+
+
+def _cycles(first: str, last: str) -> list[str]:
+    cycles = [first]
+    while cycles[-1] != last:
+        cycles.append(airac.next_cycle(cycles[-1], 1))
+    return cycles
 
 
 def _record(fixture: str) -> dict[str, Any]:
@@ -95,11 +108,45 @@ def test_nasr_artcc_of_castle_is_zoa(lookup: nasr.Nasr) -> None:
 
 
 def test_nasr_osi_segments_include_v25_toward_sfo_at_4700(lookup: nasr.Nasr) -> None:
-    assert nasr.Segment("V25", "SFO", 4700, None, None) in lookup.segments_at("OSI")
+    assert {"airway": "V25", "toward": "SFO", "mea": 4700, "mca": None, "moca": None} in [segment.record() for segment in lookup.segments_at("OSI")]
+
+
+def test_nasr_eastbound_from_lin_on_v244_takes_the_e_bnd_mea_15300(lookup: nasr.Nasr) -> None:
+    # V244 LIN-MERPH, course 077: MIN_ENROUTE_ALT 6400 W BND, MIN_ENROUTE_ALT_OPPOSITE 15300 E BND
+    merph = [segment for segment in lookup.segments_at("LIN") if (segment.airway, segment.toward) == ("V244", "MERPH")]
+    assert [segment.mea for segment in merph] == [15300]
+
+
+def test_nasr_airway_gap_row_is_not_a_segment(lookup: nasr.Nasr) -> None:
+    # V108 LIN-EKR is a gap row (AWY_SEG_GAP_FLAG Y, no course)
+    assert [segment.toward for segment in lookup.segments_at("LIN") if segment.airway == "V108"] == []
+
+
+def test_nasr_nikol_mcas_are_the_published_crossings(lookup: nasr.Nasr) -> None:
+    crossings = {(segment.airway, segment.toward, segment.mca) for segment in lookup.segments_at("NIKOL") if segment.mca is not None}
+    assert crossings == {("V244", "CFVGJ", 13100), ("V381", "EVERR", 13000), ("T259", "WEXIM", 12200), ("T298", "SMURA", 12200)}
+
+
+def test_nasr_cycle_2612_takes_effect_26_nov_2026() -> None:
+    assert nasr.cycle_date("2612") == date(2026, 11, 26)
+    assert nasr.zip_name("2612") == "26_Nov_2026_CSV.zip"
+
+
+@pytest.mark.parametrize("cycle", _cycles("2501", "2713"))
+def test_nasr_cycle_date_agrees_with_airac(cycle: str) -> None:
+    assert nasr.cycle_date(cycle) == airac.cycle_date(cycle)
 
 
 def test_nasr_bachs_at_alturas_is_bachs2(lookup: nasr.Nasr) -> None:
     assert lookup.sid_id("BACHS", "AAT") == "BACHS2"
+
+
+def test_nasr_referral_naming_the_amendment_matches(lookup: nasr.Nasr) -> None:
+    assert lookup.sid_id("BINAL TWO", "OUL") == "BINAL2"
+
+
+def test_nasr_referral_with_a_typographic_apostrophe_matches(lookup: nasr.Nasr) -> None:
+    assert lookup.sid_id("COEUR D\u2019ALENE", "COE") == "COE2"
 
 
 # --- step 3: writer --------------------------------------------------------------------------------
@@ -132,20 +179,43 @@ def test_writer_rerun_without_an_airport_removes_its_file(lookup: nasr.Nasr, tmp
 # --- step 4: the export subcommand -----------------------------------------------------------------
 
 
-def test_main_export_writes_the_fixture_airports_of_zoa(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def _main_export(tmp_path: Path, artcc: str) -> Path:
     legs = tmp_path / "legs" / "2612"
-    legs.mkdir(parents=True)
-    (legs / "SW-2.legs.json").write_text(json.dumps(_legs_document("castle-mer", "bishop-bih", "alturas-aat")), encoding="utf-8")
-    cache = tmp_path / "cache"
-    (cache / "2612").mkdir(parents=True)
-    with zipfile.ZipFile(cache / "2612" / "26_Nov_2026_CSV.zip", "w") as archive:
-        for table in nasr.TABLES:
-            archive.write(NASR_FIXTURES / table, table)
+    if not legs.exists():
+        legs.mkdir(parents=True)
+        (legs / "SW-2.legs.json").write_text(json.dumps(_legs_document("castle-mer", "bishop-bih", "alturas-aat")), encoding="utf-8")
+        (tmp_path / "cache" / "2612").mkdir(parents=True)
+        with zipfile.ZipFile(tmp_path / "cache" / "2612" / "26_Nov_2026_CSV.zip", "w") as archive:
+            for table in nasr.TABLES:
+                archive.write(NASR_FIXTURES / table, table)
     out = tmp_path / "out"
-    odps.main(["export", "--legs", str(legs), "--artcc", "ZOA", "--cache-dir", str(cache), "--out", str(out)])
+    odps.main(["export", "--legs", str(legs), "--artcc", artcc, "--cache-dir", str(tmp_path / "cache"), "--out", str(out)])
+    return out
+
+
+def test_main_export_writes_the_fixture_airports_of_zoa(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = _main_export(tmp_path, "ZOA")
     assert capsys.readouterr().out.splitlines() == [
         "ZOA: 2 airports, 5 procedures, 5 parsed, 0 referrals (0 unresolved), 0 minimum altitudes (0 unknown)"
     ]
     mer = json.loads((out / "ZOA" / "Odps" / "MER.json").read_text(encoding="utf-8"))
     assert (mer["schema"], mer["airport"], mer["icao"], mer["artcc"], mer["cycle"], mer["volume"]) == (1, "MER", "KMER", "ZOA", "2612", "SW-2")
     assert [procedure["runway"] for procedure in mer["procedures"]] == ["13", "31"]
+
+
+def test_main_export_lower_case_artcc_writes_the_zoa_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = _main_export(tmp_path, "ZOA")
+    capsys.readouterr()
+    _main_export(tmp_path, "zoa")
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("ZOA: 2 airports")
+    assert not any(line.startswith("  removed") for line in lines)
+    assert sorted(_files(out)) == ["ZOA/Odps/BIH.json", "ZOA/Odps/MER.json"]
+
+
+def test_main_export_unknown_artcc_exits_2_with_nothing_written(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        _main_export(tmp_path, "ZAO")
+    assert exit_info.value.code == USAGE_EXIT
+    assert "unknown ARTCC ZAO: not a RESP_ARTCC_ID in NASR" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()

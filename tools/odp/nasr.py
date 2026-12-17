@@ -28,6 +28,7 @@ TABLES = ("APT_BASE.csv", "AWY_SEG_ALT.csv", "DP_BASE.csv")
 COMPASS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 FULL_CIRCLE = 360
 QUARTER_CIRCLE = 90
+APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'"})
 
 
 def cycle_date(cycle: str) -> date:
@@ -99,10 +100,10 @@ def _bearing(direction: str) -> int | None:
     return COMPASS.get(word.upper())
 
 
-def _within_quarter(course: float, direction: str) -> bool:
-    """True when the direction is blank, unreadable, or within 90 degrees of the course."""
+def _within_quarter(course: float | None, direction: str) -> bool:
+    """True when the course is unknown, the direction is blank or unreadable, or it is within 90 degrees of the course."""
     bearing = _bearing(direction)
-    if bearing is None:
+    if (bearing is None) or (course is None):
         return True
     diff = abs(course - bearing) % FULL_CIRCLE
     return min(diff, FULL_CIRCLE - diff) <= QUARTER_CIRCLE
@@ -117,21 +118,43 @@ class Segment:
     mea: int | None
     mca: int | None
     moca: int | None
+    course: float | None = None
 
     def record(self) -> dict[str, object]:
-        """The segment as the Odps JSON writes it."""
+        """The segment as the Odps JSON writes it (the course is only for direction matching and ordering)."""
         return {"airway": self.airway, "toward": self.toward, "mea": self.mea, "mca": self.mca, "moca": self.moca}
 
 
-def _mea(row: dict[str, str], forward: bool) -> int | None:
-    """The MEA in the direction flown: NASR gives the FROM-TO direction first and the opposite one only when it differs.
+def _directional(pairs: list[tuple[int | None, str]], course: float | None) -> int | None:
+    """The value of (value, direction) pairs for the course flown.
 
-    The GPS MEA stands in where only that is published (T routes).
+    The first pair is taken when no direction is set; with directions, the higher of those within 90 degrees of the
+    course (or of all, when the course is unknown or none is within 90 degrees).
     """
-    ahead, opposite = _feet(row["MIN_ENROUTE_ALT"]), _feet(row["MIN_ENROUTE_ALT_OPPOSITE"])
-    if opposite is not None and not forward:
-        return opposite
-    return ahead if ahead is not None else _feet(row.get("GPS_MIN_ENROUTE_ALT", ""))
+    present = [(value, direction) for value, direction in pairs if value is not None]
+    if not present:
+        return None
+    if all(_bearing(direction) is None for _, direction in present):
+        return present[0][0]
+    matching = [value for value, direction in present if _within_quarter(course, direction)]
+    return max(matching or [value for value, _ in present])
+
+
+def _mea(row: dict[str, str], course: float | None) -> int | None:
+    """The MEA in the direction flown, by each value's `_DIR`; the GPS MEA stands in where only that is published (T routes)."""
+    mea = _directional(
+        [(_feet(row["MIN_ENROUTE_ALT"]), row["MIN_ENROUTE_ALT_DIR"]), (_feet(row["MIN_ENROUTE_ALT_OPPOSITE"]), row["MIN_ENROUTE_ALT_OPPOSITE_DIR"])],
+        course,
+    )
+    if mea is not None:
+        return mea
+    return _directional(
+        [
+            (_feet(row["GPS_MIN_ENROUTE_ALT"]), row["GPS_MIN_ENROUTE_ALT_DIR"]),
+            (_feet(row["GPS_MIN_ENROUTE_ALT_OPPOSITE"]), row["GPS_MEA_OPPOSITE_DIR"]),
+        ],
+        course,
+    )
 
 
 def _crossings(row: dict[str, str]) -> list[tuple[int, str]]:
@@ -145,14 +168,27 @@ def _crossings(row: dict[str, str]) -> list[tuple[int, str]]:
     ]
 
 
-def _leaving(row: dict[str, str], fix: str) -> tuple[str, float, bool] | None:
-    """(toward, course, forward) for flying this row's segment away from the fix, or None when it does not touch it."""
+def _course(text: str) -> float | None:
+    text = text.strip()
+    return float(text) if text else None
+
+
+def _leaving(row: dict[str, str], fix: str) -> tuple[str, float | None] | None:
+    """(toward, course) for flying this row's segment away from the fix; None when it does not touch it or is an airway gap."""
+    if row["AWY_SEG_GAP_FLAG"].strip() == "Y":
+        return None
     start, end = row["FROM_POINT"].strip(), row["TO_POINT"].strip()
     if start == fix and end:
-        return end, float(row["MAG_COURSE"] or 0), True
+        return end, _course(row["MAG_COURSE"])
     if end == fix and start:
-        return start, float(row["OPP_MAG_COURSE"] or 0), False
+        return start, _course(row["OPP_MAG_COURSE"])
     return None
+
+
+def _order(segment: Segment) -> tuple[object, ...]:
+    """The full sort key, None before any value."""
+    numbers = (segment.mea, segment.mca, segment.moca, segment.course)
+    return (segment.airway, segment.toward, *((value is not None, value or 0) for value in numbers))
 
 
 class Nasr:
@@ -166,6 +202,7 @@ class Nasr:
         """
         self._artcc = {row["ARPT_ID"].strip(): row["RESP_ARTCC_ID"].strip() for row in _rows(source, "APT_BASE.csv")}
         self._icao = {row["ICAO_ID"].strip(): row["ARPT_ID"].strip() for row in _rows(source, "APT_BASE.csv") if row["ICAO_ID"].strip()}
+        self.artccs = frozenset(artcc for artcc in self._artcc.values() if artcc)
         self._segments = list(_rows(source, "AWY_SEG_ALT.csv"))
         self._departures = list(_rows(source, "DP_BASE.csv"))
 
@@ -183,7 +220,7 @@ class Nasr:
             fix: The fix or navaid ident.
 
         Returns:
-            The segments sorted by airway and the point they lead toward.
+            The segments sorted by airway, the point they lead toward, then their values.
         """
         crossings: dict[str, list[tuple[int, str]]] = {}
         for row in self._segments:
@@ -194,14 +231,17 @@ class Nasr:
             leaving = _leaving(row, fix)
             if leaving is None:
                 continue
-            toward, course, forward = leaving
+            toward, course = leaving
             airway = row["AWY_ID"].strip()
             mcas = [value for value, direction in crossings.get(airway, []) if _within_quarter(course, direction)]
-            segments.add(Segment(airway, toward, _mea(row, forward), max(mcas, default=None), _feet(row["MIN_OBSTN_CLNC_ALT"])))
-        return sorted(segments, key=lambda segment: (segment.airway, segment.toward, segment.mea or 0))
+            segments.add(Segment(airway, toward, _mea(row, course), max(mcas, default=None), _feet(row["MIN_OBSTN_CLNC_ALT"]), course))
+        return sorted(segments, key=_order)
 
     def sid_id(self, name: str, airport: str) -> str | None:
         """The SID id of the departure a referral names at an airport.
+
+        The name matches DP_NAME, or DP_NAME and AMENDMENT_NO ("BINAL TWO"), spaces removed, case ignored and
+        typographic apostrophes read as plain ones.
 
         Args:
             name: The referral name, e.g. "BACHS" or "SPARKS".
@@ -214,10 +254,10 @@ class Nasr:
         codes = {
             row["DP_COMPUTER_CODE"].strip().split(".")[0]
             for row in self._departures
-            if _name_key(row["DP_NAME"]) == wanted and airport in row["SERVED_ARPT"].split()
+            if wanted in {_name_key(row["DP_NAME"]), _name_key(f"{row['DP_NAME']} {row['AMENDMENT_NO']}")} and airport in row["SERVED_ARPT"].split()
         }
         return next(iter(codes)) if len(codes) == 1 else None
 
 
 def _name_key(name: str) -> str:
-    return "".join(name.split()).upper()
+    return "".join(name.translate(APOSTROPHES).split()).upper()

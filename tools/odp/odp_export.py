@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,7 @@ CONSUMED = frozenset(
         *GROUP_KINDS,
     }
 )
+NEEDED_VALUES = {"MEA": "mea", "MOCA": "moca"}  # an absent MCA means none is published, so it is never missing
 COURSE_LEG_TYPES = frozenset({"CA", "CD", "CF", "CI", "CR", "FM"})
 
 
@@ -300,6 +302,12 @@ def documents_by_artcc(legs_documents: Iterable[dict[str, Any]], artccs: Sequenc
     return {artcc: sorted(documents, key=lambda document: document["airport"]) for artcc, documents in found.items()}
 
 
+def minimum_known(minimum: dict[str, Any]) -> bool:
+    """True when some segment at the fix gives every MEA or MOCA the symbol names (any segment, for an MCA-only symbol)."""
+    needed = [NEEDED_VALUES[part] for part in minimum["symbol"].split("/") if part in NEEDED_VALUES]
+    return any(all(segment[key] is not None for key in needed) for segment in minimum["segments"])
+
+
 def summary_lines(artcc: str, documents: Sequence[dict[str, Any]]) -> list[str]:
     """The ARTCC's summary line, then each unresolved referral and unknown minimum altitude."""
     procedures = [(document["airport"], procedure) for document in documents for procedure in document["procedures"]]
@@ -313,7 +321,7 @@ def summary_lines(artcc: str, documents: Sequence[dict[str, Any]]) -> list[str]:
     unknown = [
         f"  unknown minimum altitude {ident} {runway} {minimum['fix'] or '-'} {minimum['symbol']}"
         for ident, runway, minimum in minimums
-        if not minimum["segments"]
+        if not minimum_known(minimum)
     ]
     parsed = sum(1 for _, procedure in procedures if procedure["status"] == "parsed")
     head = (
@@ -373,4 +381,13 @@ def export_command(legs_dir: Path, artccs: Sequence[str], cache_dir: Path, out_d
     """
     legs_documents = read_legs(legs_dir)
     lookup = nasr.Nasr(nasr.fetch_zip(legs_documents[0]["cycle"], cache_dir))
-    return export(legs_documents, artccs, lookup, out_dir)
+    return export(legs_documents, checked_artccs(artccs, lookup), lookup, out_dir)
+
+
+def checked_artccs(values: Sequence[str], lookup: nasr.Nasr) -> list[str]:
+    """The ARTCC ids upper-cased; exit 2 on one NASR does not know, before anything is written or removed."""
+    for value in values:
+        if value.upper() not in lookup.artccs:
+            print(f"unknown ARTCC {value}: not a RESP_ARTCC_ID in NASR", file=sys.stderr)
+            raise SystemExit(2)
+    return [value.upper() for value in values]
