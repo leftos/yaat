@@ -152,6 +152,55 @@ public class PushbackPairTieBreakTests
         );
     }
 
+    /// <summary>
+    /// The pusher whose leg clears is never held for the one still waiting on its stand for it: an unmoved push that waits for a
+    /// pusher is that pusher's tie-break loser, not a parked aircraft it must stop for.
+    /// </summary>
+    [Fact]
+    public void OnlyOneSideClears_TheClearingSideIsNeverHeldForTheOneWaitingOnItsStand()
+    {
+        TestVnasData.EnsureInitialized();
+        var groundData = RecordingGroundData.Evergreen("a replay-free pushback pair on the KOAK layout");
+        if ((TestVnasData.NavigationDb is null) || (groundData.GetLayout("OAK") is not { } layout))
+        {
+            return;
+        }
+
+        var engine = new SimulationEngine(groundData, PushPlanStore.CreateShipped())
+        {
+            Scenario = new SimScenarioState
+            {
+                ScenarioId = "test-pushback-pair-one-side-clears",
+                ScenarioName = "Pushback pair, one side clears",
+                RngSeed = 42,
+                OriginalScenarioJson = "{}",
+                PrimaryAirportId = "OAK",
+                AutoCrossRunwayMode = AutoCrossRunwayMode.Off,
+            },
+        };
+        LatLon origin = layout.FindParkingByName("S7")!.Position;
+        LatLon south = Along(origin, 180, 190.0);
+        AircraftState runsIn = Pusher(layout, new PushStart("AAA1", true, false, 0.0), origin, pushDeg: 180, Along(origin, 180, 300.0));
+        AircraftState clears = Pusher(layout, new PushStart("ZZZ1", true, false, 0.0), south, pushDeg: 0, Along(Along(south, 0, 30.0), 90, 300.0));
+        foreach (AircraftState pusher in new[] { runsIn, clears })
+        {
+            pusher.AirportId = "OAK";
+            engine.World.AddAircraft(pusher);
+        }
+
+        for (int second = 0; (second < 600) && (clears.Phases?.CurrentPhase is PushbackPhase); second++)
+        {
+            engine.TickOneSecond();
+            if (StandPresence.PushWaitsOnStand(runsIn))
+            {
+                Assert.True(
+                    clears.Ground.AutoYieldTarget != runsIn.Callsign,
+                    $"after {second + 1}s: {Describe(clears, south)}, held for {runsIn.Callsign} waiting on its stand for it"
+                );
+            }
+        }
+    }
+
     private static string Describe(AircraftState pusher, LatLon start) =>
         $"{pusher.Callsign} {pusher.Phases?.CurrentPhase?.Name ?? "-"} limit={pusher.Ground.SpeedLimit} "
         + $"yield={pusher.Ground.AutoYieldTarget ?? "-"} moved={GeoMath.DistanceNm(start, pusher.Position) * FtPerNm:F0}ft";

@@ -501,6 +501,77 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Off its stand the push stops for an aircraft that stops in its path; when that aircraft is cleared and taxies clear the
+    /// push finishes, the two never closer than the usual floor.
+    /// </summary>
+    [Theory]
+    [InlineData("E75L")]
+    [InlineData("B738")]
+    public void OffItsStand_TrafficStopsInThePathThenTaxis_TugStopsThenFinishes(string otherType)
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, "E75L", Stand);
+        pusher.Ground.ParkingSpot = Stand;
+        LatLon start = pusher.Position;
+        Send(ground, Pusher, Push);
+        TickUntil(ground, () => MovedFt(pusher, start) >= 20.0);
+        Assert.True(MovedFt(pusher, start) >= 20.0, $"the push moved only {MovedFt(pusher, start):F1} ft off its stand");
+
+        AircraftState holder = SfoGroundHarness.SpawnAt(
+            ground,
+            Other,
+            otherType,
+            (ground.Layout.Nodes[AlleyNodeBeyondReversal], new TrueHeading(118.0)),
+            new HoldingInPositionPhase()
+        );
+        LatLon holderStart = holder.Position;
+        var watch = new GapWatch(pusher, holder);
+        for (int t = 0; t < BudgetSeconds; t++)
+        {
+            ground.Engine.TickOneSecond();
+            watch.Sample();
+            if ((pusher.GroundSpeed < 0.1) && (pusher.Ground.SpeedLimit == 0.0))
+            {
+                break;
+            }
+        }
+
+        Assert.True(
+            (pusher.GroundSpeed < 0.1) && (pusher.Ground.SpeedLimit == 0.0),
+            $"after {BudgetSeconds}s: {pusher.Callsign} gs={pusher.GroundSpeed:F1} limit={pusher.Ground.SpeedLimit}"
+        );
+        Assert.Equal(Other, pusher.Ground.AutoYieldTarget);
+        Assert.Null(holder.Ground.SpeedLimit);
+
+        Send(ground, Other, "TAXI A");
+        int seconds = 0;
+        for (
+            ;
+            (seconds < 600) && ((pusher.Phases?.CurrentPhase is not HoldingAfterPushbackPhase) || (MovedFt(holder, holderStart) <= 400.0));
+            seconds++
+        )
+        {
+            ground.Engine.TickOneSecond();
+            watch.Sample();
+        }
+
+        Assert.IsType<HoldingAfterPushbackPhase>(pusher.Phases?.CurrentPhase);
+        Assert.True(
+            MovedFt(holder, holderStart) > 400.0,
+            FormattableString.Invariant($"after {seconds}s: {holder.Callsign} moved {MovedFt(holder, holderStart):F1} ft")
+        );
+        output.WriteLine(FormattableString.Invariant($"{otherType}, closest {watch.ClosestFt:F1} ft"));
+        Assert.True(
+            watch.ClosestFt >= UsualFloorFt,
+            FormattableString.Invariant($"came {watch.ClosestFt:F1} ft from {holder.Callsign}, floor {UsualFloorFt:F1} ft")
+        );
+    }
+
+    /// <summary>
     /// The D2 push waits for D3's aircraft in the alley, optionally restored mid-wait: the second it first moves after D3's
     /// taxi, and its end pose.
     /// </summary>

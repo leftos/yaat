@@ -1513,6 +1513,8 @@ public static partial class GroundConflictDetector
     /// whole pair (both orderings are offered, and a pair with two pushers or two movers falls
     /// through to the symmetric calls unchanged). Returns the pusher when that give-way took the pair, since the
     /// give-way then settled the pusher's limit itself (no limit when it lets the push continue); else null.
+    /// A push still waiting on its stand for the other pusher is that pusher's tie-break loser instead
+    /// (<see cref="LetStandWaitYieldToPusher"/>), not a parked aircraft the pusher stops for.
     /// </summary>
     private static AircraftState? ResolvePushbackYield(
         AircraftState a,
@@ -1543,6 +1545,11 @@ public static partial class GroundConflictDetector
             return releasedPusher;
         }
 
+        if (LetStandWaitYieldToPusher(partyA, partyB, distFt, diagnosticLog))
+        {
+            return null;
+        }
+
         if (AreMutuallyYieldingPushers(partyA, partyB))
         {
             (AircraftState winner, string reason) = ChoosePushbackPairWinner(a, b);
@@ -1558,6 +1565,32 @@ public static partial class GroundConflictDetector
         ResolvePushbackSide(partyA, partyB, distFt, diagnosticLog);
         ResolvePushbackSide(partyB, partyA, distFt, diagnosticLog);
         return null;
+    }
+
+    /// <summary>
+    /// Resolves a pair in which one push has not moved off its stand yet and waits on it for the other, a pusher: the waiting
+    /// push is that pusher's tie-break loser, held by its stand wait, and the pusher continues or brakes as the tie-break
+    /// winner (<see cref="LetTieBreakWinnerGo"/>). Returns whether it handled the pair.
+    /// </summary>
+    private static bool LetStandWaitYieldToPusher(PushbackParty partyA, PushbackParty partyB, double distFt, Action<string>? diagnosticLog)
+    {
+        foreach ((PushbackParty waiting, PushbackParty goes) in new[] { (partyA, partyB), (partyB, partyA) })
+        {
+            if (
+                (goes.State == MovementState.Pushing)
+                && StandPresence.PushWaitsOnStand(waiting.Aircraft)
+                && waiting.Aircraft.Ground.TowWaitsFor.Contains(goes.Aircraft.Callsign)
+            )
+            {
+                diagnosticLog?.Invoke(
+                    $"    [Pushback] {waiting.Aircraft.Callsign} waits on its stand for pushback {goes.Aircraft.Callsign}, which goes"
+                );
+                LetTieBreakWinnerGo(goes, waiting, distFt, diagnosticLog);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
