@@ -162,7 +162,7 @@ internal static partial class DepartureCommandParser
 
     /// <summary>A heading written as exactly three digits, 001 to 360, or null for any other token.</summary>
     private static MagneticHeading? TryParseThreeDigitHeading(string token) =>
-        (token.Length == 3) && token.All(char.IsAsciiDigit) && int.TryParse(token, out int degrees) && (degrees >= 1) && (degrees <= 360)
+        ((token.Length == 3) && token.All(char.IsAsciiDigit) && int.TryParse(token, out int degrees) && (degrees >= 1) && (degrees <= 360))
             ? new MagneticHeading(degrees)
             : null;
 

@@ -44,9 +44,9 @@ public static class OdpLoader
     };
 
     /// <summary>
-    /// Indexes every <c>{artccsBaseDir}/{ARTCC}/Odps/*.json</c> by its file name, through <paramref name="airportKey"/>
-    ///, in the ordinal order of the files' relative paths. A second file
-    /// for an airport is warned and skipped. A missing directory gives an empty catalog and no warning.
+    /// Indexes every <c>{artccsBaseDir}/{ARTCC}/Odps/*.json</c> by its file name, through <paramref name="airportKey"/>,
+    /// in the ordinal order of the files' relative paths. A second file for an airport is warned and skipped. A missing directory
+    /// gives an empty catalog and no warning.
     /// </summary>
     public static OdpCatalog LoadAll(string artccsBaseDir, Func<string, string> airportKey)
     {

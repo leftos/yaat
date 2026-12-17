@@ -2126,7 +2126,10 @@ internal static class DepartureClearanceHandler
         CifpTransition? enrouteTransition =
             transitionTokenIdx >= 0 ? sid.EnrouteTransitions[routeTokens[transitionTokenIdx].ToUpperInvariant()] : null;
 
-        List<CifpLeg> orderedLegs = OrderSidLegs(aircraft, sid, enrouteTransition);
+        IReadOnlyList<CifpLeg> rwLegs = aircraft.Phases?.AssignedRunway is { } rwy
+            ? GetRunwayTransitionLegs(sid, rwy.Designator)
+            : (IReadOnlyList<CifpLeg>)[];
+        List<CifpLeg> orderedLegs = OrderSidLegs(rwLegs, sid, enrouteTransition);
         if (orderedLegs.Count == 0)
         {
             return null;
@@ -2138,9 +2141,6 @@ internal static class DepartureClearanceHandler
 
         // Detect radar vectors SIDs (core procedure ends with VM/VA/VI).
         // These have no published lateral path — controller vectors the aircraft.
-        IReadOnlyList<CifpLeg> rwLegs = aircraft.Phases?.AssignedRunway is { } rwyInfo
-            ? GetRunwayTransitionLegs(sid, rwyInfo.Designator)
-            : (IReadOnlyList<CifpLeg>)[];
         return IsRadarVectorsSid(rwLegs, sid.CommonLegs)
             ? BuildRadarVectorsSidRoute(assembly, orderedLegs, rwLegs, enrouteTransition)
             : BuildPublishedSidRoute(aircraft, assembly, orderedLegs);
@@ -2153,17 +2153,12 @@ internal static class DepartureClearanceHandler
     private sealed record SidAssembly(CifpSidProcedure Sid, ProcedureSource? Source, string[] RouteTokens, int EnrouteStartIdx, string Departure);
 
     /// <summary>
-    /// The legs of <paramref name="sid"/> in flying order: the runway transition for the aircraft's assigned runway, the
-    /// common route, then <paramref name="enrouteTransition"/> when the route names one.
+    /// The legs of <paramref name="sid"/> in flying order: <paramref name="rwLegs"/>, the runway transition for the aircraft's
+    /// assigned runway, then the common route, then <paramref name="enrouteTransition"/> when the route names one.
     /// </summary>
-    private static List<CifpLeg> OrderSidLegs(AircraftState aircraft, CifpSidProcedure sid, CifpTransition? enrouteTransition)
+    private static List<CifpLeg> OrderSidLegs(IReadOnlyList<CifpLeg> rwLegs, CifpSidProcedure sid, CifpTransition? enrouteTransition)
     {
-        var orderedLegs = new List<CifpLeg>();
-        if (aircraft.Phases?.AssignedRunway is { } rwy)
-        {
-            orderedLegs.AddRange(OrderedRunwayTransitionLegs(sid, rwy.Designator));
-        }
-
+        var orderedLegs = new List<CifpLeg>(rwLegs);
         orderedLegs.AddRange(sid.CommonLegs);
         if (enrouteTransition is not null)
         {
@@ -2171,23 +2166,6 @@ internal static class DepartureClearanceHandler
         }
 
         return orderedLegs;
-    }
-
-    /// <summary>
-    /// The runway transition legs of <paramref name="sid"/> for <paramref name="designator"/> ("RW" + designator), or the
-    /// transition both parallels share (CIFP "B" suffix, e.g. "RW01B"); empty when the SID has neither.
-    /// </summary>
-    private static IReadOnlyList<CifpLeg> OrderedRunwayTransitionLegs(CifpSidProcedure sid, string designator)
-    {
-        string rwKey = "RW" + designator;
-        if (!sid.RunwayTransitions.TryGetValue(rwKey, out CifpTransition? rwTransition))
-        {
-            // CIFP "B" suffix means both L/R share the same transition (e.g. "RW01B")
-            string bothKey = "RW" + designator.TrimEnd('L', 'R', 'C') + "B";
-            sid.RunwayTransitions.TryGetValue(bothKey, out rwTransition);
-        }
-
-        return rwTransition?.Legs ?? (IReadOnlyList<CifpLeg>)[];
     }
 
     /// <summary>

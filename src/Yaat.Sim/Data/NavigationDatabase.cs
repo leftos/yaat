@@ -1723,41 +1723,34 @@ public sealed class NavigationDatabase
     public CifpSidProcedure? GetSid(string airportCode, string sidId, out ProcedureSource? source)
     {
         source = null;
-        IReadOnlyList<CifpSidProcedure> currentCycle = GetSids(airportCode);
-        CifpSidProcedure? match = FindSidInList(currentCycle, sidId);
-        if (match is not null)
+        foreach ((IReadOnlyList<CifpSidProcedure> sids, Func<CifpSidProcedure, ProcedureSource?> sourceOf) in SidSources(airportCode))
         {
-            return match;
-        }
-
-        if (TryGetCustomProcedures(airportCode, out CustomAirportProcedures? custom) && FindSidInList(custom.Sids, sidId) is { } customMatch)
-        {
-            source = CustomProcedureSource(custom, "SID", customMatch.ProcedureId, airportCode);
-            return customMatch;
-        }
-
-        if (SkipSupplementaryChain(currentCycle.Count, "SID", airportCode))
-        {
-            return null;
-        }
-
-        foreach (string path in _supplementaryCifpFilePaths)
-        {
-            match = FindSidInList(GetSupplementarySids(path, AirportKey(airportCode)), sidId);
-            if (match is not null)
+            if (FindSidInList(sids, sidId) is { } match)
             {
-                source = new ProcedureSource(ProcedureSourceKind.PriorCycle, SupplementarySourceLabel(path));
-                Log.LogWarning(
-                    "SID {SidId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
-                    sidId,
-                    airportCode,
-                    source.Label
-                );
+                source = sourceOf(match);
+                WarnIfSupplementarySid(sidId, airportCode, source);
                 return match;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Warns that the SID <paramref name="sidId"/> came from a supplementary (prior) CIFP cycle, when <paramref name="source"/>
+    /// says so.
+    /// </summary>
+    private static void WarnIfSupplementarySid(string sidId, string airportCode, ProcedureSource? source)
+    {
+        if (source is { Kind: ProcedureSourceKind.PriorCycle })
+        {
+            Log.LogWarning(
+                "SID {SidId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
+                sidId,
+                airportCode,
+                source.Label
+            );
+        }
     }
 
     /// <summary>
@@ -1779,8 +1772,14 @@ public sealed class NavigationDatabase
             ];
             if (matches.Count > 0)
             {
-                source = matches.Count == 1 ? sourceOf(matches[0]) : null;
-                return matches.Count == 1 ? matches[0] : null;
+                if (matches.Count > 1)
+                {
+                    return null;
+                }
+
+                source = sourceOf(matches[0]);
+                WarnIfSupplementarySid(matches[0].ProcedureId, airportCode, source);
+                return matches[0];
             }
         }
 
