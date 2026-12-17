@@ -72,7 +72,7 @@ internal static class OdpRouteResolver
         }
 
         List<CifpLeg> cifpLegs = BuildCifpLegs(clause.Legs, RunwayMagneticHeading(aircraft, airport, odp.Runway));
-        return new OdpResolution(BuildRoute(aircraft, cifpLegs), null, null);
+        return new OdpResolution(BuildRoute(aircraft, cifpLegs, clause), null, null);
     }
 
     /// <summary>
@@ -375,9 +375,14 @@ internal static class OdpRouteResolver
     /// The route to fly: every resolved leg (not only the leading coded run) as procedure legs, and as targets the legs' fixes then
     /// the filed route ahead (section 4.5).
     /// </summary>
-    private static DepartureRouteResult BuildRoute(AircraftState aircraft, List<CifpLeg> cifpLegs)
+    private static DepartureRouteResult BuildRoute(AircraftState aircraft, List<CifpLeg> cifpLegs, OdpProcedure clause)
     {
         List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs), cifpLegs);
+        if (legs.Count > 0)
+        {
+            legs[^1] = WithOnCourse(legs[^1], clause);
+        }
+
         List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(cifpLegs);
         targets.AddRange(RouteAheadTargets(aircraft, targets.Count > 0 ? targets[^1].Name : null));
         DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
@@ -434,6 +439,36 @@ internal static class OdpRouteResolver
             SpeedRestriction = leg.SpeedRestriction,
         };
     }
+
+    /// <summary>
+    /// The procedure's last leg with the clause's end: <see cref="ProcedureLeg.OnCourseTurn"/> from its turn onto course, and
+    /// <see cref="ProcedureLeg.JoinsRouteAhead"/> when it ends on course.
+    /// </summary>
+    private static ProcedureLeg WithOnCourse(ProcedureLeg leg, OdpProcedure clause) =>
+        new()
+        {
+            Type = leg.Type,
+            FixName = leg.FixName,
+            FixPosition = leg.FixPosition,
+            CourseMagnetic = leg.CourseMagnetic,
+            TargetAltitudeFt = leg.TargetAltitudeFt,
+            TerminatesOnNextLegIntercept = leg.TerminatesOnNextLegIntercept,
+            Turn = leg.Turn,
+            AltitudeRestriction = leg.AltitudeRestriction,
+            TerminationReferencePosition = leg.TerminationReferencePosition,
+            TerminationDistanceNm = leg.TerminationDistanceNm,
+            TerminationRadialMagnetic = leg.TerminationRadialMagnetic,
+            RadialDeclinationDeg = leg.RadialDeclinationDeg,
+            SpeedRestriction = leg.SpeedRestriction,
+            IsFlyOver = leg.IsFlyOver,
+            OnCourseTurn = clause.OnCourseTurn switch
+            {
+                "L" => TurnDirection.Left,
+                "R" => TurnDirection.Right,
+                _ => null,
+            },
+            JoinsRouteAhead = clause.OnCourse,
+        };
 
     /// <summary>
     /// The filed route ahead as targets: the route with a leading SID token dropped, expanded for navigation, after

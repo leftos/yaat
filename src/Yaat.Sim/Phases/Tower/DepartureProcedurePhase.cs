@@ -659,6 +659,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         }
 
         NavigationCommandHandler.ApplyTakenSpeedReverts(ctx.Aircraft, holders);
+        JoinRouteAhead(ctx);
         _handedOver = true;
 
         if (Log.IsEnabled(LogLevel.Debug))
@@ -671,6 +672,39 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         }
         return true;
     }
+
+    /// <summary>
+    /// An obstacle departure that ends on course (<see cref="ProcedureLeg.JoinsRouteAhead"/> on its last leg) joins the route
+    /// ahead: the leading route fixes already behind the aircraft are dropped, and the published turn onto course
+    /// (<see cref="ProcedureLeg.OnCourseTurn"/>) is set toward the first fix left. The heading is set with the turn, as
+    /// <c>InitialClimbPhase.SetupDepartureNavigation</c> does, because FlightPhysics clears the turn on its first tick otherwise.
+    /// </summary>
+    private void JoinRouteAhead(PhaseContext ctx)
+    {
+        if ((Legs.Count == 0) || !Legs[^1].JoinsRouteAhead)
+        {
+            return;
+        }
+
+        List<NavigationTarget> route = ctx.Targets.NavigationRoute;
+        while ((route.Count >= 2) && IsPast(ctx.Aircraft.Position, route[0].Position, route[1].Position))
+        {
+            route.RemoveAt(0);
+        }
+
+        if ((Legs[^1].OnCourseTurn is { } turn) && (route.Count > 0))
+        {
+            ctx.Targets.TargetTrueHeading = new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, route[0].Position));
+            ctx.Targets.PreferredTurnDirection = turn;
+        }
+    }
+
+    /// <summary>
+    /// Whether the aircraft is past <paramref name="fix"/> on the way to <paramref name="next"/>: the bearing from the fix to the
+    /// aircraft is within 90° of the bearing from the fix to the next fix.
+    /// </summary>
+    private static bool IsPast(LatLon aircraft, LatLon fix, LatLon next) =>
+        new TrueHeading(GeoMath.BearingTo(fix, next)).AbsAngleTo(new TrueHeading(GeoMath.BearingTo(fix, aircraft))) < 90.0;
 
     /// <summary>
     /// The altitude a lateral vector releases the climb to: the climb via target, else the controller's

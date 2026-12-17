@@ -118,6 +118,18 @@ public sealed class ProcedureLeg
     /// <summary>Overfly the fix before turning to the next leg.</summary>
     public bool IsFlyOver { get; init; }
 
+    /// <summary>
+    /// The turn onto course after an obstacle departure procedure's last leg ("before turning right"); null for a shortest turn,
+    /// and on every other leg.
+    /// </summary>
+    public TurnDirection? OnCourseTurn { get; init; }
+
+    /// <summary>
+    /// Set on an obstacle departure procedure's last leg when the procedure ends on course: the hand-over drops the route fixes
+    /// already behind the aircraft and joins the route ahead. False on every other leg.
+    /// </summary>
+    public bool JoinsRouteAhead { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -150,6 +162,13 @@ public sealed class ProcedureLeg
             TerminationDistanceNm = TerminationDistanceNm,
             TerminationRadialMagnetic = TerminationRadialMagnetic,
             RadialDeclinationDeg = RadialDeclinationDeg,
+            OnCourseTurn = OnCourseTurn switch
+            {
+                TurnDirection.Left => "L",
+                TurnDirection.Right => "R",
+                _ => null,
+            },
+            JoinsRouteAhead = JoinsRouteAhead ? true : null,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -185,5 +204,12 @@ public sealed class ProcedureLeg
             TerminationDistanceNm = dto.TerminationDistanceNm,
             TerminationRadialMagnetic = dto.TerminationRadialMagnetic,
             RadialDeclinationDeg = dto.RadialDeclinationDeg,
+            OnCourseTurn = dto.OnCourseTurn switch
+            {
+                "L" => TurnDirection.Left,
+                "R" => TurnDirection.Right,
+                _ => null,
+            },
+            JoinsRouteAhead = dto.JoinsRouteAhead == true,
         };
 }

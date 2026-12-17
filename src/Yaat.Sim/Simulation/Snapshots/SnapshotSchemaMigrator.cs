@@ -591,6 +591,9 @@ public static class SnapshotSchemaMigrator
 
         // V61 (no bump): OdpDepartureDto and VcoaDepartureDto, new derived departure instructions; additive.
 
+        // V61 (no bump): ProcedureLegDto.OnCourseTurn and JoinsRouteAhead added, the on-course turn and route join after an
+        //   obstacle departure procedure's last leg; additive.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

@@ -178,4 +178,12 @@ public sealed class ProcedureLegDto
     public double? TerminationDistanceNm { get; init; }
     public double? TerminationRadialMagnetic { get; init; }
     public double? RadialDeclinationDeg { get; init; }
+
+    /// <summary>The turn onto course after an obstacle departure's last leg, "L" or "R"; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OnCourseTurn { get; init; }
+
+    /// <summary>The obstacle departure's last leg joins the route ahead; written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? JoinsRouteAhead { get; init; }
 }

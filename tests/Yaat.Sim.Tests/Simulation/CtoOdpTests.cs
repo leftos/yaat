@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
@@ -5,6 +6,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Tests.Simulation;
 
@@ -66,6 +68,42 @@ public class CtoOdpTests
         Assert.Equal(turn, leg.Turn);
     }
 
+    /// <summary>
+    /// Flies the aircraft from its takeoff clearance until its DepartureProcedurePhase hands over, and returns at the hand-over
+    /// tick, before that second's physics.
+    /// </summary>
+    private void FlyUntilTheProcedureHandsOver(AircraftState ac)
+    {
+        PhaseContext minimal = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
+        var ctx = new PhaseContext
+        {
+            ActiveRunways = minimal.ActiveRunways,
+            Aircraft = ac,
+            Targets = ac.Targets,
+            Category = minimal.Category,
+            DeltaSeconds = 1.0,
+            Runway = minimal.Runway,
+            FieldElevation = minimal.FieldElevation,
+            Logger = minimal.Logger,
+        };
+        bool sawProcedure = false;
+        for (int t = 0; t < 1200; t++)
+        {
+            PhaseRunner.Tick(ac, ctx);
+            bool inProcedure = ac.Phases!.CurrentPhase is DepartureProcedurePhase;
+            if (sawProcedure && !inProcedure)
+            {
+                _output.WriteLine($"handed over at t={t}: alt={ac.Altitude:F0}");
+                return;
+            }
+
+            sawProcedure |= inProcedure;
+            FlightPhysics.Update(ac, 1.0);
+        }
+
+        Assert.Fail($"the DepartureProcedurePhase never handed over (saw it: {sawProcedure})");
+    }
+
     private void AssertRefused(AircraftState ac, string text, string expected, int? altitude)
     {
         List<Phase> before = [.. ac.Phases!.Phases];
@@ -93,6 +131,64 @@ public class CtoOdpTests
         Assert.Equal(["FRA"], climb.DepartureRoute.Select(t => t.Name));
         Assert.Null(climb.DepartureSidId);
         Assert.IsType<OdpDeparture>(climb.Departure);
+    }
+
+    [Fact]
+    public void Mer31_FlownPastTheVaAltitude_TurnsRightOnCourseToFra()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+        Assert.True(Cto(ac, "CTO ODP31", null).Success);
+
+        FlyUntilTheProcedureHandsOver(ac);
+
+        Assert.Equal(TurnDirection.Right, ac.Targets.PreferredTurnDirection);
+        Assert.Equal("FRA", ac.Targets.NavigationRoute[0].Name);
+    }
+
+    [Fact]
+    public void O41Rwy18_AfterEmber_RouteAheadDropsIlaBehind()
+    {
+        AircraftState ac = Spawn("O41", "I S P 18 ILA.MYV");
+        Assert.True(Cto(ac, "CTO ODP18", null).Success);
+
+        FlyUntilTheProcedureHandsOver(ac);
+
+        Assert.Equal(["MYV"], ac.Targets.NavigationRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void ProcedureLegDto_RoundTripsOnCourseTurnAndJoinsRouteAhead()
+    {
+        var last = new ProcedureLeg
+        {
+            Type = ProcedureLegType.HeadingToAltitude,
+            CourseMagnetic = 306,
+            TargetAltitudeFt = 1100,
+            OnCourseTurn = TurnDirection.Left,
+            JoinsRouteAhead = true,
+        };
+        var plain = new ProcedureLeg
+        {
+            Type = ProcedureLegType.HeadingToAltitude,
+            CourseMagnetic = 306,
+            TargetAltitudeFt = 1100,
+        };
+
+        var restored = ProcedureLeg.FromSnapshot(
+            JsonSerializer.Deserialize<ProcedureLegDto>(
+                JsonSerializer.Serialize(last.ToSnapshot(), RecordingJsonOptions.Default),
+                RecordingJsonOptions.Default
+            )!
+        );
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+
+        Assert.Equal(TurnDirection.Left, restored.OnCourseTurn);
+        Assert.True(restored.JoinsRouteAhead);
+        Assert.DoesNotContain("OnCourseTurn", plainJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("JoinsRouteAhead", plainJson, StringComparison.Ordinal);
+        var plainRestored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(plainJson, RecordingJsonOptions.Default)!);
+        Assert.Null(plainRestored.OnCourseTurn);
+        Assert.False(plainRestored.JoinsRouteAhead);
     }
 
     [Fact]
