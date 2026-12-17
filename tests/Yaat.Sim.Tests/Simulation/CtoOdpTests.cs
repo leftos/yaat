@@ -789,4 +789,131 @@ public class CtoOdpTests
         Assert.True(OdpRouteResolver.IsSameProcedure("SCAGGSISLAND1", unresolved));
         Assert.False(OdpRouteResolver.IsSameProcedure("HENCE1", null));
     }
+
+    private static void AssertAtOrAbove(ProcedureLeg leg, ProcedureLegType type, string fix, int feet)
+    {
+        Assert.Equal(type, leg.Type);
+        Assert.Equal(fix, leg.FixName);
+        Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, feet), leg.AltitudeRestriction);
+    }
+
+    private void AssertHoldRefused(string airport, string spawn, string odp)
+    {
+        AircraftState ac = Spawn(airport, spawn);
+        string runway = odp["CTO ODP".Length..];
+
+        AssertRefused(
+            ac,
+            odp,
+            $"The runway {runway} obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet",
+            null
+        );
+    }
+
+    [Theory]
+    [InlineData("I S P 14L OSI.V25.SAPID", 5100)]
+    [InlineData("I S P 14L OSI.V25.SFO", 4700)]
+    public void MoffettField14L_OsiOnV25_ClimbsToTheMeaTowardTheNextFix(string spawn, int mea)
+    {
+        AircraftState ac = Spawn("KNUQ", spawn);
+
+        CommandResult result = Cto(ac, "CTO ODP14L", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertAtOrAbove(leg, ProcedureLegType.DirectToFix, "OSI", mea);
+        Assert.Equal(TurnDirection.Right, leg.Turn);
+        Assert.True(leg.JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void MoffettField14L_OsiThenNoAirway_IsRefused()
+    {
+        AircraftState ac = Spawn("KNUQ", "I S P 14L OSI.SNS");
+
+        AssertRefused(
+            ac,
+            "CTO ODP14L",
+            $"The runway 14L obstacle departure at {AirportOf(ac)} climbs to the MEA at OSI for the route of flight, "
+                + "and no MEA is known for the filed route from OSI",
+            null
+        );
+    }
+
+    [Theory]
+    [InlineData("I S P 26 NIKOL.V244.LIN", 13100)]
+    [InlineData("I S P 26 NIKOL.V381.BIH", 13000)]
+    [InlineData("I S P 26 NIKOL.T298.ORANG", 12200)]
+    [InlineData("I S P 26 NIKOL.V244.OAL", 11000)]
+    public void Bishop26_CrossesNikolAtTheAltitudeOfTheRouteAfterIt(string spawn, int feet)
+    {
+        AircraftState ac = Spawn("KBIH", spawn);
+
+        CommandResult result = Cto(ac, "CTO ODP26", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.Equal(2, legs.Count);
+        AssertAtOrAbove(legs[1], ProcedureLegType.CourseToFix, "NIKOL", feet);
+    }
+
+    [Theory]
+    [InlineData("19R")]
+    [InlineData("1L")]
+    public void Concord_RouteInsideTheOnCourseSector_FliesDirectCcrThenOnCourse(string runway)
+    {
+        AircraftState ac = Spawn("KCCR", $"I S P {runway} CCR.SAC");
+
+        CommandResult result = Cto(ac, $"CTO ODP{runway}", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        Assert.Equal(ProcedureLegType.DirectToFix, leg.Type);
+        Assert.Equal("CCR", leg.FixName);
+        Assert.Equal(TurnDirection.Left, leg.Turn);
+        Assert.True(leg.JoinsRouteAhead);
+    }
+
+    [Theory]
+    [InlineData("19R")]
+    [InlineData("1L")]
+    public void Concord_RouteOutsideTheOnCourseSector_IsRefusedTheHold(string runway) =>
+        AssertHoldRefused("KCCR", $"I S P {runway} CCR.ALTAM", $"CTO ODP{runway}");
+
+    [Fact]
+    public void Placerville23_RouteInsideTheOnCourseSector_FliesToHnwThenOnCourse()
+    {
+        AircraftState ac = Spawn("KPVF", "I S P 23 SAC");
+
+        CommandResult result = Cto(ac, "CTO ODP23", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.Equal(2, legs.Count);
+        AssertLeg(legs[0], ProcedureLegType.CourseToAltitude, 226, 5000, null);
+        Assert.Equal(ProcedureLegType.CourseToFix, legs[1].Type);
+        Assert.Equal("HNW", legs[1].FixName);
+        Assert.True(legs[1].JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void Placerville23_RouteOutsideTheOnCourseSector_IsRefusedTheHold() => AssertHoldRefused("KPVF", "I S P 23 SWR", "CTO ODP23");
+
+    [Fact]
+    public void Firebaugh12_RouteInsideTheOnCourseSector_FliesToMendoThenOnCourse()
+    {
+        AircraftState ac = Spawn("F34", "I S P 12 SNS");
+
+        CommandResult result = Cto(ac, "CTO ODP12", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.Equal(2, legs.Count);
+        Assert.Equal(ProcedureLegType.CourseToFix, legs[1].Type);
+        Assert.Equal("MENDO", legs[1].FixName);
+        Assert.True(legs[1].JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void Firebaugh12_RouteOutsideTheOnCourseSector_IsRefusedTheHold() => AssertHoldRefused("F34", "I S P 12 PRB", "CTO ODP12");
 }

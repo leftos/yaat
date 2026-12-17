@@ -1,0 +1,161 @@
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Odps;
+
+namespace Yaat.Sim.Commands;
+
+/// <summary>
+/// The altitudes an obstacle departure's legs climb to for the filed route: a route altitude whose route matches the route after
+/// the leg's fix (airway, then direction by the 90 degree rule), else the leg's own, a symbol (MEA, MCA, MOCA) resolved by the
+/// MEA rule (section 4.4) from the airway minimums of the segment the route leaves the fix by.
+/// </summary>
+internal static class OdpMinimumAltitudes
+{
+    /// <summary>
+    /// <paramref name="path"/> with every leg's at-or-above altitude resolved; null with <paramref name="unknown"/> naming the
+    /// symbol and its fix (R11) when one is not known for the route, or a crossing or route altitude is symbolic.
+    /// <paramref name="route"/> is the filed route with its leading SID token dropped.
+    /// </summary>
+    internal static OdpPath? Resolve(OdpProcedure clause, OdpPath path, string[] route, out (string Symbol, string? Fix)? unknown)
+    {
+        unknown = null;
+        int?[] altitudes = new int?[path.Legs.Count];
+        for (int i = 0; i < path.Legs.Count; i++)
+        {
+            OdpLegEntry leg = path.Legs[i];
+            string? fix = leg.Fix?.Ident ?? leg.Navaid;
+            (string? airway, string? toward) = AfterFix(route, fix);
+            altitudes[i] = RouteAltitude(clause.RouteAltitudes, fix, airway, toward) ?? LegAltitude(clause, leg, fix, airway, toward);
+            string? symbol = leg.Altitude?.AtOrBelow?.Symbol ?? ((altitudes[i] is null) ? leg.Altitude?.AtOrAbove?.Symbol : null);
+            if (symbol is not null)
+            {
+                unknown = (symbol, fix);
+                return null;
+            }
+        }
+
+        unknown = SymbolicElsewhere(clause);
+        return (unknown is null) ? path with { Altitudes = altitudes } : null;
+    }
+
+    /// <summary>The first symbolic crossing or route altitude, which nothing resolves yet; null when there is none.</summary>
+    private static (string Symbol, string? Fix)? SymbolicElsewhere(OdpProcedure clause)
+    {
+        IEnumerable<(string? Symbol, string? Fix)> symbols = clause
+            .Crossings.Select(c => (c.AtOrAbove?.Symbol, c.Fix))
+            .Concat(clause.RouteAltitudes.Select(r => (r.AtOrAbove?.Symbol, r.Fix)));
+        foreach ((string? symbol, string? fix) in symbols)
+        {
+            if (symbol is not null)
+            {
+                return (symbol, fix);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The leg's own at-or-above altitude: its feet, or its symbol by the MEA rule; null when neither is known.</summary>
+    private static int? LegAltitude(OdpProcedure clause, OdpLegEntry leg, string? fix, string? airway, string? toward)
+    {
+        if (leg.Altitude?.AtOrAbove is not { } above)
+        {
+            return null;
+        }
+
+        return above.Feet ?? ((above.Symbol is { } symbol) ? Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) : null);
+    }
+
+    /// <summary>
+    /// The airway the filed route leaves <paramref name="fix"/> by (the token after it, when it is an airway) and the fix after
+    /// it on that airway in the expanded route; nulls when the route does not name the fix or leaves it by no airway.
+    /// </summary>
+    internal static (string? Airway, string? Toward) AfterFix(string[] route, string? fix)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        int at = (fix is null) ? -1 : Array.FindIndex(route, t => string.Equals(t, fix, StringComparison.OrdinalIgnoreCase));
+        if ((at < 0) || (at + 1 >= route.Length) || (!navDb.IsAirway(route[at + 1])))
+        {
+            return (null, null);
+        }
+
+        string airway = route[at + 1];
+        if (at + 2 >= route.Length)
+        {
+            return (airway, null);
+        }
+
+        List<string> expanded = RouteExpander.Expand($"{route[at]} {airway} {route[at + 2]}", navDb);
+        int from = expanded.FindIndex(f => string.Equals(f, fix, StringComparison.OrdinalIgnoreCase));
+        return (airway, ((from >= 0) && (from + 1 < expanded.Count)) ? expanded[from + 1] : null);
+    }
+
+    /// <summary>
+    /// The minimum the symbol names on the segment of <paramref name="airway"/> from <paramref name="fix"/> toward
+    /// <paramref name="toward"/>: MEA, MCA or MOCA, the highest known part of a compound symbol; null when any of them is missing.
+    /// </summary>
+    internal static int? Minimum(IReadOnlyList<OdpMinimumAltitudeEntry> minimums, string? fix, string symbol, string? airway, string? toward)
+    {
+        if ((airway is null) || (toward is null))
+        {
+            return null;
+        }
+
+        OdpSegmentEntry? segment = minimums
+            .Where(m => string.Equals(m.Fix, fix, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(m => m.Segments ?? [])
+            .FirstOrDefault(s => Same(s.Airway, airway) && Same(s.Toward, toward));
+        return (segment is null) ? null : symbol.Split('/').Select(part => PartOf(segment, part)).Max();
+    }
+
+    private static int? PartOf(OdpSegmentEntry segment, string part) =>
+        part.Trim().ToUpperInvariant() switch
+        {
+            "MEA" => segment.Mea,
+            "MCA" => segment.Mca,
+            "MOCA" => segment.Moca,
+            var feet => int.TryParse(feet, out int value) ? value : null,
+        };
+
+    /// <summary>
+    /// The altitude of the first route altitude at <paramref name="fix"/> whose route matches the filed route after it; null when
+    /// none does.
+    /// </summary>
+    private static int? RouteAltitude(IReadOnlyList<OdpRouteAltitudeEntry> entries, string? fix, string? airway, string? toward)
+    {
+        if (airway is null)
+        {
+            return null;
+        }
+
+        double? course = CourseAfter(fix, toward);
+        OdpRouteAltitudeEntry? match = entries.FirstOrDefault(e =>
+            Same(e.Fix, fix) && (e.AtOrAbove?.Feet is not null) && RouteMatches(e.Route, airway, course)
+        );
+        return match?.AtOrAbove?.Feet;
+    }
+
+    /// <summary>
+    /// Whether one of the route's parts (split on " or ") names the airway and, when it names a direction, the course after the
+    /// fix lies within 90 degrees of it.
+    /// </summary>
+    private static bool RouteMatches(string? route, string airway, double? course) =>
+        (route ?? "")
+            .Split(" or ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(part =>
+                Same(part.Split(' ')[0], airway)
+                && ((OdpGroupSelector.DirectionBearing(part) is not { } bearing) || ((course is { } c) && OdpGroupSelector.WithinNinety(c, bearing)))
+            );
+
+    private static double? CourseAfter(string? fix, string? toward)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        if ((fix is null) || (toward is null) || (navDb.ResolveFixOrFrd(fix) is not { } from) || (navDb.ResolveFixOrFrd(toward) is not { } to))
+        {
+            return null;
+        }
+
+        return OdpGroupSelector.MagneticBearing(fix, new LatLon(from.Lat, from.Lon), new LatLon(to.Lat, to.Lon));
+    }
+
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+}
