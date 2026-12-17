@@ -2407,7 +2407,7 @@ internal static class DepartureClearanceHandler
     /// <summary>
     /// Gets runway transition legs for the given designator, handling "B" suffix fallback.
     /// </summary>
-    private static IReadOnlyList<CifpLeg> GetRunwayTransitionLegs(CifpSidProcedure sid, string designator)
+    internal static IReadOnlyList<CifpLeg> GetRunwayTransitionLegs(CifpSidProcedure sid, string designator)
     {
         string rwKey = "RW" + designator;
         if (sid.RunwayTransitions.TryGetValue(rwKey, out CifpTransition? rwTransition))

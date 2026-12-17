@@ -221,7 +221,8 @@ public static partial class CommandDispatcher
     )
     {
         // A textual obstacle departure (or VCOA) that cannot be flown is refused before anything about the aircraft changes.
-        if (OdpRouteResolver.RefuseTakeoffClearance(cto, aircraft) is { } odpRefusal)
+        OdpResolution? odpResolution = OdpRouteResolver.ResolveTakeoffClearance(cto, aircraft);
+        if (odpResolution?.Refusal is { } odpRefusal)
         {
             return new CommandResult(false, odpRefusal);
         }
@@ -257,6 +258,8 @@ public static partial class CommandDispatcher
             aircraft.Ground.IsExpeditingLineup = cto.Immediate;
         }
 
+        ctoResult = WithReferralSuffix(ctoResult, odpResolution?.ReferralSidId);
+
         if (ctoResult.TaxiwayHoldTakeoff is { } taxiwayHold)
         {
             PilotSpeechText readback = PilotResponder.BuildTakeoffClearanceAtTaxiwayHold(
@@ -271,6 +274,18 @@ public static partial class CommandDispatcher
 
         return ctoResult;
     }
+
+    /// <summary>
+    /// The takeoff clearance's message with the departure a referral obstacle departure flies named after it
+    /// (", obstacle departure procedure, flying the YUBBA1 departure"); the result unchanged when it failed or flies no referral.
+    /// </summary>
+    private static CommandResult WithReferralSuffix(CommandResult result, string? referralSidId) =>
+        (result.Success && (referralSidId is not null) && (result.Message is not null))
+            ? result with
+            {
+                Message = $"{result.Message}, flying the {referralSidId} departure",
+            }
+            : result;
 
     private static CommandResult? TryApplyTowerCommandCore(
         ParsedCommand command,

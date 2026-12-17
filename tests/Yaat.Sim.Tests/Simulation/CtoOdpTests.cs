@@ -474,4 +474,218 @@ public class CtoOdpTests
         Assert.Empty(climb.DepartureRoute);
         Assert.Null(climb.SidDepartureHeadingMagnetic);
     }
+
+    [Fact]
+    public void SantaRosa14_HeadingInsideTheRange_FliesItToTheRangeAltitudeThenOnCourse()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        CommandResult result = Cto(ac, "CTO ODP14 200", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToAltitude, 200, 2500, null);
+        Assert.True(leg.JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void SantaRosa14_HeadingOutsideTheRange_IsRefused()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        AssertRefused(
+            ac,
+            "CTO ODP14 090",
+            $"Heading 090 is outside the runway 14 obstacle departure at {AirportOf(ac)}: it climbs on a heading between 110 and 315 clockwise",
+            null
+        );
+    }
+
+    [Fact]
+    public void SantaRosa14_NoHeading_IsRefusedAskingForOne()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        AssertRefused(
+            ac,
+            "CTO ODP14",
+            $"CTO ODP14 needs an initial heading: the runway 14 obstacle departure at {AirportOf(ac)} climbs on a heading between 110 and 315 "
+                + "clockwise. Give it as CTO ODP14 HHH",
+            null
+        );
+    }
+
+    [Fact]
+    public void SantaRosa2_HeadingInsideTheRange_FliesALeftTurnToTheRangeAltitude()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 2 ENI");
+
+        CommandResult result = Cto(ac, "CTO ODP2 200", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToAltitude, 200, 2100, TurnDirection.Left);
+        Assert.True(leg.JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void Beale15_HeadingInsideARangeWithNoAltitude_HoldsTheHeading()
+    {
+        AircraftState ac = Spawn("KBAB", "I S P 15 MYV");
+
+        CommandResult result = Cto(ac, "CTO ODP15 120", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToManual, 120, null, null);
+        Assert.False(leg.JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void Modesto28L_NoHeading_IsRefusedNamingTheRangeAcrossNorth()
+    {
+        AircraftState ac = Spawn("KMOD", "I S P 28L ECA");
+
+        CommandResult result = Cto(ac, "CTO ODP28L", null);
+
+        Assert.False(result.Success);
+        Assert.StartsWith("CTO ODP28L needs an initial heading: ", result.Message, StringComparison.Ordinal);
+        Assert.Contains("between 256 and 109 clockwise", result.Message, StringComparison.Ordinal);
+    }
+
+    private static void AssertYubba1Legs(List<ProcedureLeg>? legs)
+    {
+        Assert.NotNull(legs);
+        Assert.Collection(
+            legs,
+            va =>
+            {
+                Assert.Equal(ProcedureLegType.HeadingToAltitude, va.Type);
+                Assert.Equal(68, va.CourseMagnetic!.Value, 0);
+                Assert.Equal(2400, va.TargetAltitudeFt);
+            },
+            vi =>
+            {
+                Assert.Equal(ProcedureLegType.HeadingToIntercept, vi.Type);
+                Assert.Equal(310, vi.CourseMagnetic!.Value, 1);
+                Assert.Equal(TurnDirection.Left, vi.Turn);
+            },
+            cfMyv =>
+            {
+                Assert.Equal(ProcedureLegType.CourseToFix, cfMyv.Type);
+                Assert.Equal("MYV", cfMyv.FixName);
+                Assert.Equal(263, cfMyv.CourseMagnetic!.Value, 1);
+            },
+            cfYubba =>
+            {
+                Assert.Equal(ProcedureLegType.CourseToFix, cfYubba.Type);
+                Assert.Equal("YUBBA", cfYubba.FixName);
+                Assert.Equal(263.4, cfYubba.CourseMagnetic!.Value, 1);
+            }
+        );
+    }
+
+    [Fact]
+    public void Auburn7_ReferralOdp_FliesTheYubba1Departure()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 MYV");
+
+        CommandResult result = Cto(ac, "CTO ODP7", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 7, obstacle departure procedure, flying the YUBBA1 departure", result.Message);
+        InitialClimbPhase climb = Climb(ac);
+        AssertYubba1Legs(climb.DepartureProcedureLegs);
+        Assert.Equal("YUBBA1", climb.DepartureSidId);
+    }
+
+    [Fact]
+    public void Truckee29_ReferralOdp_FliesTheTruck5Departure()
+    {
+        AircraftState ac = Spawn("KTRK", "I S P 29 FMG");
+
+        CommandResult result = Cto(ac, "CTO ODP29", null);
+
+        Assert.True(result.Success, result.Message);
+        InitialClimbPhase climb = Climb(ac);
+        Assert.NotEmpty(climb.DepartureProcedureLegs!);
+        Assert.Equal("TRUCK5", climb.DepartureSidId);
+    }
+
+    [Fact]
+    public void Auburn7_PlainCto_FiledYubba1_FliesItAsAFiledSid()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 YUBBA1.MYV");
+
+        CommandResult result = Cto(ac, "CTO", null);
+
+        Assert.True(result.Success, result.Message);
+        InitialClimbPhase climb = Climb(ac);
+        Assert.Equal("YUBBA1", climb.DepartureSidId);
+        AssertYubba1Legs(climb.DepartureProcedureLegs);
+        Assert.DoesNotContain("YUBBA1", climb.DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Truckee29_PlainCto_FiledTruck5_FliesItAsAFiledSid()
+    {
+        AircraftState ac = Spawn("KTRK", "I S P 29 TRUCK5.FMG");
+
+        CommandResult result = Cto(ac, "CTO", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("TRUCK5", Climb(ac).DepartureSidId);
+    }
+
+    [Fact]
+    public void Auburn7_ReferralOdp_FiledYubba1_FliesTheFiledDeparture()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 YUBBA1.MYV");
+
+        CommandResult result = Cto(ac, "CTO ODP7", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 7, obstacle departure procedure, flying the YUBBA1 departure", result.Message);
+        InitialClimbPhase climb = Climb(ac);
+        AssertYubba1Legs(climb.DepartureProcedureLegs);
+        Assert.Equal("YUBBA1", climb.DepartureSidId);
+        Assert.DoesNotContain("YUBBA1", climb.DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void ReidHillview31L_FiledTheOtherRunwaysChartedOdp_IsRefusedNamingIt()
+    {
+        AircraftState ac = Spawn("KRHV", "I S P 31L HENCE1.SJC");
+
+        AssertRefused(ac, "CTO ODP31L", $"HENCE1 is filed; the runway 31L obstacle departure at {AirportOf(ac)} is the DECOT1 departure", null);
+    }
+
+    [Fact]
+    public void HalfMoonBay12_FiledAChartedOdpOnATextualRunway_IsRefusedNamingIt()
+    {
+        AircraftState ac = Spawn("KHAF", "I S P 12 SEEMS1.OSI");
+
+        AssertRefused(ac, "CTO ODP12", $"SEEMS1 is filed; the runway 12 obstacle departure at {AirportOf(ac)} is not the SEEMS1 departure", null);
+    }
+
+    [Fact]
+    public void Petaluma29_ReferralTheNavigationDataDoesNotCarry_IsRefused()
+    {
+        AircraftState ac = Spawn("O69", "I S P 29 STS");
+
+        AssertRefused(
+            ac,
+            "CTO ODP29",
+            $"The runway 29 obstacle departure at {AirportOf(ac)} is the SCAGGS ISLAND departure, which the navigation data does not carry",
+            null
+        );
+    }
+
+    [Fact]
+    public void Reno8_ReferralWithNoTransitionForTheRunway_IsRefused()
+    {
+        AircraftState ac = Spawn("KRNO", "I S P 8 FMG");
+
+        AssertRefused(ac, "CTO ODP8", "The SPRKS1 departure has no transition for runway 8", null);
+    }
 }
