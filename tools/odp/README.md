@@ -1,6 +1,6 @@
 # Textual obstacle departure procedures
 
-`build_textual_odps.py` downloads the FAA d-TPP takeoff-minimums PDFs for a cycle, extracts their text and segments it into one record per airport, with the DEPARTURE PROCEDURE text split by runway. It is the first half of coding the textual ODPs into the ARTCC sidecars; turning the runway clauses into legs is a separate step.
+`build_textual_odps.py` downloads the FAA d-TPP takeoff-minimums PDFs for a cycle, extracts their text and segments it into one record per airport, with the DEPARTURE PROCEDURE text split by runway. It is the first half of coding the textual ODPs into the ARTCC sidecars; the `parse` command turns the runway clauses into coded legs.
 
 ## Command
 
@@ -89,3 +89,98 @@ uv run --with pdfplumber==0.11.11 pytest tools/tests/test_build_textual_odps.py
 ```
 
 The fixtures in `tools/tests/fixtures/odp/` are single pages cut from the cycle 2612 SW2TO.PDF (public domain), with their records written by hand from the page text.
+
+## Parsing the runway clauses into legs
+
+```
+uv run tools/odp/build_textual_odps.py parse --in <extract out>/<cycle> --out <dir>
+```
+
+The parser reads every `<VOL>.json` the extractor wrote for a cycle and writes `<out>/<cycle>/<VOL>.legs.json`. It is deterministic and pure: regular expressions over the clause text, no network, no model. It prints one line per volume and a NAS total, then the 20 most frequent remainder patterns NAS-wide (numbers made `N`, idents made `ID`) with their count and the number of airports they come from:
+
+```
+SW-2: 211 clauses, 209 parsed (99.1%), 2 partial (0.9%), 0 unparsed (0.0%)
+...
+TOTAL: 3194 clauses, 2987 parsed (93.5%), 193 partial (6.0%), 14 unparsed (0.4%)
+top remainder patterns (remainders, airports, pattern):
+     13    8  N
+```
+
+### Output
+
+```json
+{"cycle": "2612", "volume": "SW-2", "airports": [{"ident": "MER", "icao": "KMER", "referral": null, "clauses": ["<clause>"]}]}
+```
+
+A clause:
+
+| Field | Meaning |
+|---|---|
+| `runway` | The runway key from `departure_by_runway` (`"30"`, `"28R"`, `"ALL"`). An airport-level referral with no `"ALL"` clause becomes an `"ALL"` clause carrying it. |
+| `text` | The clause as the extractor wrote it, runway prefix included. |
+| `status` | `parsed`: every word except filler went into a leg or a field. `partial`: legs or fields came out but words remain. `unparsed`: nothing came out. |
+| `legs` | The coded legs in flying order (below). |
+| `on_course` | True when the text ends on course after the last leg ("before proceeding on course", "for direction of flight", "before turning", "then as filed", ...). |
+| `heading_range` | `{"from", "to", "clockwise", "turn", "altitude"}` when the controller assigns the heading ("climb on a heading between 100° CW to 325° from DER", "diverse departures authorized 300° to 120° CW"). `turn` is the turn the text gives, `altitude` the "to ALT" that follows. A second range joined by "or" goes in `notes` as `heading_range`. |
+| `vcoa` | `{"airport", "at_or_above", "text"}` from the clause's own "for climb in visual conditions cross X airport at or above ALT ..." text, else from the VCOA section's text for the runway (or for all runways). |
+| `referral` | `"NAME"` for "Use NAME DEPARTURE" (RNAV and OBSTACLE qualifiers dropped). |
+| `unparsed` | The words the parser did not consume, runs joined with `" \| "`. |
+| `notes` | A list of one-key objects (below). |
+
+A leg has every key, `null` where the text gives nothing: `type` (ARINC 424 path terminator), `turn` (`"L"`/`"R"`), `heading`, `course`, `fix` (`{"ident", "navaid", "radial", "dme"}`; `navaid`, `radial` and `dme` only for a DME fix such as `NIKOL INT/BIH 38.46 DME`), `navaid`, `radial`, `dme`, `altitude` (`{"at_or_above", "at_or_below"}`), `hold` (`{"inbound_course", "turn", "side"}`, side as written: `"W"`, `"NE"`), `speed_max_kias`, `source` (the words the leg came from).
+
+Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"MEA/MCA"` ("MEA/MCA", "MCA or MEA") and `"4000/MEA"` ("4000 or MEA") mean the highest of the parts.
+
+### Shapes
+
+| Text | Legs and fields |
+|---|---|
+| climb heading H to ALT | `VA` heading H, at or above ALT |
+| climb runway heading / straight ahead to ALT | `VA` heading `null`, note `runway_heading` (the loader fills the runway's heading) |
+| climb to ALT then ... (no leg of its own before "then") | a runway-heading `VA` to ALT |
+| climbing left/right turn ... | the turn of the next leg |
+| before turning left/right (last) | `on_course`, note `turn_on_course` |
+| before proceeding/turning north(bound) ... | `on_course`, note `on_course_direction` |
+| heading H, then a radial (intercept, "and NAV R-NNN") | `VI` heading H |
+| heading H, nothing after | `VM` |
+| heading H to NAV nn DME | `VD` |
+| direct FIX | `DF` |
+| intercept / via / on / and NAV R-NNN [outbound] to FIX | `CF` course NNN to FIX |
+| NAV R-NNN to NAV, NAV R-NNN inbound, NAV R-NNN direct NAV | `CF` course NNN+180 to the navaid |
+| NAV R-NNN to ALT, no fix | `CA` |
+| NAV R-NNN to NAV nn DME | `CD` |
+| a radial named again ("intercept TFD R-063, then via R-063 to TFD") | the same leg |
+| NNN° bearing from / on course NNN° | `CF` course NNN, ended by the fix that follows; "bearing to NDB" ends at the NDB |
+| a course with no fix and no altitude | `CI` when a leg follows, else `FM` |
+| intercept V27 / V-23/T-261 / V107-301 | a course leg with `course` `null` and note `intercept_airway` (the loader takes the airway's course); `CF` when a fix follows, else `FM` |
+| cross FIX at or above ALT, depart FIX at or above ALT, at or above / at/above / at or below ALT, MCA ALT | the altitude of that fix's leg (or the last leg) |
+| cross FIX at or above: R-351 CW R-048, 2900; ... | note `sector_altitudes` |
+| climb in FIX holding pattern, continue climb-in-hold, and hold, (hold W, LT, 084° inbound) | `HA` at the fix (or the last leg's fix) with `hold`; the "to ALT" / "to cross FIX at or above ALT" that follows is its altitude |
+| continue climb to ALT in FIX holding pattern | `HA` with that altitude |
+| aircraft departing FIX on ROUTE cross FIX at or above ALT | note `route_altitude` |
+| aircraft departing ... / departures via ... / eastbound on V264 ... climb on course | note `on_course_when` |
+| continue climb to ALT on V27 | note `airway` + `climb_to` |
+| to MEA of intended route, to assigned altitude | note `climb_to` (an `HA` in the same segment takes it as its altitude) |
+| on V25-87, (V16) | note `airway` |
+| use NAME DEPARTURE | `referral`, no legs |
+| NA, departure NA at night, NA-Terrain | note `not_authorised` (+ `reason`) |
+| diverse departure(s) NA / authorized | note `diverse_departure` |
+| min climb of 320'/NM to 5100 for all other courses | note `climb_gradient` |
+| do not exceed 200 KIAS until ... | the last leg's `speed_max_kias`, note `speed_max_kias` + `until` |
+| All other courses: ... | note `legs_for_other_courses`: the legs fly when the heading range does not apply |
+| south and west departures (180° CW 270°) | note `applies_to_courses` |
+| expect RADAR vectors ..., (RADAR/DME required), CAUTION:/NOTE: ..., use published departure procedures, obtain ATC approval for VCOA ..., if required / if not at ALT, or as assigned | notes `expect_radar_vectors`, `requires`, `caution`, `use_published_departure`, `vcoa_atc_approval`, `conditional`, `or_as_assigned` |
+
+Filler (consumed without a field): punctuation, ellipses, `then`, `thence`, `and`, `climb`, `climbing`, `continue`, `all aircraft`, `all other aircraft`, `all others`. `then`, `thence`, an ellipsis and a sentence end close a segment, which is what a "climb to ALT" with no leg of its own belongs to.
+
+Shapes with one airport in cycle 2612 are kept because they are FAA phraseology the rest of the NAS uses too: "straight ahead" (runway heading), "at/above", "MCA ALT", "heading to NAV nn DME".
+
+The residue (route- or aircraft-type-specific branches, takeoff-minimum text that leaked into the procedure, radial-radial fixes, sea lanes) is coded by hand.
+
+### Tests
+
+```
+uv run --with pdfplumber==0.11.11 pytest tools/tests/test_parse_textual_odps.py
+```
+
+Every clause text in the tests is copied from the cycle 2612 extractor output. Each shape has rows from two airports (or one, with the reason above), and the non-example rows are neighbouring real texts a rule must not match.

@@ -5,6 +5,7 @@
 """Download the FAA d-TPP takeoff-minimums PDFs for a cycle and segment their text per airport.
 
     uv run tools/odp/build_textual_odps.py extract --volumes SW-2 SW-4 [--cycle 2612] [--cache-dir .tmp/odp] --out <dir>
+    uv run tools/odp/build_textual_odps.py parse --in <extract out>/<cycle> --out <dir>
 
 Each volume's {VOL}TO.PDF holds the IFR takeoff minimums, textual obstacle departure procedures and
 diverse vector areas of every airport in the volume. The output is one JSON per volume with one
@@ -19,6 +20,7 @@ import re
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -472,6 +474,821 @@ def is_unsplit(record: dict[str, Any]) -> bool:
     return unsplit_text(split_departure(text))
 
 
+# --- runway clauses into legs ------------------------------------------------------------------
+
+NOT_IDENT = r"(?!(?:MEA|MCA|MOCA|DER|MSL|NA|ATC|VCOA|DME|INT|KIAS|CW|CCW|RT|LT|NM|AGL|IFR|VFR)\b)(?![VTJQG]-?\d)"
+IDENT = rf"(?-i:{NOT_IDENT}[A-Z][A-Z0-9]{{1,4}}\b)"
+NAVTYPE = r"(?:VORTAC|VOR/DME|VOR-DME|NDB/DME|VOR|NDB|TACAN|LOM|LOC|DME)"
+FIX_WORD = rf"(?:INT\b|intersection\b|fix\b|waypoint\b|{NAVTYPE})"
+AIRWAY = r"(?-i:[VTJQG]-?\d+(?:-\d+)*(?:/[VTJQG]-?\d+(?:-\d+)*)*)\b"
+SIDE = r"(?:northeast|northwest|southeast|southwest|north|south|east|west|NE|NW|SE|SW|N|S|E|W)\b"
+SECTOR_BODY = (
+    r"(?:R-?|radials?\s+)?(?P<f>\d{3})\u00b0?\s+CW\s+(?:to\s+)?(?:R-?)?(?P<t>\d{3})\u00b0?\s*,?\s*(?:at\s+or\s+above\s+)?(?P<a>\d{1,2},\d{3}|\d{3,5})"
+)
+SECTOR = r"(?:[A-Z]{2,5}\s+)?" + re.sub(r"\(\?P<\w+>", "(?:", SECTOR_BODY)
+SECTOR_RE = re.compile(SECTOR_BODY, re.I)
+COMPASS = r"(?:north|south)?-?(?:east|west)?(?:\s?bound)?"
+SYMBOLIC_ALTITUDE = r"(?:MEA|MCA|MOCA)(?:\s*(?:/|or)\s*(?:MEA|MCA|MOCA))*"
+ALTITUDE_PREFIX = r"(?:(?:the|airway|appropriate)\s+)*"
+FILLER_RE = re.compile(r"\s*(?:[,.;:()\u2026]|then\b|thence\b|and\b|climb(?:ing)?\b|continue\b|all\s+(?:other\s+)?aircraft\b|all\s+others\b)", re.I)
+SEGMENT_END = frozenset({".", ";", "\u2026", "then", "thence"})
+WORD_RE = re.compile(r"\s*(?:[^\s,.;:()\u2026]+|\S)")
+HEAD_RE = re.compile(rf"^\s*(?:All (?:Rwys|[Rr]unways)|R(?:wy|WY|unway)s?\s+{RUNWAY}(?:\s*(?:,|and|&)\s*{RUNWAY})*)\s*[,:]?\s*")
+NAMED_NAVAID_RE = re.compile(r"\b[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*)*\s+\(([A-Z]{2,5})\)(?=\s+(?:VOR|NDB|TACAN|LOM))")
+PATTERN_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+PATTERN_IDENT_RE = re.compile(r"\b[A-Z][A-Z0-9]{1,4}\b")
+UNICODE_PUNCTUATION = str.maketrans({"\u00ba": "\u00b0", "\u2019": "'", "\u2018": "'", "\u2013": "-", "\u2014": "-"})
+FULL_CIRCLE = 360
+HALF_CIRCLE = 180
+TOP_PATTERNS = 20
+REMAINDER_JOIN = " | "
+LEG_KEYS = ("type", "turn", "heading", "course", "fix", "navaid", "radial", "dme", "altitude", "hold", "speed_max_kias", "source")
+
+
+def _deg(name: str) -> str:
+    return rf"(?P<{name}>\d{{1,3}})(?:\.\d+)?\s*\u00b0?"
+
+
+def _radial(name: str) -> str:
+    return rf"(?:R-?\s?|radials?\s+)(?P<{name}>\d{{3}})(?:\.\d+)?\s*\u00b0?"
+
+
+def _alt(name: str) -> str:
+    number = r"(?:\d{1,2},\d{3}|\d{3,5})(?:\s*(?:'|ft\b|feet\b))?(?:\s*MSL\b)?"
+    return rf"{ALTITUDE_PREFIX}(?P<{name}>{number}(?:\s+or\s+(?:{SYMBOLIC_ALTITUDE}))?|{SYMBOLIC_ALTITUDE})"
+
+
+def _fix(name: str) -> str:
+    return rf"(?P<{name}>{IDENT})(?:\s+{FIX_WORD})?(?:\s*/\s*(?:(?P<{name}_nav>{IDENT})\s+)?(?P<{name}_dme>\d+(?:\.\d+)?)\s*DME\b(?:\s+fix\b)?)?"
+
+
+@dataclass
+class ClauseState:
+    """What the parser has built so far from one runway clause."""
+
+    legs: list[dict[str, Any]] = field(default_factory=list)
+    notes: list[dict[str, Any]] = field(default_factory=list)
+    turn: str | None = None
+    target: dict[str, Any] | None = None  # the leg or heading range a following altitude belongs to
+    segment_start: int = 0
+    segment_target: bool = False
+    segment_altitude: int | str | None = None
+    on_course_at: int | None = None
+    heading_range: dict[str, Any] | None = None
+    vcoa: dict[str, Any] | None = None
+    referral: str | None = None
+    navaid: str | None = None  # the last navaid named, for "then via R-063 to TFD VORTAC"
+
+    def note(self, key: str, value: Any) -> None:
+        if {key: value} not in self.notes:
+            self.notes.append({key: value})
+
+
+def altitude_value(text: str) -> int | str:
+    """Feet MSL as an int, or the symbolic MEA, MCA, MOCA; "MEA/MCA" or "4000/MEA" (the highest of them) are kept as strings."""
+    words = set(re.findall(r"MEA|MCA|MOCA", text.upper()))
+    symbols = "/".join(word for word in ("MEA", "MCA", "MOCA") if word in words)
+    if text[0].isdigit():
+        feet = int(re.sub(r"\D", "", text.split(maxsplit=1)[0].rstrip("'")))
+        return f"{feet}/{symbols}" if symbols else feet  # "4000 or MEA": the higher of the two
+    return symbols
+
+
+def _number(text: str | None) -> int | float | None:
+    if text is None:
+        return None
+    value = float(text)
+    return int(value) if value.is_integer() else value
+
+
+def _turn(word: str | None) -> str | None:
+    return None if word is None else word[0].upper()
+
+
+def _side(word: str) -> str:
+    compass = {"north": "N", "south": "S", "east": "E", "west": "W"}
+    lower = word.lower()
+    return "".join(compass[part] for part in re.findall("north|south|east|west", lower)) or word.upper()
+
+
+def new_leg(kind: str, source: str, **fields: Any) -> dict[str, Any]:
+    """A leg with every schema key, None where the text gives nothing."""
+    leg: dict[str, Any] = dict.fromkeys(LEG_KEYS)
+    leg.update(type=kind, source=source.strip(), **fields)
+    return leg
+
+
+def _add_leg(state: ClauseState, leg: dict[str, Any]) -> dict[str, Any]:
+    leg["turn"] = state.turn
+    state.turn = None
+    state.legs.append(leg)
+    state.target = leg
+    state.segment_target = True
+    return leg
+
+
+def _touch(leg: dict[str, Any], match: re.Match[str]) -> None:
+    leg["source"] = f"{leg['source']} {match.group().strip()}".strip()
+
+
+def _set_altitude(target: dict[str, Any], value: int | str, key: str = "at_or_above") -> bool:
+    altitude = target.get("altitude") or {"at_or_above": None, "at_or_below": None}
+    if altitude[key] is not None:
+        return altitude[key] == value  # a constraint repeated by a later sentence is the same constraint
+    altitude[key] = value
+    target["altitude"] = altitude
+    return True
+
+
+def _fix_record(match: re.Match[str], name: str, leg: dict[str, Any] | None = None) -> dict[str, Any]:
+    dme = _number(match[f"{name}_dme"])
+    navaid = match[f"{name}_nav"] or (leg or {}).get("navaid") if dme is not None else None
+    radial = (leg or {}).get("radial") if dme is not None else None
+    return {"ident": match[name], "navaid": navaid, "radial": radial, "dme": dme}
+
+
+def _open_course(state: ClauseState) -> dict[str, Any] | None:
+    """The last leg when it is a course leg still waiting for its fix."""
+    leg = state.legs[-1] if state.legs else None
+    return leg if leg is not None and leg.get("_course") and leg["fix"] is None else None
+
+
+def _end_course(leg: dict[str, Any], match: re.Match[str], name: str) -> None:
+    """Terminate a course leg at a fix: at its own navaid the radial is flown inbound."""
+    if match[name] == leg["navaid"] and leg["radial"] is not None:
+        leg["course"] = (leg["radial"] + HALF_CIRCLE) % FULL_CIRCLE
+        leg["fix"] = {"ident": match[name], "navaid": None, "radial": None, "dme": None}
+    else:
+        leg["fix"] = _fix_record(match, name, leg)
+        leg["dme"] = leg["fix"]["dme"]
+    _touch(leg, match)
+
+
+def _leg_at(state: ClauseState, ident: str) -> dict[str, Any] | None:
+    for leg in reversed(state.legs):
+        if (leg["fix"] or {}).get("ident") == ident:
+            return leg
+    return None
+
+
+def _apply_altitude(state: ClauseState, value: int | str, key: str = "at_or_above") -> bool:
+    """An altitude after a leg (or range) in this segment belongs to it; before any, to the whole segment."""
+    if state.segment_target and state.target is not None:
+        return _set_altitude(state.target, value, key)
+    if state.segment_altitude is not None:
+        return False
+    state.segment_altitude = value
+    return True
+
+
+def close_segment(state: ClauseState) -> None:
+    """End a "then"/sentence segment: a "climb to ALT" with no leg of its own is a runway-heading VA."""
+    if state.segment_altitude is not None:
+        open_legs = [leg for leg in state.legs[state.segment_start :] if not leg["altitude"]]
+        if open_legs:
+            _set_altitude(open_legs[-1], state.segment_altitude)
+        elif state.legs:
+            if not _set_altitude(state.legs[-1], state.segment_altitude):
+                state.note("climb_to", state.segment_altitude)
+        else:
+            _add_leg(state, new_leg("VA", f"climb to {state.segment_altitude}", heading=None, _heading=True))
+            state.note("runway_heading", True)
+            _set_altitude(state.legs[-1], state.segment_altitude)
+    state.segment_altitude = None
+    state.segment_start = len(state.legs)
+    state.segment_target = False
+
+
+# --- rule handlers: each takes the state and its match, and returns False to leave the words unconsumed ---
+
+
+def _h_referral(state: ClauseState, match: re.Match[str]) -> bool:
+    state.referral = QUALIFIER_RE.sub("", match["name"]).strip()
+    return True
+
+
+def _h_not_authorised(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("not_authorised", True)
+    if match["why"] or match["why2"]:
+        state.note("reason", (match["why"] or match["why2"]).strip())
+    return True
+
+
+def _h_diverse(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("diverse_departure", "NA" if match["na"] else "authorized")
+    return True
+
+
+def _h_diverse_range(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("diverse_departure", "authorized")
+    return _h_range(state, match)
+
+
+def _h_mca(state: ClauseState, match: re.Match[str]) -> bool:
+    return state.target is not None and _set_altitude(state.target, int(match["mca"]))
+
+
+def _h_course_sector(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("applies_to_courses", {"text": match["dirs"], "from": int(match["f"]), "to": int(match["t"]), "clockwise": True})
+    return True
+
+
+def _h_vcoa(state: ClauseState, match: re.Match[str]) -> bool:
+    if state.vcoa is not None:
+        return False
+    state.vcoa = {"airport": match["apt"].strip(), "at_or_above": altitude_value(match["va"]), "text": match.group().strip(" ,")}
+    return True
+
+
+def _h_vcoa_notify(state: ClauseState, _match: re.Match[str]) -> bool:
+    state.note("vcoa_notify_atc", True)
+    return True
+
+
+def _h_route_altitude(state: ClauseState, match: re.Match[str]) -> bool:
+    entry = {"fix": match["rx"], "route": match["route"].strip(), "at_or_above": altitude_value(match["ra"])}
+    state.notes.append({"route_altitude": entry})
+    return True
+
+
+def _h_note(key: str, group: str | None = None) -> Any:
+    """A handler that records the match (or one of its groups) as a note."""
+
+    def handler(state: ClauseState, match: re.Match[str]) -> bool:
+        state.note(key, (match[group] or "").strip(" ,") or True if group else match.group().strip(" ,"))
+        return True
+
+    return handler
+
+
+def _h_route_on_course(state: ClauseState, match: re.Match[str]) -> bool:
+    state.notes.append({"on_course_when": (match["what"] or match["bound"]).strip(" ,")})
+    return True
+
+
+def _h_gradient(state: ClauseState, match: re.Match[str]) -> bool:
+    entry = {"ft_per_nm": int(match["g"]), "to": altitude_value(match["ga"]), "for": (match["for"] or "").strip() or None}
+    state.notes.append({"climb_gradient": entry})
+    return True
+
+
+def _h_speed(state: ClauseState, match: re.Match[str]) -> bool:
+    knots = int(match["kt"])
+    if state.legs and state.legs[-1]["speed_max_kias"] is None:
+        state.legs[-1]["speed_max_kias"] = knots
+    state.notes.append({"speed_max_kias": knots, "until": (match["until"] or "").strip() or None})
+    return True
+
+
+def _hold_leg(state: ClauseState, match: re.Match[str], ident: str | None) -> bool:
+    """Open (or reuse) the HA leg at the named fix, or at the last leg's fix when the text names none."""
+    last = state.legs[-1] if state.legs else None
+    if ident is None and last is not None:
+        ident = (last["fix"] or {}).get("ident") or last["navaid"]
+    if ident is None:
+        return False
+    if last is not None and last["type"] == "HA" and (last["fix"] or {}).get("ident") == ident:
+        state.target = last
+        state.segment_target = True
+        _touch(last, match)
+        return True
+    known = _leg_at(state, ident)
+    fix = dict(known["fix"]) if known else {"ident": ident, "navaid": None, "radial": None, "dme": None}
+    _add_leg(state, new_leg("HA", match.group(), fix=fix))
+    return True
+
+
+def _h_hold(state: ClauseState, match: re.Match[str]) -> bool:
+    return _hold_leg(state, match, match["h"])
+
+
+def _h_climb_in_hold_to(state: ClauseState, match: re.Match[str]) -> bool:
+    if not _hold_leg(state, match, match["hf"]):
+        return False
+    return _set_altitude(state.legs[-1], altitude_value(match["ha"]))
+
+
+def _h_hold_detail(state: ClauseState, match: re.Match[str]) -> bool:
+    last = state.legs[-1] if state.legs else None
+    if (last is None or last["type"] != "HA") and not _hold_leg(state, match, None):
+        return False
+    leg = state.legs[-1]
+    leg["hold"] = {"inbound_course": int(match["inb"]), "turn": _turn(match["ht"]), "side": _side(match["side"]) if match["side"] else None}
+    _touch(leg, match)
+    return True
+
+
+def _h_range(state: ClauseState, match: re.Match[str]) -> bool:
+    ccw = any(word and re.sub(r"[\s-]", "", word.lower()) in {"ccw", "counterclockwise"} for word in (match["d1"], match["d2"]))
+    heading_range = {"from": int(match["f"]), "to": int(match["t"]), "clockwise": not ccw, "turn": state.turn, "altitude": None}
+    state.turn = None
+    if state.heading_range is None:
+        state.heading_range = heading_range
+    else:
+        state.notes.append({"heading_range": heading_range})
+    state.target = heading_range
+    state.segment_target = True
+    return True
+
+
+def _h_airway_intercept(state: ClauseState, match: re.Match[str]) -> bool:
+    if state.legs and state.legs[-1].get("_heading"):
+        state.legs[-1]["_intercept"] = True
+    state.note("intercept_airway", match["awy"])
+    _add_leg(state, new_leg("CF", match.group(), _course=True))
+    return True
+
+
+def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
+    navaid = match["nav"] or state.navaid
+    if navaid is None:
+        return False
+    state.navaid = navaid
+    if match["icpt"] and state.legs and state.legs[-1].get("_heading"):
+        state.legs[-1]["_intercept"] = True
+    radial = int(match["r"])
+    open_course = _open_course(state)
+    if open_course is not None and (open_course["navaid"], open_course["radial"]) == (navaid, radial):
+        _touch(open_course, match)  # "intercept TFD R-063, then via R-063 to TFD": one leg named twice
+        state.target, state.segment_target = open_course, True
+        return True
+    course = (radial + HALF_CIRCLE) % FULL_CIRCLE if (match["io"] or "").lower() == "inbound" else radial
+    _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True))
+    if match["awy"]:
+        state.note("airway", match["awy"])
+    return True
+
+
+def _h_bearing(state: ClauseState, match: re.Match[str]) -> bool:
+    course = int(match["b1"] or match["b2"])
+    state.navaid = match["bn"]
+    leg = _add_leg(state, new_leg("CF", match.group(), course=course, navaid=match["bn"], _course=True))
+    if match["bto"].lower() == "to":  # a bearing to the station ends there
+        leg["fix"] = {"ident": match["bn"], "navaid": None, "radial": None, "dme": None}
+    return True
+
+
+def _h_course_degrees(state: ClauseState, match: re.Match[str]) -> bool:
+    _add_leg(state, new_leg("CF", match.group(), course=int(match["c"] or match["c2"]), _course=True))
+    return True
+
+
+def _h_direct(state: ClauseState, match: re.Match[str]) -> bool:
+    course = _open_course(state)
+    same_segment = len(state.legs) - 1 >= state.segment_start
+    if course is not None and course["navaid"] == match["d"] and not course["altitude"] and same_segment:
+        _end_course(course, match, "d")
+        return True
+    _add_leg(state, new_leg("DF", match.group(), fix=_fix_record(match, "d")))
+    state.navaid = match["d"]
+    return True
+
+
+def _h_heading(state: ClauseState, match: re.Match[str]) -> bool:
+    heading = int(match["h"]) if match["h"] else None
+    if heading is None:
+        state.note("runway_heading", True)
+    _add_leg(state, new_leg("VM", match.group(), heading=heading, _heading=True))
+    return True
+
+
+def _h_cross(state: ClauseState, match: re.Match[str]) -> bool:
+    leg = _leg_at(state, match["x"])
+    course = _open_course(state)
+    if leg is None and course is not None:
+        _end_course(course, match, "x")
+        leg = course
+    if leg is None or not _set_altitude(leg, altitude_value(match["xa"])):
+        return False
+    _touch(leg, match)
+    state.target = leg
+    state.segment_target = True
+    return True
+
+
+def _h_at_or(state: ClauseState, match: re.Match[str]) -> bool:
+    key = "at_or_below" if "below" in match["rel"].lower() else "at_or_above"
+    if state.target is None or not _set_altitude(state.target, altitude_value(match["oa"]), key):
+        return False
+    if "source" in state.target:
+        _touch(state.target, match)
+    return True
+
+
+def _h_climb_on_airway(state: ClauseState, match: re.Match[str]) -> bool:
+    state.notes.append({"airway": match["awy"], "climb_to": altitude_value(match["ca"]) if match["ca"] else "assigned"})
+    return True
+
+
+def _h_to_altitude(state: ClauseState, match: re.Match[str]) -> bool:
+    if not _apply_altitude(state, altitude_value(match["ta"])):
+        return False
+    if state.segment_target and state.target is not None and "source" in state.target:
+        _touch(state.target, match)
+    return True
+
+
+def _h_climb_to_assigned(state: ClauseState, match: re.Match[str]) -> bool:
+    target = state.target if state.segment_target else None
+    if match["aa"] and target is not None and target.get("type") == "HA" and _set_altitude(target, altitude_value(match["aa"])):
+        _touch(target, match)
+    else:
+        state.note("climb_to", altitude_value(match["aa"]) if match["aa"] else "assigned")
+    if re.search(r"on\s+course|route", match.group(), re.I):
+        state.on_course_at = len(state.legs)
+    return True
+
+
+def _h_expect_vectors(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("expect_radar_vectors", match["ev"].strip() or True)
+    return True
+
+
+def _h_dme_distance(state: ClauseState, match: re.Match[str]) -> bool:
+    leg = state.legs[-1] if state.legs else None
+    if leg is None or not (leg.get("_heading") or _open_course(state) is leg):
+        return False
+    leg.update(navaid=match["dn"], dme=_number(match["dd"]), _dme=True)
+    _touch(leg, match)
+    return True
+
+
+def _h_sectors(state: ClauseState, match: re.Match[str]) -> bool:
+    sectors = [{"from": int(s["f"]), "to": int(s["t"]), "at_or_above": altitude_value(s["a"])} for s in SECTOR_RE.finditer(match["sectors"])]
+    state.notes.append({"sector_altitudes": {"fix": match["sx"], "sectors": sectors}})
+    return True
+
+
+def _h_to_fix(state: ClauseState, match: re.Match[str]) -> bool:
+    course = _open_course(state)
+    if course is None:
+        return False
+    _end_course(course, match, "f")
+    return True
+
+
+def _h_before_turning(state: ClauseState, match: re.Match[str]) -> bool:
+    state.turn = _turn(match["bt"])
+    state.on_course_at = len(state.legs)
+    return True
+
+
+def _h_on_course_toward(state: ClauseState, match: re.Match[str]) -> bool:
+    state.on_course_at = len(state.legs)
+    state.note("on_course_direction", match["dir"].lower().replace(" ", ""))
+    return True
+
+
+def _h_on_course(state: ClauseState, _match: re.Match[str]) -> bool:
+    state.on_course_at = len(state.legs)
+    return True
+
+
+def _h_turn(state: ClauseState, match: re.Match[str]) -> bool:
+    state.turn = _turn(match["a"] or match["b"])
+    return True
+
+
+def _h_airway(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("airway", match["awy"])
+    return True
+
+
+RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
+    (re.compile(pattern + r"(?![\w])", re.I), handler)
+    for pattern, handler in (
+        (r"use\s+(?P<name>(?-i:[A-Z][A-Z0-9 ()/'-]*?))(?:\s+\(?(?:RNAV\d?|OBSTACLE)\)?)*\s+DEPARTURE(?:\s*\((?:RNAV\d?|OBSTACLE)\))*", _h_referral),
+        (
+            r"diverse\s+departures?\s+authori[sz]ed\s+(?:only\s+)?(?:from\s+)?(?P<f>\d{3})\u00b0?\s*(?P<d1>CW|CCW)?\s*(?:to|thru)?\s*(?P<t>\d{3})\u00b0?\s*(?P<d2>CW|CCW)?",
+            _h_diverse_range,
+        ),
+        (r"diverse\s+departures?\s+(?:(?P<na>(?-i:NA)|not\s+authori[sz]ed)|authori[sz]ed)(?:\s+all\s+runways)?", _h_diverse),
+        (
+            r"use\s+(?:RADAR\s+vectors\s+or\s+)?published\s+departure(?:\s+procedures?)?(?:\s*\(DP\))?(?:\s+for\s+obstacle\s+avoidance)?",
+            _h_note("use_published_departure"),
+        ),
+        (r"use\s+caution(?P<text>[^.]*)", _h_note("caution", "text")),
+        (r"\(?\s*or\s+(?:as\s+assigned|assigned\s+altitude|higher\s+as\s+assigned)\s*\)?", _h_note("or_as_assigned")),
+        (r"MCA\s+(?P<mca>\d{3,5})", _h_mca),
+        (
+            r"(?:departures?\s+)?(?:(?-i:NA)|not\s+authori[sz]ed)(?:\s*-\s*(?P<why>[A-Za-z ]+)|\s+(?P<why2>at\s+night|when\s+[^.;]+))?",
+            _h_not_authorised,
+        ),
+        (
+            (
+                r"(?:or\s*(?:\u2026\s*)*)?(?:for\s+)?climb\s+in\s+visual\s+conditions?\s*[,:.;]?\s*(?:to\s+)?cross\s+(?P<apt>.+?)\s+(?:airport\s+)?"
+                rf"(?:{COMPASS}\s+)?at\s+or\s+above\s+{_alt('va')}[^.\u2026]*?(?=\s*(?:\.|\u2026|thence\b|$))"
+            ),
+            _h_vcoa,
+        ),
+        (r"when\s+executing\s+VCOA,?\s+notify\s+ATC\s+prior\s+to\s+departure", _h_vcoa_notify),
+        (
+            rf"aircraft\s+departing\s+{_fix('rx')}\s+(?:on|via)\s+(?P<route>[^.;]+?)\s+cross\s+{IDENT}(?:\s+{FIX_WORD})?\s+at\s+or\s+above\s+{_alt('ra')}",
+            _h_route_altitude,
+        ),
+        (
+            (
+                r"(?:(?:all\s+)?(?:aircraft|departures?)\s+(?P<what>(?:departing|on|via|(?:north|south|east|west)\w*\s?bound)\b[^.;]+?)"
+                r"|(?P<bound>(?:north|south|east|west)\w*\s?bound\s+(?:on|via)\b[^.;]+?))[,;]?\s+(?:climb|proceed|continue(?:\s+climb)?|climbing\s+(?:left|right)\s+turn)\s+on\s+course"
+            ),
+            _h_route_on_course,
+        ),
+        (
+            (
+                r"(?:(?:or|and|std\.?|w/|with|requires?)\s*)*(?:a\s+)?(?:min(?:imum)?\.?\s+)?climb(?:\s+gradient)?(?:\s+of)?\s+(?P<g>\d+)\s*'?\s*"
+                rf"(?:per\s+NM|/\s*NM)?\s+to\s+{_alt('ga')}(?:\s+for\s+(?P<for>[^.;]+))?"
+            ),
+            _h_gradient,
+        ),
+        (
+            (
+                r"(?:VCOA\s+(?:all\s+runways|rwys?\s+[\dLRC/, ]+)\s*:?\s*)?obtain\s+ATC\s+approval\s+for\s+"
+                r"(?:VCOA|climb\s+in\s+visual\s+conditions)\s+when\s+requesting\s+IFR\s+clearance"
+            ),
+            _h_note("vcoa_atc_approval"),
+        ),
+        (r"remain\s+within\s+[\d.]+\s*NM\s+of\s+[^.;]+?\s+during\s+climb\s+in\s+visual\s+conditions", _h_note("vcoa_remain_within")),
+        (r"(?:CAUTION|NOTE)\s*:\s*(?P<text>[^.]*)", _h_note("caution", "text")),
+        (r"\(?\s*(?P<eq>DME|ADF|GPS|RNAV|RADAR)\s+required\s*\)?", _h_note("requires", "eq")),
+        (r"all\s+other\s+(?:courses|headings)\s*[:,]?", _h_note("legs_for_other_courses")),
+        (rf"if\s+(?:required|not\s+at\s+{_alt('ia')})\s*,?", _h_note("conditional")),
+        (r"(?:or\s+)?comply\s+with\s+radar\s+vectors", _h_note("or_radar_vectors")),
+        (r"(?:then\s+)?as\s+assigned\s+by\s+ATC", _h_note("then_as_assigned_by_atc")),
+        (
+            r"(?:do\s+not\s+exceed|maintain|max(?:imum)?(?:\s+airspeed)?)\s+(?P<kt>\d{3})\s*(?:K|KIAS|kts|knots)(?:\s+(?P<until>(?:until|when)\s+[^.,;]+))?",
+            _h_speed,
+        ),
+        (
+            rf"(?:continue\s+)?climb(?:ing)?\s*-?\s*in\s*-?\s*(?:the\s+)?(?:hold\s+in\s+)?(?:the\s+)?(?:(?:{_fix('h')})\s+)?hold(?:ing)?(?:\s+pattern)?|and\s+hold",
+            _h_hold,
+        ),
+        (
+            rf"\(?\s*(?:hold\s*,?\s+)?(?:(?P<side>{SIDE})\s*,?\s+)?(?P<ht>LT|RT|left|right)(?:\s+turns?)?\s*,?\s+{_deg('inb')}\s*,?\s*inbound\s*\)?",
+            _h_hold_detail,
+        ),
+        (
+            (
+                rf"(?:(?:on|via|to)\s+)?(?:an?\s+)?(?:heading|headings)\s+(?:between|from)\s+{_deg('f')}\s*(?P<d1>CW|CCW|clockwise|counter[\s-]?clockwise)?\s*"
+                rf"(?:to|thru|through|-|and)?\s*(?:heading\s+)?{_deg('t')}\s*(?P<d2>CW|CCW|clockwise|counter[\s-]?clockwise)?(?:\s+(?:from|at)\s+(?:the\s+)?DER)?"
+            ),
+            _h_range,
+        ),
+        (
+            rf"or\s+(?:between\s+)?{_deg('f')}\s*(?P<d1>CW|CCW|clockwise|counter[\s-]?clockwise)\s*(?:to\s+)?(?:heading\s+)?{_deg('t')}(?P<d2>)(?:\s+from\s+DER)?",
+            _h_range,
+        ),
+        (r"or(?=\s+(?:climb(?:ing)?\s+)?(?:(?:left|right)\s+turn\s+)?(?:on\s+)?(?:an?\s+)?heading\s+between)", _h_note("heading_range_alternatives")),
+        (
+            rf"(?:on\s+)?(?:an?\s+)?heading\s+{_deg('f')}\s*(?P<d1>CW|CCW|clockwise|counter[\s-]?clockwise)\s*(?:to\s+)?(?:heading\s+)?{_deg('t')}(?P<d2>)(?:\s+from\s+DER)?",
+            _h_range,
+        ),
+        (
+            (
+                r"(?P<dirs>(?:north|south|east|west)\w*(?:\s+and\s+(?:north|south|east|west)\w*)*)\s+departures\s*"
+                r"\((?P<f>\d{3})\u00b0?\s*(?:CW|-)\s*(?P<t>\d{3})\u00b0?\)\s*,?"
+            ),
+            _h_course_sector,
+        ),
+        (rf"(?:to\s+)?(?:intercept|join)\s+(?:the\s+)?(?:airway\s+)?(?P<awy>{AIRWAY})", _h_airway_intercept),
+        (
+            (
+                rf"(?:(?P<icpt>(?:to\s+)?(?:intercept|join))\s+(?:and\s+(?:climb|proceed|track(?:\s+outbound)?)\s+(?:on|via)\s+)?(?:the\s+)?"
+                rf"|(?:(?:north|south|east|west)bound\s+)?(?:(?:proceed\s+)?(?:on|via)|and|to)\s+(?:the\s+)?)?"
+                rf"(?:(?P<nav>{IDENT})\s+(?:{NAVTYPE}\s+)?)?{_radial('r')}(?:\s*\((?P<awy>{AIRWAY})\))?(?:\s+(?P<io>outbound|inbound))?(?:\s+{COMPASS})?"
+            ),
+            _h_course,
+        ),
+        (
+            rf"(?:(?:on|via)\s+)?(?:the\s+)?(?:bearing\s+{_deg('b1')}|{_deg('b2')}\s+bearing)\s+(?P<bto>from|to)\s+(?P<bn>{IDENT})(?:\s+{NAVTYPE})?",
+            _h_bearing,
+        ),
+        (rf"(?:on|via)\s+(?:course\s+{_deg('c')}|{_deg('c2')}\s+course)", _h_course_degrees),
+        (rf"(?:proceed\s+|turn\s+)?direct\s+(?:to\s+)?{_fix('d')}", _h_direct),
+        (rf"(?:(?:on|via|to|fly)\s+)?(?:a\s+)?(?:runway\s+heading|straight\s+ahead|heading\s+{_deg('h')})(?:\s+from\s+DER)?", _h_heading),
+        (
+            rf"(?:to\s+)?(?:cross|depart)\s+(?P<sx>{IDENT})(?:\s+{FIX_WORD})?(?:\s+at\s+or\s+above)?\s*[:;,]?\s*(?P<sectors>{SECTOR}(?:\s*[;,]\s*{SECTOR})*)",
+            _h_sectors,
+        ),
+        (
+            rf"(?:to\s+)?(?:cross|depart)\s+(?:the\s+)?{_fix('x')}\s+(?:{COMPASS}\s+)?(?:at\s+or\s+above|at\s*/\s*above|at)\s*:?\s+{_alt('xa')}",
+            _h_cross,
+        ),
+        (rf"(?:until\s+)?(?P<rel>at\s+or\s+above|at\s*/\s*above|at\s+or\s+below)\s+{_alt('oa')}", _h_at_or),
+        (rf"continue\s+climb(?:ing)?\s+to\s+(?:{_alt('ca')}|assigned\s+altitude)\s+(?:on|via)\s+(?P<awy>{AIRWAY})", _h_climb_on_airway),
+        (
+            (
+                rf"(?:continue\s+)?(?:climb(?:ing)?\s+)?(?:on\s+course\s+)?to\s+(?:(?:the\s+)?(?P<aa>{SYMBOLIC_ALTITUDE}|\d{{3,5}})\s+(?:or|of|for)\s+)?"
+                r"(?:assigned\s+altitude|(?:the\s+)?intended\s+route|route\s+of\s+flight)"
+            ),
+            _h_climb_to_assigned,
+        ),
+        (r"expect\s+radar\s+vectors(?P<ev>[^.;]*)", _h_expect_vectors),
+        (rf"to\s+(?P<dn>{IDENT})\s+(?P<dd>\d+(?:\.\d+)?)\s*DME", _h_dme_distance),
+        (rf"continue\s+climb\s+to\s+{_alt('ha')}\s+in\s+(?:the\s+)?(?:{_fix('hf')}\s+)?hold(?:ing)?(?:\s+pattern)?", _h_climb_in_hold_to),
+        (
+            rf"(?:(?:climb\s+and\s+)?maintain|(?:until|upon)\s+reaching(?:\s+the)?|until|(?:climb(?:ing)?\s+)?to(?:\s+and\s+maintain)?)\s+{_alt('ta')}(?!\s*(?:DME|NM)\b)",
+            _h_to_altitude,
+        ),
+        (rf"(?:to|until|over)\s+(?:the\s+)?{_fix('f')}", _h_to_fix),
+        (r"before\s+turning\s+(?P<bt>left|right)", _h_before_turning),
+        (
+            r"(?:before|prior\s+to)\s+(?:proceeding|turning)\s+(?:on\s+course\s+)?(?P<dir>(?:north|south|east|west)(?:east|west)?(?:\s?bound)?(?:\s+or\s+(?:north|south|east|west)(?:east|west)?(?:\s?bound)?)*)",
+            _h_on_course_toward,
+        ),
+        (
+            (
+                r"(?:(?:before|prior\s+to)\s+(?:proceeding|turning|climbing)(?:\s+(?:on\s+course|enroute|course))?|(?:proceed|climb|continue(?:\s+climb(?:ing)?)?|turn)\s+on\s+course"
+                r"|for\s+(?:the\s+)?(?:assigned\s+)?(?:direction|route)(?:\s+of\s+flight)?|(?:then\s+)?as\s+filed|on\s+course)"
+            ),
+            _h_on_course,
+        ),
+        (r"(?:climbing\s+|climb\s+)?(?:(?P<a>left|right)\s+(?:climbing\s+)?turn|turn\s+(?P<b>left|right))", _h_turn),
+        (rf"(?:(?:on|via)\s+(?:airway\s+)?|\(\s*)(?P<awy>{AIRWAY})\)?(?:\s+{COMPASS})?", _h_airway),
+    )
+)
+
+
+def _step(state: ClauseState, text: str, pos: int, leftover: list[tuple[int, int]]) -> int:
+    """Consume one rule, one filler word or one leftover word at pos; return the new position."""
+    start = pos + len(text[pos:]) - len(text[pos:].lstrip())
+    for pattern, handler in RULES:
+        match = pattern.match(text, start)
+        if match and match.end() > start and handler(state, match):
+            return match.end()
+    filler = FILLER_RE.match(text, pos)
+    if filler:
+        if filler.group().strip().lower() in SEGMENT_END:
+            close_segment(state)
+        return filler.end()
+    word = WORD_RE.match(text, pos)
+    end = word.end() if word else len(text)
+    leftover.append((start, end))
+    return end
+
+
+def _heading_leg_type(leg: dict[str, Any], following: dict[str, Any] | None) -> str:
+    if leg.get("_dme"):
+        return "VD"
+    if leg["altitude"]:
+        return "VA"
+    return "VI" if leg.get("_intercept") or (following is not None and following.get("_course")) else "VM"
+
+
+def _course_leg_type(leg: dict[str, Any], following: dict[str, Any] | None) -> str:
+    if leg.get("_dme"):
+        return "CD"
+    if leg["fix"]:
+        return "CF"
+    if leg["altitude"]:
+        return "CA"
+    return "CI" if following is not None else "FM"
+
+
+def _leg_type(leg: dict[str, Any], following: dict[str, Any] | None) -> str:
+    if leg.get("_heading"):
+        return _heading_leg_type(leg, following)
+    if leg.get("_course"):
+        return _course_leg_type(leg, following)
+    return leg["type"]
+
+
+def finish_legs(state: ClauseState) -> list[dict[str, Any]]:
+    """Close the last segment, type the heading and course legs by what follows them, and drop the parser's marks."""
+    close_segment(state)
+    legs = state.legs
+    for index, leg in enumerate(legs):
+        leg["type"] = _leg_type(leg, legs[index + 1] if index + 1 < len(legs) else None)
+    return [{key: leg[key] for key in LEG_KEYS} for leg in legs]
+
+
+def normalise_clause(text: str) -> str:
+    """The clause body: runway prefix dropped, quotes, ellipses and "hdg" made uniform, "Linden (LIN) VOR/DME" made "LIN VOR/DME"."""
+    body = HEAD_RE.sub("", text, count=1).translate(UNICODE_PUNCTUATION)
+    body = re.sub(r"\.\.\.|\u2026", " \u2026 ", body)
+    body = re.sub(r"\bhdg\b", "heading", body, flags=re.I)
+    body = re.sub(r"\brwy\s+heading\b", "runway heading", body, flags=re.I)
+    body = NAMED_NAVAID_RE.sub(r"\1", body)
+    body = re.sub(r"\b(VOR|NDB)/\s+DME\b", r"\1/DME", body)
+    body = re.sub(r"\b([A-Z]{3})(VOR/DME|VORTAC)\b", r"\1 \2", body)
+    body = body.replace("R\u00b7", "R-")
+    return re.sub(r"\s+", " ", body).strip()
+
+
+def _merge_spans(text: str, spans: list[tuple[int, int]]) -> list[str]:
+    runs: list[list[int]] = []
+    for start, end in spans:
+        if runs and not text[runs[-1][1] : start].strip():
+            runs[-1][1] = end
+        else:
+            runs.append([start, end])
+    return [text[start:end].strip() for start, end in runs]
+
+
+def parse_vcoa(text: str | None) -> dict[str, Any] | None:
+    """The VCOA section's airport and crossing altitude, with its text."""
+    if not text:
+        return None
+    match = re.search(rf"cross\s+(?P<apt>.+?)\s+(?:airport\s+)?(?:{COMPASS}\s+)?at\s+or\s+above\s+{_alt('va')}", text, re.I)
+    if match is None:
+        return {"airport": None, "at_or_above": None, "text": text}
+    return {"airport": match["apt"].strip(), "at_or_above": altitude_value(match["va"]), "text": text}
+
+
+def parse_clause(runway: str, text: str, vcoa_text: str | None = None) -> dict[str, Any]:
+    """Parse one runway clause into coded legs; see tools/odp/README.md for the schema and the shape table."""
+    body = normalise_clause(text)
+    state, leftover, pos = ClauseState(), [], 0
+    while pos < len(body):
+        pos = _step(state, body, pos, leftover)
+    legs = finish_legs(state)
+    on_course = state.on_course_at is not None and state.on_course_at == len(legs)
+    if on_course and state.turn:
+        state.note("turn_on_course", state.turn)
+    runs = _merge_spans(body, leftover)
+    produced = bool(legs or on_course or state.heading_range or state.vcoa or state.referral or state.notes)
+    status = ("partial" if produced else "unparsed") if runs else ("parsed" if produced else "unparsed")
+    return {
+        "runway": runway,
+        "text": text,
+        "status": status,
+        "legs": legs,
+        "on_course": on_course,
+        "heading_range": state.heading_range,
+        "vcoa": state.vcoa or parse_vcoa(vcoa_text),
+        "referral": state.referral,
+        "unparsed": REMAINDER_JOIN.join(runs),
+        "notes": state.notes,
+    }
+
+
+def _vcoa_for(vcoa_by_runway: dict[str, str], runway: str) -> str | None:
+    return vcoa_by_runway.get(runway) or vcoa_by_runway.get("ALL")
+
+
+def parse_airport(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """Parse an airport's runway clauses; an airport referral with no "ALL" clause becomes one."""
+    vcoa_text = record["sections"].get("vcoa")
+    vcoa_by_runway = split_departure(vcoa_text).by_runway if vcoa_text else {}
+    clauses = [parse_clause(runway, text, _vcoa_for(vcoa_by_runway, runway)) for runway, text in record["departure_by_runway"].items()]
+    if record.get("referral") and "ALL" not in record["departure_by_runway"]:
+        names = record["referral"]
+        clause = parse_clause("ALL", f"Use {names} DEPARTURE.")
+        clause["referral"] = names
+        clauses.insert(0, clause)
+    return clauses
+
+
+def remainder_pattern(text: str) -> str:
+    """A remainder with numbers made N and idents made ID, so the same shape counts once across airports."""
+    return PATTERN_IDENT_RE.sub("ID", PATTERN_NUMBER_RE.sub("N", text))
+
+
+def parse_volume(document: dict[str, Any]) -> dict[str, Any]:
+    """Parse every airport of one extractor volume into its legs document."""
+    airports = []
+    for record in document["airports"]:
+        clauses = parse_airport(record)
+        if clauses:
+            airports.append({"ident": record["ident"], "icao": record["icao"], "referral": record["referral"], "clauses": clauses})
+    return {"cycle": document["cycle"], "volume": document["volume"], "airports": airports}
+
+
+def status_line(label: str, clauses: Sequence[dict[str, Any]]) -> str:
+    counts = Counter(clause["status"] for clause in clauses)
+    total = len(clauses) or 1
+    parts = ", ".join(f"{counts[key]} {key} ({100 * counts[key] / total:.1f}%)" for key in ("parsed", "partial", "unparsed"))
+    return f"{label}: {len(clauses)} clauses, {parts}"
+
+
+def remainder_lines(entries: Sequence[tuple[str, dict[str, Any]]]) -> list[str]:
+    """The top remainder patterns NAS-wide: count of remainders, count of airports, pattern."""
+    counts: Counter[str] = Counter()
+    airports: dict[str, set[str]] = {}
+    for ident, clause in entries:
+        for run in filter(None, clause["unparsed"].split(REMAINDER_JOIN)):
+            pattern = remainder_pattern(run)
+            counts[pattern] += 1
+            airports.setdefault(pattern, set()).add(ident)
+    return [f"  {count:5d} {len(airports[pattern]):4d}  {pattern}" for pattern, count in counts.most_common(TOP_PATTERNS)]
+
+
+def parse_command(in_dir: Path, out_dir: Path) -> list[str]:
+    """Parse every {VOL}.json of an extractor cycle directory into {cycle}/{VOL}.legs.json; return the summary lines."""
+    lines, entries = [], []
+    for path in sorted(in_dir.glob("*.json")):
+        if path.name.endswith(".legs.json"):
+            continue
+        result = parse_volume(json.loads(path.read_text(encoding="utf-8")))
+        volume_entries = [(airport["ident"], clause) for airport in result["airports"] for clause in airport["clauses"]]
+        entries.extend(volume_entries)
+        lines.append(status_line(result["volume"], [clause for _, clause in volume_entries]))
+        out = out_dir / result["cycle"] / f"{result['volume']}.legs.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    lines.append(status_line("TOTAL", [clause for _, clause in entries]))
+    return [*lines, "top remainder patterns (remainders, airports, pattern):", *remainder_lines(entries)]
+
+
 # --- command ----------------------------------------------------------------------------------
 
 
@@ -505,7 +1322,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     extract.add_argument("--cycle", help="d-TPP cycle YYNN; default: the current edition")
     extract.add_argument("--cache-dir", type=Path, default=Path(".tmp/odp"))
     extract.add_argument("--out", type=Path, required=True)
+    parse = commands.add_parser("parse", help="parse the extracted runway clauses into coded legs")
+    parse.add_argument("--in", dest="in_dir", type=Path, required=True, help="the extractor's cycle directory, e.g. <out>/2612")
+    parse.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "parse":
+        print("\n".join(parse_command(args.in_dir, args.out)))
+        return
     cycle = args.cycle or resolve_cycle(args.cache_dir)
     metafile = parse_metafile(fetch(f"{DTPP_URL}/{cycle}/xml_data/{METAFILE}", args.cache_dir / cycle / METAFILE))
     for volume in args.volumes:
