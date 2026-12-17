@@ -1005,6 +1005,7 @@
 - [ ] YAAT-2723 Descent planner: spend each slowdown allowance at its own ceiling, not at top of descent
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
+- [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext+1
 
 ## STT tuning
 
@@ -1404,7 +1405,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (13/30 done)
+### 1 Defects (14/31 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1417,11 +1418,11 @@
 - [ ] YAAT-2065 Read back the turn-about note when a post-push taxi reverses after a short first leg
 - [ ] YAAT-3415 PUSHP clearance warning measures along the push taxiway, missing a blocked angled junction
 - [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
-- [/] YAAT-396 TAXI from a nose-in OAK gate is accepted but the aircraft never moves · release vNext
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 - [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
 - [ ] YAAT-3876 A push past a parked aircraft can end where the TAXI turn does not clear it (KSFO D2 beside D3) · release vNext
 - [ ] YAAT-3877 A push that waits for an aircraft in the alley waits on the stand, and the two never block each other · release vNext
+- [ ] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922)
 
 ### 2 Refinements and rulings (6/25 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -1443,7 +1444,7 @@
 - [ ] YAAT-3755 PUSHP on a densely drawn curve: the all-stub fallback chord can end the tow ~30° off the centreline
 - [ ] YAAT-3762 Walk the PUSHP stop line once instead of per search step
 
-### 3 Hygiene and tests (5/12 done)
+### 3 Hygiene and tests (6/13 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
 - [ ] YAAT-2125 Give design-group envelope footprints their own ADG in the outline floor
 - [ ] YAAT-2164 Split GroundCommandHandler.TryPushbackMulti under the complexity limit
@@ -1624,7 +1625,7 @@
 - [ ] YAAT-3534 Seed the IFR arrival latch for an aircraft spawned in a hold
 - [ ] YAAT-3535 Reset the situation latch when the flight plan's destination changes
 
-### 2 Refinements and rulings (25/41 done)
+### 2 Refinements and rulings (25/42 done)
 - [ ] YAAT-23 Track the local user's accepted commands per scenario and airport
 - [ ] YAAT-2015 Draw the past-spot line-up's lane, outbound and turn-about legs in the Ground View overlay
 - [ ] YAAT-3517 Terminal readers and Clear still see recorded lines playback has not reached
@@ -1641,6 +1642,7 @@
 - [ ] YAAT-3367 Ground View: draw the push-route preview for PUSHP
 - [ ] YAAT-3386 Sector slice loader: warn per entry on a wrongly-typed index value and on a shape file with no features
 - [ ] YAAT-1812 Radar re-centre follow-ups: RestoreSettings fallback marker, scenario unload, LiveTrafficClock forwarding
+- [/] YAAT-3881 Let each favorite choose whether it shows on the favorites bar, not only in the panel · release vNext+1
 
 ### 3 Hygiene and tests (2/16 done)
 - [ ] YAAT-269 Route the ground canvas's data-block drag and reset through DataBlockViewState
@@ -2079,3 +2081,7 @@
 - [test-suite-speed.md](test-suite-speed.md) — YAAT-2038, YAAT-2040, YAAT-3458
 - [yaat-scope/README.md](yaat-scope/README.md) — YAAT-2277, YAAT Scope
 - [yaatedit/README.md](yaatedit/README.md) — YAAT-3086, YAATEdit in YAAT
+- [yaat-server: docs/plans/asdex-probe-sfo/README.md](../../../yaat-server/docs/plans/asdex-probe-sfo/README.md) — YAAT-1482, YAAT-1610
+- [yaat-server: docs/plans/client-driver-mcp-friction.md](../../../yaat-server/docs/plans/client-driver-mcp-friction.md) — YAAT-385
+- [yaat-server: docs/plans/live-traffic-swim/08-remaining-work.md](../../../yaat-server/docs/plans/live-traffic-swim/08-remaining-work.md) — Programmes
+- [yaat-server: docs/plans/vtbfm.md](../../../yaat-server/docs/plans/vtbfm.md) — YAAT-539
