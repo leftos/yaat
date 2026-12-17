@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -503,3 +504,127 @@ def test_takeoff_minimum_text_is_kept_with_its_clause() -> None:
     by_runway = odps.split_departure(nfw).by_runway
     assert [clause["text"] for clause in by_runway["36"]] == ["Rwy 36,"]
     assert by_runway["36"][0]["takeoff_minimums"].startswith("std w/min climb of 211\u2019/NM to 900\u2019 or 300-1\u00bd; Alternatively")
+
+
+# --- fix round 1: a shared tail reaches a "thence..." that an in-clause VCOA alternative follows ----------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "runway", "expected"),
+    [
+        pytest.param(
+            (
+                "Rwy 17, climbing right turn heading 042\u00b0 thence \u2026 or for climb in visual conditions cross "
+                "Dillon airport at or above 9000 before proceeding on course. When executing VCOA, notify ATC prior to "
+                "departure. Rwy 22, for climb in visual conditions cross Dillon airport at or above 9000 before proceeding "
+                "on course. When executing VCOA, notify ATC prior to departure. Rwy 35, climbing right turn "
+                "thence\u2026...climb to 8900 on DLN R-005 to YARUP/DLN 19 DME fix. Aircraft departing north on V21 "
+                "continue climb to MEA and proceed on course. Aircraft departing south on V121 and V21-257, climbing left "
+                "turn heading 140\u00b0 to intercept DLN R-005 southbound, cross DLN VOR/DME at or above 10000 before "
+                "proceeding on course."
+            ),
+            "17",
+            (
+                "Rwy 17, climbing right turn heading 042\u00b0 thence \u2026 ...climb to 8900 on DLN R-005 to YARUP/DLN 19 "
+                "DME fix. Aircraft departing north on V21 continue climb to MEA and proceed on course. Aircraft departing "
+                "south on V121 and V21-257, climbing left turn heading 140\u00b0 to intercept DLN R-005 southbound, cross "
+                "DLN VOR/DME at or above 10000 before proceeding on course. or for climb in visual conditions cross Dillon "
+                "airport at or above 9000 before proceeding on course. When executing VCOA, notify ATC prior to departure."
+            ),
+            id="DLN-17",
+        ),
+        pytest.param(
+            (
+                "Rwy 3, climbing left turn heading 220\u00b0, thence... or for climb in visual conditions cross Southern "
+                "California Logistics airport at or above 8000 MSL before proceeding on course. Rwys 17, 21, climbing "
+                "right turn heading 325\u00b0, thence... Rwy 35, climbing left turn heading 220\u00b0, thence......all "
+                "aircraft climb via VCV VOR/DME R-269 to ETHER INT. Continue climb in ETHER holding pattern (NE PMD "
+                "VORTAC, left turn, 247\u00b0 inbound) to MEA for direction of flight."
+            ),
+            "3",
+            (
+                "Rwy 3, climbing left turn heading 220\u00b0, thence... ...all aircraft climb via VCV VOR/DME R-269 to "
+                "ETHER INT. Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247\u00b0 inbound) to MEA "
+                "for direction of flight. or for climb in visual conditions cross Southern California Logistics airport at "
+                "or above 8000 MSL before proceeding on course."
+            ),
+            id="VCV-3",
+        ),
+    ],
+)
+def test_shared_tail_goes_in_at_a_thence_an_alternative_follows(text: str, runway: str, expected: str) -> None:
+    assert _texts(odps.split_departure(text).by_runway)[runway] == [expected]
+
+
+def test_a_clause_ending_in_thence_gets_the_tail_once() -> None:
+    """Non-example: OAR 11's IFR "thence..., or" is followed by a VCOA that ends "thence..."; the tail goes at the end only."""
+    text = (
+        "Rwy 11, climb heading 108\u00b0 and SNS VORTAC R-252 to SNS VORTAC, thence..., or for climb in visual "
+        "conditions: cross Marina Muni airport at or above 2100, then proceed on SNS VORTAC R-261 to SNS VORTAC, "
+        "thence... Rwy 29, climb via heading 288\u00b0 to 1200\u2019, then climbing right turn direct SNS VORTAC, "
+        "thence\u2026...all aircraft continue climb in SNS holding pattern (west, left turns, 084\u00b0 inbound) "
+        "to cross SNS VORTAC at or above MEA/ MCA for direction of flight before proceeding on course."
+    )
+    (clause,) = _texts(odps.split_departure(text).by_runway)["11"]
+    assert clause.count("all aircraft continue climb") == 1
+    assert clause.endswith("for direction of flight before proceeding on course.")
+
+
+# --- fix round 1: error paths ------------------------------------------------------------------------------------
+
+
+def test_extract_volume_without_its_pdf_in_the_metafile_exits(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="XX-1: expected one TAKEOFF MINIMUMS pdf"):
+        odps.extract_volume("XX-1", "2612", odps.Metafile({}, {}), tmp_path, tmp_path)
+
+
+METAFILE_XML = (
+    '<digital_tpp cycle="2612"><state_code><city_name volume="SW-2"><airport_name apt_ident="MER" icao_ident="KMER">'
+    "<record><chart_code>MIN</chart_code><chart_name>TAKEOFF MINIMUMS</chart_name><pdf_name>SW2TO.PDF</pdf_name></record>"
+    '</airport_name><airport_name apt_ident="O41" icao_ident=""><record><chart_code>IAP</chart_code>'
+    "<chart_name>RNAV (GPS) RWY 18</chart_name><pdf_name>05208R18.PDF</pdf_name></record></airport_name></city_name>"
+    "</state_code></digital_tpp>"
+)
+
+
+def test_parse_metafile_maps_idents_and_takeoff_minimums_pdfs(tmp_path: Path) -> None:
+    path = tmp_path / "meta.xml"
+    path.write_text(METAFILE_XML, encoding="utf-8")
+    metafile = odps.parse_metafile(path)
+    assert (metafile.icao_by_ident, metafile.pdfs_by_volume) == ({"MER": "KMER", "O41": ""}, {"SW-2": ["SW2TO.PDF"]})
+
+
+def test_resolve_cycle_falls_back_to_the_metafile_and_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "meta.xml"
+    path.write_text(METAFILE_XML, encoding="utf-8")
+
+    def offline(url: str, accept: str = "*/*") -> bytes:
+        raise OSError("network unreachable")
+
+    monkeypatch.setattr(odps, "_get", offline)
+    monkeypatch.setattr(odps, "fetch", lambda url, dest: path)
+    assert odps.resolve_cycle(tmp_path) == "2612"
+    assert "network unreachable" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("day", "cycle"), [(date(2026, 11, 25), "2611"), (date(2026, 11, 26), "2612"), (date(2025, 1, 23), "2501")])
+def test_airac_cycle_of_a_day(day: date, cycle: str) -> None:
+    assert odps.airac_cycle(day) == cycle
+
+
+def test_parse_on_a_folder_with_no_volumes_exits_naming_it(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="no volume JSON"):
+        odps.parse_command(tmp_path, tmp_path / "out")
+
+
+def test_continued_heading_of_an_unseen_airport_warns(capsys: pytest.CaptureFixture[str]) -> None:
+    lines = [
+        odps.Line("ATWATER, CA", 19.0, True),
+        odps.Line("CASTLE (MER) (CON\u2019T)", 22.0, True),
+        odps.Line("Rwy 31, climb heading 306\u00b0 to 1100 before turning right.", 33.0, False),
+        odps.Line("TAKEOFF OBSTACLE NOTES:", 30.0, False),
+    ]
+    assert odps.segment_lines(lines, {}) == []
+    assert "MER" in capsys.readouterr().err

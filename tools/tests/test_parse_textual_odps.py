@@ -38,7 +38,7 @@ def _compact(value: Any) -> Any:
 
 
 def _legs(runway: str, text: str) -> list[dict[str, Any]]:
-    clause = odps.parse_clause(runway, text)
+    clause = odps.parse_clause(runway, text, None, None)
     assert clause["status"] == "parsed", clause["unparsed"]
     return _compact(clause["legs"])
 
@@ -82,14 +82,14 @@ C80_12 = "Rwys 12, 30, use AVENAL DEPARTURE."
 
 
 def test_climb_heading_to_altitude_before_turning_is_a_va_then_on_course() -> None:
-    clause = odps.parse_clause("31", MER_31)
+    clause = odps.parse_clause("31", MER_31, None, None)
     assert _compact(clause["legs"]) == [{"type": "VA", "heading": 306, "altitude": _alt(1100)}]
     assert (clause["status"], clause["on_course"], clause["vcoa"], clause["heading_range"], clause["referral"]) == ("parsed", True, None, None, None)
     assert {"turn_on_course": "R"} in clause["notes"]
 
 
 def test_inline_visual_climb_over_airport_is_the_vcoa() -> None:
-    clause = odps.parse_clause("13", MER_13)
+    clause = odps.parse_clause("13", MER_13, None, None)
     assert _compact(clause["legs"]) == [{"type": "VA", "heading": 126, "altitude": _alt(2500)}]
     assert (clause["status"], clause["on_course"]) == ("parsed", True)
     assert (clause["vcoa"]["airport"], clause["vcoa"]["at_or_above"]) == ("Castle", 2200)
@@ -98,7 +98,7 @@ def test_inline_visual_climb_over_airport_is_the_vcoa() -> None:
 
 @pytest.mark.parametrize(("runway", "text", "turn", "heading"), [("26", BIH_26, "R", 360), ("35", BIH_35, "L", 290)])
 def test_heading_thence_shared_tail_intercepts_the_radial_to_the_dme_fix(runway: str, text: str, turn: str, heading: int) -> None:
-    clause = odps.parse_clause(runway, text)
+    clause = odps.parse_clause(runway, text, None, None)
     nikol = {"ident": "NIKOL", "navaid": "BIH", "radial": 322, "dme": 38.46}
     assert clause["status"] == "parsed", clause["unparsed"]
     assert _compact(clause["legs"]) == [
@@ -118,12 +118,12 @@ def test_two_heading_legs_joined_by_then() -> None:
         {"type": "VA", "heading": 322, "altitude": _alt(700)},
         {"type": "VA", "turn": "R", "heading": 140, "altitude": _alt(4700)},
     ]
-    assert odps.parse_clause("32L", NUQ_32L)["on_course"] is True
+    assert odps.parse_clause("32L", NUQ_32L, None, None)["on_course"] is True
 
 
 def test_climbing_turn_direct_navaid_at_or_above_mea() -> None:
     assert _legs("14L", NUQ_14L) == [{"type": "DF", "turn": "R", "fix": {"ident": "OSI"}, "altitude": _alt("MEA")}]
-    assert odps.parse_clause("14L", NUQ_14L)["on_course"] is True
+    assert odps.parse_clause("14L", NUQ_14L, None, None)["on_course"] is True
 
 
 def test_heading_and_inbound_radial_then_climb_in_holding_pattern() -> None:
@@ -135,9 +135,9 @@ def test_heading_and_inbound_radial_then_climb_in_holding_pattern() -> None:
 
 
 def test_heading_range_leaves_the_heading_to_the_controller() -> None:
-    clause = odps.parse_clause("15", BAB_15)
+    clause = odps.parse_clause("15", BAB_15, None, None)
     assert (clause["status"], clause["legs"]) == ("parsed", [])
-    assert _compact(clause["heading_range"]) == {"from": 100, "to": 325, "clockwise": True}
+    assert _compact(clause["heading_range"]) == {"from": 100, "to": 325, "clockwise": True, "leg": 0}
 
 
 def test_via_heading_and_radial_inbound_to_the_station() -> None:
@@ -156,14 +156,14 @@ def test_heading_and_radial_outbound_to_a_dme_fix() -> None:
 
 
 def test_intercept_radial_to_intersection_then_airway_kept_in_notes() -> None:
-    clause = odps.parse_clause("1", ACV_1)
+    clause = odps.parse_clause("1", ACV_1, None, None)
     assert clause["status"] == "parsed", clause["unparsed"]
     assert _compact(clause["legs"]) == [{"type": "CF", "turn": "L", "course": 250, "fix": {"ident": "HOCUT"}, "navaid": "ACV", "radial": 250}]
     assert {"airway": "V27", "climb_to": "MEA"} in clause["notes"]
 
 
 def test_referral_inside_a_runway_clause() -> None:
-    clause = odps.parse_clause("12", C80_12)
+    clause = odps.parse_clause("12", C80_12, None, None)
     assert (clause["status"], clause["referral"], clause["legs"]) == ("parsed", "AVENAL", [])
 
 
@@ -178,10 +178,7 @@ def test_airport_referral_is_an_all_runways_clause() -> None:
 
 def _leg_sig(leg: dict[str, Any]) -> str:
     parts = [leg["type"] + (f"({leg['turn']})" if leg["turn"] else "")]
-    if leg["heading"] is not None:
-        parts.append(f"h{leg['heading']}")
-    if leg["course"] is not None:
-        parts.append(f"c{leg['course']}")
+    parts += [f"{prefix}{leg[key]}" for key, prefix in (("heading", "h"), ("course", "c")) if leg[key] is not None]
     if leg["navaid"]:
         parts.append(leg["navaid"] + (f"R{leg['radial']}" if leg["radial"] is not None else ""))
     if leg["dme"] is not None:
@@ -192,24 +189,56 @@ def _leg_sig(leg: dict[str, Any]) -> str:
         parts.append(f"hold{leg['hold']['inbound_course']}{leg['hold']['turn']}")
     if leg["altitude"]:
         parts.append("@" + "/".join(str(value) for value in leg["altitude"].values() if value is not None))
+    if leg["speed_max_kias"] is not None:
+        parts.append(f"spd{leg['speed_max_kias']}")
     return " ".join(parts)
 
 
+def _note_keys(notes: list[dict[str, Any]]) -> str:
+    """Note keys, each with "@N" when the note names the leg index it starts at."""
+    keys = set()
+    for note in notes:
+        for key, value in note.items():
+            keys.add(f"{key}@{value['leg']}" if isinstance(value, dict) and "leg" in value else key)
+    return ",".join(sorted(keys))
+
+
+def _range_sig(heading_range: dict[str, Any]) -> str:
+    text = f" RANGE {heading_range['from']}-{heading_range['to']}{'CW' if heading_range['clockwise'] else 'CCW'}"
+    if heading_range["turn"]:
+        text += f"({heading_range['turn']})"
+    if heading_range["altitude"]:
+        text += "@" + "/".join(str(value) for value in heading_range["altitude"].values() if value is not None)
+    return text
+
+
+def _vcoa_sig(vcoa: dict[str, Any]) -> str:
+    text = f" VCOA@{vcoa['at_or_above']}"
+    if vcoa["legs"]:
+        text += "{" + " | ".join(_leg_sig(leg) for leg in vcoa["legs"]) + "}"
+    if vcoa["on_course"]:
+        text += "+OC"
+    if vcoa["notes"]:
+        text += "<" + _note_keys(vcoa["notes"]) + ">"
+    return text
+
+
 def _sig(clause: dict[str, Any]) -> str:
-    """A one-line reading of a clause: its legs, on course, heading range, VCOA, referral and note keys."""
+    """A one-line reading of a clause: legs, on course, heading range (turn, altitude), VCOA (legs, on course, notes), referral,
+    note keys (with the leg index a note starts at) and the guards that made it partial."""
     text = " | ".join(_leg_sig(leg) for leg in clause["legs"])
     if clause["on_course"]:
         text += " +OC"
     if clause["heading_range"]:
-        heading_range = clause["heading_range"]
-        text += f" RANGE {heading_range['from']}-{heading_range['to']}{'CW' if heading_range['clockwise'] else 'CCW'}"
+        text += _range_sig(clause["heading_range"])
     if clause["vcoa"]:
-        text += " VCOA"
+        text += _vcoa_sig(clause["vcoa"])
     if clause["referral"]:
         text += f" REF {clause['referral']}"
-    keys = sorted({key for note in clause["notes"] for key in note})
-    if keys:
-        text += " [" + ",".join(keys) + "]"
+    if clause["notes"]:
+        text += " [" + _note_keys(clause["notes"]) + "]"
+    if clause["guards"]:
+        text += " !" + ",".join(clause["guards"])
     return text.strip()
 
 
@@ -228,7 +257,7 @@ def _runway(text: str) -> str:
                 "south, left turn, 346\u00b0 inbound) to cross CEC VORTAC at or above: R-351 CW R-048, 2900; R-049 CW "
                 "R-113, 4300; R-114 CW R-143, 2900."
             ),
-            "DF(R) >CEC | HA >CEC hold346L [on_course_when,sector_altitudes]",
+            "DF(R) >CEC | HA >CEC hold346L [branch@1,on_course_when@1,sector_altitudes]",
             id="sectors-CEC-12",
         ),
         pytest.param(
@@ -238,7 +267,7 @@ def _runway(text: str) -> str:
                 "inbound) to cross MTU VOR/DME; R-151 CW R-290 at or above 8000; R-291 CW R-039 at or above 10000. "
                 "Then climb on course."
             ),
-            "DF(R) >MTU | HA >MTU hold213R +OC [on_course_when,sector_altitudes]",
+            "DF(R) >MTU | HA >MTU hold213R +OC [branch@1,on_course_when@1,sector_altitudes]",
             id="sectors-74V-7",
         ),
         pytest.param(
@@ -248,7 +277,7 @@ def _runway(text: str) -> str:
                 "holding pattern (hold northeast, right turns, 210\u00b0 inbound) to cross PDZ VORTAC at or above: R-141 "
                 "CW R-230 4000, R-281 CW R-090 6700."
             ),
-            "DF(R) >PDZ | HA >PDZ hold210R [on_course_when,sector_altitudes]",
+            "DF(R) >PDZ | HA >PDZ hold210R [branch@1,on_course_when@1,sector_altitudes]",
             id="sectors-AJO-25",
         ),
         pytest.param(
@@ -266,7 +295,7 @@ def _runway(text: str) -> str:
                 "eastbound on V186 and southeast bound on V459 climb on course, all others climb in DARTS holding "
                 "pattern (hold W, right turns, 095\u00b0 inbound) to depart DARTS INT at or above 7100."
             ),
-            "VI(L) h53 | CF c95 VNYR95 >DARTS | HA >DARTS hold95R @7100 [on_course_when]",
+            "VI(L) h53 | CF c95 VNYR95 >DARTS | HA >DARTS hold95R @7100 [branch@2,on_course_when@2]",
             id="cross_or_depart-VNY-16L",
         ),
         pytest.param(
@@ -306,7 +335,7 @@ def _runway(text: str) -> str:
                 "Rwys 3L/R, climb hdg 033\u00b0 to LUF 4 DME, then climbing left turn on a hdg between 323\u00b0 CW to 003\u00b0 "
                 "from DER. Expect RADAR vectors on course from Luke RAPCON."
             ),
-            "VD h33 LUF d4 RANGE 323-3CW [expect_radar_vectors]",
+            "VD h33 LUF d4 RANGE 323-3CW(L) [expect_radar_vectors]",
             id="expect_vectors_and_dme-LUF-3L",
         ),
         pytest.param(
@@ -362,7 +391,7 @@ def _runway(text: str) -> str:
                 "Rwy 7, climbing left turn on a heading between 256\u00ba clockwise to 054\u00ba from DER or climbing right "
                 "turn on a heading between 179\u00ba clockwise to 254\u00ba from DER."
             ),
-            "RANGE 256-54CW [heading_range,heading_range_alternatives]",
+            "RANGE 256-54CW(L) [heading_range@0,heading_range_alternatives]",
             id="range_alternatives-SXQ-7",
         ),
         pytest.param(
@@ -371,7 +400,7 @@ def _runway(text: str) -> str:
                 "climbing left turn, thence... ...direct DEN VOR/DME, climb in DEN VOR/DME holding pattern (hold "
                 "South, right turns, 343\u00b0 inbound) to 16500 before proceeding on course."
             ),
-            "DF(L) >DEN | HA >DEN hold343R @16500 +OC RANGE 313-83CW [heading_range,legs_for_other_courses]",
+            "DF(L) >DEN | HA >DEN hold343R @16500 +OC RANGE 313-83CW [heading_range@0,legs_for_other_courses@0]",
             id="range_alternatives-DEN-26",
         ),
         pytest.param(
@@ -380,7 +409,7 @@ def _runway(text: str) -> str:
                 "133\u00b0 from DER to 2700 before proceeding on course or min. climb of 250\u2019 per NM to 2000 for all "
                 "other courses."
             ),
-            "+OC RANGE 133-185CW [climb_gradient,heading_range,heading_range_alternatives]",
+            "+OC RANGE 133-185CW [climb_gradient,heading_range@0,heading_range_alternatives]",
             id="range_alternatives-SMD-13",
         ),
         pytest.param(
@@ -422,7 +451,7 @@ def _runway(text: str) -> str:
                 "turn to intercept DEN VOR/DME R-199 to DEN VOR/DME, thence\u2026 \u2026climb in DEN VOR/DME holding pattern "
                 "(hold south, right turns, 343\u00b0 inbound) to 16500 before proceeding on course."
             ),
-            "CF(L) c19 DENR199 >DEN | HA >DEN hold343R @16500 +OC RANGE 350-162CW [legs_for_other_courses]",
+            "CF(L) c19 DENR199 >DEN | HA >DEN hold343R @16500 +OC RANGE 350-162CW [legs_for_other_courses@0]",
             id="other_courses-APA-17L",
         ),
         pytest.param(
@@ -431,7 +460,7 @@ def _runway(text: str) -> str:
                 "heading 147\u00b0 to intercept DEN VOR/DME R-284 to DEN VOR/DME, thence... ...climb in DEN VOR/DME "
                 "holding pattern (hold south, right turn, 343\u00b0 inbound) to 16500 before proceeding on course."
             ),
-            "VI(R) h147 | CF c104 DENR284 >DEN | HA >DEN hold343R @16500 +OC RANGE 350-160CW [legs_for_other_courses]",
+            "VI(R) h147 | CF c104 DENR284 >DEN | HA >DEN hold343R @16500 +OC RANGE 350-160CW [legs_for_other_courses@0]",
             id="other_courses-BJC-3",
         ),
         pytest.param(
@@ -479,7 +508,7 @@ def _runway(text: str) -> str:
                 "pattern (hold N, left turns, 191\u00b0 inbound) to cross CCR VOR/DME at or above 3400 before proceeding "
                 "on course."
             ),
-            "DF(L) >CCR | HA >CCR hold191L @3400 +OC [on_course_when]",
+            "DF(L) >CCR | HA >CCR hold191L @3400 +OC [branch@1,on_course_when@1]",
             id="route_on_course-CCR-1L",
         ),
         pytest.param(
@@ -489,7 +518,7 @@ def _runway(text: str) -> str:
                 "pattern (hold NE, right turns, 241\u00b0 inbound) to cross MENDO INT at or above 3000 before proceeding "
                 "on course."
             ),
-            "VI(R) h134 | CF c61 PXNR61 >MENDO | HA >MENDO hold241R @3000 +OC [on_course_when]",
+            "VI(R) h134 | CF c61 PXNR61 >MENDO | HA >MENDO hold241R @3000 +OC [branch@2,on_course_when@2]",
             id="route_on_course-F34-12",
         ),
         pytest.param(
@@ -499,7 +528,7 @@ def _runway(text: str) -> str:
         ),
         pytest.param(
             "Rwy 13, climb runway heading to 3100, then climbing right turn via LIN R-085 to LIN VOR/DME.",
-            "VA @3100 | CF(R) c265 LINR85 >LIN [runway_heading]",
+            "VA @3100 | CF(R) c265 LINR85 >LIN [intercept_after@1,runway_heading]",
             id="climb_to_then-CPU-13",
         ),
         pytest.param(
@@ -526,7 +555,7 @@ def _runway(text: str) -> str:
                 "Rwy 27, climbing left turn on heading 140\u00b0. Do not exceed 200 KIAS until turn completion, thence... "
                 "... intercept BLD VORTAC R-150, continue climb to 7600 on BLD VORTAC R-150 to LYNSY INT/BLD 21 DME."
             ),
-            "VI(L) h140 | CF c150 BLDR150 d21 >LYNSY @7600 [speed_max_kias,until]",
+            "VI(L) h140 spd200 | CF c150 BLDR150 d21 >LYNSY @7600 [speed_max_kias,until]",
             id="speed-BVU-27",
         ),
         pytest.param(
@@ -534,7 +563,7 @@ def _runway(text: str) -> str:
                 "Rwy 21, climbing right turn on a heading between 270\u00b0 CW to 030\u00b0 from DER to 1700 before proceeding "
                 "on course. Do not exceed 150K until reaching 1700\u2019 MSL."
             ),
-            "+OC RANGE 270-30CW [speed_max_kias,until]",
+            "+OC RANGE 270-30CW(R)@1700 [speed_max_kias,until]",
             id="speed-12N-21",
         ),
         pytest.param(
@@ -543,17 +572,17 @@ def _runway(text: str) -> str:
                 "for VCOA when requesting IFR clearance. Climb in visual conditions to cross Kokhanok airport at or "
                 "above 2700 before proceeding on course."
             ),
-            "RANGE 260-67CW VCOA [vcoa_atc_approval]",
+            "RANGE 260-67CW VCOA@2700+OC [vcoa_atc_approval]",
             id="vcoa_approval-9K2-25",
         ),
         pytest.param(
             "Rwy 18, south and west departures (180\u00b0 CW 270\u00b0) climb to 2000 via runway heading before proceeding on course.",
-            "VA @2000 +OC [applies_to_courses,runway_heading]",
+            "VA @2000 +OC [applies_to_courses@0,runway_heading]",
             id="course_sector-AAO-18",
         ),
         pytest.param(
             ("Rwy 15, south and west departures (140\u00b0 CW 360\u00b0), climb via heading 130\u00b0 to 2400 before turning right on course."),
-            "VA h130 @2400 +OC [applies_to_courses,turn_on_course]",
+            "VA h130 @2400 +OC [applies_to_courses@0,turn_on_course]",
             id="course_sector-LWC-15",
         ),
         pytest.param(
@@ -569,12 +598,12 @@ def _runway(text: str) -> str:
                 "Rwy 18, climb heading 177\u00b0 to 7900 then climbing right turn to intercept and climb on SWR R-133 to "
                 "SWR VOR/DME thence... ...proceed on course."
             ),
-            "VA h177 @7900 | CF(R) c313 SWRR133 >SWR +OC",
+            "VA h177 @7900 | CF(R) c313 SWRR133 >SWR +OC [intercept_after@1]",
             id="intercept_and_climb_on-TVL-18",
         ),
         pytest.param(
             "Rwy 31, climb via heading 311\u00b0 to 3000, then climbing left turn via Linden (LIN) VOR/DME R-029 to LIN VOR/DME.",
-            "VA h311 @3000 | CF(L) c209 LINR29 >LIN",
+            "VA h311 @3000 | CF(L) c209 LINR29 >LIN [intercept_after@1]",
             id="inbound_to_named_navaid-CPU-31",
         ),
         pytest.param(
@@ -592,12 +621,12 @@ def _runway(text: str) -> str:
                 "visual conditions to cross M Graham Clark Downtown airport at or above 2200 before proceeding on "
                 "course."
             ),
-            "VCOA [vcoa_atc_approval]",
+            "VCOA@2200+OC [vcoa_atc_approval]",
             id="vcoa_approval-PLK-30",
         ),
         pytest.param(
             "Rwy 27, northwest departures (270-050) climb heading 274\u00b0 to 2000 before proceeding on course.",
-            "VA h274 @2000 +OC [applies_to_courses]",
+            "VA h274 @2000 +OC [applies_to_courses@0]",
             id="course_sector-EVM-27",
         ),
         pytest.param(
@@ -611,7 +640,7 @@ def _runway(text: str) -> str:
     ],
 )
 def test_corpus_shape(text: str, expected: str) -> None:
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     assert clause["status"] == "parsed", clause["unparsed"]
     assert _sig(clause) == expected
 
@@ -653,7 +682,7 @@ def test_corpus_shape(text: str, expected: str) -> None:
 )
 def test_rule_does_not_fire_on_a_neighbouring_shape(text: str, absent: str) -> None:
     """Non-examples: each text is close to a rule's shape but must not produce what that rule produces."""
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     found = {key for note in clause["notes"] for key in note} | {leg["type"] for leg in clause["legs"]}
     found |= {field for field in ("referral", "heading_range") if clause[field]}
     assert absent not in found
@@ -668,6 +697,8 @@ def test_text_the_parser_cannot_read_is_kept_as_the_remainder() -> None:
             "For climb in visual condition: cross Rutland/Southern Vermont Rgnl airport at or above 4300 before proceeding "
             "on course. When executing VCOA, notify ATC prior to departure."
         ),
+        None,
+        None,
     )
     assert (clause["status"], clause["unparsed"]) == ("partial", "depart DYO NDB on bearing 325\u00b0")
 
@@ -721,7 +752,7 @@ YAK_2 = (
     ],
 )
 def test_direct_fix_or_fix_flies_the_first_and_notes_the_rest(text: str, fix: str, alternatives: list[str]) -> None:
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     direct = [leg for leg in clause["legs"] if leg["type"] == "DF"]
     assert [leg["fix"]["ident"] for leg in direct] == [fix]
     assert {"alternative_fixes": alternatives} in clause["notes"]
@@ -733,7 +764,7 @@ def test_direct_fix_or_fix_flies_the_first_and_notes_the_rest(text: str, fix: st
 )
 def test_or_to_intercept_after_a_fix_is_an_alternative_route(text: str, alternative: str) -> None:
     """CDB is the one airport; "<leg> to FIX or <route>" is the FAA's wording for a second way to the same point."""
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     assert {"alternative": alternative} in clause["notes"]
     assert not any("alternative_fixes" in note for note in clause["notes"])
     assert [leg["fix"]["ident"] for leg in clause["legs"] if leg["type"] == "CF"][:1] == ["ELF"]
@@ -743,7 +774,7 @@ def test_or_to_intercept_after_a_fix_is_an_alternative_route(text: str, alternat
 def test_or_closing_a_clause_points_to_the_next_clause_of_the_runway() -> None:
     """7KA is the one airport whose "or..." ends a clause; at DDH and HII the alternative follows in the same clause."""
     text = "Rwy 13, climbing right turn heading 146\u00b0 and JOH R-338 to JOH VOR/DME before proceeding on course or..."
-    clause = odps.parse_clause("13", text)
+    clause = odps.parse_clause("13", text, None, None)
     assert clause["status"] == "parsed", clause["unparsed"]
     assert _sig(clause) == "VI(R) h146 | CF c158 JOHR338 >JOH +OC [or_next_clause]"
 
@@ -755,7 +786,7 @@ def test_or_before_a_shared_vcoa_tail_is_not_a_next_clause() -> None:
         "before proceeding on course or... ...for climb in visual conditions: cross William H Morse State airport at or above "
         "3300 before proceeding on course. When executing VCOA, notify ATC prior to departure."
     )
-    clause = odps.parse_clause("13", text)
+    clause = odps.parse_clause("13", text, None, None)
     assert clause["status"] == "parsed", clause["unparsed"]
     assert clause["vcoa"] is not None
     assert not any("or_next_clause" in note for note in clause["notes"])
@@ -810,7 +841,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "until reaching 4000, then proceed on course. Eastbound aircraft intercept V248 upon reaching 4000 turn right "
                 "direct EHF VORTAC, then proceed on course."
             ),
-            "VA(R) h300 @4000 | CA @4000 | CA @4000 | DF(R) >EHF +OC [branch,intercept_airway]",
+            "VA(R) h300 @4000 | CA @4000 | CA @4000 | DF(R) >EHF +OC [branch@1,branch@2,intercept_airway]",
             id="branch-MIT-12",
         ),
         pytest.param(
@@ -818,7 +849,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 35, eastbound climb on heading 354\u00b0 to intercept MUE R-246 for assigned route; northwest bound climb "
                 "heading 354\u00b0 to 500 then climbing left turn to assigned route."
             ),
-            "VI h354 | CI c246 MUER246 | VA h354 @500 +OC [branch,turn_on_course]",
+            "VI h354 | CI c246 MUER246 | VA h354 @500 +OC [branch@0,branch@2,turn_on_course]",
             id="branch-KOA-35",
         ),
         pytest.param(
@@ -826,7 +857,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 27, climb to 12000 on heading 276\u00b0 and the ETL R-096 to ETL VOR/DME. For aircraft departing V-382 "
                 "southeast bound, continue climb-in-hold to 14200."
             ),
-            "VI h276 | CF c276 ETLR96 >ETL @12000 | HA >ETL @14200 [branch]",
+            "VI h276 | CF c276 ETLR96 >ETL @12000 | HA >ETL @14200 [branch@2]",
             id="branch-TEX-27",
         ),
         pytest.param(
@@ -835,12 +866,12 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Departures via GUP R-243 CW R-189 climb in GUP holding pattern (SW, right turns, 047\u00b0 inbound) to cross "
                 "GUP at or above 9000."
             ),
-            "DF(L) >GUP | HA >GUP hold47R @9000 [branch,on_course_when]",
+            "DF(L) >GUP | HA >GUP hold47R @9000 [branch@1,on_course_when@1]",
             id="branch-GUP-6",
         ),
         pytest.param(
             ("Rwy 9, climb heading 092\u00b0 to intercept SAF R-354. Northbound climbing to 11000 on V83. Southbound climbing to 9000 on V83."),
-            "VI h92 | CA c354 SAFR354 @11000 [airway,branch,climb_to]",
+            "VI h92 | FM c354 SAFR354 [airway,branch@2]",
             id="branch-LAM-9",
         ),
         pytest.param(
@@ -848,7 +879,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 26, climb heading 258\u00b0 to 1550, then join PXR R-260 (V16) westbound, climb to 5000. Westbound "
                 "departures continue climb on PXR R-260. All others, climbing right turn direct PXR VORTAC."
             ),
-            "VA h258 @1550 | CA c260 PXRR260 @5000 | DF(R) >PXR [airway,branch]",
+            "VA h258 @1550 | CA c260 PXRR260 @5000 | CI c260 PXRR260 | DF(R) >PXR [airway,branch@2,branch@3,intercept_after@1]",
             id="branch-PHX-26",
         ),
         pytest.param(
@@ -856,7 +887,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Takeoff Eastbound, fly heading 060\u00b0 until 800, then as assigned by ATC. Takeoff Westbound, fly heading "
                 "240\u00b0 until 800, then as assigned by ATC."
             ),
-            "VA h60 @800 | VA h240 @800 [branch,then_as_assigned_by_atc]",
+            "VA h60 @800 | VA h240 @800 [branch@0,branch@1,then_as_assigned_by_atc]",
             id="branch-SXS-ALL",
         ),
         pytest.param(
@@ -865,7 +896,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "TNP holding pattern (E, left turns, 255\u00b0 inbound) to cross TNP VORTAC at or above 6000 before proceeding "
                 "on course. Northeast bound on V514-538 cross TNP VORTAC at or above 7900."
             ),
-            "DF(R) >TNP | HA >TNP hold255L @6000 +OC [branch,cross,on_course_when]",
+            "DF(R) >TNP | HA >TNP hold255L @6000 +OC [branch@1,branch@2,cross,on_course_when@1]",
             id="branch_cross-TNP-8",
         ),
         pytest.param(
@@ -891,7 +922,10 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "turn, 166\u00b0 inbound) to cross CPN VOR/DME at or above MEA of intended route before proceeding on course. "
                 "When executing VCOA, notify ATC prior to departure."
             ),
-            "VA(R) h218 @9700 | CF c159 CPNR339 >CPN | HA >CPN hold166L @MEA +OC VCOA [vcoa_notify_atc]",
+            (
+                "VA(R) h218 @9700 | CF c159 CPNR339 >CPN | HA >CPN hold166L @MEA +OC VCOA@6800{CF c159 CPNR339 >CPN | "
+                "HA >CPN hold166L @MEA}+OC<vcoa_notify_atc> [intercept_after@1]"
+            ),
             id="intended_route-38S-13",
         ),
         pytest.param(
@@ -937,7 +971,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "at or above 900 then proceed direct BGQ VORTAC, thence... ...climb in BGQ VORTAC holding pattern (hold S, left "
                 "turn, 356\u00b0 inbound) to MCA/MEA for route of flight."
             ),
-            "DF(L) >BGQ | HA >BGQ hold356L @MEA/MCA +OC VCOA",
+            "DF(L) >BGQ | HA >BGQ hold356L @MEA/MCA +OC VCOA@900{DF >BGQ | HA >BGQ hold356L @MEA/MCA}+OC",
             id="turn_to_fix-BGQ-7",
         ),
         pytest.param(
@@ -946,7 +980,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "course. All others continue climb in LAA holding pattern (north, right turns, 169\u00b0 inbound) to 6000 "
                 "before proceeding on course."
             ),
-            "DF >LAA | HA >LAA hold169R @6000 +OC [on_course_when,turn_either]",
+            "DF >LAA | HA >LAA hold169R @6000 +OC [branch@1,on_course_when@1,turn_either]",
             id="turn_either-LAA-18",
         ),
         pytest.param(
@@ -970,7 +1004,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "thence... ...climb in TAS VORTAC holding pattern (hold S, right turn, 353\u00b0 inbound) expect further "
                 "clearance to 11700 before proceeding enroute."
             ),
-            "CF(L) c280 TASR100 >TAS | HA >TAS hold353R @11700 +OC [expect_further_clearance,speed_max_kias,until]",
+            "CF(L) c280 TASR100 >TAS spd240 | HA >TAS hold353R @11700 +OC [expect_further_clearance,speed_max_kias,until]",
             id="expect_further_clearance-SKX-4",
         ),
         pytest.param(
@@ -1031,7 +1065,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 14, climb direct HDF VOR, then climbing right turn on hdg between 155\u00b0 CW to 181\u00b0. Max airspeed "
                 "250K. Use caution when departing, rapid rising terrain within 3.5 NM southeast of March ARB."
             ),
-            "DF >HDF RANGE 155-181CW [caution,speed_max_kias,until]",
+            "DF >HDF spd250 RANGE 155-181CW(R) [caution,speed_max_kias,until]",
             id="caution_decimal-RIV-14",
         ),
         pytest.param(
@@ -1050,7 +1084,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "holding pattern (hold West, left turns, 104\u00b0 bearing inbound) to cross GMA NDB at or above 5500\u2019 MSL "
                 "before proceeding on course."
             ),
-            "DF(L) >GMA | HA >GMA hold104L @5500 +OC VCOA",
+            "DF(L) >GMA | HA >GMA hold104L @5500 +OC VCOA@4000{CF c250 >GMA | HA >GMA hold104L @5500}+OC",
             id="hold_detail-HIE-10",
         ),
         pytest.param(
@@ -1060,7 +1094,10 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "direct UBG VOR/DME and hold (hold South, left turns, 003\u00b0 lnbound) continue climb in hold to cross UBG "
                 "VOR/DME at or above MEA for direction of flight before proceeding on course."
             ),
-            "DF(R) >UBG | HA >UBG hold3L @MEA +OC VCOA [on_course_when]",
+            (
+                "CI(R) c175 BTGR175 | DF >UBG | HA >UBG hold3L @MEA +OC VCOA@1500{CI c175 BTGR175 | DF >UBG | "
+                "HA >UBG hold3L @MEA}+OC<branch@0,branch@1> [branch@0,branch@1]"
+            ),
             id="hold_detail-UAO-17",
         ),
         pytest.param(
@@ -1086,7 +1123,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 3, climb heading 031\u00b0 to 1400 then climbing right turn heading 282\u00b0 to intercept GAL VOR/DME-072 "
                 "to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before proceeding on course."
             ),
-            "VA h31 @1400 | VI(R) h282 | CF c252 GALR72 >GAL VCOA",
+            "VA h31 @1400 | VI(R) h282 | CF c252 GALR72 >GAL +OC VCOA@2400+OC",
             id="radial_after_navaid-RBY-3",
         ),
         pytest.param(
@@ -1109,7 +1146,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 2, climb heading 024\u00b0 to 3500 before proceeding on course or for climb in visual conditions, cross "
                 "Caledonia County airport at or above 3600. When executing the VCOA, notify ATC prior to departure."
             ),
-            "VA h24 @3500 +OC VCOA [vcoa_notify_atc]",
+            "VA h24 @3500 +OC VCOA@3600<vcoa_notify_atc>",
             id="vcoa_notify-CDA-2",
         ),
         pytest.param(
@@ -1122,7 +1159,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 6, obtain ATC approval for VOCA when requesting IFR clearance. Climb in visual conditions to cross "
                 "Shreveport Rgnl airport at or above 1000 before proceeding on course"
             ),
-            "VCOA [vcoa_atc_approval]",
+            "VCOA@1000+OC [vcoa_atc_approval]",
             id="vcoa_approval-SHV-6",
         ),
         pytest.param(
@@ -1150,7 +1187,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 3, climbing right turn, thence... ...all aircraft departing on ILR R-072 CW R-209, climb on course. All "
                 "others climb on ILR R-123 within 10 NM to cross ILR VOR/ DME at or above 5000."
             ),
-            "CF(R) c303 ILRR123 >ILR @5000 [on_course_when,within_nm]",
+            "CF(R) c303 ILRR123 >ILR @5000 [branch@0,on_course_when@0,within_nm]",
             id="within_nm-BNO-3",
         ),
         pytest.param(
@@ -1158,7 +1195,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 32, climb on heading 324\u00b0 to 3700 for courses between 255\u00b0 CW to 140\u00b0 from DER, or min "
                 "climb of 244\u2019 per NM to 8800 for all other courses."
             ),
-            "VA h324 @3700 [applies_to_courses,climb_gradient]",
+            "VA h324 @3700 [applies_to_courses@0,climb_gradient]",
             id="courses_between-RAP-32",
         ),
         pytest.param(
@@ -1168,13 +1205,13 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "VOR/DME, thence\u2026 \u2026climb in DEN VOR/DME holding pattern (hold south, right turns, 343\u00b0 inbound) "
                 "to 16500 before proceeding on course."
             ),
-            "VA h103 @6600 | CF(L) c14 DENR194 >DEN | HA >DEN hold343R @16500 +OC [applies_to_courses,legs_for_other_courses]",
+            "VA h103 @6600 | CF(L) c14 DENR194 >DEN | HA >DEN hold343R @16500 +OC [applies_to_courses@0,legs_for_other_courses@1]",
             id="courses_between-APA-10",
         ),
     ],
 )
 def test_remainder_shape(text: str, expected: str) -> None:
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     assert clause["status"] == "parsed", clause["unparsed"]
     assert _sig(clause) == expected
 
@@ -1182,25 +1219,6 @@ def test_remainder_shape(text: str, expected: str) -> None:
 @pytest.mark.parametrize(
     ("text", "absent"),
     [
-        pytest.param(
-            (
-                "All aircraft, climbing right turn direct EHF VORTAC. Aircraft departing EHF R-180 CW R-350 climb on course. "
-                "All others continue climb northwest bound via EHF R-324, then climbing left turn to cross EHF VORTAC at or "
-                "above: EHF R-110 CW R-179 3000; EHF R-351 CW R-109 4000."
-            ),
-            "branch",
-            id="branch-BFL-ALL",
-        ),  # northwest bound via a radial is the leg, not a branch
-        pytest.param(
-            (
-                "Rwy 17, climb on heading 167\u00b0 to 1700 then climbing left turn heading 021\u00b0,thence... ...climb to "
-                "4000 southeast bound on MCG R-104. Aircraft southeast bound (079\u00b0 CW 119\u00b0) continue climb on course "
-                "to MEA for route of flight. All others reverse course on the MCG R-104 to MCG VORTAC, then continue climb on "
-                "course to MEA for route of flight."
-            ),
-            "branch",
-            id="branch-MCG-17",
-        ),  # southeast bound on a radial is the leg
         pytest.param(
             (
                 "Rwy 8, climb heading 081\u00b0 to 6900, then climbing left turn to BKE VOR/DME R-066 to BKE VOR/DME and hold, "
@@ -1235,7 +1253,7 @@ def test_remainder_shape(text: str, expected: str) -> None:
     ],
 )
 def test_remainder_rule_does_not_fire_on_a_neighbouring_shape(text: str, absent: str) -> None:
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     found = {key for note in clause["notes"] for key in note} | {leg["type"] for leg in clause["legs"]}
     assert absent not in found
 
@@ -1246,7 +1264,7 @@ def test_branch_records_where_its_legs_start() -> None:
         "until reaching 4000, then proceed on course. Eastbound aircraft intercept V248 upon reaching 4000 turn right "
         "direct EHF VORTAC, then proceed on course."
     )
-    branches = [note["branch"] for note in odps.parse_clause("12", text)["notes"] if "branch" in note]
+    branches = [note["branch"] for note in odps.parse_clause("12", text, None, None)["notes"] if "branch" in note]
     assert branches == [{"when": "Westbound aircraft", "leg": 1}, {"when": "Eastbound aircraft", "leg": 2}]
 
 
@@ -1258,7 +1276,7 @@ def test_branch_records_where_its_legs_start() -> None:
     ],
 )
 def test_maintain_atc_assigned_altitude_is_a_climb_to_assigned(text: str) -> None:
-    clause = odps.parse_clause(_runway(text), text)
+    clause = odps.parse_clause(_runway(text), text, None, None)
     assert {"climb_to": "assigned"} in clause["notes"]
     assert "assigned" not in clause["unparsed"]
 
@@ -1268,7 +1286,7 @@ def test_if_not_at_altitude_by_a_fix_is_one_condition() -> None:
         "Rwy 20, climb on CIM VORTAC R-040 southwest bound to airway MEA, if not at MEA by CIM VORTAC, turn south on "
         "V263-611 until reaching MEA, then on course to assigned altitude."
     )
-    clause = odps.parse_clause("20", text)
+    clause = odps.parse_clause("20", text, None, None)
     assert any("conditional" in note for note in clause["notes"])
     assert "CIM" not in clause["unparsed"]
 
@@ -1280,6 +1298,349 @@ def test_a_second_crossing_at_a_fix_whose_leg_has_an_altitude_is_a_cross_note() 
             "Rwy 17, climb direct MOG NDB. Continue climb to 10000 in MOG holding pattern (hold N, right turns, "
             "176\u00b0 inbound). All aircraft depart MOG NDB at or above MEA for route of flight."
         ),
+        None,
+        None,
     )
     assert clause["status"] == "parsed", clause["unparsed"]
     assert {"cross": {"fix": "MOG", "at_or_above": "MEA"}} in clause["notes"]
+
+
+# --- fix round 1: VCOA legs, shared tails, ranges, heading legs before a direct fix, guards ---------------------------
+# Texts copied from the cycle 2612 extractor output.
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            (
+                "Rwy 5, climbing right turn to intercept SEA R-230 to CARRO intersection. Or for climb in visual "
+                "conditions: cross Sanderson Fld northeast bound at or above 1600, thence via SEA R-230 to cross CARRO "
+                "intersection at or above 4000."
+            ),
+            "CF(R) c230 SEAR230 >CARRO VCOA@1600{CF c230 SEAR230 >CARRO @4000}",
+            id="vcoa_legs-SHN-5",
+        ),
+        pytest.param(
+            (
+                "For climb in visual conditions, cross Grant County airport Northeast bound at or above 3200. Then climb "
+                "to 5000 on ESL R-214 direct ESL VOR/DME. When executing VCOA, notify ATC prior to departure."
+            ),
+            "VCOA@3200{CF c34 ESLR214 >ESL @5000}<vcoa_notify_atc>",
+            id="vcoa_only-W99-ALL",
+        ),
+        pytest.param(
+            (
+                "Rwy 6, climb via heading 064\u00b0 to 4000 then right turn direct PDZ VORTAC, or for climb in visual "
+                "conditions cross Flabob airport Southwest bound at or above 2700 then via PDZ R-039 to PDZ VORTAC. All "
+                "aircraft climb in PDZ VORTAC holding pattern (hold East, right turns, 258\u00b0 inbound) to cross PDZ "
+                "VORTAC at or above MEA for direction of flight before proceeding on course."
+            ),
+            "VA h64 @4000 | DF(R) >PDZ | HA >PDZ hold258R @MEA +OC VCOA@2700{CF c219 PDZR39 >PDZ | HA >PDZ hold258R @MEA}+OC",
+            id="vcoa_all_aircraft_tail-RIR-6",
+        ),
+        pytest.param(
+            (
+                "Rwy 17, climbing right turn heading 310\u00b0 to intercept LKV VORTAC R-158 to LKV VORTAC. Do not exceed "
+                "240K until established on the LKV VORTAC R-158, or for climb in visual conditions, cross Lake County "
+                "airport at or above 7200, then proceed on LKV VORTAC R-147 to LKV VORTAC. When executing VCOA, notify ATC "
+                "prior to departure, thence... ...continue climb in holding pattern (hold NW, right turns, 148\u00b0 "
+                "inbound) to cross LKV VORTAC at or above 9700."
+            ),
+            (
+                "VI(R) h310 spd240 | CF c338 LKVR158 >LKV | HA >LKV hold148R @9700 VCOA@7200{CF c327 LKVR147 >LKV | "
+                "HA >LKV hold148R @9700}<vcoa_notify_atc> [speed_max_kias,until]"
+            ),
+            id="vcoa_doubled_ellipsis_tail-LKV-17",
+        ),
+        pytest.param(
+            (
+                "Rwy 3, climb heading 031\u00b0 to 1400 then climbing right turn heading 282\u00b0 to intercept GAL "
+                "VOR/DME-072 to GAL VOR/DME, or for climb in visual conditions cross Ruby at or above 2400 before "
+                "proceeding on course."
+            ),
+            "VA h31 @1400 | VI(R) h282 | CF c252 GALR72 >GAL +OC VCOA@2400+OC",
+            id="vcoa_shares_on_course-RBY-3",
+        ),
+        pytest.param(
+            (
+                "Rwy 19, climb via heading 188\u00b0 to 2000 or for climb in visual conditions; cross South Albany airport "
+                "at or above 1700 before proceeding on course. Do not exceed 180K until crossing South Albany airport on "
+                "course."
+            ),
+            "VA h188 @2000 +OC VCOA@1700+OC<speed_max_kias,until>",
+            id="vcoa_shares_on_course-4B0-19",
+        ),
+        pytest.param(
+            ("Rwy 2, climbing left turn to 2100 on a heading between 200\u00b0 CW to 305\u00b0 from DER before proceeding on course."),
+            "+OC RANGE 200-305CW(L)@2100",
+            id="range_takes_climb-STS-2",
+        ),
+        pytest.param(
+            ("Rwy 14, climb to 2500 on a heading between 110\u00b0 CW to 315\u00b0 from DER before proceeding on course."),
+            "+OC RANGE 110-315CW@2500",
+            id="range_takes_climb-STS-14",
+        ),
+        pytest.param(
+            ("Rwy 34, climb to 8800 on a heading between 336\u00b0 CCW to 177\u00b0 from DER before proceeding on course."),
+            "+OC RANGE 336-177CCW@8800",
+            id="range_takes_climb-7S0-34",
+        ),
+        pytest.param(
+            ("Rwys 2, 31, climbing left turn to 5000 on heading 200\u00b0 direct ILA VORTAC before proceeding on course."),
+            "VA(L) h200 @5000 | DF >ILA +OC",
+            id="heading_then_direct-OVE-2",
+        ),
+        pytest.param(
+            ("Rwys 13, 20, climbing right turn to 5000 on heading 210\u00b0 direct ILA VORTAC before proceeding on course."),
+            "VA(R) h210 @5000 | DF >ILA +OC",
+            id="heading_then_direct-OVE-13",
+        ),
+        pytest.param(
+            (
+                "Rwy 11, climbing right turn direct WATON LOM, or for climb in visual conditions, cross Arlington Muni at "
+                "or above 1200 then proceed on 161\u00b0 course to WATON LOM, thence... ...aircraft departing WATON LOM on "
+                "bearings 150\u00b0 CW 340\u00b0 from WATON LOM climb on course. Aircraft departing WATON LOM on bearings "
+                "340\u00b0 CW 150\u00b0 from WATON LOM, climb in holding pattern (South, left turns, 342\u00b0 inbound) to "
+                "cross WATON LOM at or above 4500 before proceeding on course."
+            ),
+            (
+                "DF(R) >WATON | HA >WATON hold342L @4500 +OC VCOA@1200{CF c161 >WATON | "
+                "HA >WATON hold342L @4500}+OC<branch@1,on_course_when@1> [branch@1,on_course_when@1]"
+            ),
+            id="hold_climb_in_branch-AWO-11",
+        ),
+        pytest.param(
+            "Rwy 17, climb to 3700 before proceeding on course.",
+            "VA @3700 +OC [runway_heading]",
+            id="on_course_after_climb-ULS-17",
+        ),
+        pytest.param(
+            "Rwys 18, 36, climb to 1400 before turning on course.",
+            "VA @1400 +OC [runway_heading]",
+            id="on_course_after_climb-H71-18",
+        ),
+        pytest.param(
+            (
+                "Rwy 17, climbing right turn, thence... or for climb in visual conditions cross Aurora State airport at or "
+                "above 1500 thence... ...aircraft departing on V23 intercept BTG R-175 and climb on course. All others "
+                "proceed direct UBG VOR/DME and hold (hold South, left turns, 003\u00b0 lnbound) continue climb in hold to "
+                "cross UBG VOR/DME at or above MEA for direction of flight before proceeding on course."
+            ),
+            (
+                "CI(R) c175 BTGR175 | DF >UBG | HA >UBG hold3L @MEA +OC VCOA@1500{CI c175 BTGR175 | DF >UBG | "
+                "HA >UBG hold3L @MEA}+OC<branch@0,branch@1> [branch@0,branch@1]"
+            ),
+            id="route_words_only-UAO-17",
+        ),
+        pytest.param(
+            (
+                "Rwy 31, climbing left turn heading 252\u00b0 to intercept JOH R-316 to JOH VOR/DME before proceeding on "
+                "course. Do not exceed 180 KIAS until established on JOH R-316 or..."
+            ),
+            "VI(L) h252 spd180 | CF c136 JOHR316 >JOH +OC [or_next_clause,speed_max_kias,until]",
+            id="speed_until_established-7KA-31",
+        ),
+        pytest.param(
+            (
+                "Rwy 22, climbing right turn heading 245\u00b0 to intercept HOM VOR/DME R\u00b7210 thence... ...northeast "
+                "through southwest bound (020 CW 210) climb to 2600 on HOM VOR/DME R\u00b7210 then right turn direct HOM "
+                "VOR/ DME cross HOM VOR/DME at or above 4000, then climb on course....southwest through northeast bound "
+                "(211 CW 019) climb to 2600 on HOM VOR/DME R-210 outbound then climb on course."
+            ),
+            "VI(R) h245 | CI c210 HOMR210 | CA c210 HOMR210 @2600 | DF(R) >HOM @4000 | CA c210 HOMR210 @2600 +OC [branch@2,branch@4]",
+            id="branch_boundary-HOM-22",
+        ),
+        pytest.param(
+            "Rwy 14, climb on heading 141\u00b0 to 5000 and SNS R-355 to SNS VORTAC before proceeding on course.",
+            "VA h141 @5000 | CF c175 SNSR355 >SNS +OC [intercept_after@1]",
+            id="heading_altitude_then_radial-E16-14",
+        ),
+        pytest.param(
+            "Rwy 22, climb on heading 218\u00b0 to 8000 and LHS R-023 to LHS VORTAC.",
+            "VA h218 @8000 | CF c203 LHSR23 >LHS [intercept_after@1]",
+            id="heading_altitude_then_radial-MHV-22",
+        ),
+        pytest.param(
+            (
+                "Rwy 9, climb on heading 088\u00b0 to intercept CVV VOR/DME R-166 to CVV VOR/DME, thence \u2026 ...climb "
+                "in holding pattern (hold South, left turns, 346\u00b0 inbound) to cross CVV VOR/DME at or above MEA for "
+                "route of flight."
+            ),
+            "VI h88 | CF c346 CVVR166 >CVV | HA >CVV hold346L @MEA +OC",
+            id="heading_to_intercept_no_altitude-0S9-9",
+        ),
+        pytest.param(
+            (
+                "Rwy 8, climb heading 081\u00b0 to 6900, then climbing left turn to BKE VOR/DME R-066 to BKE VOR/DME and "
+                "hold, continue climb in BKE VOR/DME holding pattern (Hold S, right turns, 338\u00b0 inbound) to cross BKE "
+                "VOR/DME at or above MEA/MCA for route of flight, or for climb in visual conditions, cross BKE VOR/DME at "
+                "or above 6900, then climb-in-hold to at or above MEA/ MCA for route of flight."
+            ),
+            "VA h81 @6900 | CF(L) c246 BKER66 >BKE | HA >BKE hold338R @MEA/MCA +OC VCOA@6900{HA >BKE @MEA/MCA}+OC [intercept_after@1]",
+            id="vcoa_crosses_a_navaid-BKE-8",
+        ),
+        pytest.param(
+            (
+                "Rwys 3, 32, climbing right turn. All aircraft, climb direct SJN VORTAC. Aircraft departing SJN VORTAC "
+                "R-240 CW to R-080 climb on course. All others continue climb in SJN VORTAC holding pattern (hold NE, "
+                "right turns, 239\u00b0 inbound) to cross SJN VORTAC at or above 9000."
+            ),
+            "DF(R) >SJN | HA >SJN hold239R @9000 [branch@1,on_course_when@1]",
+            id="route_radials_to-SJN-3",
+        ),
+        pytest.param(
+            (
+                "Rwy 7, climb direct to CHE VOR/DME, or for climb in visual conditions, cross Craig-Moffat airport at or "
+                "above 8500 then proceed on CHE R-247 to CHE VOR/DME, thence.... ...aircraft departing CHE VOR/DME on "
+                "radials 214\u00b0 CW 296\u00b0 climb on course. All other aircraft climb in holding pattern (hold NW, "
+                "right turns, 108\u00b0 inbound) to cross CHE VOR/DME at or above; radials 297\u00b0 CW 076\u00b0 11500, "
+                "radials 077\u00b0 CW 114\u00b0 10200, radials 115\u00b0 CW 213\u00b0 11600. When executing VCOA, notify "
+                "ATC prior to departure."
+            ),
+            (
+                "DF >CHE | HA >CHE hold108R VCOA@8500{CF c67 CHER247 >CHE | HA >CHE hold108R}<bra"
+                "nch@1,on_course_when@1,sector_altitudes,vcoa_notify_atc> [branch@1,on_course_when@1,sector_altitudes,vcoa_notify_atc]"
+            ),
+            id="vcoa_tail_after_a_stray_full_stop-CAG-7",
+        ),
+    ],
+)
+def test_fix_round_shape(text: str, expected: str) -> None:
+    clause = odps.parse_clause(_runway(text), text, None, None)
+    assert clause["status"] == "parsed", (clause["unparsed"], clause["guards"])
+    assert _sig(clause) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "guard"),
+    [
+        pytest.param("Rwy 14, climb runway heading. All aircraft climb direct IPL VORTAC.", "vm_before_leg", id="vm_before_leg-IPL-14"),
+        pytest.param(
+            (
+                "Rwy 30, climb heading 294\u00b0. All aircraft, climb direct GLJ VOR, then continue climb to airway MEA "
+                "via GLJ R-300 to intercept MQO R-137 to MQO VORTAC. Cross MQO VORTAC at or above MEA/MCA for assigned "
+                "route of flight."
+            ),
+            "vm_before_leg",
+            id="vm_before_leg-SMX-30",
+        ),
+        pytest.param(
+            "Rwy 17, climbing right turn heading 042\u00b0 thence \u2026 or for climb in visual conditions cross Dillon airport at or above "
+            "9000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+            "dangling_thence",
+            id="dangling_thence-DLN-17-without-its-tail",
+        ),
+    ],
+)
+def test_guard_marks_the_clause_partial(text: str, guard: str) -> None:
+    clause = odps.parse_clause(_runway(text), text, None, None)
+    assert (clause["status"], guard in clause["guards"]) == ("partial", True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("Rwys 29L/R, climb runway heading.", id="vm_last-TOA-29L"),
+        pytest.param("Rwy 27, climb on heading 273\u00b0 before turning north.", id="vm_last-EZI-27"),
+        pytest.param(
+            (
+                "Rwys 17, 21, climbing right turn heading 325\u00b0, thence... ...all aircraft climb via VCV VOR/DME R-269 "
+                "to ETHER INT. Continue climb in ETHER holding pattern (NE PMD VORTAC, left turn, 247\u00b0 inbound) to "
+                "MEA for direction of flight."
+            ),
+            id="thence_with_tail-VCV-17",
+        ),
+        pytest.param(
+            (
+                "Rwy 11, climb heading 108\u00b0 and SNS VORTAC R-252 to SNS VORTAC, thence..., or for climb in visual "
+                "conditions: cross Marina Muni airport at or above 2100, then proceed on SNS VORTAC R-261 to SNS VORTAC, "
+                "thence... ...all aircraft continue climb in SNS holding pattern (west, left turns, 084\u00b0 inbound) to "
+                "cross SNS VORTAC at or above MEA/ MCA for direction of flight before proceeding on course."
+            ),
+            id="thence_with_tail_after_vcoa-OAR-11",
+        ),
+    ],
+)
+def test_guard_does_not_fire_on_a_complete_clause(text: str) -> None:
+    clause = odps.parse_clause(_runway(text), text, None, None)
+    assert (clause["status"], clause["guards"]) == ("parsed", [])
+
+
+def test_a_dme_fix_of_another_navaid_keeps_its_own_navaid() -> None:
+    text = "Rwy 26, climb heading 264\u00b0 to 6000, intercept GVO VORTAC R-307 to ORCUT INT/MQO 30.00 DME."
+    course = odps.parse_clause("26", text, None, None)["legs"][1]
+    assert (course["navaid"], course["radial"], course["dme"]) == ("GVO", 307, None)
+    assert course["fix"] == {"ident": "ORCUT", "navaid": "MQO", "radial": None, "dme": 30}
+
+
+def test_a_dme_fix_of_the_leg_navaid_keeps_the_radial() -> None:
+    """Non-example: EMBER is on ILA's own radial."""
+    course = odps.parse_clause("18", O41_18, None, None)["legs"][1]
+    assert course["fix"] == {"ident": "EMBER", "navaid": "ILA", "radial": 151, "dme": 48}
+
+
+def test_a_hold_at_an_earlier_fix_keeps_the_hold_text_dme() -> None:
+    text = (
+        "Rwy 25, climbing left turn on heading 078\u00b0 and TAL VOR/DME R-081 to SATUE. All aircraft continue "
+        "climb in SATUE/12.00 DME holding pattern (hold east, left turn, 261\u00b0 inbound) to cross SATUE at or "
+        "above 4000 before proceeding on course."
+    )
+    hold = odps.parse_clause("25", text, None, None)["legs"][-1]
+    assert (hold["type"], hold["fix"]["ident"], hold["fix"]["dme"]) == ("HA", "SATUE", 12)
+
+
+def test_heading_range_and_course_notes_name_their_leg() -> None:
+    clause = odps.parse_clause(
+        "10",
+        (
+            "Rwy 10, when departing on courses between 333\u00b0 CW to 162\u00b0 from DER climb on heading 103\u00b0 "
+            "to 6600 before turning right. All other courses, climbing left turn to intercept DEN VOR/DME R-194 to DEN "
+            "VOR/DME, thence\u2026 \u2026climb in DEN VOR/DME holding pattern (hold south, right turns, 343\u00b0 "
+            "inbound) to 16500 before proceeding on course."
+        ),
+        None,
+        None,
+    )
+    notes = {key: value for note in clause["notes"] for key, value in note.items()}
+    assert notes["applies_to_courses"]["leg"] == 0
+    assert notes["legs_for_other_courses"] == {"leg": 1}
+
+
+def test_vcoa_section_text_is_coded_into_vcoa_legs() -> None:
+    vcoa = odps.parse_vcoa(
+        "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+        "Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on "
+        "course."
+    )
+    assert [leg["type"] for leg in vcoa["legs"]] == ["DF"]
+    assert vcoa["on_course"] is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param(
+            (
+                "All aircraft, climbing right turn direct EHF VORTAC. Aircraft departing EHF R-180 CW R-350 climb on course. "
+                "All others continue climb northwest bound via EHF R-324, then climbing left turn to cross EHF VORTAC at or "
+                "above: EHF R-110 CW R-179 3000; EHF R-351 CW R-109 4000."
+            ),
+            id="BFL-ALL",
+        ),
+        pytest.param(
+            (
+                "Rwy 17, climb on heading 167\u00b0 to 1700 then climbing left turn heading 021\u00b0,thence... ...climb to "
+                "4000 southeast bound on MCG R-104. Aircraft southeast bound (079\u00b0 CW 119\u00b0) continue climb on course "
+                "to MEA for route of flight. All others reverse course on the MCG R-104 to MCG VORTAC, then continue climb on "
+                "course to MEA for route of flight."
+            ),
+            id="MCG-17",
+        ),
+    ],
+)
+def test_a_direction_a_radial_leg_flies_is_not_a_branch(text: str) -> None:
+    """Non-examples: "northwest bound via EHF R-324" and "southeast bound on MCG R-104" are legs; only "All others" opens a branch."""
+    clause = odps.parse_clause(_runway(text), text, None, None)
+    whens = [note["branch"]["when"] for note in clause["notes"] if "branch" in note]
+    assert whens == ["All others"]
