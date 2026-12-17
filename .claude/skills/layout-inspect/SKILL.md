@@ -131,7 +131,9 @@ Most list-valued flags are **repeatable AND accept comma-separated values** — 
 
 ### Pathfinder probe pitfalls
 
-Two ways a `--pathfinder` probe lies about a runtime `[TryTaxi] … route resolution failed`:
+Ways a `--pathfinder` probe lies about a runtime `[TryTaxi] … route resolution failed`:
+
+- **Beside parked traffic, probe the fallback node, not the nearest node.** When the usual start is blocked, `TryTaxi` starts at the first clear fallback that routes, and the `[TaxiStart] … starting at node N instead` debug line names it (`… cannot reach the route …; trying node N` names each one skipped on the way); probe `--pathfinder N …` from that N.
 
 - **Pass the destination runway via `--pf-dest-rwy`, never as a path token.** `TAXI M4 M1 A H GL L LF F 28L HS 1L` at runtime is path `[M4 M1 A H GL L LF F]` + `DestinationRunway=28L` + hold-short `1L`. Putting `28L` in the taxiway list makes it a *runway waypoint*, and combined with `--pf-hold-shorts 1L` the materialiser truncates the route at the 1L bar, so the "every named taxiway reached" check reports a bogus `Cannot taxi via …` failure that the runtime-faithful form resolves fine.
 - **Node ids in a bundle's `layouts/<apt>` belong to the server's build, not the current parser.** A layout parsed by a different revision can mint a different node count from the same GeoJSON, so a server node id may point at a different node here.

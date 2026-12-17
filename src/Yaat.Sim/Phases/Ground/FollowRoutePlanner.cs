@@ -252,11 +252,29 @@ public static class FollowRoutePlanner
     /// </summary>
     private static FollowRoutePlan PlanToMerge(AirportGroundLayout layout, AircraftState follower, AircraftState lead, LeadPath path, PlanStart how)
     {
-        if (StartOf(layout, follower, how.RequireAhead, how.OtherGroundAircraft) is not { } routeStart)
-        {
-            return new FollowRoutePlan.NoPath();
-        }
+        var merge = new MergeRequest(layout, follower, lead, path, how);
+        return TaxiStartChooser
+                .FirstRoutable(
+                    StartsOf(layout, follower, how.RequireAhead, how.OtherGroundAircraft),
+                    start => start.Node,
+                    start => MergeOrWhyNot(PlanToMergeFrom(merge, start)),
+                    follower.Callsign
+                )
+                ?.Result
+            ?? new FollowRoutePlan.NoPath();
+    }
 
+    /// <summary>What <see cref="PlanToMerge"/> plans from each start: the layout, both aircraft, the lead's path and how it starts.</summary>
+    private sealed record MergeRequest(AirportGroundLayout Layout, AircraftState Follower, AircraftState Lead, LeadPath Path, PlanStart How);
+
+    /// <summary><paramref name="plan"/>, with why it joins nothing when it is <see cref="FollowRoutePlan.NoPath"/>, else null.</summary>
+    private static (FollowRoutePlan Result, string? Failure) MergeOrWhyNot(FollowRoutePlan plan) =>
+        (plan, (plan is FollowRoutePlan.NoPath) ? "no taxi path joins the lead's path" : null);
+
+    /// <summary><see cref="PlanToMerge"/>'s plan from one start, <paramref name="routeStart"/>.</summary>
+    private static FollowRoutePlan PlanToMergeFrom(MergeRequest merge, RouteStart routeStart)
+    {
+        (AirportGroundLayout layout, AircraftState follower, AircraftState lead, LeadPath path, PlanStart how) = merge;
         GroundNode start = routeStart.Node;
         (int From, int To)? forbidden = ForbiddenFirstMove(routeStart, how);
         HashSet<int> goals = [.. path.Edges.Select(e => e.FromNodeId), path.Edges[^1].ToNodeId];
@@ -657,22 +675,38 @@ public static class FollowRoutePlanner
         AircraftState aircraft,
         bool requireAhead,
         Func<IReadOnlyList<NeighbourCandidate>> otherGroundAircraft
+    ) => StartsOf(layout, aircraft, requireAhead, otherGroundAircraft).Select(start => (RouteStart?)start).FirstOrDefault();
+
+    /// <summary>
+    /// Every start <see cref="StartOf"/> may take, best first, its first element being <see cref="StartOf"/>'s: the fillet arc
+    /// start or the trail's start alone, or else each taxi start (<see cref="AirportGroundLayout.TaxiStartCandidates"/>) led in
+    /// by <see cref="LeadInSegment"/>, so a planner can take the first one its route leaves
+    /// (<see cref="TaxiStartChooser.FirstRoutable"/>). Lazy; empty when the layout has no node.
+    /// </summary>
+    private static IEnumerable<RouteStart> StartsOf(
+        AirportGroundLayout layout,
+        AircraftState aircraft,
+        bool requireAhead,
+        Func<IReadOnlyList<NeighbourCandidate>> otherGroundAircraft
     )
     {
         if (TrailArcStart(layout, aircraft, requireAhead) is { } onArc)
         {
-            return onArc;
+            yield return onArc;
+            yield break;
         }
 
-        GroundNode? start =
-            TrailStartNode(layout, aircraft, requireAhead)
-            ?? layout.FindTaxiStartNode(
-                aircraft.Position,
-                aircraft.TrueHeading,
-                TaxiStartTraffic.Of(aircraft, otherGroundAircraft()),
-                RunwayTaxiStart.Of(aircraft)
-            );
-        return (start is null) ? null : new RouteStart(start, LeadInSegment(start, aircraft));
+        if (TrailStartNode(layout, aircraft, requireAhead) is { } trailStart)
+        {
+            yield return new RouteStart(trailStart, LeadInSegment(trailStart, aircraft));
+            yield break;
+        }
+
+        var traffic = TaxiStartTraffic.Of(aircraft, otherGroundAircraft());
+        foreach ((GroundNode node, _) in layout.TaxiStartCandidates(aircraft.Position, aircraft.TrueHeading, traffic, RunwayTaxiStart.Of(aircraft)))
+        {
+            yield return new RouteStart(node, LeadInSegment(node, aircraft));
+        }
     }
 
     /// <summary>
@@ -781,13 +815,23 @@ public static class FollowRoutePlanner
         AircraftState aircraft,
         IReadOnlySet<int> goals,
         Func<IReadOnlyList<NeighbourCandidate>> otherGroundAircraft
-    )
-    {
-        if (StartOf(layout, aircraft, requireAhead: false, otherGroundAircraft) is not { } routeStart)
-        {
-            return null;
-        }
+    ) =>
+        TaxiStartChooser
+            .FirstRoutable(
+                StartsOf(layout, aircraft, requireAhead: false, otherGroundAircraft),
+                start => start.Node,
+                start => RouteOrWhyNot(RouteOntoFrom(layout, aircraft, goals, start)),
+                aircraft.Callsign
+            )
+            ?.Result;
 
+    /// <summary><paramref name="route"/>, with why there is none when it is null, else null.</summary>
+    private static (RouteFromHere? Result, string? Failure) RouteOrWhyNot(RouteFromHere? route) =>
+        (route, (route is null) ? "no taxi path reaches the goals" : null);
+
+    /// <summary><see cref="RouteOnto"/>'s route from one start, <paramref name="routeStart"/>; null when none reaches a goal.</summary>
+    private static RouteFromHere? RouteOntoFrom(AirportGroundLayout layout, AircraftState aircraft, IReadOnlySet<int> goals, RouteStart routeStart)
+    {
         (int From, int To)? forbidden = routeStart.LeadIn is { } into
             ? (into.ToNodeId, into.FromNodeId)
             : (BackMove(layout, aircraft) ?? BackAlongEdgeUnder(layout, aircraft, routeStart.Node));

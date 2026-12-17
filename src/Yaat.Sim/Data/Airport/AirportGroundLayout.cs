@@ -5184,6 +5184,28 @@ public sealed class AirportGroundLayout
         RunwayTaxiStart runwayStart
     )
     {
+        using IEnumerator<(GroundNode Node, string? Blocker)> starts = TaxiStartCandidates(position, heading, traffic, runwayStart).GetEnumerator();
+        return starts.MoveNext() ? starts.Current : null;
+    }
+
+    /// <summary>
+    /// Every start <see cref="PickTaxiStart"/> may take, best first, its first element being <see cref="PickTaxiStart"/>'s pick:
+    /// the on-surface start alone; or the usual start alone when nothing rules it out; or every fallback start nothing rules out,
+    /// in rank order, then the usual start with its blocker last (<see cref="AvoidParkedTraffic"/>). Lazy, so a caller that
+    /// stops at the first start that routes (<see cref="TaxiStartChooser.FirstRoutable"/>) ranks nothing past it. Empty when the
+    /// layout has no node.
+    /// </summary>
+    /// <param name="position">Where the aircraft stands.</param>
+    /// <param name="heading">Its nose heading.</param>
+    /// <param name="traffic">The aircraft itself and the other aircraft on the ground the caller can see.</param>
+    /// <param name="runwayStart">The runway centreline start rule (<see cref="RunwayTaxiStart"/>).</param>
+    public IEnumerable<(GroundNode Node, string? Blocker)> TaxiStartCandidates(
+        LatLon position,
+        TrueHeading heading,
+        TaxiStartTraffic traffic,
+        RunwayTaxiStart runwayStart
+    )
+    {
         double atNodeNm = AtNodeToleranceFt / GeoMath.FeetPerNm;
         GroundNode? onSurfaceStart =
             FindAtParkingStart(position, atNodeNm)
@@ -5191,30 +5213,58 @@ public sealed class AirportGroundLayout
             ?? (runwayStart.FromCenterline ? FindRunwayCenterlineStart(position, heading, runwayStart.AssignedRunway) : null);
         if (onSurfaceStart is { } onSurface)
         {
-            return (onSurface, null);
+            yield return (onSurface, null);
+            yield break;
         }
 
         GroundNode? usual =
             FindNearestAlignedNode(position, heading, AlignedStartMaxDistFt / GeoMath.FeetPerNm, atNodeNm) ?? FindNearestNode(position);
-        return (usual is null) ? null : AvoidParkedTraffic(usual, position, heading, traffic);
+        if (usual is null)
+        {
+            yield break;
+        }
+
+        foreach ((GroundNode Node, string? Blocker) start in AvoidParkedTraffic(usual, position, heading, traffic))
+        {
+            yield return start;
+        }
     }
 
     /// <summary>
-    /// <paramref name="usual"/>, unless something rules it out (<see cref="StartBlocker"/>): then the first fallback start
-    /// (<see cref="FallbackStartCandidates"/>) that nothing rules out, or <paramref name="usual"/> with its blocker when every
-    /// one is ruled out.
+    /// How many clear fallback starts <see cref="TaxiStartCandidates"/> lists before the blocked usual start: a caller trying each
+    /// in turn (<see cref="TaxiStartChooser.FirstRoutable"/>, which the deferred-TAXI preview runs every sub-tick) resolves at most
+    /// this many plus one.
     /// </summary>
-    private (GroundNode Node, string? Blocker) AvoidParkedTraffic(GroundNode usual, LatLon position, TrueHeading heading, TaxiStartTraffic traffic)
+    private const int MaxFallbackStarts = 4;
+
+    /// <summary>
+    /// <paramref name="usual"/> alone, unless something rules it out (<see cref="StartBlocker"/>): then the first
+    /// <see cref="MaxFallbackStarts"/> fallback starts (<see cref="FallbackStartCandidates"/>) that nothing rules out, in rank order,
+    /// and last <paramref name="usual"/> with its blocker.
+    /// </summary>
+    private IEnumerable<(GroundNode Node, string? Blocker)> AvoidParkedTraffic(
+        GroundNode usual,
+        LatLon position,
+        TrueHeading heading,
+        TaxiStartTraffic traffic
+    )
     {
         StartObstacles obstacles = StartObstaclesNear(position, traffic);
         if (StartBlocker(usual, position, traffic, obstacles) is not { } blocker)
         {
-            return (usual, null);
+            yield return (usual, null);
+            yield break;
         }
 
         List<IGroundEdge> taxiEdges = TaxiEdgesNear(position);
+        int clearCount = 0;
         foreach (GroundNode candidate in FallbackStartCandidates(usual, position, heading))
         {
+            if (clearCount == MaxFallbackStarts)
+            {
+                break;
+            }
+
             if (IsClearStartLeg(position, candidate, taxiEdges) && (StartBlocker(candidate, position, traffic, obstacles) is null))
             {
                 if (Log.IsEnabled(LogLevel.Debug))
@@ -5227,11 +5277,12 @@ public sealed class AirportGroundLayout
                         candidate.Id
                     );
                 }
-                return (candidate, null);
+                clearCount++;
+                yield return (candidate, null);
             }
         }
 
-        if (Log.IsEnabled(LogLevel.Debug))
+        if ((clearCount == 0) && Log.IsEnabled(LogLevel.Debug))
         {
             Log.LogDebug(
                 "[TaxiStart] {Callsign}: node {Usual} is blocked by {Blocker} and no node within {SearchFt:F0} ft is clear; keeping it",
@@ -5241,7 +5292,8 @@ public sealed class AirportGroundLayout
                 OccupiedStandStartSearchFt
             );
         }
-        return (usual, blocker);
+
+        yield return (usual, blocker);
     }
 
     /// <summary>
