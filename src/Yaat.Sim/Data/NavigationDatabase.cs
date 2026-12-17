@@ -1760,6 +1760,59 @@ public sealed class NavigationDatabase
         return null;
     }
 
+    /// <summary>
+    /// The one SID at <paramref name="airportCode"/> whose id, its version digits stripped, is <paramref name="name"/> with its
+    /// spaces removed, compared case-insensitively ("YUBBA" finds YUBBA1): an obstacle departure names the SID it refers to without
+    /// its version. The sources are searched in <see cref="GetSid(string, string, out ProcedureSource?)"/>'s order and the first
+    /// holding a match decides; null when none matches or that source holds more than one. <paramref name="source"/> is as
+    /// <see cref="GetSid(string, string, out ProcedureSource?)"/> sets it.
+    /// </summary>
+    public CifpSidProcedure? FindSidByBaseName(string airportCode, string name, out ProcedureSource? source)
+    {
+        source = null;
+        string baseName = name.Replace(" ", "", StringComparison.Ordinal);
+        foreach ((IReadOnlyList<CifpSidProcedure> sids, Func<CifpSidProcedure, ProcedureSource?> sourceOf) in SidSources(airportCode))
+        {
+            List<CifpSidProcedure> matches =
+            [
+                .. sids.Where(s => StripTrailingDigits(s.ProcedureId).Equals(baseName, StringComparison.OrdinalIgnoreCase)).Take(2),
+            ];
+            if (matches.Count > 0)
+            {
+                source = matches.Count == 1 ? sourceOf(matches[0]) : null;
+                return matches.Count == 1 ? matches[0] : null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The SID lists <see cref="GetSid(string, string, out ProcedureSource?)"/> searches, in its order, each with the source it
+    /// reports for a SID found there: the current cycle (null), the ARTCC's custom procedures, then the supplementary CIFP cycles
+    /// unless the current cycle rules them out.
+    /// </summary>
+    private IEnumerable<(IReadOnlyList<CifpSidProcedure> Sids, Func<CifpSidProcedure, ProcedureSource?> SourceOf)> SidSources(string airportCode)
+    {
+        IReadOnlyList<CifpSidProcedure> currentCycle = GetSids(airportCode);
+        yield return (currentCycle, _ => null);
+        if (TryGetCustomProcedures(airportCode, out CustomAirportProcedures? custom))
+        {
+            yield return (custom.Sids, s => CustomProcedureSource(custom, "SID", s.ProcedureId, airportCode));
+        }
+
+        if (SkipSupplementaryChain(currentCycle.Count, "SID", airportCode))
+        {
+            yield break;
+        }
+
+        foreach (string path in _supplementaryCifpFilePaths)
+        {
+            string label = SupplementarySourceLabel(path);
+            yield return (GetSupplementarySids(path, AirportKey(airportCode)), _ => new ProcedureSource(ProcedureSourceKind.PriorCycle, label));
+        }
+    }
+
     private static CifpSidProcedure? FindSidInList(IReadOnlyList<CifpSidProcedure> sids, string sidId)
     {
         CifpSidProcedure? exact = sids.FirstOrDefault(s => s.ProcedureId.Equals(sidId, StringComparison.OrdinalIgnoreCase));

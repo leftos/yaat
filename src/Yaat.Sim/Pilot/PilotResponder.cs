@@ -2070,6 +2070,12 @@ public static partial class PilotResponder
                 $"fly heading {PhraseologyVerbalizer.HeadingDigits(fh.MagneticHeading)}"
             ),
             OnCourseDeparture => Lit("on course"),
+            OdpDeparture { InitialHeading: { } h } => new PilotSpeechText(
+                $"obstacle departure procedure, heading {PhraseologyVerbalizer.HeadingNumber(h)}",
+                $"obstacle departure procedure, heading {PhraseologyVerbalizer.HeadingDigits(h)}"
+            ),
+            OdpDeparture => Lit("obstacle departure procedure"),
+            VcoaDeparture => Lit("climb in visual conditions over the airport"),
             DirectFixDeparture { Direction: TurnDirection.Left } dfd => new PilotSpeechText(
                 $"turn left direct {dfd.FixName.ToUpperInvariant()}",
                 $"turn left direct {PhraseologyVerbalizer.SpellFix(dfd.FixName)}"
