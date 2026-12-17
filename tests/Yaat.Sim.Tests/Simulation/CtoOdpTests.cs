@@ -688,4 +688,102 @@ public class CtoOdpTests
 
         AssertRefused(ac, "CTO ODP8", "The SPRKS1 departure has no transition for runway 8", null);
     }
+
+    [Fact]
+    public void Auburn7_ReferralOdpWithAnAltitude_NamesTheDepartureBeforeTheClimb()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 MYV");
+
+        CommandResult result = Cto(ac, "CTO ODP7", 5000);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(
+            "Cleared for takeoff runway 7, obstacle departure procedure, flying the YUBBA1 departure, climb and maintain 5,000",
+            result.Message
+        );
+    }
+
+    [Fact]
+    public void SantaRosa14_HeadingInsideTheRange_AssignedAltitudeBelowTheRangeAltitude_IsRefused()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        AssertRefused(
+            ac,
+            "CTO ODP14 200",
+            $"The runway 14 obstacle departure at {AirportOf(ac)} climbs to 2,500; climb and maintain 2,000 is below it",
+            altitude: 2000
+        );
+    }
+
+    [Fact]
+    public void Modesto28L_HeadingAcrossNorth_FliesIt()
+    {
+        AircraftState ac = Spawn("KMOD", "I S P 28L ECA");
+
+        CommandResult result = Cto(ac, "CTO ODP28L 010", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToManual, 10, null, null);
+        Assert.False(leg.JoinsRouteAhead);
+
+        AircraftState north = Spawn("KMOD", "I S P 28L ECA");
+        CommandResult northResult = Cto(north, "CTO ODP28L 360", null);
+        Assert.True(northResult.Success, northResult.Message);
+        Assert.Equal(ProcedureLegType.HeadingToManual, Assert.Single(Climb(north).DepartureProcedureLegs!).Type);
+    }
+
+    [Fact]
+    public void Modesto28L_HeadingOutsideTheRangeAcrossNorth_IsRefused()
+    {
+        AircraftState ac = Spawn("KMOD", "I S P 28L ECA");
+
+        CommandResult result = Cto(ac, "CTO ODP28L 200", null);
+
+        Assert.False(result.Success);
+        Assert.StartsWith(
+            $"Heading 200 is outside the runway 28L obstacle departure at {AirportOf(ac)}: it climbs on a heading between 256 and 109 clockwise",
+            result.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void Auburn7_ReferralOdp_NoDepartureAirportInTheFlightPlan_IsRefused()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 MYV");
+        ac.FlightPlan.Departure = null!;
+
+        AssertRefused(ac, "CTO ODP7", "The YUBBA1 departure needs a departure airport in the flight plan", null);
+    }
+
+    [Fact]
+    public void Truckee29_ReferralOdp_FiledOrdinarySid_DropsItAndFliesTheReferral()
+    {
+        AircraftState ac = Spawn("KTRK", "I S P 29 MOWGL2.FMG");
+        AircraftState plain = Spawn("KTRK", "I S P 29 FMG");
+
+        CommandResult result = Cto(ac, "CTO ODP29", null);
+        Assert.True(Cto(plain, "CTO ODP29", null).Success);
+
+        Assert.True(result.Success, result.Message);
+        InitialClimbPhase climb = Climb(ac);
+        Assert.Equal("TRUCK5", climb.DepartureSidId);
+        Assert.DoesNotContain("MOWGL2", climb.DepartureRoute.Select(t => t.Name));
+        Assert.Equal(Climb(plain).DepartureRoute.Select(t => t.Name), climb.DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void IsSameProcedure_MatchesAnyVersionOfTheReferredSid()
+    {
+        var hence = new Yaat.Sim.Data.Odps.OdpReferralEntry { Name = "HENCE", SidId = "HENCE1" };
+        var unresolved = new Yaat.Sim.Data.Odps.OdpReferralEntry { Name = "SCAGGS ISLAND", SidId = null };
+
+        Assert.True(OdpRouteResolver.IsSameProcedure("HENCE1", hence));
+        Assert.True(OdpRouteResolver.IsSameProcedure("HENCE2", hence));
+        Assert.False(OdpRouteResolver.IsSameProcedure("DECOT1", hence));
+        Assert.True(OdpRouteResolver.IsSameProcedure("SCAGGSISLAND1", unresolved));
+        Assert.False(OdpRouteResolver.IsSameProcedure("HENCE1", null));
+    }
 }

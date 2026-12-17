@@ -67,7 +67,7 @@ internal static class OdpRouteResolver
 
         refusal = RefuseClause(aircraft, clause, odp, place);
         OdpResolution resolution = (refusal is null) ? FlyClause(aircraft, clause, odp, place) : Refused(refusal);
-        refusal = resolution.Refusal ?? RefuseBelowAssigned(clause, assignedAltitude, place) ?? (IsVfr(aircraft) ? OdpVfrRefusal : null);
+        refusal = resolution.Refusal ?? RefuseBelowAssigned(clause, odp, assignedAltitude, place) ?? (IsVfr(aircraft) ? OdpVfrRefusal : null);
         return (refusal is null) ? resolution : Refused(refusal);
     }
 
@@ -141,8 +141,15 @@ internal static class OdpRouteResolver
 
         string[] tokens = ReferralRouteTokens(aircraft, navDb, sid, out int sidTokenIndex);
         DepartureRouteResult? route = DepartureClearanceHandler.BuildSidRoute(aircraft, sid, source, tokens, sidTokenIndex);
-        return (route is null) ? Refused(noTransition) : new OdpResolution(route, null, sid.ProcedureId);
+        return (route is null) ? Refused(NoSidRoute(aircraft, sid.ProcedureId, noTransition)) : new OdpResolution(route, null, sid.ProcedureId);
     }
+
+    /// <summary>
+    /// Why a SID that serves the runway built no route: R20 when the flight plan names no departure airport, else R17
+    /// (<paramref name="noTransition"/>).
+    /// </summary>
+    private static string NoSidRoute(AircraftState aircraft, string sidId, string noTransition) =>
+        string.IsNullOrEmpty(aircraft.FlightPlan.Departure) ? $"The {sidId} departure needs a departure airport in the flight plan" : noTransition;
 
     private static CifpSidProcedure? FindReferralSid(NavigationDatabase navDb, string airport, OdpReferralEntry referral, out ProcedureSource? source)
     {
@@ -158,7 +165,7 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The filed route as <see cref="DepartureClearanceHandler.BuildSidRoute"/> reads it for a referral to <paramref name="sid"/>:
-    /// whole with index 0 when it leads with that SID; else without a leading filed SID, with index -1.
+    /// whole with index 0 when it leads with that SID (any version of it); else without a leading filed SID, with index -1.
     /// </summary>
     private static string[] ReferralRouteTokens(AircraftState aircraft, NavigationDatabase navDb, CifpSidProcedure sid, out int sidTokenIndex)
     {
@@ -169,7 +176,7 @@ internal static class OdpRouteResolver
             return tokens;
         }
 
-        if (string.Equals(filed, sid.ProcedureId, StringComparison.OrdinalIgnoreCase))
+        if (SameBaseName(filed, sid.ProcedureId))
         {
             sidTokenIndex = 0;
             return tokens;
@@ -282,8 +289,8 @@ internal static class OdpRouteResolver
             return null;
         }
 
-        bool charted = navDb.Odps.For(place.Airport)?.Procedures.Any(p => SameSid(p.Referral?.SidId, filed)) ?? false;
-        if ((!charted) || (SameSid(clause.Referral?.SidId, filed)))
+        bool charted = navDb.Odps.For(place.Airport)?.Procedures.Any(p => IsSameProcedure(filed, p.Referral)) ?? false;
+        if ((!charted) || (IsSameProcedure(filed, clause.Referral)))
         {
             return null;
         }
@@ -292,7 +299,19 @@ internal static class OdpRouteResolver
         return (clause.Referral is { } referral) ? $"{lead} the {referral.SidId ?? referral.Name} departure" : $"{lead} not the {filed} departure";
     }
 
-    private static bool SameSid(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether the SID <paramref name="sidId"/> is the procedure <paramref name="referral"/> names, in any version: the ids compare
+    /// equal with their version digits stripped, the referral's name (spaces removed) standing in for an id the export could not
+    /// resolve. False when there is no referral.
+    /// </summary>
+    internal static bool IsSameProcedure(string sidId, OdpReferralEntry? referral)
+    {
+        string? referred = referral?.SidId ?? referral?.Name?.Replace(" ", "", StringComparison.Ordinal);
+        return (referred is not null) && (SameBaseName(sidId, referred));
+    }
+
+    private static bool SameBaseName(string a, string b) =>
+        NavigationDatabase.StripTrailingDigits(a).Equals(NavigationDatabase.StripTrailingDigits(b), StringComparison.OrdinalIgnoreCase);
 
     private static string Unsupported(OdpPlace place, string feature) =>
         $"The runway {place.Runway} obstacle departure at {place.Airport} needs {feature}, which YAAT does not fly yet";
@@ -418,18 +437,28 @@ internal static class OdpRouteResolver
 
     private static int Mod360(int degrees) => ((degrees % 360) + 360) % 360;
 
-    /// <summary>R18 when the clearance's assigned altitude is below the highest at-or-above altitude of the clause's legs.</summary>
-    private static string? RefuseBelowAssigned(OdpProcedure clause, int? assignedAltitude, OdpPlace place)
+    /// <summary>
+    /// R18 when the clearance's assigned altitude is below the highest at-or-above altitude flown: the clause's legs, and the
+    /// range's altitude when a heading inside a range is flown.
+    /// </summary>
+    private static string? RefuseBelowAssigned(OdpProcedure clause, OdpDeparture odp, int? assignedAltitude, OdpPlace place)
     {
         if (assignedAltitude is not { } assigned)
         {
             return null;
         }
 
-        int? climb = clause.Legs.Select(l => l.Altitude?.AtOrAbove?.Feet).Max();
+        int? climb = FlownClimb(clause, odp);
         return ((climb is { } alt) && (assigned < alt))
             ? $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to {alt:N0}; climb and maintain {assigned:N0} is below it"
             : null;
+    }
+
+    /// <summary>The highest at-or-above altitude in feet of the legs flown; null when none gives one.</summary>
+    private static int? FlownClimb(OdpProcedure clause, OdpDeparture odp)
+    {
+        int? range = (odp.InitialHeading is null) ? null : clause.HeadingRange?.Altitude?.AtOrAbove?.Feet;
+        return clause.Legs.Select(l => l.Altitude?.AtOrAbove?.Feet).Append(range).Max();
     }
 
     /// <summary>
@@ -658,9 +687,8 @@ internal static class OdpRouteResolver
 
     private static string RouteWithoutLeadingSid(AircraftState aircraft, NavigationDatabase navDb)
     {
-        string[] tokens = (aircraft.FlightPlan.Route ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        bool leadingSid = (tokens.Length > 0) && (FiledProcedureLookup.FindSid(navDb, aircraft.FlightPlan.Departure, tokens[0]) is not null);
-        return string.Join(' ', leadingSid ? tokens[1..] : tokens);
+        string[] tokens = RouteTokens(aircraft);
+        return string.Join(' ', (LeadingFiledSid(aircraft, navDb, tokens) is null) ? tokens : tokens[1..]);
     }
 
     private static void AddDestination(AircraftState aircraft, NavigationDatabase navDb, List<NavigationTarget> targets)

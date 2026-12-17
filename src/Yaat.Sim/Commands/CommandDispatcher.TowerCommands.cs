@@ -276,16 +276,25 @@ public static partial class CommandDispatcher
     }
 
     /// <summary>
-    /// The takeoff clearance's message with the departure a referral obstacle departure flies named after it
-    /// (", obstacle departure procedure, flying the YUBBA1 departure"); the result unchanged when it failed or flies no referral.
+    /// The takeoff clearance's message with the departure a referral obstacle departure flies named right after the obstacle
+    /// departure (", obstacle departure procedure, flying the YUBBA1 departure, climb and maintain 5,000"); the result unchanged
+    /// when it failed or flies no referral.
     /// </summary>
     private static CommandResult WithReferralSuffix(CommandResult result, string? referralSidId) =>
         (result.Success && (referralSidId is not null) && (result.Message is not null))
             ? result with
             {
-                Message = $"{result.Message}, flying the {referralSidId} departure",
+                Message = InsertReferralSuffix(result.Message, referralSidId),
             }
             : result;
+
+    private static string InsertReferralSuffix(string message, string referralSidId)
+    {
+        const string odpSuffix = ", obstacle departure procedure";
+        string referral = $", flying the {referralSidId} departure";
+        int at = message.IndexOf(odpSuffix, StringComparison.Ordinal);
+        return (at < 0) ? message + referral : message.Insert(at + odpSuffix.Length, referral);
+    }
 
     private static CommandResult? TryApplyTowerCommandCore(
         ParsedCommand command,
