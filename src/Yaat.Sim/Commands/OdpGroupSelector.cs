@@ -39,7 +39,7 @@ internal static partial class OdpGroupSelector
     /// not fly yet) when a group that is not the fallback has neither a sector nor a direction word, null alone (no branch for the
     /// route) when no group matches and none is the fallback. A clause with no groups flies all its legs.
     /// </summary>
-    internal static OdpPath? Select(AircraftState aircraft, OdpProcedure clause, string airport, out string? unreadable)
+    internal static OdpPath? Select(OdpRequest request, OdpProcedure clause, string airport, out string? unreadable)
     {
         unreadable = null;
         if (clause.Groups.Count == 0)
@@ -54,11 +54,11 @@ internal static partial class OdpGroupSelector
         }
 
         int shared = LegRanges(GroupLegs(clause), clause.Legs.Count, 0).Shared;
-        double? course = CourseOfFlight(aircraft, clause.Legs, shared, airport);
+        double? course = CourseOfFlight(request, clause.Legs, shared, airport);
         int chosen = Choose(clause.Groups, course);
         if (Log.IsEnabled(LogLevel.Debug))
         {
-            Log.LogDebug("{Callsign} ODP: course of flight {Course}, group {Group}", aircraft.Callsign, course, chosen);
+            Log.LogDebug("{Callsign} ODP: course of flight {Course}, group {Group}", request.Callsign, course, chosen);
         }
 
         return (chosen < 0) ? null : GroupPath(clause, chosen, shared);
@@ -128,10 +128,10 @@ internal static partial class OdpGroupSelector
     /// The course of flight from the anchor, the last of the first <paramref name="shared"/> legs with a fix, else the airport;
     /// null when the route gives no fix ahead of it or the anchor has no position.
     /// </summary>
-    private static double? CourseOfFlight(AircraftState aircraft, IReadOnlyList<OdpLegEntry> legs, int shared, string airport)
+    private static double? CourseOfFlight(OdpRequest request, IReadOnlyList<OdpLegEntry> legs, int shared, string airport)
     {
         (string? name, LatLon? anchor) = Anchor(legs, shared, airport);
-        List<NavigationTarget> ahead = OdpRouteResolver.RouteFixesAhead(aircraft, name, out _);
+        List<NavigationTarget> ahead = OdpRouteResolver.RouteFixesAhead(request, name, out _);
         if ((anchor is not { } from) || (ahead.Count == 0))
         {
             return null;

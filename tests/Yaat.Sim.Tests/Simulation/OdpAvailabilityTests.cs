@@ -1,0 +1,132 @@
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation;
+
+namespace Yaat.Sim.Tests.Simulation;
+
+/// <summary>
+/// YAAT-3897: <see cref="OdpAvailability"/> judges <c>CTO ODPnn</c> and <c>CTO VCOAnn</c> as the sim does, without building a
+/// route, on the airports and runways <see cref="CtoOdpTests"/> stages: each case's outcome, refusal text included, is the one
+/// CtoOdpTests asserts for the matching command. No ZOA clause codes heading-range alternatives, so
+/// <see cref="OdpRouteResolver.HeadingAccepted"/>'s alternatives are proven only through the sim's own refusal path (CtoOdpTests).
+/// </summary>
+public class OdpAvailabilityTests
+{
+    public OdpAvailabilityTests() => TestVnasData.EnsureInitialized();
+
+    private static AircraftState Spawn(string airport, string spawn)
+    {
+        (SpawnRequest? request, string? parseError) = SpawnParser.Parse(spawn);
+        Assert.Null(parseError);
+        Assert.NotNull(request);
+        (AircraftState? ac, string? error) = AircraftGenerator.Generate(
+            request,
+            primaryAirportId: airport,
+            existingAircraft: [],
+            groundLayout: null,
+            rng: new Random(42),
+            new BeaconCodePool()
+        );
+        Assert.True(ac is not null, error);
+        ac.Phases!.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+        return ac;
+    }
+
+    private static string AirportOf(AircraftState ac) => ac.Phases!.AssignedRunway?.AirportId ?? ac.FlightPlan.Departure;
+
+    /// <summary>As CtoOdpTests.SantaRosa14: <c>CTO ODP14 200</c> flies, <c>CTO ODP14 090</c> is refused as outside 110-315.</summary>
+    [Fact]
+    public void SantaRosa14_HeadingRange_IsAccepted_WithItsRange()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "14");
+
+        Assert.True(check.Accepted, check.Refusal);
+        Assert.Equal(OdpOfferKind.HeadingRange, check.Offer!.Kind);
+        Assert.Equal(new OdpHeadingSpan(110, 315, true), check.Offer.HeadingRange!.Main);
+        Assert.Empty(check.Offer.HeadingRange.Alternatives);
+        Assert.True(OdpAvailability.HeadingAccepted(check.Offer, 200));
+        Assert.False(OdpAvailability.HeadingAccepted(check.Offer, 90));
+    }
+
+    /// <summary>As CtoOdpTests' KAUN 7 cases: <c>CTO ODP7</c> flies the YUBBA1 departure.</summary>
+    [Fact]
+    public void Auburn7_Referral_IsAccepted_NamingYubba1()
+    {
+        AircraftState ac = Spawn("KAUN", "I S P 7 MYV");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "7");
+
+        Assert.True(check.Accepted, check.Refusal);
+        Assert.Equal(new OdpOffer(OdpOfferKind.Referral, "YUBBA1", null), check.Offer);
+    }
+
+    /// <summary>As CtoOdpTests.Stockton_NoOdpFile_IsRefused.</summary>
+    [Fact]
+    public void Stockton29R_NoClause_IsNotAccepted()
+    {
+        AircraftState ac = Spawn("KSCK", "I S P 29R ECA");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "29R");
+
+        Assert.False(check.Accepted);
+        Assert.Null(check.Offer);
+        Assert.Equal($"No obstacle departure procedure is coded for {AirportOf(ac)}", check.Refusal);
+    }
+
+    /// <summary>As CtoOdpTests.Merced31_VfrAircraft_IsRefused and Merced31_SvfrAircraft_IsRefusedAsVfr.</summary>
+    [Theory]
+    [InlineData("VFR")]
+    [InlineData("SVFR")]
+    public void Merced31_VfrOrSvfr_IsNotAccepted(string rules)
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+        Assert.True(OdpAvailability.Odp(OdpRequest.From(ac), "31").Accepted);
+        ac.FlightPlan.FlightRules = rules;
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "31");
+
+        Assert.False(check.Accepted);
+        Assert.Equal(OdpRouteResolver.OdpVfrRefusal, check.Refusal);
+    }
+
+    /// <summary>As CtoOdpTests.ReidHillview31L_FiledTheOtherRunwaysChartedOdp_IsRefusedNamingIt.</summary>
+    [Fact]
+    public void ReidHillview31L_FiledTheOtherRunwaysChartedOdp_IsNotAccepted()
+    {
+        AircraftState ac = Spawn("KRHV", "I S P 31L HENCE1.SJC");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "31L");
+
+        Assert.False(check.Accepted);
+        Assert.Equal($"HENCE1 is filed; the runway 31L obstacle departure at {AirportOf(ac)} is the DECOT1 departure", check.Refusal);
+    }
+
+    /// <summary>As CtoOdpTests.Merced_Vcoa13_Published_IsRefusedUntilFlown: published, not flown yet.</summary>
+    [Fact]
+    public void Merced13_Vcoa_IsNotAccepted_UntilFlown()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+
+        VcoaCheck check = OdpAvailability.Vcoa(OdpRequest.From(ac), "13");
+
+        Assert.False(check.Accepted);
+        Assert.Equal($"YAAT does not fly the runway 13 VCOA at {AirportOf(ac)} yet", check.Refusal);
+        Assert.False(string.IsNullOrEmpty(check.Airport));
+        Assert.NotNull(check.AtOrAbove);
+    }
+
+    /// <summary>As CtoOdpTests.Merced_Vcoa31_NonePublished_IsRefused.</summary>
+    [Fact]
+    public void Merced31_Vcoa_NonePublished_IsNotAccepted()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+
+        VcoaCheck check = OdpAvailability.Vcoa(OdpRequest.From(ac), "31");
+
+        Assert.Equal(new VcoaCheck($"No VCOA is published for runway 31 at {AirportOf(ac)}", null, null), check);
+    }
+}

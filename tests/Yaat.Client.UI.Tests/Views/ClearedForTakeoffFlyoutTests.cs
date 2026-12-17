@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -654,5 +655,170 @@ public class ClearedForTakeoffFlyoutTests
         top.MouseDown(centre, MouseButton.Left);
         top.MouseUp(centre, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static AircraftModel DepartureAt(string airport, string runway, string rules, string route) =>
+        new()
+        {
+            Callsign = Callsign,
+            IsOnGround = true,
+            CurrentPhase = "LinedUpAndWaiting",
+            FlightRules = rules,
+            AircraftType = "C172",
+            AssignedRunway = runway,
+            Departure = airport,
+            Destination = "KSFO",
+            Route = route,
+        };
+
+    private static MenuItem FlyoutAt(AircraftModel aircraft)
+    {
+        TestVnasData.EnsureInitialized();
+        var host = new RecordingMenuHost("");
+        MenuItem? cto = MenuCatalog.Get(MenuIds.TowerClearedForTakeoff).Build(aircraft, Context(VfrCommandsForIfr.None), host);
+        Assert.NotNull(cto);
+        Assert.Equal($"Cleared for takeoff {aircraft.AssignedRunway}", cto.Header as string);
+        cto.Tag = host;
+        return cto;
+    }
+
+    private static bool IsProcedureRow(string line) =>
+        line.StartsWith("ODP", StringComparison.Ordinal)
+        || line.StartsWith("VCOA", StringComparison.Ordinal)
+        || line.StartsWith("Obstacle departure", StringComparison.Ordinal);
+
+    /// <summary>
+    /// YAAT-3897: KSTS 14 climbs on a heading between 110 and 315. KSTS publishes a SID for 14, so the ODP row stays right after
+    /// Fly runway heading. The runway's VCOA is not offered: the sim refuses <c>CTO VCOA14</c> until it flies it.
+    /// </summary>
+    [AvaloniaFact]
+    public void Odp_HeadingRange_SidPublishedForTheRunway_StaysAfterFlyRunwayHeading()
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt("KSTS", "14", "IFR", "ENI"));
+
+        Assert.Equal(
+            [
+                "Cleared for takeoff — CTO",
+                "Fly heading — CTO ···",
+                "Fly runway heading — CTO RH",
+                "ODP: heading 110–315 — CTO ODP14 ···",
+                "---",
+                "Custom — CTO",
+            ],
+            Outline(flyout)
+        );
+        Assert.DoesNotContain(Outline(flyout), line => line.StartsWith("VCOA", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// KMER 31's ODP is coded legs. With no SID filed and none published for 31, the ODP row is the pilot's only published way
+    /// out, so it leads, right after Cleared for takeoff.
+    /// </summary>
+    [AvaloniaFact]
+    public void Odp_Legs_NoSidFiledOrPublished_LeadsRightAfterClearedForTakeoff()
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt("KMER", "31", "IFR", "FRA"));
+
+        Assert.Equal(
+            [
+                "Cleared for takeoff — CTO",
+                "Obstacle departure — CTO ODP31",
+                "Fly heading — CTO ···",
+                "Fly runway heading — CTO RH",
+                "---",
+                "Custom — CTO",
+            ],
+            Outline(flyout)
+        );
+        Assert.Equal("CTO ODP31", SendOf(flyout, "Obstacle departure"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("090")]
+    [InlineData("316")]
+    public void Odp_HeadingBox_EmptyOrOutsideTheRange_CannotSend_AndIsMarkedInvalid(string typed)
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt("KSTS", "14", "IFR", "ENI"));
+        TakeoffFlyoutRow odp = Row(flyout, "ODP: heading 110–315");
+        Control view = TakeoffFlyoutRowTemplate.Instance.Build(odp)!;
+        TextBox box = view.GetLogicalDescendants().OfType<TextBox>().Single();
+
+        box.Text = typed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(odp.CanSend);
+        Assert.Equal("CTO ODP14 ···", odp.ShownCommand);
+        Assert.True(odp.IsInputInvalid);
+        Assert.True(DataValidationErrors.GetHasErrors(box));
+        Assert.Equal("110–315", box.PlaceholderText);
+        Assert.True(RowItem(flyout, "ODP: heading 110–315").StaysOpenOnClick);
+    }
+
+    [AvaloniaFact]
+    public void Odp_HeadingBox_InsideTheRange_Sends()
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt("KSTS", "14", "IFR", "ENI"));
+        TakeoffFlyoutRow odp = Row(flyout, "ODP: heading 110–315");
+        Control view = TakeoffFlyoutRowTemplate.Instance.Build(odp)!;
+        TextBox box = view.GetLogicalDescendants().OfType<TextBox>().Single();
+
+        box.Text = "200";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(DataValidationErrors.GetHasErrors(box));
+        Assert.Equal("CTO ODP14 200", SendOf(flyout, "ODP: heading 110–315"));
+    }
+
+    /// <summary>
+    /// KAUN 7's ODP is "use the YUBBA1 departure", which KAUN publishes for runway 7: the aircraft has a published way out, so the
+    /// ODP row stays right after Fly runway heading.
+    /// </summary>
+    [AvaloniaFact]
+    public void Odp_Referral_SidPublishedForTheRunway_StaysAfterFlyRunwayHeading()
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt("KAUN", "7", "IFR", "MYV"));
+
+        Assert.Equal(
+            [
+                "Cleared for takeoff — CTO",
+                "Fly heading — CTO ···",
+                "Fly runway heading — CTO RH",
+                "ODP: YUBBA1 departure — CTO ODP7",
+                "---",
+                "Custom — CTO",
+            ],
+            Outline(flyout)
+        );
+        Assert.Equal("CTO ODP7", SendOf(flyout, "ODP: YUBBA1 departure"));
+    }
+
+    /// <summary>The sim refuses <c>CTO ODP</c> to a VFR or SVFR aircraft, and KSCK codes no obstacle departure: no ODP row.</summary>
+    [AvaloniaTheory]
+    [InlineData("KSTS", "14", "VFR")]
+    [InlineData("KSTS", "14", "SVFR")]
+    [InlineData("KSCK", "29R", "IFR")]
+    public void Odp_RefusedBySim_ShowsNoProcedureRow(string airport, string runway, string rules)
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt(airport, runway, rules, "ENI"));
+
+        Assert.DoesNotContain(Outline(flyout), IsProcedureRow);
+    }
+
+    /// <summary>
+    /// KTVL publishes its SIDs (EDGGE1, RICHY7) for runway 36 only, and runway 18's ODP is coded legs. Filed with no SID, the ODP
+    /// row leads; filed with EDGGE1, the aircraft has a SID to fly, so the row stays right after Fly runway heading.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("", true)]
+    [InlineData("EDGGE1", false)]
+    public void Odp_FiledSid_KeepsTheRowAfterFlyRunwayHeading(string route, bool leads)
+    {
+        MenuItem flyout = FlyoutAt(DepartureAt("KTVL", "18", "IFR", route));
+        string odp = "Obstacle departure — CTO ODP18";
+        string[] rows = ["Cleared for takeoff — CTO", "Fly heading — CTO ···", "Fly runway heading — CTO RH"];
+        string[] expected = leads ? [rows[0], odp, rows[1], rows[2]] : [.. rows, odp];
+
+        Assert.Equal([.. expected, "---", "Custom — CTO"], Outline(flyout));
     }
 }
