@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "airport": "DUP",
+  "icao": null,
+  "artcc": "ZZZ",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "28",
+      "text": "Rwy 28, climb heading 100 to 1000 before turning.",
+      "status": "parsed",
+      "guards": [],
+      "legs": [
+        {
+          "type": "VA",
+          "heading": 280,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          }
+        }
+      ],
+      "onCourse": true
+    }
+  ]
+}

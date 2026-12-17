@@ -45,12 +45,11 @@ public static class OdpLoader
 
     /// <summary>
     /// Indexes every <c>{artccsBaseDir}/{ARTCC}/Odps/*.json</c> by its file name, through <paramref name="airportKey"/>
-    /// (<see cref="NavigationDatabase.NormalizeAirport"/> when null), in the ordinal order of the files' relative paths. A second file
+    ///, in the ordinal order of the files' relative paths. A second file
     /// for an airport is warned and skipped. A missing directory gives an empty catalog and no warning.
     /// </summary>
-    public static OdpCatalog LoadAll(string artccsBaseDir, Func<string, string>? airportKey = null)
+    public static OdpCatalog LoadAll(string artccsBaseDir, Func<string, string> airportKey)
     {
-        airportKey ??= NavigationDatabase.NormalizeAirport;
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var warnings = new List<string>();
         foreach (string path in OdpFilesInLoadOrder(artccsBaseDir))
@@ -103,7 +102,7 @@ public static class OdpLoader
             return null;
         }
 
-        List<OdpProcedureEntry> entries = file.Procedures ?? [];
+        IReadOnlyList<OdpProcedureEntry> entries = file.Procedures ?? [];
         var procedures = new List<OdpProcedure>(entries.Count);
         for (int i = 0; i < entries.Count; i++)
         {
@@ -134,8 +133,8 @@ public static class OdpLoader
             return null;
         }
 
-        List<OdpLegEntry> legs = entry.Legs ?? [];
-        List<string> guards = entry.Guards ?? [];
+        IReadOnlyList<OdpLegEntry> legs = entry.Legs ?? [];
+        IReadOnlyList<string> guards = entry.Guards ?? [];
         bool legsValid = LegsAreValid(legs, i, filePath, warnings);
         return new OdpProcedure
         {
@@ -175,7 +174,7 @@ public static class OdpLoader
     }
 
     /// <summary>Whether every leg is valid, warning once for each leg that is not.</summary>
-    private static bool LegsAreValid(List<OdpLegEntry> legs, int i, string filePath, List<string> warnings)
+    private static bool LegsAreValid(IReadOnlyList<OdpLegEntry> legs, int i, string filePath, List<string> warnings)
     {
         bool valid = true;
         for (int j = 0; j < legs.Count; j++)
@@ -198,7 +197,7 @@ public static class OdpLoader
             return $"has unknown type '{leg.Type}'";
         }
 
-        if (leg.Heading is { } heading && heading is < 1 or > 360)
+        if ((leg.Heading is { } heading) && (heading is < 1 or > 360))
         {
             return $"heading {heading} is outside 1-360";
         }

@@ -4,7 +4,10 @@ using Yaat.Sim.Data.Odps;
 
 namespace Yaat.Sim.Tests.Data;
 
-/// <summary>The committed ZOA obstacle departure files (<c>Data/ARTCCs/ZOA/Odps</c>) read through <see cref="OdpLoader"/> and <see cref="OdpCatalog"/>.</summary>
+/// <summary>
+/// The committed ZOA obstacle departure files (<c>Data/ARTCCs/ZOA/Odps</c>) and the warning fixtures (<c>TestData/Odps</c>), read
+/// through <see cref="OdpLoader"/> and <see cref="OdpCatalog"/>.
+/// </summary>
 public sealed class OdpLoaderTests
 {
     private static readonly string ShippedArtccs = Path.Combine(AppContext.BaseDirectory, "Data", "ARTCCs");
@@ -65,7 +68,7 @@ public sealed class OdpLoaderTests
     {
         TestVnasData.EnsureInitialized();
         NavigationDatabase navDb = NavigationDatabase.Instance;
-        OdpCatalog catalog = OdpLoader.LoadAll(ShippedArtccs);
+        OdpCatalog catalog = OdpLoader.LoadAll(ShippedArtccs, NavigationDatabase.NormalizeAirport);
         var unresolved = new List<string>();
 
         Assert.NotEmpty(catalog.AirportIds);
@@ -75,7 +78,7 @@ public sealed class OdpLoaderTests
             Assert.NotNull(airport);
             foreach (OdpProcedure procedure in airport.Procedures.Where(p => p.Status == "parsed"))
             {
-                IEnumerable<string> idents = procedure.Legs.Select(leg => leg.Fix?.Ident).OfType<string>();
+                IEnumerable<string> idents = procedure.Legs.SelectMany(leg => new[] { leg.Fix?.Ident, leg.Navaid, leg.Fix?.Navaid }).OfType<string>();
                 unresolved.AddRange(idents.Where(ident => !Resolves(navDb, ident)).Select(ident => $"{id} {procedure.Runway} {ident}"));
             }
         }
@@ -87,14 +90,108 @@ public sealed class OdpLoaderTests
     [Fact]
     public void BadFile_WarnsNotAnOdpFile()
     {
-        string path = Path.Combine(FixtureArtccs, "ZZZ", "Odps", "BAD.json");
-        OdpCatalog catalog = OdpLoader.LoadAll(FixtureArtccs);
+        string path = FixturePath("ZZZ", "BAD");
+        OdpCatalog catalog = LoadFixtures();
 
         Assert.Null(catalog.For("BAD"));
 
-        Assert.Equal([$"{path}: not an ODP file (expected schema 1 with an airport)"], catalog.Warnings);
+        Assert.Equal([$"{path}: not an ODP file (expected schema 1 with an airport)"], WarningsFor(catalog, path));
+    }
+
+    [Fact]
+    public void BadRunway_WarnsAndSkipsTheClause()
+    {
+        string path = FixturePath("ZZA", "RWY");
+        OdpCatalog catalog = LoadFixtures();
+
+        OdpAirport? airport = catalog.For("RWY");
+
+        Assert.NotNull(airport);
+        Assert.Equal(["10"], airport.Procedures.Select(p => p.Runway));
+        Assert.Equal([$"{path}: procedure 0 runway '37' is not a runway designator or ALL, skipped"], WarningsFor(catalog, path));
+    }
+
+    [Fact]
+    public void UnknownLegType_WarnsAndMarksUncoded()
+    {
+        string path = FixturePath("ZZB", "TYP");
+        AssertSingleUncodedClause("TYP", path, $"{path}: procedure 0 leg 0 has unknown type 'XX', procedure marked uncoded");
+    }
+
+    [Fact]
+    public void HeadingOutsideRange_WarnsAndMarksUncoded()
+    {
+        string path = FixturePath("ZZC", "HDG");
+        AssertSingleUncodedClause("HDG", path, $"{path}: procedure 0 leg 0 heading 400 is outside 1-360, procedure marked uncoded");
+    }
+
+    [Fact]
+    public void UnknownAltitudeSymbol_WarnsAndMarksUncoded()
+    {
+        string path = FixturePath("ZZD", "ALT");
+        AssertSingleUncodedClause(
+            "ALT",
+            path,
+            $"{path}: procedure 0 leg 0 altitude 'MEB' is neither feet nor a known symbol, procedure marked uncoded"
+        );
+    }
+
+    [Fact]
+    public void DuplicateAirport_WarnsAndKeepsTheFirstFile()
+    {
+        string first = FixturePath("ZZE", "DUP");
+        string second = FixturePath("ZZF", "DUP");
+        OdpCatalog catalog = LoadFixtures();
+
+        Assert.Equal(first, catalog.For("DUP")?.SourceFile);
+        Assert.Equal([$"{second}: airport DUP is already loaded from {first}, skipped"], WarningsFor(catalog, second));
+    }
+
+    [Fact]
+    public void UnreadableJson_WarnsFailedToParse()
+    {
+        string path = FixturePath("ZZG", "BRK");
+        OdpCatalog catalog = LoadFixtures();
+
+        Assert.Null(catalog.For("BRK"));
+
+        string warning = Assert.Single(WarningsFor(catalog, path));
+        Assert.StartsWith($"Failed to parse {path}: ", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClauseWithGuards_IsNotCodedAndWarnsNothing()
+    {
+        string path = FixturePath("ZZH", "GRD");
+        OdpCatalog catalog = LoadFixtures();
+
+        OdpAirport? airport = catalog.For("GRD");
+
+        Assert.NotNull(airport);
+        OdpProcedure clause = Assert.Single(airport.Procedures);
+        Assert.False(clause.IsCoded);
+        Assert.Empty(WarningsFor(catalog, path));
+    }
+
+    private static OdpCatalog LoadFixtures() => OdpLoader.LoadAll(FixtureArtccs, NavigationDatabase.NormalizeAirport);
+
+    private static string FixturePath(string artcc, string airport) => Path.Combine(FixtureArtccs, artcc, "Odps", $"{airport}.json");
+
+    private static string[] WarningsFor(OdpCatalog catalog, string path) =>
+        [.. catalog.Warnings.Where(w => w.Contains(path, StringComparison.Ordinal))];
+
+    /// <summary>The fixture airport has one clause, marked uncoded, and its file gave exactly <paramref name="expected"/>.</summary>
+    private static void AssertSingleUncodedClause(string airportId, string path, string expected)
+    {
+        OdpCatalog catalog = LoadFixtures();
+
+        OdpAirport? airport = catalog.For(airportId);
+
+        Assert.NotNull(airport);
+        Assert.False(Assert.Single(airport.Procedures).IsCoded);
+        Assert.Equal([expected], WarningsFor(catalog, path));
     }
 
     private static bool Resolves(NavigationDatabase navDb, string ident) =>
-        (navDb.GetFixPosition(ident) is not null) || (navDb.GetAirportPosition(ident) is not null);
+        (navDb.GetFixPosition(ident) is not null) || (navDb.GetNavaidName(ident) is not null) || (navDb.GetAirportPosition(ident) is not null);
 }

@@ -111,7 +111,7 @@ internal static partial class DepartureCommandParser
         }
 
         // Bare number: a three-digit heading (001-360), then the altitude. One or two digits are a runway, named only first.
-        if ((mod.Length == 3) && mod.All(char.IsAsciiDigit) && int.TryParse(mod, out int bareNum) && (bareNum >= 1) && (bareNum <= 360))
+        if (TryParseThreeDigitHeading(mod) is { } bareHeading)
         {
             if (!TryResolveTrailingAltitude(tokens, consumed: 1, "CTO", out int? alt, out string? error))
             {
@@ -119,7 +119,7 @@ internal static partial class DepartureCommandParser
             }
 
             return PR.Ok(
-                new ClearedForTakeoffCommand(new FlyHeadingDeparture(new MagneticHeading(bareNum), null), alt)
+                new ClearedForTakeoffCommand(new FlyHeadingDeparture(bareHeading, null), alt)
                 {
                     CautionWakeTurbulence = cautionWakeTurbulence,
                     Immediate = immediate,
@@ -149,7 +149,7 @@ internal static partial class DepartureCommandParser
         }
 
         bool isOdp = match.Groups[1].Value.Equals("ODP", StringComparison.OrdinalIgnoreCase);
-        MagneticHeading? heading = isOdp && (tokens.Length > 1) ? TryParseThreeDigitHeading(tokens[1]) : null;
+        MagneticHeading? heading = (isOdp && (tokens.Length > 1)) ? TryParseThreeDigitHeading(tokens[1]) : null;
         int consumed = heading is null ? 1 : 2;
         if (!TryResolveTrailingAltitude(tokens, consumed, "CTO", out int? alt, out string? error))
         {

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "airport": "GRD",
+  "icao": null,
+  "artcc": "ZZZ",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climb heading 100 to 1000 before turning.",
+      "status": "parsed",
+      "guards": [
+        "a clause the parser could not read"
+      ],
+      "legs": [
+        {
+          "type": "VA",
+          "heading": 100,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          }
+        }
+      ],
+      "onCourse": true
+    }
+  ]
+}

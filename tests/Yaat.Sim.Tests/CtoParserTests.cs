@@ -740,4 +740,45 @@ public class CtoParserTests : IDisposable
             Assert.Equal(departure, DepartureInstruction.FromSnapshot(restored));
         }
     }
+
+    [Fact]
+    public void Cto_SameRunwayThenOdp_IsAccepted()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO 30 ODP30").Value);
+        Assert.Equal(new OdpDeparture("30", null), cto.Departure);
+        Assert.Equal("30", cto.Runway);
+        Assert.Equal("CTO ODP30", CommandDescriber.DescribeCommand(cto));
+    }
+
+    [Fact]
+    public void Cto_OdpWithTowerModifiers_KeepsBoth()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP30 CWT IMM").Value);
+        Assert.Equal(new OdpDeparture("30", null), cto.Departure);
+        Assert.Equal("30", cto.Runway);
+        Assert.True(cto.CautionWakeTurbulence);
+        Assert.True(cto.Immediate);
+        Assert.Equal("CTO ODP30 CWT IMM", CommandDescriber.DescribeCommand(cto));
+    }
+
+    [Fact]
+    public void Cto_VcoaWithAltitude_CarriesTheAltitude()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO VCOA30 50").Value);
+        Assert.Equal(new VcoaDeparture("30"), cto.Departure);
+        Assert.Equal(5000, cto.AssignedAltitude);
+        Assert.Equal("CTO VCOA30 5000", CommandDescriber.DescribeCommand(cto));
+    }
+
+    [Fact]
+    public void Cto_OdpHeading360_RendersAndRoundTripsAs360()
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP15 360").Value);
+        Assert.Equal("CTO ODP15 360", CommandDescriber.DescribeCommand(cto));
+
+        string json = JsonSerializer.Serialize(cto.Departure.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = DepartureInstruction.FromSnapshot(JsonSerializer.Deserialize<DepartureInstructionDto>(json, RecordingJsonOptions.Default)!);
+        Assert.Equal(cto.Departure, restored);
+        Assert.Equal("CTO ODP15 360", CommandDescriber.DescribeCommand(cto with { Departure = restored }));
+    }
 }

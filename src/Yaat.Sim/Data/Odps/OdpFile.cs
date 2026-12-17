@@ -28,7 +28,7 @@ public sealed class OdpFile
     public string? Volume { get; init; }
 
     /// <summary>One entry per clause of the airport's procedure text, in clause order.</summary>
-    public List<OdpProcedureEntry>? Procedures { get; init; }
+    public IReadOnlyList<OdpProcedureEntry>? Procedures { get; init; }
 }
 
 /// <summary>One clause of an airport's obstacle departure procedure: the runway it serves, its text and its coded legs.</summary>
@@ -47,13 +47,13 @@ public sealed class OdpProcedureEntry
     public string? Status { get; init; }
 
     /// <summary>The parser's guards; a non-empty list means the clause is not fully coded.</summary>
-    public List<string>? Guards { get; init; }
+    public IReadOnlyList<string>? Guards { get; init; }
 
     /// <summary>The text the parser did not read.</summary>
     public string? Unparsed { get; init; }
 
     /// <summary>The coded legs, as ARINC 424 path terminators.</summary>
-    public List<OdpLegEntry>? Legs { get; init; }
+    public IReadOnlyList<OdpLegEntry>? Legs { get; init; }
 
     /// <summary>Whether the clause ends by proceeding on course.</summary>
     public bool OnCourse { get; init; }
@@ -68,7 +68,7 @@ public sealed class OdpProcedureEntry
     public OdpHeadingRangeEntry? HeadingRange { get; init; }
 
     /// <summary>Further valid heading ranges a note names.</summary>
-    public List<OdpHeadingRangeEntry>? HeadingRangeAlternatives { get; init; }
+    public IReadOnlyList<OdpHeadingRangeEntry>? HeadingRangeAlternatives { get; init; }
 
     /// <summary>The assigned heading the clause ends on, or null.</summary>
     public OdpAssignedHeadingEntry? AssignedHeading { get; init; }
@@ -83,28 +83,28 @@ public sealed class OdpProcedureEntry
     public bool OrNextClause { get; init; }
 
     /// <summary>The alternative routes the clause names, verbatim.</summary>
-    public List<string>? Alternatives { get; init; }
+    public IReadOnlyList<string>? Alternatives { get; init; }
 
     /// <summary>The alternative fixes the clause names, verbatim.</summary>
-    public List<JsonElement>? AlternativeFixes { get; init; }
+    public IReadOnlyList<JsonElement>? AlternativeFixes { get; init; }
 
     /// <summary>The leg groups chosen by direction or route.</summary>
-    public List<OdpGroupEntry>? Groups { get; init; }
+    public IReadOnlyList<OdpGroupEntry>? Groups { get; init; }
 
     /// <summary>The clause-level crossing restrictions.</summary>
-    public List<OdpCrossingEntry>? Crossings { get; init; }
+    public IReadOnlyList<OdpCrossingEntry>? Crossings { get; init; }
 
     /// <summary>The altitudes that depend on the route flown after a fix.</summary>
-    public List<OdpRouteAltitudeEntry>? RouteAltitudes { get; init; }
+    public IReadOnlyList<OdpRouteAltitudeEntry>? RouteAltitudes { get; init; }
 
     /// <summary>The airway minimums for each fix carrying a symbolic altitude.</summary>
-    public List<OdpMinimumAltitudeEntry>? MinimumAltitudes { get; init; }
+    public IReadOnlyList<OdpMinimumAltitudeEntry>? MinimumAltitudes { get; init; }
 
     /// <summary>The clause's climb in visual conditions over the airport, or null.</summary>
     public OdpVcoaEntry? Vcoa { get; init; }
 
     /// <summary>Every other note, verbatim, each a one-key object.</summary>
-    public List<Dictionary<string, JsonElement>>? Notes { get; init; }
+    public IReadOnlyList<IReadOnlyDictionary<string, JsonElement>>? Notes { get; init; }
 }
 
 /// <summary>One coded leg: an ARINC 424 path terminator and its fields.</summary>
@@ -318,7 +318,7 @@ public sealed class OdpMinimumAltitudeEntry
     public string? Symbol { get; init; }
 
     /// <summary>One entry per airway segment leaving the fix.</summary>
-    public List<OdpSegmentEntry>? Segments { get; init; }
+    public IReadOnlyList<OdpSegmentEntry>? Segments { get; init; }
 }
 
 /// <summary>The minimums of one airway segment leaving a fix.</summary>
@@ -353,13 +353,13 @@ public sealed class OdpVcoaEntry
     public string? Text { get; init; }
 
     /// <summary>The coded legs.</summary>
-    public List<OdpLegEntry>? Legs { get; init; }
+    public IReadOnlyList<OdpLegEntry>? Legs { get; init; }
 
     /// <summary>Whether the climb ends by proceeding on course.</summary>
     public bool OnCourse { get; init; }
 
     /// <summary>The VCOA notes, verbatim, each a one-key object.</summary>
-    public List<Dictionary<string, JsonElement>>? Notes { get; init; }
+    public IReadOnlyList<IReadOnlyDictionary<string, JsonElement>>? Notes { get; init; }
 
     /// <summary>The text the parser did not read.</summary>
     public string? Unparsed { get; init; }

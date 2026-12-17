@@ -2077,7 +2077,7 @@ public static class CommandDescriber
         string alt = cto.AssignedAltitude is not null ? $" {cto.AssignedAltitude}" : "";
         string cwt = cto.CautionWakeTurbulence ? " CWT" : "";
         string imm = cto.Immediate ? " IMM" : "";
-        string runway = (cto.Runway is { } named) && (named != cto.Departure.ObstacleDepartureRunway) ? $" {named}" : "";
+        string runway = ((cto.Runway is { } named) && (named != cto.Departure.ObstacleDepartureRunway)) ? $" {named}" : "";
 
         return $"CTO{runway}{suffix}{alt}{cwt}{imm}";
     }

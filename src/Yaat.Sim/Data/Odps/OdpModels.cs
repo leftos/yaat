@@ -38,7 +38,7 @@ public sealed class OdpAirport
     /// </summary>
     public IReadOnlyList<OdpProcedure> ClausesFor(string runway)
     {
-        string? designator = RunwayArgument.TryParse(runway?.Trim());
+        string? designator = RunwayArgument.TryParse(runway.Trim());
         if (designator is null)
         {
             return [];
@@ -131,7 +131,7 @@ public sealed class OdpProcedure
     public OdpVcoaEntry? Vcoa { get; init; }
 
     /// <summary>Every other note, verbatim.</summary>
-    public required IReadOnlyList<Dictionary<string, JsonElement>> Notes { get; init; }
+    public required IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Notes { get; init; }
 }
 
 /// <summary>
