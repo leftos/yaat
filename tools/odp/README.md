@@ -241,3 +241,52 @@ uv run --with pdfplumber==0.11.11 pytest tools/tests/test_parse_textual_odps.py
 ```
 
 Every clause text in the tests is copied from the cycle 2612 extractor output. Each shape has rows from two airports (or one, with the reason above), and the non-example rows are neighbouring real texts a rule must not match.
+
+## Export into the ARTCC sidecars
+
+```
+uv run tools/odp/build_textual_odps.py export --legs <parse out>/<cycle> --artcc ZOA [--artcc ZLA ...] [--cache-dir .tmp/odp] --out src/Yaat.Sim/Data/ARTCCs
+```
+
+The export (`odp_export.py`) reads every `<VOL>.legs.json` of a parse cycle directory and writes one `<out>/<ARTCC>/Odps/<FAA ident>.json` per airport the named ARTCCs are responsible for. A file in a named ARTCC's `Odps` folder that the run did not write is deleted and listed. Output is UTF-8, LF, 2-space indent and fixed key order, so two runs over the same input are byte-identical.
+
+### NASR
+
+`nasr.py` reads the FAA 28-day NASR CSV subscription of the cycle's effective date, `https://nfdc.faa.gov/webContent/28DaySub/extra/<DD>_<Mon>_<YYYY>_CSV.zip` (cycle 2612 is `26_Nov_2026_CSV.zip`). It is downloaded once into `<cache-dir>/<cycle>/` and reused; nfdc answers 503 to the default urllib User-Agent, so the download sends a browser one. Three tables are read:
+
+- `APT_BASE.csv`: `RESP_ARTCC_ID` by `ARPT_ID` decides which ARTCC an airport belongs to (`ICAO_ID` is accepted too).
+- `AWY_SEG_ALT.csv`: the airway segments that leave a fix. A row whose `FROM_POINT` is the fix leads toward its `TO_POINT` with `MIN_ENROUTE_ALT`; a row whose `TO_POINT` is the fix leads toward its `FROM_POINT` with `MIN_ENROUTE_ALT_OPPOSITE` when one is given, else `MIN_ENROUTE_ALT`. Where only `GPS_MIN_ENROUTE_ALT` is published (T routes), it is the MEA. The MCA is the highest `MIN_CROSS_ALT` (or `MIN_CROSS_ALT_OPPOSITE`) of the same airway whose `MIN_CROSS_ALT_NAV_PT` is the fix and whose direction (`W BND`) is within 90° of the segment's course; a blank direction applies both ways, and no MCA in NASR means none is published. The MOCA is `MIN_OBSTN_CLNC_ALT`.
+- `DP_BASE.csv`: a "Use NAME DEPARTURE" referral resolves to the part before the dot of `DP_COMPUTER_CODE` (`BACHS2.BACHS` gives `BACHS2`) of the rows whose `DP_NAME` equals the name (spaces removed, case ignored) and whose `SERVED_ARPT` lists the airport. A name matching several codes, or none, stays unresolved.
+
+### File
+
+| Field | Meaning |
+|---|---|
+| `schema`, `airport`, `icao`, `artcc`, `cycle`, `volume` | `1`, the FAA ident, the ICAO id or `null`, the ARTCC, and the parse output's cycle and volume. |
+| `procedures` | One per parsed clause, in clause order. |
+
+A procedure keeps the clause's `runway`, `text`, `status`, `guards`, `unparsed` and `legs`, adds `textHash` (the SHA-256 of `text`), and moves the notes the sim flies onto fields: `onCourse`, `onCourseTurn`, `onCourseDirection`, `headingRange`, `headingRangeAlternatives`, `assignedHeading`, `referral` (`{name, sidId}`), `notAuthorised` (`{reason}`), `orNextClause`, `alternatives`, `alternativeFixes`, `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` and `vcoa`. Every other note stays in `notes` as written; `runway_heading` is dropped because a heading leg with `heading: null` already means runway heading.
+
+- Keys are camelCase; leg altitudes are `{atOrAbove, atOrBelow}`, holds `{inboundCourse, turn, side}`.
+- Each leg carries `interceptAfter` (from the `intercept_after` note) and `interceptAirway` (an `intercept_airway` note goes onto the first course leg whose course is null; one with no such leg stays a note).
+- A group is `{kind, when, leg, onCourse, turnOnCourse, cross, sector}`, `kind` being `branch`, `onCourseWhen`, `appliesToCourses` or `legsForOtherCourses`. An `onCourseWhen` group is on course by its own words; `sector` is set for `appliesToCourses`, whose `when` is the direction text.
+- `minimumAltitudes` has one entry per fix and symbol (`MEA`, `MEA/MCA`, `6500/MCA`, …) that an IFR leg, a crossing or a group crossing gives: `{fix, symbol, segments: [{airway, toward, mea, mca, moca}]}`. A leg with no fix names its navaid; a leg with neither has `fix: null`. An entry with no segments is an unknown minimum.
+
+### Summary
+
+One line per ARTCC, then the unresolved referrals, the unknown minimum altitudes and the removed files:
+
+```
+ZOA: <airports> airports, <n> procedures, <n> parsed, <n> referrals (<n> unresolved), <n> minimum altitudes (<n> unknown)
+  unresolved referral <ident> <runway> <name>
+  unknown minimum altitude <ident> <runway> <fix> <symbol>
+  removed <path>
+```
+
+### Tests
+
+```
+uv run --with pdfplumber==0.11.11 pytest tools/tests/test_export_textual_odps.py
+```
+
+The NASR fixtures in `tools/tests/fixtures/odp/nasr/` are row cuts of the cycle 2612 subscription: each table's header and the rows the tests use.

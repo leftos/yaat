@@ -6,6 +6,7 @@
 
     uv run tools/odp/build_textual_odps.py extract --volumes SW-2 SW-4 [--cycle 2612] [--cache-dir .tmp/odp] --out <dir>
     uv run tools/odp/build_textual_odps.py parse --in <extract out>/<cycle> --out <dir>
+    uv run tools/odp/build_textual_odps.py export --legs <parse out>/<cycle> --artcc ZOA [--artcc ...] [--cache-dir .tmp/odp] --out <dir>
 
 Each volume's {VOL}TO.PDF holds the IFR takeoff minimums, textual obstacle departure procedures and
 diverse vector areas of every airport in the volume. The output is one JSON per volume with one
@@ -1828,7 +1829,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     parse = commands.add_parser("parse", help="parse the extracted runway clauses into coded legs")
     parse.add_argument("--in", dest="in_dir", type=Path, required=True, help="the extractor's cycle directory, e.g. <out>/2612")
     parse.add_argument("--out", type=Path, required=True)
+    export = commands.add_parser("export", help="export the parsed clauses into the ARTCC Odps sidecars")
+    export.add_argument("--legs", type=Path, required=True, help="the parse command's cycle directory, e.g. <out>/2612")
+    export.add_argument("--artcc", action="append", required=True, help="an ARTCC to export, e.g. ZOA; repeat for more")
+    export.add_argument("--cache-dir", type=Path, default=Path(".tmp/odp"))
+    export.add_argument("--out", type=Path, required=True, help="the ARTCCs data root, e.g. src/Yaat.Sim/Data/ARTCCs")
     args = parser.parse_args(argv)
+    if args.command == "export":
+        import odp_export  # noqa: PLC0415  (only here: the module tests load this file without tools/odp on sys.path)
+
+        print("\n".join(odp_export.export_command(args.legs, args.artcc, args.cache_dir, args.out)))
+        return
     if args.command == "parse":
         print("\n".join(parse_command(args.in_dir, args.out)))
         return

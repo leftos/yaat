@@ -1,0 +1,376 @@
+"""Export the parsed textual ODPs into the ARTCC sidecars: one `Odps/{FAA ident}.json` per airport.
+
+    uv run tools/odp/build_textual_odps.py export --legs <parse out>/<cycle> --artcc ZOA [--artcc ...] \
+        [--cache-dir .tmp/odp] --out src/Yaat.Sim/Data/ARTCCs
+
+The export reads every `{VOL}.legs.json` the parse command wrote for a cycle, keeps the airports the named
+ARTCCs are responsible for (NASR), maps each clause to the Odps schema (camelCase, notes moved onto the fields
+the sim flies), resolves "Use NAME DEPARTURE" referrals to SID ids and looks up the airway minimums for every
+fix whose altitude is symbolic (MEA, MCA, MOCA). Output is LF, 2-space indent, fixed key order.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+from typing import Any
+
+import nasr
+
+SCHEMA = 1
+GROUP_KINDS = {
+    "branch": "branch",
+    "on_course_when": "onCourseWhen",
+    "applies_to_courses": "appliesToCourses",
+    "legs_for_other_courses": "legsForOtherCourses",
+}
+CONSUMED = frozenset(
+    {
+        "turn_on_course",
+        "on_course_direction",
+        "or_next_clause",
+        "alternative",
+        "alternative_fixes",
+        "cross",
+        "route_altitude",
+        "assigned_heading",
+        "heading_range",
+        "heading_range_alternatives",
+        "not_authorised",
+        "intercept_after",
+        "runway_heading",
+        *GROUP_KINDS,
+    }
+)
+COURSE_LEG_TYPES = frozenset({"CA", "CD", "CF", "CI", "CR", "FM"})
+
+
+def _kind(note: dict[str, Any]) -> str:
+    return next(iter(note))
+
+
+def _values(notes: Sequence[dict[str, Any]], kind: str) -> list[Any]:
+    return [note[kind] for note in notes if _kind(note) == kind]
+
+
+def _first(notes: Sequence[dict[str, Any]], kind: str) -> Any:
+    values = _values(notes, kind)
+    return values[0] if values else None
+
+
+def altitude_record(altitude: dict[str, Any] | None) -> dict[str, Any] | None:
+    """An `{at_or_above, at_or_below}` altitude as `{atOrAbove, atOrBelow}`; feet stay ints, symbols stay strings."""
+    if altitude is None:
+        return None
+    return {"atOrAbove": altitude.get("at_or_above"), "atOrBelow": altitude.get("at_or_below")}
+
+
+def _fix(fix: dict[str, Any] | None) -> dict[str, Any] | None:
+    if fix is None:
+        return None
+    return {"ident": fix.get("ident"), "navaid": fix.get("navaid"), "radial": fix.get("radial"), "dme": fix.get("dme")}
+
+
+def _hold(hold: dict[str, Any] | None) -> dict[str, Any] | None:
+    if hold is None:
+        return None
+    return {"inboundCourse": hold.get("inbound_course"), "turn": hold.get("turn"), "side": hold.get("side")}
+
+
+def leg_record(leg: dict[str, Any]) -> dict[str, Any]:
+    """One parsed leg in the Odps leg schema; `interceptAfter` and `interceptAirway` start unset."""
+    return {
+        "type": leg["type"],
+        "turn": leg["turn"],
+        "heading": leg["heading"],
+        "course": leg["course"],
+        "fix": _fix(leg["fix"]),
+        "navaid": leg["navaid"],
+        "radial": leg["radial"],
+        "dme": leg["dme"],
+        "altitude": altitude_record(leg["altitude"]),
+        "hold": _hold(leg["hold"]),
+        "speedMaxKias": leg["speed_max_kias"],
+        "source": leg["source"],
+        "interceptAfter": False,
+        "interceptAirway": None,
+    }
+
+
+def heading_range_record(heading_range: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A parsed heading range in the Odps shape."""
+    if heading_range is None:
+        return None
+    return {
+        "from": heading_range["from"],
+        "to": heading_range["to"],
+        "clockwise": heading_range["clockwise"],
+        "turn": heading_range.get("turn"),
+        "altitude": altitude_record(heading_range.get("altitude")),
+        "leg": heading_range.get("leg"),
+        "speedMaxKias": heading_range.get("speed_max_kias"),
+    }
+
+
+def _cross(cross: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if cross is None else {"fix": cross["fix"], "atOrAbove": cross["at_or_above"]}
+
+
+def group_record(kind: str, value: dict[str, Any]) -> dict[str, Any]:
+    """A branch, on-course condition, course sector or other-courses note as an Odps group."""
+    sector = {"from": value["from"], "to": value["to"], "clockwise": value["clockwise"]} if "from" in value else None
+    return {
+        "kind": GROUP_KINDS[kind],
+        "when": value.get("when", value.get("text")),
+        "leg": value["leg"],
+        "onCourse": True if kind == "on_course_when" else bool(value.get("on_course")),
+        "turnOnCourse": value.get("turn_on_course"),
+        "cross": _cross(value.get("cross")),
+        "sector": sector,
+    }
+
+
+def _place_intercepts(legs: list[dict[str, Any]], notes: Sequence[dict[str, Any]]) -> set[int]:
+    """Move `intercept_after` and `intercept_airway` onto their legs; return the indices of the airway notes placed."""
+    for value in _values(notes, "intercept_after"):
+        if 0 <= value["leg"] < len(legs):
+            legs[value["leg"]]["interceptAfter"] = True
+    placed = set()
+    open_legs = (leg for leg in legs if leg["type"] in COURSE_LEG_TYPES and leg["course"] is None)
+    for index, note in enumerate(notes):
+        if _kind(note) == "intercept_airway":
+            leg = next(open_legs, None)
+            if leg is not None:
+                leg["interceptAirway"] = note["intercept_airway"]
+                placed.add(index)
+    return placed
+
+
+def _kept_notes(notes: Sequence[dict[str, Any]], placed: set[int]) -> list[dict[str, Any]]:
+    authorised = not _values(notes, "not_authorised")
+    return [
+        note for index, note in enumerate(notes) if _kind(note) not in CONSUMED and index not in placed and (authorised or _kind(note) != "reason")
+    ]
+
+
+def vcoa_record(vcoa: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The clause's visual climb over airport, notes kept verbatim."""
+    if vcoa is None:
+        return None
+    return {
+        "airport": vcoa["airport"],
+        "atOrAbove": vcoa["at_or_above"],
+        "text": vcoa["text"],
+        "legs": [leg_record(leg) for leg in vcoa["legs"]],
+        "onCourse": vcoa["on_course"],
+        "notes": vcoa["notes"],
+        "unparsed": vcoa["unparsed"],
+    }
+
+
+def _not_authorised(notes: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    if not any(_values(notes, "not_authorised")):
+        return None
+    return {"reason": _first(notes, "reason")}
+
+
+def _assigned_heading(value: dict[str, Any] | None) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    return {"turn": value.get("turn"), "withinDme": value.get("within_dme"), "navaid": value.get("navaid")}
+
+
+def symbolic_fixes(procedure: dict[str, Any]) -> list[tuple[str | None, str]]:
+    """Each (fix, symbol) pair a leg, crossing or group crossing gives a symbolic altitude, first appearance first.
+
+    A leg with no fix names its navaid (a CA on a radial); with neither the fix is None.
+    """
+    pairs: list[tuple[str | None, Any]] = []
+    for leg in procedure["legs"]:
+        fix = (leg["fix"] or {}).get("ident") or leg["navaid"]
+        pairs.extend((fix, value) for value in (leg["altitude"] or {}).values())
+    pairs.extend((cross["fix"], cross["atOrAbove"]) for cross in procedure["crossings"])
+    pairs.extend((group["cross"]["fix"], group["cross"]["atOrAbove"]) for group in procedure["groups"] if group["cross"])
+    return list(dict.fromkeys((fix, value) for fix, value in pairs if isinstance(value, str)))
+
+
+def minimum_altitudes(procedure: dict[str, Any], lookup: nasr.Nasr | None) -> list[dict[str, Any]]:
+    """The airway segments leaving each fix with a symbolic altitude; no segments means the minimum is unknown."""
+    return [
+        {
+            "fix": fix,
+            "symbol": symbol,
+            "segments": [segment.record() for segment in lookup.segments_at(fix)] if (lookup is not None) and (fix is not None) else [],
+        }
+        for fix, symbol in symbolic_fixes(procedure)
+    ]
+
+
+def _referral(name: str | None, airport: str | None, lookup: nasr.Nasr | None) -> dict[str, Any] | None:
+    if name is None:
+        return None
+    sid_id = lookup.sid_id(name, airport) if (lookup is not None) and (airport is not None) else None
+    return {"name": name, "sidId": sid_id}
+
+
+def procedure_record(clause: dict[str, Any], *, airport: str | None = None, lookup: nasr.Nasr | None = None) -> dict[str, Any]:
+    """Map one parsed runway clause to an Odps procedure.
+
+    Args:
+        clause: A clause of a `.legs.json` airport.
+        airport: The airport's FAA ident, for the referral lookup.
+        lookup: The NASR tables; without them referrals stay unresolved and minimums have no segments.
+
+    Returns:
+        The procedure with the fixed key order of the Odps schema.
+    """
+    notes = clause["notes"]
+    legs = [leg_record(leg) for leg in clause["legs"]]
+    placed = _place_intercepts(legs, notes)
+    record = {
+        "runway": clause["runway"],
+        "text": clause["text"],
+        "textHash": hashlib.sha256(clause["text"].encode("utf-8")).hexdigest(),
+        "status": clause["status"],
+        "guards": clause["guards"],
+        "unparsed": clause["unparsed"],
+        "legs": legs,
+        "onCourse": clause["on_course"],
+        "onCourseTurn": _first(notes, "turn_on_course"),
+        "onCourseDirection": _first(notes, "on_course_direction"),
+        "headingRange": heading_range_record(clause["heading_range"]),
+        "headingRangeAlternatives": [heading_range_record(value) for value in _values(notes, "heading_range")],
+        "assignedHeading": _assigned_heading(_first(notes, "assigned_heading")),
+        "referral": _referral(clause["referral"], airport, lookup),
+        "notAuthorised": _not_authorised(notes),
+        "orNextClause": bool(_values(notes, "or_next_clause")),
+        "alternatives": _values(notes, "alternative"),
+        "alternativeFixes": [fix for fixes in _values(notes, "alternative_fixes") for fix in fixes],
+        "groups": [group_record(_kind(note), note[_kind(note)]) for note in notes if _kind(note) in GROUP_KINDS],
+        "crossings": [_cross(value) for value in _values(notes, "cross")],
+        "routeAltitudes": [
+            {"fix": value["fix"], "route": value["route"], "atOrAbove": value["at_or_above"]} for value in _values(notes, "route_altitude")
+        ],
+        "minimumAltitudes": [],
+        "vcoa": vcoa_record(clause["vcoa"]),
+        "notes": _kept_notes(notes, placed),
+    }
+    record["minimumAltitudes"] = minimum_altitudes(record, lookup)
+    return record
+
+
+def airport_document(airport: dict[str, Any], legs_document: dict[str, Any], artcc: str, lookup: nasr.Nasr | None) -> dict[str, Any]:
+    """One airport's Odps file content."""
+    return {
+        "schema": SCHEMA,
+        "airport": airport["ident"],
+        "icao": airport["icao"],
+        "artcc": artcc,
+        "cycle": legs_document["cycle"],
+        "volume": legs_document["volume"],
+        "procedures": [procedure_record(clause, airport=airport["ident"], lookup=lookup) for clause in airport["clauses"]],
+    }
+
+
+def dumps(document: dict[str, Any]) -> str:
+    """The file text: UTF-8 JSON, 2-space indent, the record's own key order, LF and a final newline."""
+    return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+
+
+def read_legs(legs_dir: Path) -> list[dict[str, Any]]:
+    """Every `{VOL}.legs.json` of a parse cycle directory, by file name."""
+    paths = sorted(legs_dir.glob("*.legs.json"))
+    if not paths:
+        raise SystemExit(f"{legs_dir}: no <VOL>.legs.json files (from the parse command) to export")
+    return [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+
+
+def documents_by_artcc(legs_documents: Iterable[dict[str, Any]], artccs: Sequence[str], lookup: nasr.Nasr) -> dict[str, list[dict[str, Any]]]:
+    """The Odps documents of the named ARTCCs' airports, each ARTCC's sorted by FAA ident; an airport seen twice keeps its first."""
+    found: dict[str, list[dict[str, Any]]] = {artcc: [] for artcc in artccs}
+    seen: set[str] = set()
+    for legs_document in legs_documents:
+        for airport in legs_document["airports"]:
+            artcc = lookup.artcc_of(airport["ident"])
+            if (artcc in found) and (airport["ident"] not in seen):
+                seen.add(airport["ident"])
+                found[artcc].append(airport_document(airport, legs_document, artcc, lookup))
+    return {artcc: sorted(documents, key=lambda document: document["airport"]) for artcc, documents in found.items()}
+
+
+def summary_lines(artcc: str, documents: Sequence[dict[str, Any]]) -> list[str]:
+    """The ARTCC's summary line, then each unresolved referral and unknown minimum altitude."""
+    procedures = [(document["airport"], procedure) for document in documents for procedure in document["procedures"]]
+    referrals = [(ident, procedure) for ident, procedure in procedures if procedure["referral"]]
+    unresolved = [
+        f"  unresolved referral {ident} {procedure['runway']} {procedure['referral']['name']}"
+        for ident, procedure in referrals
+        if procedure["referral"]["sidId"] is None
+    ]
+    minimums = [(ident, procedure["runway"], minimum) for ident, procedure in procedures for minimum in procedure["minimumAltitudes"]]
+    unknown = [
+        f"  unknown minimum altitude {ident} {runway} {minimum['fix'] or '-'} {minimum['symbol']}"
+        for ident, runway, minimum in minimums
+        if not minimum["segments"]
+    ]
+    parsed = sum(1 for _, procedure in procedures if procedure["status"] == "parsed")
+    head = (
+        f"{artcc}: {len(documents)} airports, {len(procedures)} procedures, {parsed} parsed, "
+        f"{len(referrals)} referrals ({len(unresolved)} unresolved), {len(minimums)} minimum altitudes ({len(unknown)} unknown)"
+    )
+    return [head, *unresolved, *unknown]
+
+
+def write_artcc(artcc: str, documents: Sequence[dict[str, Any]], out_dir: Path) -> list[str]:
+    """Write the ARTCC's Odps files and remove any other file in its Odps folder; return the removal lines."""
+    folder = out_dir / artcc / "Odps"
+    folder.mkdir(parents=True, exist_ok=True)
+    written = set()
+    for document in documents:
+        path = folder / f"{document['airport']}.json"
+        path.write_text(dumps(document), encoding="utf-8", newline="\n")
+        written.add(path.name)
+    removed = []
+    for path in sorted(folder.glob("*.json")):
+        if path.name not in written:
+            path.unlink()
+            removed.append(f"  removed {path.as_posix()}")
+    return removed
+
+
+def export(legs_documents: Sequence[dict[str, Any]], artccs: Sequence[str], lookup: nasr.Nasr, out_dir: Path) -> list[str]:
+    """Write every named ARTCC's Odps files and return the summary lines.
+
+    Args:
+        legs_documents: The parse command's `.legs.json` documents of one cycle.
+        artccs: The ARTCC ids to export, e.g. ["ZOA"]; their stale files are removed.
+        lookup: The NASR tables of the same cycle.
+        out_dir: The ARTCCs data root; files go to `{out_dir}/{ARTCC}/Odps/{IDENT}.json`.
+
+    Returns:
+        Per ARTCC, the summary line, the unresolved referrals, the unknown minimums and the removed files.
+    """
+    lines = []
+    for artcc, documents in documents_by_artcc(legs_documents, list(dict.fromkeys(artccs)), lookup).items():
+        lines.extend(summary_lines(artcc, documents))
+        lines.extend(write_artcc(artcc, documents, out_dir))
+    return lines
+
+
+def export_command(legs_dir: Path, artccs: Sequence[str], cache_dir: Path, out_dir: Path) -> list[str]:
+    """The `export` subcommand: read the cycle's legs, fetch (or reuse) the cycle's NASR zip and export.
+
+    Args:
+        legs_dir: The parse command's cycle directory, e.g. `.tmp/odp/legs/2612`.
+        artccs: The ARTCC ids to export.
+        cache_dir: The download cache; the NASR zip goes to `{cache_dir}/{cycle}/`.
+        out_dir: The ARTCCs data root.
+
+    Returns:
+        The summary lines.
+    """
+    legs_documents = read_legs(legs_dir)
+    lookup = nasr.Nasr(nasr.fetch_zip(legs_documents[0]["cycle"], cache_dir))
+    return export(legs_documents, artccs, lookup, out_dir)
