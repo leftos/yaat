@@ -1927,8 +1927,34 @@ def _group_sig(clause: dict[str, Any]) -> str:
         ),
         pytest.param(
             ("Rwy 9, climb heading 092\u00b0 to 2000. Westbound (270\u00b0 CW 360\u00b0) departures climb on ABC R-090 to 5000."),
-            "VA h92 @2000 | CA c90 ABCR90 @5000 [branch@1] / branch@1",
-            id="direction-non_example-sector_in_name",
+            "VA h92 @2000 | CA c270 ABCR90 @5000 [branch@1] / branch@1",
+            id="direction-end_of_clause-sector_in_name",
+        ),
+        pytest.param(
+            (
+                "Rwy 4, climb on heading 038\u00b0 to 2000, then climbing right turn heading 240\u00b0 to intercept and track outbound on "
+                "HOM VOR/ DME R-210 thence... ...northeast through southwest bound (020 CW 210) climb to 2600 on HOM VOR/DME "
+                "R\u00b7210 then right turn direct HOM VOR/ DME cross HOM VOR/DME at or above 4000, then climb on course....southwest "
+                "through northeast bound (211 CW 019) climb to 2600 on HOM VOR/DME R-210 outbound then climb on course."
+            ),
+            (
+                "VA h38 @2000 | VI(R) h240 | CI c210 HOMR210 | CA c210 HOMR210 @2600 | DF(R) >HOM @4000 | CA c210 HOMR210 @2600 "
+                "+OC [branch@3,branch@5] / branch@3 +OC; branch@5"
+            ),
+            id="direction-non_example-HOM-4",
+        ),
+        pytest.param(
+            (
+                "Rwy 22, climbing right turn heading 245\u00b0 to intercept HOM VOR/DME R\u00b7210 thence... ...northeast through "
+                "southwest bound (020 CW 210) climb to 2600 on HOM VOR/DME R\u00b7210 then right turn direct HOM VOR/ DME cross HOM "
+                "VOR/DME at or above 4000, then climb on course....southwest through northeast bound (211 CW 019) climb to 2600 on "
+                "HOM VOR/DME R-210 outbound then climb on course."
+            ),
+            (
+                "VI(R) h245 | CI c210 HOMR210 | CA c210 HOMR210 @2600 | DF(R) >HOM @4000 | CA c210 HOMR210 @2600 +OC "
+                "[branch@2,branch@4] / branch@2 +OC; branch@4"
+            ),
+            id="direction-non_example-HOM-22",
         ),
         pytest.param(
             (
@@ -2028,8 +2054,24 @@ def _group_sig(clause: dict[str, Any]) -> str:
         ),
         pytest.param(
             "Rwy 9, climb heading 092\u00b0 to 2000 before turning right. Westbound aircraft climb on ABC R-090 to 5000.",
-            "VA h92 @2000 | CA c270 ABCR90 @5000 [branch@1] / branch@1",
+            "VA h92 @2000 | CA(R) c270 ABCR90 @5000 [branch@1] / branch@1",
             id="on_course_turn-first_branch-probe",
+        ),
+        pytest.param(
+            "Rwy 9, climb heading 092\u00b0 to 2000 before turning right. All other courses climb direct ABC.",
+            "VA h92 @2000 | DF(R) >ABC [legs_for_other_courses@1] / legs_for_other_courses@1",
+            id="on_course_turn-other_courses_first-probe",
+        ),
+        pytest.param(
+            (
+                "Rwy 9, climb heading 092\u00b0 to 2000 before turning right. For courses between 150\u00b0 CW 210\u00b0 climb on "
+                "ABC R-200 to 5000. All other courses climb direct ABC."
+            ),
+            (
+                "VA h92 @2000 | CA(R) c200 ABCR200 @5000 | DF(R) >ABC [applies_to_courses@1,legs_for_other_courses@2] / "
+                "applies_to_courses@1; legs_for_other_courses@2"
+            ),
+            id="on_course_turn-sector_first_next_sentence-probe",
         ),
         pytest.param(
             ("Rwy 9, westbound aircraft climb heading 270\u00b0 to 2000 before turning right. Eastbound aircraft climb heading 090\u00b0 to 2000."),
@@ -2057,7 +2099,7 @@ def _group_sig(clause: dict[str, Any]) -> str:
         ),
         pytest.param(
             ("Rwy 9, climb heading 092\u00b0 to 2000 before turning right. Aircraft departing V23 climb on course. All others climb direct ABC."),
-            "VA h92 @2000 | DF >ABC [branch@1,on_course_when@1] / on_course_when@1 turnR; branch@1",
+            "VA h92 @2000 | DF(R) >ABC [branch@1,on_course_when@1] / on_course_when@1 turnR; branch@1",
             id="on_course_turn-on_course_when_first-probe",
         ),
         pytest.param(

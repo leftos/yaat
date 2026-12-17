@@ -563,9 +563,12 @@ BRANCH = (  # a branch of the procedure for some aircraft: "Westbound aircraft",
     rf"|(?:aircraft|departures?)\s+(?:departing\s+)?via\s+(?:{IDENT}\s+(?:{NAVTYPE}\s+)?)?R-?\d{{3}}\s+CW\s+R-?\d{{3}}"
     rf"|{ROUTE_CONDITION}{BRANCH_VERB}"  # "aircraft departing on V23 intercept ...", "Aircraft departing WATON LOM on bearings ..., climb"
 )
-DIRECTION_NAMED_RE = re.compile(  # a branch named by one direction: "Westbound", "Westbound aircraft", "aircraft departing V-382 southeast bound"
-    rf"(?:for\s+)?(?:(?:aircraft|departures?)\s+departing\s+(?:on\s+)?(?:{AIRWAY}\s+)?)?(?P<dir>{DIRECTION_WORD}\s?bound)(?:\s+(?:aircraft|departures?))?",
-    re.I,
+DIRECTION_NAMED_RE = (
+    re.compile(  # a branch named by one direction: "Westbound (270\u00b0 CW 360\u00b0) aircraft", "aircraft departing V-382 southeast bound"
+        rf"(?:for\s+)?(?:(?:aircraft|departures?)\s+departing\s+(?:on\s+)?(?:{AIRWAY}\s+)?)?(?P<dir>{DIRECTION_WORD}\s?bound)(?:\s*{SECTOR_WORDS})?"
+        rf"(?:\s+(?:aircraft|departures?))?",
+        re.I,
+    )
 )
 ESTABLISHED_RE = re.compile(
     rf"established\s+on\s+(?:the\s+)?(?:{IDENT}\s+)?(?:{NAVTYPE}\s+)?R-?(?P<r>\d{{3}})(?:\s+(?P<dir>{DIRECTION_WORD}\s?bound))?", re.I
@@ -634,6 +637,8 @@ class ClauseState:
     branch_direction: str | None = None  # a branch named by one direction word: its fix-less radial legs fly that way
     shared_turn: str | None = None  # a turn pending at the first group, not its on-course turn: every group's first leg takes it
     tail_notes: int = 0  # the notes before the last shared-tail marker; a group opened before it is closed
+    sentences: int = 0  # the sentence ends ("." or ";") read so far
+    on_course_sentence: int = 0  # the sentence the last on-course words were in
     after_crossing: bool = False  # a VCOA's legs: a climb (the visual climb) comes before the first leg
 
     def note(self, key: str, value: Any) -> None:
@@ -777,6 +782,12 @@ def _place_segment_altitude(state: ClauseState, value: int | str) -> None:
         _set_altitude(state.legs[-1], value)
 
 
+def _mark_on_course(state: ClauseState) -> None:
+    """On course after the legs read so far, in the sentence being read."""
+    state.on_course_at = len(state.legs)
+    state.on_course_sentence = state.sentences
+
+
 def close_segment(state: ClauseState) -> None:
     """End a "then"/sentence segment: a "climb to ALT" with no leg of its own is a runway-heading VA."""
     if state.segment_altitude is not None:
@@ -832,9 +843,11 @@ def _groups(state: ClauseState, start: int = 0) -> list[dict[str, Any]]:
 
 def _share_turn(state: ClauseState) -> None:
     """At the first group, a turn still pending (before the groups, or after the shared legs) is every group's first turn, unless
-    it is the on-course turn of the words just closed ("climb heading 270\u00b0 to 2000 before turning right for courses between ...")."""
+    it is the on-course turn of words in the group's own sentence ("climb heading 270\u00b0 to 2000 before turning right for courses
+    between ..."); after a "." or ";" it is shared ("... before turning right. All other courses climb direct ABC")."""
     if not _groups(state):
-        state.shared_turn = None if state.on_course_at == len(state.legs) else state.turn
+        trailing = state.on_course_at == len(state.legs) and state.on_course_sentence == state.sentences
+        state.shared_turn = None if trailing else state.turn
 
 
 def _open_group(state: ClauseState) -> None:
@@ -1202,7 +1215,7 @@ def _h_climb_to_assigned(state: ClauseState, match: re.Match[str]) -> bool:
     else:
         state.note("climb_to", altitude_value(match["aa"]) if match["aa"] else "assigned")
     if re.search(r"on\s+course|route", match.group(), re.I):
-        state.on_course_at = len(state.legs)
+        _mark_on_course(state)
     return True
 
 
@@ -1241,7 +1254,7 @@ def _h_to_fix(state: ClauseState, match: re.Match[str]) -> bool:
 def _h_before_turning(state: ClauseState, match: re.Match[str]) -> bool:
     close_segment(state)  # "climb to 1500 before turning left": the runway-heading leg comes first
     state.turn = _turn(match["bt"])
-    state.on_course_at = len(state.legs)
+    _mark_on_course(state)
     return True
 
 
@@ -1249,7 +1262,7 @@ def _h_before_turn(state: ClauseState, match: re.Match[str]) -> bool:
     """ "before right turn", "prior to left turn", "prior to turn": on course after the last leg, turning that way."""
     close_segment(state)
     state.turn = _turn(match["tw"])
-    state.on_course_at = len(state.legs)
+    _mark_on_course(state)
     return True
 
 
@@ -1262,7 +1275,7 @@ def _h_courses_between(state: ClauseState, match: re.Match[str]) -> bool:
 
 def _h_on_course_toward(state: ClauseState, match: re.Match[str]) -> bool:
     close_segment(state)
-    state.on_course_at = len(state.legs)
+    _mark_on_course(state)
     state.note("on_course_direction", match["dir"].lower().replace(" ", ""))
     return True
 
@@ -1274,7 +1287,7 @@ def _h_altitude_qualifier(_state: ClauseState, _match: re.Match[str]) -> bool:
 
 def _h_on_course(state: ClauseState, _match: re.Match[str]) -> bool:
     close_segment(state)  # "climb to 3700 before proceeding on course": the runway-heading leg comes first
-    state.on_course_at = len(state.legs)
+    _mark_on_course(state)
     return True
 
 
@@ -1497,8 +1510,11 @@ def _step(state: ClauseState, text: str, pos: int, leftover: list[tuple[int, int
             return match.end()
     filler = FILLER_RE.match(text, pos)
     if filler:
-        if filler.group().strip().lower() in SEGMENT_END:
+        word = filler.group().strip().lower()
+        if word in SEGMENT_END:
             close_segment(state)
+        if word in {".", ";"}:
+            state.sentences += 1
         return filler.end()
     word = WORD_RE.match(text, pos)
     end = word.end() if word else len(text)
