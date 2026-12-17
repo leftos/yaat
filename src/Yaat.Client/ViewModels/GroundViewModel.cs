@@ -1550,7 +1550,15 @@ public partial class GroundViewModel : ObservableObject
     /// passes a parked aircraft.
     /// </summary>
     private GroundNode? TaxiStartNode(AirportGroundLayout layout, AircraftModel ac) =>
-        layout.FindTaxiStartNode(
+        TaxiStartCandidates(layout, ac).Select(start => start.Node).FirstOrDefault();
+
+    /// <summary>
+    /// Every start a taxi from <paramref name="ac"/> may take, best first, as the server lists them
+    /// (<see cref="AirportGroundLayout.TaxiStartCandidates"/>), against the aircraft the server's world holds; the first is
+    /// <see cref="TaxiStartNode"/>.
+    /// </summary>
+    private IEnumerable<(GroundNode Node, string? Blocker)> TaxiStartCandidates(AirportGroundLayout layout, AircraftModel ac) =>
+        layout.TaxiStartCandidates(
             ac.Position,
             ac.Heading,
             new TaxiStartTraffic
@@ -3490,10 +3498,20 @@ public partial class GroundViewModel : ObservableObject
             return null;
         }
 
-        GroundNode? start = TaxiStartNode(layout, ac);
-        TaxiRoute? route = (start is null) ? null : ResolveRemainingRouteFrom(ac, request, start);
+        TaxiRoute? route = TaxiStartChooser
+            .FirstRoutable(
+                TaxiStartCandidates(layout, ac),
+                start => start.Node,
+                start => RemainingRouteOrWhyNot(ResolveRemainingRouteFrom(ac, request, start.Node)),
+                ac.Callsign
+            )
+            ?.Result;
         return EndAtRouteHold(route, ParseRouteHoldTaxiway(ac.TaxiRoute));
     }
+
+    /// <summary><paramref name="route"/>, with why there is none when it is null, else null.</summary>
+    private static (TaxiRoute? Result, string? Failure) RemainingRouteOrWhyNot(TaxiRoute? route) =>
+        (route, (route is null) ? "the remaining route resolves from nowhere here" : null);
 
     /// <summary>
     /// <paramref name="route"/> ending where the server's route ends holding short of <paramref name="holdTaxiway"/>: the

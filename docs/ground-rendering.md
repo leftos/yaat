@@ -222,7 +222,7 @@ Follow               -> ShowAllTaxiRoutes && (HasActiveTaxiRoute || HasStoredTax
 
 Whenever a route must be drawn, `GroundViewModel.ResolveRemainingRoute(ac)` **reconstructs the geometry locally**: it parses the taxiway-name string, picks the start node, trims the sequence to start at `CurrentTaxiway`, and re-runs `TaxiPathfinder.ResolveExplicitPath` against the client's cached `AirportGroundLayout` (`_domainLayout`).
 
-The start node is the server's: `AirportGroundLayout.FindTaxiStartNode(position, heading, traffic)` over the ground aircraft the server's world holds (airborne and delayed ones left out), so it never starts at an occupied stand's parking node — on a straight taxi edge or fillet arc the aircraft stands mid-way along, the end ahead of it, so the overlay starts on the taxiway the aircraft is on and not on a nearer parallel one (see [ground/pathfinder.md](ground/pathfinder.md#where-it-sits--entry-points)).
+The start node is the server's: `AirportGroundLayout.FindTaxiStartNode(position, heading, traffic)` over the ground aircraft the server's world holds (airborne and delayed ones left out), so it never starts at an occupied stand's parking node — on a straight taxi edge or fillet arc the aircraft stands mid-way along, the end ahead of it, so the overlay starts on the taxiway the aircraft is on and not on a nearer parallel one; the remaining-route preview takes the first of the server's candidate starts that routes (`TaxiStartChooser.FirstRoutable`), as `TAXI` does (see [ground/pathfinder.md](ground/pathfinder.md#where-it-sits--entry-points)).
 
 **The preview ends where the server's route ends.**
 

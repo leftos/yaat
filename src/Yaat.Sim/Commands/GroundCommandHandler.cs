@@ -1353,21 +1353,6 @@ public static partial class GroundCommandHandler
         }
 
         var traffic = TaxiStartTraffic.Of(aircraft, NeighbourCandidate.OnGround(options.ListAircraft?.Invoke()));
-        if (groundLayout.PickTaxiStart(aircraft.Position, aircraft.TrueHeading, traffic, RunwayTaxiStart.Of(aircraft)) is not { } taxiStart)
-        {
-            if (Log.IsEnabled(logLevels.Failure))
-            {
-                Log.Log(
-                    logLevels.Failure,
-                    "[TryTaxi] {Callsign}: no nearest node at ({Lat:F6}, {Lon:F6})",
-                    aircraft.Callsign,
-                    aircraft.Position.Lat,
-                    aircraft.Position.Lon
-                );
-            }
-            return new TaxiPreparation(null, new CommandResult(false, "Cannot find position on taxiway graph"));
-        }
-
         AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
         var inputs = new TaxiResolveInputs
         {
@@ -1384,9 +1369,73 @@ public static partial class GroundCommandHandler
             RouteLogLevel = logLevels.Route,
             ReversalLogLevel = logLevels.Anomaly,
         };
-        TaxiResolution resolved = ResolveTaxiRouteFromStart(inputs, taxi, taxiStart.Node);
-        return new TaxiPreparation(new PreparedTaxi(inputs, taxi, resolved, taxiStart.Blocker), null);
+        if (ResolveFromFirstRoutableStart(inputs, taxi) is not { } chosen)
+        {
+            if (Log.IsEnabled(logLevels.Failure))
+            {
+                Log.Log(
+                    logLevels.Failure,
+                    "[TryTaxi] {Callsign}: no nearest node at ({Lat:F6}, {Lon:F6})",
+                    aircraft.Callsign,
+                    aircraft.Position.Lat,
+                    aircraft.Position.Lon
+                );
+            }
+            return new TaxiPreparation(null, new CommandResult(false, "Cannot find position on taxiway graph"));
+        }
+
+        return new TaxiPreparation(new PreparedTaxi(inputs, taxi, chosen.Result, chosen.Candidate.Blocker), null);
     }
+
+    /// <summary>
+    /// The clearance resolved (<see cref="ResolveTaxiRouteFromStart"/>) from the first taxi start it routes from
+    /// (<see cref="TaxiStartChooser.FirstRoutable"/> over <see cref="AirportGroundLayout.TaxiStartCandidates"/>), with that start;
+    /// when it routes from none, the first start's refusal. Null when the layout has no node.
+    /// </summary>
+    private static ((GroundNode Node, string? Blocker) Candidate, TaxiResolution Result)? ResolveFromFirstRoutableStart(
+        TaxiResolveInputs inputs,
+        TaxiCommand taxi
+    )
+    {
+        AircraftState aircraft = inputs.Aircraft;
+        return TaxiStartChooser.FirstRoutable(
+            inputs.Layout.TaxiStartCandidates(aircraft.Position, aircraft.TrueHeading, inputs.Traffic, RunwayTaxiStart.Of(aircraft)),
+            start => start.Node,
+            start => RoutedOrWhyNot(ResolveTaxiRouteFromStart(inputs, taxi, start.Node)),
+            aircraft.Callsign
+        );
+    }
+
+    /// <summary>
+    /// <paramref name="resolved"/>, with why it routes nowhere from this start (<see cref="RefusalDependsOnStart"/>: another start
+    /// is tried), or null when it stands: a route, or a refusal no other start could change.
+    /// </summary>
+    private static (TaxiResolution Result, string? Failure) RoutedOrWhyNot(TaxiResolution resolved) =>
+        (resolved, RefusalDependsOnStart(resolved) ? (resolved.Refusal?.Message ?? "no route") : null);
+
+    /// <summary>
+    /// Whether <paramref name="resolved"/> is a refusal another taxi start could change: no path from this start, its pathfinding
+    /// failure being <see cref="FailureKind.StartNodeUnreachable"/>, <see cref="FailureKind.TaxiwayNotConnected"/> (a cleared taxiway
+    /// unreachable from here), <see cref="FailureKind.NoRouteAhead"/> (every junction of the pair lies behind where the walk joined
+    /// the first cleared taxiway from this start), <see cref="FailureKind.DestinationUnreachable"/> or
+    /// <see cref="FailureKind.SearchExhausted"/>. The refusals that stand as given are those no other start could change: one with
+    /// no pathfinding failure (already on the taxiway, already taxied past the whole route, a terminus hold, no room to turn
+    /// around, a back-taxi query), the pair refusals that name the clearance itself (<see cref="FailureKind.TaxiwaysDoNotConnect"/>,
+    /// <see cref="FailureKind.CannotMakeTurn"/>, <see cref="FailureKind.NoRoomToClearRunway"/>), and a transition between two named
+    /// taxiways that is infeasible or ambiguous wherever the aircraft starts.
+    /// </summary>
+    private static bool RefusalDependsOnStart(TaxiResolution resolved) =>
+        (resolved.Route is null)
+        && (
+            resolved.Failure is
+            {
+                Kind: FailureKind.StartNodeUnreachable
+                    or FailureKind.TaxiwayNotConnected
+                    or FailureKind.NoRouteAhead
+                    or FailureKind.DestinationUnreachable
+                    or FailureKind.SearchExhausted
+            }
+        );
 
     /// <summary>
     /// The route a <c>TAXI</c> dispatched as <paramref name="dispatch"/> resolves to from where the aircraft stands, resolved as
