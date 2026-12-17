@@ -627,6 +627,7 @@ class ClauseState:
     referral: str | None = None
     navaid: str | None = None  # the last navaid named, for "then via R-063 to TFD VORTAC"
     branch_start: int = 0  # the first leg of the current branch; no leg before it takes this branch's words
+    branch_direction: str | None = None  # a branch named by one direction word: its fix-less radial legs fly that way
     shared_turn: str | None = None  # a turn given before the first branch, when no leg precedes it: every branch's first leg takes it
     after_crossing: bool = False  # a VCOA's legs: a climb (the visual climb) comes before the first leg
 
@@ -811,6 +812,7 @@ def _h_mca(state: ClauseState, match: re.Match[str]) -> bool:
 
 def _h_course_sector(state: ClauseState, match: re.Match[str]) -> bool:
     sector = {"text": match["dirs"], "from": int(match["f"]), "to": int(match["t"]), "clockwise": True, "leg": state.segment_start}
+    _first_group(state)
     state.note("applies_to_courses", sector)
     return True
 
@@ -823,19 +825,28 @@ def _groups(state: ClauseState) -> list[dict[str, Any]]:
     return [note[key] for note in state.notes for key in GROUP_NOTES if key in note and isinstance(note[key], dict)]
 
 
+def _first_group(state: ClauseState) -> None:
+    """At the first group, a turn still pending (before the groups, or after the shared legs) is every group's first turn."""
+    if not _groups(state):
+        state.shared_turn = state.turn
+
+
 def _open_branch(state: ClauseState) -> None:
     """Close the group before (its on-course and turn go on its note) and start a new branch at the next leg."""
     close_segment(state)
     groups = _groups(state)
     previous = groups[-1] if groups else None
-    if previous is not None and state.on_course_at == len(state.legs) and previous["leg"] <= len(state.legs):
-        previous["on_course"] = True
+    on_course_group = any(previous is note.get("on_course_when") for note in state.notes)  # on course by its own words
+    if previous is not None and (on_course_group or state.on_course_at == len(state.legs)) and previous["leg"] <= len(state.legs):
+        if not on_course_group:
+            previous["on_course"] = True
         if state.turn:
             previous["turn_on_course"] = state.turn
-    if not state.legs and state.turn and state.shared_turn is None:
+    if not groups:
         state.shared_turn = state.turn
     state.turn = state.shared_turn
     state.branch_start = len(state.legs)
+    state.branch_direction = None
 
 
 def _h_other_courses(state: ClauseState, _match: re.Match[str]) -> bool:
@@ -874,6 +885,7 @@ def _h_note(key: str, group: str | None = None) -> Handler:
 
 
 def _h_route_on_course(state: ClauseState, match: re.Match[str]) -> bool:
+    _first_group(state)
     state.notes.append({"on_course_when": {"when": (match["what"] or match["bound"]).strip(" ,"), "leg": len(state.legs)}})
     return True
 
@@ -881,7 +893,10 @@ def _h_route_on_course(state: ClauseState, match: re.Match[str]) -> bool:
 def _h_branch(state: ClauseState, match: re.Match[str]) -> bool:
     """The legs from here on fly only for the aircraft the branch names, until the next branch."""
     _open_branch(state)
-    state.notes.append({"branch": {"when": re.sub(r"\s+", " ", match["when"]).strip(" ,-"), "leg": len(state.legs)}})
+    when = re.sub(r"\s+", " ", match["when"]).strip(" ,-")
+    if re.fullmatch(rf"{DIRECTION_WORD}\s?bound", when, re.I):  # "eastbound climb ... to intercept MUE R-246": inbound, 066
+        state.branch_direction = when
+    state.notes.append({"branch": {"when": when, "leg": len(state.legs)}})
     return True
 
 
@@ -1035,7 +1050,8 @@ def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
         open_course["_reopened"] = True
         state.target, state.segment_target = open_course, True
         return True
-    course = (radial + HALF_CIRCLE) % FULL_CIRCLE if (match["io"] or "").lower() == "inbound" else direction_course(radial, match["cdir"])
+    word = match["cdir"] if re.search("north|south|east|west", match["cdir"] or "", re.I) else state.branch_direction
+    course = (radial + HALF_CIRCLE) % FULL_CIRCLE if (match["io"] or "").lower() == "inbound" else direction_course(radial, word)
     _add_leg(state, new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True))
     if match["awy"]:
         state.note("airway", match["awy"])
@@ -1105,7 +1121,7 @@ def _branch_copy(state: ClauseState, match: re.Match[str]) -> dict[str, Any] | N
     """ "Northeast bound ... cross TNP at or above 7900" in a branch with no leg at TNP: the branch flies its own copy of the
     last leg ending there (the TNP hold), with this crossing's altitude."""
     earlier = _leg_at(state, match["x"], within_branch=False) if state.branch_start else None
-    if earlier is None:
+    if earlier is None or earlier["type"] != "HA":  # a fix already passed by a DF or CF keeps the crossing as a note
         return None
     copy = {**earlier, "altitude": None, "speed_max_kias": None, "hold": dict(earlier["hold"]) if earlier["hold"] else None}
     return _add_leg(state, {**copy, "source": match.group().strip()})
@@ -1118,6 +1134,9 @@ def _h_cross(state: ClauseState, match: re.Match[str]) -> bool:
         _end_course(course, match, "x")
         leg = course
     leg = leg or _branch_copy(state, match)
+    if leg is None and _leg_at(state, match["x"], within_branch=False) is not None:
+        state.note("cross", {"fix": match["x"], "at_or_above": altitude_value(match["xa"])})
+        return True
     if leg is None:
         return False
     if not _set_altitude(leg, altitude_value(match["xa"])):  # a second crossing at a fix whose leg already has an altitude
@@ -1211,6 +1230,7 @@ def _h_before_turn(state: ClauseState, match: re.Match[str]) -> bool:
 
 def _h_courses_between(state: ClauseState, match: re.Match[str]) -> bool:
     sector = {"text": match.group().strip(" ,"), "from": int(match["f"]), "to": int(match["t"]), "clockwise": True, "leg": state.segment_start}
+    _first_group(state)
     state.note("applies_to_courses", sector)
     return True
 

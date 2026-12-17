@@ -849,7 +849,7 @@ def test_a_runway_with_two_clauses_gives_two_clause_records() -> None:
                 "Rwy 35, eastbound climb on heading 354\u00b0 to intercept MUE R-246 for assigned route; northwest bound climb "
                 "heading 354\u00b0 to 500 then climbing left turn to assigned route."
             ),
-            "VI h354 | FM c246 MUER246 | VA h354 @500 +OC [branch@0,branch@2,turn_on_course]",
+            "VI h354 | FM c66 MUER246 | VA h354 @500 +OC [branch@0,branch@2,turn_on_course]",
             id="branch-KOA-35",
         ),
         pytest.param(
@@ -1805,3 +1805,32 @@ def test_a_speed_limit_that_ends_on_the_first_ifr_leg_holds_on_that_leg() -> Non
         None,
     )
     assert [(leg["type"], leg["speed_max_kias"]) for leg in clause["legs"]] == [("CF", 210)]
+
+
+# --- fix round 3: a direction branch sets its radial legs' course, a turn before the groups, crossings in a branch ----
+
+
+def test_radial_leg_in_a_branch_named_by_a_direction_keeps_the_radial_outside_it() -> None:
+    """Non-example: LAM 9's R-354 leg comes before its Northbound/Southbound branches, so the direction words do not touch it.
+    2612 has no direction-named branch whose own radial leg agrees with the direction (KOA 35 is the only one with a radial)."""
+    text = "Rwy 9, climb heading 092\u00b0 to intercept SAF R-354. Northbound climbing to 11000 on V83. Southbound climbing to 9000 on V83."
+    assert [(leg["type"], leg["course"]) for leg in odps.parse_clause("9", text, None, None)["legs"]] == [("VI", None), ("FM", 354)]
+
+
+def test_a_turn_after_shared_legs_goes_to_every_group() -> None:
+    """Reviewer's probe (2612 has no real clause of this shape): the right turn after the shared VA is every group's first turn."""
+    text = (
+        "climb heading 100\u00b0 to 2000 then climbing right turn, thence... ...aircraft departing ABC R-001 CW R-090 climb on "
+        "course. All others climb direct ABC"
+    )
+    clause = odps.parse_clause("ALL", text, None, None)
+    assert _sig(clause) == "VA h100 @2000 | DF(R) >ABC [branch@1,on_course_when@1]"
+    when = next(note["on_course_when"] for note in clause["notes"] if "on_course_when" in note)
+    assert when["turn_on_course"] == "R"
+
+
+def test_a_branch_crossing_at_a_fix_passed_by_a_direct_leg_is_a_cross_note() -> None:
+    """Reviewer's probe: only a hold is copied into the branch; a fix already passed keeps a crossing note, not a second DF."""
+    clause = odps.parse_clause("ALL", "climb direct TNP VORTAC. Westbound aircraft cross TNP VORTAC at or above 7900", None, None)
+    assert _sig(clause) == "DF >TNP [branch@1,cross]"
+    assert {"cross": {"fix": "TNP", "at_or_above": 7900}} in clause["notes"]

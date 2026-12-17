@@ -218,9 +218,11 @@ A VCOA with no legs of its own whose words end "before proceeding on course" sha
 
 A VCOA that crosses a navaid instead of an airport (`cross BKE VOR/DME at or above 6900, then climb-in-hold`) holds at that navaid. The VCOA section's text is coded the same way.
 
-A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900).
+A branch's legs never take words from the branch before it: holds, crossings and fixes are looked up within the branch, and a crossing at a fix the branch has no leg at gives the branch its own copy of the last leg ending there (`Northeast bound on V514-538 cross TNP VORTAC at or above 7900`: its own TNP hold to 7900). Only a hold is copied; a crossing at a fix a direct or course leg already reached is the note `cross` `{"fix", "at_or_above"}`.
 
-A turn given before the first group with no leg before it ("climbing right turn, thence... ...aircraft departing ...") is every group's first turn. When a group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ...").
+A turn still pending when the first group opens, given before it or after the shared legs ("climbing right turn, thence... ...aircraft departing ..."), is every group's first turn; an on-course group's note carries it as `turn_on_course`.
+
+A branch named by one direction word ("eastbound climb on heading 354° to intercept MUE R-246") sets the course of its fix-less radial legs that have no direction word of their own, by the same 90° rule (066). When a group ends on course, its note gets `on_course` and `turn_on_course` ("... to 6600 before turning right. All other courses, ...").
 
 In a group: a radial named again after a branch is a new leg, and a "climb to ALT" in a branch with no leg yet is the branch's `climb_to`.
 
