@@ -7,9 +7,24 @@
   "amdt": "AMDT 4A 29MAR18 (18088) (FAA)",
   "referral": null,
   "departure_by_runway": {
-    "26": "Rwys 26, 30, climbing right turn on heading 360, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
-    "30": "Rwys 26, 30, climbing right turn on heading 360, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
-    "35": "Rwy 35, climbing left turn on heading 290, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000."
+    "26": [
+      {
+        "text": "Rwys 26, 30, climbing right turn on heading 360, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
+        "takeoff_minimums": null
+      }
+    ],
+    "30": [
+      {
+        "text": "Rwys 26, 30, climbing right turn on heading 360, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
+        "takeoff_minimums": null
+      }
+    ],
+    "35": [
+      {
+        "text": "Rwy 35, climbing left turn on heading 290, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
+        "takeoff_minimums": null
+      }
+    ]
   },
   "sections": {
     "takeoff_minimums": "Rwys 8, 12, 17, 9000-3 for VCOA. Rwy 26, std w/min climb of 280’ per NM to 10400’, or 9000-3 for VCOA. Rwys 30, 35, std w/min climb of 285’ per NM to 10500’, or 9000-3 for VCOA.",

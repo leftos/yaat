@@ -7,8 +7,18 @@
   "amdt": "AMDT 1A 15DEC11 (11349) (FAA)",
   "referral": null,
   "departure_by_runway": {
-    "13": "Rwy 13, climb heading 126° to 2500 before turning left. For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course.",
-    "31": "Rwy 31, climb heading 306° to 1100 before turning right."
+    "13": [
+      {
+        "text": "Rwy 13, climb heading 126° to 2500 before turning left. For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "31": [
+      {
+        "text": "Rwy 31, climb heading 306° to 1100 before turning right.",
+        "takeoff_minimums": null
+      }
+    ]
   },
   "sections": {
     "takeoff_minimums": "Rwy 13, std w/min climb of 250’ per NM to 2500 or 2200-3 for climb in visual conditions.",

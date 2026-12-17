@@ -32,17 +32,21 @@ Words that abut with no gap are joined, because pdfplumber ends a word where its
 ## Segmentation
 
 - An airport starts at a bold `CITY, ST` line paired with `AIRPORT NAME (ID)`, in either order (military fields put the name first). A second airport of the same city is headed by its name line alone. A heading whose name line ends `(CON'T)` continues the airport from the previous page.
-- A block title opens each part: `TAKEOFF MINIMUMS AND (OBSTACLE) DEPARTURE PROCEDURES` or `DIVERSE VECTOR AREA (RADAR VECTORS)`. The amendment line under it (`AMDT …`, `ORIG …` or a bare date) is the record's `amdt`, the takeoff block's when there are both.
-- The section headings are `TAKEOFF MINIMUMS:`, `DEPARTURE PROCEDURE:`, `VCOA:` and `TAKEOFF OBSTACLE NOTES:`, with the misspellings the volumes carry. An older entry's `VCOA Rwy N:` line inside the procedure opens the VCOA section. The diverse vector area text sits directly under its block title.
+- A block title opens each part: `TAKEOFF MINIMUMS AND (OBSTACLE) DEPARTURE PROCEDURES` or `DIVERSE VECTOR AREA (RADAR VECTORS)`. The amendment line under it (`AMDT …`, `ORIG …`, a bare date, or the Julian date alone, `(23110) (USAF)`) is the record's `amdt`, the takeoff block's when there are both.
+- The section headings are `TAKEOFF MINIMUMS:`, `DEPARTURE PROCEDURE:`, `VCOA:` and `TAKEOFF OBSTACLE NOTES:`, with the misspellings the volumes carry. A line holding only a heading's words is that heading without its colon (`TAKEOFF OBSTACLE NOTES`); a heading with text after it on the line needs the colon. An older entry's `VCOA Rwy N:` line inside the procedure opens the VCOA section. The diverse vector area text sits directly under its block title.
 - Line breaks are joined (a trailing hyphen closes up), whitespace is collapsed, and `Rwy N (CON'T),` continuation prefixes are dropped.
 
 ## Runway clauses
 
-`departure_by_runway` maps a runway designator (`"30"`, `"28R"`, `"ALL"`) to its clause, as written, runway prefix included:
+`departure_by_runway` maps a runway designator (`"30"`, `"28R"`, `"ALL"`) to its clauses in the order the procedure gives them, one per runway head that names the runway. Each clause is `{"text", "takeoff_minimums"}`: the clause as written, runway prefix included, less any takeoff-minimum text, and that text (`null` when there is none):
 
-- A clause starts at `Rwy N,`, `Rwys N, M,` or `All Rwys` / `All runways` at the start of the text or after a sentence end. `Rwys 26, 30,` gives the same clause to both runways, and `1L/R` gives `1L` and `1R`. A runway named by two clauses gets both, joined.
+- A clause starts at `Rwy N,`, `Rwys N, M,` or `All Rwys` / `All runways` at the start of the text or after a sentence end, or at `Rwy N,` straight after a word, where the volume dropped the full stop (`... before proceeding on course Rwy 26, climb ...`). A runway named mid-sentence without the comma (`south southwest of Rwy 4.`) is not a head. `Rwys 26, 30,` gives the same clause to both runways, `1L/R` gives `1L` and `1R`, and `5/23` gives both ends, `5` and `23`.
+- A runway named by a second head gets a second clause, never one joined text: `Rwy 18, climb ... before turning west on course. Rwys 18, 36, climb ... before turning east on course.` gives runway 18 two clauses and runway 36 one. The second head is often the visual climb over airport (`Rwy 13, ... or... Rwys 13, 31,...for climb in visual conditions: ...`).
 - A shared tail after the last clause is appended to every clause that ends in an ellipsis (to every clause when none does). It starts at an ellipsis that opens a word (`…all aircraft`), at the second half of a doubled ellipsis (`thence......climb`), at a sentence after the last `thence…`, or at `All aircraft`.
 - `Use XXXX DEPARTURE.` gives `referral` `"XXXX"`, with `(RNAV)` and `(OBSTACLE)` qualifiers dropped and several referrals joined with `"; "`. Any runway clauses that follow a referral are still split.
+- Takeoff-minimum text that the volume set inside the procedure leaves the clause for its `takeoff_minimums`: a ceiling-visibility (`300-1½`, `6700-3*`), a standard-minimums climb gradient (`std w/min climb of 214'/NM to 500`), the two joined by `or`, and `Alternatively, with std takeoff mins and ... prior to DER`. Several pieces are joined with `"; "`.
+
+  A climb gradient without `std` (`w/min climb of 302'/NM to 600`, `or min climb of 320' per NM to 5100 for all other courses`) is part of the procedure and stays. A course sector `(270-050)` is not a ceiling-visibility.
 - Text no runway clause claims is filed under `"ALL"`, because the volumes' preamble says takeoff minimums and departure procedures apply to all runways unless otherwise specified. This covers a procedure that names no runway and a leading note such as `Diverse departures NA.`.
 
 ## Output
@@ -63,7 +67,10 @@ Words that abut with no gap are joined, because pdfplumber ends a word where its
       "name": "CASTLE",
       "amdt": "AMDT 1A 15DEC11 (11349) (FAA)",
       "referral": null,
-      "departure_by_runway": {"13": "Rwy 13, climb heading 126° to 2500 …", "31": "Rwy 31, climb heading 306° to 1100 before turning right."},
+      "departure_by_runway": {
+        "13": [{"text": "Rwy 13, climb heading 126° to 2500 …", "takeoff_minimums": null}],
+        "31": [{"text": "Rwy 31, climb heading 306° to 1100 before turning right.", "takeoff_minimums": null}]
+      },
       "sections": {"takeoff_minimums": "…", "departure_procedure": "…", "vcoa": null, "obstacle_notes": "…", "diverse_vector_area": null}
     }
   ]
@@ -116,7 +123,7 @@ A clause:
 
 | Field | Meaning |
 |---|---|
-| `runway` | The runway key from `departure_by_runway` (`"30"`, `"28R"`, `"ALL"`). An airport-level referral with no `"ALL"` clause becomes an `"ALL"` clause carrying it. |
+| `runway` | The runway key from `departure_by_runway` (`"30"`, `"28R"`, `"ALL"`). A runway with two clauses has two clause records, in order. An airport-level referral with no `"ALL"` clause becomes an `"ALL"` clause carrying it. |
 | `text` | The clause as the extractor wrote it, runway prefix included. |
 | `status` | `parsed`: every word except filler went into a leg or a field. `partial`: legs or fields came out but words remain. `unparsed`: nothing came out. |
 | `legs` | The coded legs in flying order (below). |
@@ -125,7 +132,7 @@ A clause:
 | `vcoa` | `{"airport", "at_or_above", "text"}` from the clause's own "for climb in visual conditions cross X airport at or above ALT ..." text, else from the VCOA section's text for the runway (or for all runways). |
 | `referral` | `"NAME"` for "Use NAME DEPARTURE" (RNAV and OBSTACLE qualifiers dropped). |
 | `unparsed` | The words the parser did not consume, runs joined with `" \| "`. |
-| `notes` | A list of one-key objects (below). |
+| `notes` | A list of one-key objects (below). The extractor's takeoff-minimum text is the note `takeoff_minimums`, so it never counts as unparsed. |
 
 A leg has every key, `null` where the text gives nothing: `type` (ARINC 424 path terminator), `turn` (`"L"`/`"R"`), `heading`, `course`, `fix` (`{"ident", "navaid", "radial", "dme"}`; `navaid`, `radial` and `dme` only for a DME fix such as `NIKOL INT/BIH 38.46 DME`), `navaid`, `radial`, `dme`, `altitude` (`{"at_or_above", "at_or_below"}`), `hold` (`{"inbound_course", "turn", "side"}`, side as written: `"W"`, `"NE"`), `speed_max_kias`, `source` (the words the leg came from).
 
@@ -162,18 +169,42 @@ Altitudes are feet MSL as written. `"MEA"`, `"MCA"`, `"MOCA"` stay symbolic; `"M
 | continue climb to ALT on V27 | note `airway` + `climb_to` |
 | to MEA of intended route, to assigned altitude | note `climb_to` (an `HA` in the same segment takes it as its altitude) |
 | on V25-87, (V16) | note `airway` |
-| use NAME DEPARTURE | `referral`, no legs |
+| use NAME DEPARTURE, see NAME DEPARTURE | `referral`, no legs |
 | NA, departure NA at night, NA-Terrain | note `not_authorised` (+ `reason`) |
 | diverse departure(s) NA / authorized | note `diverse_departure` |
-| min climb of 320'/NM to 5100 for all other courses | note `climb_gradient` |
+| min climb of 320'/NM to 5100 for all other courses | note `climb_gradient` (a `std w/min climb` reaches the parser as `takeoff_minimums`) |
 | do not exceed 200 KIAS until ... | the last leg's `speed_max_kias`, note `speed_max_kias` + `until` |
 | All other courses: ... | note `legs_for_other_courses`: the legs fly when the heading range does not apply |
+| direct BIG VORTAC or DJN NDB | the first fix is the leg's; note `alternative_fixes` `["DJN"]` |
+| to ELF NDB or to intercept CDB VORTAC R-090 to CDB VORTAC | the first route is the legs; note `alternative` with the other route's words |
+| ... before proceeding on course or... (the clause ends on "or") | note `or_next_clause`: the runway's next clause is the alternative (usually the VCOA) |
+| Westbound aircraft ..., aircraft eastbound on G12 ..., for aircraft departing V-382 southeast bound, northwest bound climb ..., Takeoff Eastbound, Departures via GUP R-243 CW R-189 ... | note `branch` `{"when", "leg"}`: the legs from index `leg` on fly only for those aircraft, until the next branch. A direction that a radial or airway leg flies (`northwest bound via EHF R-324`, `southeast bound on MCG R-104`) is not a branch |
+| then on / via / to / for assigned route (or airway), for vectors to assigned route, MEA of intended route | `on_course` |
+| maintain ATC assigned altitude | note `climb_to` `"assigned"` |
+| climb and maintain at or above ALT, when at or above ALT, to at or above ALT | the altitude of the last leg |
+| cross / depart FIX at or above ALT when FIX's leg already has another altitude | note `cross` `{"fix", "at_or_above"}` |
+| climbing left turn to BGQ VORTAC (a turn, no open course) | `DF` |
+| turn left/right | note `turn_either` |
+| a turn with nothing after it ("Rwy 5, left turn.") | `on_course`, note `turn_on_course` |
+| before right turn, prior to left turn, prior to turn | `on_course`, note `turn_on_course` when the turn is given; a "climb to ALT" before it is its runway-heading `VA` |
+| on course 234 to ADK NDB/DME | `CF` course 234 (a course number after "on course" is not on course) |
+| expect further clearance | note `expect_further_clearance` |
+| pilots shall notify X prior to flying this departure procedure | note `notify` |
+| if not at MEA by CIM VORTAC | note `conditional` |
+| turn left to assigned heading within 3 DME of NTD TACAN, then on assigned heading, right turn to departure heading only | note `assigned_heading` `{"turn", "within_dme", "navaid"}` |
+| right turns on departure NA | note `turn_not_authorised` |
+| to avoid R-7105 ... | note `avoid` |
+| within 10 NM to cross ... | note `within_nm` |
+| when departing on courses between 333 CW to 162 from DER, for courses between ... | note `applies_to_courses` |
+| obtain ATC approval when requesting IFR clearance (with or without "for VCOA") | note `vcoa_atc_approval` |
 | south and west departures (180° CW 270°) | note `applies_to_courses` |
 | expect RADAR vectors ..., (RADAR/DME required), CAUTION:/NOTE: ..., use published departure procedures, obtain ATC approval for VCOA ..., if required / if not at ALT, or as assigned | notes `expect_radar_vectors`, `requires`, `caution`, `use_published_departure`, `vcoa_atc_approval`, `conditional`, `or_as_assigned` |
 
 Filler (consumed without a field): punctuation, ellipses, `then`, `thence`, `and`, `climb`, `climbing`, `continue`, `all aircraft`, `all other aircraft`, `all others`. `then`, `thence`, an ellipsis and a sentence end close a segment, which is what a "climb to ALT" with no leg of its own belongs to.
 
-Shapes with one airport in cycle 2612 are kept because they are FAA phraseology the rest of the NAS uses too: "straight ahead" (runway heading), "at/above", "MCA ALT", "heading to NAV nn DME".
+Shapes with one airport in cycle 2612 are kept because they are FAA phraseology the rest of the NAS uses too: "straight ahead" (runway heading), "at/above", "MCA ALT", "heading to NAV nn DME", "expect further clearance" (ATC phraseology), "pilots shall notify ... prior to" (the VCOA notification's wording), "turn to FIX", "or to intercept" (the route alternative), an "or" ending a clause (the alternative connector DDH and HII carry inside one clause).
+
+The volumes' typesetting slips are read as the intended text: "heading of 249", "013°course", "lnbound", "GAL VOR/DME-072" (radial 072), a hold detail with no space after its comma, a hold side named against another navaid ("NE PMD VORTAC"), and an NDB hold's "104° bearing inbound".
 
 The residue (route- or aircraft-type-specific branches, takeoff-minimum text that leaked into the procedure, radial-radial fixes, sea lanes) is coded by hand.
 

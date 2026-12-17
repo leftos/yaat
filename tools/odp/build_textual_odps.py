@@ -58,10 +58,11 @@ CONT_CLAUSE_RE = re.compile(rf"^(?:R ?wys?|All Rwys)[^,]*?{CONT}\s*,?\s*")
 SPLIT_RWY_RE = re.compile(r"\bR wy(s?)\b")
 CITY_RE = re.compile(r"^(?P<city>.+), (?P<state>[A-Z]{2})$")
 NAME_RE = re.compile(r"^(?P<name>.*?)\s*\((?P<ident>[A-Z0-9]{3,4})\)(?:\s*\((?P<icao>[A-Z0-9]{4})\))?$")
-AMDT_RE = re.compile(r"^(?:AMDT|ORIG|\d{2}[A-Z]{3}\d{2}\b)")
+AMDT_RE = re.compile(r"^(?:AMDT|ORIG|\d{2}[A-Z]{3}\d{2}\b|\(\d{5}\))")  # UAM's line is the Julian date alone
 TAKEOFF = r"TAK(?:E-?)?OFF"  # the volumes also spell it TAKE-OFF and TAKOFF
 SECTION_RE = re.compile(
-    rf"^(?P<head>{TAKEOFF} OBSTACLE NOTES?|{TAKEOFF} MIN[A-Z]*|DEPA[A-Z]* PROCEDURES?|VCOA|DIVERSE VECTOR AREA \(RADAR VECTORS\))\s*:\s*(?P<rest>.*)$"
+    rf"^(?P<head>{TAKEOFF} OBSTACLE NOTES?|{TAKEOFF} MIN[A-Z]*|DEPA[A-Z]* PROCEDURES?|VCOA|DIVERSE VECTOR AREA \(RADAR VECTORS\))"
+    r"\s*(?::\s*(?P<rest>.*)|$)"  # a line holding only the heading may lack its colon (XNO)
 )
 INLINE_VCOA_RE = re.compile(r"^(?P<head>VCOA)\s+(?P<rest>(?:Rwys?|All)\b.*)$")  # older entries set VCOA inside the procedure
 TITLES = (
@@ -81,14 +82,26 @@ REFERRAL = r"Use (?P<name>[A-Z][A-Z0-9 ()/'\u2019-]*?)(?:\s+\(?(?:RNAV|OBSTACLE)
 REFERRAL_RE = re.compile(REFERRAL)
 REFERRALS_RE = re.compile(rf"^(?:{REFERRAL}\s*)+")
 QUALIFIER_RE = re.compile(r"\s*\((?:RNAV|OBSTACLE)\)")
-RUNWAY = r"\d{1,2}[LRC]?(?:/[LRC])*\b"
-CLAUSE_RE = re.compile(rf"(?:^|(?<=[.\u2026;:])\s+)(?P<head>All (?:Rwys|[Rr]unways)|Rwys?\s+(?P<list>{RUNWAY}(?:\s*(?:,|and|&)\s*{RUNWAY})*))\s*,?")
+RUNWAY = r"\d{1,2}[LRC]?(?:/(?:\d{1,2}[LRC]?|[LRC]))*\b"  # "1L/R" both sides, "5/23" both ends
+RUNWAY_LIST = rf"{RUNWAY}(?:\s*(?:,|and|&)\s*{RUNWAY})*"
+CLAUSE_RE = re.compile(
+    rf"(?:^|(?<=[.\u2026;:])\s+|(?<=[A-Za-z])\s+(?=Rwys?\s+{RUNWAY_LIST}\s*,))"  # after a sentence end, or "Rwy N," after a word (dropped full stop)
+    rf"(?P<head>All (?:Rwys|[Rr]unways)|Rwys?\s+(?P<list>{RUNWAY_LIST}))\s*,?"
+)
 RUNWAY_RE = re.compile(r"(?P<num>\d{1,2})(?P<sides>[LRC]?(?:/[LRC])*)")
 TAIL_RE = re.compile(
     r"(?:(?<=\s)|^)(?:\u2026|\.\.\.)(?=\S)"  # an ellipsis opening a word: "…all aircraft"
     r"|(?:(?<=\u2026)|(?<=\.\.\.))(?:\u2026|\.\.\.)"  # the second of a doubled ellipsis: "thence……climb"
     r"|(?:(?<=[Tt]hence\u2026)|(?<=[Tt]hence\.\.\.))\s+(?=[A-Z])"  # a sentence after the last "thence…"
     r"|(?<=[.\u2026])\s+(?=All aircraft\b)"
+)
+CEILING_VISIBILITY = r"(?<![\w-])\d{3,4}-(?:[1-9][\u00bc\u00bd\u00be]?|[\u00bc\u00bd\u00be])\*?(?![\w-])"  # "300-1\u00bd", "6700-3*", not "(270-050)"
+STD_GRADIENT = r"std\.?\s*w/\s?min\.?\s+climb\s+(?:gradient\s+)?of\s+\d+\s*['\u2019]?\s*(?:/\s*|per\s+)NM\s+to\s+\d{3,5}\s*['\u2019]?"
+TAKEOFF_PART = rf"(?:{CEILING_VISIBILITY}|{STD_GRADIENT})"
+TAKEOFF_MINIMUMS_RE = re.compile(
+    rf"(?:\bor\s+)?{TAKEOFF_PART}(?:\s*\*?\s*\*?or\s+{TAKEOFF_PART})*"  # "std w/min climb of 214'/NM to 500 or 300-1\u00bd"
+    r"|Alternatively,\s+with\s+std\.?\s+takeoff\s+mins?\b[^.]*",  # "Alternatively, with std takeoff mins and ... prior to DER"
+    re.I,
 )
 UNSPLIT_RE = re.compile(r"\bR(?:wy|WY|unway|UNWAY)s?\s*\d|\bUse\b.*\bDEPARTURE\b")
 ELLIPSIS_END = ("\u2026", "...")
@@ -125,7 +138,7 @@ class DepartureSplit:
     """
 
     referral: str | None
-    by_runway: dict[str, str]
+    by_runway: dict[str, list[dict[str, str | None]]]  # one {"text", "takeoff_minimums"} per runway head naming the runway
     general: str
 
 
@@ -369,7 +382,7 @@ class Segmenter:
         section = SECTION_RE.match(text) or INLINE_VCOA_RE.match(text)
         if section:
             self.section = next(key for word, key in SECTION_KEYS if word in section["head"])
-            text = section["rest"]
+            text = section["rest"] or ""
         if self.section is not None and text:
             self.current.sections.setdefault(self.section, []).append(CONT_CLAUSE_RE.sub("", text))
 
@@ -406,9 +419,26 @@ def split_departure(text: str) -> DepartureSplit:
     return DepartureSplit(names, split.by_runway, split.general)
 
 
+def split_takeoff_minimums(text: str) -> tuple[str, str | None]:
+    """Take the takeoff-minimum text (ceiling-visibility, "std w/min climb of ...", "Alternatively, with std takeoff mins ...")
+    out of a clause: the clause without it, and the pieces joined with "; " (None when there is none)."""
+    pieces = [match.group().strip().rstrip(".") for match in TAKEOFF_MINIMUMS_RE.finditer(text)]
+    if not pieces:
+        return text, None
+    rest = re.sub(r"\s+", " ", TAKEOFF_MINIMUMS_RE.sub(" ", text))
+    rest = re.sub(r"\s+([.,;])", r"\1", rest)
+    rest = re.sub(r"([.,;])(?:\s*[.;])+", r"\1", rest)
+    return rest.strip(), "; ".join(pieces)
+
+
+def _clause(text: str) -> dict[str, str | None]:
+    rest, minimums = split_takeoff_minimums(text)
+    return {"text": rest, "takeoff_minimums": minimums}
+
+
 def _split_clauses(text: str) -> DepartureSplit:
     if not CLAUSE_RE.search(text):
-        return DepartureSplit(None, {"ALL": text}, text)
+        return DepartureSplit(None, {"ALL": [_clause(text)]}, text)
     last_start = list(CLAUSE_RE.finditer(text))[-1].end()
     tail_match = TAIL_RE.search(text, last_start)  # a shared tail follows the last runway clause
     body, tail = (text[: tail_match.start()], text[tail_match.start() :].strip()) if tail_match else (text, "")
@@ -418,10 +448,10 @@ def _split_clauses(text: str) -> DepartureSplit:
         end = following.start() if following else len(body)
         clauses.append((_runway_keys(start["head"], start["list"]), body[start.start() : end].strip()))
     general = body[: starts[0].start()].strip()
-    by_runway: dict[str, str] = {"ALL": general} if general else {}
+    by_runway: dict[str, list[dict[str, str | None]]] = {"ALL": [_clause(general)]} if general else {}
     for keys, clause in _attach_tail(clauses, tail):
         for key in keys:
-            by_runway[key] = f"{by_runway[key]} {clause}" if key in by_runway else clause
+            by_runway.setdefault(key, []).append(_clause(clause))
     return DepartureSplit(None, by_runway, general)
 
 
@@ -488,6 +518,15 @@ SECTOR_BODY = (
 SECTOR = r"(?:[A-Z]{2,5}\s+)?" + re.sub(r"\(\?P<\w+>", "(?:", SECTOR_BODY)
 SECTOR_RE = re.compile(SECTOR_BODY, re.I)
 COMPASS = r"(?:north|south)?-?(?:east|west)?(?:\s?bound)?"
+DIRECTION_WORD = r"(?:(?:north|south)(?:east|west)?|east|west)"
+DIRECTION = rf"{DIRECTION_WORD}(?:\s+through\s+{DIRECTION_WORD})?\s?bound(?:\s*\(\d{{3}}\u00b0?\s+CW\s+\d{{3}}\u00b0?\))?"
+BRANCH = (  # a branch of the procedure for some aircraft: "Westbound aircraft", "for aircraft departing V-382 southeast bound,"
+    rf"(?:for\s+)?(?:aircraft|departures?)\s+(?:departing\s+)?(?:on\s+)?(?:{AIRWAY}\s+)?{DIRECTION}(?:\s+on\s+{AIRWAY})?"
+    rf"|(?:for\s+)?(?:{AIRWAY}\s+)?{DIRECTION}\s+(?:aircraft|departures?)"
+    rf"|takeoff\s+{DIRECTION}"
+    rf"|{DIRECTION}(?:\s+on\s+{AIRWAY})?(?=\s*-|,?\s+(?:climb(?:ing)?|continue|cross|proceed|intercept|turn)\b)"
+    rf"|(?:aircraft|departures?)\s+(?:departing\s+)?via\s+(?:{IDENT}\s+(?:{NAVTYPE}\s+)?)?R-?\d{{3}}\s+CW\s+R-?\d{{3}}"
+)
 SYMBOLIC_ALTITUDE = r"(?:MEA|MCA|MOCA)(?:\s*(?:/|or)\s*(?:MEA|MCA|MOCA))*"
 ALTITUDE_PREFIX = r"(?:(?:the|airway|appropriate)\s+)*"
 FILLER_RE = re.compile(r"\s*(?:[,.;:()\u2026]|then\b|thence\b|and\b|climb(?:ing)?\b|continue\b|all\s+(?:other\s+)?aircraft\b|all\s+others\b)", re.I)
@@ -514,7 +553,7 @@ def _radial(name: str) -> str:
 
 
 def _alt(name: str) -> str:
-    number = r"(?:\d{1,2},\d{3}|\d{3,5})(?:\s*(?:'|ft\b|feet\b))?(?:\s*MSL\b)?"
+    number = r"(?:\d{1,2},\d{3}|\d{3,5})(?:\s*(?:'|ft\b|feet\b))?(?:\s*MSL\b)?(?:\s+or\s+(?:above|higher)\b)?"
     return rf"{ALTITUDE_PREFIX}(?P<{name}>{number}(?:\s+or\s+(?:{SYMBOLIC_ALTITUDE}))?|{SYMBOLIC_ALTITUDE})"
 
 
@@ -726,6 +765,20 @@ def _h_route_on_course(state: ClauseState, match: re.Match[str]) -> bool:
     return True
 
 
+def _h_branch(state: ClauseState, match: re.Match[str]) -> bool:
+    """The legs from here on fly only for the aircraft the branch names, until the next branch."""
+    close_segment(state)
+    state.notes.append({"branch": {"when": re.sub(r"\s+", " ", match["when"]).strip(" ,-"), "leg": len(state.legs)}})
+    return True
+
+
+def _h_assigned_heading(state: ClauseState, match: re.Match[str]) -> bool:
+    turn = _turn(match["at"] or match["bt"] or None) or state.turn
+    within = _number(match["nm"] or None)
+    state.note("assigned_heading", {"turn": turn, "within_dme": within, "navaid": match["nav"] if within is not None else None})
+    return True
+
+
 def _h_gradient(state: ClauseState, match: re.Match[str]) -> bool:
     entry = {"ft_per_nm": int(match["g"]), "to": altitude_value(match["ga"]), "for": (match["for"] or "").strip() or None}
     state.notes.append({"climb_gradient": entry})
@@ -844,6 +897,32 @@ def _h_direct(state: ClauseState, match: re.Match[str]) -> bool:
     return True
 
 
+def _fixed_leg(state: ClauseState) -> dict[str, Any] | None:
+    """The last leg of the current segment when it ends at a fix, which an "or ..." alternative branches from."""
+    leg = state.legs[-1] if len(state.legs) > state.segment_start else None
+    return leg if leg is not None and leg["fix"] is not None else None
+
+
+def _h_alternative_fix(state: ClauseState, match: re.Match[str]) -> bool:
+    leg = _fixed_leg(state)
+    if leg is None:
+        return False
+    _touch(leg, match)
+    for note in state.notes:
+        if "alternative_fixes" in note:
+            note["alternative_fixes"].append(match["o"])
+            return True
+    state.notes.append({"alternative_fixes": [match["o"]]})
+    return True
+
+
+def _h_alternative_route(state: ClauseState, match: re.Match[str]) -> bool:
+    if _fixed_leg(state) is None:
+        return False
+    state.note("alternative", match["alt"].strip())
+    return True
+
+
 def _h_heading(state: ClauseState, match: re.Match[str]) -> bool:
     heading = int(match["h"]) if match["h"] else None
     if heading is None:
@@ -858,8 +937,11 @@ def _h_cross(state: ClauseState, match: re.Match[str]) -> bool:
     if leg is None and course is not None:
         _end_course(course, match, "x")
         leg = course
-    if leg is None or not _set_altitude(leg, altitude_value(match["xa"])):
+    if leg is None:
         return False
+    if not _set_altitude(leg, altitude_value(match["xa"])):  # a second crossing at a fix whose leg already has an altitude
+        state.note("cross", {"fix": match["x"], "at_or_above": altitude_value(match["xa"])})
+        return True
     _touch(leg, match)
     state.target = leg
     state.segment_target = True
@@ -921,6 +1003,10 @@ def _h_sectors(state: ClauseState, match: re.Match[str]) -> bool:
 
 def _h_to_fix(state: ClauseState, match: re.Match[str]) -> bool:
     course = _open_course(state)
+    if course is None and state.turn is not None:  # "climbing left turn to BGQ VORTAC"
+        _add_leg(state, new_leg("DF", match.group(), fix=_fix_record(match, "f")))
+        state.navaid = match["f"]
+        return True
     if course is None:
         return False
     _end_course(course, match, "f")
@@ -928,12 +1014,27 @@ def _h_to_fix(state: ClauseState, match: re.Match[str]) -> bool:
 
 
 def _h_before_turning(state: ClauseState, match: re.Match[str]) -> bool:
+    close_segment(state)  # "climb to 1500 before turning left": the runway-heading leg comes first
     state.turn = _turn(match["bt"])
     state.on_course_at = len(state.legs)
     return True
 
 
+def _h_before_turn(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "before right turn", "prior to left turn", "prior to turn": on course after the last leg, turning that way."""
+    close_segment(state)
+    state.turn = _turn(match["tw"])
+    state.on_course_at = len(state.legs)
+    return True
+
+
+def _h_courses_between(state: ClauseState, match: re.Match[str]) -> bool:
+    state.note("applies_to_courses", {"text": match.group().strip(" ,"), "from": int(match["f"]), "to": int(match["t"]), "clockwise": True})
+    return True
+
+
 def _h_on_course_toward(state: ClauseState, match: re.Match[str]) -> bool:
+    close_segment(state)
     state.on_course_at = len(state.legs)
     state.note("on_course_direction", match["dir"].lower().replace(" ", ""))
     return True
@@ -945,7 +1046,11 @@ def _h_on_course(state: ClauseState, _match: re.Match[str]) -> bool:
 
 
 def _h_turn(state: ClauseState, match: re.Match[str]) -> bool:
-    state.turn = _turn(match["a"] or match["b"])
+    word = match["a"] or match["b"]
+    if "/" in word:  # "turn left/right": either way
+        state.note("turn_either", True)
+        return True
+    state.turn = _turn(word)
     return True
 
 
@@ -957,19 +1062,26 @@ def _h_airway(state: ClauseState, match: re.Match[str]) -> bool:
 RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
     (re.compile(pattern + r"(?![\w])", re.I), handler)
     for pattern, handler in (
-        (r"use\s+(?P<name>(?-i:[A-Z][A-Z0-9 ()/'-]*?))(?:\s+\(?(?:RNAV\d?|OBSTACLE)\)?)*\s+DEPARTURE(?:\s*\((?:RNAV\d?|OBSTACLE)\))*", _h_referral),
+        (
+            r"(?:use|see)\s+(?P<name>(?-i:[A-Z][A-Z0-9 ()/'-]*?))(?:\s+\(?(?:RNAV\d?|OBSTACLE)\)?)*\s+DEPARTURE(?:\s*\((?:RNAV\d?|OBSTACLE)\))*",
+            _h_referral,
+        ),
         (
             r"diverse\s+departures?\s+authori[sz]ed\s+(?:only\s+)?(?:from\s+)?(?P<f>\d{3})\u00b0?\s*(?P<d1>CW|CCW)?\s*(?:to|thru)?\s*(?P<t>\d{3})\u00b0?\s*(?P<d2>CW|CCW)?",
             _h_diverse_range,
         ),
-        (r"diverse\s+departures?\s+(?:(?P<na>(?-i:NA)|not\s+authori[sz]ed)|authori[sz]ed)(?:\s+all\s+runways)?", _h_diverse),
+        (r"diverse\s+departures?(?:\s+procedures?)?\s+(?:(?P<na>(?-i:NA)|not\s+authori[sz]ed)|authori[sz]ed)(?:\s+all\s+runways)?", _h_diverse),
+        (r"(?P<t>left|right)\s+turns?\s+on\s+departure\s+(?-i:NA)", _h_note("turn_not_authorised", "t")),
         (
             r"use\s+(?:RADAR\s+vectors\s+or\s+)?published\s+departure(?:\s+procedures?)?(?:\s*\(DP\))?(?:\s+for\s+obstacle\s+avoidance)?",
             _h_note("use_published_departure"),
         ),
-        (r"use\s+caution(?P<text>[^.]*)", _h_note("caution", "text")),
+        (r"use\s+caution(?P<text>(?:[^.]|\.(?=\d))*)", _h_note("caution", "text")),
         (r"\(?\s*or\s+(?:as\s+assigned|assigned\s+altitude|higher\s+as\s+assigned)\s*\)?", _h_note("or_as_assigned")),
         (r"MCA\s+(?P<mca>\d{3,5})", _h_mca),
+        (r"or\s+(?P<alt>(?:to\s+)?intercept\s+[^,.;\u2026]+)", _h_alternative_route),
+        (rf"or\s+{_fix('o')}", _h_alternative_fix),
+        (r"or(?=(?:\s*\u2026)+\s*$)", _h_note("or_next_clause")),
         (
             r"(?:departures?\s+)?(?:(?-i:NA)|not\s+authori[sz]ed)(?:\s*-\s*(?P<why>[A-Za-z ]+)|\s+(?P<why2>at\s+night|when\s+[^.;]+))?",
             _h_not_authorised,
@@ -981,7 +1093,8 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
             ),
             _h_vcoa,
         ),
-        (r"when\s+executing\s+VCOA,?\s+notify\s+ATC\s+prior\s+to\s+departure", _h_vcoa_notify),
+        (r"when\s+executing\s+(?:the\s+)?VCOA,?\s+notify\s+ATC\s+prior\s+to\s+departure", _h_vcoa_notify),
+        (r"pilots?\s+shall\s+notify\s+(?P<who>.+?)\s+prior\s+to\s+(?:flying\s+this\s+departure\s+procedure|departure)", _h_note("notify", "who")),
         (
             rf"aircraft\s+departing\s+{_fix('rx')}\s+(?:on|via)\s+(?P<route>[^.;]+?)\s+cross\s+{IDENT}(?:\s+{FIX_WORD})?\s+at\s+or\s+above\s+{_alt('ra')}",
             _h_route_altitude,
@@ -993,6 +1106,11 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
             ),
             _h_route_on_course,
         ),
+        (rf"(?P<when>{BRANCH})\s*[,-]?", _h_branch),
+        (
+            r"(?:then\s+)?(?:proceed\s+)?(?:(?:for\s+)?vectors\s+)?(?:on|via|to|for|of)\s+(?:the\s+)?(?:assigned|intended)\s+(?:route|airway)(?:\s+of\s+flight)?",
+            _h_on_course,
+        ),
         (
             (
                 r"(?:(?:or|and|std\.?|w/|with|requires?)\s*)*(?:a\s+)?(?:min(?:imum)?\.?\s+)?climb(?:\s+gradient)?(?:\s+of)?\s+(?P<g>\d+)\s*'?\s*"
@@ -1002,16 +1120,31 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
         ),
         (
             (
-                r"(?:VCOA\s+(?:all\s+runways|rwys?\s+[\dLRC/, ]+)\s*:?\s*)?obtain\s+ATC\s+approval\s+for\s+"
-                r"(?:VCOA|climb\s+in\s+visual\s+conditions)\s+when\s+requesting\s+IFR\s+clearance"
+                r"(?:VCOA\s+(?:all\s+runways|rwys?\s+[\dLRC/, ]+)\s*:?\s*)?obtain\s+ATC\s+approval\s+"
+                r"(?:for\s+(?:VCOA|VOCA|climb\s+in\s+visual\s+conditions)\s+)?when\s+requesting\s+IFR\s+clearance"
             ),
             _h_note("vcoa_atc_approval"),
         ),
         (r"remain\s+within\s+[\d.]+\s*NM\s+of\s+[^.;]+?\s+during\s+climb\s+in\s+visual\s+conditions", _h_note("vcoa_remain_within")),
-        (r"(?:CAUTION|NOTE)\s*:\s*(?P<text>[^.]*)", _h_note("caution", "text")),
+        (r"(?:CAUTION|NOTE)\s*:\s*(?P<text>(?:[^.]|\.(?=\d))*)", _h_note("caution", "text")),
+        (r"expect\s+further\s+clearance", _h_note("expect_further_clearance")),
+        (r"within\s+(?P<nm>\d+)\s*NM(?=\s+to\s+cross)", _h_note("within_nm", "nm")),
+        (r"(?:then\s+)?(?:on|to)\s+(?:assigned|departure)\s+heading(?:\s+only)?(?P<at>)(?P<bt>)(?P<nm>)(?P<nav>)", _h_assigned_heading),
+        (
+            rf"(?:when\s+departing\s+)?(?:on\s+|for\s+)?courses\s+between\s+{_deg('f')}\s*(?:CW|clockwise)\s+(?:to\s+)?{_deg('t')}(?:\s+from\s+DER)?",
+            _h_courses_between,
+        ),
+        (r"to\s+avoid\s+(?P<text>[^.;,]+)", _h_note("avoid", "text")),
+        (
+            (
+                rf"(?:make\s+immediate\s+)?(?:(?P<at>left|right)\s+turn|turn\s+(?P<bt>left|right))\s+to\s+assigned\s+heading"
+                rf"(?:\s+within\s+(?P<nm>\d+(?:\.\d+)?)\s+DME\s+of\s+(?P<nav>{IDENT})(?:\s+{NAVTYPE})?)?"
+            ),
+            _h_assigned_heading,
+        ),
         (r"\(?\s*(?P<eq>DME|ADF|GPS|RNAV|RADAR)\s+required\s*\)?", _h_note("requires", "eq")),
         (r"all\s+other\s+(?:courses|headings)\s*[:,]?", _h_note("legs_for_other_courses")),
-        (rf"if\s+(?:required|not\s+at\s+{_alt('ia')})\s*,?", _h_note("conditional")),
+        (rf"if\s+(?:required|not\s+at\s+{_alt('ia')}(?:\s+(?:by|at)\s+{IDENT}(?:\s+{NAVTYPE})?)?)\s*,?", _h_note("conditional")),
         (r"(?:or\s+)?comply\s+with\s+radar\s+vectors", _h_note("or_radar_vectors")),
         (r"(?:then\s+)?as\s+assigned\s+by\s+ATC", _h_note("then_as_assigned_by_atc")),
         (
@@ -1023,12 +1156,15 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
             _h_hold,
         ),
         (
-            rf"\(?\s*(?:hold\s*,?\s+)?(?:(?P<side>{SIDE})\s*,?\s+)?(?P<ht>LT|RT|left|right)(?:\s+turns?)?\s*,?\s+{_deg('inb')}\s*,?\s*inbound\s*\)?",
+            (
+                rf"\(?\s*(?:{IDENT}(?:\s+{NAVTYPE})?\s+)?(?:hold\s*,?\s+)?(?:(?P<side>{SIDE})(?:\s+{IDENT}(?:\s+{NAVTYPE})?)?\s*,?\s+)?"
+                rf"(?:(?P<ht>LT|RT|left|right)(?:\s+turns?)?\s*,?\s*)?{_deg('inb')}\s*(?:bearing\s+)?,?\s*inbound\s*\)?"
+            ),
             _h_hold_detail,
         ),
         (
             (
-                rf"(?:(?:on|via|to)\s+)?(?:an?\s+)?(?:heading|headings)\s+(?:between|from)\s+{_deg('f')}\s*(?P<d1>CW|CCW|clockwise|counter[\s-]?clockwise)?\s*"
+                rf"(?:proceed\s+)?(?:(?:on|via|to)\s+)?(?:an?\s+)?(?:heading|headings)\s+(?:between|from)\s+{_deg('f')}\s*(?P<d1>CW|CCW|clockwise|counter[\s-]?clockwise)?\s*"
                 rf"(?:to|thru|through|-|and)?\s*(?:heading\s+)?{_deg('t')}\s*(?P<d2>CW|CCW|clockwise|counter[\s-]?clockwise)?(?:\s+(?:from|at)\s+(?:the\s+)?DER)?"
             ),
             _h_range,
@@ -1053,7 +1189,7 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
         (
             (
                 rf"(?:(?P<icpt>(?:to\s+)?(?:intercept|join))\s+(?:and\s+(?:climb|proceed|track(?:\s+outbound)?)\s+(?:on|via)\s+)?(?:the\s+)?"
-                rf"|(?:(?:north|south|east|west)bound\s+)?(?:(?:proceed\s+)?(?:on|via)|and|to)\s+(?:the\s+)?)?"
+                rf"|(?:{DIRECTION}\s+)?(?:(?:proceed\s+)?(?:on|via)|and|to)\s+(?:the\s+)?)?"
                 rf"(?:(?P<nav>{IDENT})\s+(?:{NAVTYPE}\s+)?)?{_radial('r')}(?:\s*\((?P<awy>{AIRWAY})\))?(?:\s+(?P<io>outbound|inbound))?(?:\s+{COMPASS})?"
             ),
             _h_course,
@@ -1073,8 +1209,12 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
             rf"(?:to\s+)?(?:cross|depart)\s+(?:the\s+)?{_fix('x')}\s+(?:{COMPASS}\s+)?(?:at\s+or\s+above|at\s*/\s*above|at)\s*:?\s+{_alt('xa')}",
             _h_cross,
         ),
-        (rf"(?:until\s+)?(?P<rel>at\s+or\s+above|at\s*/\s*above|at\s+or\s+below)\s+{_alt('oa')}", _h_at_or),
+        (
+            rf"(?:(?:climb\s+and\s+)?maintain\s+|until\s+|when\s+|to\s+)?(?P<rel>at\s+or\s+above|at\s*/\s*above|at\s+or\s+below)\s+{_alt('oa')}",
+            _h_at_or,
+        ),
         (rf"continue\s+climb(?:ing)?\s+to\s+(?:{_alt('ca')}|assigned\s+altitude)\s+(?:on|via)\s+(?P<awy>{AIRWAY})", _h_climb_on_airway),
+        (r"(?:climb\s+and\s+)?maintain\s+(?:ATC\s+)?assigned\s+altitude(?P<aa>)", _h_climb_to_assigned),
         (
             (
                 rf"(?:continue\s+)?(?:climb(?:ing)?\s+)?(?:on\s+course\s+)?to\s+(?:(?:the\s+)?(?P<aa>{SYMBOLIC_ALTITUDE}|\d{{3,5}})\s+(?:or|of|for)\s+)?"
@@ -1091,18 +1231,19 @@ RULES: tuple[tuple[re.Pattern[str], Any], ...] = tuple(
         ),
         (rf"(?:to|until|over)\s+(?:the\s+)?{_fix('f')}", _h_to_fix),
         (r"before\s+turning\s+(?P<bt>left|right)", _h_before_turning),
+        (r"(?:before|prior\s+to)\s+(?:(?P<tw>left|right)\s+turn|turn)(?!\s+(?:left|right|on|north|south|east|west))", _h_before_turn),
         (
             r"(?:before|prior\s+to)\s+(?:proceeding|turning)\s+(?:on\s+course\s+)?(?P<dir>(?:north|south|east|west)(?:east|west)?(?:\s?bound)?(?:\s+or\s+(?:north|south|east|west)(?:east|west)?(?:\s?bound)?)*)",
             _h_on_course_toward,
         ),
         (
             (
-                r"(?:(?:before|prior\s+to)\s+(?:proceeding|turning|climbing)(?:\s+(?:on\s+course|enroute|course))?|(?:proceed|climb|continue(?:\s+climb(?:ing)?)?|turn)\s+on\s+course"
-                r"|for\s+(?:the\s+)?(?:assigned\s+)?(?:direction|route)(?:\s+of\s+flight)?|(?:then\s+)?as\s+filed|on\s+course)"
+                r"(?:(?:before|prior\s+to)\s+(?:proceeding|turning|climbing)(?:\s+(?:on\s+course|enroute|course))?|(?:proceed|climb|continue(?:\s+climb(?:ing)?)?|turn)\s+on\s+course(?!\s+\d)"
+                r"|for\s+(?:the\s+)?(?:assigned\s+)?(?:direction|route)(?:\s+of\s+flight)?|(?:then\s+)?as\s+filed|on\s+course(?!\s+\d))"
             ),
             _h_on_course,
         ),
-        (r"(?:climbing\s+|climb\s+)?(?:(?P<a>left|right)\s+(?:climbing\s+)?turn|turn\s+(?P<b>left|right))", _h_turn),
+        (r"(?:climbing\s+|climb\s+)?(?:(?P<a>left/right|left|right)\s+(?:climbing\s+)?turn|turn\s+(?P<b>left/right|left|right))", _h_turn),
         (rf"(?:(?:on|via)\s+(?:airway\s+)?|\(\s*)(?P<awy>{AIRWAY})\)?(?:\s+{COMPASS})?", _h_airway),
     )
 )
@@ -1171,6 +1312,10 @@ def normalise_clause(text: str) -> str:
     body = re.sub(r"\b(VOR|NDB)/\s+DME\b", r"\1/DME", body)
     body = re.sub(r"\b([A-Z]{3})(VOR/DME|VORTAC)\b", r"\1 \2", body)
     body = body.replace("R\u00b7", "R-")
+    body = re.sub(r"\b(VOR/DME|VORTAC|VOR|TACAN)-(\d{3})\b", r"\1 R-\2", body)  # "GAL VOR/DME-072"
+    body = re.sub(r"\u00b0(?=[A-Za-z])", "\u00b0 ", body)  # "013\u00b0course"
+    body = re.sub(r"\blnbound\b", "inbound", body)
+    body = re.sub(r"\bheading\s+of\s+(?=\d)", "heading ", body)  # "climb heading of 249\u00b0"
     return re.sub(r"\s+", " ", body).strip()
 
 
@@ -1194,14 +1339,18 @@ def parse_vcoa(text: str | None) -> dict[str, Any] | None:
     return {"airport": match["apt"].strip(), "at_or_above": altitude_value(match["va"]), "text": text}
 
 
-def parse_clause(runway: str, text: str, vcoa_text: str | None = None) -> dict[str, Any]:
+def parse_clause(runway: str, text: str, vcoa_text: str | None = None, takeoff_minimums: str | None = None) -> dict[str, Any]:
     """Parse one runway clause into coded legs; see tools/odp/README.md for the schema and the shape table."""
     body = normalise_clause(text)
     state, leftover, pos = ClauseState(), [], 0
+    if takeoff_minimums:
+        state.note("takeoff_minimums", takeoff_minimums)
     while pos < len(body):
         pos = _step(state, body, pos, leftover)
     legs = finish_legs(state)
     on_course = state.on_course_at is not None and state.on_course_at == len(legs)
+    if state.turn and state.on_course_at is None and state.heading_range is None:  # "Rwy 5, left turn.": turn, then on course
+        on_course = True
     if on_course and state.turn:
         state.note("turn_on_course", state.turn)
     runs = _merge_spans(body, leftover)
@@ -1228,8 +1377,16 @@ def _vcoa_for(vcoa_by_runway: dict[str, str], runway: str) -> str | None:
 def parse_airport(record: dict[str, Any]) -> list[dict[str, Any]]:
     """Parse an airport's runway clauses; an airport referral with no "ALL" clause becomes one."""
     vcoa_text = record["sections"].get("vcoa")
-    vcoa_by_runway = split_departure(vcoa_text).by_runway if vcoa_text else {}
-    clauses = [parse_clause(runway, text, _vcoa_for(vcoa_by_runway, runway)) for runway, text in record["departure_by_runway"].items()]
+    vcoa_by_runway = (
+        {runway: " ".join(clause["text"] or "" for clause in clauses) for runway, clauses in split_departure(vcoa_text).by_runway.items()}
+        if vcoa_text
+        else {}
+    )
+    clauses = [
+        parse_clause(runway, clause["text"], _vcoa_for(vcoa_by_runway, runway), clause["takeoff_minimums"])
+        for runway, runway_clauses in record["departure_by_runway"].items()
+        for clause in runway_clauses
+    ]
     if record.get("referral") and "ALL" not in record["departure_by_runway"]:
         names = record["referral"]
         clause = parse_clause("ALL", f"Use {names} DEPARTURE.")
@@ -1308,7 +1465,7 @@ def extract_volume(volume: str, cycle: str, metafile: Metafile, cache_dir: Path,
         f"{volume}: {len(records)} airports, "
         f"{sum(1 for r in records if r['sections']['departure_procedure'])} with a departure procedure, "
         f"{sum(1 for r in records if r['referral'])} referrals, "
-        f"{sum(len(r['departure_by_runway']) for r in records)} runway clauses, "
+        f"{sum(len(clauses) for r in records for clauses in r['departure_by_runway'].values())} runway clauses, "
         f"{len(unsplit)} unsplit"
     )
     return [summary, *(f"  unsplit {ident}" for ident in unsplit)]
