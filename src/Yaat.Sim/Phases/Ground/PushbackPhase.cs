@@ -666,6 +666,8 @@ public sealed class PushbackPhase : Phase
             CanonicalCommandType.Land => CommandAcceptance.ClearsPhase,
             CanonicalCommandType.HoldPosition => CommandAcceptance.Allowed,
             CanonicalCommandType.Resume => CommandAcceptance.Allowed,
+            // BREAK starts a push that waits on its stand for an aircraft in its path, and lifts conflict detection mid-push.
+            CanonicalCommandType.BreakConflict => CommandAcceptance.Allowed,
             // A new PUSHP is let through for its handler to refuse in its own words: a push past a point is no amendment.
             // A scripted PUSHP is held behind a running tow when a scripted clearing command is already held behind it, like a
             // refused command; a lone scripted PUSHP still fires and is refused mid-tow, so this answer stays ALLOWED.

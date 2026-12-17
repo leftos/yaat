@@ -513,6 +513,165 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         Assert.NotEqual(Other, pusher.Ground.AutoYieldTarget);
     }
 
+    /// <summary>A push accepted from its stand that waits there for an aircraft in the alley reads back that it waits at the gate.</summary>
+    [Fact]
+    public void PushWaitingOnItsStand_ReadsBackWaitsAtTheGate()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (_, _, _, CommandResult push) = StartWaitingPush(ground);
+
+        Assert.Contains($"(waits at the gate for {Other})", push.Message);
+        Assert.DoesNotContain("(holds short of", push.Message);
+    }
+
+    /// <summary>The status of a push waiting on its stand reads "waiting to push" until the tug moves it, then "pushing back".</summary>
+    [Fact]
+    public void PushWaitingOnItsStand_StatusReadsWaitingToPush_ThenPushingBack()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, _, _) = StartWaitingPush(ground);
+        Assert.Equal("waiting to push", StatusOf(pusher), ignoreCase: true);
+
+        Send(ground, Other, "TAXI A");
+        TickUntil(ground, () => pusher.Phases?.CurrentPhase is PushbackPhase { HasMoved: true });
+        Assert.True(
+            pusher.Phases?.CurrentPhase is PushbackPhase { HasMoved: true },
+            $"test setup: the push never moved: {pusher.Phases?.CurrentPhase?.Name}"
+        );
+        Assert.Equal("pushing back", StatusOf(pusher), ignoreCase: true);
+    }
+
+    /// <summary>RES on a push waiting on its stand is refused naming the aircraft it waits for, and the push stays at the gate.</summary>
+    [Fact]
+    public void ResOnAPushWaitingOnItsStand_IsRefusedNamingTheAircraft()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, GapWatch watch, _) = StartWaitingPush(ground);
+        CommandResult res = ground.Engine.SendCommand(Pusher, "RES");
+        output.WriteLine($"RES: {res.Success} \"{res.Message}\"");
+
+        Assert.Equal((false, $"Unable, waiting for {Other}"), (res.Success, res.Message));
+        Tick(ground, 5, watch);
+        AssertWaitsOnStand(pusher, watch.Start, Stand, Other);
+    }
+
+    /// <summary>BREAK on a push waiting on its stand starts the push; once it has moved the wait never holds it again.</summary>
+    [Fact]
+    public void BreakOnAPushWaitingOnItsStand_StartsThePush()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, GapWatch watch, _) = StartWaitingPush(ground);
+        CommandResult broken = ground.Engine.SendCommand(Pusher, "BREAK");
+        output.WriteLine($"BREAK: {broken.Success} \"{broken.Message}\"");
+        Assert.Equal((true, "Ignore ground conflicts (15 s)"), (broken.Success, broken.Message));
+
+        Tick(ground, 10, watch);
+        Assert.True(MovedFt(pusher, watch.Start) > 1.0, $"the push moved only {MovedFt(pusher, watch.Start):F1} ft after BREAK");
+        Tick(ground, WaitSeconds, watch);
+        Assert.False(StandPresence.PushWaitsOnStand(pusher), "the push waits on its stand again");
+        Assert.Empty(pusher.Ground.TowWaitsFor);
+    }
+
+    /// <summary>PUSHF on a push waiting on its stand replaces it with a forced push that leaves the stand at once.</summary>
+    [Fact]
+    public void PushfOnAPushWaitingOnItsStand_ReplacesItWithAForcedPush()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, GapWatch watch, _) = StartWaitingPush(ground);
+        CommandResult forced = ground.Engine.SendCommand(Pusher, "PUSHF $5A");
+        output.WriteLine($"PUSHF $5A: {forced.Success} \"{forced.Message}\"");
+        Assert.True(forced.Success, forced.Message);
+        Assert.DoesNotContain("waits at the gate", forced.Message);
+        Assert.True(pusher.Phases?.CurrentPhase is PushbackPhase { StartsAtStand: true }, "the forced push is not planned from the stand");
+
+        Tick(ground, 10, watch);
+        Assert.True(MovedFt(pusher, watch.Start) > 1.0, "the forced push waited");
+        Assert.NotEqual(Other, pusher.Ground.AutoYieldTarget);
+    }
+
+    /// <summary>PUSHM on a push waiting on its stand is planned from the stand, not as a redirect of a tow under way.</summary>
+    [Fact]
+    public void PushmOnAPushWaitingOnItsStand_IsPlannedFromTheStand()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, GapWatch watch, _) = StartWaitingPush(ground);
+        CommandResult move = ground.Engine.SendCommand(Pusher, "PUSHM $5A");
+        output.WriteLine($"PUSHM $5A: {move.Success} \"{move.Message}\"");
+        Assert.True(move.Success, move.Message);
+
+        PushbackPhase first = Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
+        Assert.True(first.StartsAtStand, "the PUSHM's first move does not start at the stand");
+        Assert.Equal(Stand, pusher.Ground.ParkingSpot);
+        Assert.True(MovedFt(pusher, watch.Start) < 0.1, "test setup: the push left the stand before the PUSHM");
+    }
+
+    /// <summary>A TAXI given to a push waiting on its stand leaves the stand as the same TAXI does from the parked aircraft.</summary>
+    [Fact]
+    public void TaxiReplacingAPushWaitingOnItsStand_LeavesFromTheStand()
+    {
+        if ((Build() is not { } parkedGround) || (Build() is not { } waitingGround))
+        {
+            return;
+        }
+
+        (AircraftState parked, AircraftState parkedHolder) = Stage(parkedGround);
+        PushIntoTheAlley(parkedGround, parkedHolder);
+        CommandResult fromParked = parkedGround.Engine.SendCommand(Pusher, "TAXI $5A");
+        output.WriteLine($"parked TAXI $5A: {fromParked.Success} \"{fromParked.Message}\"");
+
+        (AircraftState waiting, _, _, _) = StartWaitingPush(waitingGround);
+        CommandResult fromWaiting = waitingGround.Engine.SendCommand(Pusher, "TAXI $5A");
+        output.WriteLine($"waiting TAXI $5A: {fromWaiting.Success} \"{fromWaiting.Message}\"");
+
+        Assert.True(fromParked.Success && fromWaiting.Success, "test setup: a TAXI was refused");
+        Assert.Equal(TaxiRouteOf(parked), TaxiRouteOf(waiting));
+        Assert.Equal(StandPresence.IsStillOnStand(parked), StandPresence.IsStillOnStand(waiting));
+    }
+
+    /// <summary>
+    /// Stages the pusher on D2 and the other aircraft pushed into the alley, sends the push, and lets it wait on the stand.
+    /// </summary>
+    private (AircraftState Pusher, AircraftState Holder, GapWatch Watch, CommandResult Push) StartWaitingPush(SfoGround ground)
+    {
+        (AircraftState pusher, AircraftState holder) = Stage(ground);
+        PushIntoTheAlley(ground, holder);
+        var watch = new GapWatch(pusher, holder);
+        CommandResult push = ground.Engine.SendCommand(Pusher, Push);
+        output.WriteLine($"{Push}: {push.Success} \"{push.Message}\"");
+        Assert.True(push.Success, push.Message);
+        Tick(ground, WaitSeconds, watch);
+        AssertWaitsOnStand(pusher, watch.Start, Stand, Other);
+        return (pusher, holder, watch, push);
+    }
+
+    private static string StatusOf(AircraftState aircraft) => AircraftStatusDescriber.Describe(aircraft, AircraftStatusContext.None).Text;
+
+    private static string TaxiRouteOf(AircraftState aircraft) => aircraft.ActiveOrStoredTaxiRoute?.FormatTaxiwaySequence() ?? "(none)";
+
     /// <summary>
     /// Off its stand the push stops for an aircraft that stops in its path; when that aircraft is cleared and taxies clear the
     /// push finishes, the two never closer than the usual floor.

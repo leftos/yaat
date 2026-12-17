@@ -43,7 +43,7 @@ public class PushmPastHoldingAircraftTests(ITestOutputHelper output)
 
         CommandResult push = Send(ground, $"PUSHM #{RampNodeAt(ground, BehindE11)} $6A");
         Assert.True(push.Success, push.Message);
-        Assert.Contains("(holds short of UAL300)", push.Message);
+        Assert.Contains("(waits at the gate for UAL300)", push.Message);
         AssertWaitsThenCompletes(ground, pusher);
     }
 
@@ -125,7 +125,7 @@ public class PushmPastHoldingAircraftTests(ITestOutputHelper output)
 
         CommandResult push = Send(ground, $"PUSH ${spot}");
         Assert.True(push.Success, push.Message);
-        Assert.Contains("(holds short of UAL300)", push.Message);
+        Assert.Contains("(waits at the gate for UAL300)", push.Message);
         Assert.DoesNotContain(Parked, push.Message);
 
         double closestFt = AssertWaitsThenCompletes(ground, pusher, parked);

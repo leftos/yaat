@@ -110,7 +110,7 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         LatLon start = pusher.Position;
         CommandResult push = Send(ground, "PUSH $5A");
         Assert.True(push.Success, push.Message);
-        Assert.Contains("(holds short of UAL300)", push.Message);
+        Assert.Contains("(waits at the gate for UAL300)", push.Message);
         AssertPilotNamesNoOther(pusher, push, "PUSH $5A");
 
         TickUntil(ground, () => (pusher.Ground.AutoYieldTarget == Other) && (pusher.GroundSpeed < 0.1));

@@ -158,7 +158,7 @@ public class Yaat1245PushHeldByParkedNeighbourTests(ITestOutputHelper output)
         CommandResult push = engine.SendCommand("SWA969", "PUSH TE FACE S");
         output.WriteLine($"SWA969 PUSH TE FACE S: {push.Success} \"{push.Message}\"");
         Assert.True(push.Success, push.Message);
-        Assert.Contains("(holds short of SWA2436)", push.Message);
+        Assert.Contains("(waits at the gate for SWA2436)", push.Message);
 
         TickUntil(engine, () => (pusher.Ground.AutoYieldTarget == "SWA2436") && (pusher.GroundSpeed < 0.1));
         Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);

@@ -505,7 +505,7 @@ public static partial class GroundCommandHandler
         var tow = new TugTow(Terminus: TugTerminus.Holding(stop.Line.Taxiway), Amendment: null, KeptPlan: PushPlanKind.PushPast, Forced: false);
         InstallTugMove(aircraft, ctx.Layout, plan, tow, ctx.ActiveRunways);
         var readback = new PushReadback(PushReadbackPhrases.FromCommand(ctx.Push), PushPastNote(stop, plan.End));
-        return PushAccepted(CanonicalCommandType.PushbackPast, WithRpoNote(readback, standNote), noted);
+        return PushAccepted(CanonicalCommandType.PushbackPast, WithRpoNote(readback, standNote), noted, ctx.AtStand);
     }
 
     /// <summary>
