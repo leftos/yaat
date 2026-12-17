@@ -6500,8 +6500,7 @@ public static partial class GroundCommandHandler
     /// which it replaces with a forced push from the stand. A forced push with nothing waited for amends the running one.
     /// </summary>
     private static bool ReplansRunningPush(AircraftState aircraft, PhaseList phases, PushbackPhase running, PushbackCommand push) =>
-        IsHeldMidPush(aircraft, phases, running)
-        || (push.Forced && StandPresence.PushWaitsOnStand(aircraft) && (aircraft.Ground.TowWaitsFor.Count > 0));
+        IsHeldMidPush(aircraft, phases, running) || (push.Forced && StandPresence.PushWaitsOnStandForAircraft(aircraft));
 
     /// <summary>
     /// Whether a new tug move starts on the aircraft's own stand: it is still on it (<see cref="StandPresence.IsStillOnStand"/>), or
@@ -7573,7 +7572,12 @@ public static partial class GroundCommandHandler
                 DescribeMoves(plan)
             );
         }
-        return PushAccepted(CanonicalCommandType.Pushback, new PushReadback(PushReadbackPhrases.Amended(push), null), plan, true);
+        return PushAccepted(
+            CanonicalCommandType.Pushback,
+            new PushReadback(PushReadbackPhrases.Amended(push), null),
+            plan,
+            StandPresence.PushWaitsOnStand(aircraft)
+        );
     }
 
     /// <summary>

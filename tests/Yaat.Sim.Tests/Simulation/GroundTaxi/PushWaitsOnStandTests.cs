@@ -588,6 +588,30 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         Assert.Empty(pusher.Ground.TowWaitsFor);
     }
 
+    /// <summary>
+    /// A push started by BREAK has moved off its stand: a PUSH FACE amendment re-planned past the aircraft holding after its own
+    /// push reads back that it holds short of it, not that it waits at the gate.
+    /// </summary>
+    [Fact]
+    public void PushThatHasMoved_AmendedPastAnAircraftHoldingAfterItsPush_ReadsBackHoldsShort()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _, _, _) = StartWaitingPush(ground);
+        Send(ground, Pusher, "BREAK");
+        TickUntil(ground, () => pusher.Phases?.CurrentPhase is PushbackPhase { HasMoved: true });
+        Assert.True(pusher.Phases?.CurrentPhase is PushbackPhase { HasMoved: true }, "test setup: the push never moved");
+
+        CommandResult amended = ground.Engine.SendCommand(Pusher, "PUSH FACE E");
+        output.WriteLine($"PUSH FACE E: {amended.Success} \"{amended.Message}\"");
+        Assert.True(amended.Success, amended.Message);
+        Assert.Contains($"(holds short of {Other})", amended.Message);
+        Assert.DoesNotContain("(waits at the gate", amended.Message);
+    }
+
     /// <summary>PUSHF on a push waiting on its stand replaces it with a forced push that leaves the stand at once.</summary>
     [Fact]
     public void PushfOnAPushWaitingOnItsStand_ReplacesItWithAForcedPush()
@@ -629,9 +653,12 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         Assert.True(MovedFt(pusher, watch.Start) < 0.1, "test setup: the push left the stand before the PUSHM");
     }
 
-    /// <summary>A TAXI given to a push waiting on its stand leaves the stand as the same TAXI does from the parked aircraft.</summary>
+    /// <summary>
+    /// A TAXI given to a push waiting on its stand leaves the stand as the same TAXI does from the parked aircraft.
+    /// The ramp check already covers stands within ParkedToleranceFt of their parking node, so this characterises rather than proves the reader.
+    /// </summary>
     [Fact]
-    public void TaxiReplacingAPushWaitingOnItsStand_LeavesFromTheStand()
+    public void TaxiReplacingAPushWaitingOnItsStand_LeavesFromTheStand_Characterisation()
     {
         if ((Build() is not { } parkedGround) || (Build() is not { } waitingGround))
         {

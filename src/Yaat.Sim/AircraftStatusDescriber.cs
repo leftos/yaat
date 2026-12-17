@@ -257,7 +257,7 @@ public static class AircraftStatusDescriber
                 CurrentTaxiway = ac.Ground.CurrentTaxiway ?? "",
                 TaxiRoute = ac.ActiveOrStoredTaxiRoute?.FormatTaxiwaySequence() ?? "",
                 ParkingSpot = ac.Ground.ParkingSpot ?? "",
-                PushWaitsOnStand = StandPresence.PushWaitsOnStand(ac) && (ac.Ground.TowWaitsFor.Count > 0),
+                PushWaitsOnStand = StandPresence.PushWaitsOnStandForAircraft(ac),
                 PatternDirection = ac.Phases?.TrafficDirection?.ToString() ?? "",
                 CircuitTrafficDirection = (ac.Pattern.TrafficDirection ?? ac.Phases?.TrafficDirection)?.ToString() ?? "",
                 PatternEntryKind = ExtractPatternEntryKind(ac.Phases),

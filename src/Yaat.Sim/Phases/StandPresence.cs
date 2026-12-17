@@ -25,6 +25,12 @@ internal static class StandPresence
         && (aircraft.GroundSpeed < GroundConflictDetector.HeldStationarySpeedKts);
 
     /// <summary>
+    /// Whether the aircraft's push off its stand has not moved it (<see cref="PushWaitsOnStand"/>) and waits there for an aircraft in
+    /// its path (<see cref="AircraftGroundOps.TowWaitsFor"/> is not empty).
+    /// </summary>
+    internal static bool PushWaitsOnStandForAircraft(AircraftState aircraft) => PushWaitsOnStand(aircraft) && (aircraft.Ground.TowWaitsFor.Count > 0);
+
+    /// <summary>
     /// Whether the aircraft has a clearance to leave its stand but has not left it, and so is a parked aircraft to everyone
     /// else: a taxi waiting on its stand (<see cref="WaitsOnStand"/>) or a push that has not moved it (<see cref="PushWaitsOnStand"/>).
     /// </summary>

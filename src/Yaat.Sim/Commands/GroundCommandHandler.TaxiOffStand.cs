@@ -148,7 +148,7 @@ public static partial class GroundCommandHandler
     /// where the <c>RES</c> releases the hold.
     /// </summary>
     private static string? PushWaitedFor(AircraftState aircraft) =>
-        (StandPresence.PushWaitsOnStand(aircraft) && !aircraft.Ground.IsImmobile && (aircraft.Ground.TowWaitsFor.Count > 0))
+        (StandPresence.PushWaitsOnStandForAircraft(aircraft) && !aircraft.Ground.IsImmobile)
             ? aircraft.Ground.TowWaitsFor.Order(StringComparer.Ordinal).First()
             : null;
 
