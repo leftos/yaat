@@ -53,7 +53,7 @@ internal static partial class OdpGroupSelector
             return null;
         }
 
-        int shared = StartOf(clause, 0);
+        int shared = LegRanges(GroupLegs(clause), clause.Legs.Count, 0).Shared;
         double? course = CourseOfFlight(aircraft, clause.Legs, shared, airport);
         int chosen = Choose(clause.Groups, course);
         if (Log.IsEnabled(LogLevel.Debug))
@@ -103,7 +103,26 @@ internal static partial class OdpGroupSelector
 
     private static bool IsFallback(OdpGroupEntry group) => string.Equals(group.When?.Trim(), "all others", StringComparison.OrdinalIgnoreCase);
 
-    private static int StartOf(OdpProcedure clause, int group) => Math.Clamp(clause.Groups[group].Leg ?? clause.Legs.Count, 0, clause.Legs.Count);
+    private static int?[] GroupLegs(OdpProcedure clause) => [.. clause.Groups.Select(g => g.Leg)];
+
+    /// <summary>
+    /// The leg ranges of a clause's groups, from each group's leg index in note order (<paramref name="groupLegs"/>, null where a
+    /// group names none) over <paramref name="legCount"/> legs: the count of shared legs (the smallest group leg; every leg when no
+    /// group names one), and the legs of group <paramref name="chosen"/> from <c>Start</c> up to <c>End</c> (from its leg to the leg
+    /// of the next group in note order that names one, else the clause end; empty when it names none).
+    /// </summary>
+    internal static (int Shared, int Start, int End) LegRanges(IReadOnlyList<int?> groupLegs, int legCount, int chosen)
+    {
+        int shared = Math.Clamp(groupLegs.Min() ?? legCount, 0, legCount);
+        if (groupLegs[chosen] is not { } leg)
+        {
+            return (shared, shared, shared);
+        }
+
+        int start = Math.Clamp(leg, 0, legCount);
+        int? next = groupLegs.Skip(chosen + 1).FirstOrDefault(l => l is not null);
+        return (shared, start, Math.Max(start, Math.Clamp(next ?? legCount, 0, legCount)));
+    }
 
     /// <summary>
     /// The course of flight from the anchor, the last of the first <paramref name="shared"/> legs with a fix, else the airport;
@@ -167,14 +186,13 @@ internal static partial class OdpGroupSelector
     private static int Whole(double degrees) => (int)Math.Round(degrees);
 
     /// <summary>
-    /// The shared legs, then the group's legs (from its leg to the next group's, empty when they are equal, to the end for the last
-    /// group), with the group's on-course and turn onto course in place of the clause's.
+    /// The shared legs, then the group's legs (<see cref="LegRanges"/>), with the group's on-course and turn onto course in place
+    /// of the clause's.
     /// </summary>
     private static OdpPath GroupPath(OdpProcedure clause, int chosen, int shared)
     {
         OdpGroupEntry group = clause.Groups[chosen];
-        int start = StartOf(clause, chosen);
-        int end = (chosen + 1 < clause.Groups.Count) ? Math.Max(start, StartOf(clause, chosen + 1)) : clause.Legs.Count;
+        (_, int start, int end) = LegRanges(GroupLegs(clause), clause.Legs.Count, chosen);
         OdpLegEntry[] legs = [.. clause.Legs.Take(shared), .. clause.Legs.Skip(start).Take(end - start)];
         return OdpPath.Of(legs, group.OnCourse ?? clause.OnCourse, group.TurnOnCourse ?? clause.OnCourseTurn);
     }

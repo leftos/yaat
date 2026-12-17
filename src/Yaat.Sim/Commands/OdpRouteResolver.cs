@@ -52,8 +52,8 @@ internal static class OdpRouteResolver
     /// <summary>
     /// The departure route of the runway's obstacle departure clause, or the refusal (section 4.8's R1, R2, R5 choice, R3, R4, R19,
     /// the group's R12 or R5, R5 on the path flown, R6, R17, R7-R10, R11, R18, then the VFR refusal, in that order). A referral
-    /// clause flies the departure it names, as if assigned. <paramref name="assignedAltitude"/> is the altitude the clearance assigns, refused when it is below a leg's
-    /// at-or-above altitude; null checks no assigned altitude.
+    /// clause flies the departure it names, as if assigned. <paramref name="assignedAltitude"/> is the altitude the clearance
+    /// assigns, refused when it is below a leg's at-or-above altitude; null checks no assigned altitude.
     /// </summary>
     internal static OdpResolution Resolve(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude)
     {

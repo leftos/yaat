@@ -221,7 +221,7 @@ def test_main_export_unknown_artcc_exits_2_with_nothing_written(tmp_path: Path, 
     assert not (tmp_path / "out").exists()
 
 
-# --- part B7a: a group's course sector from its `when` -------------------------------------------
+# --- a group's course sector from its `when` -----------------------------------------------------
 
 
 @pytest.mark.parametrize(

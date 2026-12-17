@@ -844,6 +844,7 @@ public class CtoOdpTests
     [InlineData("I S P 26 NIKOL.V244.LIN", 13100)]
     [InlineData("I S P 26 NIKOL.V381.BIH", 13000)]
     [InlineData("I S P 26 NIKOL.T298.ORANG", 12200)]
+    [InlineData("I S P 26 NIKOL.T259.BNAKI", 12200)]
     [InlineData("I S P 26 NIKOL.V244.OAL", 11000)]
     public void Bishop26_CrossesNikolAtTheAltitudeOfTheRouteAfterIt(string spawn, int feet)
     {
@@ -916,4 +917,50 @@ public class CtoOdpTests
 
     [Fact]
     public void Firebaugh12_RouteOutsideTheOnCourseSector_IsRefusedTheHold() => AssertHoldRefused("F34", "I S P 12 PRB", "CTO ODP12");
+
+    [Fact]
+    public void Concord19R_RouteFixOnTheSectorsFirstRadial_FliesTheOnCourseBranch()
+    {
+        AircraftState ac = Spawn("KCCR", "I S P 19R CCR.MISON");
+
+        CommandResult result = Cto(ac, "CTO ODP19R", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        Assert.Equal("CCR", leg.FixName);
+        Assert.True(leg.JoinsRouteAhead);
+    }
+
+    [Fact]
+    public void Concord19R_NoRouteFixAhead_FliesTheAllOthersBranch_IsRefusedTheHold()
+    {
+        AircraftState ac = Spawn("KCCR", "I S P 19R CCR.SAC");
+        ac.FlightPlan.Route = "";
+
+        AssertRefused(
+            ac,
+            "CTO ODP19R",
+            $"The runway 19R obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet",
+            null
+        );
+    }
+
+    [Theory]
+    [InlineData("1,-,2", 3, 0, 1, 1, 2)]
+    [InlineData("1,-,2", 3, 1, 1, 1, 1)]
+    [InlineData("1,-,2", 3, 2, 1, 2, 3)]
+    [InlineData("-,-", 2, 0, 2, 2, 2)]
+    [InlineData("-,-", 2, 1, 2, 2, 2)]
+    [InlineData("-,1", 2, 1, 1, 1, 2)]
+    [InlineData("1,1", 2, 0, 1, 1, 1)]
+    [InlineData("1,1", 2, 1, 1, 1, 2)]
+    public void OdpGroupSelector_LegRanges_SharedLegsAndTheChosenGroupsLegs(string legs, int legCount, int chosen, int shared, int start, int end)
+    {
+        int?[] groupLegs =
+        [
+            .. legs.Split(',').Select(l => (l == "-") ? (int?)null : int.Parse(l, System.Globalization.CultureInfo.InvariantCulture)),
+        ];
+
+        Assert.Equal((shared, start, end), OdpGroupSelector.LegRanges(groupLegs, legCount, chosen));
+    }
 }

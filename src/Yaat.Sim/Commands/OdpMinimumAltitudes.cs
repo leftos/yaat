@@ -91,7 +91,8 @@ internal static class OdpMinimumAltitudes
 
     /// <summary>
     /// The minimum the symbol names on the segment of <paramref name="airway"/> from <paramref name="fix"/> toward
-    /// <paramref name="toward"/>: MEA, MCA or MOCA, the highest known part of a compound symbol; null when any of them is missing.
+    /// <paramref name="toward"/>: MEA, MCA or MOCA, the highest known part of a compound symbol; null when the airway, the next
+    /// fix or the segment is missing, or no part is known.
     /// </summary>
     internal static int? Minimum(IReadOnlyList<OdpMinimumAltitudeEntry> minimums, string? fix, string symbol, string? airway, string? toward)
     {
