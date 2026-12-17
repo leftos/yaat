@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "airport": "TCY",
+  "icao": "KTCY",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb to 3000 via heading 073° and MOD VOR/DME R-264 to MOD VOR/DME before proceeding on course.",
+      "textHash": "5c6eaa6898873516646d506b685374e739740950f228ececf9ab41f4ac16b2c0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 73,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 073°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 84,
+          "fix": {
+            "ident": "MOD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MOD",
+          "radial": 264,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and MOD VOR/DME R-264 to MOD VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing left turn to 3000 to intercept MOD VOR/DME R-264 to MOD VOR/DME before proceeding on course.",
+      "textHash": "0e5bbcb47eaffa071aeb7a4c3071c5dc83dac7eceb49fccac97d1ac73c431811",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 84,
+          "fix": {
+            "ident": "MOD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MOD",
+          "radial": 264,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MOD VOR/DME R-264 to MOD VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climbing right turn to 3000 via heading 150° and MOD VOR/DME R-264 to MOD VOR/DME before proceeding on course.",
+      "textHash": "8a136a9af6a1c27fda68f0e7eb274d643ad19f2b6e07cc1f3481530a8b6f72da",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 150,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 150°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 84,
+          "fix": {
+            "ident": "MOD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MOD",
+          "radial": 264,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and MOD VOR/DME R-264 to MOD VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climbing right turn to 3000 via heading 150° to intercept MOD VOR/DME R-264 to MOD VOR/DME before proceeding on course.",
+      "textHash": "3fd9ce817e11d7fee20c5a0d2bd3248530850c093c410ef6246c2d82752fe573",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 150,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 150°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 84,
+          "fix": {
+            "ident": "MOD",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "MOD",
+          "radial": 264,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept MOD VOR/DME R-264 to MOD VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

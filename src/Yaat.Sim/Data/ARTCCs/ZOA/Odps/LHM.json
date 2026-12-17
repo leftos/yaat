@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "airport": "LHM",
+  "icao": "KLHM",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "15",
+      "text": "Rwy 15, climbing right turn. All aircraft climb direct MYV VOR/DME, then climb on course.",
+      "textHash": "80a39af3938916739815819052fd6546ec2ac4cad4a89276ee9dc22b5336933e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MYV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MYV VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climbing left turn. All aircraft climb direct MYV VOR/DME, then climb on course.",
+      "textHash": "240350477bb6d2291ce04fcfe49bdc7de4f825e8342c5ab8ead0b84c73c3f5aa",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MYV",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct MYV VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

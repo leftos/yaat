@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "O43",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use YERINGTON DEPARTURE.",
+      "textHash": "e273c4626bc0fa882b10a3760b97029d2d247f815481096ccf77e35ec7088360",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "YERINGTON",
+        "sidId": "O431"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

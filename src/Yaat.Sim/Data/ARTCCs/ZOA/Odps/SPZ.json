@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "airport": "SPZ",
+  "icao": "KSPZ",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb heading 056° to intercept HZN R-220 to 8000. Continue climb in HZN VORTAC holding pattern (hold northeast, rt, 211° inbound) to cross HZN VORTAC at or above MEA for route of flight.",
+      "textHash": "5bf0d48005c443704c40d739b3277d835ded312c168554c43e9c579b27e9f849",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 56,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 056°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 220,
+          "fix": null,
+          "navaid": "HZN",
+          "radial": 220,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept HZN R-220 to 8000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HZN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 211,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in HZN VORTAC holding pattern (hold northeast, rt, 211° inbound) to cross HZN VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "HZN",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V32",
+              "toward": "HOTIC",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V32",
+              "toward": "OHOSO",
+              "mea": 10000,
+              "mca": null,
+              "moca": 9200
+            },
+            {
+              "airway": "V494",
+              "toward": "OHOLI",
+              "mea": 10000,
+              "mca": 9000,
+              "moca": 9300
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

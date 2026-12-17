@@ -1,0 +1,366 @@
+using System.Text.Json;
+
+namespace Yaat.Sim.Data.Odps;
+
+/// <summary>
+/// One <c>Data/ARTCCs/{ARTCC}/Odps/{FAAIDENT}.json</c> file, as <c>tools/odp/build_textual_odps.py export</c> writes it from the
+/// FAA's textual obstacle departure procedures: camelCase, read case-insensitively. <see cref="OdpLoader"/> reads it into an
+/// <see cref="OdpAirport"/>.
+/// </summary>
+public sealed class OdpFile
+{
+    /// <summary>The schema version; 1 is the only one.</summary>
+    public int Schema { get; init; }
+
+    /// <summary>The airport's FAA ident ("MER", "O41").</summary>
+    public string? Airport { get; init; }
+
+    /// <summary>The airport's ICAO id ("KMER"), or null for an airport that has none.</summary>
+    public string? Icao { get; init; }
+
+    /// <summary>The ARTCC the export filed the airport under.</summary>
+    public string? Artcc { get; init; }
+
+    /// <summary>The FAA chart cycle the text came from ("2612").</summary>
+    public string? Cycle { get; init; }
+
+    /// <summary>The Terminal Procedures Publication volume the text came from ("SW-2").</summary>
+    public string? Volume { get; init; }
+
+    /// <summary>One entry per clause of the airport's procedure text, in clause order.</summary>
+    public List<OdpProcedureEntry>? Procedures { get; init; }
+}
+
+/// <summary>One clause of an airport's obstacle departure procedure: the runway it serves, its text and its coded legs.</summary>
+public sealed class OdpProcedureEntry
+{
+    /// <summary>The runway designator ("30", "28R") or "ALL".</summary>
+    public string? Runway { get; init; }
+
+    /// <summary>The FAA wording of the clause.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>The SHA-256 of <see cref="Text"/> (UTF-8, hex).</summary>
+    public string? TextHash { get; init; }
+
+    /// <summary>"parsed" when the export coded the whole clause.</summary>
+    public string? Status { get; init; }
+
+    /// <summary>The parser's guards; a non-empty list means the clause is not fully coded.</summary>
+    public List<string>? Guards { get; init; }
+
+    /// <summary>The text the parser did not read.</summary>
+    public string? Unparsed { get; init; }
+
+    /// <summary>The coded legs, as ARINC 424 path terminators.</summary>
+    public List<OdpLegEntry>? Legs { get; init; }
+
+    /// <summary>Whether the clause ends by proceeding on course.</summary>
+    public bool OnCourse { get; init; }
+
+    /// <summary>The turn onto course after the last leg: "L", "R" or null.</summary>
+    public string? OnCourseTurn { get; init; }
+
+    /// <summary>The direction the clause names for the on-course leg, informational.</summary>
+    public string? OnCourseDirection { get; init; }
+
+    /// <summary>The clause's range of initial headings, or null.</summary>
+    public OdpHeadingRangeEntry? HeadingRange { get; init; }
+
+    /// <summary>Further valid heading ranges a note names.</summary>
+    public List<OdpHeadingRangeEntry>? HeadingRangeAlternatives { get; init; }
+
+    /// <summary>The assigned heading the clause ends on, or null.</summary>
+    public OdpAssignedHeadingEntry? AssignedHeading { get; init; }
+
+    /// <summary>The published departure the clause refers to, or null.</summary>
+    public OdpReferralEntry? Referral { get; init; }
+
+    /// <summary>Set when the clause does not authorise departures from its runway.</summary>
+    public OdpNotAuthorisedEntry? NotAuthorised { get; init; }
+
+    /// <summary>Whether the clause offers the next clause as an alternative.</summary>
+    public bool OrNextClause { get; init; }
+
+    /// <summary>The alternative routes the clause names, verbatim.</summary>
+    public List<string>? Alternatives { get; init; }
+
+    /// <summary>The alternative fixes the clause names, verbatim.</summary>
+    public List<JsonElement>? AlternativeFixes { get; init; }
+
+    /// <summary>The leg groups chosen by direction or route.</summary>
+    public List<OdpGroupEntry>? Groups { get; init; }
+
+    /// <summary>The clause-level crossing restrictions.</summary>
+    public List<OdpCrossingEntry>? Crossings { get; init; }
+
+    /// <summary>The altitudes that depend on the route flown after a fix.</summary>
+    public List<OdpRouteAltitudeEntry>? RouteAltitudes { get; init; }
+
+    /// <summary>The airway minimums for each fix carrying a symbolic altitude.</summary>
+    public List<OdpMinimumAltitudeEntry>? MinimumAltitudes { get; init; }
+
+    /// <summary>The clause's climb in visual conditions over the airport, or null.</summary>
+    public OdpVcoaEntry? Vcoa { get; init; }
+
+    /// <summary>Every other note, verbatim, each a one-key object.</summary>
+    public List<Dictionary<string, JsonElement>>? Notes { get; init; }
+}
+
+/// <summary>One coded leg: an ARINC 424 path terminator and its fields.</summary>
+public sealed class OdpLegEntry
+{
+    /// <summary>The path terminator ("VA", "VI", "CF", "DF", ...).</summary>
+    public string? Type { get; init; }
+
+    /// <summary>The turn direction: "L", "R" or null.</summary>
+    public string? Turn { get; init; }
+
+    /// <summary>The heading in degrees; null on a VA or VI means runway heading.</summary>
+    public int? Heading { get; init; }
+
+    /// <summary>The course in degrees.</summary>
+    public double? Course { get; init; }
+
+    /// <summary>The fix the leg ends at.</summary>
+    public OdpFixEntry? Fix { get; init; }
+
+    /// <summary>The recommended navaid.</summary>
+    public string? Navaid { get; init; }
+
+    /// <summary>The radial from <see cref="Navaid"/>.</summary>
+    public double? Radial { get; init; }
+
+    /// <summary>The DME distance from <see cref="Navaid"/>.</summary>
+    public double? Dme { get; init; }
+
+    /// <summary>The altitude restriction, or null.</summary>
+    public OdpAltitudeEntry? Altitude { get; init; }
+
+    /// <summary>The holding pattern on an HA, HF or HM leg.</summary>
+    public OdpHoldEntry? Hold { get; init; }
+
+    /// <summary>The speed ceiling on the leg.</summary>
+    public int? SpeedMaxKias { get; init; }
+
+    /// <summary>The text the leg was parsed from.</summary>
+    public string? Source { get; init; }
+
+    /// <summary>Whether the course is intercepted after the previous leg.</summary>
+    public bool InterceptAfter { get; init; }
+
+    /// <summary>The airway the leg intercepts, or null.</summary>
+    public string? InterceptAirway { get; init; }
+}
+
+/// <summary>A fix a leg ends at, named or defined by a radial and distance.</summary>
+public sealed class OdpFixEntry
+{
+    /// <summary>The fix ident.</summary>
+    public string? Ident { get; init; }
+
+    /// <summary>The navaid that defines the fix.</summary>
+    public string? Navaid { get; init; }
+
+    /// <summary>The radial from <see cref="Navaid"/>.</summary>
+    public double? Radial { get; init; }
+
+    /// <summary>The DME distance from <see cref="Navaid"/>.</summary>
+    public double? Dme { get; init; }
+}
+
+/// <summary>An at-or-above and an at-or-below altitude, each feet or a symbol.</summary>
+public sealed class OdpAltitudeEntry
+{
+    /// <summary>The minimum altitude, or null.</summary>
+    public OdpAltitudeValue? AtOrAbove { get; init; }
+
+    /// <summary>The maximum altitude, or null.</summary>
+    public OdpAltitudeValue? AtOrBelow { get; init; }
+}
+
+/// <summary>A holding pattern.</summary>
+public sealed class OdpHoldEntry
+{
+    /// <summary>The inbound course in degrees.</summary>
+    public double? InboundCourse { get; init; }
+
+    /// <summary>The turn direction: "L" or "R".</summary>
+    public string? Turn { get; init; }
+
+    /// <summary>The side of the fix the pattern lies on ("SE").</summary>
+    public string? Side { get; init; }
+}
+
+/// <summary>A range of headings a departure may climb on.</summary>
+public sealed class OdpHeadingRangeEntry
+{
+    /// <summary>The first heading of the range.</summary>
+    public int From { get; init; }
+
+    /// <summary>The last heading of the range.</summary>
+    public int To { get; init; }
+
+    /// <summary>Whether the range runs clockwise from <see cref="From"/> to <see cref="To"/>.</summary>
+    public bool Clockwise { get; init; }
+
+    /// <summary>The turn onto the heading: "L", "R" or null.</summary>
+    public string? Turn { get; init; }
+
+    /// <summary>The altitude restriction, or null.</summary>
+    public OdpAltitudeEntry? Altitude { get; init; }
+
+    /// <summary>The index of the leg the range applies to.</summary>
+    public int? Leg { get; init; }
+
+    /// <summary>The speed ceiling.</summary>
+    public int? SpeedMaxKias { get; init; }
+}
+
+/// <summary>An assigned heading the clause ends on.</summary>
+public sealed class OdpAssignedHeadingEntry
+{
+    /// <summary>The turn onto the heading: "L", "R" or null.</summary>
+    public string? Turn { get; init; }
+
+    /// <summary>The DME distance the heading is assigned within, or null.</summary>
+    public double? WithinDme { get; init; }
+
+    /// <summary>The navaid of <see cref="WithinDme"/>.</summary>
+    public string? Navaid { get; init; }
+}
+
+/// <summary>A published departure procedure the clause refers to.</summary>
+public sealed class OdpReferralEntry
+{
+    /// <summary>The departure's name as the text gives it ("YUBBA").</summary>
+    public string? Name { get; init; }
+
+    /// <summary>The departure's CIFP id ("YUBBA1"), or null when the export could not resolve it.</summary>
+    public string? SidId { get; init; }
+}
+
+/// <summary>A clause that does not authorise departures.</summary>
+public sealed class OdpNotAuthorisedEntry
+{
+    /// <summary>The reason the text gives, or null.</summary>
+    public string? Reason { get; init; }
+}
+
+/// <summary>A group of legs chosen by direction or route.</summary>
+public sealed class OdpGroupEntry
+{
+    /// <summary>The note kind ("branch", "onCourseWhen", ...).</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>The condition text, verbatim.</summary>
+    public string? When { get; init; }
+
+    /// <summary>The index of the leg the group applies from.</summary>
+    public int? Leg { get; init; }
+
+    /// <summary>Whether the group ends on course.</summary>
+    public bool? OnCourse { get; init; }
+
+    /// <summary>The turn onto course: "L", "R" or null.</summary>
+    public string? TurnOnCourse { get; init; }
+
+    /// <summary>The crossing restriction the group adds, or null.</summary>
+    public OdpCrossingEntry? Cross { get; init; }
+
+    /// <summary>The radial sector the group applies to, or null.</summary>
+    public OdpSectorEntry? Sector { get; init; }
+}
+
+/// <summary>A fix to cross at or above an altitude.</summary>
+public sealed class OdpCrossingEntry
+{
+    /// <summary>The fix ident.</summary>
+    public string? Fix { get; init; }
+
+    /// <summary>The altitude, feet or a symbol.</summary>
+    public OdpAltitudeValue? AtOrAbove { get; init; }
+}
+
+/// <summary>A radial sector.</summary>
+public sealed class OdpSectorEntry
+{
+    /// <summary>The first radial.</summary>
+    public double From { get; init; }
+
+    /// <summary>The last radial.</summary>
+    public double To { get; init; }
+
+    /// <summary>Whether the sector runs clockwise.</summary>
+    public bool Clockwise { get; init; }
+}
+
+/// <summary>An altitude at a fix that applies to one route after it.</summary>
+public sealed class OdpRouteAltitudeEntry
+{
+    /// <summary>The fix ident.</summary>
+    public string? Fix { get; init; }
+
+    /// <summary>The route after the fix, verbatim ("V244 westbound").</summary>
+    public string? Route { get; init; }
+
+    /// <summary>The altitude, feet or a symbol.</summary>
+    public OdpAltitudeValue? AtOrAbove { get; init; }
+}
+
+/// <summary>The airway minimums at a fix that carries a symbolic altitude.</summary>
+public sealed class OdpMinimumAltitudeEntry
+{
+    /// <summary>The fix ident.</summary>
+    public string? Fix { get; init; }
+
+    /// <summary>The symbol the procedure names ("MEA", "MEA/MCA").</summary>
+    public string? Symbol { get; init; }
+
+    /// <summary>One entry per airway segment leaving the fix.</summary>
+    public List<OdpSegmentEntry>? Segments { get; init; }
+}
+
+/// <summary>The minimums of one airway segment leaving a fix.</summary>
+public sealed class OdpSegmentEntry
+{
+    /// <summary>The airway.</summary>
+    public string? Airway { get; init; }
+
+    /// <summary>The next fix along the airway.</summary>
+    public string? Toward { get; init; }
+
+    /// <summary>The minimum enroute altitude, feet.</summary>
+    public int? Mea { get; init; }
+
+    /// <summary>The minimum crossing altitude, feet.</summary>
+    public int? Mca { get; init; }
+
+    /// <summary>The minimum obstruction clearance altitude, feet.</summary>
+    public int? Moca { get; init; }
+}
+
+/// <summary>A climb in visual conditions over the airport.</summary>
+public sealed class OdpVcoaEntry
+{
+    /// <summary>The airport to climb over, as the text names it.</summary>
+    public string? Airport { get; init; }
+
+    /// <summary>The altitude to cross it at or above.</summary>
+    public OdpAltitudeValue? AtOrAbove { get; init; }
+
+    /// <summary>The FAA wording.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>The coded legs.</summary>
+    public List<OdpLegEntry>? Legs { get; init; }
+
+    /// <summary>Whether the climb ends by proceeding on course.</summary>
+    public bool OnCourse { get; init; }
+
+    /// <summary>The VCOA notes, verbatim, each a one-key object.</summary>
+    public List<Dictionary<string, JsonElement>>? Notes { get; init; }
+
+    /// <summary>The text the parser did not read.</summary>
+    public string? Unparsed { get; init; }
+}

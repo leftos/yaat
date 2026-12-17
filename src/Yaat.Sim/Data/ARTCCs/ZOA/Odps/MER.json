@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "airport": "MER",
+  "icao": "KMER",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb heading 126° to 2500 before turning left. For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course.",
+      "textHash": "8a3ddf3eb217688b75485b5710ab33d2c1d18050cc125460b297961c50392936",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 126,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 126° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "L",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Castle",
+        "atOrAbove": 2200,
+        "text": "For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 306° to 1100 before turning right.",
+      "textHash": "51880cb00af290f4d044dc663212b8c8b3a30ed8619825ef09489d8fee049584",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 306,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 1100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 306° to 1100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": "R",
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

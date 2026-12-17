@@ -1,0 +1,312 @@
+{
+  "schema": 1,
+  "airport": "NUQ",
+  "icao": "KNUQ",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "14L",
+      "text": "Rwys 14L/R, climbing right turn direct OSI VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "4799cdba63ef968e0d7185c15ecf848826d06eedfb9aa1f646687ccbfd885099",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OSI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OSI VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OSI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V25",
+              "toward": "SAPID",
+              "mea": 5100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "SFO",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V87",
+              "toward": "SAPID",
+              "mea": 5100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V87",
+              "toward": "SFO",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "14R",
+      "text": "Rwys 14L/R, climbing right turn direct OSI VOR/DME at or above MEA for direction of flight before proceeding on course.",
+      "textHash": "4799cdba63ef968e0d7185c15ecf848826d06eedfb9aa1f646687ccbfd885099",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "OSI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct OSI VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "OSI",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V25",
+              "toward": "SAPID",
+              "mea": 5100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "SFO",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V87",
+              "toward": "SAPID",
+              "mea": 5100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V87",
+              "toward": "SFO",
+              "mea": 4700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32L",
+      "text": "Rwys 32L/R, climb on heading 322° to 700 then climbing right turn heading 140° to 4700 before proceeding on course.",
+      "textHash": "61dd95e01f3833f1d1227a4ecd800db48d7da94b66b8588531fd7d11e5aefd6b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 322,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 322° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 140° to 4700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "32R",
+      "text": "Rwys 32L/R, climb on heading 322° to 700 then climbing right turn heading 140° to 4700 before proceeding on course.",
+      "textHash": "61dd95e01f3833f1d1227a4ecd800db48d7da94b66b8588531fd7d11e5aefd6b",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 322,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 322° to 700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VA",
+          "turn": "R",
+          "heading": 140,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 4700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 140° to 4700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

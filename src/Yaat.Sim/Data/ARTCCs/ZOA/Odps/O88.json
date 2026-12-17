@@ -1,0 +1,781 @@
+{
+  "schema": 1,
+  "airport": "O88",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "7",
+      "text": "Rwy 7, climbing left turn direct SAC VORTAC. Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA for route of flight.",
+      "textHash": "e597e415055a58c3114cf026c00503e04c8e0438cfbb5d456259ba54c2b71f79",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 16,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAC",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SNS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "COLOM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J65",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V150",
+              "toward": "EMBER",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "CAPTO",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V334",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V392",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V392",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "PIVSE",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V6",
+              "toward": "COUPS",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "FOLLY",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "15",
+      "text": "Rwy 15, climb to 800 then climbing left turn direct SAC VORTAC. Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA for route of flight.",
+      "textHash": "4ea52056dbd66da2463a56195ed7d4a7eb764d882b4e4a4e474f55619f8975e9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 16,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAC",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SNS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "COLOM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J65",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V150",
+              "toward": "EMBER",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "CAPTO",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V334",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V392",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V392",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "PIVSE",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V6",
+              "toward": "COUPS",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "FOLLY",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "25",
+      "text": "Rwy 25, climbing right turn direct SAC VORTAC. Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA for route of flight.",
+      "textHash": "8b1e17d034899294a57510f4f1ded19f3001fad597e0476b284636aec7cd709e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 16,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAC",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SNS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "COLOM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J65",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V150",
+              "toward": "EMBER",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "CAPTO",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V334",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V392",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V392",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "PIVSE",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V6",
+              "toward": "COUPS",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "FOLLY",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "33",
+      "text": "Rwy 33, climbing right turn direct SAC VORTAC. Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA for route of flight.",
+      "textHash": "8111723bb3cc64821583f3c4ff1503c308df298df15d3e2fe11094c8a420e855",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct SAC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 16,
+            "turn": "R",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "Continue climb in SAC VORTAC holding pattern (hold, south, right turn, 016° inbound) to cross SAC VORTAC at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SAC",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SNS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "COLOM",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J32",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J65",
+              "toward": "RBL",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V150",
+              "toward": "EMBER",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "CAPTO",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V334",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V392",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V392",
+              "toward": "VISTO",
+              "mea": 2500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "PIVSE",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V494",
+              "toward": "ROZZY",
+              "mea": 3500,
+              "mca": null,
+              "moca": 2300
+            },
+            {
+              "airway": "V6",
+              "toward": "COUPS",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V6",
+              "toward": "FOLLY",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

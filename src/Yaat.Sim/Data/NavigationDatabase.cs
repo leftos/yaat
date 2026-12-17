@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.MilitaryRoutes;
+using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.SectorSlices;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -334,6 +335,7 @@ public sealed class NavigationDatabase
         SectorSlices = LoadSectorSlices(artccsBaseDir);
         WakeDirectives = LoadWakeDirectives(artccsBaseDir);
         AirportSidecars = LoadAirportSidecars(artccsBaseDir, AirportKey);
+        Odps = LoadOdps(artccsBaseDir, AirportKey);
         AllFixNames = BuildSortedNames();
     }
 
@@ -348,6 +350,7 @@ public sealed class NavigationDatabase
         SectorSlices = SectorSliceCatalog.Empty;
         WakeDirectives = WakeDirectiveCatalog.Empty;
         AirportSidecars = AirportSidecarCatalog.Empty;
+        Odps = OdpCatalog.Empty;
         AllFixNames = [];
     }
 
@@ -368,6 +371,23 @@ public sealed class NavigationDatabase
     {
         var copy = (NavigationDatabase)MemberwiseClone();
         copy.AirportSidecars = sidecars;
+        return copy;
+    }
+
+    /// <summary>
+    /// The FAA textual obstacle departure procedures, indexed from <c>Data/ARTCCs/{ARTCC}/Odps/*.json</c> at construction and read
+    /// per airport on its first lookup. Empty for a <see cref="ForTesting"/> database.
+    /// </summary>
+    public OdpCatalog Odps { get; private set; }
+
+    /// <summary>
+    /// A copy of this database that reads <paramref name="odps"/> in place of its own obstacle departure procedures and shares
+    /// everything else: for a test that installs the copy with <see cref="ScopedOverride"/>.
+    /// </summary>
+    public NavigationDatabase WithOdps(OdpCatalog odps)
+    {
+        var copy = (NavigationDatabase)MemberwiseClone();
+        copy.Odps = odps;
         return copy;
     }
 
@@ -3021,6 +3041,17 @@ public sealed class NavigationDatabase
         }
 
         return new AirportSidecarCatalog(loadResult.Airports, airportKey);
+    }
+
+    private static OdpCatalog LoadOdps(string baseDir, Func<string, string> airportKey)
+    {
+        OdpCatalog catalog = OdpLoader.LoadAll(baseDir, airportKey);
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Obstacle departures: {Count} airport file(s) indexed from {BaseDir}", catalog.AirportIds.Count, baseDir);
+        }
+
+        return catalog;
     }
 
     private static InitialContactTransferCatalog LoadInitialContactTransfers(string baseDir)

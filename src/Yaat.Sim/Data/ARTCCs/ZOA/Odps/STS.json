@@ -1,0 +1,294 @@
+{
+  "schema": 1,
+  "airport": "STS",
+  "icao": "KSTS",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing left turn to 2100 on a heading between 200° CW to 305° from DER before proceeding on course.",
+      "textHash": "5fb276fd95c9a345fe74c6c7a2b51a071b06825529fa29283c2416dde0dd00c3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 200,
+        "to": 305,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": {
+          "atOrAbove": 2100,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Charles M Schulz/Sonoma County",
+        "atOrAbove": 1400,
+        "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 169,
+            "fix": {
+              "ident": "PYE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PYE",
+            "radial": 349,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PYE R-349 to PYE VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "on_course_direction": "southbound"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb to 2500 on a heading between 110° CW to 315° from DER before proceeding on course.",
+      "textHash": "344399b3f0a619a04eec889aaa9d6358f7f8bd2e990dc3a93d79b9c417cc35f3",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 110,
+        "to": 315,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 2500,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Charles M Schulz/Sonoma County",
+        "atOrAbove": 1400,
+        "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 169,
+            "fix": {
+              "ident": "PYE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PYE",
+            "radial": 349,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PYE R-349 to PYE VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "on_course_direction": "southbound"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climb to 2200 on a heading between 100° CW to 250° from DER before proceeding on course.",
+      "textHash": "944d93ff92d4b95d4a651a3ae115d0f81bd8d41ddc041c50ad5984bc64090a36",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 100,
+        "to": 250,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 2200,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Charles M Schulz/Sonoma County",
+        "atOrAbove": 1400,
+        "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 169,
+            "fix": {
+              "ident": "PYE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PYE",
+            "radial": 349,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PYE R-349 to PYE VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "on_course_direction": "southbound"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climbing left turn to 2200 on a heading between 145° CW to 315° from DER before proceeding on course.",
+      "textHash": "a61ec185f824d03f9e6d8906f4cdd1dde5f3c5d715b1bcf9bbfb26aadd3f04bb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 145,
+        "to": 315,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": {
+          "atOrAbove": 2200,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Charles M Schulz/Sonoma County",
+        "atOrAbove": 1400,
+        "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 169,
+            "fix": {
+              "ident": "PYE",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "PYE",
+            "radial": 349,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on PYE R-349 to PYE VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [
+          {
+            "on_course_direction": "southbound"
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

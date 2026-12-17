@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "airport": "CPU",
+  "icao": "KCPU",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climb runway heading to 3100, then climbing right turn via LIN R-085 to LIN VOR/DME.",
+      "textHash": "d05e3ed21e623fc24b019fb34d34c6788819e7bc2a4d2663c70216064a0850f7",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "runway heading to 3100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 265,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LIN",
+          "radial": 85,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via LIN R-085 to LIN VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb via heading 311° to 3000, then climbing left turn via Linden (LIN) VOR/DME R-029 to LIN VOR/DME.",
+      "textHash": "af72978a59dadaf2ef606f3ba5cef630772ebd631076665dec7e18f6f9a9d884",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 311,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 311° to 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 209,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LIN",
+          "radial": 29,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via LIN VOR/DME R-029 to LIN VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

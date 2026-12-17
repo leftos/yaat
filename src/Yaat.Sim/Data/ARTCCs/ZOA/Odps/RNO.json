@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "RNO",
+  "icao": "KRNO",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use SPARKS DEPARTURE.",
+      "textHash": "854e684dd5d848d2bec17e34da12e5eb22ae153a1e174ae002a1fb48dda51e27",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SPARKS",
+        "sidId": "SPRKS1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

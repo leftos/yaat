@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "airport": "O60",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb on a heading between 120° CW to 150° from DER to 4500 before proceeding on course.",
+      "textHash": "78e3b3e55e9ebe12036f02e59b9af953c0897f97d04fef346f4b22c41fc668bb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 120,
+        "to": 150,
+        "clockwise": true,
+        "turn": null,
+        "altitude": {
+          "atOrAbove": 4500,
+          "atOrBelow": null
+        },
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Cloverdale Muni",
+        "atOrAbove": 4000,
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Cloverdale Muni airport at or above 4000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,454 @@
+{
+  "schema": 1,
+  "airport": "1O3",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwy 8, climb heading 076° to 600 then climbing right turn on LIN R-290 to LIN VOR/DME, thence… ...continue climb in hold (hold Southeast, right turns, 326° inbound) to MCA or MEA for route of flight.",
+      "textHash": "ecf0952a40fc63d2335e2cf501b0175e20a1ad4b929d6118cd9fa16ae6f1c86e",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 76,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 600,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 076° to 600",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 110,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LIN",
+          "radial": 290,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on LIN R-290 to LIN VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 326,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in hold (hold Southeast, right turns, 326° inbound) to MCA or MEA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LIN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J189",
+              "toward": "AVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "LMT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J67",
+              "toward": "LKV",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "MELTS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "LODDI",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "KATSO",
+              "mea": 5000,
+              "mca": 4000,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "MOD",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "WRAPS",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "MERPH",
+              "mea": 15300,
+              "mca": 3300,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORANG",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2100
+            },
+            {
+              "airway": "V28",
+              "toward": "KATSO",
+              "mea": 5000,
+              "mca": 4000,
+              "moca": null
+            },
+            {
+              "airway": "V28",
+              "toward": "ORANG",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2100
+            },
+            {
+              "airway": "V338",
+              "toward": "MUREQ",
+              "mea": 5200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "HABXU",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwy 26, climb heading 256° to 800 climbing right turn on heading 080° to intercept LIN R-290 to LIN VOR/DME, thence… ...continue climb in hold (hold Southeast, right turns, 326° inbound) to MCA or MEA for route of flight.",
+      "textHash": "5016d53b48221ab4dee344dd54b2ee40ea4c1e4be62e1d315976c18ea732cdf1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 256,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 800,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 256° to 800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 80,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 080°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 110,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LIN",
+          "radial": 290,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept LIN R-290 to LIN VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 326,
+            "turn": "R",
+            "side": "SE"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in hold (hold Southeast, right turns, 326° inbound) to MCA or MEA for route of flight",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LIN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J189",
+              "toward": "AVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "LMT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J67",
+              "toward": "LKV",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "MELTS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "LODDI",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "KATSO",
+              "mea": 5000,
+              "mca": 4000,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "MOD",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "WRAPS",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "MERPH",
+              "mea": 15300,
+              "mca": 3300,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORANG",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2100
+            },
+            {
+              "airway": "V28",
+              "toward": "KATSO",
+              "mea": 5000,
+              "mca": 4000,
+              "moca": null
+            },
+            {
+              "airway": "V28",
+              "toward": "ORANG",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2100
+            },
+            {
+              "airway": "V338",
+              "toward": "MUREQ",
+              "mea": 5200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "HABXU",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

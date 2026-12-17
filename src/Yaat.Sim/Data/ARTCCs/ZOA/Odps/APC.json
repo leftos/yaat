@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "APC",
+  "icao": "KAPC",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use NAPAA DEPARTURE.",
+      "textHash": "2a54fea1ca44ebb212f93b8e3160b45803a254dc5b2610cb0321f374de8f5eb0",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "NAPAA",
+        "sidId": "NAPAA4"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

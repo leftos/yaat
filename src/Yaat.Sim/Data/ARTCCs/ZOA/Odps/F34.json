@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "airport": "F34",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "12",
+      "text": "Rwy 12, climbing right turn heading 134° to intercept the PXN VORTAC R-061 to MENDO INT. Aircraft departing MENDO INT heading 230° CW 150°, climb on course. All others, climb in MENDO INT holding pattern (hold NE, right turns, 241° inbound) to cross MENDO INT at or above 3000 before proceeding on course.",
+      "textHash": "0e156ab61926a20cbd90af5d19aa664f456d94ab3a99c7603c2449d87400b076",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 134,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 134°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 61,
+          "fix": {
+            "ident": "MENDO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PXN",
+          "radial": 61,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept the PXN VORTAC R-061 to MENDO INT",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "MENDO",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 3000,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 241,
+            "turn": "R",
+            "side": "NE"
+          },
+          "speedMaxKias": null,
+          "source": "climb in MENDO INT holding pattern (hold NE, right turns, 241° inbound) to cross MENDO INT at or above 3000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing MENDO INT heading 230° CW 150°",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        },
+        {
+          "kind": "branch",
+          "when": "All others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwy 30, climbing left turn heading 180° to intercept PXN VORTAC R-061 to PXN VORTAC, continue climb in PXN VORTAC holding pattern (SW, right turns, 049° inbound) to cross PXN VORTAC at or above airway MEA/MCA for route of flight.",
+      "textHash": "d88cc018507249ef27107da0a2fe5ffa995be5d7efb4758d7c378019a3a659df",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 180,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 180°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 241,
+          "fix": {
+            "ident": "PXN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "PXN",
+          "radial": 61,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept PXN VORTAC R-061 to PXN VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "PXN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 49,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in PXN VORTAC holding pattern (SW, right turns, 049° inbound) to cross PXN VORTAC at or above airway MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "PXN",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "T263",
+              "toward": "AVE",
+              "mea": 7100,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T263",
+              "toward": "WINDY",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "LKHRN",
+              "mea": 6900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T329",
+              "toward": "MKNNA",
+              "mea": 6400,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V107",
+              "toward": "CATHE",
+              "mea": 7000,
+              "mca": null,
+              "moca": 5800
+            },
+            {
+              "airway": "V107",
+              "toward": "CITIE",
+              "mea": 8000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "VOLTA",
+              "mea": 5000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "FIDDO",
+              "mea": 7000,
+              "mca": 8500,
+              "moca": 5800
+            },
+            {
+              "airway": "V230",
+              "toward": "MENDO",
+              "mea": 4500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V301",
+              "toward": "KARNN",
+              "mea": 6600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V87",
+              "toward": "RANCK",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

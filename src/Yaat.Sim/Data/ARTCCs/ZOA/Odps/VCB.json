@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "airport": "VCB",
+  "icao": "KVCB",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climbing right turn to intercept SAC R-242 to SAC VORTAC to 2000 before proceeding on course.",
+      "textHash": "bc696dde5991bd6c67bca85af476261f26538aa0ec96a1b34cb6485bcdf254d6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 62,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SAC",
+          "radial": 242,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SAC R-242 to SAC VORTAC to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "20",
+      "text": "Rwy 20, climbing left turn to intercept SAC R-242 to SAC VORTAC to 2000 before proceeding on course.",
+      "textHash": "d2bc9b7f9b2dcee8c6741070d95132da79fefc742d565893349fc89d22df8a42",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CF",
+          "turn": "L",
+          "heading": null,
+          "course": 62,
+          "fix": {
+            "ident": "SAC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SAC",
+          "radial": 242,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept SAC R-242 to SAC VORTAC to 2000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Nut Tree",
+        "atOrAbove": 1300,
+        "text": "Rwy 20, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Nut Tree airport eastbound at or above 1300 then climb to 2000 on SAC R-242 TO SAC VORTAC, proceed on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 62,
+            "fix": {
+              "ident": "SAC",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SAC",
+            "radial": 242,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": 2000,
+              "atOrBelow": null
+            },
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on SAC R-242 TO SAC VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

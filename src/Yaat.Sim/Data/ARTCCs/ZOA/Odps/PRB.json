@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "PRB",
+  "icao": "KPRB",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-3",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use PASO ROBLES DEPARTURE.",
+      "textHash": "da105de393e2db4ceb4ca6c9554cbd58f45fb3b3abeb846fe1746959b4f6b7d8",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "PASO ROBLES",
+        "sidId": "PRB2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

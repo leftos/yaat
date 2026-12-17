@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "airport": "1O2",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climbing left turn to 6000 via heading 310° and ENI R-073 to ENI VORTAC before proceeding on course, or for climb in visual conditions: cross Lampson Fld at or above 4400 MSL before proceeding on course.",
+      "textHash": "129d028946488d616db709c4babd9a610d9d82c58077e55d52581a23f313c02a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 310,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 310°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 253,
+          "fix": {
+            "ident": "ENI",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "ENI",
+          "radial": 73,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and ENI R-073 to ENI VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Lampson Fld",
+        "atOrAbove": 4400,
+        "text": "or for climb in visual conditions: cross Lampson Fld at or above 4400 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

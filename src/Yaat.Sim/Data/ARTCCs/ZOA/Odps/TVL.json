@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "airport": "TVL",
+  "icao": "KTVL",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "18",
+      "text": "Rwy 18, climb heading 177° to 7900 then climbing right turn to intercept and climb on SWR R-133 to SWR VOR/DME thence... ...proceed on course.",
+      "textHash": "86e0886eac32aecbe484392f2d7320420aefe2f37d847b06b5995378395fa49d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 177,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 7900,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 177° to 7900",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 313,
+          "fix": {
+            "ident": "SWR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SWR",
+          "radial": 133,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept and climb on SWR R-133 to SWR VOR/DME",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Lake Tahoe",
+        "atOrAbove": 11200,
+        "text": "Rwy 18, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lake Tahoe airport at or above 11200’ MSL then intercept and proceed on SWR R-127 to SWR VOR/DME.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 307,
+            "fix": {
+              "ident": "SWR",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SWR",
+            "radial": 127,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "intercept and proceed on SWR R-127 to SWR VOR/DME",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": false,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "36",
+      "text": "Rwy 36, climb heading 357° to intercept and climb on SWR R-113 to SWR VOR/DME thence... ...proceed on course.",
+      "textHash": "950bfb9d2564ccecad4db478778ec4d32fadcb7e07ed8631b99c478bc5593977",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 357,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 357°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 293,
+          "fix": {
+            "ident": "SWR",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SWR",
+          "radial": 113,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept and climb on SWR R-113 to SWR VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

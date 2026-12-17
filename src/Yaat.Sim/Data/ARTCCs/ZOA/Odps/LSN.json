@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "airport": "LSN",
+  "icao": "KLSN",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb on a heading between 318° CW to 151° from DER, or min climb of 320’ per NM to 5100 for all other courses.",
+      "textHash": "66b58f57d223d770ec848fbc11b30ab18abcd562664c1f1d5d46e81c884b603c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 318,
+        "to": 151,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 320,
+            "to": 5100,
+            "for": "all other courses"
+          }
+        }
+      ]
+    },
+    {
+      "runway": "32",
+      "text": "Rwy 32, climb on a heading between 260° CW to 137° from DER, or min climb of 273’ per NM to 5200 for all other courses.",
+      "textHash": "c0e910f6210db8ac3c6a38e7431cc057bccd5a8bd6eba3b78601d1a7b3654260",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 260,
+        "to": 137,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_gradient": {
+            "ft_per_nm": 273,
+            "to": 5200,
+            "for": "all other courses"
+          }
+        }
+      ]
+    }
+  ]
+}

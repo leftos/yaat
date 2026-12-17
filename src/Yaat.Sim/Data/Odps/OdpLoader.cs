@@ -1,0 +1,215 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Commands.Arguments;
+
+namespace Yaat.Sim.Data.Odps;
+
+/// <summary>
+/// Reads the obstacle departure files <c>Data/ARTCCs/{ARTCC}/Odps/{FAAIDENT}.json</c>. <see cref="LoadAll"/> only indexes the file
+/// names; <see cref="OdpCatalog"/> parses an airport's file on its first lookup through <see cref="LoadFile"/>.
+/// Warn-don't-throw: a bad file or clause adds a warning, which is also logged, and is skipped or marked uncoded; the rest still load.
+/// </summary>
+public static class OdpLoader
+{
+    private static readonly ILogger Log = SimLog.CreateLogger("OdpLoader");
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>The ARINC 424 path terminators.</summary>
+    private static readonly HashSet<string> PathTerminators = new(StringComparer.Ordinal)
+    {
+        "IF",
+        "TF",
+        "CF",
+        "DF",
+        "FA",
+        "FC",
+        "FD",
+        "FM",
+        "CA",
+        "CD",
+        "CI",
+        "CR",
+        "RF",
+        "AF",
+        "VA",
+        "VD",
+        "VI",
+        "VM",
+        "VR",
+        "PI",
+        "HA",
+        "HF",
+        "HM",
+    };
+
+    /// <summary>
+    /// Indexes every <c>{artccsBaseDir}/{ARTCC}/Odps/*.json</c> by its file name, through <paramref name="airportKey"/>
+    /// (<see cref="NavigationDatabase.NormalizeAirport"/> when null), in the ordinal order of the files' relative paths. A second file
+    /// for an airport is warned and skipped. A missing directory gives an empty catalog and no warning.
+    /// </summary>
+    public static OdpCatalog LoadAll(string artccsBaseDir, Func<string, string>? airportKey = null)
+    {
+        airportKey ??= NavigationDatabase.NormalizeAirport;
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var warnings = new List<string>();
+        foreach (string path in OdpFilesInLoadOrder(artccsBaseDir))
+        {
+            string key = airportKey(Path.GetFileNameWithoutExtension(path));
+            if (files.TryGetValue(key, out string? other))
+            {
+                Warn(warnings, $"{path}: airport {key} is already loaded from {other}, skipped");
+                continue;
+            }
+
+            files[key] = path;
+        }
+
+        return new OdpCatalog(files, warnings, airportKey);
+    }
+
+    private static IEnumerable<string> OdpFilesInLoadOrder(string artccsBaseDir)
+    {
+        if (string.IsNullOrEmpty(artccsBaseDir) || !Directory.Exists(artccsBaseDir))
+        {
+            return [];
+        }
+
+        return Directory
+            .EnumerateDirectories(artccsBaseDir)
+            .Select(artccDir => Path.Combine(artccDir, "Odps"))
+            .Where(Directory.Exists)
+            .SelectMany(odpsDir => Directory.EnumerateFiles(odpsDir, "*.json"))
+            .OrderBy(file => Path.GetRelativePath(artccsBaseDir, file).Replace('\\', '/'), StringComparer.Ordinal);
+    }
+
+    /// <summary>Reads one airport's file, adding each problem to <paramref name="warnings"/>; null when it is not an ODP file.</summary>
+    internal static OdpAirport? LoadFile(string filePath, List<string> warnings)
+    {
+        OdpFile? file;
+        try
+        {
+            file = JsonSerializer.Deserialize<OdpFile>(File.ReadAllText(filePath), JsonOptions);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Warn(warnings, $"Failed to parse {filePath}: {ex.Message}");
+            return null;
+        }
+
+        if ((file is null) || (file.Schema != 1) || string.IsNullOrWhiteSpace(file.Airport))
+        {
+            Warn(warnings, $"{filePath}: not an ODP file (expected schema 1 with an airport)");
+            return null;
+        }
+
+        List<OdpProcedureEntry> entries = file.Procedures ?? [];
+        var procedures = new List<OdpProcedure>(entries.Count);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (ToProcedure(entries[i], i, filePath, warnings) is { } procedure)
+            {
+                procedures.Add(procedure);
+            }
+        }
+
+        return new OdpAirport
+        {
+            Airport = file.Airport.Trim().ToUpperInvariant(),
+            Icao = file.Icao,
+            Artcc = file.Artcc,
+            Cycle = file.Cycle,
+            Volume = file.Volume,
+            SourceFile = filePath,
+            Procedures = procedures,
+        };
+    }
+
+    private static OdpProcedure? ToProcedure(OdpProcedureEntry entry, int i, string filePath, List<string> warnings)
+    {
+        string? runway = NormaliseRunway(entry.Runway);
+        if (runway is null)
+        {
+            Warn(warnings, $"{filePath}: procedure {i} runway '{entry.Runway}' is not a runway designator or ALL, skipped");
+            return null;
+        }
+
+        List<OdpLegEntry> legs = entry.Legs ?? [];
+        List<string> guards = entry.Guards ?? [];
+        bool legsValid = LegsAreValid(legs, i, filePath, warnings);
+        return new OdpProcedure
+        {
+            Runway = runway,
+            IsCoded = legsValid && (entry.Status == "parsed") && (guards.Count == 0),
+            Text = entry.Text ?? "",
+            TextHash = entry.TextHash,
+            Status = entry.Status,
+            Guards = guards,
+            Unparsed = entry.Unparsed,
+            Legs = legs,
+            OnCourse = entry.OnCourse,
+            OnCourseTurn = entry.OnCourseTurn,
+            OnCourseDirection = entry.OnCourseDirection,
+            HeadingRange = entry.HeadingRange,
+            HeadingRangeAlternatives = entry.HeadingRangeAlternatives ?? [],
+            AssignedHeading = entry.AssignedHeading,
+            Referral = entry.Referral,
+            NotAuthorised = entry.NotAuthorised,
+            OrNextClause = entry.OrNextClause,
+            Alternatives = entry.Alternatives ?? [],
+            AlternativeFixes = entry.AlternativeFixes ?? [],
+            Groups = entry.Groups ?? [],
+            Crossings = entry.Crossings ?? [],
+            RouteAltitudes = entry.RouteAltitudes ?? [],
+            MinimumAltitudes = entry.MinimumAltitudes ?? [],
+            Vcoa = entry.Vcoa,
+            Notes = entry.Notes ?? [],
+        };
+    }
+
+    /// <summary>The runway designator normalised by <see cref="RunwayArgument.TryParse"/>, <see cref="OdpProcedure.AllRunways"/>, or null.</summary>
+    private static string? NormaliseRunway(string? runway)
+    {
+        string? trimmed = runway?.Trim().ToUpperInvariant();
+        return trimmed == OdpProcedure.AllRunways ? OdpProcedure.AllRunways : RunwayArgument.TryParse(trimmed);
+    }
+
+    /// <summary>Whether every leg is valid, warning once for each leg that is not.</summary>
+    private static bool LegsAreValid(List<OdpLegEntry> legs, int i, string filePath, List<string> warnings)
+    {
+        bool valid = true;
+        for (int j = 0; j < legs.Count; j++)
+        {
+            if (LegProblem(legs[j]) is { } problem)
+            {
+                Warn(warnings, $"{filePath}: procedure {i} leg {j} {problem}, procedure marked uncoded");
+                valid = false;
+            }
+        }
+
+        return valid;
+    }
+
+    /// <summary>What is wrong with a leg, worded to follow <c>leg {j}</c>, or null when it is valid.</summary>
+    private static string? LegProblem(OdpLegEntry leg)
+    {
+        if ((leg.Type is null) || !PathTerminators.Contains(leg.Type))
+        {
+            return $"has unknown type '{leg.Type}'";
+        }
+
+        if (leg.Heading is { } heading && heading is < 1 or > 360)
+        {
+            return $"heading {heading} is outside 1-360";
+        }
+
+        OdpAltitudeValue? unknown = new[] { leg.Altitude?.AtOrAbove, leg.Altitude?.AtOrBelow }.FirstOrDefault(a => a is { IsKnown: false });
+        return unknown is { } alt ? $"altitude '{alt}' is neither feet nor a known symbol" : null;
+    }
+
+    private static void Warn(List<string> warnings, string warning)
+    {
+        warnings.Add(warning);
+        Log.LogWarning("Obstacle departure: {Warning}", warning);
+    }
+}

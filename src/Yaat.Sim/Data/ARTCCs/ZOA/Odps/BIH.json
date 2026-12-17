@@ -1,0 +1,283 @@
+{
+  "schema": 1,
+  "airport": "BIH",
+  "icao": "KBIH",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "26",
+      "text": "Rwys 26, 30, climbing right turn on heading 360, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
+      "textHash": "e2810835946bb05163a5e92cc2f32f3424dd1a938020bb7422dc0c9b8583cb73",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 360",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 322,
+          "fix": {
+            "ident": "NIKOL",
+            "navaid": "BIH",
+            "radial": 322,
+            "dme": 38.46
+          },
+          "navaid": "BIH",
+          "radial": 322,
+          "dme": 38.46,
+          "altitude": {
+            "atOrAbove": 11000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BIH R-322 to NIKOL INT/BIH 38.46 DME cross NIKOL at or above 11000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [
+        {
+          "fix": "NIKOL",
+          "route": "V244 westbound",
+          "atOrAbove": 13100
+        },
+        {
+          "fix": "NIKOL",
+          "route": "V381 southeast bound",
+          "atOrAbove": 13000
+        },
+        {
+          "fix": "NIKOL",
+          "route": "T298 westbound or T259 westbound",
+          "atOrAbove": 12200
+        }
+      ],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bishop",
+        "atOrAbove": 13000,
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Bishop airport at or above 13000’ before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "30",
+      "text": "Rwys 26, 30, climbing right turn on heading 360, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
+      "textHash": "e2810835946bb05163a5e92cc2f32f3424dd1a938020bb7422dc0c9b8583cb73",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 360,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 360",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 322,
+          "fix": {
+            "ident": "NIKOL",
+            "navaid": "BIH",
+            "radial": 322,
+            "dme": 38.46
+          },
+          "navaid": "BIH",
+          "radial": 322,
+          "dme": 38.46,
+          "altitude": {
+            "atOrAbove": 11000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BIH R-322 to NIKOL INT/BIH 38.46 DME cross NIKOL at or above 11000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [
+        {
+          "fix": "NIKOL",
+          "route": "V244 westbound",
+          "atOrAbove": 13100
+        },
+        {
+          "fix": "NIKOL",
+          "route": "V381 southeast bound",
+          "atOrAbove": 13000
+        },
+        {
+          "fix": "NIKOL",
+          "route": "T298 westbound or T259 westbound",
+          "atOrAbove": 12200
+        }
+      ],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bishop",
+        "atOrAbove": 13000,
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Bishop airport at or above 13000’ before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "35",
+      "text": "Rwy 35, climbing left turn on heading 290, thence… …all aircraft intercept BIH R-322 to NIKOL INT/BIH 38.46 DME. Aircraft departing NIKOL on V244 westbound cross NIKOL at or above 13100; aircraft departing NIKOL on V381 southeast bound cross NIKOL at or above 13000; aircraft departing NIKOL on T298 westbound or T259 westbound cross NIKOL at or above 12200; all other aircraft cross NIKOL at or above 11000.",
+      "textHash": "b07e711d959abeabb3aed2f27d48bf145c2803ed1769aa500a7bf8fdb5ffe598",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 290,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 290",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 322,
+          "fix": {
+            "ident": "NIKOL",
+            "navaid": "BIH",
+            "radial": 322,
+            "dme": 38.46
+          },
+          "navaid": "BIH",
+          "radial": 322,
+          "dme": 38.46,
+          "altitude": {
+            "atOrAbove": 11000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "intercept BIH R-322 to NIKOL INT/BIH 38.46 DME cross NIKOL at or above 11000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [
+        {
+          "fix": "NIKOL",
+          "route": "V244 westbound",
+          "atOrAbove": 13100
+        },
+        {
+          "fix": "NIKOL",
+          "route": "V381 southeast bound",
+          "atOrAbove": 13000
+        },
+        {
+          "fix": "NIKOL",
+          "route": "T298 westbound or T259 westbound",
+          "atOrAbove": 12200
+        }
+      ],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Bishop",
+        "atOrAbove": 13000,
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Bishop airport at or above 13000’ before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}
