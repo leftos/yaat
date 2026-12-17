@@ -52,10 +52,19 @@
       "vcoa": {
         "airport": "Ukiah Muni",
         "atOrAbove": 4500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4000,
+          "visibilitySm": 3
+        },
         "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ukiah Muni airport at or above 4500 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -246,10 +255,19 @@
       "vcoa": {
         "airport": "Ukiah Muni",
         "atOrAbove": 4500,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4000,
+          "visibilitySm": 3
+        },
         "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Ukiah Muni airport at or above 4500 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

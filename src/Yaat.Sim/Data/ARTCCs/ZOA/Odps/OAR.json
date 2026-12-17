@@ -231,6 +231,11 @@
       "vcoa": {
         "airport": "Marina Muni",
         "atOrAbove": 2100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 2.5
+        },
         "text": "or for climb in visual conditions: cross Marina Muni airport at or above 2100, then proceed on SNS VORTAC R-261 to SNS VORTAC, thence …  … all aircraft continue climb in SNS holding pattern (west, left turns, 084° inbound) to cross SNS VORTAC at or above MEA/ MCA for direction of flight before proceeding on course.",
         "legs": [
           {

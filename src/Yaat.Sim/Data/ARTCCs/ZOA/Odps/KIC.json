@@ -40,10 +40,19 @@
       "vcoa": {
         "airport": "Mesa Del Ray",
         "atOrAbove": 4700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4500,
+          "visibilitySm": 3
+        },
         "text": "Rwys 11, 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mesa Del Ray airport at or above 4700 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -82,10 +91,19 @@
       "vcoa": {
         "airport": "Mesa Del Ray",
         "atOrAbove": 4700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4500,
+          "visibilitySm": 3
+        },
         "text": "Rwys 11, 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mesa Del Ray airport at or above 4700 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

@@ -716,6 +716,82 @@ def test_vcoa_section_crossing_with_a_hyphenated_direction() -> None:
     assert (vcoa["airport"], vcoa["at_or_above"]) == ("Oroville Muni", 1000)
 
 
+def test_vcoa_section_crossing_direction_is_the_compass_word_of_the_head() -> None:
+    """OVE's VCOA crosses "south-westbound" and VCB 20's "eastbound"; the head keeps the word as written."""
+    ove = odps.parse_vcoa(
+        "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+        "Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on "
+        "course."
+    )
+    vcb = odps.parse_vcoa(
+        "Rwy 20, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+        "Nut Tree airport eastbound at or above 1300 then climb to 2000 on SAC R-242 TO SAC VORTAC, proceed on course."
+    )
+    assert (ove["cross_direction"], vcb["cross_direction"]) == ("south-westbound", "eastbound")
+
+
+def test_vcoa_section_without_a_compass_word_has_no_crossing_direction() -> None:
+    """Non-example: CCR's head names no direction."""
+    vcoa = odps.parse_vcoa(
+        "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+        "Buchanan Fld airport at or above 3600 before proceeding on course."
+    )
+    assert vcoa["cross_direction"] is None
+
+
+def test_vcoa_section_atc_approval_before_the_head_is_a_vcoa_note() -> None:
+    vcoa = odps.parse_vcoa(
+        "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross "
+        "Buchanan Fld airport at or above 3600 before proceeding on course."
+    )
+    assert vcoa["notes"] == [{"vcoa_atc_approval": True}]
+
+
+def test_vcoa_section_atc_approval_for_climb_in_visual_conditions_is_a_vcoa_note() -> None:
+    vcoa = odps.parse_vcoa(
+        "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions "
+        "to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern "
+        "(hold W, LT, 084\u00b0 inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight."
+    )
+    assert vcoa["notes"][0] == {"vcoa_atc_approval": True}
+
+
+# --- VCOA minimums in the takeoff-minimums text ---------------------------------------------------------------
+# Texts copied from the cycle 2612 extractor output of SW-2 (MER, MRY, OVE) and SW-4 (TVL).
+
+MER_TAKEOFF_MINIMUMS = "Rwy 13, std w/min climb of 250\u2019 per NM to 2500 or 2200-3 for climb in visual conditions."
+MRY_TAKEOFF_MINIMUMS = (
+    "Rwy 10L, std w/min climb of 449\u2019 per NM to 1800, or 1700-2\u00bd for climb in visual conditions. Rwy 10R, std w/min "
+    "climb of 459\u2019 per NM to 1800, or 1700-2\u00bd for climb in visual conditions. Rwy 28L, std w/min climb of 218\u2019 per "
+    "NM to 3300, or 1700-2\u00bd for climb in visual conditions. Rwy 28R, std w/min climb of 205\u2019 per NM to 3300, or "
+    "1700-2\u00bd for climb in visual conditions."
+)
+OVE_TAKEOFF_MINIMUMS = (
+    "Rwy 2, std w/min climb of 280\u2019 per NM to 1500, or 1000-2\u00bd for VCOA. Rwy 31, 300-1\u215d or std w/min climb of 245\u2019 per NM to 600."
+)
+TVL_TAKEOFF_MINIMUMS = (
+    "Rwy 18, std w/min climb of 810\u2019 per NM to 10800, or alternatively, 1600-3 w/min climb of 765\u2019 per NM to 10800, "
+    "or 5100-5 for VCOA. Rwy 36, 300-1\u215c or std w/min climb of 755\u2019 per NM to 6500."
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "runway", "minimums"),
+    [
+        pytest.param(MER_TAKEOFF_MINIMUMS, "13", {"ceiling_ft": 2200, "visibility_sm": 3}, id="climb_in_visual_conditions-MER-13"),
+        pytest.param(MRY_TAKEOFF_MINIMUMS, "10L", {"ceiling_ft": 1700, "visibility_sm": 2.5}, id="half_mile-MRY-10L"),
+        pytest.param(MRY_TAKEOFF_MINIMUMS, "28R", {"ceiling_ft": 1700, "visibility_sm": 2.5}, id="half_mile-MRY-28R"),
+        pytest.param(OVE_TAKEOFF_MINIMUMS, "2", {"ceiling_ft": 1000, "visibility_sm": 2.5}, id="for_vcoa-OVE-2"),
+        pytest.param(OVE_TAKEOFF_MINIMUMS, "31", None, id="none_published-OVE-31"),
+        pytest.param(OVE_TAKEOFF_MINIMUMS, "13", None, id="runway_not_named-OVE-13"),
+        pytest.param(TVL_TAKEOFF_MINIMUMS, "18", {"ceiling_ft": 5100, "visibility_sm": 5}, id="not_the_alternative-TVL-18"),
+    ],
+)
+def test_vcoa_minimums_come_from_the_runway_takeoff_minimums(text: str, runway: str, minimums: dict[str, Any] | None) -> None:
+    by_runway = odps.vcoa_minimums_by_runway(text)
+    assert (by_runway.get(runway) or by_runway.get("ALL")) == minimums
+
+
 # --- alternatives and takeoff-minimum notes ---------------------------------------------------------------------
 # Texts copied from the cycle 2612 extractor output of AK-1 (BIG, CDB, YAK, 7KA), NE-1 (DDH) and NE-3 (NHK).
 

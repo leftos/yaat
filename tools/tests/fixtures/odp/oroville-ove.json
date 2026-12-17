@@ -1,0 +1,42 @@
+{
+  "ident": "OVE",
+  "icao": "KOVE",
+  "city": "OROVILLE",
+  "state": "CA",
+  "name": "OROVILLE MUNI",
+  "amdt": "AMDT 4 22JUN17 (17173) (FAA)",
+  "referral": null,
+  "departure_by_runway": {
+    "2": [
+      {
+        "text": "Rwys 2, 31, climbing left turn to 5000 on heading 200° direct ILA VORTAC before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "31": [
+      {
+        "text": "Rwys 2, 31, climbing left turn to 5000 on heading 200° direct ILA VORTAC before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "13": [
+      {
+        "text": "Rwys 13, 20, climbing right turn to 5000 on heading 210° direct ILA VORTAC before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "20": [
+      {
+        "text": "Rwys 13, 20, climbing right turn to 5000 on heading 210° direct ILA VORTAC before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ]
+  },
+  "sections": {
+    "takeoff_minimums": "Rwy 2, std w/min climb of 280’ per NM to 1500, or 1000-2½ for VCOA. Rwy 31, 300-1⅝ or std w/min climb of 245’ per NM to 600.",
+    "departure_procedure": "Rwys 2, 31, climbing left turn to 5000 on heading 200° direct ILA VORTAC before proceeding on course. Rwys 13, 20, climbing right turn to 5000 on heading 210° direct ILA VORTAC before proceeding on course.",
+    "vcoa": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on course.",
+    "obstacle_notes": "Rwy 2, ground 170’ from DER, 475’ right of centerline, 189’ MSL. Ground 191’ from DER, 489’ right of centerline, 190’ MSL. Tree 511’ from DER, 600’ left of centerline, 231’ MSL. Tree 513’ from DER, 603’ left of centerline, 236’ MSL. NAVAID 1143’ from DER, 348’ right of centerline, 215’ MSL. Pole 1364’ from DER, 740’ right of centerline, 255’ MSL. Poles beginning 1365’ from DER, 537’ right of centerline, up to 256’ MSL. Rwy 13, poles beginning 128’ from DER, 292’ right of centerline, up to 29’ AGL/203’ MSL. Vertical structure 177’ from DER, 493’ left of centerline, 184’ MSL. Vehicles on road 210’ from DER, 515’ left of centerline, 189’ MSL. Tree 312’ from DER, 554’ left of centerline, 205’ MSL. Rwy 20, vehicles on road 819’ from DER, 376’ left of centerline, 203’ MSL. Poles beginning 902’ from DER, 655’ right of centerline, up to 36’ AGL/217’ MSL. Rwy 31, sign 32’ from DER, 325’ left of centerline, 195’ MSL. Ground beginning 109’ from DER, 410’ right of centerline, up to 200’ MSL. Trees beginning 641’ from DER, 621’ left of centerline, up to 244’ MSL. Tree 1380’ from DER, 466’ left of centerline, 264’ MSL. T-L tower 1.3 NM from DER, 1826’ right of centerline, 144’ AGL/444’ MSL.",
+    "diverse_vector_area": null
+  }
+}

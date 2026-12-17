@@ -121,6 +121,11 @@
       "vcoa": {
         "airport": "Gnoss Fld",
         "atOrAbove": 1900,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 2.5
+        },
         "text": "for climb in visual conditions, cross Gnoss Fld at or above 1900' MSL then proceed direct SGD VORTAC before proceeding on course. When executing VCOA, notify ATC prior to departure.",
         "legs": [
           {

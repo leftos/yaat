@@ -83,6 +83,35 @@ def test_castle_13_carries_the_vcoa_over_castle_at_or_above_2200() -> None:
     assert (vcoa["airport"], vcoa["atOrAbove"], vcoa["onCourse"]) == ("Castle", 2200, True)
 
 
+def test_castle_13_vcoa_minimums_are_2200_and_3_miles() -> None:
+    vcoa = _procedures("castle-mer")["13"]["vcoa"]
+    assert vcoa["minimums"] == {"ceilingFt": 2200, "visibilitySm": 3}
+    assert vcoa["crossDirection"] is None
+
+
+def test_buchanan_1l_vcoa_carries_the_atc_approval_note_and_its_minimums() -> None:
+    vcoa = _procedures("buchanan-ccr")["1L"]["vcoa"]
+    assert vcoa["notes"] == [{"vcoa_atc_approval": True}]
+    assert vcoa["minimums"] == {"ceilingFt": 3700, "visibilitySm": 3}
+
+
+def test_vcoa_crossing_direction_nut_tree_20_eastbound_oroville_2_south_westbound() -> None:
+    assert _procedures("nut-tree-vcb")["20"]["vcoa"]["crossDirection"] == "eastbound"
+    assert _procedures("oroville-ove")["2"]["vcoa"]["crossDirection"] == "south-westbound"
+
+
+def test_oroville_31_has_no_vcoa_minimums_and_the_summary_lists_each_runway_without() -> None:
+    procedures = _procedures("oroville-ove")
+    documents = [
+        odp_export.airport_document(airport, _legs_document("oroville-ove"), "ZOA", None) for airport in _legs_document("oroville-ove")["airports"]
+    ]
+    assert procedures["31"]["vcoa"]["minimums"] is None
+    assert procedures["2"]["vcoa"]["minimums"] == {"ceilingFt": 1000, "visibilitySm": 2.5}
+    lines = odp_export.summary_lines("ZOA", documents)
+    assert lines[0].endswith(", 4 VCOAs (3 without minimums)")
+    assert lines[1:] == ["  no VCOA minimums OVE 31", "  no VCOA minimums OVE 13", "  no VCOA minimums OVE 20"]
+
+
 def test_bishop_26_has_three_route_altitudes_and_nikol_at_or_above_11000() -> None:
     procedure = _procedures("bishop-bih")["26"]
     assert procedure["routeAltitudes"] == [
@@ -196,7 +225,7 @@ def _main_export(tmp_path: Path, artcc: str) -> Path:
 def test_main_export_writes_the_fixture_airports_of_zoa(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = _main_export(tmp_path, "ZOA")
     assert capsys.readouterr().out.splitlines() == [
-        "ZOA: 2 airports, 5 procedures, 5 parsed, 0 referrals (0 unresolved), 0 minimum altitudes (0 unknown)"
+        "ZOA: 2 airports, 5 procedures, 5 parsed, 0 referrals (0 unresolved), 0 minimum altitudes (0 unknown), 4 VCOAs (0 without minimums)"
     ]
     mer = json.loads((out / "ZOA" / "Odps" / "MER.json").read_text(encoding="utf-8"))
     assert (mer["schema"], mer["airport"], mer["icao"], mer["artcc"], mer["cycle"], mer["volume"]) == (1, "MER", "KMER", "ZOA", "2612", "SW-2")
@@ -249,6 +278,6 @@ def test_group_sector_a_note_carrying_from_and_to_keeps_it() -> None:
 def test_summary_counts_an_unknown_minimum_altitude_and_lists_it() -> None:
     procedure = {"runway": "12", "status": "parsed", "referral": None, "minimumAltitudes": [{"fix": "FOO", "symbol": "MEA", "segments": []}]}
     assert odp_export.summary_lines("ZOA", [{"airport": "XYZ", "procedures": [procedure]}]) == [
-        "ZOA: 1 airports, 1 procedures, 1 parsed, 0 referrals (0 unresolved), 1 minimum altitudes (1 unknown)",
+        "ZOA: 1 airports, 1 procedures, 1 parsed, 0 referrals (0 unresolved), 1 minimum altitudes (1 unknown), 0 VCOAs (0 without minimums)",
         "  unknown minimum altitude XYZ 12 FOO MEA",
     ]

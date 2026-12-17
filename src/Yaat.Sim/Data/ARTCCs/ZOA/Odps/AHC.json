@@ -40,10 +40,19 @@
       "vcoa": {
         "airport": "Amedee AAF",
         "atOrAbove": 8000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4100,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Amedee AAF at or above 8000 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -82,10 +91,19 @@
       "vcoa": {
         "airport": "Amedee AAF",
         "atOrAbove": 8000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4100,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Amedee AAF at or above 8000 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

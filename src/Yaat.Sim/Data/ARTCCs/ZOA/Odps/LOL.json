@@ -101,10 +101,19 @@
       "vcoa": {
         "airport": "Derby Fld",
         "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": [
@@ -208,10 +217,19 @@
       "vcoa": {
         "airport": "Derby Fld",
         "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": [
@@ -315,10 +333,19 @@
       "vcoa": {
         "airport": "Derby Fld",
         "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": [
@@ -422,10 +449,19 @@
       "vcoa": {
         "airport": "Derby Fld",
         "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": [

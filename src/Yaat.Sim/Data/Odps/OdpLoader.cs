@@ -135,7 +135,7 @@ public static class OdpLoader
 
         IReadOnlyList<OdpLegEntry> legs = entry.Legs ?? [];
         IReadOnlyList<string> guards = entry.Guards ?? [];
-        bool legsValid = LegsAreValid(legs, i, filePath, warnings);
+        bool legsValid = LegsAreValid(legs, $"{filePath}: procedure {i} leg", "procedure", warnings);
         return new OdpProcedure
         {
             Runway = runway,
@@ -162,6 +162,7 @@ public static class OdpLoader
             RouteAltitudes = entry.RouteAltitudes ?? [],
             MinimumAltitudes = entry.MinimumAltitudes ?? [],
             Vcoa = entry.Vcoa,
+            VcoaIsCoded = VcoaIsCoded(entry.Vcoa, guards, $"{filePath}: procedure {i} VCOA", warnings),
             Notes = entry.Notes ?? [],
         };
     }
@@ -173,15 +174,49 @@ public static class OdpLoader
         return trimmed == OdpProcedure.AllRunways ? OdpProcedure.AllRunways : RunwayArgument.TryParse(trimmed);
     }
 
-    /// <summary>Whether every leg is valid, warning once for each leg that is not.</summary>
-    private static bool LegsAreValid(IReadOnlyList<OdpLegEntry> legs, int i, string filePath, List<string> warnings)
+    /// <summary>
+    /// Whether the VCOA is fully coded: an airport, an altitude in feet, nothing unparsed, valid legs and no clause guard. Its legs and
+    /// an altitude that is neither feet nor a known symbol are warned with <paramref name="where"/> ("{path}: procedure {i} VCOA").
+    /// </summary>
+    private static bool VcoaIsCoded(OdpVcoaEntry? vcoa, IReadOnlyList<string> guards, string where, List<string> warnings)
+    {
+        if (vcoa is null)
+        {
+            return false;
+        }
+
+        bool legsValid = LegsAreValid(vcoa.Legs ?? [], $"{where} leg", "VCOA", warnings);
+        bool altitudeIsFeet = VcoaAltitudeIsFeet(vcoa.AtOrAbove, where, warnings);
+        return legsValid && altitudeIsFeet && VcoaIsComplete(vcoa, guards);
+    }
+
+    /// <summary>Whether the VCOA altitude is feet, warning when it is neither feet nor a known symbol.</summary>
+    private static bool VcoaAltitudeIsFeet(OdpAltitudeValue? altitude, string where, List<string> warnings)
+    {
+        if (altitude is { IsKnown: false } alt)
+        {
+            Warn(warnings, $"{where} altitude '{alt}' is neither feet nor a known symbol, VCOA marked uncoded");
+        }
+
+        return altitude?.Feet is not null;
+    }
+
+    /// <summary>Whether the VCOA names an airport, the parser read all of it and the clause has no guard.</summary>
+    private static bool VcoaIsComplete(OdpVcoaEntry vcoa, IReadOnlyList<string> guards) =>
+        !string.IsNullOrWhiteSpace(vcoa.Airport) && string.IsNullOrEmpty(vcoa.Unparsed) && (guards.Count == 0);
+
+    /// <summary>
+    /// Whether every leg is valid, warning once for each leg that is not: <paramref name="where"/>, the leg index, the problem, then
+    /// "<paramref name="what"/> marked uncoded".
+    /// </summary>
+    private static bool LegsAreValid(IReadOnlyList<OdpLegEntry> legs, string where, string what, List<string> warnings)
     {
         bool valid = true;
         for (int j = 0; j < legs.Count; j++)
         {
             if (LegProblem(legs[j]) is { } problem)
             {
-                Warn(warnings, $"{filePath}: procedure {i} leg {j} {problem}, procedure marked uncoded");
+                Warn(warnings, $"{where} {j} {problem}, {what} marked uncoded");
                 valid = false;
             }
         }

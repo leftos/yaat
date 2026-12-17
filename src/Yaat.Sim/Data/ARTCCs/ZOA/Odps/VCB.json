@@ -108,6 +108,11 @@
       "vcoa": {
         "airport": "Nut Tree",
         "atOrAbove": 1300,
+        "crossDirection": "eastbound",
+        "minimums": {
+          "ceilingFt": 1200,
+          "visibilitySm": 2.5
+        },
         "text": "Rwy 20, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Nut Tree airport eastbound at or above 1300 then climb to 2000 on SAC R-242 TO SAC VORTAC, proceed on course.",
         "legs": [
           {
@@ -136,7 +141,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

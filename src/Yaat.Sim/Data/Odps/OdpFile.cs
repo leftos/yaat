@@ -349,6 +349,12 @@ public sealed class OdpVcoaEntry
     /// <summary>The altitude to cross it at or above.</summary>
     public OdpAltitudeValue? AtOrAbove { get; init; }
 
+    /// <summary>The direction to cross the airport in, as the text gives it ("eastbound", "south-westbound", "Northeast bound"), or null.</summary>
+    public string? CrossDirection { get; init; }
+
+    /// <summary>The VCOA weather minimums from the runway's takeoff-minimums text, or null when none is published.</summary>
+    public OdpVcoaMinimumsEntry? Minimums { get; init; }
+
     /// <summary>The FAA wording.</summary>
     public string? Text { get; init; }
 
@@ -364,3 +370,8 @@ public sealed class OdpVcoaEntry
     /// <summary>The text the parser did not read.</summary>
     public string? Unparsed { get; init; }
 }
+
+/// <summary>The ceiling and visibility a VCOA needs: "2200-3 for climb in visual conditions".</summary>
+/// <param name="CeilingFt">The ceiling in feet.</param>
+/// <param name="VisibilitySm">The visibility in statute miles.</param>
+public sealed record OdpVcoaMinimumsEntry(int CeilingFt, double VisibilitySm);

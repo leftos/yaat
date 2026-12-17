@@ -73,6 +73,11 @@
       "vcoa": {
         "airport": "Lampson Fld",
         "atOrAbove": 4400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
         "text": "or for climb in visual conditions: cross Lampson Fld at or above 4400 MSL before proceeding on course.",
         "legs": [],
         "onCourse": true,

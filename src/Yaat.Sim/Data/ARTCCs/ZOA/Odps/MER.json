@@ -52,6 +52,11 @@
       "vcoa": {
         "airport": "Castle",
         "atOrAbove": 2200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2200,
+          "visibilitySm": 3
+        },
         "text": "For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course.",
         "legs": [],
         "onCourse": true,

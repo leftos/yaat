@@ -434,16 +434,19 @@ def _attach_tail(clauses: list[tuple[list[str], str]], tail: str) -> list[tuple[
     return attached
 
 
-def split_departure(text: str) -> DepartureSplit:
-    """Split DEPARTURE PROCEDURE text into runway clauses (keys "30", "28R", "ALL"), a referral, and leftover text."""
+def split_departure(text: str, *, keep_minimums: bool = False) -> DepartureSplit:
+    """Split DEPARTURE PROCEDURE text into runway clauses (keys "30", "28R", "ALL"), a referral, and leftover text.
+
+    keep_minimums leaves the takeoff-minimum text in each clause (for splitting the TAKEOFF MINIMUMS section itself).
+    """
     if not text:
         return DepartureSplit(None, {}, "")
     referrals = REFERRALS_RE.match(text)
     if referrals is None:
-        return _split_clauses(text)
+        return _split_clauses(text, keep_minimums)
     names = "; ".join(QUALIFIER_RE.sub("", match["name"]) for match in REFERRAL_RE.finditer(referrals.group()))
     rest = text[referrals.end() :].strip()
-    split = _split_clauses(rest) if rest else DepartureSplit(None, {}, "")
+    split = _split_clauses(rest, keep_minimums) if rest else DepartureSplit(None, {}, "")
     return DepartureSplit(names, split.by_runway, split.general)
 
 
@@ -459,14 +462,16 @@ def split_takeoff_minimums(text: str) -> tuple[str, str | None]:
     return rest.strip(), "; ".join(pieces)
 
 
-def _clause(text: str) -> dict[str, str | None]:
+def _clause(text: str, keep_minimums: bool) -> dict[str, str | None]:
+    if keep_minimums:
+        return {"text": text, "takeoff_minimums": None}
     rest, minimums = split_takeoff_minimums(text)
     return {"text": rest, "takeoff_minimums": minimums}
 
 
-def _split_clauses(text: str) -> DepartureSplit:
+def _split_clauses(text: str, keep_minimums: bool) -> DepartureSplit:
     if not CLAUSE_RE.search(text):
-        return DepartureSplit(None, {"ALL": [_clause(text)]}, text)
+        return DepartureSplit(None, {"ALL": [_clause(text, keep_minimums)]}, text)
     last_start = list(CLAUSE_RE.finditer(text))[-1].end()
     tail_match = TAIL_RE.search(text, last_start)  # a shared tail follows the last runway clause
     body, tail = (text[: tail_match.start()], text[tail_match.start() :].strip()) if tail_match else (text, "")
@@ -476,10 +481,10 @@ def _split_clauses(text: str) -> DepartureSplit:
         end = following.start() if following else len(body)
         clauses.append((_runway_keys(start["head"], start["list"]), body[start.start() : end].strip()))
     general = body[: starts[0].start()].strip()
-    by_runway: dict[str, list[dict[str, str | None]]] = {"ALL": [_clause(general)]} if general else {}
+    by_runway: dict[str, list[dict[str, str | None]]] = {"ALL": [_clause(general, keep_minimums)]} if general else {}
     for keys, clause in _attach_tail(clauses, tail):
         for key in keys:
-            by_runway.setdefault(key, []).append(_clause(clause))
+            by_runway.setdefault(key, []).append(_clause(clause, keep_minimums))
     return DepartureSplit(None, by_runway, general)
 
 
@@ -613,7 +618,19 @@ def _fix(name: str) -> str:
 
 VCOA_HEAD_RE = re.compile(
     r"(?<!\w)(?:or\s*(?:\u2026\s*)*)?(?:for\s+)?climb\s+in\s+visual\s+conditions?\s*[,:.;]?\s*(?:to\s+)?cross\s+(?P<apt>.+?)\s+"
-    rf"(?:airport\s+)?(?:heading\s+{_deg('vh')}\s+)?(?:{COMPASS}\s+)?at\s+or\s+above\s+{_alt('va')}",
+    rf"(?:airport\s+)?(?:heading\s+{_deg('vh')}\s+)?(?:(?P<vd>{COMPASS})\s+)?at\s+or\s+above\s+{_alt('va')}",
+    re.I,
+)
+VCOA_ATC_APPROVAL = (
+    r"(?:VCOA\s+(?:all\s+runways|rwys?\s+[\dLRC/, ]+)\s*:?\s*)?obtain\s+ATC\s+approval\s+"
+    r"(?:for\s+(?:VCOA|VOCA|climb\s+in\s+visual\s+conditions)\s+)?when\s+requesting\s+IFR\s+clearance"
+)
+VCOA_ATC_APPROVAL_RE = re.compile(VCOA_ATC_APPROVAL, re.I)
+VISIBILITY_FRACTIONS = {"\u00bc": 0.25, "\u00bd": 0.5, "\u00be": 0.75, "\u215b": 0.125, "\u215c": 0.375, "\u215d": 0.625, "\u215e": 0.875}
+_FRACTION = f"[{''.join(VISIBILITY_FRACTIONS)}]"
+VCOA_MINIMUMS_RE = re.compile(  # "2200-3 for climb in visual conditions", "1000-2\u00bd for VCOA", "1700-2 1/2 for VCOA"
+    rf"(?<![\w-])(?P<ceiling>\d{{3,5}})-(?:(?P<whole>\d{{1,2}})(?:\s+(?P<num>\d)/(?P<den>\d{{1,2}})|(?P<glyph>{_FRACTION}))?|(?P<lone>{_FRACTION}))"
+    r"\*?\s*for\s+(?:VCOA|climb\s+in\s+visual\s+conditions)",
     re.I,
 )
 
@@ -1370,10 +1387,7 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             _h_gradient,
         ),
         (
-            (
-                r"(?:VCOA\s+(?:all\s+runways|rwys?\s+[\dLRC/, ]+)\s*:?\s*)?obtain\s+ATC\s+approval\s+"
-                r"(?:for\s+(?:VCOA|VOCA|climb\s+in\s+visual\s+conditions)\s+)?when\s+requesting\s+IFR\s+clearance"
-            ),
+            VCOA_ATC_APPROVAL,
             _h_note("vcoa_atc_approval"),
         ),
         (r"remain\s+within\s+[\d.]+\s*NM\s+of\s+[^.;]+?\s+during\s+climb\s+in\s+visual\s+conditions", _h_note("vcoa_remain_within")),
@@ -1629,13 +1643,16 @@ def _on_course(state: ClauseState, legs: list[dict[str, Any]]) -> bool:
     return on_course
 
 
-def vcoa_record(text: str, tail: str = "") -> tuple[dict[str, Any] | None, list[str]]:
-    """The VCOA's airport, crossing altitude and the legs it flies after the crossing (the shared tail included);
-    and the words it did not read."""
+def vcoa_record(text: str, tail: str = "", before: str = "") -> tuple[dict[str, Any] | None, list[str]]:
+    """The VCOA's airport, crossing altitude and direction and the legs it flies after the crossing (the shared tail
+    included); and the words it did not read. An ATC-approval sentence before the head (or in `before`, the VCOA
+    section's text no runway claimed) is the note `vcoa_atc_approval`; `minimums` is filled by parse_airport."""
     head = VCOA_HEAD_RE.search(text)
     if head is None:
         return None, []
     state = ClauseState(after_crossing=True)
+    if VCOA_ATC_APPROVAL_RE.search(f"{before} {text[: head.start()]}"):
+        state.note("vcoa_atc_approval", True)
     crossed = re.fullmatch(rf"{IDENT}(?:\s+{NAVTYPE})?", head["apt"].strip())
     state.navaid = crossed.group().split()[0] if crossed else None  # a VCOA that crosses a navaid, not an airport
     rest = f"heading {head['vh']} {text[head.end() :]}" if head["vh"] else text[head.end() :]  # "cross Dean Meml airport heading 353"
@@ -1643,6 +1660,8 @@ def vcoa_record(text: str, tail: str = "") -> tuple[dict[str, Any] | None, list[
     record = {
         "airport": head["apt"].strip(),
         "at_or_above": altitude_value(head["va"]),
+        "cross_direction": head["vd"] or None,
+        "minimums": None,
         "text": f"{text} {tail}".strip(" ,"),
         "legs": legs,
         "on_course": _on_course(state, legs),
@@ -1652,13 +1671,24 @@ def vcoa_record(text: str, tail: str = "") -> tuple[dict[str, Any] | None, list[
     return record, runs
 
 
-def parse_vcoa(text: str | None) -> dict[str, Any] | None:
-    """The VCOA section's airport, crossing altitude and legs, with its text."""
+def parse_vcoa(text: str | None, before: str = "") -> dict[str, Any] | None:
+    """The VCOA section's airport, crossing altitude and legs, with its text; `before` is the section's text no runway
+    claimed, read for the ATC-approval note."""
     if not text:
         return None
-    record, _runs = vcoa_record(normalise_clause(text))
+    record, _runs = vcoa_record(normalise_clause(text), before=before)
     if record is None:
-        return {"airport": None, "at_or_above": None, "text": text, "legs": [], "on_course": False, "notes": [], "unparsed": ""}
+        return {
+            "airport": None,
+            "at_or_above": None,
+            "cross_direction": None,
+            "minimums": None,
+            "text": text,
+            "legs": [],
+            "on_course": False,
+            "notes": [],
+            "unparsed": "",
+        }
     return {**record, "text": text}
 
 
@@ -1685,7 +1715,7 @@ def clause_guards(ifr_text: str, legs: list[dict[str, Any]], vcoa_text: str, vco
     return guards
 
 
-def parse_clause(runway: str, text: str, vcoa_text: str | None, takeoff_minimums: str | None) -> dict[str, Any]:
+def parse_clause(runway: str, text: str, vcoa_text: str | None, takeoff_minimums: str | None, *, vcoa_before: str = "") -> dict[str, Any]:
     """Parse one runway clause into coded legs; see tools/odp/README.md for the schema and the shape table."""
     ifr_text, vcoa_part, tail = split_vcoa(normalise_clause(text))
     state = ClauseState()
@@ -1708,7 +1738,7 @@ def parse_clause(runway: str, text: str, vcoa_text: str | None, takeoff_minimums
         "legs": legs,
         "on_course": on_course,
         "heading_range": state.heading_range,
-        "vcoa": vcoa or parse_vcoa(vcoa_text),
+        "vcoa": vcoa or parse_vcoa(vcoa_text, vcoa_before),
         "referral": state.referral,
         "unparsed": REMAINDER_JOIN.join(runs),
         "guards": guards,
@@ -1720,19 +1750,42 @@ def _vcoa_for(vcoa_by_runway: dict[str, str], runway: str) -> str | None:
     return vcoa_by_runway.get(runway) or vcoa_by_runway.get("ALL")
 
 
+def vcoa_minimums(text: str | None) -> dict[str, int | float] | None:
+    """The ceiling (feet) and visibility (statute miles) of the first "NNNN-V for VCOA" or "NNNN-V for climb in visual
+    conditions" in the text; None when there is none."""
+    match = VCOA_MINIMUMS_RE.search(text or "")
+    if match is None:
+        return None
+    fraction = match["glyph"] or match["lone"]
+    visibility = float(match["whole"] or 0) + (VISIBILITY_FRACTIONS[fraction] if fraction else 0.0)
+    if match["num"]:
+        visibility += int(match["num"]) / int(match["den"])
+    return {"ceiling_ft": int(match["ceiling"]), "visibility_sm": int(visibility) if visibility.is_integer() else visibility}
+
+
+def vcoa_minimums_by_runway(text: str | None) -> dict[str, dict[str, int | float] | None]:
+    """The VCOA minimums of each runway (and "ALL") the TAKEOFF MINIMUMS section names."""
+    if not text:
+        return {}
+    split = split_departure(text, keep_minimums=True)
+    return {runway: vcoa_minimums(" ".join(clause["text"] or "" for clause in clauses)) for runway, clauses in split.by_runway.items()}
+
+
 def parse_airport(record: dict[str, Any]) -> list[dict[str, Any]]:
-    """Parse an airport's runway clauses; an airport referral with no "ALL" clause becomes one."""
+    """Parse an airport's runway clauses; an airport referral with no "ALL" clause becomes one. A clause's VCOA takes
+    the runway's VCOA minimums from the TAKEOFF MINIMUMS section, else the ones it gives for all runways."""
     vcoa_text = record["sections"].get("vcoa")
-    vcoa_by_runway = (
-        {runway: " ".join(clause["text"] or "" for clause in clauses) for runway, clauses in split_departure(vcoa_text).by_runway.items()}
-        if vcoa_text
-        else {}
-    )
-    clauses = [
-        parse_clause(runway, clause["text"], _vcoa_for(vcoa_by_runway, runway), clause["takeoff_minimums"])
-        for runway, runway_clauses in record["departure_by_runway"].items()
-        for clause in runway_clauses
-    ]
+    vcoa_split = split_departure(vcoa_text) if vcoa_text else DepartureSplit(None, {}, "")
+    vcoa_by_runway = {runway: " ".join(clause["text"] or "" for clause in clauses) for runway, clauses in vcoa_split.by_runway.items()}
+    minimums = vcoa_minimums_by_runway(record["sections"].get("takeoff_minimums"))
+    clauses = []
+    for runway, runway_clauses in record["departure_by_runway"].items():
+        before = vcoa_split.general if (runway != "ALL") and (runway in vcoa_by_runway) else ""
+        for text_clause in runway_clauses:
+            clause = parse_clause(runway, text_clause["text"], _vcoa_for(vcoa_by_runway, runway), text_clause["takeoff_minimums"], vcoa_before=before)
+            if clause["vcoa"] is not None:
+                clause["vcoa"]["minimums"] = minimums.get(runway) or minimums.get("ALL")
+            clauses.append(clause)
     if record.get("referral") and "ALL" not in record["departure_by_runway"]:
         names = record["referral"]
         clause = parse_clause("ALL", f"Use {names} DEPARTURE.", None, None)

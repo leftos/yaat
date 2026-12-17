@@ -89,10 +89,19 @@
       "vcoa": {
         "airport": "Bishop",
         "atOrAbove": 13000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 9000,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Bishop airport at or above 13000’ before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -180,10 +189,19 @@
       "vcoa": {
         "airport": "Bishop",
         "atOrAbove": 13000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 9000,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Bishop airport at or above 13000’ before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -271,10 +289,19 @@
       "vcoa": {
         "airport": "Bishop",
         "atOrAbove": 13000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 9000,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Bishop airport at or above 13000’ before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

@@ -73,6 +73,11 @@
       "vcoa": {
         "airport": "Oroville Muni",
         "atOrAbove": 1000,
+        "crossDirection": "south-westbound",
+        "minimums": {
+          "ceilingFt": 1000,
+          "visibilitySm": 2.5
+        },
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -98,7 +103,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -170,6 +179,8 @@
       "vcoa": {
         "airport": "Oroville Muni",
         "atOrAbove": 1000,
+        "crossDirection": "south-westbound",
+        "minimums": null,
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -195,7 +206,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -267,6 +282,8 @@
       "vcoa": {
         "airport": "Oroville Muni",
         "atOrAbove": 1000,
+        "crossDirection": "south-westbound",
+        "minimums": null,
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -292,7 +309,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -364,6 +385,8 @@
       "vcoa": {
         "airport": "Oroville Muni",
         "atOrAbove": 1000,
+        "crossDirection": "south-westbound",
+        "minimums": null,
         "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Oroville Muni airport south-westbound at or above 1000, then direct ILA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -389,7 +412,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

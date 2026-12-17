@@ -32,6 +32,11 @@
       "vcoa": {
         "airport": "Nervino",
         "atOrAbove": 8300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
         "text": "for climb in visual conditions: cross Nervino airport at or above 8300 before proceeding on course.",
         "legs": [],
         "onCourse": true,
@@ -66,6 +71,11 @@
       "vcoa": {
         "airport": "Nervino",
         "atOrAbove": 8300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
         "text": "for climb in visual conditions: cross Nervino airport at or above 8300 before proceeding on course.",
         "legs": [],
         "onCourse": true,

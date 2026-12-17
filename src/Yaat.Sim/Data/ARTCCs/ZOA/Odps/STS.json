@@ -43,6 +43,11 @@
       "vcoa": {
         "airport": "Charles M Schulz/Sonoma County",
         "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
         "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
         "legs": [
           {
@@ -69,6 +74,9 @@
         ],
         "onCourse": false,
         "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
           {
             "on_course_direction": "southbound"
           }
@@ -114,6 +122,11 @@
       "vcoa": {
         "airport": "Charles M Schulz/Sonoma County",
         "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
         "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
         "legs": [
           {
@@ -140,6 +153,9 @@
         ],
         "onCourse": false,
         "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
           {
             "on_course_direction": "southbound"
           }
@@ -185,6 +201,11 @@
       "vcoa": {
         "airport": "Charles M Schulz/Sonoma County",
         "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
         "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
         "legs": [
           {
@@ -211,6 +232,9 @@
         ],
         "onCourse": false,
         "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
           {
             "on_course_direction": "southbound"
           }
@@ -256,6 +280,11 @@
       "vcoa": {
         "airport": "Charles M Schulz/Sonoma County",
         "atOrAbove": 1400,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1500,
+          "visibilitySm": 3
+        },
         "text": "Rwys 2, 14, 20, 32, climb in visual conditions to cross Charles M Schulz/Sonoma County airport at or above 1400 before proceeding southbound on PYE R-349 to PYE VOR/DME.",
         "legs": [
           {
@@ -282,6 +311,9 @@
         ],
         "onCourse": false,
         "notes": [
+          {
+            "vcoa_atc_approval": true
+          },
           {
             "on_course_direction": "southbound"
           }

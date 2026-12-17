@@ -73,6 +73,11 @@
       "vcoa": {
         "airport": "Lake Tahoe",
         "atOrAbove": 11200,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5100,
+          "visibilitySm": 5
+        },
         "text": "Rwy 18, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Lake Tahoe airport at or above 11200’ MSL then intercept and proceed on SWR R-127 to SWR VOR/DME.",
         "legs": [
           {
@@ -98,7 +103,11 @@
           }
         ],
         "onCourse": false,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

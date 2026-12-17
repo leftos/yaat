@@ -105,10 +105,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -212,10 +221,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -319,10 +337,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -426,10 +453,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -533,10 +569,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -640,10 +685,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -747,10 +801,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -854,10 +917,19 @@
       "vcoa": {
         "airport": "Buchanan Fld",
         "atOrAbove": 3600,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3700,
+          "visibilitySm": 3
+        },
         "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
         "legs": [],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

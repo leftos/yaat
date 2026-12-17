@@ -183,9 +183,12 @@ def vcoa_record(vcoa: dict[str, Any] | None) -> dict[str, Any] | None:
     """The clause's visual climb over airport, notes kept verbatim."""
     if vcoa is None:
         return None
+    minimums = vcoa["minimums"]
     return {
         "airport": vcoa["airport"],
         "atOrAbove": vcoa["at_or_above"],
+        "crossDirection": vcoa["cross_direction"],
+        "minimums": None if minimums is None else {"ceilingFt": minimums["ceiling_ft"], "visibilitySm": minimums["visibility_sm"]},
         "text": vcoa["text"],
         "legs": [leg_record(leg) for leg in vcoa["legs"]],
         "onCourse": vcoa["on_course"],
@@ -331,7 +334,7 @@ def minimum_known(minimum: dict[str, Any]) -> bool:
 
 
 def summary_lines(artcc: str, documents: Sequence[dict[str, Any]]) -> list[str]:
-    """The ARTCC's summary line, then each unresolved referral and unknown minimum altitude."""
+    """The ARTCC's summary line, then each unresolved referral, unknown minimum altitude and VCOA without minimums."""
     procedures = [(document["airport"], procedure) for document in documents for procedure in document["procedures"]]
     referrals = [(ident, procedure) for ident, procedure in procedures if procedure["referral"]]
     unresolved = [
@@ -345,12 +348,15 @@ def summary_lines(artcc: str, documents: Sequence[dict[str, Any]]) -> list[str]:
         for ident, runway, minimum in minimums
         if not minimum_known(minimum)
     ]
+    vcoas = [(ident, procedure) for ident, procedure in procedures if procedure.get("vcoa")]
+    no_minimums = [f"  no VCOA minimums {ident} {procedure['runway']}" for ident, procedure in vcoas if procedure["vcoa"]["minimums"] is None]
     parsed = sum(1 for _, procedure in procedures if procedure["status"] == "parsed")
     head = (
         f"{artcc}: {len(documents)} airports, {len(procedures)} procedures, {parsed} parsed, "
-        f"{len(referrals)} referrals ({len(unresolved)} unresolved), {len(minimums)} minimum altitudes ({len(unknown)} unknown)"
+        f"{len(referrals)} referrals ({len(unresolved)} unresolved), {len(minimums)} minimum altitudes ({len(unknown)} unknown), "
+        f"{len(vcoas)} VCOAs ({len(no_minimums)} without minimums)"
     )
-    return [head, *unresolved, *unknown]
+    return [head, *unresolved, *unknown, *no_minimums]
 
 
 def write_artcc(artcc: str, documents: Sequence[dict[str, Any]], out_dir: Path) -> list[str]:

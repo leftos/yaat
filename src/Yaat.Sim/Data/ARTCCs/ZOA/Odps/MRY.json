@@ -231,6 +231,11 @@
       "vcoa": {
         "airport": "Monterey Rgnl",
         "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
         "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
         "legs": [
           {
@@ -284,7 +289,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -514,6 +523,11 @@
       "vcoa": {
         "airport": "Monterey Rgnl",
         "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
         "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
         "legs": [
           {
@@ -567,7 +581,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -797,6 +815,11 @@
       "vcoa": {
         "airport": "Monterey Rgnl",
         "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
         "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
         "legs": [
           {
@@ -850,7 +873,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -1080,6 +1107,11 @@
       "vcoa": {
         "airport": "Monterey Rgnl",
         "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
         "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
         "legs": [
           {
@@ -1133,7 +1165,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

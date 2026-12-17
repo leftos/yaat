@@ -73,6 +73,11 @@
       "vcoa": {
         "airport": "Hollister Muni",
         "atOrAbove": 3100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
         "text": "or for climb in visual conditions: cross Hollister Muni airport at or above 3100 MSL before proceeding on course.",
         "legs": [],
         "onCourse": true,
@@ -148,6 +153,11 @@
       "vcoa": {
         "airport": "Hollister Muni",
         "atOrAbove": 3100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
         "text": "or for climb in visual conditions: cross Hollister Muni airport at or above 3100 MSL before proceeding on course.",
         "legs": [],
         "onCourse": true,

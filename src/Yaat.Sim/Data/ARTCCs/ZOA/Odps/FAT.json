@@ -176,6 +176,11 @@
       "vcoa": {
         "airport": "Fresno Yosemite Intl",
         "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
         "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -201,7 +206,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -376,6 +385,11 @@
       "vcoa": {
         "airport": "Fresno Yosemite Intl",
         "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
         "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -401,7 +415,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -576,6 +594,11 @@
       "vcoa": {
         "airport": "Fresno Yosemite Intl",
         "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
         "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -601,7 +624,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []
@@ -776,6 +803,11 @@
       "vcoa": {
         "airport": "Fresno Yosemite Intl",
         "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
         "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
         "legs": [
           {
@@ -801,7 +833,11 @@
           }
         ],
         "onCourse": true,
-        "notes": [],
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
         "unparsed": ""
       },
       "notes": []

@@ -1,0 +1,66 @@
+{
+  "ident": "CCR",
+  "icao": "KCCR",
+  "city": "CONCORD",
+  "state": "CA",
+  "name": "BUCHANAN FLD",
+  "amdt": "AMDT 3 22JUN17 (21112) (FAA)",
+  "referral": null,
+  "departure_by_runway": {
+    "1L": [
+      {
+        "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "1R": [
+      {
+        "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "14L": [
+      {
+        "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "14R": [
+      {
+        "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "19L": [
+      {
+        "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "19R": [
+      {
+        "text": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "32L": [
+      {
+        "text": "Rwys 32L/R, climbing right turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "32R": [
+      {
+        "text": "Rwys 32L/R, climbing right turn direct CCR VOR/DME, thence... ...aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ]
+  },
+  "sections": {
+    "takeoff_minimums": "Rwys 1L/R, std w/min climb of 330’ per NM to 1000 or 3700-3 for VCOA. Rwys 14L/R, std w/min climb of 420’ per NM to 2700 or 3700-3 for VCOA. Rwys 19L/R, std w/min climb of 490’ per NM to 3900 or 3700-3 for VCOA. Rwys 32L/R, std w/min climb of 330’ per NM to 1000 or 3700-3 for VCOA.",
+    "departure_procedure": "Rwys 1L/R, 14L/R, 19L/R, climbing left turn direct CCR VOR/DME, thence... Rwys 32L/R, climbing right turn direct CCR VOR/DME, thence......aircraft departing on CCR VOR/DME R-150 clockwise R-110, climb on course. All others, climb in CCR VOR/DME holding pattern (hold N, left turns, 191° inbound) to cross CCR VOR/DME at or above 3400 before proceeding on course.",
+    "vcoa": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Buchanan Fld airport at or above 3600 before proceeding on course.",
+    "obstacle_notes": "Rwy 1L, fence 116’ from DER, 1’ right of centerline, 29’ MSL. Building 639’ from DER, 381’ right of centerline, 25’ AGL/48’ MSL. Vegetation 675’ from DER, 96’ left of centerline, 38’ MSL. Tree and poles beginning 1261’ from DER, 19’ right of centerline, up to 78’ MSL. Flagpole 1520’ from DER, 753’ left of centerline, 71’ MSL. Tree, camera, and general utility beginning 1860’ from DER, 48’ right of centerline, up to 98’ MSL. Pole 1906’ from DER, 120’ left of centerline, 51’ AGL/72’ MSL. Sign 1996’ from DER, 812’ left of centerline, 78’ MSL. Tree 2392’ from DER, 8’ left of centerline, 83’ MSL. Rwy 1R, pole 1551’ from DER, 97’ right of centerline, 43’ AGL/67’ MSL. Pole 1864’ from DER, 357’ right of centerline, 96’ MSL. Tree 1927’ from DER, 222’ right of centerline, 131’ MSL. Tree 2110’ from DER, 981’ right of centerline, 133’ MSL. Rwy 14L, vehicles on road and fences beginning 82’ from DER, 29’ left of centerline, up to 40’ MSL. Building and trees beginning 731’ from DER, 191’ left of centerline, up to 51’ MSL. Trees and buildings beginning 840’ from DER, 93’ left of centerline, up to 77’ MSL. Trees, poles, and buildings beginning 942’ from DER, 13’ left of centerline, up to 102’ MSL. Trees, buildings, and poles beginning 1116’ from DER, 10’ right of centerline, up to 40’ AGL/71’ MSL. Tree 1465’ from DER, 112’ right of centerline, 73’ MSL. Trees beginning 1496’ from DER, 121’ right of centerline, up to 84’ MSL. Trees beginning 1648’ from DER, 62’ right of centerline, up to 91’ MSL. Trees and building beginning 1750’ from DER, 30’ left of centerline, up to 105’ MSL. Tree 2570’ from DER, 93’ right of centerline, 92’ MSL. Buildings beginning 5413’ from DER, 99’ left of centerline, up to 177’ MSL. Building 5456’ from DER, 138’ left of centerline, 146’ AGL/179’ MSL. Rwy 14R, windsock 411’ from DER, 451’ right of centerline, 31’ AGL/51’ MSL. Control tower 1140’ from DER, 315’ right of centerline, 61’ AGL/84’ MSL. Electrical system, tree, pole, and antenna beginning 1140’ from DER, 167’ right of centerline, up to 98’ MSL. Tree 2744’ from DER, 886’ left of centerline, 102’ MSL. Building 3149’ from DER, 946’ right of centerline, 92’ AGL/125’ MSL. Buildings beginning 3253’ from DER, 846’ right of centerline, up to 103’ AGL/136’ MSL. Rwy 19L, tree 2132’ from DER, 376’ left of centerline, 90’ MSL. Tree 2257’ from DER, 27’ left of centerline, 97’ MSL. Tree 2543’ from DER, 384’ right of centerline, 87’ MSL. Tree 3111’ from DER, 946’ right of centerline, 106’ MSL. Rwy 19R, terrain 43’ from DER, 397’ left of centerline, 25’ MSL. Fence 123’ from DER, 502’ left of centerline, 30’ MSL. Tree 603’ from DER, 489’ right of centerline, 44’ MSL. Pole and trees beginning 844’ from DER, 152’ right of centerline, up to 94’ MSL. Tree 1023’ from DER, 81’ left of centerline, 59’ MSL. Pole and trees beginning 1201’ from DER, 568’ left of centerline, up to 77’ MSL. Building and trees beginning 1275’ from DER, 114’ left of centerline, up to 97’ MSL. Tree 2129’ from DER, 447’ right of centerline, 106’ MSL. Tree 2755’ from DER, 216’ left of centerline, 108’ MSL. Rwy 32L, building 7’ from DER, 321’ left of centerline, 18’ AGL/35’ MSL. Vehicles on road and hangar beginning 259’ from DER, 300’ left of centerline, up to 37’ MSL. Vehicles on road beginning 560’ from DER, 3’ right of centerline, up to 34’ MSL. Vehicles on road 627’ from DER, 609’ left of centerline, 38’ MSL. Vehicles on road beginning 631’ from DER, 63’ left of centerline, up to 38’ MSL. Building 633’ from DER, 253’ right of centerline, 17’ AGL/35’ MSL. Vehicles on road 699’ from DER, 8’ right of centerline, 38’ MSL. Vehicles on road beginning 715’ from DER, 37’ right of centerline, up to 39’ MSL. Vehicles on road beginning 720’ from DER, 2’ left of centerline, up to 39’ MSL. Vehicles on road beginning 730’ from DER, 137’ right of centerline, up to 40’ MSL. Vehicles on road beginning 751’ from DER, 216’ right of centerline, up to 41’ MSL. Vehicles on road beginning 792’ from DER, 493’ right of centerline, up to 42’ MSL. Vehicles on road beginning 798’ from DER, on centerline, up to 42’ MSL. Tree 824’ from DER, 135’ left of centerline, 40’ MSL. Vehicles on road beginning 891’ from DER, 488’ right of centerline, up to 43’ MSL. Vehicles on road 920’ from DER, 642’ right of centerline, 44’ MSL. Transmission towers beginning 6014’ from DER, 1332 ‘left of centerline, up to 173’ MSL. Tank 1 NM from DER, 1927’ right of centerline, 213’ MSL. Chimney 1.4 NM from DER, 2458’ right of centerline, 355’ AGL/378’ MSL. Refinery 1.6 NM from DER, 2934’ right of centerline, 308’ AGL/322’ MSL. Rwy 32R, terrain 81’ from DER, 481’ right of centerline, 21’ MSL. Vehicles on road 559’ from DER, 3’ right of centerline, 34’ MSL. Vehicles on road 585’ from DER, 496’ left of centerline, 34’ MSL. Building 632’ from DER, 246’ left of centerline, 35’ MSL. Building 653’ from DER, 236’ right of centerline, 41’ MSL. Flagpole, signs, and vehicles on road beginning 654’ from DER, 55’ right of centerline, up to 21’ AGL/43’ MSL. Vehicles on road beginning 677’ from DER, 491’ left of centerline, up to 38’ MSL. Vehicles on road beginning 714’ from DER, 374’ left of centerline, up to 39’ MSL. Vehicles on road beginning 730’ from DER, 243’ left of centerline, up to 40’ MSL. Vehicles on road and trees beginning 750’ from DER, 6’ left of centerline, up to 41’ MSL. Vehicles on road beginning 820’ from DER, 285’ right of centerline, up to 45’ MSL. Vehicles on road beginning 824’ from DER, 234’ right of centerline, up to 47’ MSL. Vehicles on road 828’ from DER, 624’ right of centerline, 48’ MSL. Vehicles on road beginning 829’ from DER, on centerline, up to 50’ MSL. Vehicles on road beginning 867’ from DER, 43’ left of centerline, up to 42’ MSL. Vehicles on road 899’ from DER, 11’ left of centerline, 43’ MSL. Vehicles on road beginning 932’ from DER, 269’ right of centerline, up to 52’ MSL. Agricultural equipment 2109’ from DER, 600’ right of centerline, 78’ AGL/99’ MSL. Pole 3700’ from DER, 1431’ right of centerline, up to 40’ AGL/150’ MSL. Pole 4067’ from DER, 1531’ right of centerline, 43’ AGL/161’ MSL. Tank 4527’ from DER, 1675’ right of centerline, 57’ AGL/170’ MSL. Transmission tower 6013’ from DER, 1840’ left of centerline, 173’ MSL. Tank 1 NM from DER, 1423’ right of centerline, 126’ AGL/213’ MSL. Chimney 1.4 NM from DER, 1954’ right of centerline, 355’ AGL/378’ MSL. Refinery 1.6 NM from DER, 2429’ right of centerline, 308’ AGL/322’ MSL.",
+    "diverse_vector_area": null
+  }
+}

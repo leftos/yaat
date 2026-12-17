@@ -64,6 +64,73 @@ public sealed class OdpLoaderTests
     }
 
     [Fact]
+    public void Mer13_VcoaMinimumsAre2200FeetAnd3Miles()
+    {
+        TestVnasData.EnsureInitialized();
+
+        OdpAirport? mer = NavigationDatabase.Instance.Odps.For("KMER");
+
+        Assert.NotNull(mer);
+        OdpProcedure clause = Assert.Single(mer.ClausesFor("13"));
+        Assert.Equal(new OdpVcoaMinimumsEntry(2200, 3), clause.Vcoa?.Minimums);
+    }
+
+    [Fact]
+    public void Vcb20_VcoaCrossesEastbound()
+    {
+        TestVnasData.EnsureInitialized();
+
+        OdpAirport? vcb = NavigationDatabase.Instance.Odps.For("KVCB");
+
+        Assert.NotNull(vcb);
+        OdpProcedure clause = Assert.Single(vcb.ClausesFor("20"));
+        Assert.Equal("eastbound", clause.Vcoa?.CrossDirection);
+    }
+
+    [Fact]
+    public void Ccr_EveryRunwayVcoaIsCoded()
+    {
+        TestVnasData.EnsureInitialized();
+
+        OdpAirport? ccr = NavigationDatabase.Instance.Odps.For("KCCR");
+
+        Assert.NotNull(ccr);
+        Assert.NotEmpty(ccr.Procedures);
+        Assert.All(ccr.Procedures, clause => Assert.True(clause.VcoaIsCoded, $"runway {clause.Runway}"));
+    }
+
+    [Fact]
+    public void Mer31_HasNoVcoa_VcoaIsNotCoded()
+    {
+        TestVnasData.EnsureInitialized();
+
+        OdpAirport? mer = NavigationDatabase.Instance.Odps.For("KMER");
+
+        Assert.NotNull(mer);
+        OdpProcedure clause = Assert.Single(mer.ClausesFor("31"));
+        Assert.True(clause.IsCoded);
+        Assert.Null(clause.Vcoa);
+        Assert.False(clause.VcoaIsCoded);
+    }
+
+    /// <summary>Elko's VCOA (the cycle 2612 ZLC export of EKO) leaves "proceed to BQU VOR/DME" unread while its clause is fully coded.</summary>
+    [Fact]
+    public void Eko6_VcoaWithUnparsedText_IsNotCodedWhileItsClauseIs()
+    {
+        string path = FixturePath("ZZI", "EKO");
+        OdpCatalog catalog = LoadFixtures();
+
+        OdpAirport? eko = catalog.For("EKO");
+
+        Assert.NotNull(eko);
+        OdpProcedure clause = Assert.Single(eko.ClausesFor("6"));
+        Assert.True(clause.IsCoded);
+        Assert.Equal("proceed to BQU VOR/DME", clause.Vcoa?.Unparsed);
+        Assert.False(clause.VcoaIsCoded);
+        Assert.Empty(WarningsFor(catalog, path));
+    }
+
+    [Fact]
     public void CommittedOdpFiles_LoadWithoutWarnings()
     {
         TestVnasData.EnsureInitialized();

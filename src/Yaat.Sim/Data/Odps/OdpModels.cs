@@ -130,6 +130,12 @@ public sealed class OdpProcedure
     /// <summary>The clause's climb in visual conditions, or null.</summary>
     public OdpVcoaEntry? Vcoa { get; init; }
 
+    /// <summary>
+    /// Whether <see cref="Vcoa"/> is fully coded: it names an airport, its altitude is feet, the parser read all of it, every VCOA
+    /// leg passes the checks a clause leg passes, and the clause has no guard. False when there is no VCOA.
+    /// </summary>
+    public bool VcoaIsCoded { get; init; }
+
     /// <summary>Every other note, verbatim.</summary>
     public required IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Notes { get; init; }
 }
