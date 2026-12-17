@@ -83,7 +83,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -186,7 +190,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -289,7 +297,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -392,7 +404,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -495,7 +511,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -598,7 +618,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -701,7 +725,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",
@@ -804,7 +832,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 150,
+            "to": 110,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",

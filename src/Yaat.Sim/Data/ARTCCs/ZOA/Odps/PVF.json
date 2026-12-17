@@ -102,7 +102,11 @@
           "onCourse": true,
           "turnOnCourse": null,
           "cross": null,
-          "sector": null
+          "sector": {
+            "from": 180,
+            "to": 303,
+            "clockwise": true
+          }
         },
         {
           "kind": "branch",

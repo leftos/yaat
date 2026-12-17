@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -47,6 +48,12 @@ CONSUMED = frozenset(
 )
 NEEDED_VALUES = {"MEA": "mea", "MOCA": "moca"}  # an absent MCA means none is published, so it is never missing
 COURSE_LEG_TYPES = frozenset({"CA", "CD", "CF", "CI", "CR", "FM"})
+_TURN = r"(?P<turn>clockwise|CW|counterclockwise|CCW)"
+SECTOR_PATTERNS = (
+    re.compile(rf"R-?(?P<from>\d{{3}})°?\s+{_TURN}\s+R-?(?P<to>\d{{3}})", re.IGNORECASE),
+    re.compile(rf"heading\s+(?P<from>\d{{3}})°?\s+{_TURN}\s+(?P<to>\d{{3}})°?", re.IGNORECASE),
+    re.compile(rf"radials\s+(?P<from>\d{{3}})°?\s+{_TURN}\s+(?P<to>\d{{3}})°?", re.IGNORECASE),
+)
 
 
 def _kind(note: dict[str, Any]) -> str:
@@ -120,12 +127,27 @@ def _cross(cross: dict[str, Any] | None) -> dict[str, Any] | None:
     return None if cross is None else {"fix": cross["fix"], "atOrAbove": cross["at_or_above"]}
 
 
+def when_sector(when: str | None) -> dict[str, Any] | None:
+    """The radial or heading sector a group's `when` names ("R-150 clockwise R-110", "heading 230° CW 150°"), earliest first."""
+    if when is None:
+        return None
+    matches = [match for pattern in SECTOR_PATTERNS if (match := pattern.search(when)) is not None]
+    if not matches:
+        return None
+    match = min(matches, key=lambda found: found.start())
+    return {"from": int(match["from"]), "to": int(match["to"]), "clockwise": match["turn"].lower() in {"clockwise", "cw"}}
+
+
 def group_record(kind: str, value: dict[str, Any]) -> dict[str, Any]:
-    """A branch, on-course condition, course sector or other-courses note as an Odps group."""
-    sector = {"from": value["from"], "to": value["to"], "clockwise": value["clockwise"]} if "from" in value else None
+    """A branch, on-course condition, course sector or other-courses note as an Odps group.
+
+    The sector is the note's own `from`/`to` when it carries one, else the one its `when` names.
+    """
+    when = value.get("when", value.get("text"))
+    sector = {"from": value["from"], "to": value["to"], "clockwise": value["clockwise"]} if "from" in value else when_sector(when)
     return {
         "kind": GROUP_KINDS[kind],
-        "when": value.get("when", value.get("text")),
+        "when": when,
         "leg": value["leg"],
         "onCourse": True if kind == "on_course_when" else bool(value.get("on_course")),
         "turnOnCourse": value.get("turn_on_course"),

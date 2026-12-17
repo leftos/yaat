@@ -219,3 +219,36 @@ def test_main_export_unknown_artcc_exits_2_with_nothing_written(tmp_path: Path, 
     assert exit_info.value.code == USAGE_EXIT
     assert "unknown ARTCC ZAO: not a RESP_ARTCC_ID in NASR" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+# --- part B7a: a group's course sector from its `when` -------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "when", "sector"),
+    [
+        ("on_course_when", "departing on CCR VOR/DME R-150 clockwise R-110", {"from": 150, "to": 110, "clockwise": True}),
+        ("on_course_when", "departing HNW VOR/DME R-180 CW R-303", {"from": 180, "to": 303, "clockwise": True}),
+        ("on_course_when", "departing MENDO INT heading 230° CW 150°", {"from": 230, "to": 150, "clockwise": True}),
+        ("on_course_when", "departing HNW VOR/DME R-303 CCW R-180", {"from": 303, "to": 180, "clockwise": False}),
+        ("on_course_when", "departing on CCR VOR/DME R-110 counterclockwise R-150", {"from": 110, "to": 150, "clockwise": False}),
+        ("branch", "departing OAK VORTAC radials 161° CW 336°", {"from": 161, "to": 336, "clockwise": True}),
+        ("legs_for_other_courses", "All others", None),
+        ("on_course_when", "departing northbound", None),
+    ],
+)
+def test_group_sector_comes_from_its_when(kind: str, when: str, sector: dict[str, Any] | None) -> None:
+    assert odp_export.group_record(kind, {"when": when, "leg": 1})["sector"] == sector
+
+
+def test_group_sector_a_note_carrying_from_and_to_keeps_it() -> None:
+    value = {"when": "departing on CCR VOR/DME R-150 clockwise R-110", "leg": 0, "from": 10, "to": 90, "clockwise": False}
+    assert odp_export.group_record("applies_to_courses", value)["sector"] == {"from": 10, "to": 90, "clockwise": False}
+
+
+def test_summary_counts_an_unknown_minimum_altitude_and_lists_it() -> None:
+    procedure = {"runway": "12", "status": "parsed", "referral": None, "minimumAltitudes": [{"fix": "FOO", "symbol": "MEA", "segments": []}]}
+    assert odp_export.summary_lines("ZOA", [{"airport": "XYZ", "procedures": [procedure]}]) == [
+        "ZOA: 1 airports, 1 procedures, 1 parsed, 0 referrals (0 unresolved), 1 minimum altitudes (1 unknown)",
+        "  unknown minimum altitude XYZ 12 FOO MEA",
+    ]

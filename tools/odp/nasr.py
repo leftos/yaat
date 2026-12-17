@@ -118,7 +118,7 @@ class Segment:
     mea: int | None
     mca: int | None
     moca: int | None
-    course: float | None = None
+    course: float | None
 
     def record(self) -> dict[str, object]:
         """The segment as the Odps JSON writes it (the course is only for direction matching and ordering)."""
