@@ -220,6 +220,12 @@ public static partial class CommandDispatcher
         GroundCommandHandler.TaxiDispatch taxiDispatch
     )
     {
+        // A textual obstacle departure (or VCOA) that cannot be flown is refused before anything about the aircraft changes.
+        if (OdpRouteResolver.RefuseTakeoffClearance(cto, aircraft) is { } odpRefusal)
+        {
+            return new CommandResult(false, odpRefusal);
+        }
+
         CommandResult ctoResult = DepartureClearanceHandler.ClearNamingRunway(
             cto.Runway,
             aircraft,

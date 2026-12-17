@@ -1,0 +1,468 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
+using Yaat.Sim.Data.Odps;
+using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+
+namespace Yaat.Sim.Commands;
+
+/// <summary>
+/// What <see cref="OdpRouteResolver.Resolve"/> made of a <c>CTO ODPnn</c>: the departure route to fly, or the refusal that says why
+/// it cannot be flown (exactly one of the two is set), and the published departure a referral clause names.
+/// </summary>
+/// <param name="Route">The legs and targets to fly; null when refused.</param>
+/// <param name="Refusal">The controller-facing refusal; null when the procedure resolved.</param>
+/// <param name="ReferralSidId">The SID a referral clause flies "as if assigned"; null when the clause is not a referral.</param>
+internal sealed record OdpResolution(DepartureRouteResult? Route, string? Refusal, string? ReferralSidId);
+
+/// <summary>
+/// Resolves a textual obstacle departure procedure (<see cref="OdpDeparture"/>) from the airport's <c>Odps</c> file into the
+/// <see cref="DepartureRouteResult"/> <see cref="DepartureClearanceHandler"/> flies: the clause's coded legs as
+/// <see cref="ProcedureLeg"/>s, then the filed route. Refuses, with the reason, a procedure YAAT cannot fly, and refuses
+/// <see cref="VcoaDeparture"/> until the climb in visual conditions is flown.
+/// </summary>
+internal static class OdpRouteResolver
+{
+    /// <summary>The refusal of <c>CTO ODP</c> to an aircraft on a VFR or SVFR flight plan.</summary>
+    internal const string OdpVfrRefusal = "CTO ODP is an IFR departure procedure; the aircraft is VFR";
+
+    /// <summary>The refusal of <c>CTO VCOA</c> to an aircraft on a VFR or SVFR flight plan.</summary>
+    internal const string VcoaVfrRefusal = "CTO VCOA is an IFR departure procedure; the aircraft is VFR";
+
+    private static readonly ILogger Log = SimLog.CreateLogger("OdpRouteResolver");
+
+    /// <summary>The airport and the runway as the refusals name them.</summary>
+    private sealed record OdpPlace(string Airport, string Runway);
+
+    /// <summary>
+    /// Why <paramref name="cto"/> cannot be applied to <paramref name="aircraft"/>: the refusal of its obstacle departure or VCOA,
+    /// or null when it names neither or the procedure resolves. Read before anything about the aircraft changes.
+    /// </summary>
+    internal static string? RefuseTakeoffClearance(ClearedForTakeoffCommand cto, AircraftState aircraft) =>
+        cto.Departure switch
+        {
+            OdpDeparture odp => Resolve(aircraft, odp, cto.AssignedAltitude).Refusal,
+            VcoaDeparture vcoa => RefuseVcoa(aircraft, vcoa),
+            _ => null,
+        };
+
+    /// <summary>
+    /// The departure route of the runway's obstacle departure clause, or the refusal (section 4.8's R1-R5, R7, R8, R10, R11, R18,
+    /// then the VFR refusal, in that order). <paramref name="assignedAltitude"/> is the altitude the clearance assigns, refused
+    /// when it is below a leg's at-or-above altitude; null checks no assigned altitude.
+    /// </summary>
+    internal static OdpResolution Resolve(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude = null)
+    {
+        string airport = AirportOf(aircraft);
+        var place = new OdpPlace(airport, RunwayIdentifier.ToDisplayDesignator(odp.Runway));
+        string? refusal = SelectClause(airport, odp.Runway, place, out OdpProcedure? clause);
+        refusal ??= RefuseClause(clause!, odp, place);
+        refusal ??= RefuseBelowAssigned(clause!, assignedAltitude, place);
+        refusal ??= IsVfr(aircraft) ? OdpVfrRefusal : null;
+        if (refusal is not null)
+        {
+            return new OdpResolution(null, refusal, null);
+        }
+
+        List<CifpLeg> cifpLegs = BuildCifpLegs(clause!.Legs, RunwayMagneticHeading(aircraft, airport, odp.Runway));
+        return new OdpResolution(BuildRoute(aircraft, cifpLegs), null, null);
+    }
+
+    /// <summary>
+    /// The refusal of <c>CTO VCOAnn</c>: R13 when no clause for the runway publishes a VCOA, then the VFR refusal, else R14 (the
+    /// climb in visual conditions is not flown yet).
+    /// </summary>
+    internal static string RefuseVcoa(AircraftState aircraft, VcoaDeparture vcoa)
+    {
+        string airport = AirportOf(aircraft);
+        string rwy = RunwayIdentifier.ToDisplayDesignator(vcoa.Runway);
+        OdpAirport? odps = NavigationDatabase.Instance.Odps.For(airport);
+        if ((odps is null) || !odps.ClausesFor(vcoa.Runway).Any(c => c.Vcoa is not null))
+        {
+            return $"No VCOA is published for runway {rwy} at {airport}";
+        }
+
+        return IsVfr(aircraft) ? VcoaVfrRefusal : $"YAAT does not fly the runway {rwy} VCOA at {airport} yet";
+    }
+
+    private static string AirportOf(AircraftState aircraft) => aircraft.Phases?.AssignedRunway?.AirportId ?? aircraft.FlightPlan.Departure ?? "";
+
+    private static bool IsVfr(AircraftState aircraft) =>
+        aircraft.FlightPlan.IsVfr || aircraft.FlightPlan.FlightRules.Equals("SVFR", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The one clause that serves the runway (an exact runway match, else <c>ALL</c>), with VCOA-only clauses dropped; R1 when the
+    /// airport has no file, R2 when no clause serves the runway, R5 when more than one does.
+    /// </summary>
+    private static string? SelectClause(string airport, string runway, OdpPlace place, out OdpProcedure? clause)
+    {
+        clause = null;
+        OdpAirport? odps = NavigationDatabase.Instance.Odps.For(airport);
+        if (odps is null)
+        {
+            return $"No obstacle departure procedure is coded for {airport}";
+        }
+
+        OdpProcedure[] flown = [.. odps.ClausesFor(runway).Where(c => !IsVcoaOnly(c))];
+        if (flown.Length == 0)
+        {
+            return $"No obstacle departure procedure is coded for runway {place.Runway} at {airport}";
+        }
+
+        if (flown.Length > 1)
+        {
+            return Unsupported(place, $"a choice between {flown.Length} procedures");
+        }
+
+        clause = flown[0];
+        return null;
+    }
+
+    private static bool IsVcoaOnly(OdpProcedure clause) =>
+        (clause.Legs.Count == 0) && (clause.HeadingRange is null) && (clause.Referral is null) && !clause.OnCourse;
+
+    /// <summary>
+    /// The refusals of the clause itself, in order: R3 not fully coded, R4 not authorised, R5 a feature YAAT does not fly yet, R6 a
+    /// referral, the heading rules (R7, R8, R10), R11 a symbolic altitude.
+    /// </summary>
+    private static string? RefuseClause(OdpProcedure clause, OdpDeparture odp, OdpPlace place)
+    {
+        if (!clause.IsCoded)
+        {
+            return $"The runway {place.Runway} obstacle departure at {place.Airport} is not fully coded: \"{clause.Text}\"";
+        }
+
+        if (clause.NotAuthorised is { } notAuthorised)
+        {
+            string reason = notAuthorised.Reason is null ? "" : $" ({notAuthorised.Reason})";
+            return $"The obstacle departure procedure at {place.Airport} does not authorise departures from runway {place.Runway}{reason}";
+        }
+
+        if (UnsupportedFeature(clause) is { } feature)
+        {
+            return Unsupported(place, feature);
+        }
+
+        if (clause.Referral is { } referral)
+        {
+            return $"The runway {place.Runway} obstacle departure at {place.Airport} is the {referral.Name} departure, which the navigation data does not carry";
+        }
+
+        return RefuseHeading(clause, odp, place) ?? RefuseSymbolicAltitude(clause, place);
+    }
+
+    private static string Unsupported(OdpPlace place, string feature) =>
+        $"The runway {place.Runway} obstacle departure at {place.Airport} needs {feature}, which YAAT does not fly yet";
+
+    /// <summary>The first feature on the clause's flown path that YAAT does not fly yet, as R5 names it; null when there is none.</summary>
+    private static string? UnsupportedFeature(OdpProcedure clause)
+    {
+        if (clause.Legs.Any(l => l.Type == "HA"))
+        {
+            return "a climb in a holding pattern";
+        }
+
+        if (clause.Legs.Any(l => l.Type is "HF" or "HM") || HasNote(clause, "expect_further_clearance"))
+        {
+            return "a hold for further clearance";
+        }
+
+        if (clause.Legs.Any(l => l.InterceptAirway is not null))
+        {
+            return "an airway intercept";
+        }
+
+        if (clause.AssignedHeading?.WithinDme is not null)
+        {
+            return "an assigned heading within a DME distance";
+        }
+
+        if (clause.Groups.Count > 0)
+        {
+            return $"a branch YAAT cannot read (\"{clause.Groups[0].When}\")";
+        }
+
+        return UnsupportedNote(clause);
+    }
+
+    /// <summary>The R5 feature a note of the clause names; null when no note needs one.</summary>
+    private static string? UnsupportedNote(OdpProcedure clause)
+    {
+        if (HasNote(clause, "sector_altitudes"))
+        {
+            return "crossing altitudes by radial sector";
+        }
+
+        if (HasNote(clause, "conditional"))
+        {
+            return "a conditional climb";
+        }
+
+        bool climbToMea = clause.Notes.Any(n =>
+            n.TryGetValue("climb_to", out JsonElement value)
+            && (value.ValueKind == JsonValueKind.String)
+            && string.Equals(value.GetString(), "MEA", StringComparison.OrdinalIgnoreCase)
+        );
+        return climbToMea ? "a climb to the MEA of the route" : null;
+    }
+
+    private static bool HasNote(OdpProcedure clause, string kind) => clause.Notes.Any(n => n.ContainsKey(kind));
+
+    /// <summary>
+    /// R7 for a clause that climbs on a range of headings and R8 for one that ends on an assigned heading (until the assigned-heading
+    /// form is flown), R10 for a heading given to a clause that assigns none.
+    /// </summary>
+    private static string? RefuseHeading(OdpProcedure clause, OdpDeparture odp, OdpPlace place)
+    {
+        if (clause.HeadingRange is { } range)
+        {
+            string alternatives = string.Concat(clause.HeadingRangeAlternatives.Select(a => $" or between {a.From:000} and {a.To:000} clockwise"));
+            return $"CTO ODP{place.Runway} needs an initial heading: the runway {place.Runway} obstacle departure at {place.Airport} climbs on a heading between {range.From:000} and {range.To:000} clockwise{alternatives}. Give it as CTO ODP{place.Runway} HHH";
+        }
+
+        if (clause.AssignedHeading is not null)
+        {
+            return $"CTO ODP{place.Runway} needs a heading: the runway {place.Runway} obstacle departure at {place.Airport} ends on an assigned heading. Give it as CTO ODP{place.Runway} HHH";
+        }
+
+        return odp.InitialHeading is null
+            ? null
+            : $"The runway {place.Runway} obstacle departure at {place.Airport} assigns no heading: use CTO ODP{place.Runway}";
+    }
+
+    /// <summary>
+    /// R11 for the first symbolic altitude (MEA, MCA, MOCA) on a leg or a crossing: no airway minimum is looked up yet, so none is
+    /// known for the filed route.
+    /// </summary>
+    private static string? RefuseSymbolicAltitude(OdpProcedure clause, OdpPlace place)
+    {
+        IEnumerable<(string? Symbol, string? Fix)> symbols = clause
+            .Legs.Select(l => (Symbol: l.Altitude?.AtOrAbove?.Symbol ?? l.Altitude?.AtOrBelow?.Symbol, Fix: l.Fix?.Ident ?? l.Navaid))
+            .Concat(clause.Crossings.Select(c => (c.AtOrAbove?.Symbol, c.Fix)))
+            .Concat(clause.RouteAltitudes.Select(r => (r.AtOrAbove?.Symbol, r.Fix)));
+        foreach ((string? symbol, string? fix) in symbols)
+        {
+            if (symbol is not null)
+            {
+                string at = fix ?? place.Airport;
+                return $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to the {symbol} at {at} for the route of flight, and no {symbol} is known for the filed route from {at}";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>R18 when the clearance's assigned altitude is below the highest at-or-above altitude of the clause's legs.</summary>
+    private static string? RefuseBelowAssigned(OdpProcedure clause, int? assignedAltitude, OdpPlace place)
+    {
+        if (assignedAltitude is not { } assigned)
+        {
+            return null;
+        }
+
+        int? climb = clause.Legs.Select(l => l.Altitude?.AtOrAbove?.Feet).Max();
+        return (climb is { } alt) && (assigned < alt)
+            ? $"The runway {place.Runway} obstacle departure at {place.Airport} climbs to {alt:N0}; climb and maintain {assigned:N0} is below it"
+            : null;
+    }
+
+    /// <summary>
+    /// The runway's magnetic heading, for a heading or course leg the clause leaves at runway heading; null when the runway is not
+    /// found.
+    /// </summary>
+    private static double? RunwayMagneticHeading(AircraftState aircraft, string airport, string runway)
+    {
+        string designator = RunwayIdentifier.NormalizeDesignator(runway);
+        RunwayInfo? info =
+            aircraft.Phases?.AssignedRunway is { } assigned && (assigned.Designator == designator)
+                ? assigned
+                : NavigationDatabase.Instance.GetRunway(airport, runway);
+        return info?.TrueHeading.ToMagnetic(aircraft.Declination).Degrees;
+    }
+
+    /// <summary>The clause's legs as CIFP legs, in order (section 4.2).</summary>
+    private static List<CifpLeg> BuildCifpLegs(IReadOnlyList<OdpLegEntry> legs, double? runwayMagnetic) =>
+        [.. legs.Select((leg, i) => ToCifpLeg(leg, i, runwayMagnetic))];
+
+    /// <summary>
+    /// One leg as a CIFP leg: the heading or course (runway heading on a heading or course leg that gives none), the altitudes, the
+    /// fix (by ident, else the FRD of its navaid, radial and distance, with its position carried on the leg), and the navaid, radial
+    /// and distance a VD/CD or CF reads.
+    /// </summary>
+    private static CifpLeg ToCifpLeg(OdpLegEntry leg, int sequence, double? runwayMagnetic)
+    {
+        CifpPathTerminator terminator = Enum.Parse<CifpPathTerminator>(leg.Type!, ignoreCase: true);
+        double? course = leg.Heading ?? leg.Course ?? (IsHeadingOrCourseLeg(terminator) ? runwayMagnetic : null);
+        (string fixId, (double Lat, double Lon)? fixPos) = ResolveLegFix(leg, terminator);
+        return new CifpLeg(
+            fixId,
+            terminator,
+            TurnOf(leg),
+            ToRestriction(leg.Altitude),
+            null,
+            CifpFixRole.None,
+            sequence,
+            course,
+            leg.Dme,
+            null,
+            RecommendedNavaidId: leg.Navaid,
+            Theta: leg.Radial,
+            Rho: leg.Dme,
+            FixLat: fixPos?.Lat,
+            FixLon: fixPos?.Lon
+        );
+    }
+
+    private static bool IsHeadingOrCourseLeg(CifpPathTerminator terminator) =>
+        terminator is CifpPathTerminator.VA or CifpPathTerminator.VI or CifpPathTerminator.VM or CifpPathTerminator.CA or CifpPathTerminator.CI;
+
+    private static char? TurnOf(OdpLegEntry leg) => leg.Turn is { Length: > 0 } turn ? char.ToUpperInvariant(turn[0]) : null;
+
+    /// <summary>
+    /// The leg's fix and its position: an FM leg's navaid, else the fix ident when it resolves, else the FRD
+    /// <c>{navaid}{radial:000}{dme:000}</c>; an empty name for a leg with no fix.
+    /// </summary>
+    private static (string Name, (double Lat, double Lon)? Position) ResolveLegFix(OdpLegEntry leg, CifpPathTerminator terminator)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        string? ident = terminator == CifpPathTerminator.FM ? leg.Navaid ?? leg.Fix?.Ident : leg.Fix?.Ident;
+        if (string.IsNullOrWhiteSpace(ident))
+        {
+            return ("", null);
+        }
+
+        if (navDb.ResolveFixOrFrd(ident) is { } pos)
+        {
+            return (ident, pos);
+        }
+
+        if (leg.Fix is { Navaid: { } navaid, Radial: { } radial, Dme: { } dme })
+        {
+            string frd = $"{navaid}{radial:000}{dme:000}";
+            return (frd, navDb.ResolveFixOrFrd(frd));
+        }
+
+        return (ident, null);
+    }
+
+    /// <summary>The leg's altitudes as a CIFP restriction: at or above, at or below, or between; null when it has no feet.</summary>
+    private static CifpAltitudeRestriction? ToRestriction(OdpAltitudeEntry? altitude)
+    {
+        int? above = altitude?.AtOrAbove?.Feet;
+        int? below = altitude?.AtOrBelow?.Feet;
+        return (above, below) switch
+        {
+            ({ } a, { } b) => new CifpAltitudeRestriction(CifpAltitudeRestrictionType.Between, b, a),
+            ({ } a, null) => new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, a),
+            (null, { } b) => new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrBelow, b),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The route to fly: every resolved leg (not only the leading coded run) as procedure legs, and as targets the legs' fixes then
+    /// the filed route ahead (section 4.5).
+    /// </summary>
+    private static DepartureRouteResult BuildRoute(AircraftState aircraft, List<CifpLeg> cifpLegs)
+    {
+        List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs), cifpLegs);
+        List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(cifpLegs);
+        targets.AddRange(RouteAheadTargets(aircraft, targets.Count > 0 ? targets[^1].Name : null));
+        DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Callsign} ODP: {Legs} legs, targets {Targets}",
+                aircraft.Callsign,
+                legs.Count,
+                string.Join(' ', targets.Select(t => t.Name))
+            );
+        }
+
+        return new DepartureRouteResult(targets, null, ProcedureLegs: legs);
+    }
+
+    /// <summary>
+    /// Gives each CA/CI leg that names a navaid the navaid's position as its intercept anchor, so a heading-to-intercept followed by
+    /// it captures. <see cref="ProcedureLegResolver.Resolve"/> keeps every CA/FA/CI leg in order, so the n-th such procedure leg is
+    /// the n-th such CIFP leg.
+    /// </summary>
+    private static List<ProcedureLeg> AnchorCourseLegs(List<ProcedureLeg> legs, List<CifpLeg> cifpLegs)
+    {
+        Queue<CifpLeg> courseLegs = new(
+            cifpLegs.Where(l => l.PathTerminator is CifpPathTerminator.CA or CifpPathTerminator.FA or CifpPathTerminator.CI)
+        );
+        var anchored = new List<ProcedureLeg>(legs.Count);
+        foreach (ProcedureLeg leg in legs)
+        {
+            bool courseLeg = leg.Type is ProcedureLegType.CourseToAltitude or ProcedureLegType.CourseToIntercept;
+            CifpLeg? source = courseLeg && (courseLegs.Count > 0) ? courseLegs.Dequeue() : null;
+            anchored.Add(source is null ? leg : WithNavaidAnchor(leg, source.RecommendedNavaidId));
+        }
+
+        return anchored;
+    }
+
+    private static ProcedureLeg WithNavaidAnchor(ProcedureLeg leg, string? navaid)
+    {
+        if (string.IsNullOrWhiteSpace(navaid) || (NavigationDatabase.Instance.GetFixPosition(navaid) is not { } pos))
+        {
+            return leg;
+        }
+
+        return new ProcedureLeg
+        {
+            Type = leg.Type,
+            FixPosition = new LatLon(pos.Lat, pos.Lon),
+            CourseMagnetic = leg.CourseMagnetic,
+            TargetAltitudeFt = leg.TargetAltitudeFt,
+            TerminatesOnNextLegIntercept = leg.TerminatesOnNextLegIntercept,
+            Turn = leg.Turn,
+            AltitudeRestriction = leg.AltitudeRestriction,
+            SpeedRestriction = leg.SpeedRestriction,
+        };
+    }
+
+    /// <summary>
+    /// The filed route ahead as targets: the route with a leading SID token dropped, expanded for navigation, after
+    /// <paramref name="lastLegFix"/> when the route repeats it; the destination when the route gives no fix.
+    /// </summary>
+    private static List<NavigationTarget> RouteAheadTargets(AircraftState aircraft, string? lastLegFix)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        var targets = new List<NavigationTarget>();
+        foreach (string name in navDb.ExpandRouteForNavigation(RouteWithoutLeadingSid(aircraft, navDb), aircraft.FlightPlan.Departure))
+        {
+            bool repeatsLegFix = (targets.Count == 0) && string.Equals(name, lastLegFix, StringComparison.OrdinalIgnoreCase);
+            if (!repeatsLegFix && (navDb.ResolveFixOrFrd(name) is { } pos))
+            {
+                targets.Add(new NavigationTarget { Name = name.ToUpperInvariant(), Position = new LatLon(pos.Lat, pos.Lon) });
+            }
+        }
+
+        if ((targets.Count == 0) && (lastLegFix is null))
+        {
+            AddDestination(aircraft, navDb, targets);
+        }
+
+        return targets;
+    }
+
+    private static string RouteWithoutLeadingSid(AircraftState aircraft, NavigationDatabase navDb)
+    {
+        string[] tokens = (aircraft.FlightPlan.Route ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool leadingSid = (tokens.Length > 0) && (FiledProcedureLookup.FindSid(navDb, aircraft.FlightPlan.Departure, tokens[0]) is not null);
+        return string.Join(' ', leadingSid ? tokens[1..] : tokens);
+    }
+
+    private static void AddDestination(AircraftState aircraft, NavigationDatabase navDb, List<NavigationTarget> targets)
+    {
+        string? destination = string.IsNullOrEmpty(aircraft.ClearedDestination) ? aircraft.FlightPlan.Destination : aircraft.ClearedDestination;
+        if ((destination is not null) && (navDb.GetAirportPosition(destination) is { } pos))
+        {
+            targets.Add(new NavigationTarget { Name = destination, Position = new LatLon(pos.Lat, pos.Lon) });
+        }
+    }
+}

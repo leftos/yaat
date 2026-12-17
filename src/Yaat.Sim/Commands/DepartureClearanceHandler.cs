@@ -1714,7 +1714,8 @@ internal static class DepartureClearanceHandler
             return null;
         }
 
-        string sidName = (aircraft.FlightPlan.Route ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "SID";
+        string sidName =
+            routeResult.SidId ?? (aircraft.FlightPlan.Route ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "SID";
         return CommandDispatcher.ProcedureSourceAdvisory("SID", sidName, source);
     }
 
@@ -2024,9 +2025,27 @@ internal static class DepartureClearanceHandler
                 return targets.Count > 0 ? new DepartureRouteResult(targets, null) : null;
             }
 
+            case OdpDeparture odp:
+                return ResolveOdpRoute(odp, aircraft);
+
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The departure route of a textual obstacle departure. The takeoff clearance has already refused one that cannot be flown, so a
+    /// refusal here (the route or the flight plan changed since) is logged as a warning and gives no route.
+    /// </summary>
+    private static DepartureRouteResult? ResolveOdpRoute(OdpDeparture odp, AircraftState aircraft)
+    {
+        OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp);
+        if (resolution.Refusal is { } refusal)
+        {
+            Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
+        }
+
+        return resolution.Route;
     }
 
     /// <summary>
@@ -2477,7 +2496,7 @@ internal static class DepartureClearanceHandler
     /// <summary>
     /// Strips leading targets within 1nm of the departure airport.
     /// </summary>
-    private static void StripNearDepartureTargets(List<NavigationTarget> targets, string? departure)
+    internal static void StripNearDepartureTargets(List<NavigationTarget> targets, string? departure)
     {
         if (departure is null)
         {
@@ -2699,6 +2718,11 @@ internal static class DepartureClearanceHandler
         }
 
         DepartureRouteResult? routeResult = ResolveDepartureRoute(stored.Departure, aircraft);
+        if (KeepsEarlierObstacleDepartureRoute(aircraft, stored.Departure, routeResult))
+        {
+            return;
+        }
+
         aircraft.Phases.DepartureClearance = new DepartureClearanceInfo
         {
             Type = stored.Type,
@@ -2722,7 +2746,9 @@ internal static class DepartureClearanceHandler
 
     /// <summary>
     /// Re-resolves RV SID heading / enroute targets on pending <see cref="InitialClimbPhase"/> instances
-    /// after a route amendment (e.g. empty route at first CTO, then NIMI6 filed seconds later).
+    /// after a route amendment (e.g. empty route at first CTO, then NIMI6 filed seconds later). Each climb is resolved with its own
+    /// departure instruction, so an obstacle departure keeps its procedure legs; a climb whose departure resolves no route keeps
+    /// the one it has.
     /// </summary>
     internal static void RefreshPendingInitialClimbPhases(AircraftState aircraft)
     {
@@ -2731,18 +2757,38 @@ internal static class DepartureClearanceHandler
             return;
         }
 
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(new DefaultDeparture(), aircraft);
-        if (routeResult is null)
-        {
-            return;
-        }
-
         var pending = aircraft.Phases.Phases.OfType<InitialClimbPhase>().Where(p => p.Status == PhaseStatus.Pending).ToList();
         foreach (InitialClimbPhase? climb in pending)
         {
             DepartureInstruction departure = climb.Departure ?? new DefaultDeparture();
+            DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft);
+            if ((routeResult is null) || KeepsEarlierObstacleDepartureRoute(aircraft, departure, routeResult))
+            {
+                continue;
+            }
+
             SetInitialClimbProperties(climb, departure, climb.AssignedAltitude, routeResult, aircraft);
         }
+    }
+
+    /// <summary>
+    /// True when <paramref name="departure"/> is an obstacle departure the amended route leaves unresolved
+    /// (<paramref name="routeResult"/> is null): the departure keeps its earlier route, and the instructor's log says why (R16).
+    /// </summary>
+    private static bool KeepsEarlierObstacleDepartureRoute(AircraftState aircraft, DepartureInstruction departure, DepartureRouteResult? routeResult)
+    {
+        if ((routeResult is not null) || (departure is not OdpDeparture odp))
+        {
+            return false;
+        }
+
+        string refusal = OdpRouteResolver.Resolve(aircraft, odp).Refusal ?? "no route";
+        string rwy = RunwayIdentifier.ToDisplayDesignator(odp.Runway);
+        Log.LogWarning(
+            "{Warning}",
+            $"{aircraft.Callsign}: the amended route leaves the runway {rwy} obstacle departure unresolved ({refusal}); the departure keeps its earlier route"
+        );
+        return true;
     }
 
     /// <summary>
