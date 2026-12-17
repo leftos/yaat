@@ -1280,12 +1280,14 @@ public class AirportE2ETests
         ac.TrueHeading = new TrueHeading(a4.TrueHeading?.Degrees ?? 104);
 
         var cmd = new PushbackCommand(null, null, null, PushDestination.AtParking("A9", null), false);
+        string? startingStand = ac.Ground.ParkingSpot;
         CommandResult result = GroundCommandHandler.TryPushback(ac, cmd, layout, null, ActiveRunways.Empty);
 
         Assert.True(result.Success, $"PUSH @A9 should succeed: {result.Message}");
         Assert.Contains("A9", result.Message!);
         PushbackPhase phase = Assert.IsType<PushbackPhase>(ac.Phases!.CurrentPhase);
-        Assert.Equal("A9", ac.Ground.ParkingSpot);
+        Assert.Equal(startingStand, ac.Ground.ParkingSpot);
+        Assert.Equal(new ParkingSpotChange("A9"), phase.ParkingSpotOnFirstMove);
 
         // No taxi route, and the last queued tug move is planned to end on A9.
         Assert.Null(ac.Ground.AssignedTaxiRoute);

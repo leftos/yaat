@@ -54,11 +54,19 @@ public enum PushTargetLiveOutcome
     /// line already puts the aircraft on the line, and only the slide along it remains, which is not part of the plan.
     /// </summary>
     Unflyable,
+
+    /// <summary>
+    /// The push is planned past the neighbour in its way, but the plan passes an aircraft that may move off inside its floor,
+    /// so the simulation accepts the push and waits on the stand for that aircraft
+    /// (<see cref="PushTargetLiveVerdict.WaitsForCallsign"/>).
+    /// </summary>
+    WaitsFor,
 }
 
 /// <summary>
-/// The live check's verdict on one stored target, built only through <see cref="Clear"/>, <see cref="Blocked"/> and
-/// <see cref="Unflyable"/>, so a blocker callsign comes with a blocked outcome and with nothing else.
+/// The live check's verdict on one stored target, built only through <see cref="Clear"/>, <see cref="Blocked"/>,
+/// <see cref="Unflyable"/> and <see cref="WaitsFor"/>, so a blocker callsign comes with a blocked outcome and a waited-for
+/// callsign with a waits-for outcome, each with nothing else.
 /// </summary>
 public sealed record PushTargetLiveVerdict
 {
@@ -70,7 +78,7 @@ public sealed record PushTargetLiveVerdict
     /// <summary>The aircraft cannot fly the target's stored plan (<see cref="PushTargetLiveOutcome.Unflyable"/>).</summary>
     public static PushTargetLiveVerdict Unflyable { get; } = new() { Outcome = PushTargetLiveOutcome.Unflyable };
 
-    /// <summary>Clear, blocked or unflyable.</summary>
+    /// <summary>Clear, blocked, unflyable or waits for an aircraft.</summary>
     public PushTargetLiveOutcome Outcome { get; private init; }
 
     /// <summary>The neighbour that blocks the target; null unless <see cref="Outcome"/> is blocked.</summary>
@@ -84,14 +92,26 @@ public sealed record PushTargetLiveVerdict
         ArgumentException.ThrowIfNullOrEmpty(callsign);
         return new PushTargetLiveVerdict { Outcome = PushTargetLiveOutcome.Blocked, BlockerCallsign = callsign };
     }
+
+    /// <summary>The aircraft the push would wait on its stand for; null unless <see cref="Outcome"/> is waits-for.</summary>
+    public string? WaitsForCallsign { get; private init; }
+
+    /// <summary>The push is accepted and waits on its stand for <paramref name="callsign"/>.</summary>
+    /// <param name="callsign">The callsign of the aircraft it waits for.</param>
+    /// <returns>The verdict.</returns>
+    public static PushTargetLiveVerdict WaitsFor(string callsign)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(callsign);
+        return new PushTargetLiveVerdict { Outcome = PushTargetLiveOutcome.WaitsFor, WaitsForCallsign = callsign };
+    }
 }
 
 /// <summary>
 /// Whether a stored push target can be flown right now: the target's stored moves — the design group's plan — are flown
 /// again from the aircraft's pose with the aircraft's own turn radius, and swept with its own outline against every
 /// parked neighbour by the same rule the tug planner holds a candidate to and <see cref="GroundConflictDetector"/> holds a
-/// tow under way to — every target, whatever its goal. Only when an aircraft at its stand blocks the stored moves is the
-/// target planned again, as the simulation then plans another way past it.
+/// tow under way to — every target, whatever its goal. Only when a neighbour blocks the stored moves is the target planned
+/// again, as the simulation then plans another way past it.
 /// </summary>
 public static class PushTargetLiveCheck
 {
@@ -106,8 +126,8 @@ public static class PushTargetLiveCheck
     /// floating-stop line (<see cref="EndsOnAFloatingLine"/>: a line with no stop, or a stop the stored end lies past, so the
     /// move ended at the line's capture), ends more than <see cref="EndDriftLimitFt"/> from the stored
     /// end (<see cref="EndDriftFt"/>); else blocked by the parked neighbour within reach of the re-flown path whose sweep
-    /// floor the path falls through first along it, unless that one is at its stand and the push can be planned another way past
-    /// it (<see cref="VerdictPast"/>); else clear.
+    /// floor the path falls through first along it, unless the push can be planned another way past it
+    /// (<see cref="VerdictPast"/>), which is clear, or waits for an aircraft the plan passes that may move off; else clear.
     /// </summary>
     /// <param name="target">The stored target.</param>
     /// <param name="request">The aircraft and every aircraft about it.</param>
@@ -205,15 +225,15 @@ public static class PushTargetLiveCheck
     }
 
     /// <summary>
-    /// The verdict on a target whose stored path <paramref name="blocker"/> blocks. One held or holding after a push may
-    /// move off, and the simulation's push would wait for it, so the target is blocked by it. One at its stand will not: the
-    /// simulation plans another way past it or refuses, so the target is planned as the simulation would plan it, and is
-    /// clear when that plan is made and passes no other neighbour inside its floor. The plan is made once for the same
-    /// inputs (<see cref="PushTargetLiveCheckRequest.Replans"/>).
+    /// The verdict on a target whose stored path <paramref name="blocker"/> blocks, at its stand or held or holding after a
+    /// push: the target is planned as the simulation would plan it, blocked by the blocker when that plan is refused, waiting
+    /// for the aircraft the plan passes inside its floor (one that may move off, which the simulation's push waits on the
+    /// stand for), and clear otherwise. Blocked too when the layout no longer has the target's goal. The plan is made once
+    /// for the same inputs (<see cref="PushTargetLiveCheckRequest.Replans"/>).
     /// </summary>
     private static PushTargetLiveVerdict VerdictPast(TugParkedNeighbour blocker, PrecomputedPushTarget target, PushTargetLiveCheckRequest request)
     {
-        if (!blocker.AtStand || (GoalOf(target, request) is not { } goal))
+        if (GoalOf(target, request) is not { } goal)
         {
             return PushTargetLiveVerdict.Blocked(blocker.Callsign);
         }
@@ -257,7 +277,7 @@ public static class PushTargetLiveCheck
         }
 
         return plan.Warnings.OfType<TugPassesNeighbourWarning>().FirstOrDefault() is { } waitsFor
-            ? PushTargetLiveVerdict.Blocked(waitsFor.Callsign)
+            ? PushTargetLiveVerdict.WaitsFor(waitsFor.Callsign)
             : PushTargetLiveVerdict.Clear;
     }
 

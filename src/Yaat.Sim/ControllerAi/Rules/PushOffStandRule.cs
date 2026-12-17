@@ -338,7 +338,8 @@ public sealed class PushOffStandRule : IDecisionRule
     }
 
     /// <summary>
-    /// One target's outcome for the asking aircraft. An unflyable outcome is kept for the rest of the wait — the parked pose
+    /// One target's outcome for the asking aircraft; a target whose push would wait on the stand for an aircraft is graded blocked
+    /// by it, so AI Ground stands by rather than pushing into the wait. An unflyable outcome is kept for the rest of the wait — the parked pose
     /// and the type it is flown with do not change — and not checked again.
     /// </summary>
     private static TargetVerdict Grade(PrecomputedPushTarget target, PushTargetLiveCheckRequest request, PushbackWait wait)
@@ -356,6 +357,8 @@ public sealed class PushOffStandRule : IDecisionRule
                 return new TargetVerdict(target, PushTargetLiveOutcome.Unflyable, Blocker: null, "unflyable");
             case PushTargetLiveOutcome.Blocked:
                 return new TargetVerdict(target, PushTargetLiveOutcome.Blocked, verdict.BlockerCallsign, $"blocked by {verdict.BlockerCallsign}");
+            case PushTargetLiveOutcome.WaitsFor:
+                return new TargetVerdict(target, PushTargetLiveOutcome.Blocked, verdict.WaitsForCallsign, $"blocked by {verdict.WaitsForCallsign}");
             case PushTargetLiveOutcome.Clear:
                 return new TargetVerdict(target, PushTargetLiveOutcome.Clear, Blocker: null, "clear");
             default:

@@ -35,9 +35,9 @@ public static partial class GroundConflictDetector
     /// with the blocker as its yield target; one no longer blocked ends its wait, unless a HOLD or GIVEWAY keeps it on its stand until
     /// it is released. One told to break ends its wait now; a HOLD or GIVEWAY spends the BREAK, and the wait goes on after the release.
     /// A wait once begun outlasts the blocker's push (<see cref="KeepsStandWait"/>). Every one is judged against the state the pass
-    /// began with, and the verdicts applied after, so the order of the list changes nothing.
+    /// began with, and the verdicts applied after (<see cref="HoldAircraftWaitingOnStands"/>), so the order of the list changes nothing.
     /// </summary>
-    private static void HoldAircraftWaitingOnStand(List<AircraftState> aircraft)
+    private static List<StandWaitVerdict> JudgeStandWaits(List<AircraftState> aircraft)
     {
         List<StandWaitVerdict> verdicts = [];
         foreach (AircraftState ac in aircraft)
@@ -48,10 +48,7 @@ public static partial class GroundConflictDetector
             }
         }
 
-        foreach (StandWaitVerdict verdict in verdicts)
-        {
-            ApplyStandWait(verdict);
-        }
+        return verdicts;
     }
 
     private static StandWaitVerdict JudgeStandWait(AircraftState ac, TaxiingPhase taxi, List<AircraftState> aircraft)
@@ -135,8 +132,9 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// What blocks the turn <paramref name="aircraft"/>'s taxi starts with (<see cref="FirstInStandTurn"/>), so that the taxi waits
-    /// on its stand; null when nothing does. A taxi given at the stand starts a wait for an aircraft at its stand; one given while the
-    /// aircraft already waits there for <paramref name="waitedFor"/> keeps it under the test each pass keeps it by
+    /// on its stand; null when nothing does. A taxi given at the stand starts a wait for an aircraft at its stand, a push off its
+    /// stand that has not moved included (<see cref="StandPresence.IsParkedOnStandForOthers"/>); one given while the aircraft
+    /// already waits there for <paramref name="waitedFor"/> keeps it under the test each pass keeps it by
     /// (<see cref="StandWaitBlock"/>), so a blocker already under a tug still counts.
     /// </summary>
     internal static StandTurnBlock? FindStandTurnBlocker(AircraftState aircraft, IReadOnlyList<AircraftState> others, string? waitedFor)
@@ -146,9 +144,8 @@ public static partial class GroundConflictDetector
             return StandWaitBlock(aircraft, waitedFor, others);
         }
 
-        return FirstInStandTurn(aircraft, [.. others.Where(StandPresence.IsStillOnStand)]) is { } blocker
-            ? new StandTurnBlock(blocker, blocker.Callsign)
-            : null;
+        List<AircraftState> onStand = [.. others.Where(o => StandPresence.IsParkedOnStandForOthers(o) || StandPresence.IsStillOnStand(o))];
+        return FirstInStandTurn(aircraft, onStand) is { } blocker ? new StandTurnBlock(blocker, blocker.Callsign) : null;
     }
 
     /// <summary>

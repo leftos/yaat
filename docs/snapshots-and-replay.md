@@ -208,6 +208,10 @@ The aircraft's own `AircraftGroundOps.TaxiEdgeTrail` is `[JsonIgnore]`; this DTO
 
 `AircraftGroundOpsDto` carries the ground conflict detector's cross-pass state the same additive way (no schema bump; each is written only when non-default, so a snapshot with none set is byte-identical to an older one, and an older snapshot restores them false or 0): `CrossingStopCurveCarry` (the crossing stop curve limited the aircraft last pass, so the next pass gives it the curve again), `CrossingStopCurveBoundClosureTravelFt` (the travel of traffic the curve counted since the carry began, which decides when a crosser held at its ground speed is released) and `BrakedByDetectorLastPass` (the detector's limit was below the aircraft's ground speed). A replay that dropped them would brake a carried crosser differently, so they round-trip bit-exact ([conflict-and-visual-detection.md](conflict-and-visual-detection.md)). `GiveWayStoppedTrafficReported` (the pilot has said "holding for … it appears stopped" under the current GIVEWAY) is written the same way and restored after `Hold`, since the latch belongs to that directive.
 
+`AircraftGroundOpsDto.TowWaitsFor`, `TowJudgedNeighbours` and `TowHeldWarnings`
+
+(a push waiting on its stand: the callsigns it waits for, the neighbours its plan judged with their stands, the callsigns already warned about) and `PushbackPhaseDto`'s pending stand change (`ParkingSpotChangeDto`, written only when present, so no change and a change to no stand stay apart) are optional members with no schema bump; the wait's simulated path is never snapshotted and is rebuilt ([ground/pushback.md](ground/pushback.md), A push waiting on its stand).
+
 `FollowingPhaseDto` carries the `FOLLOWG` follow's graph state the same additive way, with no schema bump ([ground/navigator.md](ground/navigator.md) § FOLLOWG: driving the follow route):
 
 - `FollowRoute` (a `TaxiRouteDto`: the follower's route to the merge node, then the lead's path) and `MergeSegmentIndex` (the first segment on the lead's path), null and 0 before the follow planned one.

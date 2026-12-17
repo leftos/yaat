@@ -692,6 +692,20 @@ public class PhaseAcceptanceAuditTests
             new TugReleasePhase { Kind = PushbackLegKind.Push },
         ];
 
+    /// <summary>BREAK is accepted during a push, so a push waiting on its stand can be started by it from any gate.</summary>
+    [Fact]
+    public void BreakConflict_DuringAPush_Allowed() =>
+        Assert.Equal(
+            CommandAcceptance.Allowed,
+            new PushbackPhase
+            {
+                Move = TugMove.Straight(PushbackLegKind.Push, 100.0),
+                PlannedEnd = new LatLon(37.6, -122.4),
+                ContinuesIntoNextMove = false,
+                ContinuesStandPushOff = false,
+            }.CanAcceptCommand(CanonicalCommandType.BreakConflict)
+        );
+
     [Fact]
     public void PushbackPast_HoldingShort_Rejected() =>
         Assert.True(HoldingShortAt("A", HoldShortReason.ExplicitHoldShort).CanAcceptCommand(CanonicalCommandType.PushbackPast).IsRejected);

@@ -234,7 +234,12 @@ public static class MenuCatalog
         Leaf(MenuIds.PatternPlan270, "Plan 270 at next turn", "P270", OnLeg("Upwind", "Crosswind", "Downwind", "Base")),
         Leaf(MenuIds.PatternCancel270, "Cancel 270", "NO270", OnLeg("Upwind", "Crosswind", "Downwind", "Base")),
         Leaf(MenuIds.PatternCircleAirport, "Circle airport", "CA", OnAnyPatternLeg),
-        Leaf(MenuIds.GroundPushback, "Push back", "PUSH", (ac, _) => AircraftCommandApplicability.CanPushBack(ac)),
+        Leaf(
+            MenuIds.GroundPushback,
+            "Push back",
+            "PUSH",
+            (ac, _) => AircraftCommandApplicability.CanPushBack(ac) || AircraftCommandApplicability.CanRePushWaitingPush(ac)
+        ),
         HostLeaf(
             MenuIds.GroundPushbackFace,
             "Push back, face",

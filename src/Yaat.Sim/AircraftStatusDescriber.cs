@@ -147,6 +147,13 @@ public static class AircraftStatusDescriber
         public string CurrentTaxiway { get; init; } = "";
         public string TaxiRoute { get; init; } = "";
         public string ParkingSpot { get; init; } = "";
+
+        /// <summary>
+        /// The aircraft's push off its stand has not moved it and waits there for an aircraft in its path
+        /// (<see cref="StandPresence.PushWaitsOnStand"/> with a non-empty <see cref="AircraftGroundOps.TowWaitsFor"/>).
+        /// </summary>
+        public bool PushWaitsOnStand { get; init; }
+
         public string PatternDirection { get; init; } = "";
 
         /// <summary>
@@ -250,6 +257,7 @@ public static class AircraftStatusDescriber
                 CurrentTaxiway = ac.Ground.CurrentTaxiway ?? "",
                 TaxiRoute = ac.ActiveOrStoredTaxiRoute?.FormatTaxiwaySequence() ?? "",
                 ParkingSpot = ac.Ground.ParkingSpot ?? "",
+                PushWaitsOnStand = StandPresence.PushWaitsOnStandForAircraft(ac),
                 PatternDirection = ac.Phases?.TrafficDirection?.ToString() ?? "",
                 CircuitTrafficDirection = (ac.Pattern.TrafficDirection ?? ac.Phases?.TrafficDirection)?.ToString() ?? "",
                 PatternEntryKind = ExtractPatternEntryKind(ac.Phases),
@@ -326,7 +334,7 @@ public static class AircraftStatusDescriber
         string text = i.CurrentPhase switch
         {
             "At Parking" => string.IsNullOrEmpty(i.ParkingSpot) ? "at parking" : $"at parking {i.ParkingSpot}",
-            "Pushback" => "pushing back",
+            "Pushback" => i.PushWaitsOnStand ? "waiting to push" : "pushing back",
             "Holding In Position" when (!string.IsNullOrEmpty(i.HeldShortOfRunway)) || (!string.IsNullOrEmpty(i.ExitingRunwayId)) =>
                 FormatHeldShortNotClearStatus(i),
             "Holding After Pushback" or "Holding In Position" => "holding position",

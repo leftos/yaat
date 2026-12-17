@@ -368,6 +368,15 @@ public static class AircraftCommandApplicability
     }
 
     /// <summary>
+    /// A new bare push (<c>PUSH</c>) for a push that has not moved off its stand and waits for an aircraft in its path
+    /// (<see cref="IMenuAircraft.PushWaitsOnStand"/>): the sim re-plans a new <c>PUSH</c> of any form but a facing alone
+    /// from the stand round every parked aircraft, and the late-parked warning asks the RPO for one. Only the bare Push back item
+    /// takes it: Push back, face, Push back to… and Push route… plan from a parked aircraft or one held after its push, so they stay
+    /// on <see cref="CanPushBack"/>. The <see cref="IsControllable"/> guard keeps surface live-traffic shadows out, as in <see cref="CanPushBack"/>.
+    /// </summary>
+    public static bool CanRePushWaitingPush(IMenuAircraft? ac) => IsControllable(ac) && (ac.CurrentPhase == "Pushback") && ac.PushWaitsOnStand;
+
+    /// <summary>
     /// Hold position (<c>HOLD</c>) — an aircraft that is moving under its own or a tug's power: a pushback (plain
     /// or to a spot), a taxi, or a taxi-follow. FollowingPhase is named "Following &lt;callsign&gt;", so the prefix
     /// test matches the ground follow; the airborne pattern-follow phase is named "VFR Follow" and is not matched.
@@ -458,10 +467,12 @@ public static class AircraftCommandApplicability
 
     /// <summary>
     /// Break a ground conflict (<c>BREAK</c>), which overrides the ground-conflict speed limit for 15 seconds so one
-    /// of two mutually stopped aircraft can push through — offered while taxiing. The <see cref="IsControllable"/>
-    /// guard keeps surface live-traffic shadows out, as in <see cref="CanPushBack"/>.
+    /// of two mutually stopped aircraft can push through — offered while taxiing, and on a push that has not moved off its
+    /// stand and waits for an aircraft in its path (<see cref="IMenuAircraft.PushWaitsOnStand"/>), where it starts the push
+    /// now. The <see cref="IsControllable"/> guard keeps surface live-traffic shadows out, as in <see cref="CanPushBack"/>.
     /// </summary>
-    public static bool CanBreakConflict(IMenuAircraft? ac) => IsControllable(ac) && (ac.CurrentPhase == "Taxiing");
+    public static bool CanBreakConflict(IMenuAircraft? ac) =>
+        IsControllable(ac) && ((ac.CurrentPhase == "Taxiing") || ((ac.CurrentPhase == "Pushback") && ac.PushWaitsOnStand));
 
     /// <summary>
     /// Hold short of a point on the taxi route (<c>HS</c>) — offered while taxiing, while following (<c>FOLLOWG</c>: the sim arms it

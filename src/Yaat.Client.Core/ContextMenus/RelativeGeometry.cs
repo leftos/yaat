@@ -138,7 +138,7 @@ public static class RelativeGeometry
     }
 
     /// <summary>
-    /// What a ground aircraft is doing, in lower case: <c>pushing back</c>, <c>taxiing</c>, <c>at parking</c>,
+    /// What a ground aircraft is doing, in lower case: <c>pushing back</c>, <c>waiting to push</c>, <c>taxiing</c>, <c>at parking</c>,
     /// <c>holding short of 30</c> (the first end of the held bar's runway, or the bar's own name), <c>on the ground</c> for
     /// no phase, else the phase with its first letter lowered (<c>following SWA200</c>).
     /// </summary>
@@ -154,7 +154,7 @@ public static class RelativeGeometry
         {
             "" => "on the ground",
             "At Parking" => "at parking",
-            "Pushback" => "pushing back",
+            "Pushback" => PushbackState(aircraft),
             "Holding After Pushback" => "holding after pushback",
             "Taxiing" => "taxiing",
             "Holding In Position" => "holding in position",
@@ -170,6 +170,9 @@ public static class RelativeGeometry
             _ => char.ToLowerInvariant(phase[0]) + phase[1..],
         };
     }
+
+    /// <summary>A pushback's wording: <c>waiting to push</c> while the push waits on its stand, else <c>pushing back</c>.</summary>
+    private static string PushbackState(IMenuAircraft aircraft) => aircraft.PushWaitsOnStand ? "waiting to push" : "pushing back";
 
     private const string HoldingShortPhase = "Holding Short";
 

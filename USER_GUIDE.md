@@ -793,7 +793,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
     Then a "Push back to…" submenu of the places a tug push can take the aircraft, in two sections sorted by distance: "Behind the aircraft" (badge TL or TW) and "Taxi spots" (badge S). A target with two or more facings shows "then face" under its name and one chip per direction (N, S, …) that picks which way the aircraft ends up facing; a target with one facing shows a dim "faces E" note. The strip button's flyout shows the same list and follows it as it fills.
 
-    Each row shows a distance hint such as ~250 ft; a target whose push is refused for a parked neighbour (no way past it, or one that waits for an aircraft that may move) turns grey when its check ends, does nothing when clicked, names that aircraft ("blocked by SWA919") and carries a "push anyway" chip that sends the forced push (`PUSHF`).
+    Each row shows a distance hint such as ~250 ft; a target whose push is refused for a parked neighbour (no way past it, or one held after its own push that the push cannot pass) turns grey when its check ends, does nothing when clicked, names that aircraft ("blocked by SWA919") and carries a "push anyway" chip that sends the forced push (`PUSHF`). A target whose push is accepted and waits for an aircraft that may move stays available: it reads "waits for UAL300" and sends the plain push.
 
     A target the tug cannot fly is left out, and so is a target whose push path is longer than three times the aircraft's length (at least 700 ft); that is a tow-out, not a push.
 
@@ -804,6 +804,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
     Clearing a tow that is still moving (`TAXI`, `TAXIAUTO`, `RTAXI`, `AIRTAXI`, `LAND` or `PUSHM`) does not stop the aircraft dead: it keeps showing "Pushback" for about 5 s while the tug brakes it to rest, then the new command starts from rest with no pause. During the brake `HOLD` and `RES` work, a `PUSH` or `PUSHP` is refused ("Unable, tug stopping"), and a `PUSHM` is planned from where the tow will stop.
 
     Every push is a tug move: the aircraft turns only while rolling, pauses about 5 s at each reversal, and a push that would put it on a runway, a runway holding position or a taxiway it was not sent to is refused with the reason
+  - *Pushback*, a push waiting on its stand: "Ignore ground conflicts (15 s)" starts the push now, and the bare "Push back" re-plans it from the stand.
   - *Pushback / Taxiing / Following*: "Hold position"
   - *Taxiing*: "Resume taxi" while the next uncleared hold-short on the route is a taxiway or spot bar. It sends a bare `RES`, which clears that one bar so the aircraft taxis through without stopping (the pilot says "continue taxi"); later bars stay armed. A runway bar is cleared with "Cross {rwy}" instead.
   - *Taxiing* and *Holding Short*: "Hold short of…" opens a ladder of the route from the aircraft to where it ends, headed by the route (`route S T V W4 · RWY 30`, or `route B W · spot 5` for a route to a spot) with a dimmed line for the aircraft under it ("UAL455 · now, taxiing on D", "now, holding short of 28R on B"; without a known taxiway just "now, taxiing").
@@ -816,7 +817,7 @@ Below that, a hold / squawk-standby / auto-yield status line and any instructor 
 
     A taxiway the route crosses on more than one taxiway gets one stop per crossing, sending the located `HS X@A` form. A runway gets one stop: named by the room's active end of it; with neither or both ends active, by the end on that side for a crossing at a runway end ("30"), else by both ends ("12/30", sending the lower-numbered end). While the aircraft is holding short, the ladder starts after the bar it is held at and never offers that bar.
 
-    "Follow…" and "Give way to…" flyouts listing the other ground aircraft. A row shows the callsign with the type beside it, the state under it (`pushing back · gate 24`, `taxiing on W · ahead`, `holding short of 30 at W3 · behind`; "ahead" is within 90° of the aircraft's heading), the distance in feet (to the nearest 50 ft under 1,000, else 100) and the command it sends.
+    "Follow…" and "Give way to…" flyouts listing the other ground aircraft. A row shows the callsign with the type beside it, the state under it (`pushing back · gate 24`, `waiting to push · gate 24`, `taxiing on W · ahead`, `holding short of 30 at W3 · behind`; "ahead" is within 90° of the aircraft's heading), the distance in feet (to the nearest 50 ft under 1,000, else 100) and the command it sends.
 
     "Give way to…" is headed **Nearest first**: one list, nearest first, each row marked ▶ (moving) or ■ (parked). Eight rows show; **Show n more** shows the rest in place and stays open until you choose **Show fewer** or the flyout closes.
 
@@ -1123,6 +1124,16 @@ It takes no `/PUSH`, `/PULL` or forced form. Once under way it is not changed by
 
 Where no path keeps 25 ft the push may pass as close as 10 ft, and the answer says so (`(passes close to UAL300 at F10)`); with none at 10 ft it is refused and names the aircraft (`Unable, … would swing into UAL300 at F10`). A push past an aircraft holding after its own push is accepted and waits for it (`(holds short of UAL300)`).
 
+**A push that waits for an aircraft in the alley.** When a push must wait for an aircraft that can move, it waits on the stand: the aircraft stays at the gate, the readback ends `(waits at the gate for UAL300)`, the Info column reads "waiting to push" and the arrow label names the other aircraft (`→UAL300`), and it pushes by itself once that aircraft has taxied clear of the whole push path.
+
+A push that starts in the alley keeps `(holds short of UAL300)` and stops short of the aircraft. The push and the aircraft it waits for never block each other.
+
+While it waits, `RES` is refused (`Unable, waiting for UAL300`), `BREAK` starts the push now for 15 s, and `PUSHF` replaces it with a forced push. Any other `PUSH` (`PUSH`, `PUSH A`, `PUSH $7A`, `PUSH @B12`) re-plans the push from the stand round every parked aircraft; `PUSHM` plans from the stand and a `TAXI` leaves from it.
+
+If another aircraft parks at a stand in the push path after the push was accepted, the push keeps waiting and one amber warning says so: `UAL100 is held at 24 for UAL300, which parked at 25 in its push path: give UAL100 a new PUSH`. A `TAXI` given to that aircraft waits on its stand too (`the turn is blocked by UAL100 at 24`), and both stay until you push one of them.
+
+A push already moving that is held short of an aircraft which waits at its gate gets one amber warning, `UAL100 is held short of UAL300 at 24, which waits at its gate: give UAL100 a new PUSH, BREAK or PUSHF`. A push held at rest like that takes any new `PUSH` form, planned from where it stands round every parked aircraft; with no plan from there it is refused with the reason.
+
 When a push accepts something you may want to know about, its readback on the terminal ends with a note in parentheses. The notes are for you only; the pilot never says them.
 
 | Note | What it means | What to do |
@@ -1131,6 +1142,7 @@ When a push accepts something you may want to know about, its readback on the te
 | `(taxiway A is 1300 ft away; long push)` | `PUSH A …` has to tow more than 500 ft across the ramp before the aircraft is lined up on A. | Check you meant A; the push is flown as given. |
 | `(nose 173 ft past G)` / `(nose 173 ft clear of G)` | A `PUSHP`: how far the nose ends past the point's clearance line, or `clear of` it when the aircraft was already past the point and never passes it. `(past point projected onto A)` follows when the point was not on A and was projected onto it. | Check that is the stop you meant. |
 | `(tows 700 ft; long push)` / `(stops in taxiway B's clearance)` | A `PUSHP` tows more than 500 ft in all, or its stop leaves the aircraft inside another taxiway's clearance. | Check the point and the taxiway; the push is flown as given. |
+| `(waits at the gate for SKW3398)` | The push is planned past an aircraft that can move off and waits on its stand for it (see above). A forced push never says it. | Nothing, or `BREAK` to push now, or `PUSHF` to force it. |
 | `(holds short of SKW3398)` | A plain push (not `PUSHF` / `PUSHMF`), or a push to a taxiway, spot or gate, or a `PUSHM`, is planned past an aircraft that is holding after its own push or held; the tug stops short of that aircraft until it moves. One note per aircraft. | Check the push is what you meant; `PUSHF` / `PUSHMF` force the path past the aircraft. |
 | `(passes close to UAL300 at F10)` | No path keeps 25 ft from UAL300, parked at F10, so the push passes it as close as 10 ft and goes on past it. | Nothing, if that is acceptable; otherwise move the aircraft or choose another push. |
 | `(ends facing north, not south, to clear UAL300 at F10)` | A push to a taxiway was moved to another stop on it to clear UAL300, and the aircraft ends facing a way 45° or more from the usual push's. | Check that facing suits the taxi out; a push with its own facing (`PUSH A FACE S`) says what you want. |

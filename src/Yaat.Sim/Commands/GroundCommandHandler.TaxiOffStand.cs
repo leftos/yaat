@@ -80,9 +80,11 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// The stand <paramref name="blocker"/> is on, while it is still on it (<see cref="StandPresence.IsStillOnStand"/>); else null.
+    /// The stand <paramref name="blocker"/> is on, while it is still on it (<see cref="StandPresence.IsStillOnStand"/>) or is a parked
+    /// aircraft there to everyone else (<see cref="StandPresence.IsParkedOnStandForOthers"/>, a push that has not moved it); else null.
     /// </summary>
-    private static string? StandOfBlocker(AircraftState blocker) => StandPresence.IsStillOnStand(blocker) ? blocker.Ground.ParkingSpot : null;
+    private static string? StandOfBlocker(AircraftState blocker) =>
+        (StandPresence.IsStillOnStand(blocker) || StandPresence.IsParkedOnStandForOthers(blocker)) ? blocker.Ground.ParkingSpot : null;
 
     /// <summary>
     /// The RPO note for a taxi whose turn off <paramref name="stand"/> is blocked:
@@ -121,10 +123,17 @@ public static partial class GroundCommandHandler
     /// <summary>
     /// The refusal of a <c>RES</c> while the aircraft waits on its stand under no <c>HOLD</c> or <c>GIVEWAY</c> it could release and an
     /// aircraft blocks its turn now (<see cref="StandWaitBlocker"/>): "Unable, waiting for SWA1905 at 27". Null otherwise: with nothing
-    /// in the turn the RES is the ordinary one, and the next detector pass ends the wait.
+    /// in the turn the RES is the ordinary one, and the next detector pass ends the wait. A push waiting on its stand for an aircraft in
+    /// its path (<see cref="PushWaitedFor"/>) is refused the same way: <c>BREAK</c> or <c>PUSHF</c> starts it, and a new <c>PUSH</c> of
+    /// any form but a facing alone re-plans it from the stand round every parked aircraft (a facing alone amends it).
     /// </summary>
     internal static CommandResult? ResumeRefusedWhileWaitingOnStand(AircraftState aircraft, Func<IReadOnlyList<AircraftState>>? listAircraft)
     {
+        if (PushWaitedFor(aircraft) is { } pushWaitsFor)
+        {
+            return new CommandResult(false, WaitingOnStandMessage(pushWaitsFor, listAircraft?.Invoke() ?? []));
+        }
+
         if ((aircraft.Phases?.CurrentPhase is not TaxiingPhase { WaitsOnStand: true } taxi) || aircraft.Ground.IsImmobile)
         {
             return null;
@@ -133,6 +142,16 @@ public static partial class GroundCommandHandler
         IReadOnlyList<AircraftState> others = listAircraft?.Invoke() ?? [];
         return (StandWaitBlocker(aircraft, taxi, others) is { } waitFor) ? new CommandResult(false, WaitingOnStandMessage(waitFor, others)) : null;
     }
+
+    /// <summary>
+    /// The aircraft a push waiting on its stand (<see cref="StandPresence.PushWaitsOnStand"/>) under no <c>HOLD</c> or <c>GIVEWAY</c>
+    /// waits for, the first of <see cref="AircraftGroundOps.TowWaitsFor"/> in ordinal order; null when it waits for none or is held,
+    /// where the <c>RES</c> releases the hold.
+    /// </summary>
+    private static string? PushWaitedFor(AircraftState aircraft) =>
+        (StandPresence.PushWaitsOnStandForAircraft(aircraft) && !aircraft.Ground.IsImmobile)
+            ? aircraft.Ground.TowWaitsFor.Order(StringComparer.Ordinal).First()
+            : null;
 
     /// <summary>
     /// The refusal of a <c>BREAK</c> while a <c>HOLD</c> or <c>GIVEWAY</c> keeps the aircraft waiting on its stand: the BREAK is spent

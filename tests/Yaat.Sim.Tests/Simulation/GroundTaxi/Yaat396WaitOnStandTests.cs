@@ -477,7 +477,7 @@ public class Yaat396WaitOnStandTests(ITestOutputHelper output) : Yaat396StandTes
         Send(engine, Blocker, "PUSH TE");
         CommandResult result = engine.SendCommand(Waiting, "BREAK");
         Assert.False(result.Success);
-        Assert.Equal("Unable, waiting for SWA1905", result.Message);
+        Assert.Equal("Unable, waiting for SWA1905 at 27", result.Message);
     }
 
     /// <summary>A BREAK under a HOLD once the blocker is deleted, before the next pass: nothing blocks the turn, so it asks for the RES.</summary>

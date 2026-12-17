@@ -289,9 +289,10 @@ public static class PushbackToMenu
 
     /// <summary>
     /// One Push back to… row, drawn by <see cref="PushTargetRowTemplate"/>: the target, the line under its name (the
-    /// facing chips after <c>then face</c>, the one facing as <c>faces E</c>, or the blocker with a push-anyway chip) and
-    /// the send its chips go through. Its text form, which the row's automation name uses, reads
-    /// <c>TL TE · alongside ~250 ft PUSH TE</c>, then <c> · blocked by SWA919</c> for a blocked target.
+    /// facing chips after <c>then face</c>, the one facing as <c>faces E</c>, the blocker with a push-anyway chip, or the
+    /// aircraft the push would wait on the stand for after <c>waits for</c> with the facing chips) and the send its chips go
+    /// through. Its text form, which the row's automation name uses, reads <c>TL TE · alongside ~250 ft PUSH TE</c>, then
+    /// <c> · blocked by SWA919</c> for a blocked target or <c> · waits for UAL300</c> for one whose push would wait.
     /// </summary>
     internal sealed class PushTargetRow
     {
@@ -310,6 +311,13 @@ public static class PushbackToMenu
             }
 
             IReadOnlyList<MenuPushFacing> facings = target.Facings;
+            if (target.WaitsFor is { } waits)
+            {
+                Caption = $"waits for {waits}";
+                Chips = (facings.Count > 1) ? [.. facings.Select(f => new PushTargetChip(f.Cardinal, f.Command))] : [];
+                return;
+            }
+
             if (facings.Count > 1)
             {
                 Caption = "then face";
@@ -352,6 +360,11 @@ public static class PushbackToMenu
             if (Target.BlockedBy is { } blocker)
             {
                 text.Append(" · blocked by ").Append(blocker);
+            }
+
+            if (Target.WaitsFor is { } waits)
+            {
+                text.Append(" · waits for ").Append(waits);
             }
 
             return text.ToString();

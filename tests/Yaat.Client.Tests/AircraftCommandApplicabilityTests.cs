@@ -529,17 +529,38 @@ public class AircraftCommandApplicabilityTests
     }
 
     [Theory]
-    [InlineData("Taxiing", false, true)]
-    [InlineData("Holding Short 28R", false, false)]
-    [InlineData("Following UAL1", false, false)]
-    [InlineData("Pushback", false, false)]
-    [InlineData("Holding In Position", false, false)]
-    [InlineData("Taxiing", true, false)]
-    public void CanBreakConflict_TaxiingOnly(string phase, bool surfaceShadow, bool expected)
+    [InlineData("Taxiing", false, false, true)]
+    [InlineData("Holding Short 28R", false, false, false)]
+    [InlineData("Following UAL1", false, false, false)]
+    [InlineData("Pushback", false, false, false)]
+    [InlineData("Pushback", true, false, true)]
+    [InlineData("At Parking", true, false, false)]
+    [InlineData("Holding After Pushback", false, false, false)]
+    [InlineData("Holding In Position", false, false, false)]
+    [InlineData("Taxiing", false, true, false)]
+    [InlineData("Pushback", true, true, false)]
+    public void CanBreakConflict_TaxiingOrAPushWaitingOnItsStand(string phase, bool pushWaitsOnStand, bool surfaceShadow, bool expected)
     {
         AircraftModel ac = Ac(phase, onGround: true);
+        ac.PushWaitsOnStand = pushWaitsOnStand;
         ac.IsLiveTraffic = surfaceShadow;
         Assert.Equal(expected, AircraftCommandApplicability.CanBreakConflict(ac));
+    }
+
+    [Theory]
+    [InlineData("Pushback", true, false, true)]
+    [InlineData("Pushback", false, false, false)]
+    [InlineData("At Parking", false, false, false)]
+    [InlineData("At Parking", true, false, false)]
+    [InlineData("Holding After Pushback", false, false, false)]
+    [InlineData("Pushback", true, true, false)]
+    public void CanRePushWaitingPush_OnlyAPushWaitingOnItsStand(string phase, bool pushWaitsOnStand, bool surfaceShadow, bool expected)
+    {
+        AircraftModel ac = Ac(phase, onGround: true);
+        ac.PushWaitsOnStand = pushWaitsOnStand;
+        ac.IsLiveTraffic = surfaceShadow;
+        Assert.Equal(expected, AircraftCommandApplicability.CanRePushWaitingPush(ac));
+        Assert.False(AircraftCommandApplicability.CanRePushWaitingPush(null));
     }
 
     // --- Hold short, follow and give way ---

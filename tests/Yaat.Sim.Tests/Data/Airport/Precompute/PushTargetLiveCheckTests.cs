@@ -111,8 +111,9 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
     /// <summary>
     /// A group-II CRJ2 on gate 26's group-IV <c>PUSH TC</c> plan, a B738 holding after its push parallel beside the push
     /// line: the CRJ2's own outline passes it, the group-IV envelope's would not, so the check sweeps the actual aircraft's
-    /// outline. The plan is one straight push, so the turn radius plays no part and the outline alone decides. The B738 is
-    /// not at a stand, so the verdict is the stored path's own: no other way past it is planned.
+    /// outline. The plan is one straight push, so the turn radius plays no part and the outline alone decides. The envelope's
+    /// path is planned past the B738, which may move off, and that plan waits for it
+    /// (<see cref="HeldAfterPushNeighbourOnTheStoredPath_WaitsFor"/>).
     /// </summary>
     [Fact]
     public void SmallAircraftOnLargeGroupPlan_SweepsWithItsOwnOutline()
@@ -132,7 +133,30 @@ public class PushTargetLiveCheckTests(ITestOutputHelper output)
         PushTargetLiveVerdict envelope = PushTargetLiveCheck.Check(target, Request(layout, subject, EnvelopeFootprint("IV"), others));
 
         Assert.Equal(PushTargetLiveVerdict.Clear, small);
-        Assert.Equal(PushTargetLiveVerdict.Blocked(Neighbour), envelope);
+        Assert.Equal(PushTargetLiveVerdict.WaitsFor(Neighbour), envelope);
+    }
+
+    /// <summary>
+    /// The B738 holding after its push beside gate 26's group-IV <c>PUSH TC</c> line, read with the group-IV envelope: it may
+    /// move off, so the push is planned past it as the simulation would plan it, and a plan accepted that passes it inside its
+    /// floor is one the simulation would wait on the stand for.
+    /// </summary>
+    [Fact]
+    public void HeldAfterPushNeighbourOnTheStoredPath_WaitsFor()
+    {
+        TestVnasData.EnsureInitialized();
+        AirportGroundLayout layout = PushTargetPlannerTests.Oak();
+        PushbackPose start = StartOf(Stand(layout, "26"));
+        LatLon aft = Offset(start, 180.0, BesideTheLineAftFt);
+        var beside = new PushbackPose(Offset(new PushbackPose(aft, start.NoseTrueDeg), 90.0, BesideTheLineFt), start.NoseTrueDeg);
+        NeighbourCandidate subject = Parked(Subject, GroupTwoType, start, "26");
+        List<NeighbourCandidate> others = [Parked(Neighbour, Narrowbody, beside, null) with { PhaseName = "Holding After Pushback" }];
+        PrecomputedPushTarget target = Target(PushTargetPlannerFixtures.OakEntries.Value, "26", "IV", "TC");
+
+        PushTargetLiveVerdict envelope = PushTargetLiveCheck.Check(target, Request(layout, subject, EnvelopeFootprint("IV"), others));
+
+        output.WriteLine($"{target.Command} with {Neighbour} holding beside the line: {envelope}");
+        Assert.Equal(PushTargetLiveVerdict.WaitsFor(Neighbour), envelope);
     }
 
     /// <summary>

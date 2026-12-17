@@ -63,6 +63,8 @@ internal sealed record FakeMenuAircraft : IMenuAircraft
 
     public bool AutoYieldIsFollowing => false;
 
+    public bool PushWaitsOnStand { get; init; }
+
     public bool IsDelayed => false;
 
     public bool HasQueuedPatternEntry => false;

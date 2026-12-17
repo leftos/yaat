@@ -111,6 +111,9 @@ public interface IMenuAircraft
     /// <summary>True when <see cref="AutoYieldTarget"/> is a same-edge in-trail follow rather than a converging give-way.</summary>
     bool AutoYieldIsFollowing { get; }
 
+    /// <summary>Whether the aircraft's push off its stand has not moved it yet and waits for an aircraft in its path.</summary>
+    bool PushWaitsOnStand { get; }
+
     /// <summary>
     /// True for an aircraft the scenario holds back until its spawn delay expires, which every view's menu shows a
     /// spawn-delay menu for.

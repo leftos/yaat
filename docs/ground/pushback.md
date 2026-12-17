@@ -423,7 +423,9 @@ A heading-only `PUSH FACE C` / `PUSH TAIL C` during a tow is accepted only while
 
 The push-off carries a `TugAmendment` (the goal kind, its node and taxiway, and the stand start pose) for a `Facing`, `Spot` or `TaxiwayLine` goal; the same goal is re-planned on the new facing **from the stand start pose**, so the new plan's first move is the same push-off, which keeps running, and every move behind it is replaced.
 
-After that: `Unable, pushback turn in progress`. A push to a stand is never amended (`Unable, a pushback to a stand keeps the stand's heading`); `PUSHM` carries no amendment; a `PUSHP` tow keeps its plan (`Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`); any other `PUSH` during a tow is `Unable, only face/tail amendment accepted during pushback` (a one-target `PUSHM` is the way to redirect to a single point).
+After that: `Unable, pushback turn in progress`. A push to a stand is never amended (`Unable, a pushback to a stand keeps the stand's heading`); `PUSHM` carries no amendment; a `PUSHP` tow keeps its plan (`Unable, a push past a point keeps its plan — PUSHM re-plans it, or TAXI out`); any other `PUSH` during a moving tow is `Unable, only face/tail amendment accepted during pushback` (a one-target `PUSHM` is the way to redirect to a single point).
+
+A push still waiting on its stand, and a tow held at rest mid-push, re-plan instead ([A push waiting on its stand](#a-push-waiting-on-its-stand)).
 
 ## Push past a point — `PUSHP`
 
@@ -548,6 +550,7 @@ The stand-vs-surface rule is [phases.md](../phases.md)'s: only a stand parks. `H
 | `(taxiway <X> is <n> ft away; long push)` | `TugLongPushWarning` | `PUSH <X> …` tows more than 500 ft before the aircraft is lined up on X; `<n>` is that tow, rounded to 50 ft. Accepted — the RPO may mean it — but worth checking for a mis-typed taxiway. |
 | `(<facing> is <n> ft away; facing only)` | `FacingTaxiwayIsFar` | The facing taxiway's junction lies more than 1,500 ft from where the push ends, so the facing only chose which way along X the nose points; `<n>` rounded to 50 ft. |
 | `(holds short of <callsign>)` | `TugPassesNeighbourWarning` (`TugPlanWarningKind.PassesParkedNeighbour`) | A plain push (bare `PUSH`, `PUSH <twy>`, `PUSHM`, `PUSH FACE`/`TAIL` and the mid-push amendment; not `PUSHF`/`PUSHMF`) whose planned path passes inside the floor of, or overlaps, an aircraft held or holding (after its own push, say), which may move off; and a push to a taxiway, spot or stand, or a `PUSHM`, planned past such an aircraft when no other way clears it. Accepted: the conflict detector holds the tug at the floor until the aircraft moves. One note per callsign (`AddPassedNeighbour` keeps the closest pass); the pilot's readback is unchanged. A path past an aircraft at its stand is planned round it, passed close or refused instead (the next rows). `PUSHF`/`PUSHMF` keep their `(forced: passes N ft from X)` / `(forced: overlaps X)` and gain no plain note. |
+| `(waits at the gate for <callsign>)` | `TugPassesNeighbourWarning` on a plan accepted on the stand | The push waits on its stand for an aircraft in its alley and goes by itself once it has cleared the path; see [A push waiting on its stand](#a-push-waiting-on-its-stand). A push that starts in the alley keeps `(holds short of <callsign>)`; a forced plan never says it. |
 | `(passes close to <callsign> at <stand>)` | `TugPassesCloseWarning` (`TugPlanWarningKind.PassesCloseToStand`) | A plain push (not `PUSHF`/`PUSHMF`) for which no path keeps the usual floor from an aircraft at its stand, and which passes it no closer than `TugMovePlanner.TightPassBufferFt` (10 ft). Accepted; the detector holds the tow to that smaller floor against that aircraft alone (`TugPlan.TightPasses`). It replaces a hold-short note for the same aircraft. |
 | `(ends facing <dir>, not <dir>, to clear <callsign> at <stand>)` | `TugTurnedStopWarning` (`TugPlanWarningKind.TurnedStop`, `GroundCommandHandler.TurnedStopNote`) | A push onto a taxiway moved to another stop on it, to clear an aircraft at its stand, whose nose then lies `TugMovePlanner.TurnedStopDeg` (45°) or more off the usual push's and whose 8-point compass word differs (`FacesAnotherWay`). Both words read the magnetic heading, the new facing first. A stop where the usual push ends, or a longer straight back, gives none. |
 | `(<stand> is a taxi-out stand)` | `ParkedStandDeparture` (`TaxiOutStandNote`) | A `PUSH` or `PUSHM` off a stand whose departure is `TaxiOut`; it follows the readback's own note and comes before the plan's notes. The push is made; `PUSHF` and `PUSHMF` carry no such note. |
@@ -577,6 +580,38 @@ While it waits:
 
 The pilot's clause for a blocked turn is `CommandResult.PilotRemark` (`GroundCommandHandler.BlockedTurnRemark`): it ends the whole transmission, after every other command of the line, `, we're blocked by the aircraft at gate 27, we'll wait` (spoken "at gate two seven", the stand named as the ready-to-taxi call names it, `PilotResponder.DescribeReadyToTaxiLocation`), and every block result carries it. A `TAXIAUTO` has no pilot readback and carries none.
 
+### A push waiting on its stand
+
+A push that must wait for an aircraft in its alley waits on the stand instead of starting and stopping part-way. The phase stays `PushbackPhase` (the client's menu gates key on the name); `StandPresence.PushWaitsOnStand` is true while the stand push-off has not moved the aircraft and it is at rest, and `StandPresence.PushWaitsOnStandForAircraft` while it also has a wait list.
+
+To every other aircraft it is a parked one at its stand (`PhaseNameSeenByOthers`, `TargetSpeedSeenByOthers`, `IsParkedOrHeld`, `Classify`, `IsParkedAtStandOrAfterPush`), and its stand stays its own until it moves. `StandPresence.IsStillOnStand` is unchanged: the command-side readers that count a waiting push as on its stand add `PushWaitsOnStand` explicitly.
+
+`GroundConflictDetector.PushStandWait.cs` (`JudgePushStandWaits`, `PushStandWaitsFor`) runs right after the taxi wait in `HoldAircraftWaitingOnStands`; both waits judge the state at the start of the pass.
+
+The wait is a stored list set at acceptance (`AircraftGroundOps.TowWaitsFor`, seeded from the planner's `TugPassesNeighbourWarning` callsigns) plus a live test of the whole push path: the path is simulated at `TugMovePlanner.StepFt` and cached per phase by pose and move list (never snapshotted), a listed aircraft's remaining route is swept as chords every 10 ft at the floor alone, and its live pose is judged with the tow's row clearance.
+
+A listed aircraft stays listed while what is left of its path (its remaining move, each judged with its own kind) comes into the push path. The push holds at 0 while the list is not empty and goes by itself once the aircraft have taxied clear of the whole path. A forced tow (`PUSHF`) is never judged.
+
+Off the stand the two never block each other: an on-stand push whose list names a pushing aircraft is that aircraft's tie-break loser, and a push drops a pusher from its wait when that pusher's outline stop names it.
+
+- **Readback.** A push accepted on its stand whose plan waits for an aircraft adds `(waits at the gate for <callsign>)`; one that starts in the alley keeps `(holds short of <callsign>)`. A forced plan never says "waits at the gate".
+- **Status and label.** The status reads "waiting to push" (`AircraftStatusDescriber`), "pushing back" once it moves; the arrow label is the existing yield target ("→UAL300").
+- **`RES`** is refused with the existing "Unable, waiting for <callsign>[ at <stand>]", naming the first waited-for callsign in ordinal order.
+- **`BREAK`** starts it for 15 s (`PushbackPhase` accepts it); once the push has moved its wait is over for good.
+- **`PUSHF`** replaces it with a forced push planned from the stand. Any other `PUSH` form (`PUSH`, `PUSH <twy>`, `PUSH $<spot>`, `PUSH <stand>`) is accepted and re-planned from the stand round every parked aircraft, a late-parked one included. `PUSHM` is planned from the stand, a `TAXI` leaves from it, `PUSHP` and `ParkedStandDeparture` are unchanged.
+- **Late-parked.** An aircraft that parks at a stand inside the push path after the push was accepted (the plan recorded its judged neighbours in `AircraftGroundOps.TowJudgedNeighbours`, each with its stand, and one counts as judged only while still at it) is added to the wait list, so the hold, status, `RES` refusal and arrow apply and nothing re-plans; the push resumes when it leaves the path.
+
+  The RPO is warned once per parked callsign per tow (`TowHeldWarnings`, never during a `BREAK`): "{pusher} is held at {pusherStand} for {parked}, which parked at {parkedStand} in its push path: give {pusher} a new PUSH". A late-parked aircraft that is itself a push waiting on its stand is not listed.
+
+  One given a `TAXI` whose turn the push blocks waits on its stand naming the push ("the turn is blocked by {P} at {stand}": `FindStandTurnBlocker` counts a push that has not moved), and both stay until the RPO gives one of them a `PUSH`.
+- **A tow already moving** that is stopped by its outline rule for a late-parked aircraft is held at 0 and gets one amber warning through its `PendingWarnings`: "{mover} is held short of {waiting} at {waitingStand}, which waits at its gate: give {mover} a new PUSH, BREAK or PUSHF" (without the stand when the waiting aircraft has none).
+
+  A tow held there at rest (`PushbackPhase.IsHeldMidPush`: it has moved, `SpeedLimit` 0, at rest) takes any new `PUSH` form, re-planned from where it stands round every parked aircraft with `PreviousKind` as a `PUSHM` redirect has, and is refused with the reason when no plan exists from there; a re-plan that does not end on a stand records no stand.
+
+  A moving tow, and an unmoved push off a stand that is not waiting, keep "Unable, only face/tail amendment accepted during pushback".
+- **Client.** `AircraftDto.PushWaitsOnStand` reaches `AircraftModel` and `IMenuAircraft`; the pushback menu offers "Ignore ground conflicts (15 s)" (`BREAK`) and a bare "Push back" for a waiting push only, see [client-context-menus.md](../client-context-menus.md).
+- **Menu live check.** `PushTargetLiveCheck` gives a push the sim accepts and that waits the outcome `WaitsFor(callsign)`: the Push back to… row reads "waits for <callsign>", is not dimmed, has no "push anyway" chip and sends the plain push. AI Ground treats it as blocked and keeps standing by.
+
 ## Parked neighbours — the outline rule in `GroundConflictDetector`
 
 A tug-moved aircraft (push or pull) against a **parked or held** neighbour is judged by sweeping its `GroundOutline` — a cross of the fuselage segment (extended 30 ft ahead of the nose tip for the tug on a pull, which overstates a towbar rig by ~15 ft since the 30–40 ft figure is measured from the nose gear; conservative), the wing at the reference point and a tailplane 40 % of the span wide at the tail — along `RemainingPath` against the neighbour's outline.
@@ -591,7 +626,7 @@ The segments have no width, so a modelled 25 ft is about 19 ft of skin clearance
 
   Off OAK 26 a B738 pushed straight back passes a B738 on staggered 27 at a 6.5 ft row gap, under `RowAnchorMinFt`, so the floor stays at 24.5 ft and `PUSH TE` / `PUSH TC` are held about 25.8 ft from the neighbour. The push menu fades both as blocked by it, and their "push anyway" chip sends `PUSHF`, the RPO's override. 7110.65 §3-7-2 NOTE 2 and AIM 2-3-4.b.1 set no ramp-tow wingtip minimum; the floor's 10 ft and 25 ft are Table 5-1's. The 25 ft of the detector's passing-abeam readers (`RequiredLateralClearanceFt`, the nose and tail clearance) stays a judgement call.
 
-  Real OAK 26/27 spacing for two B738s is unverified: 123.9 ft centre to centre is less than span plus Annex 14's stand clearance, so the vNAS stand points may be the oddity (`PushTargetLiveCheckHoldTests.Oak_Gate26_PushTe_B738OnGate27_HeldAsTheLiveCheckSays` and its `PushTc` twin pin the hold).
+  Real OAK 26/27 spacing for two B738s is unverified: 123.9 ft centre to centre is less than span plus Annex 14's stand clearance, so the vNAS stand points may be the oddity (`PushTargetLiveCheckHoldTests.Oak_Gate26_PushTe_B738OnGate27_CompletesAsTheLiveCheckSays` and its `PushTc` twin pin the hold).
 
   The floor is anchored to the **move's start pose**, not the live one: a floor that followed the mover down ratcheted it into contact a foot at a time. Neighbouring stands usually start closer than 25 ft, and a move that never closes on them passes.
 - **Tight pass.** A tow accepted past an aircraft at its stand at the smaller margin (`TugPlan.TightPasses`, see the planner) carries that aircraft's callsign on `AircraftGroundOps.TowTightPasses`, set when the tow is installed or re-planned mid-push, cleared with the row anchor when the tow ends and snapshotted (`AircraftGroundOpsDto.TowTightPasses`).

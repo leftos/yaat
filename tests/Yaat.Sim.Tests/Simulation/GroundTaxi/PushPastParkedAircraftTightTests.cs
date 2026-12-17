@@ -243,12 +243,36 @@ public class PushPastParkedAircraftTightTests(ITestOutputHelper output)
             engine.TickOneSecond();
         }
 
+        IReadOnlyDictionary<string, string?> judged = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(
+            interrupted.Pusher.Ground.TowJudgedNeighbours
+        );
+        Assert.Contains(TightNeighbour, judged);
         string json = JsonSerializer.Serialize(engine.CaptureSnapshot(), RecordingJsonOptions.Default);
         engine.RestoreFromSnapshot(Assert.IsType<StateSnapshotDto>(JsonSerializer.Deserialize<StateSnapshotDto>(json, RecordingJsonOptions.Default)));
         AircraftState restored = Aircraft(engine, interrupted.Pusher.Callsign);
         Assert.NotSame(interrupted.Pusher, restored);
         Assert.Equal([TightNeighbour], restored.Ground.TowTightPasses);
         Assert.True(restored.Ground.TowTightPasses.Contains("fft1581"), "the restored set reads case");
+        Assert.Equal(
+            judged.OrderBy(n => n.Key, StringComparer.Ordinal),
+            Assert
+                .IsAssignableFrom<IReadOnlyDictionary<string, string?>>(restored.Ground.TowJudgedNeighbours)
+                .OrderBy(n => n.Key, StringComparer.Ordinal)
+        );
+
+        // One aircraft judged off a stand and one at a stand: each comes back with its own stand, the callsign read ignoring case.
+        var ops = new AircraftGroundOps();
+        ops.SetTowJudgedNeighbours([new TugJudgedNeighbour("SKW1", StandName: null), new TugJudgedNeighbour("ual2", "D1")]);
+        string opsJson = JsonSerializer.Serialize(ops.ToSnapshot(), RecordingJsonOptions.Default);
+        AircraftGroundOpsDto opsDto = Assert.IsType<AircraftGroundOpsDto>(
+            JsonSerializer.Deserialize<AircraftGroundOpsDto>(opsJson, RecordingJsonOptions.Default)
+        );
+        IReadOnlyDictionary<string, string?> stands = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string?>>(
+            AircraftGroundOps.FromSnapshot(opsDto, layout: null).TowJudgedNeighbours
+        );
+        Assert.Equal(2, stands.Count);
+        Assert.Null(Assert.Contains("SKW1", stands));
+        Assert.Equal("D1", Assert.Contains("UAL2", stands));
 
         Assert.Equal(liveSeconds, MidTowSecond + SecondsToEnd(engine, restored.Callsign));
         double apartFt = GeoMath.DistanceNm(live.Pusher.Position, restored.Position) * GeoMath.FeetPerNm;
@@ -264,6 +288,7 @@ public class PushPastParkedAircraftTightTests(ITestOutputHelper output)
             JsonSerializer.Deserialize<AircraftGroundOpsDto>(json, RecordingJsonOptions.Default)
         );
         Assert.Empty(AircraftGroundOps.FromSnapshot(old, layout: null).TowTightPasses);
+        Assert.Null(AircraftGroundOps.FromSnapshot(old, layout: null).TowJudgedNeighbours);
     }
 
     [Fact]

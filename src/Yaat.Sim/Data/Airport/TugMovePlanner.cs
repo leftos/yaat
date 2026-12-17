@@ -266,10 +266,21 @@ public sealed record TugParkedNeighbour
     /// </summary>
     public required bool AtStand { get; init; }
 
+    /// <summary>Its move is a tug pull, so a tug and towbar lead its nose.</summary>
+    public required bool TowedNoseFirst { get; init; }
+
     /// <summary>How a refusal names it: the callsign, with the stand when it is on one.</summary>
     /// <returns>For example <c>SKW3398 at D1</c>.</returns>
     public string Describe() => StandName is { } stand ? $"{Callsign} at {stand}" : Callsign;
 }
+
+/// <summary>
+/// One aircraft a tug plan was judged against (<see cref="TugPlan.JudgedNeighbours"/>): its callsign, and the stand it stood on
+/// then (<see cref="TugParkedNeighbour.StandName"/>), or null when it was on none.
+/// </summary>
+/// <param name="Callsign">Its callsign.</param>
+/// <param name="StandName">The stand it stood on when the plan was made, or null when it was on none.</param>
+public sealed record TugJudgedNeighbour(string Callsign, string? StandName);
 
 /// <summary>What to plan: where the aircraft is, what it is, and where the tug is to take it.</summary>
 public sealed record TugRequest
@@ -567,6 +578,14 @@ public sealed record TugPlan(
     /// against these alone (<see cref="AircraftGroundOps.TowTightPasses"/>). Empty for every other plan.
     /// </summary>
     public required IReadOnlyList<string> TightPasses { get; init; }
+
+    /// <summary>
+    /// Every aircraft parked or held the plan was judged against, each with the stand it stood on: the request's
+    /// <see cref="TugRequest.ParkedNeighbours"/> and <see cref="TugRequest.DistantNeighbours"/>. An aircraft that parks at a stand
+    /// after the tow was accepted is not among them by callsign and stand (<see cref="AircraftGroundOps.TowJudgedNeighbours"/>).
+    /// Empty for a plan judged against no aircraft.
+    /// </summary>
+    public required IReadOnlyList<TugJudgedNeighbour> JudgedNeighbours { get; init; }
 }
 
 /// <summary>How a bare <c>PUSH &lt;taxiway&gt;</c> reaches the taxiway (<see cref="TugPlanBuilder.AcrossAngleDeg"/> splits the two).</summary>
@@ -1931,6 +1950,12 @@ internal sealed class TugPlanBuilder
             TaxiwayApproach = _taxiwayApproach,
             ForcedOverrides = ForcedOverrides(),
             TightPasses = tightPasses,
+            JudgedNeighbours =
+            [
+                .. _request
+                    .ParkedNeighbours.Concat(_request.DistantNeighbours)
+                    .Select(n => new TugJudgedNeighbour(n.Callsign, n.AtStand ? n.StandName : null)),
+            ],
         };
     }
 
@@ -2706,7 +2731,9 @@ internal sealed class TugPlanBuilder
     /// <summary>The request's parked neighbours, and those of the distant ones the flown path comes within reach of.</summary>
     private IEnumerable<TugParkedNeighbour> NeighboursInReach(IReadOnlyList<TugMoveTrace> traces) =>
         _request.ParkedNeighbours.Concat(
-            _request.DistantNeighbours.Where(n => TugParkedNeighbours.IsWithinReachOfPath(_request.Footprint, traces, n.Position, n.Footprint))
+            _request.DistantNeighbours.Where(n =>
+                TugParkedNeighbours.IsWithinReachOfPath(_request.Footprint, traces, n.Position, n.Footprint, n.TowedNoseFirst)
+            )
         );
 
     /// <summary>

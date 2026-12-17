@@ -58,7 +58,10 @@ public sealed class QuickCommandSimAcceptanceTests
         AssertAccepted(ground.Engine.SendCommand(Pusher, "PUSHM $7A $7B"), "PUSHM during Pushback");
     }
 
-    /// <summary>A push already under way takes only a facing or tail amendment, so Push back to… stays off the Pushing back list.</summary>
+    /// <summary>
+    /// A push already under way takes only a facing or tail amendment, so Push back to… stays off the Pushing back list; a push still
+    /// waiting on its stand for an aircraft in its path is re-planned by a new PUSH instead (the bare Push back item offers it).
+    /// </summary>
     [Fact]
     public void PushbackTo_DuringThePush_IsRefused()
     {

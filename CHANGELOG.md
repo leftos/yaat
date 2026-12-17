@@ -6,6 +6,10 @@
 
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
 
+### Fixed
+
+- A push with an aircraft in its path now waits at the gate, reads "waiting to push", and starts once the path clears.
+
 ## v0.21.6-beta [2026/12/16]
 
 ### Highlights

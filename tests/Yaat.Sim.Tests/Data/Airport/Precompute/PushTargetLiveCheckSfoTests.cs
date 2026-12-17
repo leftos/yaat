@@ -1,12 +1,15 @@
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Precompute;
+using Yaat.Sim.Phases.Ground;
 using static Yaat.Sim.Tests.Data.Airport.Precompute.PushTargetLiveCheckFixtures;
 
 namespace Yaat.Sim.Tests.Data.Airport.Precompute;
 
 /// <summary>
-/// The live check of SFO gate D2's stored targets: the GC 28/01 field case and an aircraft held near a path's end.
+/// The live check of SFO gate D2's stored targets: the GC 28/01 field case, an aircraft held near a path's end, and one held
+/// in the alley that the live push waits for.
 /// </summary>
 public class PushTargetLiveCheckSfoTests(ITestOutputHelper output)
 {
@@ -75,10 +78,11 @@ public class PushTargetLiveCheckSfoTests(ITestOutputHelper output)
     /// <summary>
     /// SFO D2's group-V <c>PUSH $5A</c>, a 554 ft stand-to-spot move: an aircraft held on the taxilane just ahead of the
     /// tug where the move ends, more than <see cref="TugParkedNeighbours.RangeFt"/> from the stand (so the live push
-    /// planner's neighbour list leaves it out), is within reach of the path and blocks the target.
+    /// planner's neighbour list leaves it out), is within reach of the path; the push planned past it passes it inside its
+    /// floor, and the aircraft may move off, so the push waits for it.
     /// </summary>
     [Fact]
-    public void HeldAircraftOnTheTaxilaneNearThePathEnd_BlocksTheTarget()
+    public void HeldAircraftOnTheTaxilaneNearThePathEnd_ThePushWaitsForIt()
     {
         TestVnasData.EnsureInitialized();
         AirportGroundLayout layout = PushTargetPlannerTests.Sfo();
@@ -100,6 +104,60 @@ public class PushTargetLiveCheckSfoTests(ITestOutputHelper output)
 
         PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(spot5A, Request(layout, subject, envelope, [held]));
 
-        Assert.Equal(PushTargetLiveVerdict.Blocked(Neighbour), verdict);
+        Assert.Equal(PushTargetLiveVerdict.WaitsFor(Neighbour), verdict);
+    }
+
+    /// <summary>
+    /// The live check and the simulation agree on a push that waits: UAL300 pushed off D3 holds in the alley, and D2's
+    /// <c>PUSH $5A</c> for the B737 on D2 (group III, as the B738) is checked as waiting for it, while the same live push is
+    /// accepted and waits on the stand naming it.
+    /// </summary>
+    [Fact]
+    public void HeldInTheAlleyAfterItsPush_D2Spot5A_WaitsForItAsTheSimulationDoes()
+    {
+        if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, "UAL462", "B737", "D2");
+        pusher.Ground.ParkingSpot = "D2";
+        AircraftState holder = SfoGroundHarness.SpawnParked(ground, "UAL300", "B38M", "D3");
+        holder.Ground.ParkingSpot = "D3";
+        CommandResult first = ground.Engine.SendCommand(holder.Callsign, "PUSH");
+        Assert.True(first.Success, first.Message);
+        for (int t = 0; (t < 300) && (holder.Phases?.CurrentPhase is not HoldingAfterPushbackPhase); t++)
+        {
+            ground.Engine.TickOneSecond();
+        }
+
+        Assert.IsType<HoldingAfterPushbackPhase>(holder.Phases?.CurrentPhase);
+        PrecomputedPushTarget spot5A = Target(SfoD2Entries.Value, "D2", GroupOf(Narrowbody), "5A");
+        var request = new PushTargetLiveCheckRequest
+        {
+            Layout = ground.Layout,
+            Subject = NeighbourCandidate.From(pusher),
+            Actual = AircraftFootprint.FromType(pusher.AircraftType),
+            Others = NeighbourCandidate.OnGround(ground.Engine.World.GetSnapshot()),
+            Replans = new PushReplanMemo(),
+        };
+        PushTargetLiveVerdict verdict = PushTargetLiveCheck.Check(spot5A, request);
+
+        CommandResult push = ground.Engine.SendCommand(pusher.Callsign, spot5A.Command);
+        LatLon start = pusher.Position;
+        for (int t = 0; t < 30; t++)
+        {
+            ground.Engine.TickOneSecond();
+        }
+
+        double movedFt = GeoMath.DistanceNm(start, pusher.Position) * GeoMath.FeetPerNm;
+        output.WriteLine(
+            $"{spot5A.Command}: live check {verdict}; push {push.Success} \"{push.Message}\"; "
+                + $"moved {movedFt:F1} ft, yields to {pusher.Ground.AutoYieldTarget ?? "-"}"
+        );
+        Assert.True(push.Success, push.Message);
+        Assert.True(movedFt < 0.1, $"the push left the stand by {movedFt:F1} ft");
+        Assert.Equal(holder.Callsign, pusher.Ground.AutoYieldTarget);
+        Assert.Equal(PushTargetLiveVerdict.WaitsFor(holder.Callsign), verdict);
     }
 }

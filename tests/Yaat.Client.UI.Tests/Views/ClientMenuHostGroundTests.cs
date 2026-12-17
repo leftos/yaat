@@ -37,6 +37,12 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
     /// <summary>The B738 parked on gate 27, beside gate 26's pushes onto TE and TC.</summary>
     internal const string Gate27Neighbour = "SWA27";
 
+    /// <summary>The B738 holding after its push behind gate 26.</summary>
+    private const string HeldNeighbour = "N9HLD";
+
+    /// <summary>How far behind gate 26 the held B738 stands, feet: clear of the jet on the stand, inside its pushes.</summary>
+    private const double HeldBehindFt = 250.0;
+
     /// <summary>The A320 parked on stand 9, which leaves an A333 on stand 7 no way onto S.</summary>
     internal const string Stand9Neighbour = "FFT2196";
 
@@ -309,16 +315,22 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
             .. live
                 .Targets.Select(t => (Target: t, Verdict: PushTargetLiveCheck.Check(t, request)))
                 .Where(v => v.Verdict.Outcome != PushTargetLiveOutcome.Unflyable)
-                .Select(v => new PushTargetRowKey(v.Target.Kind.ToString(), v.Target.Command, v.Target.PathLengthFt, v.Verdict.BlockerCallsign)),
+                .Select(v => new PushTargetRowKey(
+                    v.Target.Kind.ToString(),
+                    v.Target.Command,
+                    v.Target.PathLengthFt,
+                    v.Verdict.BlockerCallsign,
+                    v.Verdict.WaitsForCallsign
+                )),
         ];
     }
 
     /// <summary>The list's targets as <see cref="PushTargetRowKey"/>s, in list order.</summary>
     internal static List<PushTargetRowKey> RowKeys(PushTargetList list) =>
-        [.. list.Targets.Select(t => new PushTargetRowKey(t.Kind.ToString(), t.Command, t.PathLengthFt, t.BlockedBy))];
+        [.. list.Targets.Select(t => new PushTargetRowKey(t.Kind.ToString(), t.Command, t.PathLengthFt, t.BlockedBy, t.WaitsFor))];
 
-    /// <summary>What a push-target row is compared by: its kind, command, planned length and blocker.</summary>
-    internal sealed record PushTargetRowKey(string Kind, string Command, double PathLengthFt, string? BlockedBy);
+    /// <summary>What a push-target row is compared by: its kind, command, planned length, blocker and the aircraft it waits for.</summary>
+    internal sealed record PushTargetRowKey(string Kind, string Command, double PathLengthFt, string? BlockedBy, string? WaitsFor);
 
     /// <summary>A seed keyed current fills the list at once, not computing; the live plan still follows.</summary>
     [AvaloniaFact]
@@ -387,6 +399,23 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
 
         await list.Settled.WaitAsync(SettleHangGuard, TestContext.Current.CancellationToken);
         Assert.Null(Assert.Single(list.Targets, t => t.Command == "PUSH TE").BlockedBy);
+    }
+
+    /// <summary>
+    /// A B738 holding after its push behind gate 26 may move off: the push the check plans past it and would wait for it
+    /// ends as a row that waits for it, not a blocked one.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task PushbackTargets_HeldNeighbourThePushWaitsFor_EndsWaitingForIt()
+    {
+        using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
+        (_, _, ClientMenuHost host) = AtGate26(_seedCopy.NewSeed(), HeldBehind(Gate26, HeldNeighbour, HeldBehindFt));
+
+        PushTargetList list = host.GetPushbackTargets(Callsign);
+
+        await list.Settled.WaitAsync(SettleHangGuard, TestContext.Current.CancellationToken);
+        string rows = string.Join("; ", list.Targets.Select(t => $"{t.Command} blocked={t.BlockedBy ?? "-"} waits={t.WaitsFor ?? "-"}"));
+        Assert.True(list.Targets.Any(t => (t.WaitsFor == HeldNeighbour) && (t.BlockedBy is null)), rows);
     }
 
     [AvaloniaFact]
@@ -1887,6 +1916,21 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
         (AircraftModel Target, MainViewModel Main, ClientMenuHost Host) at = AtStand("7", seed, neighbour);
         at.Target.AircraftType = "A333";
         return at;
+    }
+
+    /// <summary>
+    /// A B738 holding after its push <paramref name="feet"/> straight behind the named OAK stand, facing the stand's heading.
+    /// </summary>
+    private static AircraftModel HeldBehind(string standName, string callsign, double feet)
+    {
+        AircraftModel parked = ParkedAt(standName, callsign);
+        AircraftModel held = GroundAircraft(
+            callsign,
+            "Holding After Pushback",
+            GeoMath.ProjectPoint(parked.Position, new TrueHeading(parked.Heading.Degrees + 180.0), feet / GeoMath.FeetPerNm)
+        );
+        held.Heading = parked.Heading;
+        return held;
     }
 
     /// <summary>A B738 parked on the named OAK stand on its heading, at parking with its parking spot named.</summary>

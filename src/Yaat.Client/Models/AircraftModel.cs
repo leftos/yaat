@@ -1143,6 +1143,13 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
     private bool _autoYieldIsFollowing;
 
     /// <summary>
+    /// Whether the aircraft's push off its stand has not moved it yet and waits for an aircraft in its path. Drives the
+    /// "waiting to push" ground state and the BREAK leaf on the pushback menu.
+    /// </summary>
+    [ObservableProperty]
+    private bool _pushWaitsOnStand;
+
+    /// <summary>
     /// 1-based position in the departure line at this aircraft's runway hold-short node, or 0 when not
     /// in a countable line. Computed server-side by <see cref="Yaat.Sim.RunwayDepartureQueue"/>; drives
     /// the "#N" ground-datablock callsign suffix.
@@ -1744,6 +1751,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             HoldYieldTarget = dto.HoldYieldTarget,
             AutoYieldTarget = dto.AutoYieldTarget,
             AutoYieldIsFollowing = dto.AutoYieldIsFollowing,
+            PushWaitsOnStand = dto.PushWaitsOnStand,
             RunwayQueuePosition = dto.RunwayQueuePosition,
             RunwayQueueRunway = dto.RunwayQueueRunway,
             RunwayQueueIntersection = dto.RunwayQueueIntersection,
@@ -1939,6 +1947,7 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
         HoldYieldTarget = dto.HoldYieldTarget;
         AutoYieldTarget = dto.AutoYieldTarget;
         AutoYieldIsFollowing = dto.AutoYieldIsFollowing;
+        PushWaitsOnStand = dto.PushWaitsOnStand;
         RunwayQueuePosition = dto.RunwayQueuePosition;
         RunwayQueueRunway = dto.RunwayQueueRunway;
         RunwayQueueIntersection = dto.RunwayQueueIntersection;

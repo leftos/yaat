@@ -242,6 +242,18 @@ public class GroundMovementMenuTests
         Assert.Contains("Push route…", headers);
     }
 
+    // A push still waiting on its stand for an aircraft in its path takes a new PUSH, so the bare Push back item is offered; the
+    // face items, Push back to… and Push route… plan from a parked aircraft and stay off. A push not waiting offers no push entry.
+    [AvaloniaTheory]
+    [InlineData(true, "Push back")]
+    [InlineData(false)]
+    public void GroundMenu_PushWaitingOnItsStand_OffersOnlyTheBarePushBack(bool pushWaitsOnStand, params string[] expected)
+    {
+        AircraftModel ac = GroundAircraft("UAL100", "Pushback", held: false);
+        ac.PushWaitsOnStand = pushWaitsOnStand;
+        Assert.Equal(expected, Headers(BuildGroundMenu(ac)).Where(IsPushEntry));
+    }
+
     // The pushback block's Parking position and the Hold position both build Follow… submenus. Widening the
     // pushback gate must not let a "Holding After Pushback" aircraft collect one from each.
     [AvaloniaTheory]

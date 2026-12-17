@@ -1470,6 +1470,10 @@ public record AircraftDto
     // give-way ("Yielding to"). Drives the right-click menu wording.
     public bool AutoYieldIsFollowing { get; init; } = false;
 
+    // True when the aircraft's push off its stand has not moved it yet and waits for an aircraft in its path
+    // (StandPresence.PushWaitsOnStandForAircraft). Drives the "waiting to push" ground state and the BREAK leaf.
+    public bool PushWaitsOnStand { get; init; } = false;
+
     // Runway being crossed during CrossingRunwayPhase (e.g. "28R/10L"). Distinct from
     // AssignedRunway which holds the aircraft's departure / destination runway —
     // those differ when an aircraft taxis across one runway to reach a different
@@ -1975,7 +1979,8 @@ public sealed record ScenarioExportFlagDto(string Callsign, string Reason);
 /// (<see cref="ActivePosition"/>), null when the server does not find its config entry, and the most characters the facility's
 /// STARS scratchpads hold (<see cref="ScratchpadMaxLength"/>, 3 or 4); 0 from a room restored from an older checkpoint.
 /// <see cref="NoStarsDisplay"/> marks the config of a position with no STARS display — a facility with no STARS configuration
-/// (an ERAM sector), or a student position with no TCP: it names the active position only, so the scope keeps its maps; false for a STARS facility and from an older server or checkpoint.
+/// (an ERAM sector), or a student position with no TCP: it names the active position only, so the scope keeps its maps; false
+/// for a STARS facility and from an older server or checkpoint.
 /// </summary>
 public record PositionDisplayConfigDto(
     List<int?> MapGroupMapIds,

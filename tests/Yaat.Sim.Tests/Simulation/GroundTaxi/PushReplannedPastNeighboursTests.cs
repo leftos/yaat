@@ -107,14 +107,17 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
         double apartFt = GeoMath.DistanceNm(pusher.Position, holder.Position) * GeoMath.FeetPerNm;
         Assert.True(apartFt <= TugParkedNeighbours.RangeFt, $"test setup: {Other} holds {apartFt:F0} ft from the start");
 
+        LatLon start = pusher.Position;
         CommandResult push = Send(ground, "PUSH $5A");
         Assert.True(push.Success, push.Message);
-        Assert.Contains("(holds short of UAL300)", push.Message);
+        Assert.Contains("(waits at the gate for UAL300)", push.Message);
         AssertPilotNamesNoOther(pusher, push, "PUSH $5A");
 
         TickUntil(ground, () => (pusher.Ground.AutoYieldTarget == Other) && (pusher.GroundSpeed < 0.1));
         Assert.IsType<PushbackPhase>(pusher.Phases?.CurrentPhase);
         Assert.Equal(Other, pusher.Ground.AutoYieldTarget);
+        double movedFt = GeoMath.DistanceNm(start, pusher.Position) * GeoMath.FeetPerNm;
+        Assert.True(movedFt < 0.1, $"left the stand by {movedFt:F1} ft while it waits");
 
         CommandResult taxi = ground.Engine.SendCommand(Other, "TAXI A");
         Assert.True(taxi.Success, taxi.Message);
@@ -748,6 +751,7 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
             Footprint = AircraftFootprint.FromType(Type),
             StandName = standName,
             AtStand = standName is not null,
+            TowedNoseFirst = false,
         };
 
     private static TugRequest Past(TugRequest request, List<TugParkedNeighbour> about)

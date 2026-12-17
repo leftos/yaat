@@ -374,7 +374,7 @@ public class AircraftMenuBuilderTests
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
         var host = new RecordingMenuHost("");
         host.GroundTraffic.Add(RecordingMenuHost.ParkedRow("SWA602"));
-        host.PushbackTargets = PushTargetList.Ready([new MenuPushTarget(MenuPushTargetKind.Taxilane, "TE", null, 140, "PUSH TE", [], null)]);
+        host.PushbackTargets = PushTargetList.Ready([new MenuPushTarget(MenuPushTargetKind.Taxilane, "TE", null, 140, "PUSH TE", [], null, null)]);
         host.PresetTaxiChoices.Add(RecordingMenuHost.PresetRow("Via B", "TAXI B 30"));
 
         List<string> atParking = Grouped(AllCommandsItem(Build(Fixture("at-parking"), host, _ => [])));
@@ -390,7 +390,7 @@ public class AircraftMenuBuilderTests
         using IDisposable navScope = NavigationDatabase.ScopedOverride(MenuGoldenFixtures.EnsureNavData());
         var host = new RecordingMenuHost("")
         {
-            PushbackTargets = PushTargetList.Ready([new MenuPushTarget(MenuPushTargetKind.Taxilane, "TE", null, 140, "PUSH TE", [], null)]),
+            PushbackTargets = PushTargetList.Ready([new MenuPushTarget(MenuPushTargetKind.Taxilane, "TE", null, 140, "PUSH TE", [], null, null)]),
         };
         host.PresetTaxiChoices.Add(RecordingMenuHost.PresetRow("Via B", "TAXI B 30"));
 

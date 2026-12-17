@@ -449,12 +449,14 @@ public class GroundCommandHandlerTests
 
         GroundNode d1 = layout.FindParkingByName("D1") ?? throw new InvalidOperationException("SFO gate D1 missing");
         PushbackCommand cmd = Assert.IsType<PushbackCommand>(CommandParser.Parse($"PUSH #{d1.Id}").Value);
+        string? startingStand = ac.Ground.ParkingSpot;
 
         CommandResult result = GroundCommandHandler.TryPushback(ac, cmd, layout, null, ActiveRunways.Empty);
 
         Assert.True(result.Success, result.Message);
         Assert.IsType<AtParkingPhase>(ac.Phases!.Phases[^1]);
-        Assert.Equal("D1", ac.Ground.ParkingSpot);
+        Assert.Equal(startingStand, ac.Ground.ParkingSpot);
+        Assert.Equal(new ParkingSpotChange("D1"), Assert.IsType<PushbackPhase>(ac.Phases.Phases[0]).ParkingSpotOnFirstMove);
     }
 
     /// <summary><c>PUSH #node</c> naming a spot's node ends holding on the spot, the stand left behind.</summary>
@@ -474,7 +476,8 @@ public class GroundCommandHandlerTests
 
         Assert.True(result.Success, result.Message);
         Assert.IsType<HoldingAfterPushbackPhase>(ac.Phases!.Phases[^1]);
-        Assert.Null(ac.Ground.ParkingSpot);
+        Assert.Equal("D2", ac.Ground.ParkingSpot);
+        Assert.Equal(new ParkingSpotChange(null), Assert.IsType<PushbackPhase>(ac.Phases.Phases[0]).ParkingSpotOnFirstMove);
     }
 
     /// <summary>

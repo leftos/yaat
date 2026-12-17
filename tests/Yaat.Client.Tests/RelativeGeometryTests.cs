@@ -129,6 +129,15 @@ public class RelativeGeometryTests
     }
 
     [Fact]
+    public void GroundStateColumn_APushWaitingOnItsStand_ReadsWaitingToPush()
+    {
+        AircraftModel waiting = Ground("SWA1", "Pushback", parkingSpot: "24", taxiway: "");
+        waiting.PushWaitsOnStand = true;
+
+        Assert.Equal("waiting to push · gate 24", RelativeGeometry.GroundStateColumn(waiting, ahead: true));
+    }
+
+    [Fact]
     public void DescribeGround_FormatsTheMockLine()
     {
         AircraftModel selected = Ground("SWA602", "Taxiing", parkingSpot: "", taxiway: "W");

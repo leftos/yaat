@@ -1313,6 +1313,14 @@ public sealed class PushbackPhaseDto : PhaseDto
     public double? PendingPushedFromLatitude { get; init; }
     public double? PendingPushedFromLongitude { get; init; }
 
+    /// <summary>
+    /// On a stand push-off that has not moved yet: the stand the aircraft is recorded at once it moves
+    /// (<see cref="PushbackPhase.ParkingSpotOnFirstMove"/>). Optional — absent when there is none, and a snapshot written
+    /// before the member existed restores the change as already made.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ParkingSpotChangeDto? ParkingSpotOnFirstMove { get; init; }
+
     // The pre-tug-move fields, under their original JSON names. Read only by PushbackPhase.FromSnapshot to restore
     // a snapshot written before tug moves; never written.
 
@@ -2664,4 +2672,11 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only when set, and absent reads as
     /// false, so a snapshot taken before it existed needs no migration.</summary>
     public bool? ControllerAltitude { get; init; }
+}
+
+/// <summary>The stand a stand push-off records the aircraft at once it moves (<see cref="ParkingSpotChange"/>).</summary>
+public sealed class ParkingSpotChangeDto
+{
+    /// <summary>The stand's name, or null when the tow ends anywhere but a stand.</summary>
+    public string? StandName { get; init; }
 }

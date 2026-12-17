@@ -322,6 +322,9 @@ _Avoid_: check-in (a check-in is the call on a frequency change), initial contac
 A takeoff from a taxiway's hold line on the runway, short of the full runway length, in place of the runway end's entry. A `CTO` given while holding short of a taxiway makes one: the aircraft is re-cleared onto that taxiway to the runway's hold line on it, and the readback names it ("cleared for takeoff runway 28R at echo"). A taxiway that does not reach the assigned runway keeps the hold (`TaxiwayHoldTakeoffOutcome`). Classified per runway end by `RunwayEntryPoint`.
 _Avoid_: intersection takeoff (the AIM's term for the same departure; the code and docs say departure)
 
+**Late-parked** (aircraft, of a push):
+An aircraft that parks at a stand inside a waiting push's path after the push was accepted, so the plan never judged it (`AircraftGroundOps.TowJudgedNeighbours`). The push waits for it on its stand and the RPO is warned once to give a new `PUSH`; it counts only while it is at parking or waits on its stand under a `TAXI` (docs/ground/pushback.md, A push waiting on its stand).
+
 **Override effect**:
 What a matched corner fillet override did to the layout, one per override in the fillet report (`FilletOverrideEffect`): `Applied` (the edits shaped the corner), `NotReachable` (the junction has fewer than two edges, is a runway centerline projection, or is one the pass does not fillet and the override does not force) or `Rejected` (a force or pin was refused and the pass planned again without it).
 
