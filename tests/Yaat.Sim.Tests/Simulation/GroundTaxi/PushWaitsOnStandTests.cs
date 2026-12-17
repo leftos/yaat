@@ -67,6 +67,9 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
     /// <summary>The aircraft parked late in D2's path, ordered before <see cref="Other"/> so the push names it first.</summary>
     private const string LateCallsign = "AAL301";
 
+    /// <summary>How far from its stand a taxi off it has gone to count as away, feet.</summary>
+    private const double TaxiAwayFt = 200.0;
+
     /// <summary>A stand outside D2's path to spot 5A.</summary>
     private const string FarStand = "D15";
 
@@ -737,6 +740,39 @@ public class PushWaitsOnStandTests(ITestOutputHelper output)
         TickUntil(ground, () => holder.Phases?.CurrentPhase is AtParkingPhase);
         Assert.IsType<AtParkingPhase>(holder.Phases?.CurrentPhase);
         AssertHeldForLateParked(ground, watch.Start, Other, LateStand, warnings);
+    }
+
+    /// <summary>
+    /// The aircraft that parked late in the waiting push's path is then cleared to taxi: it taxis out first, the push follows
+    /// once it is clear, and both finish with the one warning given before.
+    /// The SFO D2/D3 pair never puts the taxi into a stand wait, so this pins the no-deadlock outcome rather than the predicate.
+    /// </summary>
+    [Fact]
+    public void LateParkedThenClearedToTaxi_TheTaxiGoesThenThePushFollows_Characterisation()
+    {
+        if (Build() is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, AircraftState holder, GapWatch watch, _) = StartWaitingPush(ground);
+        List<string> warnings = [];
+        ground.Engine.WarningEmitted += (_, warning) => warnings.Add(warning);
+        Send(ground, Other, $"TAXI @{LateStand}");
+        TickUntil(ground, () => holder.Phases?.CurrentPhase is AtParkingPhase);
+        Tick(ground, 2, watch);
+        Assert.Equal([LateParkedWarning(Other, LateStand)], warnings);
+        LatLon parkedAt = holder.Position;
+
+        Send(ground, Other, "TAXI A");
+        TickUntil(ground, () => MovedFt(holder, parkedAt) > TaxiAwayFt);
+        Assert.True(MovedFt(holder, parkedAt) > TaxiAwayFt, $"{Other} did not taxi: {holder.Phases?.CurrentPhase?.Name}");
+        TickUntil(ground, () => MovedFt(pusher, watch.Start) > 0.1);
+        output.WriteLine($"{Pusher} moved {MovedFt(pusher, watch.Start):F1} ft; {Other} {holder.Phases?.CurrentPhase?.Name}");
+        Assert.True(MovedFt(pusher, watch.Start) > 0.1, $"{Pusher} still waits for [{string.Join(",", pusher.Ground.TowWaitsFor)}]");
+        TickUntil(ground, () => pusher.Phases?.CurrentPhase is HoldingAfterPushbackPhase);
+        Assert.IsType<HoldingAfterPushbackPhase>(pusher.Phases?.CurrentPhase);
+        Assert.Single(warnings);
     }
 
     /// <summary>An aircraft that parks late on a stand outside the waiting push's path neither holds the push nor warns.</summary>

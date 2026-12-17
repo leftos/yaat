@@ -46,7 +46,7 @@ public sealed record MenuPushTarget(
     string Command,
     IReadOnlyList<MenuPushFacing> Facings,
     string? BlockedBy,
-    string? WaitsFor = null
+    string? WaitsFor
 )
 {
     /// <summary>The verb, with its trailing space, every target's <see cref="Command"/> starts with.</summary>

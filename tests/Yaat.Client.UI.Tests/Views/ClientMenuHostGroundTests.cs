@@ -330,7 +330,7 @@ public class ClientMenuHostGroundTests(OakPushTargetSeedCopy seedCopy) : IClassF
         [.. list.Targets.Select(t => new PushTargetRowKey(t.Kind.ToString(), t.Command, t.PathLengthFt, t.BlockedBy, t.WaitsFor))];
 
     /// <summary>What a push-target row is compared by: its kind, command, planned length, blocker and the aircraft it waits for.</summary>
-    internal sealed record PushTargetRowKey(string Kind, string Command, double PathLengthFt, string? BlockedBy, string? WaitsFor = null);
+    internal sealed record PushTargetRowKey(string Kind, string Command, double PathLengthFt, string? BlockedBy, string? WaitsFor);
 
     /// <summary>A seed keyed current fills the list at once, not computing; the live plan still follows.</summary>
     [AvaloniaFact]

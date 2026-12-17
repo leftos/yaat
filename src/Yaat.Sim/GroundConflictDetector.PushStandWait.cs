@@ -142,14 +142,14 @@ public static partial class GroundConflictDetector
 
     /// <summary>
     /// Whether <paramref name="other"/> parked on its stand after the push's tow was accepted (<see cref="IsLateParked"/>): another
-    /// aircraft on the ground, parked or a taxi waiting there (<see cref="StandPresence.IsStillOnStand"/>, so never itself a push
-    /// waiting on its stand), and not a live-traffic shadow at rest. The planner never judged it, so where it comes inside the
-    /// push's path the push waits for it rather than pushing into it.
+    /// aircraft on the ground, at parking, and not a live-traffic shadow at rest. The planner never judged it, so where it comes
+    /// inside the push's path the push waits for it rather than pushing into it. Once it is cleared to taxi and waits on its stand
+    /// it no longer counts: its own stand wait waits for the push, so the push goes first and the two never wait on each other.
     /// </summary>
     private static bool IsLateParkedOnStand(AircraftState pusher, AircraftState other) =>
         other.IsOnGround
         && !string.Equals(other.Callsign, pusher.Callsign, StringComparison.OrdinalIgnoreCase)
-        && StandPresence.IsStillOnStand(other)
+        && (other.Phases?.CurrentPhase is AtParkingPhase)
         && !IsShadowAtRest(other)
         && IsLateParked(pusher, other);
 

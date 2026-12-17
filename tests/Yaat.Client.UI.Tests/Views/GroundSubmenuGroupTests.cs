@@ -340,8 +340,8 @@ public class GroundSubmenuGroupTests
         var host = new RecordingMenuHost("")
         {
             PushbackTargets = PushTargetList.Ready([
-                new MenuPushTarget(MenuPushTargetKind.Spot, "1", null, 300, "PUSH $1", [], null),
-                new MenuPushTarget(MenuPushTargetKind.Taxilane, "TE", "alongside", 140, "PUSH TE", [], null),
+                new MenuPushTarget(MenuPushTargetKind.Spot, "1", null, 300, "PUSH $1", [], null, null),
+                new MenuPushTarget(MenuPushTargetKind.Taxilane, "TE", "alongside", 140, "PUSH TE", [], null, null),
             ]),
         };
 
@@ -384,7 +384,7 @@ public class GroundSubmenuGroupTests
     {
         var host = new RecordingMenuHost("");
         host.PushbackFaceChoices.Add(new MenuCommandChoice("Push back, face W1", "PUSH FACE N", null, []));
-        host.PushbackTargets = PushTargetList.Ready([new MenuPushTarget(MenuPushTargetKind.Spot, "1", null, 300, "PUSH $1", [], null)]);
+        host.PushbackTargets = PushTargetList.Ready([new MenuPushTarget(MenuPushTargetKind.Spot, "1", null, 300, "PUSH $1", [], null, null)]);
 
         Assert.Empty(HeadersWhere(BuildMenu(host, Taxiing()), IsPushItem));
     }

@@ -553,6 +553,15 @@ public class GroundRulesTests
         Assert.Equal(PushOffStandRule.StandbysBeforeAnomaly, standbys);
         Assert.All(probe.Sink.Issued, issued => Assert.Equal("STBY", issued.Canonical));
         Assert.True(Flagged(engine, ground, AiTestFixture.Callsign), "the third standby did not flag the wait");
+        string rationale = probe.Sink.Issued[^1].Intent.Rationale;
+        string details = string.Join(
+            " | ",
+            engine.Scenario!.AiAnomalies.Drain().Where(e => e.Kind == AiAnomalyKind.PushbackHeld).Select(e => e.Detail)
+        );
+        Assert.True(
+            rationale.Contains(held.Callsign, StringComparison.Ordinal) || details.Contains(held.Callsign, StringComparison.Ordinal),
+            $"neither the last standby ({rationale}) nor the flagged wait ({details}) names {held.Callsign}"
+        );
     }
 
     /// <summary>
