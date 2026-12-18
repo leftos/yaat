@@ -7043,10 +7043,15 @@ public static partial class GroundCommandHandler
     }
 
     /// <summary>
-    /// A bare <c>PUSH</c>: <c>Push straight back</c>, with the nose the plan ends on for the RPO as the 8-point compass
+    /// A bare <c>PUSH</c>: <c>Push straight back</c>, or <c>Push back angled 6° right</c> for a push angled from the stand
+    /// (<see cref="PushReadbackPhrases.AngledBack"/>), with the nose the plan ends on for the RPO as the 8-point compass
     /// word of its magnetic heading (<c>(nose west)</c>).
     /// </summary>
-    private static PushReadback StraightBackReadback(TugPlan plan) => new(PushReadbackPhrases.StraightBack(), $"(nose {NoseWord(plan.End)})");
+    private static PushReadback StraightBackReadback(TugPlan plan) =>
+        new(
+            plan.AngledPushDeg is { } turnDeg ? PushReadbackPhrases.AngledBack(turnDeg) : PushReadbackPhrases.StraightBack(),
+            $"(nose {NoseWord(plan.End)})"
+        );
 
     /// <summary>
     /// A bare <c>PUSH &lt;taxiway&gt;</c>, read back as the plan reaches the taxiway: <c>Push onto A, nose along A</c> for

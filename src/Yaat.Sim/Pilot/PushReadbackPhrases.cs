@@ -55,6 +55,19 @@ internal static class PushReadbackPhrases
     /// <summary>A bare <c>PUSH</c>: <c>push straight back</c>.</summary>
     internal static PushWords StraightBack() => PushWords.Plain("push straight back");
 
+    /// <summary>
+    /// A bare <c>PUSH</c> kept on a push angled from the stand (<see cref="TugPlan.AngledPushDeg"/>):
+    /// <c>push back angled 6° right</c> / "push back angled six degrees right". The side is the way the tail swings seen from
+    /// the cockpit: right for a nose turn to the left (counter-clockwise), left for one to the right.
+    /// </summary>
+    internal static PushWords AngledBack(double noseTurnDeg)
+    {
+        int degrees = (int)Math.Round(Math.Abs(noseTurnDeg));
+        string side = noseTurnDeg < 0.0 ? "right" : "left";
+        string terminal = $"push back angled {degrees.ToString(CultureInfo.InvariantCulture)}° {side}";
+        return new PushWords(terminal, $"push back angled {PhraseologyVerbalizer.DegreesWords(degrees)} degrees {side}");
+    }
+
     /// <summary><c>PUSH FACE E</c> / <c>PUSH TAIL W</c>: <c>push back, face east</c> / <c>push back, tail west</c>.</summary>
     internal static PushWords Back(MagneticHeading facing, bool isTail) => PushWords.Plain("push back") + Orientation(facing, isTail);
 
@@ -186,7 +199,8 @@ internal static class PushReadbackPhrases
     /// <summary>
     /// A <c>PUSH</c> read back from its parsed form, before any plan: the handler's sentence for the form, less the parts
     /// only the plan or the layout decides. A bare push onto a taxiway reads <c>push to taxiway A</c>, a stand is a gate,
-    /// and a <c>#node</c> is a node.
+    /// and a <c>#node</c> is a node. A bare <c>PUSH</c>, which its plan may angle from the stand, reads <c>push back</c>; a forced
+    /// one <c>push straight back</c>.
     /// </summary>
     internal static PushWords FromCommand(PushbackCommand push)
     {
@@ -210,7 +224,13 @@ internal static class PushReadbackPhrases
             return (push.FacingTaxiway is null) && (push.MagneticHeading is null) ? ToTaxiway(taxiway) : OntoTaxiway(push, taxiway);
         }
 
-        return push.MagneticHeading is { } heading ? Back(heading, push.IsTail) : StraightBack();
+        if (push.MagneticHeading is { } heading)
+        {
+            return Back(heading, push.IsTail);
+        }
+
+        // A bare PUSH not planned yet may still be angled from the stand once it is (owner ruling): it reads plain "push back".
+        return push.Forced ? StraightBack() : PushWords.Plain("push back");
     }
 
     /// <summary>

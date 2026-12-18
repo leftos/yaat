@@ -96,12 +96,11 @@ public class Yaat3876PushTaxiOutTests(ITestOutputHelper output)
 
     /// <summary>
     /// A bare PUSH beside an aircraft at its stand, both of the types that really park there, whose every plain path swings
-    /// the outline into the parked one (E10V straight back crosses E8's outline; E9's push-off reaches E11V's) is refused,
+    /// the outline into the parked one (E10V straight back crosses E8's outline) is refused,
     /// offering PUSHF.
     /// </summary>
     [Theory]
     [InlineData("E10V", "E8", "Unable, the pushback would swing into UAL462 at E8. To force it: PUSHF")]
-    [InlineData("E9", "E11V", "Unable, the pushback would swing into UAL462 at E11V. To force it: PUSHF")]
     public void BarePush_ThatSwingsIntoTheParkedNeighbour_IsRefused(string stand, string parkedStand, string refusal)
     {
         if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)

@@ -281,6 +281,7 @@ public class PushPerFormReadbackTests(ITestOutputHelper output)
         "pull forward to the marked point, face northeast"
     )]
     [InlineData("PUSH ~37.61523/-122.38604", "push to the marked point, hold", "push to the marked point, hold")]
+    [InlineData("PUSH", "push back", "push back")]
     [InlineData(
         "PUSHM ~37.61523/-122.38604 ~37.6155/-122.3862 FACE E",
         "push to marked point 2 via marked point 1, face east",

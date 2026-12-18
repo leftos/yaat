@@ -578,6 +578,13 @@ public sealed record TugPlan(
     public TugTaxiwayApproach? TaxiwayApproach { get; init; }
 
     /// <summary>
+    /// For a bare <c>PUSH</c> kept on a push angled from the stand (YAAT-3904), the nose turn it opens with, degrees, positive
+    /// clockwise: the tail then swings the other way, to the left seen from the cockpit for a positive turn. Null for every
+    /// other plan.
+    /// </summary>
+    public double? AngledPushDeg { get; init; }
+
+    /// <summary>
     /// For a forced tow (<see cref="TugRequest.Forced"/>), each rule the plan overrode, in the order found; empty for every
     /// other plan and for a forced one that overrode nothing.
     /// </summary>
@@ -1541,7 +1548,7 @@ internal sealed class TugEmptyStands
 /// Plans a request — its last goal as the arrival, every goal before it as a pass-through hint (<see cref="TryPlan"/>) —
 /// holding the plan so far.
 /// </summary>
-internal sealed class TugPlanBuilder
+internal sealed partial class TugPlanBuilder
 {
     private static readonly ILogger Log = SimLog.CreateLogger("TugMovePlanner");
 
@@ -1959,6 +1966,7 @@ internal sealed class TugPlanBuilder
         )
         {
             TaxiwayApproach = _taxiwayApproach,
+            AngledPushDeg = _angledPushDeg,
             ForcedOverrides = ForcedOverrides(),
             TightPasses = tightPasses,
             JudgedNeighbours =
@@ -2466,9 +2474,9 @@ internal sealed class TugPlanBuilder
     /// In order, the first that passes every rule a plain plan passes and keeps the floor from every aircraft at its stand:
     /// the same push with a longer straight back (<see cref="LongerStraightCandidates"/>), and for a bare push, of those, the
     /// first whose taxi out clears (<see cref="TaxiOutChoice"/>); a faced stop exactly where the usual push ends; for a push
-    /// onto a taxiway, the faced stop elsewhere on it with the shortest tow (<see cref="ShortestOtherStop"/>). A bare push kept
-    /// on a faced stop whose taxi out is blocked notes it (<see cref="NoteTaxiOutBlocked"/>). Refused, naming the aircraft,
-    /// when none does.
+    /// onto a taxiway, the faced stop elsewhere on it with the shortest tow (<see cref="ShortestOtherStop"/>); else, for a bare
+    /// push on the tight pass, the push angled from the stand (<see cref="TryAngledPush"/>). A bare push kept on a faced stop
+    /// whose taxi out is blocked notes it (<see cref="NoteTaxiOutBlocked"/>). Refused, naming the aircraft, when none does.
     /// </summary>
     private bool TryPlanAround(ResolvedTugGoal goal, (TugCandidate Candidate, TugParkedNeighbour Blocker) usual, bool offStand, out string refusal)
     {
@@ -2499,6 +2507,11 @@ internal sealed class TugPlanBuilder
             NoteReplannedStop(goal, other, usual);
             NoteTaxiOutBlocked(goal, other.Kept);
             NoteAndCommit(other.Goal, other.Kept, offStand);
+            return true;
+        }
+
+        if (TryAngledPush(goal, usual, offStand))
+        {
             return true;
         }
 
