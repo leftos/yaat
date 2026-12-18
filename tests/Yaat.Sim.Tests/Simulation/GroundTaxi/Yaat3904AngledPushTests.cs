@@ -83,25 +83,24 @@ public class Yaat3904AngledPushTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A bare PUSH beside an aircraft at its stand, both of the types that really park there, refused every other way and
-    /// whose every angle up to 8° keeps the floor but blocks the taxi out, is pushed at the smallest angle with the taxi out
-    /// noted as blocked. E9 beside the overlapping variant E11V is the case (owner ruling: pinned as it answers).
+    /// A bare PUSH off E9 (B738) beside the overlapping variant E11V (B39M), both their stands' real types, is refused: the
+    /// parked wings are 1.7 ft apart, and the straight back and every angled push up to 8° swing E9's wing through E11V's,
+    /// the 4° turn included (in contact from 0.33 ft to 2.89 ft along, in the turn).
     /// </summary>
-    [Theory]
-    [InlineData("E9", "E11V", "Push back angled 4° left (nose west) (taxi out blocked by UAL462 at E11V)")]
-    public void BarePush_WhoseEveryAngleBlocksTheTaxiOut_IsAngledAndSaysSo(string stand, string parkedStand, string pushAnswer)
+    [Fact]
+    public void BarePushOffE9BesideE11V_EveryAngleSwingsIntoItsWing_IsRefused()
     {
         if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
         {
             return;
         }
 
-        AircraftState parked = Park(ground, AtD3, parkedStand);
-        AircraftState pusher = Park(ground, Pusher, stand);
+        AircraftState parked = Park(ground, AtD3, "E11V");
+        AircraftState pusher = Park(ground, Pusher, "E9");
         CommandResult push = ground.Engine.SendCommand(Pusher, "PUSH");
-        output.WriteLine($"{stand} ({pusher.AircraftType}) beside {parkedStand} ({parked.AircraftType}): PUSH {push.Success} \"{push.Message}\"");
-        Assert.True(push.Success, push.Message);
-        Assert.Equal(pushAnswer, push.Message);
+        output.WriteLine($"E9 ({pusher.AircraftType}) beside E11V ({parked.AircraftType}): PUSH {push.Success} \"{push.Message}\"");
+        Assert.False(push.Success, push.Message);
+        Assert.Equal("Unable, the pushback would swing into UAL462 at E11V. To force it: PUSHF", push.Message);
     }
 
     /// <summary>
