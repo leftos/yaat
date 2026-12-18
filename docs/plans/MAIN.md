@@ -1006,13 +1006,11 @@
 - [ ] YAAT-2656 COAST9 departure never finishes its coded legs in the Sim test harness
 
 ### No milestone
+- [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
 - [ ] YAAT-2723 Descent planner: spend each slowdown allowance at its own ceiling, not at top of descent
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
-- [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext
-  - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
-  - [/] YAAT-3897 CTO flyout offers the obstacle departure procedure where one applies · release vNext
-  - [/] YAAT-3911 The textual ODP parser gives an 'intercept R-nnn to FIX' CF leg the outbound radial as its course, so F34 12 and O27 10 fly away from the fix · release vNext
+- [ ] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
 
 ## STT tuning
 
@@ -1458,8 +1456,8 @@
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
-- [ ] YAAT-3912 The push planner's taxi-out check judges only the turn toward the alley's usual taxi-out, not either direction · release vNext
-- [ ] YAAT-3914 A push freezes for good beside an aircraft that finished its own push alongside (KSFO F6 with F7 pushed together)
+- [/] YAAT-3912 The push planner's taxi-out check judges only the turn toward the alley's usual taxi-out, not either direction · release vNext
+- [/] YAAT-3914 A push freezes for good beside an aircraft that finished its own push alongside (KSFO F6 with F7 pushed together) · release vNext
 
 ### 3 Hygiene and tests (6/15 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -2067,6 +2065,7 @@
 - [ ] YAAT-3742 Move the older OccupiedRunwayGoAroundTests off the synthetic runway onto real navdata
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
 - [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
+- [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
 
 ## Design files
 
