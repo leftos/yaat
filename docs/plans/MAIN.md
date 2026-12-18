@@ -6,10 +6,6 @@
 
 - [?] YAAT-3889 Server rooms/hub: a rewind leaves the held-departures rundown and active timers stale on clients — BroadcastRundown/TimersIfChanged latch during the suppressed reconstruction and ResyncEngineStateAsync never re-pushes them
 
-## Do first
-
-- [ ] YAAT-3905 AirspaceDatabase.Default caches a one-off GeoJSON read failure and fails 13 Yaat.Client.Tests together — Urgent · Test fixtures and harness
-
 ## YAATEdit in YAAT
 
 ### M1 Scenario editor (9/9 done)
@@ -1416,7 +1412,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (17/38 done)
+### 1 Defects (17/39 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1438,8 +1434,9 @@
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 - [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
 - [/] YAAT-3900 A bare PUSH at KSFO D2 beside D3 stalls for good at 74.5 ft though the planner accepted it as passing close · release vNext
+- [ ] YAAT-3906 The runtime detector skips a tug's outline sweep for a parked neighbour behind or abeam it, so a plain tow the planner refuses flies through (KSFO E10V beside E8) · release vNext
 
-### 2 Refinements and rulings (6/28 done)
+### 2 Refinements and rulings (6/29 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1461,6 +1458,7 @@
 - [ ] YAAT-3893 A push waiting on its stand names the alphabetically first aircraft, not the one that blocks first
 - [ ] YAAT-3894 Two pushes waiting on their stands for the same traffic start in the same pass
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
+- [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 
 ### 3 Hygiene and tests (6/14 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1475,7 +1473,7 @@
 ### No milestone
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
-- [ ] YAAT-3903 A taxier held for a tow that stalls partway waits silently; give the RPO a one-time notice
+- [/] YAAT-3903 A taxier held for a tow that stalls partway waits silently; give the RPO a one-time notice · release vNext
 - [ ] YAAT-3904 A bare PUSH tries a small deviation away from a parked neighbour when no straight push clears it (KSFO D2 beside D3) · release vNext
 
 ## Ground commands: grammar and readbacks
@@ -1831,7 +1829,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (41/56 done)
+### 1 Defects (42/56 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
