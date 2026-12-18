@@ -27,6 +27,8 @@ ARTCCs/
       oak-wake-directives.json
     Procedures/
       koak-nimi.cifp
+    Odps/
+      MER.json
     SurfaceTempData/
       SFO.json
   ZMA/
@@ -34,7 +36,7 @@ ARTCCs/
       fll.json
 ```
 
-Each loader scans `ARTCCs/*/{Category}/*.json` (`Procedures/` uses `*.cifp`; `SurfaceTempData/` is looked up by facility id rather than scanned; `SectorSlices/` reads its one `index.json` and the `.geojson` files it names). Files whose category folder doesn't match the loader are ignored — `Data/ARTCCs/ZOA/CustomFixes/foo.json` is read by `CustomFixLoader`, not by `AirportSidecarLoader`.
+Each loader scans `ARTCCs/*/{Category}/*.json` (`Procedures/` uses `*.cifp`; `Odps/` is read by `OdpLoader` as `{FAA ident}.json` and each file on its airport's first lookup; `SurfaceTempData/` is looked up by facility id rather than scanned; `SectorSlices/` reads its one `index.json` and the `.geojson` files it names). Files whose category folder doesn't match the loader are ignored — `Data/ARTCCs/ZOA/CustomFixes/foo.json` is read by `CustomFixLoader`, not by `AirportSidecarLoader`.
 
 The categories below describe the JSON schema for each. None are required; an ARTCC folder may contain any subset.
 
@@ -761,6 +763,41 @@ Fragment SIDs and STARs are listed in the STT context when the current cycle lac
   than "400". None of that is knowable from the chart.
 - Lines that aren't valid CIFP records (the `#` provenance header, blanks) are ignored by the parser.
 - Restart YAAT to pick up edits.
+
+---
+
+## Odps
+
+The FAA's textual obstacle departure procedures (ODPs), one `{FAA ident}.json` per airport (`MER.json`, `O41.json`; an ident that starts with a digit keeps it, `1O2.json`). Unlike the other categories these are generated, never hand-written: `tools/odp/build_textual_odps.py` extracts the FAA takeoff-minimums PDFs, parses each runway clause into coded legs and `export` writes the files (see `tools/odp/README.md`), re-run each chart cycle.
+
+`CTO ODP{runway}` and `CTO VCOA{runway}` fly them; no other command does.
+
+`OdpLoader` (`Data/Odps/`) reads a file into an `OdpAirport` on the airport's first lookup, indexed by FAA and ICAO id. A malformed entry gives a warning and marks the clause uncoded, never an exception, so the sim refuses it with the reason. Restart YAAT to pick up edits.
+
+Top level: `schema` (`1`), `airport` (FAA ident), `icao` (or `null`), `artcc`, `cycle`, `volume`, and `procedures`, one entry per clause of the airport's text in clause order. Keys are camelCase.
+
+| Procedure field | Meaning |
+|---|---|
+| `runway`, `text`, `textHash` | The runway designator (`"30"`, `"28R"`, `"ALL"`), the FAA wording and its SHA-256 |
+| `status`, `guards`, `unparsed` | `"parsed"` when the whole clause is coded; guards or unparsed text mean the sim refuses the clause as not fully coded |
+| `legs` | The coded legs in flying order: `type` (ARINC 424 path terminator: `VA`, `VI`, `VM`, `CA`, `CF`, `DF`, `VD`, `CD`, `FM`, `CI`, `HA`...), `turn` (`"L"`/`"R"`), `heading` (`null` on a `VA`/`VI` is runway heading), `course`, `fix`, `navaid`, `radial`, `dme`, `altitude` (`{atOrAbove, atOrBelow}`, feet or a symbol `MEA`/`MCA`/`MOCA`), `hold`, `speedMaxKias`, `interceptAfter`, `interceptAirway` |
+| `hold` (on an `HA` leg) | `{inboundCourse, turn, side}`: the holding pattern a climb in a hold flies at the leg's fix, to the leg's altitude |
+| `onCourse`, `onCourseTurn`, `onCourseDirection` | Whether the clause ends by proceeding on course, the turn onto it, and the direction its text names |
+| `headingRange`, `headingRangeAlternatives`, `assignedHeading` | A clause that climbs on a range of headings (`{from, to, clockwise, turn, altitude}`) or ends on an assigned heading; `CTO ODP{runway} {hdg}` must name a heading in the range |
+| `referral`, `notAuthorised` | `{name, sidId}` for "use NAME DEPARTURE" (flown as the SID, as if assigned), and `{reason}` for a runway that does not authorise departures |
+| `groups`, `crossings`, `routeAltitudes`, `minimumAltitudes` | Branches by course or route, crossings, altitudes that depend on the route after a fix, and the airway minimums (`MEA`, `MCA`, `MOCA`) behind each symbolic altitude, from NASR |
+| `vcoa` | The climb in visual conditions over the airport, or `null` (below) |
+| `notes` | Every other note, verbatim, one-key objects |
+
+`vcoa` is `{airport, atOrAbove, crossDirection, minimums, text, legs, onCourse, notes, unparsed}`:
+
+- `airport` and `atOrAbove`: the airport to climb over as the text names it, and the altitude to cross it at or above (feet or a symbol).
+- `crossDirection`: the compass word the text gives for crossing the airport (`"eastbound"`, `"south-westbound"`), or `null`. The pilot crosses within 45 degrees of it.
+- `minimums`: `{ceilingFt, visibilitySm}`, the VCOA weather minimums from the runway's takeoff-minimums text (`2200-3 for climb in visual conditions`), or `null` when none is published. `CTO VCOA` is refused without them; the airport's weather below them refuses it too, and the published visibility sets the climb's radius (0.869 nautical miles per statute mile, the climbing turns staying within it of the airport).
+- `legs` and `onCourse`: what the VCOA flies after crossing the airport, in the leg schema above; `onCourse` false means the route ends at the last leg's fix and loads the filed route there.
+- `notes`: one-key objects; `{"vcoa_atc_approval": true}` and `vcoa_notify_atc` are informational. A note that makes the climb depend on a branch, a radial-sector altitude, a conditional, a hold for further clearance, a radius limit or a climb to the MEA is refused as a feature YAAT does not fly yet.
+
+A clause or VCOA the sim does not fly is refused with its reason (`CTO ODP`/`CTO VCOA` in [COMMANDS.md](../../../../COMMANDS.md)), never flown approximately.
 
 ---
 
