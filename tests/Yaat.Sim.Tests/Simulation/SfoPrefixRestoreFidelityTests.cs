@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xunit;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
@@ -106,6 +107,41 @@ public class SfoPrefixRestoreFidelityTests(ITestOutputHelper output, SfoGiveWayP
             $"t={SfoGiveWayPrefixFixture.FirstBandSecond + 1}: the restore's first tick differs from the fresh replay's:\n"
                 + string.Join("\n", mismatches)
         );
+    }
+
+    /// <summary>
+    /// The remaining path a restored tug move hands the outline sweep and the turn-entry brake on its next pass: the same
+    /// samples, at the same distances along, as the fresh replay's, whose cached simulation is anchored where it last ran.
+    /// </summary>
+    [Fact]
+    public void RestoredPushback_RemainingPathMatchesTheFreshReplays()
+    {
+        TestVnasData.EnsureInitialized();
+        SimLogBuilder.CreateForTest(output).InitializeSimLog();
+        if (!sfo.Available)
+        {
+            return;
+        }
+
+        SimulationEngine fresh = sfo.NewFreshEngine();
+        SimulationEngine restored = Assert.IsType<SimulationEngine>(sfo.NewEngine());
+
+        AircraftState freshTow = fresh.World.GetSnapshot().Single(a => a.Callsign == "UAL1390");
+        AircraftState restoredTow = restored.World.GetSnapshot().Single(a => a.Callsign == "UAL1390");
+        PushbackPhase freshMove = Assert.IsType<PushbackPhase>(freshTow.Phases?.CurrentPhase);
+        PushbackPhase restoredMove = Assert.IsType<PushbackPhase>(restoredTow.Phases?.CurrentPhase);
+
+        // The path the outline sweep and the turn-entry brake read, as each run would hand it to them on the next pass.
+        string[] freshPath = [.. freshMove.RemainingPath(freshTow, PushbackPhase.RunContinuation(freshTow)).Select(Describe)];
+        string[] restoredPath = [.. restoredMove.RemainingPath(restoredTow, PushbackPhase.RunContinuation(restoredTow)).Select(Describe)];
+
+        Assert.Equal(freshPath, restoredPath);
+
+        static string Describe((PushbackPose Pose, double AlongFt) sample) =>
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{sample.AlongFt:R} ft: {sample.Pose.Position.Lat:R},{sample.Pose.Position.Lon:R} nose {sample.Pose.NoseTrueDeg:R}"
+            );
     }
 
     private static void Check<T>(List<string> mismatches, string callsign, string field, T freshValue, T restoredValue)

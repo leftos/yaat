@@ -79,9 +79,18 @@ internal sealed class TugRowClearances
 }
 
 /// <summary>Where a swept outline first falls through the clearance floor.</summary>
-/// <param name="SampleIndex">The index of the first fouled sample in the swept path.</param>
-/// <param name="AlongFt">How far along the path that sample sits, feet.</param>
-/// <param name="ClearanceFt">The clearance at that sample, feet.</param>
+/// <param name="SampleIndex">
+/// The index of the first fouled sample in the swept path; for a dip between two samples clear of the floor, the clear sample
+/// that ends the chord.
+/// </param>
+/// <param name="AlongFt">
+/// How far along the path that sample sits, feet; for a dip between two samples clear of the floor, the first point of
+/// their split chord under the floor.
+/// </param>
+/// <param name="ClearanceFt">
+/// The clearance at that sample, feet; for a dip between two samples clear of the floor, the least clearance along their
+/// split chord.
+/// </param>
 /// <param name="CrossingAlongFt">How far along the path the clearance crosses the floor, interpolated between the last clear sample and it.</param>
 internal readonly record struct GroundOutlineFoul(int SampleIndex, double AlongFt, double ClearanceFt, double CrossingAlongFt);
 
@@ -221,7 +230,9 @@ internal static class GroundOutlineSweep
     /// where the move began, not where it has got to — because a floor read off the live pose follows the mover down
     /// and ratchets it into contact a foot at a time; and, through <paramref name="rowClearanceFt"/>, to the row the tow
     /// began in (<see cref="AnchoredFloorFt"/>). A sample whose reference point is far enough away that no part of
-    /// either outline can be under the floor is not measured.
+    /// either outline can be under the floor is not measured. Between two samples clear of the floor that could straddle a
+    /// dip under it, the chord is split down to <see cref="ChordRefineMinFt"/> (<see cref="ChordDip"/>), so a narrow dip is
+    /// found wherever the samples fall.
     /// </summary>
     /// <param name="path">The poses to sweep, each with how far along the path it sits, feet.</param>
     /// <param name="startPose">The pose the move began at; the floor is anchored to its clearance.</param>
@@ -250,28 +261,44 @@ internal static class GroundOutlineSweep
         var obstacleOutline = GroundOutline.At(obstacleCentre, obstacleNoseTrueDeg, obstacleSize);
         double startFt = ClearanceAt(startPose, frame, moverSize, obstacleOutline);
         double floorFt = AnchoredFloorFt(startFt, rowClearanceFt, PairWingtipBufferFt(moverSize.DesignGroup, obstacleSize.DesignGroup));
-        double reachFt = moverSize.ReachFt + obstacleSize.ReachFt;
+        var judge = new SweepJudge
+        {
+            Frame = frame,
+            MoverSize = moverSize,
+            ObstacleCentre = obstacleCentre,
+            ObstacleOutline = obstacleOutline,
+            ReachFt = moverSize.ReachFt + obstacleSize.ReachFt,
+            MoverReachFt = moverSize.ReachFt,
+            FloorFt = floorFt,
+        };
         double closestFt = double.MaxValue;
+        double? previousFt = null;
         for (int i = 0; i < path.Count; i++)
         {
-            (PushbackPose pose, double alongFt) = path[i];
-            if ((OutlinePoint.Distance(frame.ToLocal(pose.Position), obstacleCentre) - reachFt) >= floorFt)
+            double? measuredFt = (judge.LeastPossibleFt(path[i].Pose) < floorFt) ? judge.ClearanceAt(path[i].Pose) : null;
+            closestFt = Math.Min(closestFt, measuredFt ?? double.MaxValue);
+
+            // Not "clearance < floor": a clearance that is not a number counts as fouled, as it always has.
+            if ((measuredFt is { } clearanceFt) && !(clearanceFt >= floorFt))
             {
-                continue;
+                return new GroundOutlineSweepResult(
+                    startFt,
+                    rowClearanceFt,
+                    floorFt,
+                    path.Count,
+                    closestFt,
+                    SampleFoul(judge, path, i, clearanceFt, previousFt)
+                );
             }
 
-            double clearanceFt = ClearanceAt(pose, frame, moverSize, obstacleOutline);
-            closestFt = Math.Min(closestFt, clearanceFt);
-            if (clearanceFt >= floorFt)
+            (double LeastFt, GroundOutlineFoul? Foul)? dip = DipBefore(judge, path, i, previousFt, measuredFt);
+            closestFt = Math.Min(closestFt, dip?.LeastFt ?? double.MaxValue);
+            if (dip?.Foul is { } between)
             {
-                continue;
+                return new GroundOutlineSweepResult(startFt, rowClearanceFt, floorFt, path.Count, closestFt, between with { SampleIndex = i });
             }
 
-            (PushbackPose Pose, double AlongFt) previous = path[Math.Max(0, i - 1)];
-            double previousClearanceFt = ClearanceAt(previous.Pose, frame, moverSize, obstacleOutline);
-            double crossingFt = FloorCrossingAlongFt(floorFt, (previous.AlongFt, previousClearanceFt), (alongFt, clearanceFt));
-            var foul = new GroundOutlineFoul(i, alongFt, clearanceFt, crossingFt);
-            return new GroundOutlineSweepResult(startFt, rowClearanceFt, floorFt, path.Count, closestFt, foul);
+            previousFt = measuredFt;
         }
 
         double? measuredClosestFt = closestFt < double.MaxValue ? closestFt : null;
@@ -364,6 +391,190 @@ internal static class GroundOutlineSweep
     /// <returns>The clearance, feet.</returns>
     private static double ClearanceAt(PushbackPose pose, GroundOutlineFrame frame, GroundOutlineSize moverSize, GroundOutline obstacleOutline) =>
         GroundOutline.Clearance(GroundOutline.At(frame.ToLocal(pose.Position), pose.NoseTrueDeg, moverSize), obstacleOutline);
+
+    /// <summary>
+    /// The shortest chord between two samples <see cref="Sweep"/> still splits when its ends could straddle a dip under
+    /// the floor, feet: the sweep reads the least clearance along the chord to within about this much travel, so where it
+    /// finds a narrow dip does not hang on where the samples fall (YAAT-3906). The planner and the conflict detector lay
+    /// their samples on different grids, and a dip one grid steps over the other may land on.
+    /// </summary>
+    internal const double ChordRefineMinFt = 0.1;
+
+    /// <summary>The figures one <see cref="Sweep"/> judges every sample by.</summary>
+    private readonly record struct SweepJudge
+    {
+        /// <summary>The flat frame both outlines are built in.</summary>
+        public required GroundOutlineFrame Frame { get; init; }
+
+        /// <summary>The mover's outline size.</summary>
+        public required GroundOutlineSize MoverSize { get; init; }
+
+        /// <summary>Where the neighbour stands, in the frame.</summary>
+        public required OutlinePoint ObstacleCentre { get; init; }
+
+        /// <summary>The neighbour's outline, in the frame.</summary>
+        public required GroundOutline ObstacleOutline { get; init; }
+
+        /// <summary>The two outlines' reaches added, feet.</summary>
+        public required double ReachFt { get; init; }
+
+        /// <summary>The mover's outline reach, feet: how far a turn of the nose can swing a point of its outline per radian.</summary>
+        public required double MoverReachFt { get; init; }
+
+        /// <summary>The floor, feet.</summary>
+        public required double FloorFt { get; init; }
+
+        /// <summary>The mover's clearance from the neighbour at a pose, feet.</summary>
+        public double ClearanceAt(PushbackPose pose) => GroundOutlineSweep.ClearanceAt(pose, Frame, MoverSize, ObstacleOutline);
+
+        /// <summary>The least clearance the outlines could have at a pose, feet: the reference points' distance less both reaches.</summary>
+        public double LeastPossibleFt(PushbackPose pose) => OutlinePoint.Distance(Frame.ToLocal(pose.Position), ObstacleCentre) - ReachFt;
+    }
+
+    /// <summary>A pose on a chord with how far along the path it sits and its clearance, feet.</summary>
+    private readonly record struct ChordPoint(PushbackPose Pose, double AlongFt, double ClearanceFt);
+
+    /// <summary>
+    /// Where sample <paramref name="index"/>, under the floor, fouls the neighbour: its along-distance and clearance, and the floor
+    /// crossing interpolated from the sample before it (the sample itself at the path's start).
+    /// </summary>
+    /// <param name="judge">The sweep's figures.</param>
+    /// <param name="path">The swept path.</param>
+    /// <param name="index">The fouled sample's index.</param>
+    /// <param name="clearanceFt">The fouled sample's clearance, feet.</param>
+    /// <param name="previousFt">The sample before it's clearance as the sweep measured it, feet; null when it was not measured.</param>
+    /// <returns>The foul.</returns>
+    private static GroundOutlineFoul SampleFoul(
+        SweepJudge judge,
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
+        int index,
+        double clearanceFt,
+        double? previousFt
+    )
+    {
+        (PushbackPose Pose, double AlongFt) previous = path[Math.Max(0, index - 1)];
+        double previousClearanceFt = index == 0 ? clearanceFt : previousFt ?? judge.ClearanceAt(previous.Pose);
+        double crossingFt = FloorCrossingAlongFt(judge.FloorFt, (previous.AlongFt, previousClearanceFt), (path[index].AlongFt, clearanceFt));
+        return new GroundOutlineFoul(index, path[index].AlongFt, clearanceFt, crossingFt);
+    }
+
+    /// <summary>
+    /// The dip on the chord that ends at clear sample <paramref name="index"/> (<see cref="ChordDip"/>), handing it both ends'
+    /// clearances as the sweep measured them; null at the path's start or when the chord cannot straddle a dip.
+    /// </summary>
+    private static (double LeastFt, GroundOutlineFoul? Foul)? DipBefore(
+        SweepJudge judge,
+        IReadOnlyList<(PushbackPose Pose, double AlongFt)> path,
+        int index,
+        double? previousFt,
+        double? measuredFt
+    ) =>
+        index > 0
+            ? ChordDip(judge, (path[index - 1].Pose, path[index - 1].AlongFt, previousFt), (path[index].Pose, path[index].AlongFt, measuredFt), index)
+            : null;
+
+    /// <summary>
+    /// The least clearance between two consecutive samples, and where the chord between them first falls through the floor,
+    /// when the two could straddle a dip under it: either end is within the chord's swing (<see cref="ChordSwingFt"/>) of the floor.
+    /// The chord is split in halves down to <see cref="ChordRefineMinFt"/>, each half split again only while its ends could straddle a dip.
+    /// Null when the ends cannot straddle one; the foul is null when the split chord stays clear of the floor.
+    /// </summary>
+    /// <param name="judge">The sweep's figures.</param>
+    /// <param name="from">The chord's start sample, clear of the floor, with its clearance when the sweep measured it.</param>
+    /// <param name="to">The chord's end sample, clear of the floor, with its clearance when the sweep measured it.</param>
+    /// <param name="toIndex">The end sample's index in the path, for the error a non-finite along-distance raises.</param>
+    /// <returns>The chord's least clearance and its foul (sample index 0, for the caller to set), or null.</returns>
+    /// <exception cref="InvalidOperationException">Either sample's along-distance is not finite, which no split can halve.</exception>
+    private static (double LeastFt, GroundOutlineFoul? Foul)? ChordDip(
+        SweepJudge judge,
+        (PushbackPose Pose, double AlongFt, double? ClearanceFt) from,
+        (PushbackPose Pose, double AlongFt, double? ClearanceFt) to,
+        int toIndex
+    )
+    {
+        if (!double.IsFinite(from.AlongFt) || !double.IsFinite(to.AlongFt))
+        {
+            int index = double.IsFinite(to.AlongFt) ? toIndex - 1 : toIndex;
+            double value = double.IsFinite(to.AlongFt) ? from.AlongFt : to.AlongFt;
+            throw new InvalidOperationException($"Outline sweep: sample {index} sits {value} ft along the path, which the chord split cannot halve");
+        }
+
+        double lengthFt = to.AlongFt - from.AlongFt;
+        if ((Math.Min(judge.LeastPossibleFt(from.Pose), judge.LeastPossibleFt(to.Pose)) - lengthFt) >= judge.FloorFt)
+        {
+            return null;
+        }
+
+        var start = new ChordPoint(from.Pose, from.AlongFt, from.ClearanceFt ?? judge.ClearanceAt(from.Pose));
+        var end = new ChordPoint(to.Pose, to.AlongFt, to.ClearanceFt ?? judge.ClearanceAt(to.Pose));
+        if (!CouldStraddle(judge, start, end))
+        {
+            return null;
+        }
+
+        List<ChordPoint> points = [start];
+        SplitChord(judge, start, end, points);
+        points.Add(end);
+        ChordPoint least = points.MinBy(p => p.ClearanceFt);
+        // Not "clearance < floor": a clearance that is not a number counts as fouled, as it does at a sample.
+        int under = points.FindIndex(p => !(p.ClearanceFt >= judge.FloorFt));
+        if (under < 0)
+        {
+            return (least.ClearanceFt, null);
+        }
+
+        ChordPoint before = points[Math.Max(0, under - 1)];
+        ChordPoint first = points[under];
+        double crossingFt = FloorCrossingAlongFt(judge.FloorFt, (before.AlongFt, before.ClearanceFt), (first.AlongFt, first.ClearanceFt));
+        return (least.ClearanceFt, new GroundOutlineFoul(0, first.AlongFt, least.ClearanceFt, crossingFt));
+    }
+
+    /// <summary>
+    /// Whether a dip under the floor could lie between two chord points: either is within <see cref="ChordSwingFt"/> of it,
+    /// the most any point of the mover's outline moves between them.
+    /// </summary>
+    private static bool CouldStraddle(SweepJudge judge, ChordPoint from, ChordPoint to) =>
+        !((Math.Min(from.ClearanceFt, to.ClearanceFt) - ChordSwingFt(judge, from, to)) >= judge.FloorFt);
+
+    /// <summary>
+    /// The most any point of the mover's outline moves between two chord points, feet, and so the most the clearance can
+    /// change between them: the chord's length for the reference point, plus the mover's reach times the nose's turn in
+    /// radians for a point swung round it. A straight chord moves its outline by its length alone.
+    /// </summary>
+    private static double ChordSwingFt(SweepJudge judge, ChordPoint from, ChordPoint to)
+    {
+        double turnDeg = new TrueHeading(from.Pose.NoseTrueDeg).SignedAngleTo(new TrueHeading(to.Pose.NoseTrueDeg));
+        return (to.AlongFt - from.AlongFt) + (judge.MoverReachFt * Math.Abs(turnDeg) * (Math.PI / 180.0));
+    }
+
+    /// <summary>
+    /// Splits the chord from <paramref name="from"/> to <paramref name="to"/> at its middle, in order, appending the
+    /// points strictly between the two to <paramref name="points"/>: each half is split again while its ends could
+    /// straddle a dip (<see cref="CouldStraddle"/>) and it is longer than <see cref="ChordRefineMinFt"/>. The middle pose
+    /// lies on the chord, its nose turned half the chord's turn.
+    /// </summary>
+    private static void SplitChord(SweepJudge judge, ChordPoint from, ChordPoint to, List<ChordPoint> points)
+    {
+        if ((to.AlongFt - from.AlongFt) <= ChordRefineMinFt)
+        {
+            return;
+        }
+
+        var position = new LatLon((from.Pose.Position.Lat + to.Pose.Position.Lat) / 2.0, (from.Pose.Position.Lon + to.Pose.Position.Lon) / 2.0);
+        double turnDeg = new TrueHeading(from.Pose.NoseTrueDeg).SignedAngleTo(new TrueHeading(to.Pose.NoseTrueDeg));
+        var pose = new PushbackPose(position, from.Pose.NoseTrueDeg + (turnDeg / 2.0));
+        var middle = new ChordPoint(pose, (from.AlongFt + to.AlongFt) / 2.0, judge.ClearanceAt(pose));
+        if (CouldStraddle(judge, from, middle))
+        {
+            SplitChord(judge, from, middle, points);
+        }
+
+        points.Add(middle);
+        if (CouldStraddle(judge, middle, to))
+        {
+            SplitChord(judge, middle, to, points);
+        }
+    }
 
     /// <summary>
     /// How far along the path the clearance falls through <paramref name="floorFt"/> between the last sample that was

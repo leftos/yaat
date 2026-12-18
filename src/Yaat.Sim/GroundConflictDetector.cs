@@ -2086,9 +2086,11 @@ public static partial class GroundConflictDetector
     /// legitimate, but the nose-based test never sees it).</para>
     ///
     /// <para>A tug-moved mover (<see cref="PushbackPhase"/>, push or pull) against a parked or held obstacle takes
-    /// neither lateral test, and none of the nose-based distances below: <see cref="TugMoveLimit"/> decides that pair on
-    /// its own, by sweeping both outlines along the rest of the move and stopping the mover where the outlines would
-    /// meet rather than where the two noses would.</para>
+    /// neither lateral test, no bearing test, and none of the nose-based distances below: <see cref="TugMoveLimit"/> decides
+    /// that pair on its own, whatever bearing the obstacle lies on from the direction of travel, by sweeping both outlines
+    /// along the rest of the move and stopping the mover where the outlines would meet rather than where the two noses
+    /// would. A push backing past a neighbour abeam or behind its travel swings its outline through it all the same
+    /// (YAAT-3906).</para>
     /// </summary>
     private static (double Limit, string Reason, double? RoomFt, StopClosure Closure)? ComputeClosingLimit(
         AircraftState mover,
@@ -2105,15 +2107,17 @@ public static partial class GroundConflictDetector
             return verdict.Limit;
         }
 
+        // A tug move against a parked or held neighbour sweeps its outline whatever the bearing: a push can swing or back into
+        // a neighbour lying abeam or behind its direction of travel (YAAT-3906).
+        if (TugMoveAgainstParked(mover, obstacle) is { } tugMove)
+        {
+            return TugMoveLimit(mover, tugMove, obstacle, distFt, diagnosticLog);
+        }
+
         var pair = new ClosingPair(mover, mover.Position, moveDir, obstacle, obstacleState, distFt);
         if (!IsClosing(pair, diagnosticLog))
         {
             return null;
-        }
-
-        if (TugMoveAgainstParked(mover, obstacle) is { } tugMove)
-        {
-            return TugMoveLimit(mover, tugMove, obstacle, distFt, diagnosticLog);
         }
 
         return ClosingSeparation(pair, diagnosticLog) is { } separation ? TrailBandLimit(pair, separation, diagnosticLog) : null;
@@ -2141,14 +2145,15 @@ public static partial class GroundConflictDetector
     /// </summary>
     private static bool IsClosingConflict(ClosingPair pair)
     {
-        if (!IsClosing(pair, diagnosticLog: null))
-        {
-            return false;
-        }
-
+        // Whatever the bearing, as in ComputeClosingLimit.
         if (TugMoveAgainstParked(pair.Mover, pair.Obstacle) is { } tugMove)
         {
             return TugMoveLimit(pair.Mover, tugMove, pair.Obstacle, pair.DistFt, diagnosticLog: null) is not null;
+        }
+
+        if (!IsClosing(pair, diagnosticLog: null))
+        {
+            return false;
         }
 
         return (ClosingSeparation(pair, diagnosticLog: null) is { } separation) && (pair.DistFt <= separation.TrailFt);

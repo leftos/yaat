@@ -1321,6 +1321,20 @@ public sealed class PushbackPhaseDto : PhaseDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ParkingSpotChangeDto? ParkingSpotOnFirstMove { get; init; }
 
+    /// <summary>
+    /// Where <c>PushbackPhase.RemainingPath</c> last simulated this move alone (an empty continuation), which it reuses until the
+    /// aircraft has moved 2 ft from there; a restore simulates from it again so its first path matches a fresh run's. Null when no
+    /// simulation is kept, and on a snapshot written before schema 62, which simulates from the live pose on first use.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RemainingPathAnchorDto? MovePathAnchor { get; init; }
+
+    /// <summary>
+    /// As <see cref="MovePathAnchor"/>, for the simulation of this move run on into the moves queued behind it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RemainingPathAnchorDto? RunPathAnchor { get; init; }
+
     // The pre-tug-move fields, under their original JSON names. Read only by PushbackPhase.FromSnapshot to restore
     // a snapshot written before tug moves; never written.
 
@@ -2672,6 +2686,47 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only when set, and absent reads as
     /// false, so a snapshot taken before it existed needs no migration.</summary>
     public bool? ControllerAltitude { get; init; }
+}
+
+/// <summary>
+/// The remaining-path simulation a <c>PushbackPhase</c> keeps for one continuation shape: where it ran from and with what.
+/// </summary>
+public sealed class RemainingPathAnchorDto
+{
+    /// <summary>The pose the simulation ran from: latitude.</summary>
+    public required double Latitude { get; init; }
+
+    /// <summary>The pose the simulation ran from: longitude.</summary>
+    public required double Longitude { get; init; }
+
+    /// <summary>The pose the simulation ran from: nose heading, degrees true.</summary>
+    public required double NoseTrueDeg { get; init; }
+
+    /// <summary>How far the move had travelled when the simulation ran, feet: a straight owes its distance less this.</summary>
+    public required double ProgressFt { get; init; }
+
+    /// <summary>
+    /// The continuation the cache was last asked for, in order; empty for the move alone. A restore reuses the anchor only
+    /// when its first call passes moves equal to these, so a run re-planned in between simulates from the live pose.
+    /// </summary>
+    public required List<TugMoveDto> Continuation { get; init; }
+}
+
+/// <summary>A <see cref="TugMove"/>, every member as the move holds it.</summary>
+public sealed class TugMoveDto
+{
+    public PushbackLegKind Kind { get; init; }
+    public TugMoveShape Shape { get; init; }
+    public double StraightDistanceFt { get; init; }
+    public double PointLatitude { get; init; }
+    public double PointLongitude { get; init; }
+    public double LineTravelTrueDeg { get; init; }
+    public double? StopAtLatitude { get; init; }
+    public double? StopAtLongitude { get; init; }
+    public double FacingTrueDeg { get; init; }
+    public bool Tight { get; init; }
+    public bool Creep { get; init; }
+    public bool DwellBefore { get; init; }
 }
 
 /// <summary>The stand a stand push-off records the aircraft at once it moves (<see cref="ParkingSpotChange"/>).</summary>

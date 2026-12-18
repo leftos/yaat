@@ -83,7 +83,7 @@ public sealed class PushbackPhase : Phase
 
     // One cache per continuation shape: a call for this move alone and one for the continuing run can alternate
     // sub-tick by sub-tick, so a single cache would invalidate each one on the other's call and simulate both chains
-    // every sub-tick. None of it is snapshotted.
+    // every sub-tick. Each one's anchor (where it last simulated, at what progress, for which continuation) is snapshotted.
     private readonly PathCache _movePathCache = new();
     private readonly PathCache _runPathCache = new();
 
@@ -169,8 +169,7 @@ public sealed class PushbackPhase : Phase
     public bool HasMoved => _progress.DistanceFt > 0.0;
 
     /// <summary>The rest of this move from where the aircraft now is: a straight for the distance it still owes, any other shape as it is.</summary>
-    public TugMove RemainingMove =>
-        Move.Shape == TugMoveShape.Straight ? Move with { StraightDistanceFt = Math.Max(0.0, Move.StraightDistanceFt - _progress.DistanceFt) } : Move;
+    public TugMove RemainingMove => RemainingMoveAt(_progress.DistanceFt);
 
     public override string Name => "Pushback";
 
@@ -283,8 +282,9 @@ public sealed class PushbackPhase : Phase
     /// invalidates the other's chain; the brake and the detector, asking for the same shape with the same moves, share
     /// one and do not rebuild each other's simulation. Within a cache the simulation is kept and redone only once the aircraft has moved more than
     /// <see cref="RemainingPathRebuildFt"/> from where it ran, or the continuation changed; in between, the samples
-    /// already passed are dropped and the rest are charged the distance already covered. None of it is in the snapshot:
-    /// a restored phase simulates on first use.</para>
+    /// already passed are dropped and the rest are charged the distance already covered. The snapshot carries each cache's
+    /// anchor, and a restored phase's first call simulates from it again when it passes the same continuation, so it hands out
+    /// the path a fresh run would; a continuation changed in between simulates from the live pose, as a fresh run does.</para>
     /// </summary>
     /// <param name="aircraft">The aircraft this phase is driving.</param>
     /// <param name="continuation">The moves the tug runs on into after this one, in order; empty for this move alone.</param>
@@ -293,6 +293,7 @@ public sealed class PushbackPhase : Phase
     {
         PathCache cache = continuation.Count == 0 ? _movePathCache : _runPathCache;
         PushbackPose pose = PoseOf(aircraft);
+        AdoptPendingAnchor(cache, aircraft, continuation);
         bool sameContinuation = SameMoves(cache.Continuation, continuation);
         if ((cache.PathFromHere is { } cached) && (cache.PathFromHerePose == pose) && sameContinuation)
         {
@@ -300,7 +301,6 @@ public sealed class PushbackPhase : Phase
         }
 
         cache.PathFromHerePose = pose;
-        cache.Continuation = continuation;
         if ((Status == PhaseStatus.Completed) || TugKinematics.IsComplete(pose, Move, _progress))
         {
             IReadOnlyList<(PushbackPose Pose, double AlongFt)> here = [(pose, 0.0)];
@@ -309,12 +309,14 @@ public sealed class PushbackPhase : Phase
         }
 
         List<(PushbackPose Pose, double AlongFt)>? simulated = cache.SimulatedPath;
-        double movedFt = simulated is null ? 0.0 : FeetBetween(cache.SimulatedFrom, pose.Position);
+        double movedFt = simulated is null ? 0.0 : FeetBetween(cache.SimulatedFrom.Position, pose.Position);
         if ((simulated is null) || (movedFt > RemainingPathRebuildFt) || !sameContinuation)
         {
-            simulated = SimulateRemaining(aircraft.AircraftType, pose, continuation);
+            simulated = SimulateRemaining(aircraft.AircraftType, pose, _progress.DistanceFt, continuation);
             cache.SimulatedPath = simulated;
-            cache.SimulatedFrom = pose.Position;
+            cache.SimulatedFrom = pose;
+            cache.SimulatedProgressFt = _progress.DistanceFt;
+            cache.Continuation = continuation;
             movedFt = 0.0;
         }
 
@@ -332,14 +334,57 @@ public sealed class PushbackPhase : Phase
     }
 
     /// <summary>
-    /// One caller's <see cref="RemainingPath"/> working set: the chain as last simulated and where it was simulated
-    /// from, and the path last handed out with the pose and the continuation it was built for.
+    /// Takes up a restored cache's anchor on its first call: when <paramref name="continuation"/> is the anchor's by value, the
+    /// remaining move is simulated from the anchor at its progress, exactly as the run that wrote the snapshot had it, and the
+    /// cache is set as that run's was. A continuation that differs drops the anchor, so the call simulates from the live pose.
+    ///
+    /// <para>An accepted gap: the restore compares the continuation by value, while a live run re-simulates whenever the
+    /// continuation differs by reference (<see cref="SameMoves"/>). A re-plan into moves equal by value between the capture
+    /// and the first call therefore re-simulates in the live run but adopts the anchor on the restore.</para>
+    /// </summary>
+    private void AdoptPendingAnchor(PathCache cache, AircraftState aircraft, IReadOnlyList<TugMove> continuation)
+    {
+        if (cache.PendingAnchor is not { } anchor)
+        {
+            return;
+        }
+
+        cache.PendingAnchor = null;
+        if (!anchor.Continuation.SequenceEqual(continuation))
+        {
+            if (Log.IsEnabled(LogLevel.Debug))
+            {
+                Log.LogDebug(
+                    "[Push] {Callsign}: restored path anchor dropped, continuation changed ({Stored} vs {Live} moves)",
+                    aircraft.Callsign,
+                    anchor.Continuation.Count,
+                    continuation.Count
+                );
+            }
+
+            return;
+        }
+
+        cache.SimulatedPath = SimulateRemaining(aircraft.AircraftType, anchor.Pose, anchor.ProgressFt, continuation);
+        cache.SimulatedFrom = anchor.Pose;
+        cache.SimulatedProgressFt = anchor.ProgressFt;
+        cache.Continuation = continuation;
+    }
+
+    /// <summary>
+    /// One caller's <see cref="RemainingPath"/> working set: the chain as last simulated, the pose and progress it was
+    /// simulated from, and the path last handed out with the pose and the continuation it was built for; on a restored
+    /// phase, the snapshot's anchor until the first call takes it up.
     /// </summary>
     private sealed class PathCache
     {
         public List<(PushbackPose Pose, double AlongFt)>? SimulatedPath { get; set; }
 
-        public LatLon SimulatedFrom { get; set; }
+        public PushbackPose SimulatedFrom { get; set; }
+
+        public double SimulatedProgressFt { get; set; }
+
+        public PathAnchor? PendingAnchor { get; set; }
 
         public IReadOnlyList<(PushbackPose Pose, double AlongFt)>? PathFromHere { get; set; }
 
@@ -347,13 +392,51 @@ public sealed class PushbackPhase : Phase
 
         public IReadOnlyList<TugMove>? Continuation { get; set; }
 
-        /// <summary>Drops the simulation and the path built from it, so the next call simulates from the live pose.</summary>
+        /// <summary>Drops the simulation, the path built from it and any restored anchor, so the next call simulates from the live pose.</summary>
         public void Invalidate()
         {
             SimulatedPath = null;
             PathFromHere = null;
+            PendingAnchor = null;
         }
+
+        /// <summary>The cache's anchor for a snapshot: a restored one not yet taken up, else the live simulation's; null when it has none.</summary>
+        public RemainingPathAnchorDto? ToSnapshot()
+        {
+            if (PendingAnchor is { } pending)
+            {
+                return AnchorDto(pending.Pose, pending.ProgressFt, pending.Continuation);
+            }
+
+            return SimulatedPath is null
+                ? null
+                : AnchorDto(
+                    SimulatedFrom,
+                    SimulatedProgressFt,
+                    Continuation ?? throw new InvalidOperationException("Pushback path cache was simulated without a continuation")
+                );
+        }
+
+        private static RemainingPathAnchorDto AnchorDto(PushbackPose pose, double progressFt, IReadOnlyList<TugMove> continuation) =>
+            new()
+            {
+                Latitude = pose.Position.Lat,
+                Longitude = pose.Position.Lon,
+                NoseTrueDeg = pose.NoseTrueDeg,
+                ProgressFt = progressFt,
+                Continuation = [.. continuation.Select(MoveDto)],
+            };
     }
+
+    /// <summary>A restored cache's anchor: where its simulation ran from, at what progress, for which continuation.</summary>
+    private sealed record PathAnchor(PushbackPose Pose, double ProgressFt, IReadOnlyList<TugMove> Continuation);
+
+    /// <summary>
+    /// This move from where it stood at <paramref name="progressFt"/>: a straight for the distance it then owed, any other
+    /// shape as it is.
+    /// </summary>
+    private TugMove RemainingMoveAt(double progressFt) =>
+        Move.Shape == TugMoveShape.Straight ? Move with { StraightDistanceFt = Math.Max(0.0, Move.StraightDistanceFt - progressFt) } : Move;
 
     /// <summary>
     /// The rest of this move and then <paramref name="continuation"/> flown from <paramref name="pose"/> as one chain,
@@ -362,10 +445,15 @@ public sealed class PushbackPhase : Phase
     /// well under a tenth of a foot). Every move after the first opens on the previous one's end pose, which is dropped
     /// so the chain carries each pose once.
     /// </summary>
-    private List<(PushbackPose Pose, double AlongFt)> SimulateRemaining(string aircraftType, PushbackPose pose, IReadOnlyList<TugMove> continuation)
+    private List<(PushbackPose Pose, double AlongFt)> SimulateRemaining(
+        string aircraftType,
+        PushbackPose pose,
+        double progressFt,
+        IReadOnlyList<TugMove> continuation
+    )
     {
         IReadOnlyList<TugMoveTrace> traces = TugKinematics
-            .Simulate(pose, [RemainingMove, .. continuation], AircraftFootprint.FromType(aircraftType), TugMovePlanner.StepFt)
+            .Simulate(pose, [RemainingMoveAt(progressFt), .. continuation], AircraftFootprint.FromType(aircraftType), TugMovePlanner.StepFt)
             .Moves;
         var samples = new List<PushbackPose>();
         foreach (TugMoveTrace trace in traces)
@@ -1123,6 +1211,8 @@ public sealed class PushbackPhase : Phase
             PendingPushedFromLatitude = _pendingPushedFrom?.Lat,
             PendingPushedFromLongitude = _pendingPushedFrom?.Lon,
             ParkingSpotOnFirstMove = ParkingSpotOnFirstMove is { } change ? new ParkingSpotChangeDto { StandName = change.StandName } : null,
+            MovePathAnchor = _movePathCache.ToSnapshot(),
+            RunPathAnchor = _runPathCache.ToSnapshot(),
         };
 
     public static PushbackPhase FromSnapshot(PushbackPhaseDto dto)
@@ -1137,20 +1227,27 @@ public sealed class PushbackPhase : Phase
 
     private static PushbackPhase FromMoveSnapshot(PushbackPhaseDto dto, TugMoveShape shape)
     {
-        var point = new LatLon(dto.PointLatitude, dto.PointLongitude);
-        LatLon? stopAt = (dto.StopAtLatitude, dto.StopAtLongitude) is ({ } stopLat, { } stopLon) ? new LatLon(stopLat, stopLon) : null;
-        TugMove move = shape switch
-        {
-            TugMoveShape.Straight => TugMove.Straight(dto.Kind, dto.StraightDistanceFt),
-            TugMoveShape.ToPoint => TugMove.ToPoint(dto.Kind, point),
-            TugMoveShape.ViaLine => TugMove.ViaLine(dto.Kind, point, dto.LineTravelTrueDeg, stopAt),
-            TugMoveShape.TurnTo => TugMove.TurnTo(dto.Kind, dto.FacingTrueDeg),
-            _ => throw new InvalidOperationException($"Unknown tug move shape {shape} in a pushback snapshot"),
-        };
+        TugMove move = MoveFromSnapshot(
+            new TugMoveDto
+            {
+                Kind = dto.Kind,
+                Shape = shape,
+                StraightDistanceFt = dto.StraightDistanceFt,
+                PointLatitude = dto.PointLatitude,
+                PointLongitude = dto.PointLongitude,
+                LineTravelTrueDeg = dto.LineTravelTrueDeg,
+                StopAtLatitude = dto.StopAtLatitude,
+                StopAtLongitude = dto.StopAtLongitude,
+                FacingTrueDeg = dto.FacingTrueDeg,
+                Tight = dto.Tight,
+                Creep = dto.Creep,
+                DwellBefore = dto.DwellBefore,
+            }
+        );
 
         var phase = new PushbackPhase
         {
-            Move = move with { Tight = dto.Tight, Creep = dto.Creep, DwellBefore = dto.DwellBefore },
+            Move = move,
             PlannedEnd = new LatLon(dto.PlannedEndLatitude, dto.PlannedEndLongitude),
             StartsAtStand = dto.StartsAtStand,
             ContinuesIntoNextMove = dto.ContinuesIntoNextMove,
@@ -1174,7 +1271,54 @@ public sealed class PushbackPhase : Phase
                 ? new LatLon(fromLat, fromLon)
                 : null,
         };
+        phase._movePathCache.PendingAnchor = AnchorFromSnapshot(dto.MovePathAnchor);
+        phase._runPathCache.PendingAnchor = AnchorFromSnapshot(dto.RunPathAnchor);
         return phase;
+    }
+
+    private static PathAnchor? AnchorFromSnapshot(RemainingPathAnchorDto? dto) =>
+        dto is null
+            ? null
+            : new PathAnchor(
+                new PushbackPose(new LatLon(dto.Latitude, dto.Longitude), dto.NoseTrueDeg),
+                dto.ProgressFt,
+                [.. dto.Continuation.Select(MoveFromSnapshot)]
+            );
+
+    private static TugMoveDto MoveDto(TugMove move) =>
+        new()
+        {
+            Kind = move.Kind,
+            Shape = move.Shape,
+            StraightDistanceFt = move.StraightDistanceFt,
+            PointLatitude = move.Point.Lat,
+            PointLongitude = move.Point.Lon,
+            LineTravelTrueDeg = move.LineTravelTrueDeg,
+            StopAtLatitude = move.StopAt?.Lat,
+            StopAtLongitude = move.StopAt?.Lon,
+            FacingTrueDeg = move.FacingTrueDeg,
+            Tight = move.Tight,
+            Creep = move.Creep,
+            DwellBefore = move.DwellBefore,
+        };
+
+    /// <summary>
+    /// A snapshotted move through its shape factory, its flags set with <c>with</c>: the one builder for a restored phase's move
+    /// and for its path anchors' continuation moves, so the anchor's by-value comparison sees both built alike.
+    /// </summary>
+    private static TugMove MoveFromSnapshot(TugMoveDto dto)
+    {
+        var point = new LatLon(dto.PointLatitude, dto.PointLongitude);
+        LatLon? stopAt = (dto.StopAtLatitude, dto.StopAtLongitude) is ({ } stopLat, { } stopLon) ? new LatLon(stopLat, stopLon) : null;
+        TugMove move = dto.Shape switch
+        {
+            TugMoveShape.Straight => TugMove.Straight(dto.Kind, dto.StraightDistanceFt),
+            TugMoveShape.ToPoint => TugMove.ToPoint(dto.Kind, point),
+            TugMoveShape.ViaLine => TugMove.ViaLine(dto.Kind, point, dto.LineTravelTrueDeg, stopAt),
+            TugMoveShape.TurnTo => TugMove.TurnTo(dto.Kind, dto.FacingTrueDeg),
+            _ => throw new InvalidOperationException($"Unknown tug move shape {dto.Shape} in a pushback snapshot"),
+        };
+        return move with { Tight = dto.Tight, Creep = dto.Creep, DwellBefore = dto.DwellBefore };
     }
 
     private static TugAmendment? AmendmentFromSnapshot(PushbackPhaseDto dto)

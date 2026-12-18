@@ -225,6 +225,8 @@ A test run through the gate runs on a builder, so a probe test that writes a fil
 
 Two local builds, one of a yaat test project and one of a yaat-server test project, cannot run at once: both write `Yaat.Sim.dll` and collide with CS2012. Run them in sequence.
 
+To localise a restore divergence, compose the second by hand through `engine.BareHost` (`BeginSecond`, `OpenSecond`, `RunPrePhysics`, `RunPhysicsSubTick`, as in the sub-tick sampling above) for the straight run and the restored one, set `GroundConflictDetector.DebugSink` filtered to one callsign, and diff the two runs line by line: the first line that differs names the decision that read state the snapshot did not carry.
+
 ### Linux runs: CI investigation and cross-platform verification
 
 CI runs on `ubuntu-latest` (`.github/workflows/ci.yml`). A test can pass on Windows and fail there: floating-point results differ in the last bits between the platforms' runtimes, and a value that is zero on paper can land on either side of it (see the footgun below). Two ways to run the suite on Linux from this machine, both against the Windows Release build (the test assemblies are portable, so any .NET 10 runtime runs them):

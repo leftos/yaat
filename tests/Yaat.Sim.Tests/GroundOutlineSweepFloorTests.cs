@@ -98,6 +98,105 @@ public class GroundOutlineSweepFloorTests
         Assert.Equal(24.5, floorFt, 9);
     }
 
+    /// <summary>
+    /// YAAT-3906: a chord that turns the nose can dip under the floor between two ends that both read more than its length
+    /// above it, since the outline's far points swing up to reach × turn. A B738 pivoting 40° over a 1 ft chord swings its
+    /// nearest point across a C172 placed so that the chord's middle reads 1 ft under the floor while both ends clear it
+    /// by more than the chord's length.
+    /// </summary>
+    [Fact]
+    public void Sweep_TurningChord_FindsTheDipBetweenTwoClearEnds()
+    {
+        const double floorFt = 24.5;
+        const double chordFt = 1.0;
+        const double halfTurnDeg = 20.0;
+        var frame = new GroundOutlineFrame(Field);
+        var moverSize = GroundOutlineSize.Of(AircraftFootprint.FromType("B738"), towedNoseFirst: false);
+        var neighbourSize = GroundOutlineSize.Of(AircraftFootprint.FromType("C172"), towedNoseFirst: false);
+        double ClearanceAt(LatLon neighbourAt, double noseDeg) =>
+            GroundOutline.Clearance(
+                GroundOutline.At(frame.ToLocal(Field), noseDeg, moverSize),
+                GroundOutline.At(frame.ToLocal(neighbourAt), 0.0, neighbourSize)
+            );
+        LatLon EastBy(double feet) => GeoMath.ProjectPoint(Field, new TrueHeading(90.0), feet / GeoMath.FeetPerNm);
+
+        // The nose heading that brings the mover's outline closest to a neighbour due east, then the distance that puts
+        // that closest reading 1 ft under the floor.
+        double nearestNoseDeg = Enumerable.Range(0, 720).Select(step => step * 0.5).MinBy(nose => ClearanceAt(EastBy(AbeamFt), nose));
+        double lowFt = 0.0;
+        double highFt = 400.0;
+        for (int i = 0; i < 60; i++)
+        {
+            double midFt = (lowFt + highFt) / 2.0;
+            (lowFt, highFt) = ClearanceAt(EastBy(midFt), nearestNoseDeg) < (floorFt - 1.0) ? (midFt, highFt) : (lowFt, midFt);
+        }
+
+        LatLon neighbourAt = EastBy(highFt);
+        double startNoseDeg = nearestNoseDeg - halfTurnDeg;
+        double endNoseDeg = nearestNoseDeg + halfTurnDeg;
+        var farStart = new PushbackPose(GeoMath.ProjectPoint(Field, new TrueHeading(270.0), 500.0 / GeoMath.FeetPerNm), 0.0);
+        List<(PushbackPose Pose, double AlongFt)> path =
+        [
+            (new PushbackPose(Field, startNoseDeg), 0.0),
+            (new PushbackPose(Field, endNoseDeg), chordFt),
+        ];
+
+        GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(path, farStart, null, frame, moverSize, neighbourAt, 0.0, neighbourSize);
+
+        Assert.Equal(floorFt, swept.FloorFt, 9);
+        Assert.True(ClearanceAt(neighbourAt, nearestNoseDeg) < floorFt, "test setup: the chord's middle is not under the floor");
+        Assert.True(
+            ClearanceAt(neighbourAt, startNoseDeg) - chordFt > floorFt,
+            $"test setup: the start reads {ClearanceAt(neighbourAt, startNoseDeg):F2} ft"
+        );
+        Assert.True(
+            ClearanceAt(neighbourAt, endNoseDeg) - chordFt > floorFt,
+            $"test setup: the end reads {ClearanceAt(neighbourAt, endNoseDeg):F2} ft"
+        );
+        Assert.NotNull(swept.Foul);
+        Assert.True(swept.Foul.Value.ClearanceFt < floorFt, $"the foul reads {swept.Foul.Value.ClearanceFt:F2} ft");
+    }
+
+    /// <summary>
+    /// A sample whose along-distance is not finite is a programming error the chord split cannot halve its way out of: the
+    /// sweep throws, naming the sample, rather than splitting forever.
+    /// </summary>
+    [Fact]
+    public void Sweep_NonFiniteAlongFt_Throws()
+    {
+        var pose = new PushbackPose(Field, 0.0);
+        var frame = new GroundOutlineFrame(Field);
+        var moverSize = GroundOutlineSize.Of(AircraftFootprint.FromType("B738"), towedNoseFirst: false);
+        var neighbourSize = GroundOutlineSize.Of(AircraftFootprint.FromType("CRJ7"), towedNoseFirst: false);
+        List<(PushbackPose Pose, double AlongFt)> path = [(pose, 0.0), (pose, double.PositiveInfinity)];
+
+        InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() =>
+            GroundOutlineSweep.Sweep(path, pose, null, frame, moverSize, Abeam(), 0.0, neighbourSize)
+        );
+
+        Assert.Contains("sample 1", thrown.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A clearance that cannot be read is fouled inside a split chord as it is at a sample. The chord ends at a sample whose
+    /// nose heading is not a number, out of reach of the neighbour so the sweep does not measure it, and every pose the split
+    /// lays on the chord turns half of that unreadable turn: the chord must be split and its unreadable points reported.
+    /// </summary>
+    [Fact]
+    public void Sweep_UnreadableClearanceInsideAChord_IsAFoul()
+    {
+        var frame = new GroundOutlineFrame(Field);
+        var moverSize = GroundOutlineSize.Of(AircraftFootprint.FromType("B738"), towedNoseFirst: false);
+        var neighbourSize = GroundOutlineSize.Of(AircraftFootprint.FromType("CRJ7"), towedNoseFirst: false);
+        var start = new PushbackPose(Field, 0.0);
+        List<(PushbackPose Pose, double AlongFt)> path = [(start, 0.0), (new PushbackPose(Field, double.NaN), 10.0)];
+
+        GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(path, start, null, frame, moverSize, Abeam(), 0.0, neighbourSize);
+
+        Assert.NotNull(swept.Foul);
+        Assert.Equal(1, swept.Foul.Value.SampleIndex);
+    }
+
     private static LatLon Abeam() => GeoMath.ProjectPoint(Field, new TrueHeading(90.0), AbeamFt / GeoMath.FeetPerNm);
 
     private static GroundOutlineSweepResult SweepAbeam(string moverType, string neighbourType)

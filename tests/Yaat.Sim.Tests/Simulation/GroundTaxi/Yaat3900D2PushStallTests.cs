@@ -23,6 +23,12 @@ public class Yaat3900D2PushStallTests(ITestOutputHelper output)
     /// <summary>The step the dense reference sweep interpolates the flown path at, feet and degrees of nose turn.</summary>
     private const double DenseStep = 0.25;
 
+    /// <summary>A plain tow's budget off E10V: well past the 31 s it took to complete with the detector blind to E8.</summary>
+    private const int PlainTowBudgetSeconds = 120;
+
+    /// <summary>How far along the straight push back off E10V the outline crosses E8's, feet (YAAT-3906, measured).</summary>
+    private const double CrossingAlongFt = 67.0;
+
     /// <summary>
     /// A bare PUSH off D2 beside an aircraft at D3 is accepted with both notes and flown to its end: never accepted and
     /// then held at 0 by the outline stop for the aircraft the plan was accepted past.
@@ -118,6 +124,161 @@ public class Yaat3900D2PushStallTests(ITestOutputHelper output)
         Assert.True(denseMinFt < floorFt, $"the path's dense minimum {denseMinFt:F2} ft is not under the {floorFt:F2} ft floor");
         Assert.NotNull(foulAlongFt);
         Assert.True(Math.Abs(foulAlongFt.Value - denseAlongFt) <= 2.5, $"{foulAlongFt.Value:F1} vs {denseAlongFt:F1} ft along");
+    }
+
+    /// <summary>
+    /// YAAT-3906: a plain tow off SFO E10V (E10's usual type) pushed straight back past an aircraft at E8 crosses E8's
+    /// outline about 67 ft along, from a bearing 92° to 152° off its travel. The planner refuses the bare PUSH; flown as a
+    /// plain tow (PUSHF, then the forced exemption cleared) the detector must hold it short of the crossing, whatever the
+    /// bearing, naming the E8 aircraft.
+    /// </summary>
+    [Fact]
+    public void PlainTow_E10VPastE8_IsHeldShortOfTheCrossing()
+    {
+        if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, _) = StageE10VBesideE8(ground);
+        CommandResult push = ground.Engine.SendCommand(Pusher, "PUSH");
+        output.WriteLine($"PUSH {push.Success} \"{push.Message}\"");
+        Assert.False(push.Success, push.Message);
+        Assert.Equal($"Unable, the pushback would swing into {Parked} at E8. To force it: PUSHF", push.Message);
+
+        CommandResult forced = ground.Engine.SendCommand(Pusher, "PUSHF");
+        output.WriteLine($"PUSHF {forced.Success} \"{forced.Message}\"");
+        Assert.True(forced.Success, forced.Message);
+        pusher.Ground.ForcedTowIgnoresParked = false;
+
+        LatLon startPosition = pusher.Position;
+        double movedFt = 0.0;
+        int second = SfoGroundHarness.TickUntil(
+            ground.Engine,
+            () => pusher.Phases?.CurrentPhase is HoldingAfterPushbackPhase,
+            PlainTowBudgetSeconds,
+            _ => movedFt = Math.Max(movedFt, GeoMath.DistanceNm(startPosition, pusher.Position) * GeoMath.FeetPerNm)
+        );
+        output.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"completed at {second}, moved {movedFt:F1} ft, {pusher.Phases?.CurrentPhase?.Name} at {pusher.GroundSpeed:F1} kt, "
+                    + $"yielding to {pusher.Ground.AutoYieldTarget ?? "nobody"}"
+            )
+        );
+
+        Assert.Equal(-1, second);
+        Assert.True(movedFt < CrossingAlongFt, $"moved {movedFt:F1} ft, past the {CrossingAlongFt} ft crossing");
+        Assert.Equal(Parked, pusher.Ground.AutoYieldTarget);
+    }
+
+    /// <summary>
+    /// YAAT-3906: the sweep finds a dip under the floor that lies between two samples both clear of it. The straight push
+    /// back off E10V comes to E8's outline about 67 ft along in a narrow minimum; a chord of the detector's 5 ft spacing
+    /// centred on it reads clear at both ends, and the sweep must still report the dip, within 0.05 ft of the dense value.
+    /// </summary>
+    [Fact]
+    public void Sweep_FindsADipBetweenTwoClearSamples()
+    {
+        if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        (AircraftState pusher, AircraftState parked) = StageE10VBesideE8(ground);
+        var mover = AircraftFootprint.FromType(pusher.AircraftType);
+        var start = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees);
+        double straightBackFt = CategoryPerformance.SimplePushbackDistanceNm(mover.LengthFt) * GeoMath.FeetPerNm;
+        IReadOnlyList<PushbackPose> samples = TugKinematics
+            .Simulate(start, [TugMove.Straight(PushbackLegKind.Push, straightBackFt)], mover, TugMovePlanner.StepFt)
+            .Moves[0]
+            .Samples;
+        var frame = new GroundOutlineFrame(start.Position);
+        var moverSize = GroundOutlineSize.Of(mover, towedNoseFirst: false);
+        var neighbourSize = GroundOutlineSize.Of(AircraftFootprint.FromType(parked.AircraftType), towedNoseFirst: false);
+        var neighbourOutline = GroundOutline.At(frame.ToLocal(parked.Position), parked.TrueHeading.Degrees, neighbourSize);
+        double ClearanceAlong(double alongFt)
+        {
+            PushbackPose pose = PoseAlong(samples, alongFt);
+            return GroundOutline.Clearance(GroundOutline.At(frame.ToLocal(pose.Position), pose.NoseTrueDeg, moverSize), neighbourOutline);
+        }
+
+        double denseMinFt = double.MaxValue;
+        double denseAlongFt = 0.0;
+        for (double alongFt = 0.0; alongFt <= straightBackFt; alongFt += 0.01)
+        {
+            double clearanceFt = ClearanceAlong(alongFt);
+            if (clearanceFt < denseMinFt)
+            {
+                (denseMinFt, denseAlongFt) = (clearanceFt, alongFt);
+            }
+        }
+
+        double fromFt = denseAlongFt - (TugPathSamples.SpacingFt / 2.0);
+        double toFt = denseAlongFt + (TugPathSamples.SpacingFt / 2.0);
+        List<(PushbackPose Pose, double AlongFt)> path = [(start, 0.0), (PoseAlong(samples, fromFt), fromFt), (PoseAlong(samples, toFt), toFt)];
+        GroundOutlineSweepResult swept = GroundOutlineSweep.Sweep(
+            path,
+            start,
+            rowClearanceFt: null,
+            frame,
+            moverSize,
+            parked.Position,
+            parked.TrueHeading.Degrees,
+            neighbourSize
+        );
+        output.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"floor {swept.FloorFt:F3} ft, dense minimum {denseMinFt:F3} ft at {denseAlongFt:F2} ft along, chord ends "
+                    + $"{ClearanceAlong(fromFt):F3} / {ClearanceAlong(toFt):F3} ft, foul "
+                    + $"{(swept.Foul is { } f ? $"{f.ClearanceFt:F3} ft at {f.AlongFt:F2} ft along" : "none")}"
+            )
+        );
+
+        Assert.InRange(denseAlongFt, 66.0, 68.5);
+        Assert.True(denseMinFt < swept.FloorFt, $"the dense minimum {denseMinFt:F3} ft is not under the {swept.FloorFt:F3} ft floor");
+        Assert.True(ClearanceAlong(fromFt) >= swept.FloorFt, $"the chord's start reads {ClearanceAlong(fromFt):F3} ft, under the floor");
+        Assert.True(ClearanceAlong(toFt) >= swept.FloorFt, $"the chord's end reads {ClearanceAlong(toFt):F3} ft, under the floor");
+        Assert.NotNull(swept.Foul);
+        Assert.True(Math.Abs(swept.Foul.Value.ClearanceFt - denseMinFt) <= 0.05, $"{swept.Foul.Value.ClearanceFt:F3} vs {denseMinFt:F3} ft");
+    }
+
+    /// <summary>UAL462 at E8 with E8's usual type first, then UAL300 at E10V with E10's usual type.</summary>
+    private static (AircraftState Pusher, AircraftState Parked) StageE10VBesideE8(SfoGround ground)
+    {
+        string parkedType = RealStandTypes.MostCommon("KSFO", "E8") ?? throw new InvalidOperationException("no stand type for E8");
+        AircraftState parked = SfoGroundHarness.SpawnParked(ground, Parked, parkedType, "E8");
+        parked.Ground.ParkingSpot = "E8";
+        string pusherType = RealStandTypes.MostCommon("KSFO", "E10") ?? throw new InvalidOperationException("no stand type for E10");
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, pusherType, "E10V");
+        pusher.Ground.ParkingSpot = "E10V";
+        return (pusher, parked);
+    }
+
+    /// <summary>The pose <paramref name="alongFt"/> feet along a straight move's samples, interpolated on its chord.</summary>
+    private static PushbackPose PoseAlong(IReadOnlyList<PushbackPose> samples, double alongFt)
+    {
+        double chordStartFt = 0.0;
+        for (int i = 1; i < samples.Count; i++)
+        {
+            double stepFt = GeoMath.DistanceNm(samples[i - 1].Position, samples[i].Position) * GeoMath.FeetPerNm;
+            if ((chordStartFt + stepFt) >= alongFt)
+            {
+                double fraction = stepFt > 0.0 ? (alongFt - chordStartFt) / stepFt : 0.0;
+                PushbackPose from = samples[i - 1];
+                PushbackPose to = samples[i];
+                var position = new LatLon(
+                    from.Position.Lat + (fraction * (to.Position.Lat - from.Position.Lat)),
+                    from.Position.Lon + (fraction * (to.Position.Lon - from.Position.Lon))
+                );
+                return new PushbackPose(position, from.NoseTrueDeg);
+            }
+
+            chordStartFt += stepFt;
+        }
+
+        return samples[^1];
     }
 
     /// <summary>UAL462 at D3 first, with D3's usual type, then UAL300 at D2 as a B737 (owner ruling).</summary>

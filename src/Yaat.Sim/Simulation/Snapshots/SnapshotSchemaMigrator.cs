@@ -37,7 +37,7 @@ public static class SnapshotSchemaMigrator
     /// </summary>
     private static readonly HashSet<string> PatternPhaseFixNames = new(StringComparer.Ordinal) { "PTN-ENTRY", "TDROP-OUT", "TDROP-LI", "TDROP-ABM" };
 
-    public const int CurrentSchemaVersion = 61;
+    public const int CurrentSchemaVersion = 62;
 
     /// <summary>The airtime a pre-V39 transmission time migrates as: those meters stored only the second a call started.</summary>
     public const double LegacyTransmissionSeconds = 3.0;
@@ -593,6 +593,11 @@ public static class SnapshotSchemaMigrator
         //   when set, so an older snapshot reads null and a taxier inside a tow's floor is judged afresh on the first pass.
 
         // V61 (no bump): AircraftGroundOpsDto TowHoldElapsedSeconds and TowedFromStand are additive.
+
+        // V61→V62: PushbackPhaseDto.MovePathAnchor and RunPathAnchor added, where each of a tug move's remaining-path caches
+        //   last simulated (pose, progress and the continuation it was asked for), so a restore rebuilds the path a fresh run
+        //   reuses. No data transformation: a pre-62 move restores both null and simulates from the live pose on first use, as
+        //   it did before.
 
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
