@@ -1439,7 +1439,7 @@
 - [ ] YAAT-3928 A held push given TAXI while the aircraft beside it holds after its own push does not move (KSFO F6 beside F7)
 - [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 
-### 2 Refinements and rulings (8/33 done)
+### 2 Refinements and rulings (8/41 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1464,6 +1464,14 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext+1
+  - [ ] YAAT-3935 Stage 0: characterization tests for the ground conflict detector (pair matrix, wedges, golden traces) · release vNext+1
+  - [ ] YAAT-3936 Stage 1: one RemainingSweep type every ground phase exposes (bit-identical) · release vNext+1
+  - [ ] YAAT-3937 Stage 2: one swept-path Conflict query behind the push and taxier rules · release vNext+1
+  - [ ] YAAT-3938 Stage 3: wait-for graph with one cycle line to the RPO (report only) · release vNext+1
+  - [ ] YAAT-3939 Stage 4: motion-keyed obstacles replace phase-name checks · release vNext+1
+  - [ ] YAAT-3940 Stage 5: one ground priority order · release vNext+1
+  - [ ] YAAT-3941 Stage 6: one live conflict pipeline (retire the pushback pair rules) · release vNext+1
+  - [ ] YAAT-3942 Stage 7: break priority cycles automatically · release vNext+1
 
 ### 3 Hygiene and tests (6/15 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
