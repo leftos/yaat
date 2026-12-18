@@ -1434,7 +1434,7 @@
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 - [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
-- [ ] YAAT-3906 The runtime detector skips a tug's outline sweep for a parked neighbour behind or abeam it, so a plain tow the planner refuses flies through (KSFO E10V beside E8) · release vNext
+- [/] YAAT-3906 The runtime detector skips a tug's outline sweep for a parked neighbour behind or abeam it, so a plain tow the planner refuses flies through (KSFO E10V beside E8) · release vNext
 
 ### 2 Refinements and rulings (6/30 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -1474,7 +1474,6 @@
 ### No milestone
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
-- [/] YAAT-3904 A bare PUSH tries a small deviation away from a parked neighbour when no straight push clears it (KSFO D2 beside D3) · release vNext
 
 ## Ground commands: grammar and readbacks
 
