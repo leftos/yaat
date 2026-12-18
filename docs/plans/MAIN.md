@@ -1412,7 +1412,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (17/39 done)
+### 1 Defects (18/39 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1433,7 +1433,6 @@
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 - [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
-- [/] YAAT-3900 A bare PUSH at KSFO D2 beside D3 stalls for good at 74.5 ft though the planner accepted it as passing close · release vNext
 - [ ] YAAT-3906 The runtime detector skips a tug's outline sweep for a parked neighbour behind or abeam it, so a plain tow the planner refuses flies through (KSFO E10V beside E8) · release vNext
 
 ### 2 Refinements and rulings (6/29 done)
