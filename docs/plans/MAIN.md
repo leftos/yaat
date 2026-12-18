@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (37/63 done)
+### 1 Defects (37/65 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -976,8 +976,10 @@
 - [ ] YAAT-3855 A direct to a STAR fix published for both parallel runways can be refused as not programmed
 - [ ] YAAT-3859 A DSR given on the SID also silences the published speeds of the arrival
 - [ ] YAAT-3910 An ODP climb hold cleared by a command block records its fix as passed even when the block holds a CFIX there; an unresolvable ODP leg fix is dropped silently
+- [ ] YAAT-3925 The departure procedure starts at field elevation + 400 ft, not 400 ft above the departure end of the runway
+- [ ] YAAT-3929 Textual ODP extractor: split a runway head merged into the previous sentence (0S9 'Rwy 9, 300-1 Rwy 27, ...')
 
-### 2 Refinements and rulings (3/24 done)
+### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
 - [ ] YAAT-979 Read back restated crossing restrictions in climb-via and descend-via check-ins
 - [ ] YAAT-1479 Cancel a climb via when a SID departure is vectored off the procedure
@@ -995,6 +997,8 @@
 - [ ] YAAT-3607 Decide whether CFIX before DVIA in one transmission is refused when the crossing needs a climb
 - [ ] YAAT-3608 Rule the via conflicts a CFIX can raise: at-or-below needing a descent under CVIA, a crossing below the DVIA floor
 - [ ] YAAT-1519 Restore a crossed published ceiling on a re-issued CVIA; lift a SID waypoint's ceiling once passed
+- [ ] YAAT-3926 Export HWO 10L/R and LVS 2/14 textual ODPs, whose turn notes have no legs, as on-course clauses
+- [ ] YAAT-3927 Cleared for takeoff flyout: offer the TL/TR turn on CTO ODP and CTO VCOA
 
 ### 3 Hygiene and tests (0/7 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
@@ -1411,7 +1415,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (21/39 done)
+### 1 Defects (21/41 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1430,6 +1434,8 @@
 - [ ] YAAT-3888 A moving push can close to contact with an aircraft that parks beside its path mid-push (KSFO G13S/G14T, D2/D1)
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
+- [ ] YAAT-3928 A held push given TAXI while the aircraft beside it holds after its own push does not move (KSFO F6 beside F7)
+- [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 
 ### 2 Refinements and rulings (7/32 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -2007,6 +2013,7 @@
 - [ ] YAAT-3758 Keep the owner's release placement when triage places a user submission
 - [ ] YAAT-3822 Split the over-long pattern, final-approach and verbalizer functions under the 100-line limit
 - [ ] YAAT-3825 Quote ParseCva's real refusal text in COMMANDS.md
+- [ ] YAAT-3931 Docs entry point for the textual obstacle departures (ODP/VCOA) in docs/README.md
 
 ## GuideCapture, release and Discord tooling
 
