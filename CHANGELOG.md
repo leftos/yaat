@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- TAXI after a push beside a parked aircraft no longer holds the aircraft for good when its turn about keeps clear of it.
 - A tow or push now stops for a parked aircraft beside or behind it that its wings or tail would hit, not only one ahead.
 - A taxiing aircraft whose turn would pass too close to an aircraft under tow holds before the turn and lets the tow finish first.
 - A bare PUSH that no straight push clears now tries a push angled up to 8° from the stand, read back as "Push back angled 6° left".

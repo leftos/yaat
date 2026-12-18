@@ -671,6 +671,8 @@ The mirror of the outline rule: a taxiing aircraft yields to a tug move (a pull 
 
 The wait runs one way: the tug's own stop or yield against a taxier holding for it lifts, so the tow finishes first. A taxier already rolling inside its turn is never braked by this rule. The tows a taxier held for in the last pass are `AircraftGroundOps.TaxierHeldFor`, snapshotted, so a taxier at rest that was holding for a tow stays held while its own pose fouls the tow's path.
 
+The same sweep also releases a taxier the closing check holds beside an aircraft parked or held at rest (not a tow) while it turns about: `TaxierTurnAboutClearsParked` sweeps the outline along the path the navigator will fly (`TaxierTurnAboutPathAhead`: the brake leg `GroundNavigator.TurnAboutBrake`, the current slow turn, the reversal arc `GroundNavigator.PendingTurnAboutArc`, then the route) and lifts the hold only when `FirstTaxierFoul` finds the pair's floor kept the whole way. A turn that fouls anywhere keeps the closing check's hold, so a taxier turning about beside one parked neighbour taxis out while one whose turn swings into the next stays held.
+
 A tow's outline check also holds the tow short of a taxier at rest held inside its floor (`TaxierHeldInsideTowFloor`). That pair stops both sides, and `NeedsSingleHolder` keeps `ResolveCrossing` from releasing one: both stay held until the controller acts.
 
 **Warnings.** One amber/RPO note each, once per tow:

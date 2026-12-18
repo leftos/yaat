@@ -2120,7 +2120,12 @@ public static partial class GroundConflictDetector
             return null;
         }
 
-        return ClosingSeparation(pair, diagnosticLog) is { } separation ? TrailBandLimit(pair, separation, diagnosticLog) : null;
+        (double Limit, string Reason, double? RoomFt, StopClosure Closure)? closing = ClosingSeparation(pair, diagnosticLog) is { } separation
+            ? TrailBandLimit(pair, separation, diagnosticLog)
+            : null;
+
+        // A hold for a parked aircraft the taxier only turns about past lifts when its swept outline keeps the floor (YAAT-3898).
+        return ((closing is not null) && TaxierTurnAboutClearsParked(mover, obstacle, diagnosticLog)) ? null : closing;
     }
 
     /// <summary>

@@ -140,6 +140,18 @@ public sealed partial class GroundNavigator
     internal PathPrimitiveSlowTurn? CurrentSlowTurn =>
         (_currentPrimitive ?? ((_restoredPlayback is { } saved) ? FromPrimitiveDto(saved.Primitive) : null)) as PathPrimitiveSlowTurn;
 
+    /// <summary>
+    /// The reversal arc of a taxiway turn about held while its jog plays (<see cref="_pendingTurnAboutArc"/>); null when no jog
+    /// is playing.
+    /// </summary>
+    internal PathPrimitiveSlowTurn? PendingTurnAboutArc => _pendingTurnAboutArc;
+
+    /// <summary>
+    /// The brake leg a rolling aircraft flies before its turn about (<see cref="_turnAboutBrake"/>); null on every other
+    /// primitive.
+    /// </summary>
+    internal TurnAboutBrakeLeg? TurnAboutBrake => _turnAboutBrake;
+
     /// <summary>Whether the navigator has a primitive to fly: set up, or restored with the one it was playing.</summary>
     internal bool HasPrimitive => (_currentPrimitive is not null) || (_restoredPlayback is not null);
 

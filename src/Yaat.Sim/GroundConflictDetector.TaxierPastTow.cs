@@ -289,6 +289,47 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
+    /// Whether <paramref name="taxier"/>, held by the closing check for <paramref name="parked"/>, an aircraft parked or held at
+    /// rest, turns about past it clear of its floor (YAAT-3898): its nose closes on the parked aircraft but its route leads away
+    /// (<see cref="IsTurnAboutPastParked"/>), and its outline swept along its path ahead keeps the pair's floor from the parked
+    /// aircraft's pose. Only ever releases: a turn about that fouls the floor anywhere keeps the closing check's hold.
+    /// </summary>
+    private static bool TaxierTurnAboutClearsParked(AircraftState taxier, AircraftState parked, Action<string>? diagnosticLog)
+    {
+        if ((TaxierRouteOf(taxier) is not { } taxi) || !IsTurnAboutPastParked(taxier, parked))
+        {
+            return false;
+        }
+
+        List<(PushbackPose Pose, double AlongFt)> path = TaxierTurnAboutPathAhead(taxier, taxi.Phase, taxi.Route);
+        var parkedPose = new TowPoses([new PushbackPose(parked.Position, parked.TrueHeading.Degrees)], TowedNoseFirst: false, 0.0);
+        if (FirstTaxierFoul(taxier, path, parked, parkedPose) is not null)
+        {
+            diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn fouls, keeping the closing hold");
+            return false;
+        }
+
+        diagnosticLog?.Invoke($"    [TurnAbout] {taxier.Callsign}→{parked.Callsign}: its turn about keeps the floor, no limit");
+        return true;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="taxier"/> turns about past <paramref name="parked"/>: the obstacle is parked or held at rest and no
+    /// tow the taxier-past-tow rule judges (<see cref="TowPosesOf"/>), and it lies under 90° off the taxier's heading but 90° or
+    /// more off the direction its route leads (<see cref="ClosingDirectionDeg"/>).
+    /// </summary>
+    private static bool IsTurnAboutPastParked(AircraftState taxier, AircraftState parked)
+    {
+        if (!IsParkedOrHeld(parked) || (TowPosesOf(parked) is not null) || (ClosingDirectionDeg(taxier) is not { } routeDeg))
+        {
+            return false;
+        }
+
+        double bearingDeg = GeoMath.BearingTo(taxier.Position, parked.Position);
+        return (HeadingDifference(taxier.TrueHeading.Degrees, bearingDeg) < 90.0) && (HeadingDifference(routeDeg, bearingDeg) >= 90.0);
+    }
+
+    /// <summary>
     /// The taxier's phase and route when it is a taxier for this rule: taxiing on a route not yet complete, and not still
     /// waiting on its stand (a parked aircraft to everyone else, the tow included).
     /// </summary>
@@ -436,6 +477,41 @@ public static partial class GroundConflictDetector
         if (phase.Navigator.CurrentSlowTurn is { } turn)
         {
             AddSlowTurn(path, turn, SweptSoFarDeg(turn, taxier.Position));
+        }
+
+        for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
+        {
+            AddSegment(path, PathPrimitiveBuilder.FromSegment(route.Segments[index]), fromNearest: index == route.CurrentSegmentIndex);
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// The poses the turn-about release (<see cref="TaxierTurnAboutClearsParked"/>) judges, each with how far along it sits,
+    /// feet: the path the navigator will fly, in the order it flies it. Where the taxier stands; the brake leg a rolling
+    /// taxier holds straight before its turn about (<see cref="GroundNavigator.TurnAboutBrake"/>); the rest of the slow turn
+    /// now current (a turn about's jog, or its reversal alone), from its start when the brake leg plays first; the reversal
+    /// arc waiting behind the jog (<see cref="GroundNavigator.PendingTurnAboutArc"/>); then the route's segments as
+    /// <see cref="TaxierPathAhead"/> lays them, out to <see cref="TaxierSweepLookAheadFt"/>.
+    /// </summary>
+    private static List<(PushbackPose Pose, double AlongFt)> TaxierTurnAboutPathAhead(AircraftState taxier, TaxiingPhase phase, TaxiRoute route)
+    {
+        GroundNavigator navigator = phase.Navigator;
+        var path = new List<(PushbackPose Pose, double AlongFt)> { (new PushbackPose(taxier.Position, taxier.TrueHeading.Degrees), 0.0) };
+        if (navigator.TurnAboutBrake is { } brake)
+        {
+            AddStraightTo(path, brake.EndPoint);
+        }
+
+        if (navigator.CurrentSlowTurn is { } turn)
+        {
+            AddSlowTurn(path, turn, (navigator.TurnAboutBrake is null) ? SweptSoFarDeg(turn, taxier.Position) : 0.0);
+        }
+
+        if (navigator.PendingTurnAboutArc is { } reversal)
+        {
+            AddSlowTurn(path, reversal, 0.0);
         }
 
         for (int index = route.CurrentSegmentIndex; (index < route.Segments.Count) && (path[^1].AlongFt < TaxierSweepLookAheadFt); index++)
