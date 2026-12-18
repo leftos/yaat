@@ -1360,7 +1360,8 @@
 ### 1 Defects (3/5 done)
 - [ ] YAAT-3916 The taxier's predicted swept path fouls parked neighbours on taxi-outs the flown path clears (E3K beside E2, FDX440)
 
-### 2 Refinements and rulings (1/1 done)
+### 2 Refinements and rulings (1/2 done)
+- [ ] YAAT-3917 TAXI A after a push at KSFO E3K beside E2 turns within the parked aircraft's floor and is not held
 
 ### 3 Hygiene and tests (0/1 done)
 - [ ] YAAT-536 Rebuild KoakFollowGeometry.BChain from real edges; remove dead IsClearOf
