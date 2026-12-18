@@ -1,0 +1,474 @@
+{
+  "schema": 1,
+  "airport": "LOL",
+  "icao": "KLOL",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "2",
+      "text": "Rwy 2, climb to 6500 then climbing left turn direct LLC VORTAC, thence... ...climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800, continue climb on course to MEA or assigned altitude.",
+      "textHash": "b7e8dbc44c74ac0f3247dc09c84fee57a89a12f52032495466dc5bc81d5b842a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 6500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LLC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8800,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 169,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Derby Fld",
+        "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "8",
+      "text": "Rwys 8, 20, 26, climb to 5700 then climbing left turn direct LLC VORTAC, thence... ...climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800, continue climb on course to MEA or assigned altitude.",
+      "textHash": "5b7164c8ca32803dbb94098f126d6883dec61ea2f933ee33720dc373e3af7ec1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 5700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LLC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8800,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 169,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Derby Fld",
+        "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "20",
+      "text": "Rwys 8, 20, 26, climb to 5700 then climbing left turn direct LLC VORTAC, thence... ...climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800, continue climb on course to MEA or assigned altitude.",
+      "textHash": "5b7164c8ca32803dbb94098f126d6883dec61ea2f933ee33720dc373e3af7ec1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 5700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LLC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8800,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 169,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Derby Fld",
+        "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 8, 20, 26, climb to 5700 then climbing left turn direct LLC VORTAC, thence... ...climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800, continue climb on course to MEA or assigned altitude.",
+      "textHash": "5b7164c8ca32803dbb94098f126d6883dec61ea2f933ee33720dc373e3af7ec1",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5700,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "climb to 5700",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct LLC VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "LLC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 8800,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 169,
+            "turn": "L",
+            "side": "N"
+          },
+          "speedMaxKias": null,
+          "source": "climb in LLC VORTAC holding pattern (north, left turn, 169° inbound) to depart LLC VORTAC at or above 8800",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Derby Fld",
+        "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3200,
+          "visibilitySm": 3
+        },
+        "text": "Obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Derby Fld airport at or above 7000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

@@ -1044,6 +1044,9 @@ public partial class AircraftModel : ObservableObject, IMenuAircraft
             ? feet
             : null;
 
+    /// <summary>The filed altitude in feet (the altitude, or a block's ceiling), as the sim's flight plan reads it; null for none.</summary>
+    public int? FiledCruiseFeet => AsPlannedAltitude.CruiseFeet;
+
     internal static (string Rules, PlannedAltitude Altitude)? ParseAltitudeField(string text) => FlightPlanAltitude.Parse(text);
 
     [ObservableProperty]

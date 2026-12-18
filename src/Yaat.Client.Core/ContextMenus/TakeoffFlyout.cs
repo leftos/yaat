@@ -115,6 +115,15 @@ internal sealed class TakeoffFlyoutRow
     /// <summary>The fixes a fix box offers for a partial name (<see cref="IMenuHost.SuggestFixes"/>).</summary>
     public required Func<string, IReadOnlyList<string>> FixSuggestions { get; init; }
 
+    /// <summary>What the empty heading box reads: an example heading, or the ranges a heading must lie in; empty for a row without one.</summary>
+    public required string HeadingHint { get; init; }
+
+    /// <summary>Whether the row's box is marked invalid while its text cannot be sent, empty included.</summary>
+    public required bool MarksUnsendableInput { get; init; }
+
+    /// <summary>Whether the box is marked invalid now: the row marks unsendable text and its text cannot be sent.</summary>
+    public bool IsInputInvalid => MarksUnsendableInput && (CommandFor(InputText) is null);
+
     /// <summary>The row's box text as typed; setting it raises <see cref="Changed"/> when it differs.</summary>
     public string InputText
     {
@@ -188,7 +197,9 @@ internal sealed class TakeoffFlyoutRow
 /// <c>MR45</c>); Fly heading (<c>CTO {hdg}</c>); On course (<c>CTO OC</c>, disabled without a destination other than the
 /// departure field); Turn left / right direct (<c>CTO TLDCT</c> / <c>TRDCT {fix}</c>). Every one of those but bare CTO and
 /// closed traffic appends the altitude box's text. An IFR departure gets Cleared for takeoff, Fly heading and Fly runway
-/// heading (<c>CTO RH</c>), none taking the altitude; under "VFR commands for IFR aircraft: All" a separator follows, then
+/// heading (<c>CTO RH</c>), none taking the altitude, then the obstacle departure rows the sim would take
+/// (<see cref="DepartureProcedures"/>), which move up under Cleared for takeoff when the aircraft has no other published way
+/// out; under "VFR commands for IFR aircraft: All" a separator follows, then
 /// the altitude box and the VFR rows it lacks. An altitude box the sim cannot read stops every row that takes it from
 /// sending. Every glyph is drawn in the pattern purple; the ones drawn off the runway (departing
 /// west) are turned by the departure end's true course less 270°.
@@ -242,6 +253,7 @@ internal static class TakeoffFlyout
 
     private static readonly QuickCommandGlyph TakeoffGlyph = Upright("M2 20h20 M5 16L19 6 M13 6h6v6");
     private static readonly QuickCommandGlyph HeadingGlyph = Upright("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7l3 8-3-2-3 2z");
+    private static readonly QuickCommandGlyph ProcedureGlyph = Upright("M2 21l6-9 4 5 3-4 7 8z M4 10L18 3 M13 3h5v5");
 
     /// <summary>
     /// The flyout's items for <paramref name="aircraft"/>, in order, without the trailing separator and Custom box row
@@ -256,9 +268,7 @@ internal static class TakeoffFlyout
         List<Control> items = [];
         if (!isVfr)
         {
-            items.Add(rows.Fixed("Cleared for takeoff", TakeoffGlyph, "CTO", false));
-            items.Add(rows.Heading(false));
-            items.Add(rows.Fixed("Fly runway heading", rows.Turned(StraightOutPath), "CTO RH", false));
+            items.AddRange(IfrRows(rows, aircraft));
         }
 
         if (altitude is not null)
@@ -272,6 +282,22 @@ internal static class TakeoffFlyout
             items.AddRange(VfrRows(rows, aircraft, isVfr));
         }
 
+        return items;
+    }
+
+    /// <summary>
+    /// The IFR rows: Cleared for takeoff, Fly heading and Fly runway heading, with the obstacle departure rows after Fly runway
+    /// heading, or right after Cleared for takeoff when they lead (<see cref="DepartureProcedures.Lead"/>).
+    /// </summary>
+    private static List<Control> IfrRows(RowMaker rows, IMenuAircraft? aircraft)
+    {
+        var procedures = DepartureProcedures.For(aircraft);
+        List<Control> procedureRows = rows.Procedures(procedures);
+        List<Control> items = [rows.Fixed("Cleared for takeoff", TakeoffGlyph, "CTO", false)];
+        items.AddRange(procedures.Lead ? procedureRows : []);
+        items.Add(rows.Heading(false));
+        items.Add(rows.Fixed("Fly runway heading", rows.Turned(StraightOutPath), "CTO RH", false));
+        items.AddRange(procedures.Lead ? [] : procedureRows);
         return items;
     }
 
@@ -325,7 +351,7 @@ internal static class TakeoffFlyout
             return 0;
         }
 
-        string airport = (aircraft.Departure.Length > 0) ? aircraft.Departure : aircraft.GroundAirportId ?? "";
+        string airport = DepartureAirport(aircraft);
         if ((airport.Length == 0) || (NavigationDatabase.InstanceOrNull is not { } navigation))
         {
             return 0;
@@ -333,6 +359,80 @@ internal static class TakeoffFlyout
 
         return (navigation.GetRunway(airport, RunwayIdentifier.NormalizeDesignator(runway)) is { } end) ? end.TrueHeading.Degrees - 270 : 0;
     }
+
+    /// <summary>The departure airport, else the ground layout's; empty when neither is known.</summary>
+    private static string DepartureAirport(IMenuAircraft aircraft) =>
+        (aircraft.Departure.Length > 0) ? aircraft.Departure : aircraft.GroundAirportId ?? "";
+
+    /// <summary>
+    /// The airport the held runway belongs to, as the sim reads it (the assigned runway's airport, else the departure): the ground
+    /// layout's airport, else the flight plan's departure; empty when neither is known.
+    /// </summary>
+    private static string RunwayAirport(IMenuAircraft aircraft) => (aircraft.GroundAirportId is { Length: > 0 } ground) ? ground : aircraft.Departure;
+
+    /// <summary>
+    /// The obstacle departure the sim would take from the departure runway (<see cref="OdpAvailability"/>), its VCOA when the sim
+    /// would take one, the runway as their commands name it, and whether they lead the IFR rows: the aircraft files no SID, the
+    /// airport publishes none for the runway, and an obstacle departure is offered.
+    /// </summary>
+    private sealed record DepartureProcedures(string Runway, OdpOffer? Odp, VcoaCheck? Vcoa, bool Lead)
+    {
+        private static readonly DepartureProcedures None = new("", null, null, false);
+
+        public static DepartureProcedures For(IMenuAircraft? aircraft)
+        {
+            if ((aircraft is null) || (HoldShortMenuHelper.HeldRunway(aircraft) is not { Length: > 0 } held))
+            {
+                return None;
+            }
+
+            string airport = RunwayAirport(aircraft);
+            if ((airport.Length == 0) || (NavigationDatabase.InstanceOrNull is not { } navDb))
+            {
+                return None;
+            }
+
+            string runway = RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.NormalizeDesignator(held));
+            var request = new OdpRequest(
+                airport,
+                aircraft.Departure,
+                aircraft.Route,
+                aircraft.FlightRules,
+                aircraft.Callsign,
+                aircraft.FiledCruiseFeet
+            );
+            OdpOffer? odp = OdpAvailability.Odp(request, runway).Offer;
+            VcoaCheck vcoa = OdpAvailability.Vcoa(request, runway);
+            bool lead =
+                (odp is not null)
+                && (FiledProcedureLookup.FindSid(navDb, aircraft.Departure, aircraft.Route) is null)
+                && (!OdpAvailability.PublishesSidFor(airport, runway));
+            return new DepartureProcedures(runway, odp, vcoa.Accepted ? vcoa : null, lead);
+        }
+    }
+
+    /// <summary>An obstacle departure row's label: the referral's departure, else the plain name; a heading-range row names its range.</summary>
+    private static string OdpLabel(OdpOffer offer) => (offer.Kind == OdpOfferKind.Referral) ? $"ODP: {offer.SidId} departure" : "Obstacle departure";
+
+    /// <summary>A clause's headings as the row names them and its box hints them: <c>110–315</c>, alternatives after a comma.</summary>
+    private static string RangeText(OdpHeadingRange range) =>
+        string.Join(
+            ", ",
+            range.Spans.Select(s => $"{s.From.ToString("D3", CultureInfo.InvariantCulture)}–{s.To.ToString("D3", CultureInfo.InvariantCulture)}")
+        );
+
+    /// <summary>
+    /// The command for an obstacle departure heading box's text: a whole heading 1 to 360 the sim accepts for the offer
+    /// (<see cref="OdpAvailability.HeadingAccepted"/>), sent as three digits after <c>CTO ODP{runway}</c>; null otherwise.
+    /// </summary>
+    private static string? OdpHeadingCommand(string runway, OdpOffer offer, string text) =>
+        (
+            int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int heading)
+            && (heading is >= 1 and <= 360)
+            && OdpAvailability.HeadingAccepted(offer, heading)
+        )
+            ? $"CTO ODP{runway} {heading:D3}"
+            : null;
 
     /// <summary>The altitude box's item: it stays open when clicked and sends nothing, Enter in its box included.</summary>
     private static MenuItem AltitudeItem(TakeoffAltitudeBox box)
@@ -382,6 +482,8 @@ internal static class TakeoffFlyout
                     Placeholder = command,
                     Altitude = takesAltitude ? altitude : null,
                     FixSuggestions = host.SuggestFixes,
+                    HeadingHint = "",
+                    MarksUnsendableInput = false,
                 },
                 true
             );
@@ -397,6 +499,47 @@ internal static class TakeoffFlyout
                     Placeholder = $"CTO {Unfilled}",
                     Altitude = takesAltitude ? altitude : null,
                     FixSuggestions = host.SuggestFixes,
+                    HeadingHint = "270",
+                    MarksUnsendableInput = false,
+                },
+                true
+            );
+
+        /// <summary>The obstacle departure row, then the VCOA row, for the procedures the sim would take; empty for none.</summary>
+        public List<Control> Procedures(DepartureProcedures procedures)
+        {
+            List<Control> items = [];
+            if (procedures.Odp is { } odp)
+            {
+                items.Add(Odp(procedures.Runway, odp));
+            }
+
+            if (procedures.Vcoa is { } vcoa)
+            {
+                string label = $"VCOA: climb over {vcoa.Airport} to {vcoa.AtOrAbove?.ToString(CultureInfo.InvariantCulture)}";
+                items.Add(Fixed(label, ProcedureGlyph, $"CTO VCOA{procedures.Runway}", false));
+            }
+
+            return items;
+        }
+
+        private MenuItem Odp(string runway, OdpOffer offer) =>
+            (offer.HeadingRange is { } range) ? OdpHeading(runway, offer, range) : Fixed(OdpLabel(offer), ProcedureGlyph, $"CTO ODP{runway}", false);
+
+        /// <summary>The heading-range obstacle departure row: its box hints the range and is marked invalid while it cannot send.</summary>
+        private MenuItem OdpHeading(string runway, OdpOffer offer, OdpHeadingRange range) =>
+            Item(
+                new TakeoffFlyoutRow
+                {
+                    Glyph = ProcedureGlyph,
+                    Label = $"ODP: heading {RangeText(range)}",
+                    Input = TakeoffRowInput.Heading,
+                    CommandFor = text => OdpHeadingCommand(runway, offer, text),
+                    Placeholder = $"CTO ODP{runway} {Unfilled}",
+                    Altitude = null,
+                    FixSuggestions = host.SuggestFixes,
+                    HeadingHint = RangeText(range),
+                    MarksUnsendableInput = true,
                 },
                 true
             );
@@ -412,6 +555,8 @@ internal static class TakeoffFlyout
                     Placeholder = "",
                     Altitude = null,
                     FixSuggestions = host.SuggestFixes,
+                    HeadingHint = "",
+                    MarksUnsendableInput = false,
                 },
                 true
             );
@@ -427,6 +572,8 @@ internal static class TakeoffFlyout
                     Placeholder = "CTO OC",
                     Altitude = altitude,
                     FixSuggestions = host.SuggestFixes,
+                    HeadingHint = "",
+                    MarksUnsendableInput = false,
                 },
                 available
             );
@@ -442,6 +589,8 @@ internal static class TakeoffFlyout
                     Placeholder = $"CTO {verb} {Unfilled}",
                     Altitude = altitude,
                     FixSuggestions = host.SuggestFixes,
+                    HeadingHint = "",
+                    MarksUnsendableInput = false,
                 },
                 true
             );
@@ -608,10 +757,13 @@ internal sealed class TakeoffFlyoutRowTemplate : FuncDataTemplate<TakeoffFlyoutR
         {
             Name = TakeoffFlyout.HeadingBoxName,
             Text = row.InputText,
-            PlaceholderText = "270",
+            PlaceholderText = row.HeadingHint,
             MaxLength = 3,
         };
+        void Mark() => DataValidationErrors.SetErrors(box, row.IsInputInvalid ? [$"A heading {row.HeadingHint}"] : null);
+        Mark();
         box.TextChanged += (_, _) => row.InputText = box.Text ?? "";
+        row.Changed += (_, _) => Mark();
         return box;
     }
 

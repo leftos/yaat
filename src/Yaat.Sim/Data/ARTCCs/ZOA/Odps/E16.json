@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "airport": "E16",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "14",
+      "text": "Rwy 14, climb on heading 141° to 5000 and SNS R-355 to SNS VORTAC before proceeding on course.",
+      "textHash": "d7bad9608d9becbef6600b758afb7fe670b8c81d31426ef6ed0ef271218bc54a",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 141,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on heading 141° to 5000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 175,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SNS",
+          "radial": 355,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and SNS R-355 to SNS VORTAC",
+          "interceptAfter": true,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "O69",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use SCAGGS ISLAND DEPARTURE.",
+      "textHash": "ed8457b0aa3858b0db7df81124aa6d059ef34677a244d0f7ca8385b59d649021",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "SCAGGS ISLAND",
+        "sidId": "SGD1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

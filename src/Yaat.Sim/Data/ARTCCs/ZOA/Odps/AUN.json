@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "AUN",
+  "icao": "KAUN",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "ALL",
+      "text": "Use YUBBA DEPARTURE.",
+      "textHash": "f6481d1adec17f106bda20950be326deccfc4e931a26a03bd3059bfac2757aee",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "YUBBA",
+        "sidId": "YUBBA1"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "airport": "FLX",
+  "icao": "KFLX",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "3",
+      "text": "Rwy 3, climbing left turn, thence... ...to 9300 direct HZN VORTAC, continue climb in HZN VORTAC holding pattern (hold west, left turn 075° inbound) cross HZN VORTAC at or above 9300 before proceeding on course, continue climb to MEA or assigned altitude.",
+      "textHash": "914f7273a78423f54c1cd4e60cbef57af8694585da50553137daa75719f489b9",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HZN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HZN VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HZN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 75,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in HZN VORTAC holding pattern (hold west, left turn 075° inbound) cross HZN VORTAC at or above 9300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    },
+    {
+      "runway": "21",
+      "text": "Rwy 21, climbing right turn, thence... ...to 9300 direct HZN VORTAC, continue climb in HZN VORTAC holding pattern (hold west, left turn 075° inbound) cross HZN VORTAC at or above 9300 before proceeding on course, continue climb to MEA or assigned altitude.",
+      "textHash": "7a4b8f0318fd8f94071931fcc7418362abdd42faf9a95835acc5a592e742f392",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HZN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9300,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct HZN VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HZN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 9300,
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 75,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in HZN VORTAC holding pattern (hold west, left turn 075° inbound) cross HZN VORTAC at or above 9300",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": [
+        {
+          "climb_to": "MEA"
+        }
+      ]
+    }
+  ]
+}

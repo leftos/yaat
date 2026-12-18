@@ -1,0 +1,30 @@
+{
+  "ident": "VCB",
+  "icao": "KVCB",
+  "city": "VACAVILLE",
+  "state": "CA",
+  "name": "NUT TREE",
+  "amdt": "AMDT 5 17AUG17 (17229) (FAA)",
+  "referral": null,
+  "departure_by_runway": {
+    "2": [
+      {
+        "text": "Rwy 2, climbing right turn to intercept SAC R-242 to SAC VORTAC to 2000 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "20": [
+      {
+        "text": "Rwy 20, climbing left turn to intercept SAC R-242 to SAC VORTAC to 2000 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ]
+  },
+  "sections": {
+    "takeoff_minimums": "Rwy 20, std w/min climb of 410’ per NM to 1600, or 1200-2½ for VCOA.",
+    "departure_procedure": "Rwy 2, climbing right turn to intercept SAC R-242 to SAC VORTAC to 2000 before proceeding on course. Rwy 20, climbing left turn to intercept SAC R-242 to SAC VORTAC to 2000 before proceeding on course.",
+    "vcoa": "Rwy 20, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Nut Tree airport eastbound at or above 1300 then climb to 2000 on SAC R-242 TO SAC VORTAC, proceed on course.",
+    "obstacle_notes": "Rwy 2, parking lot, pole beginning 51’ from DER, 290’ right of centerline, up to 15’ AGL/119’ MSL. Fence beginning 99’ from DER, 210’ left of centerline, up to 118’ MSL. Pole, parking lot, tree beginning 137’ from DER, 417’ left of centerline, up to 148’ MSL. Tree 948’ from DER, 732’ right of centerline, 141’ MSL. Pole 1099’ from DER, 612’ left of centerline, 149’ MSL. Rwy 20, terrain beginning 8’ from DER, 253’ right of centerline, up to 117’ MSL. Tree 61’ from DER, 411’ left of centerline, 51’ AGL/163’ MSL. Terrain 140’ from DER, 432’ right of centerline, 124’ MSL. Tree 144’ from DER, 538’ left of centerline, 85’ AGL/197’ MSL. Pole, terrain, fence beginning 206’ from DER, 167’ right of centerline, up to 12’ AGL/130’ MSL. Tree 259’ from DER, 506’ left of centerline, 211’ MSL. Pole, ant, tree beginning 362’ from DER, 497’ left of centerline, up to 125’ AGL/239’ MSL. Tree 544’ from DER, 454’ right of centerline, 135’ MSL. Tree, road (north) beginning 710’ from DER, 393’ right of centerline, up to 164’ MSL. Tree, pole, ant, terrain, chimney/smokestack, sign beginning 825’ from DER, 22’ left of centerline, up to 264’ MSL. Tree, pole beginning 1576’ from DER, 344’ right of centerline, up to 190’ MSL. T-l tower, pole beginning 1860’ from DER, 82’ right of centerline, up to 55’ AGL/191’ MSL. Terrain 2985’ from DER, 1295’ right of centerline, 195’ MSL. Terrain 3087’ from DER, 1146’ right of centerline, 198’ MSL. Terrain 3090’ from DER, 1303’ right of centerline, 210’ MSL. Terrain beginning 3155’ from DER, 1128’ right of centerline, up to 217’ MSL. Tree, terrain beginning 3252’ from DER, 535’ right of centerline, up to 241’ MSL. Terrain beginning 3635’ from DER, 54’ right of centerline, up to 248’ MSL. Terrain 4058’ from DER, 110’ right of centerline, 254’ MSL. Terrain, tree beginning 4104’ from DER, 18’ right of centerline, up to 263’ MSL. Tree 5765’ from DER, 1605’ right of centerline, 264’ MSL.",
+    "diverse_vector_area": null
+  }
+}

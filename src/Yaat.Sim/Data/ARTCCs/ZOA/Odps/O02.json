@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "airport": "O02",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "8",
+      "text": "Rwys 8, 26, for climb in visual conditions: cross Nervino airport at or above 8300 before proceeding on course.",
+      "textHash": "4a22761853f52e089d84cadd149898b4bf5b01a119373fdb8626b181ceaca23c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Nervino",
+        "atOrAbove": 8300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: cross Nervino airport at or above 8300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "26",
+      "text": "Rwys 8, 26, for climb in visual conditions: cross Nervino airport at or above 8300 before proceeding on course.",
+      "textHash": "4a22761853f52e089d84cadd149898b4bf5b01a119373fdb8626b181ceaca23c",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Nervino",
+        "atOrAbove": 8300,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3500,
+          "visibilitySm": 3
+        },
+        "text": "for climb in visual conditions: cross Nervino airport at or above 8300 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

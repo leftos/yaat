@@ -1860,6 +1860,24 @@ public static partial class PilotResponder
             : new PilotSpeechText(terminal, spoken);
     }
 
+    /// <summary>
+    /// A VCOA's 7110.65 4-3-2.b limit read back after the VCOA (<see cref="OdpRouteResolver.VcoaLimit"/>): written "remain
+    /// within 2½ miles of MRY during the climb", spoken with the miles in words (<see cref="LegLengthWords"/>: "two and one
+    /// half") and the airport by name (<see cref="PhraseologyVerbalizer.SpellAirportName"/>); nothing for any other departure,
+    /// or a VCOA with no published minimums.
+    /// </summary>
+    private static void AppendVcoaLimit(StringBuilder term, StringBuilder tts, AircraftState aircraft, DepartureInstruction departure)
+    {
+        if ((departure is not VcoaDeparture vcoa) || (OdpRouteResolver.VcoaLimit(aircraft, vcoa.Runway) is not { } limit))
+        {
+            return;
+        }
+
+        term.Append(", ").Append(OdpRouteResolver.RemainWithinText(OdpRouteResolver.FormatMiles(limit.VisibilitySm), limit.Airport));
+        tts.Append(", ")
+            .Append(OdpRouteResolver.RemainWithinText(LegLengthWords(limit.VisibilitySm), PhraseologyVerbalizer.SpellAirportName(limit.Airport)));
+    }
+
     private static PilotSpeechText BuildTakeoffClearanceClause(
         AircraftState aircraft,
         string lead,
@@ -1889,6 +1907,8 @@ public static partial class PilotResponder
             term.Append(", ").Append(departureClause.Terminal);
             tts.Append(", ").Append(departureClause.Tts);
         }
+
+        AppendVcoaLimit(term, tts, aircraft, departure);
 
         if (assignedAltitude is { } altitude)
         {
@@ -2070,6 +2090,12 @@ public static partial class PilotResponder
                 $"fly heading {PhraseologyVerbalizer.HeadingDigits(fh.MagneticHeading)}"
             ),
             OnCourseDeparture => Lit("on course"),
+            OdpDeparture { InitialHeading: { } h } => new PilotSpeechText(
+                $"obstacle departure procedure, heading {PhraseologyVerbalizer.HeadingNumber(h)}",
+                $"obstacle departure procedure, heading {PhraseologyVerbalizer.HeadingDigits(h)}"
+            ),
+            OdpDeparture => Lit("obstacle departure procedure"),
+            VcoaDeparture => Lit("climb in visual conditions over the airport"),
             DirectFixDeparture { Direction: TurnDirection.Left } dfd => new PilotSpeechText(
                 $"turn left direct {dfd.FixName.ToUpperInvariant()}",
                 $"turn left direct {PhraseologyVerbalizer.SpellFix(dfd.FixName)}"

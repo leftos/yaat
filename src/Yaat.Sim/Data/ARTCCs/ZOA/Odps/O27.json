@@ -1,0 +1,309 @@
+{
+  "schema": 1,
+  "airport": "O27",
+  "icao": null,
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "10",
+      "text": "Rwy 10, climbing left turn via heading 020° and LIN VOR/DME R-124 to WRAPS INT/LIN 16.66 DME. Climb in WRAPS holding pattern (Northwest, right turn, 124° inbound) to cross WRAPS INT at or above MEA for direction of flight.",
+      "textHash": "2fb85e0dce7297ed914494e3d1b8b7ab9cb9c8c44b0afe1cca9e9f16096ba627",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 20,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 020°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 304,
+          "fix": {
+            "ident": "WRAPS",
+            "navaid": "LIN",
+            "radial": 124,
+            "dme": 16.66
+          },
+          "navaid": "LIN",
+          "radial": 124,
+          "dme": 16.66,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and LIN VOR/DME R-124 to WRAPS INT/LIN 16.66 DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "WRAPS",
+            "navaid": "LIN",
+            "radial": 124,
+            "dme": 16.66
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 124,
+            "turn": "R",
+            "side": "NW"
+          },
+          "speedMaxKias": null,
+          "source": "Climb in WRAPS holding pattern (Northwest, right turn, 124° inbound) to cross WRAPS INT at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "WRAPS",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "V23",
+              "toward": "HONEZ",
+              "mea": 4000,
+              "mca": null,
+              "moca": 3000
+            },
+            {
+              "airway": "V23",
+              "toward": "LIN",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    },
+    {
+      "runway": "28",
+      "text": "Rwy 28, climb via heading 276° and LIN VOR/DME R-146 to LIN VOR/DME to cross LIN VOR/DME at or above MEA for direction of flight.",
+      "textHash": "bfe760c06c49c838fe65daed1aee9e3a9654fc3d5f62c95774c5ac23565c91a2",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 276,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via heading 276°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 326,
+          "fix": {
+            "ident": "LIN",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "LIN",
+          "radial": 146,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA",
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and LIN VOR/DME R-146 to LIN VOR/DME to cross LIN VOR/DME at or above MEA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "LIN",
+          "symbol": "MEA",
+          "segments": [
+            {
+              "airway": "J189",
+              "toward": "AVE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J189",
+              "toward": "LMT",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J67",
+              "toward": "LKV",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "MELTS",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J84",
+              "toward": "OAK",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V108",
+              "toward": "LODDI",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "KATSO",
+              "mea": 5000,
+              "mca": 4000,
+              "moca": null
+            },
+            {
+              "airway": "V113",
+              "toward": "MOD",
+              "mea": 2000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "GALTS",
+              "mea": 2300,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V23",
+              "toward": "WRAPS",
+              "mea": 3000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "MERPH",
+              "mea": 15300,
+              "mca": 3300,
+              "moca": null
+            },
+            {
+              "airway": "V244",
+              "toward": "ORANG",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2100
+            },
+            {
+              "airway": "V28",
+              "toward": "KATSO",
+              "mea": 5000,
+              "mca": 4000,
+              "moca": null
+            },
+            {
+              "airway": "V28",
+              "toward": "ORANG",
+              "mea": 3000,
+              "mca": null,
+              "moca": 2100
+            },
+            {
+              "airway": "V338",
+              "toward": "MUREQ",
+              "mea": 5200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "HABXU",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

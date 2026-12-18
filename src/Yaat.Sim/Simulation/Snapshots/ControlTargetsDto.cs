@@ -178,4 +178,32 @@ public sealed class ProcedureLegDto
     public double? TerminationDistanceNm { get; init; }
     public double? TerminationRadialMagnetic { get; init; }
     public double? RadialDeclinationDeg { get; init; }
+
+    /// <summary>The turn onto course after an obstacle departure's last leg, "L" or "R"; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OnCourseTurn { get; init; }
+
+    /// <summary>The obstacle departure's last leg joins the route ahead; written only when true, and absent reads as false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? JoinsRouteAhead { get; init; }
+
+    /// <summary>A climb-in-hold leg's inbound course in true whole degrees; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HoldInboundTrueDeg { get; init; }
+
+    /// <summary>A climb-in-hold leg's published leg time in minutes; written only when set, and absent reads as the standard.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HoldLegMinutes { get; init; }
+
+    /// <summary>A climb-over-airport leg's orbit radius in nautical miles; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OrbitRadiusNm { get; init; }
+
+    /// <summary>A climb-over-airport leg's published crossing course, magnetic degrees; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? CrossingCourseMagnetic { get; init; }
+
+    /// <summary>A climb-over-airport leg's airport ident; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AirportId { get; init; }
 }

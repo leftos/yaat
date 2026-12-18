@@ -23,7 +23,7 @@ Facility data reaches YAAT by two routes, and which one applies decides how long
 | ARTCC config (positions, STARS, ERAM, ASDE-X, strips, TDLS, video maps) | vNAS data admin | Live. The server re-reads it every 30 minutes; the desktop client caches the parts it reads for up to 6 hours |
 | Training scenarios and weather | vNAS data admin | Live. A scenario is fetched in full each time it is loaded; the scenario list is cached for 5 minutes |
 | Video maps and tower cab imagery | vNAS data admin | Live. The client re-checks video maps every 30 minutes |
-| Airport sidecars, custom fixes, fix, gate and procedure pronunciations, initial-contact transfers, sector slices, wake directives, CIFP fragments, surface temp data | Files in this repository under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` | Needs a YAAT release (the client installer) and a yaat-server deploy. Both read the files once at startup |
+| Airport sidecars, custom fixes, fix, gate and procedure pronunciations, initial-contact transfers, sector slices, wake directives, CIFP fragments, obstacle departure procedures, surface temp data | Files in this repository under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` | Needs a YAAT release (the client installer) and a yaat-server deploy. Both read the files once at startup |
 
 If a behaviour looks wrong, first decide which route owns it. A taxiway that is missing from the map is a vNAS fix. A taxiway the auto-router should avoid is a sidecar entry.
 
@@ -236,6 +236,7 @@ Each folder sits under `src/Yaat.Sim/Data/ARTCCs/{ARTCC}/` and is read at startu
 | `SectorSlices/` | Sector polygons by altitude shelf, each sector's default owning position, and for a TRACON the flow rules that pick its shapes from the active runways. ZOA ships vZOA's polygons | The data behind the radar's sector label (the label itself arrives separately). No effect on aircraft or scoring. To add your ARTCC: put an `index.json` and the GeoJSON shapes in `SectorSlices/`, with the source's license as `LICENSE*.txt`. Schema and flow-rule semantics: [SectorSlices](src/Yaat.Sim/Data/ARTCCs/README.md#sectorslices) |
 | `WakeDirectives/` | Local wake waivers and advisory rules | Changes Session Report scoring only; aircraft behaviour is unchanged. Add a rule only from an approved SOP or LOA |
 | `Procedures/` | Verbatim CIFP records for a SID, STAR or approach the FAA dropped from the current cycle | Keeps the procedure available. Generated with `tools/stash-procedure.py`, never hand-written. It does not expire, so re-check it against the chart |
+| `Odps/` | The FAA's textual obstacle departure procedures (ODPs) and VCOAs for the ARTCC's airports, one `{FAA ident}.json` each: legs, climbs in a holding pattern, headings, crossings and the VCOA's crossing direction and weather minimums | `CTO ODP{runway}` and `CTO VCOA{runway}` fly them; no other command does, and one YAAT cannot fly is refused with the reason. Generated each chart cycle by `tools/odp`, never hand-written. Schema: [Odps](src/Yaat.Sim/Data/ARTCCs/README.md#odps) |
 | `SurfaceTempData/` | ASDE-X and SAID temp data (restricted areas, closed areas, text) per facility, in `{FACILITY}.json` | Baseline drawings on the surface display. Export it from the client menu Tools, Export ASDE-X / SAID Temp Data |
 
 Approach gates are computed from the CIFP, not authored: YAAT works out the distance from the final approach fix to the threshold for each approach. There is no gate file to edit. A `Procedures/` fragment feeds the computation.
@@ -294,6 +295,8 @@ If you cannot build YAAT, open an issue instead, with the SOP or LOA text and th
 - **Facility Engineer**: The vNAS data admin role that edits a facility's configuration, maps and scenarios.
 - **FRD (Fix-Radial-Distance)**: A point given as a fix, a three-digit radial and a three-digit distance, such as `OAK090010`.
 - **Movement area**: Taxiways and runways under ATC control, as opposed to ramp taxilanes; YAAT infers it from taxiway names unless a sidecar overrides it.
+- **ODP (Obstacle Departure Procedure)**: The FAA's takeoff obstacle clearance procedure for a runway, from the textual takeoff minimums; `CTO ODP{runway}` flies it from the airport's `Odps/` file.
 - **Sector slice**: One vertical layer of an ARTCC or TRACON sector's airspace: a polygon with a floor and a ceiling, owned by a vNAS position; a TRACON sector's shape can change with the runway flow.
 - **Sidecar**: A JSON file in this repository, beside the vNAS airport map, that adds per-airport ground rules the map cannot express.
 - **TCP (Terminal Control Position)**: A STARS position identifier that owns tracks, such as `1A`.
+- **VCOA (Visual Climb Over the Airport)**: An obstacle departure option: climb in visual conditions over the airport to a published altitude, then proceed on course; `CTO VCOA{runway}` flies it.

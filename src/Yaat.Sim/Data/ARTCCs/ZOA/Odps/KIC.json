@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "airport": "KIC",
+  "icao": "KKIC",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11, climb on a heading between 100° CW to 130° from DER.",
+      "textHash": "fb116155aaed26ae240922f13c904141d31e62cd36995e1e340cee76ef14d69f",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 100,
+        "to": 130,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mesa Del Ray",
+        "atOrAbove": 4700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 11, 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mesa Del Ray airport at or above 4700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29",
+      "text": "Rwy 29, climb on a heading between 300° CW to 330° from DER.",
+      "textHash": "b6555caa5ca623e8f8d6c7f34804e67b92e412dc54172b292d4e53156bfc2298",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 300,
+        "to": 330,
+        "clockwise": true,
+        "turn": null,
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Mesa Del Ray",
+        "atOrAbove": 4700,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4500,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 11, 29, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Mesa Del Ray airport at or above 4700 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

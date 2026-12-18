@@ -1,0 +1,1178 @@
+{
+  "schema": 1,
+  "airport": "MRY",
+  "icao": "KMRY",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "10L",
+      "text": "Rwy 10L, climbing left turn heading 045.00 and SNS VORTAC R-225 to SNS VORTAC, climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "ec3a0b7ba6e1f66dfec921023f892dba986c439935b3c4920e19cf829036cb93",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 45,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 045.00",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 45,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SNS",
+          "radial": 225,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and SNS VORTAC R-225 to SNS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 84,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SNS",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SAC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "PYE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "CAATE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "LKHRN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "DUBSS",
+              "mea": 6900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "KARNN",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "BSR",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "JEJMA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "BASEC",
+              "mea": 6500,
+              "mca": 6000,
+              "moca": 5500
+            },
+            {
+              "airway": "V230",
+              "toward": "JEJZE",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4100
+            },
+            {
+              "airway": "V248",
+              "toward": "SARDO",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V25",
+              "toward": "CASRA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "RUDNY",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Monterey Rgnl",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
+        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 51,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SNS",
+            "radial": 231,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on SNS VORTAC R-231 to SNS VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 84,
+              "turn": "L",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "10R",
+      "text": "Rwy 10R, climbing left turn heading 045° and SNS VORTAC R-225 to SNS VORTAC, climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "a8a11106b78f9f89e2d66e095df1ad3d5f75b9e58032ffb2afb9401c78925830",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 45,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 045°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 45,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SNS",
+          "radial": 225,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and SNS VORTAC R-225 to SNS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 84,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SNS",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SAC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "PYE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "CAATE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "LKHRN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "DUBSS",
+              "mea": 6900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "KARNN",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "BSR",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "JEJMA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "BASEC",
+              "mea": 6500,
+              "mca": 6000,
+              "moca": 5500
+            },
+            {
+              "airway": "V230",
+              "toward": "JEJZE",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4100
+            },
+            {
+              "airway": "V248",
+              "toward": "SARDO",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V25",
+              "toward": "CASRA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "RUDNY",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Monterey Rgnl",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
+        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 51,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SNS",
+            "radial": 231,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on SNS VORTAC R-231 to SNS VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 84,
+              "turn": "L",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "28L",
+      "text": "Rwy 28L, climbing right turn heading 045° and SNS VORTAC R-260 to SNS VORTAC, climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "5bca9e8883d7634ef54418583961751b1ba0da5592ccf1d29196515db03159be",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 45,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 045°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 80,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SNS",
+          "radial": 260,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and SNS VORTAC R-260 to SNS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 84,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SNS",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SAC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "PYE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "CAATE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "LKHRN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "DUBSS",
+              "mea": 6900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "KARNN",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "BSR",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "JEJMA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "BASEC",
+              "mea": 6500,
+              "mca": 6000,
+              "moca": 5500
+            },
+            {
+              "airway": "V230",
+              "toward": "JEJZE",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4100
+            },
+            {
+              "airway": "V248",
+              "toward": "SARDO",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V25",
+              "toward": "CASRA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "RUDNY",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Monterey Rgnl",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
+        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 51,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SNS",
+            "radial": 231,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on SNS VORTAC R-231 to SNS VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 84,
+              "turn": "L",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "28R",
+      "text": "Rwy 28R, climbing right turn heading 045.00 and SNS VORTAC R-260 to SNS VORTAC, climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+      "textHash": "1ec7e627b70fbe075866bbb3bbb93dc74680feb514ea3ff572cd5974fd3d9081",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 45,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 045.00",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 80,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SNS",
+          "radial": 260,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "and SNS VORTAC R-260 to SNS VORTAC",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "SNS",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 84,
+            "turn": "L",
+            "side": "W"
+          },
+          "speedMaxKias": null,
+          "source": "climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "SNS",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J126",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J126",
+              "toward": "SAC",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J6",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "GOALI",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J88",
+              "toward": "PYE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "CAATE",
+              "mea": 4000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T259",
+              "toward": "LKHRN",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "DUBSS",
+              "mea": 6900,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "T261",
+              "toward": "KARNN",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "BSR",
+              "mea": 7000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V111",
+              "toward": "JEJMA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "BASEC",
+              "mea": 6500,
+              "mca": 6000,
+              "moca": 5500
+            },
+            {
+              "airway": "V230",
+              "toward": "JEJZE",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4100
+            },
+            {
+              "airway": "V248",
+              "toward": "SARDO",
+              "mea": 6000,
+              "mca": null,
+              "moca": 5500
+            },
+            {
+              "airway": "V25",
+              "toward": "CASRA",
+              "mea": 5500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V25",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "MOVER",
+              "mea": 5000,
+              "mca": null,
+              "moca": 4000
+            },
+            {
+              "airway": "V87",
+              "toward": "RUDNY",
+              "mea": 6200,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Monterey Rgnl",
+        "atOrAbove": 1800,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 1700,
+          "visibilitySm": 2.5
+        },
+        "text": "Obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Monterey Rgnl at or above 1800, then on SNS VORTAC R-231 to SNS VORTAC. Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 51,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "SNS",
+            "radial": 231,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on SNS VORTAC R-231 to SNS VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          },
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "SNS",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 84,
+              "turn": "L",
+              "side": "W"
+            },
+            "speedMaxKias": null,
+            "source": "Climb in SNS holding pattern (hold W, LT, 084° inbound) to cross SNS VORTAC at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

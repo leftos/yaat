@@ -1,0 +1,199 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Odps;
+using Yaat.Sim.Data.Vnas;
+
+namespace Yaat.Sim.Commands;
+
+/// <summary>
+/// The legs a clause flies once its group is chosen: the shared legs and the chosen group's, whether they end on course and the
+/// turn onto course, and each leg's at-or-above altitude in feet (its own until <see cref="OdpMinimumAltitudes"/> resolves the
+/// symbols and the route altitudes).
+/// </summary>
+internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, string? OnCourseTurn, IReadOnlyList<int?> Altitudes)
+{
+    /// <summary>A path of <paramref name="legs"/> at their own at-or-above altitudes.</summary>
+    internal static OdpPath Of(IReadOnlyList<OdpLegEntry> legs, bool onCourse, string? onCourseTurn) =>
+        new(legs, onCourse, onCourseTurn, [.. legs.Select(l => l.Altitude?.AtOrAbove?.Feet)]);
+}
+
+/// <summary>
+/// Chooses the group (branch) of an obstacle departure clause by the course of flight: the magnetic bearing from the
+/// group's anchor (the fix of the last shared leg, else the airport) to the first fix of the filed route ahead of that anchor.
+/// A group with a sector matches a course inside it, clockwise from its first bearing to its last, both included; a group naming a
+/// direction ("westbound") matches a course within 90 degrees of it; "all others" is the fallback.
+/// </summary>
+internal static partial class OdpGroupSelector
+{
+    private static readonly ILogger Log = SimLog.CreateLogger("OdpGroupSelector");
+
+    [GeneratedRegex(
+        @"\b(northeast|northwest|southeast|southwest|north|south|east|west)\s?bound\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex DirectionWord();
+
+    /// <summary>
+    /// The path the clause flies for the aircraft's filed route; null with <paramref name="unreadable"/> set (the feature YAAT does
+    /// not fly yet) when a group that is not the fallback has neither a sector nor a direction word, null alone (no branch for the
+    /// route) when no group matches and none is the fallback. A clause with no groups flies all its legs.
+    /// </summary>
+    internal static OdpPath? Select(OdpRequest request, OdpProcedure clause, string airport, out string? unreadable)
+    {
+        unreadable = null;
+        if (clause.Groups.Count == 0)
+        {
+            return OdpPath.Of(clause.Legs, clause.OnCourse, clause.OnCourseTurn);
+        }
+
+        if (clause.Groups.FirstOrDefault(g => (!IsFallback(g)) && (g.Sector is null) && (DirectionBearing(g.When) is null)) is { } bad)
+        {
+            unreadable = $"a branch YAAT cannot read (\"{bad.When}\")";
+            return null;
+        }
+
+        int shared = LegRanges(GroupLegs(clause), clause.Legs.Count, 0).Shared;
+        double? course = CourseOfFlight(request, clause.Legs, shared, airport);
+        int chosen = Choose(clause.Groups, course);
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug("{Callsign} ODP: course of flight {Course}, group {Group}", request.Callsign, course, chosen);
+        }
+
+        return (chosen < 0) ? null : GroupPath(clause, chosen, shared);
+    }
+
+    /// <summary>
+    /// The magnetic bearing of the first direction word in <paramref name="text"/> ("westbound" 270, "southeast bound" 135); null
+    /// when it names none.
+    /// </summary>
+    internal static double? DirectionBearing(string? text)
+    {
+        Match match = DirectionWord().Match(text ?? "");
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        return match.Groups[1].Value.ToLowerInvariant() switch
+        {
+            "north" => 360,
+            "northeast" => 45,
+            "east" => 90,
+            "southeast" => 135,
+            "south" => 180,
+            "southwest" => 225,
+            "west" => 270,
+            _ => 315,
+        };
+    }
+
+    /// <summary>Whether the course lies within 90 degrees of the direction's bearing, both ends included.</summary>
+    internal static bool WithinNinety(double course, double? bearing) => (bearing is { } b) && (GeoMath.AbsBearingDifference(course, b) <= 90.0);
+
+    /// <summary>The magnetic bearing from the named fix at <paramref name="from"/> to <paramref name="to"/>.</summary>
+    internal static double MagneticBearing(string? fromName, LatLon from, LatLon to)
+    {
+        double bearing = GeoMath.BearingTo(from, to);
+        return string.IsNullOrEmpty(fromName)
+            ? MagneticDeclination.TrueToMagnetic(bearing, from)
+            : RadialConversion.ToMagnetic(NavigationDatabase.Instance, fromName, from, new TrueHeading(bearing)).Degrees;
+    }
+
+    private static bool IsFallback(OdpGroupEntry group) => string.Equals(group.When?.Trim(), "all others", StringComparison.OrdinalIgnoreCase);
+
+    private static int?[] GroupLegs(OdpProcedure clause) => [.. clause.Groups.Select(g => g.Leg)];
+
+    /// <summary>
+    /// The leg ranges of a clause's groups, from each group's leg index in note order (<paramref name="groupLegs"/>, null where a
+    /// group names none) over <paramref name="legCount"/> legs: the count of shared legs (the smallest group leg; every leg when no
+    /// group names one), and the legs of group <paramref name="chosen"/> from <c>Start</c> up to <c>End</c> (from its leg to the leg
+    /// of the next group in note order that names one, else the clause end; empty when it names none).
+    /// </summary>
+    internal static (int Shared, int Start, int End) LegRanges(IReadOnlyList<int?> groupLegs, int legCount, int chosen)
+    {
+        int shared = Math.Clamp(groupLegs.Min() ?? legCount, 0, legCount);
+        if (groupLegs[chosen] is not { } leg)
+        {
+            return (shared, shared, shared);
+        }
+
+        int start = Math.Clamp(leg, 0, legCount);
+        int? next = groupLegs.Skip(chosen + 1).FirstOrDefault(l => l is not null);
+        return (shared, start, Math.Max(start, Math.Clamp(next ?? legCount, 0, legCount)));
+    }
+
+    /// <summary>
+    /// The course of flight from the anchor, the last of the first <paramref name="shared"/> legs with a fix, else the airport;
+    /// null when the route gives no fix ahead of it or the anchor has no position.
+    /// </summary>
+    private static double? CourseOfFlight(OdpRequest request, IReadOnlyList<OdpLegEntry> legs, int shared, string airport)
+    {
+        (string? name, LatLon? anchor) = Anchor(legs, shared, airport);
+        List<NavigationTarget> ahead = OdpRouteResolver.RouteFixesAhead(request, name, out _);
+        if ((anchor is not { } from) || (ahead.Count == 0))
+        {
+            return null;
+        }
+
+        return MagneticBearing(name, from, ahead[0].Position);
+    }
+
+    private static (string? Name, LatLon? Position) Anchor(IReadOnlyList<OdpLegEntry> legs, int shared, string airport)
+    {
+        for (int i = shared - 1; i >= 0; i--)
+        {
+            if (!Enum.TryParse(legs[i].Type, ignoreCase: true, out CifpPathTerminator terminator))
+            {
+                continue;
+            }
+
+            (string name, (double Lat, double Lon)? pos) = OdpRouteResolver.ResolveLegFix(legs[i], terminator);
+            if (pos is { } p)
+            {
+                return (name, new LatLon(p.Lat, p.Lon));
+            }
+        }
+
+        return (NavigationDatabase.Instance.GetAirportPosition(airport) is { } apt) ? (null, new LatLon(apt.Lat, apt.Lon)) : (null, null);
+    }
+
+    /// <summary>The index of the first group in note order the course matches, else the fallback's; -1 when neither.</summary>
+    private static int Choose(IReadOnlyList<OdpGroupEntry> groups, double? course)
+    {
+        int fallback = -1;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            if (IsFallback(groups[i]))
+            {
+                fallback = (fallback < 0) ? i : fallback;
+            }
+            else if ((course is { } c) && Matches(groups[i], c))
+            {
+                return i;
+            }
+        }
+
+        return fallback;
+    }
+
+    private static bool Matches(OdpGroupEntry group, double course) =>
+        (group.Sector is { } s)
+            ? OdpRouteResolver.InRange(Whole(s.From), Whole(s.To), s.Clockwise, Whole(course))
+            : WithinNinety(course, DirectionBearing(group.When));
+
+    private static int Whole(double degrees) => (int)Math.Round(degrees);
+
+    /// <summary>
+    /// The shared legs, then the group's legs (<see cref="LegRanges"/>), with the group's on-course and turn onto course in place
+    /// of the clause's.
+    /// </summary>
+    private static OdpPath GroupPath(OdpProcedure clause, int chosen, int shared)
+    {
+        OdpGroupEntry group = clause.Groups[chosen];
+        (_, int start, int end) = LegRanges(GroupLegs(clause), clause.Legs.Count, chosen);
+        OdpLegEntry[] legs = [.. clause.Legs.Take(shared), .. clause.Legs.Skip(start).Take(end - start)];
+        return OdpPath.Of(legs, group.OnCourse ?? clause.OnCourse, group.TurnOnCourse ?? clause.OnCourseTurn);
+    }
+}

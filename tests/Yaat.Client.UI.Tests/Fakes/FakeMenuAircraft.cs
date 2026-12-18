@@ -120,6 +120,8 @@ internal sealed record FakeMenuAircraft : IMenuAircraft
 
     public int? FiledVfrCruiseFeet => null;
 
+    public int? FiledCruiseFeet => null;
+
     public string TransponderMode { get; init; } = "C";
 
     public uint BeaconCode { get; init; }

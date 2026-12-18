@@ -325,6 +325,8 @@ public sealed class LahsoTargetDto
 [JsonDerivedType(typeof(PresentPositionHoverDepartureDto), "PresentPositionHover")]
 [JsonDerivedType(typeof(PatternExitDepartureDto), "PatternExit")]
 [JsonDerivedType(typeof(ClosedTrafficDepartureDto), "ClosedTraffic")]
+[JsonDerivedType(typeof(OdpDepartureDto), "Odp")]
+[JsonDerivedType(typeof(VcoaDepartureDto), "Vcoa")]
 public abstract class DepartureInstructionDto;
 
 public sealed class DefaultDepartureDto : DepartureInstructionDto;
@@ -360,6 +362,23 @@ public sealed class DirectFixDepartureDto : DepartureInstructionDto
 public sealed class PresentPositionHoverDepartureDto : DepartureInstructionDto
 {
     public required int HoverAltitudeAglFt { get; init; }
+}
+
+/// <summary>The runway's textual obstacle departure procedure (<c>CTO ODP30</c>).</summary>
+public sealed class OdpDepartureDto : DepartureInstructionDto
+{
+    /// <summary>The runway whose obstacle departure is flown.</summary>
+    public required string Runway { get; init; }
+
+    /// <summary>The controller's initial heading (degrees magnetic) for a procedure that assigns one; null otherwise.</summary>
+    public double? InitialHeadingDeg { get; init; }
+}
+
+/// <summary>The runway's visual climb over airport (<c>CTO VCOA30</c>).</summary>
+public sealed class VcoaDepartureDto : DepartureInstructionDto
+{
+    /// <summary>The runway whose VCOA is flown.</summary>
+    public required string Runway { get; init; }
 }
 
 public sealed class PatternExitDepartureDto : DepartureInstructionDto
@@ -2551,6 +2570,26 @@ public sealed class HoldingPatternPhaseDto : PhaseDto
     public required double CorrectedOutboundHeadingDeg { get; init; }
     public required double LegTimerSeconds { get; init; }
     public required int CircuitsCompleted { get; init; }
+
+    /// <summary>The altitude a climb in the hold leaves it at, on a crossing of the fix at or above it. Optional (null for
+    /// every other hold) and written only when set, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ClimbToAltitudeFt { get; init; }
+
+    /// <summary>A climb hold times each minute-based leg from the altitude at its start. Optional (defaults false) and written
+    /// only when true, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegTimeByAltitude { get; init; }
+
+    /// <summary>The speed ceiling a climb hold found when it started, put back when it ends. Optional and written only when
+    /// set, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PriorSpeedCeilingKts { get; init; }
+
+    /// <summary>The climb hold has set its speed ceiling and puts <see cref="PriorSpeedCeilingKts"/> back when it ends.
+    /// Optional (defaults false) and written only when true, so recordings made before the field deserialize cleanly.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SpeedCeilingHeld { get; init; }
 }
 
 public sealed class ProcedureTurnPhaseDto : PhaseDto
@@ -2686,6 +2725,19 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only when set, and absent reads as
     /// false, so a snapshot taken before it existed needs no migration.</summary>
     public bool? ControllerAltitude { get; init; }
+
+    /// <summary>The climb in the holding pattern an HA leg flies, while it runs (<see cref="HoldingPatternPhaseDto"/>); written
+    /// only then, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HoldingPatternPhaseDto? ClimbHold { get; init; }
+
+    /// <summary>The centre of the orbit a VCOA's climb-over-airport leg flies, once that leg is active; written only then.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LatLon? VcoaOrbitCentre { get; init; }
+
+    /// <summary>The climb-over-airport leg has reached its altitude and flies to cross the field; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? VcoaCrossing { get; init; }
 }
 
 /// <summary>

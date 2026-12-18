@@ -1,12 +1,14 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Yaat.Sim.Commands.Arguments;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using PR = Yaat.Sim.Commands.ParseResult<Yaat.Sim.Commands.ParsedCommand>;
 
 namespace Yaat.Sim.Commands;
 
-internal static class DepartureCommandParser
+internal static partial class DepartureCommandParser
 {
     /// <summary>
     /// Parses the unified CTO modifier grammar.
@@ -22,7 +24,20 @@ internal static class DepartureCommandParser
         }
 
         PR instruction = ParseCtoInstruction(split.Remainder, ctx);
-        return instruction.Value is ClearedForTakeoffCommand cto ? PR.Ok(cto with { Runway = split.Runway }) : instruction;
+        if (instruction.Value is not ClearedForTakeoffCommand cto)
+        {
+            return instruction;
+        }
+
+        if ((cto.Departure.ObstacleDepartureRunway is { } odpRunway) && (odpRunway != split.Runway))
+        {
+            return PR.Fail(
+                $"CTO names runway {RunwayIdentifier.ToDisplayDesignator(split.Runway)} and the obstacle departure of runway "
+                    + RunwayIdentifier.ToDisplayDesignator(odpRunway)
+            );
+        }
+
+        return PR.Ok(cto with { Runway = split.Runway });
     }
 
     /// <summary>
@@ -90,8 +105,13 @@ internal static class DepartureCommandParser
             return PR.Ok(new ClearedForTakeoffCommand(departure, alt) { CautionWakeTurbulence = cautionWakeTurbulence, Immediate = immediate });
         }
 
+        if (TryParseObstacleDeparture(tokens) is { } obstacle)
+        {
+            return WithModifiers(obstacle, cautionWakeTurbulence, immediate);
+        }
+
         // Bare number: a three-digit heading (001-360), then the altitude. One or two digits are a runway, named only first.
-        if ((mod.Length == 3) && mod.All(char.IsAsciiDigit) && int.TryParse(mod, out int bareNum) && (bareNum >= 1) && (bareNum <= 360))
+        if (TryParseThreeDigitHeading(mod) is { } bareHeading)
         {
             if (!TryResolveTrailingAltitude(tokens, consumed: 1, "CTO", out int? alt, out string? error))
             {
@@ -99,7 +119,7 @@ internal static class DepartureCommandParser
             }
 
             return PR.Ok(
-                new ClearedForTakeoffCommand(new FlyHeadingDeparture(new MagneticHeading(bareNum), null), alt)
+                new ClearedForTakeoffCommand(new FlyHeadingDeparture(bareHeading, null), alt)
                 {
                     CautionWakeTurbulence = cautionWakeTurbulence,
                     Immediate = immediate,
@@ -109,6 +129,45 @@ internal static class DepartureCommandParser
 
         return PR.Fail($"CTO does not understand '{arg}'");
     }
+
+    /// <summary>
+    /// The obstacle departure forms, <c>ODP{runway} [heading] [altitude]</c> and <c>VCOA{runway} [altitude]</c>, with the
+    /// command's runway set to the procedure's; null when the first token is neither. A heading after <c>ODP{runway}</c> is exactly
+    /// three digits (001-360), as the bare CTO heading is.
+    /// </summary>
+    private static PR? TryParseObstacleDeparture(string[] tokens)
+    {
+        Match match = ObstacleDepartureToken().Match(tokens[0]);
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        if (RunwayArgument.TryParse(match.Groups[2].Value) is not { } runway)
+        {
+            return PR.Fail($"CTO does not understand '{tokens[0]}' — expected ODP or VCOA and a runway (ODP30, VCOA28R)");
+        }
+
+        bool isOdp = match.Groups[1].Value.Equals("ODP", StringComparison.OrdinalIgnoreCase);
+        MagneticHeading? heading = (isOdp && (tokens.Length > 1)) ? TryParseThreeDigitHeading(tokens[1]) : null;
+        int consumed = heading is null ? 1 : 2;
+        if (!TryResolveTrailingAltitude(tokens, consumed, "CTO", out int? alt, out string? error))
+        {
+            return PR.Fail(error);
+        }
+
+        DepartureInstruction departure = isOdp ? new OdpDeparture(runway, heading) : new VcoaDeparture(runway);
+        return PR.Ok(new ClearedForTakeoffCommand(departure, alt) { Runway = runway });
+    }
+
+    /// <summary>A heading written as exactly three digits, 001 to 360, or null for any other token.</summary>
+    private static MagneticHeading? TryParseThreeDigitHeading(string token) =>
+        ((token.Length == 3) && token.All(char.IsAsciiDigit) && int.TryParse(token, out int degrees) && (degrees >= 1) && (degrees <= 360))
+            ? new MagneticHeading(degrees)
+            : null;
+
+    [GeneratedRegex(@"^(ODP|VCOA)(\d{1,2}[LCR]?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ObstacleDepartureToken();
 
     /// <summary>
     /// Parses the LUAW grammar: an optional runway as the first argument, as CTO's (<c>LUAW 28L</c>), then an optional IMM/WD/ND

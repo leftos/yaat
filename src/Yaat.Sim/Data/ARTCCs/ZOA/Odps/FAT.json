@@ -1,0 +1,846 @@
+{
+  "schema": 1,
+  "airport": "FAT",
+  "icao": "KFAT",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "11L",
+      "text": "Rwys 11L/R, climb heading 112° to 2500,then climbing left turn heading 040° to intercept FRA VORTAC R-150 to FRA VORTAC. Cross FRA VORTAC at or above 6000, thence... ...continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "e5798381e023f238c396934e08c837a7647af503dbb2efb04ce5860939b8a22d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 112,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 112° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 40,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 040°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 330,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "FRA",
+          "radial": 150,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept FRA VORTAC R-150 to FRA VORTAC Cross FRA VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 350,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FRA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J7",
+              "toward": "GENNE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J7",
+              "toward": "REBRG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "CAINS",
+              "mea": 14300,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "NIVEE",
+              "mea": 5500,
+              "mca": null,
+              "moca": 4700
+            },
+            {
+              "airway": "V332",
+              "toward": "HNW",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "COGOL",
+              "mea": 8500,
+              "mca": null,
+              "moca": 6600
+            },
+            {
+              "airway": "V459",
+              "toward": "SIBOC",
+              "mea": 5700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Fresno Yosemite Intl",
+        "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "FRA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "FRA",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on FRA R-180 to FRA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "11R",
+      "text": "Rwys 11L/R, climb heading 112° to 2500,then climbing left turn heading 040° to intercept FRA VORTAC R-150 to FRA VORTAC. Cross FRA VORTAC at or above 6000, thence... ...continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "e5798381e023f238c396934e08c837a7647af503dbb2efb04ce5860939b8a22d",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 112,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 112° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "L",
+          "heading": 40,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 040°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 330,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "FRA",
+          "radial": 150,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept FRA VORTAC R-150 to FRA VORTAC Cross FRA VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 350,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FRA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J7",
+              "toward": "GENNE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J7",
+              "toward": "REBRG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "CAINS",
+              "mea": 14300,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "NIVEE",
+              "mea": 5500,
+              "mca": null,
+              "moca": 4700
+            },
+            {
+              "airway": "V332",
+              "toward": "HNW",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "COGOL",
+              "mea": 8500,
+              "mca": null,
+              "moca": 6600
+            },
+            {
+              "airway": "V459",
+              "toward": "SIBOC",
+              "mea": 5700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Fresno Yosemite Intl",
+        "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "FRA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "FRA",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on FRA R-180 to FRA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29L",
+      "text": "Rwys 29L/R, climb heading 292° to 2500, then climbing right turn heading 350° to intercept FRA VORTAC R-230. Cross FRA VORTAC at or above 6000, thence... ...continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "1fb0b317d7e4288b15f9e88b1fc6e59d77c0c0bb4778be638e4264bedba21788",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 292,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 292° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 350,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 350°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 50,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "FRA",
+          "radial": 230,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept FRA VORTAC R-230 Cross FRA VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 350,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FRA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J7",
+              "toward": "GENNE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J7",
+              "toward": "REBRG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "CAINS",
+              "mea": 14300,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "NIVEE",
+              "mea": 5500,
+              "mca": null,
+              "moca": 4700
+            },
+            {
+              "airway": "V332",
+              "toward": "HNW",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "COGOL",
+              "mea": 8500,
+              "mca": null,
+              "moca": 6600
+            },
+            {
+              "airway": "V459",
+              "toward": "SIBOC",
+              "mea": 5700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Fresno Yosemite Intl",
+        "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "FRA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "FRA",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on FRA R-180 to FRA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "29R",
+      "text": "Rwys 29L/R, climb heading 292° to 2500, then climbing right turn heading 350° to intercept FRA VORTAC R-230. Cross FRA VORTAC at or above 6000, thence... ...continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA for route of flight.",
+      "textHash": "1fb0b317d7e4288b15f9e88b1fc6e59d77c0c0bb4778be638e4264bedba21788",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 292,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 2500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 292° to 2500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 350,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 350°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 50,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "FRA",
+          "radial": 230,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to intercept FRA VORTAC R-230 Cross FRA VORTAC at or above 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "FRA",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 350,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in FRA VORTAC holding pattern (hold south, left turn, 350° inbound) to cross FRA VORTAC at or above MEA/ MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "FRA",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "J7",
+              "toward": "GENNE",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "J7",
+              "toward": "REBRG",
+              "mea": 18000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "CAINS",
+              "mea": 14300,
+              "mca": 10400,
+              "moca": null
+            },
+            {
+              "airway": "V230",
+              "toward": "NIVEE",
+              "mea": 5500,
+              "mca": null,
+              "moca": 4700
+            },
+            {
+              "airway": "V332",
+              "toward": "HNW",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V459",
+              "toward": "COGOL",
+              "mea": 8500,
+              "mca": null,
+              "moca": 6600
+            },
+            {
+              "airway": "V459",
+              "toward": "SIBOC",
+              "mea": 5700,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Fresno Yosemite Intl",
+        "atOrAbove": 6000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 5800,
+          "visibilitySm": 3
+        },
+        "text": "All runways, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Fresno Yosemite Intl airport at or above 6000, then on FRA R-180 to FRA VORTAC before proceeding on course.",
+        "legs": [
+          {
+            "type": "CF",
+            "turn": null,
+            "heading": null,
+            "course": 0,
+            "fix": {
+              "ident": "FRA",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": "FRA",
+            "radial": 180,
+            "dme": null,
+            "altitude": null,
+            "hold": null,
+            "speedMaxKias": null,
+            "source": "on FRA R-180 to FRA VORTAC",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

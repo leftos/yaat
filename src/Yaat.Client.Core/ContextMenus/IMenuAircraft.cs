@@ -212,6 +212,13 @@ public interface IMenuAircraft
     /// </summary>
     int? FiledVfrCruiseFeet { get; }
 
+    /// <summary>
+    /// The flight plan's filed altitude in feet, as the sim reads it (<c>PlannedAltitude.CruiseFeet</c>: the altitude, or a
+    /// block's ceiling); null when the plan files none. The Cleared for takeoff flyout judges an obstacle departure's or VCOA's
+    /// climb against it as the sim does.
+    /// </summary>
+    int? FiledCruiseFeet { get; }
+
     /// <summary>The transponder mode the aircraft squawks in: <c>C</c>, <c>Standby</c> or <c>Off</c>.</summary>
     string TransponderMode { get; }
 

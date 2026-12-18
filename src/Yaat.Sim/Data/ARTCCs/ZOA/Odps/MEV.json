@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "MEV",
+  "icao": "KMEV",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "34",
+      "text": "Rwy 34, use MINDEN (RNAV) DEPARTURE.",
+      "textHash": "f1b0d01b5dfa84d890d9179db4388688d83e612b6bec41e39f957b78c0ff7a35",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "MINDEN",
+        "sidId": "MINDN3"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

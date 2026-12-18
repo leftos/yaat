@@ -1714,7 +1714,8 @@ internal static class DepartureClearanceHandler
             return null;
         }
 
-        string sidName = (aircraft.FlightPlan.Route ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "SID";
+        string sidName =
+            routeResult.SidId ?? (aircraft.FlightPlan.Route ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "SID";
         return CommandDispatcher.ProcedureSourceAdvisory("SID", sidName, source);
     }
 
@@ -1736,6 +1737,9 @@ internal static class DepartureClearanceHandler
         string lineUp = $"Line up and wait runway {displayRunway}";
         return CommandDispatcher.Ok(request.WithoutDelay ? $"{lineUp}, without delay" : lineUp);
     }
+
+    /// <summary>The takeoff clearance's words for a VCOA (<see cref="VcoaDeparture"/>), as its message and description append them.</summary>
+    internal const string VcoaSuffix = ", climb in visual conditions over the airport";
 
     internal static string FormatDepartureInstructionSuffix(DepartureInstruction departure)
     {
@@ -1760,6 +1764,9 @@ internal static class DepartureClearanceHandler
             ClosedTrafficDeparture ct when ct.RunwayId is not null =>
                 $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic runway {RunwayIdentifier.ToDisplayDesignator(ct.RunwayId)}",
             ClosedTrafficDeparture ct => $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic",
+            OdpDeparture { InitialHeading: { } h } => $", obstacle departure procedure, heading {h.ToDisplayInt():000}",
+            OdpDeparture => ", obstacle departure procedure",
+            VcoaDeparture => VcoaSuffix,
             _ => "",
         };
     }
@@ -2021,9 +2028,33 @@ internal static class DepartureClearanceHandler
                 return targets.Count > 0 ? new DepartureRouteResult(targets, null) : null;
             }
 
+            case OdpDeparture odp:
+                // The takeoff clearance has already refused one that cannot be flown; the assigned altitude is checked against
+                // its climb only at clearance time.
+                return ResolveOdpRouteForClearance(aircraft, odp);
+
+            case VcoaDeparture vcoa:
+                // The takeoff clearance has already refused one that cannot be flown (OdpRouteResolver.RefuseVcoa).
+                return OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null);
+
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The route of an obstacle departure for a clearance the takeoff hook has already judged; a refusal here is logged as a
+    /// warning and its null route returned.
+    /// </summary>
+    private static DepartureRouteResult? ResolveOdpRouteForClearance(AircraftState aircraft, OdpDeparture odp)
+    {
+        OdpResolution resolution = OdpRouteResolver.ResolveCleared(aircraft, odp);
+        if (resolution.Refusal is { } refusal)
+        {
+            Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
+        }
+
+        return resolution.Route;
     }
 
     /// <summary>
@@ -2078,7 +2109,6 @@ internal static class DepartureClearanceHandler
     /// </summary>
     internal static DepartureRouteResult? TryResolveSidFromCifp(AircraftState aircraft)
     {
-        NavigationDatabase navDb = NavigationDatabase.Instance;
         if (aircraft.FlightPlan.Route is null || aircraft.FlightPlan.Departure is null)
         {
             return null;
@@ -2091,103 +2121,145 @@ internal static class DepartureClearanceHandler
         }
 
         // First route token is the SID name
-        string sidName = routeTokens[0];
-        CifpSidProcedure? sid = navDb.GetSid(aircraft.FlightPlan.Departure, sidName, out ProcedureSource? procedureSource);
-        if (sid is null)
+        CifpSidProcedure? sid = NavigationDatabase.Instance.GetSid(
+            aircraft.FlightPlan.Departure,
+            routeTokens[0],
+            out ProcedureSource? procedureSource
+        );
+        return sid is null ? null : BuildSidRoute(aircraft, sid, procedureSource, routeTokens, sidTokenIndex: 0);
+    }
+
+    /// <summary>
+    /// The departure route of <paramref name="sid"/> flown from the aircraft's assigned runway: its legs in order (runway
+    /// transition, common route, then the enroute transition the route names after the SID), resolved to targets with their
+    /// constraints and, past the procedure, the rest of the filed route. A radar-vectors SID gives its heading and the enroute
+    /// transition's targets only. <paramref name="sidTokenIndex"/> is the SID's position in <paramref name="routeTokens"/>, or -1
+    /// when the route does not name it, so the transition and the filed route are read from the first token. Null when the SID has
+    /// no legs for the runway or none resolve.
+    /// </summary>
+    internal static DepartureRouteResult? BuildSidRoute(
+        AircraftState aircraft,
+        CifpSidProcedure sid,
+        ProcedureSource? source,
+        string[] routeTokens,
+        int sidTokenIndex
+    )
+    {
+        if (aircraft.FlightPlan.Departure is not { } departure)
         {
             return null;
         }
 
-        // Build ordered leg sequence: runway transition → common → enroute transition
-        var orderedLegs = new List<CifpLeg>();
+        int transitionTokenIdx = FindEnrouteTransitionToken(sid, routeTokens, sidTokenIndex + 1, departure);
+        CifpTransition? enrouteTransition =
+            transitionTokenIdx >= 0 ? sid.EnrouteTransitions[routeTokens[transitionTokenIdx].ToUpperInvariant()] : null;
 
-        // Select runway transition matching assigned runway ("RW" + designator)
-        if (aircraft.Phases?.AssignedRunway is { } rwy)
-        {
-            string rwKey = "RW" + rwy.Designator;
-            if (!sid.RunwayTransitions.TryGetValue(rwKey, out CifpTransition? rwTransition))
-            {
-                // CIFP "B" suffix means both L/R share the same transition (e.g. "RW01B")
-                string bothKey = "RW" + rwy.Designator.TrimEnd('L', 'R', 'C') + "B";
-                sid.RunwayTransitions.TryGetValue(bothKey, out rwTransition);
-            }
-
-            if (rwTransition is not null)
-            {
-                orderedLegs.AddRange(rwTransition.Legs);
-            }
-        }
-
-        orderedLegs.AddRange(sid.CommonLegs);
-
-        // Locate the enroute-transition token. Filed routes commonly carry the departure's co-located
-        // navaid as a redundant reference between the SID and its transition (e.g. "HUSSH2 OAK SYRAH" —
-        // OAK is KOAK's on-field VOR, SYRAH names the transition). Skip such co-located tokens so the real
-        // transition still matches instead of the navaid being appended literally as a turn-back over the
-        // field. The skip is used ONLY to find a transition: when none matches, the tokens are left
-        // untouched so a filed departure navaid can still anchor a following airway (e.g. "NIMI5 OAK V6 SAC"
-        // needs OAK as V6's entry fix).
-        int transitionTokenIdx = -1;
-        for (int i = 1; i < routeTokens.Length; i++)
-        {
-            string token = routeTokens[i].ToUpperInvariant();
-            if (sid.EnrouteTransitions.ContainsKey(token))
-            {
-                transitionTokenIdx = i;
-                break;
-            }
-
-            if (!IsFixColocatedWithDeparture(token, aircraft.FlightPlan.Departure, navDb))
-            {
-                break;
-            }
-        }
-
-        bool hasEnrouteTransition = transitionTokenIdx >= 0;
-        if (hasEnrouteTransition)
-        {
-            orderedLegs.AddRange(sid.EnrouteTransitions[routeTokens[transitionTokenIdx].ToUpperInvariant()].Legs);
-        }
-
-        // Post-SID enroute append begins after the transition token (skipping the redundant co-located
-        // navaid and the transition name), or at the first post-SID token when no transition matched.
-        int enrouteStartIdx = hasEnrouteTransition ? transitionTokenIdx + 1 : 1;
-
+        IReadOnlyList<CifpLeg> rwLegs = aircraft.Phases?.AssignedRunway is { } rwy
+            ? GetRunwayTransitionLegs(sid, rwy.Designator)
+            : (IReadOnlyList<CifpLeg>)[];
+        List<CifpLeg> orderedLegs = OrderSidLegs(rwLegs, sid, enrouteTransition);
         if (orderedLegs.Count == 0)
         {
             return null;
         }
 
+        // Post-SID enroute append begins after the transition token (skipping the redundant co-located
+        // navaid and the transition name), or at the first post-SID token when no transition matched.
+        var assembly = new SidAssembly(sid, source, routeTokens, transitionTokenIdx >= 0 ? transitionTokenIdx + 1 : sidTokenIndex + 1, departure);
+
         // Detect radar vectors SIDs (core procedure ends with VM/VA/VI).
         // These have no published lateral path — controller vectors the aircraft.
-        IReadOnlyList<CifpLeg> rwLegs = aircraft.Phases?.AssignedRunway is { } rwyInfo
-            ? GetRunwayTransitionLegs(sid, rwyInfo.Designator)
-            : (IReadOnlyList<CifpLeg>)[];
-        if (IsRadarVectorsSid(rwLegs, sid.CommonLegs))
+        return IsRadarVectorsSid(rwLegs, sid.CommonLegs)
+            ? BuildRadarVectorsSidRoute(assembly, orderedLegs, rwLegs, enrouteTransition)
+            : BuildPublishedSidRoute(aircraft, assembly, orderedLegs);
+    }
+
+    /// <summary>
+    /// What <see cref="BuildSidRoute"/> has settled before it builds the targets: the SID, where it came from, the filed route,
+    /// where the filed route resumes after the procedure, and the departure airport.
+    /// </summary>
+    private sealed record SidAssembly(CifpSidProcedure Sid, ProcedureSource? Source, string[] RouteTokens, int EnrouteStartIdx, string Departure);
+
+    /// <summary>
+    /// The legs of <paramref name="sid"/> in flying order: <paramref name="rwLegs"/>, the runway transition for the aircraft's
+    /// assigned runway, then the common route, then <paramref name="enrouteTransition"/> when the route names one.
+    /// </summary>
+    private static List<CifpLeg> OrderSidLegs(IReadOnlyList<CifpLeg> rwLegs, CifpSidProcedure sid, CifpTransition? enrouteTransition)
+    {
+        var orderedLegs = new List<CifpLeg>(rwLegs);
+        orderedLegs.AddRange(sid.CommonLegs);
+        if (enrouteTransition is not null)
         {
-            double? heading = ExtractRadarVectorsHeading(orderedLegs);
-            bool deferHeading = RvSidTransitionDefersHeadingAssignment(rwLegs);
-            var rvTargets = new List<NavigationTarget>();
-
-            if (hasEnrouteTransition)
-            {
-                // Enroute transition provides a published path from the vectors segment.
-                // Resolve only the enroute transition legs (skip the core RV legs).
-                IReadOnlyList<CifpLeg> enLegs = sid.EnrouteTransitions[routeTokens[transitionTokenIdx].ToUpperInvariant()].Legs;
-                rvTargets = ResolveLegsToTargets(enLegs);
-            }
-
-            AppendPostSidEnrouteFixes(
-                rvTargets,
-                routeTokens,
-                enrouteStartIdx,
-                rvTargets.Count > 0 ? rvTargets[^1].Name : null,
-                aircraft.FlightPlan.Departure
-            );
-            StripNearDepartureTargets(rvTargets, aircraft.FlightPlan.Departure);
-            return new DepartureRouteResult(rvTargets, null, heading, deferHeading, Source: procedureSource);
+            orderedLegs.AddRange(enrouteTransition.Legs);
         }
 
+        return orderedLegs;
+    }
+
+    /// <summary>
+    /// The index in <paramref name="routeTokens"/> of the enroute transition <paramref name="sid"/> names, searched from
+    /// <paramref name="firstIdx"/>; -1 when none matches.
+    /// </summary>
+    /// <remarks>
+    /// Filed routes commonly carry the departure's co-located navaid as a redundant reference between the SID and its
+    /// transition (e.g. "HUSSH2 OAK SYRAH" — OAK is KOAK's on-field VOR, SYRAH names the transition). Such co-located tokens are
+    /// skipped so the real transition still matches instead of the navaid being appended literally as a turn-back over the field.
+    /// The skip is used ONLY to find a transition: when none matches, the tokens are left untouched so a filed departure navaid
+    /// can still anchor a following airway (e.g. "NIMI5 OAK V6 SAC" needs OAK as V6's entry fix).
+    /// </remarks>
+    private static int FindEnrouteTransitionToken(CifpSidProcedure sid, string[] routeTokens, int firstIdx, string departure)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        for (int i = firstIdx; i < routeTokens.Length; i++)
+        {
+            string token = routeTokens[i].ToUpperInvariant();
+            if (sid.EnrouteTransitions.ContainsKey(token))
+            {
+                return i;
+            }
+
+            if (!IsFixColocatedWithDeparture(token, departure, navDb))
+            {
+                break;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// A radar-vectors SID's route: its published heading, and as targets only the enroute transition's legs (a published path
+    /// from the vectors segment) followed by the rest of the filed route.
+    /// </summary>
+    private static DepartureRouteResult BuildRadarVectorsSidRoute(
+        SidAssembly assembly,
+        List<CifpLeg> orderedLegs,
+        IReadOnlyList<CifpLeg> rwLegs,
+        CifpTransition? enrouteTransition
+    )
+    {
+        double? heading = ExtractRadarVectorsHeading(orderedLegs);
+        bool deferHeading = RvSidTransitionDefersHeadingAssignment(rwLegs);
+
+        // Resolve only the enroute transition legs (skip the core RV legs).
+        List<NavigationTarget> rvTargets = enrouteTransition is not null ? ResolveLegsToTargets(enrouteTransition.Legs) : [];
+        AppendPostSidEnrouteFixes(
+            rvTargets,
+            assembly.RouteTokens,
+            assembly.EnrouteStartIdx,
+            rvTargets.Count > 0 ? rvTargets[^1].Name : null,
+            assembly.Departure
+        );
+        StripNearDepartureTargets(rvTargets, assembly.Departure);
+        return new DepartureRouteResult(rvTargets, null, heading, deferHeading, Source: assembly.Source);
+    }
+
+    /// <summary>
+    /// A SID with a published lateral path: its legs as targets with their constraints, ended at a mid-procedure manual
+    /// termination or else followed by the rest of the filed route, and the typed procedure legs. Null when no target resolves.
+    /// </summary>
+    private static DepartureRouteResult? BuildPublishedSidRoute(AircraftState aircraft, SidAssembly assembly, List<CifpLeg> orderedLegs)
+    {
         // Convert SID legs to NavigationTargets with constraints
         List<NavigationTarget> targets = ResolveLegsToTargets(orderedLegs);
         if (targets.Count == 0)
@@ -2206,7 +2278,7 @@ internal static class DepartureClearanceHandler
                 Log.LogDebug(
                     "{Callsign} SID {Sid}: route ends at manual termination {Fix}, {Dropped} later target(s) dropped",
                     aircraft.Callsign,
-                    sidName,
+                    assembly.Sid.ProcedureId,
                     targets[^1].Name,
                     droppedAfterTermination
                 );
@@ -2214,17 +2286,21 @@ internal static class DepartureClearanceHandler
         }
         else
         {
-            AppendPostSidEnrouteFixes(targets, routeTokens, enrouteStartIdx, targets[^1].Name, aircraft.FlightPlan.Departure);
+            AppendPostSidEnrouteFixes(targets, assembly.RouteTokens, assembly.EnrouteStartIdx, targets[^1].Name, assembly.Departure);
         }
 
-        StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
+        StripNearDepartureTargets(targets, assembly.Departure);
 
         // Typed legs preserve the VA/VI/VM/CA heading legs and course-tracked CF that the flat
         // resolver drops. Non-null only when the SID actually has coded heading/intercept legs;
         // plain TF/CF SIDs keep the flat direct-to-fix path unchanged.
-        List<ProcedureLeg>? procedureLegs = ProcedureLegResolver.ExtractActiveDepartureLegs(ProcedureLegResolver.Resolve(orderedLegs));
+        List<ProcedureLeg>? procedureLegs = ProcedureLegResolver.ExtractActiveDepartureLegs(
+            ProcedureLegResolver.Resolve(orderedLegs, holdAirport: null)
+        );
 
-        return targets.Count > 0 ? new DepartureRouteResult(targets, sid.ProcedureId, ProcedureLegs: procedureLegs, Source: procedureSource) : null;
+        return targets.Count > 0
+            ? new DepartureRouteResult(targets, assembly.Sid.ProcedureId, ProcedureLegs: procedureLegs, Source: assembly.Source)
+            : null;
     }
 
     /// <summary>
@@ -2341,7 +2417,7 @@ internal static class DepartureClearanceHandler
     /// <summary>
     /// Gets runway transition legs for the given designator, handling "B" suffix fallback.
     /// </summary>
-    private static IReadOnlyList<CifpLeg> GetRunwayTransitionLegs(CifpSidProcedure sid, string designator)
+    internal static IReadOnlyList<CifpLeg> GetRunwayTransitionLegs(CifpSidProcedure sid, string designator)
     {
         string rwKey = "RW" + designator;
         if (sid.RunwayTransitions.TryGetValue(rwKey, out CifpTransition? rwTransition))
@@ -2431,7 +2507,7 @@ internal static class DepartureClearanceHandler
     /// <summary>
     /// Strips leading targets within 1nm of the departure airport.
     /// </summary>
-    private static void StripNearDepartureTargets(List<NavigationTarget> targets, string? departure)
+    internal static void StripNearDepartureTargets(List<NavigationTarget> targets, string? departure)
     {
         if (departure is null)
         {
@@ -2652,7 +2728,12 @@ internal static class DepartureClearanceHandler
             return;
         }
 
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(stored.Departure, aircraft);
+        DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, stored.Departure, stored.AssignedAltitude, out string? odpRefusal);
+        if (WarnKeptObstacleDepartureRoute(aircraft, stored.Departure, odpRefusal, alreadyWarned: false))
+        {
+            return;
+        }
+
         aircraft.Phases.DepartureClearance = new DepartureClearanceInfo
         {
             Type = stored.Type,
@@ -2676,7 +2757,9 @@ internal static class DepartureClearanceHandler
 
     /// <summary>
     /// Re-resolves RV SID heading / enroute targets on pending <see cref="InitialClimbPhase"/> instances
-    /// after a route amendment (e.g. empty route at first CTO, then NIMI6 filed seconds later).
+    /// after a route amendment (e.g. empty route at first CTO, then NIMI6 filed seconds later). Each climb is resolved with its own
+    /// departure instruction, so an obstacle departure keeps its procedure legs; a climb whose departure resolves no route keeps
+    /// the one it has.
     /// </summary>
     internal static void RefreshPendingInitialClimbPhases(AircraftState aircraft)
     {
@@ -2685,18 +2768,80 @@ internal static class DepartureClearanceHandler
             return;
         }
 
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(new DefaultDeparture(), aircraft);
-        if (routeResult is null)
-        {
-            return;
-        }
-
+        // RefreshStoredDepartureClearance has already warned about a stored obstacle departure on the same amendment.
+        bool warned = aircraft.Phases.DepartureClearance is { Departure: OdpDeparture or VcoaDeparture };
         var pending = aircraft.Phases.Phases.OfType<InitialClimbPhase>().Where(p => p.Status == PhaseStatus.Pending).ToList();
         foreach (InitialClimbPhase? climb in pending)
         {
             DepartureInstruction departure = climb.Departure ?? new DefaultDeparture();
+            DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, departure, climb.AssignedAltitude, out string? odpRefusal);
+            if (routeResult is null)
+            {
+                warned |= WarnKeptObstacleDepartureRoute(aircraft, departure, odpRefusal, warned);
+                continue;
+            }
+
             SetInitialClimbProperties(climb, departure, climb.AssignedAltitude, routeResult, aircraft);
         }
+    }
+
+    /// <summary>
+    /// The departure route a refresh gives <paramref name="departure"/> on the amended flight plan, and for an obstacle departure or
+    /// a VCOA the refusal that left it unresolved (null otherwise). <paramref name="assignedAltitude"/> is the altitude the takeoff
+    /// clearance assigned (the stored clearance's, or the pending climb's), so the assigned-altitude and filed-altitude refusals
+    /// judge the refresh as they judged the clearance; a VCOA's weather is judged only at clearance time, so none is passed.
+    /// </summary>
+    private static DepartureRouteResult? ResolveForRefresh(
+        AircraftState aircraft,
+        DepartureInstruction departure,
+        int? assignedAltitude,
+        out string? odpRefusal
+    )
+    {
+        if (departure is OdpDeparture odp)
+        {
+            OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude);
+            odpRefusal = resolution.Refusal;
+            return resolution.Route;
+        }
+
+        if (departure is VcoaDeparture vcoa)
+        {
+            odpRefusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(OdpRequest.From(aircraft), vcoa.Runway, assignedAltitude, null));
+            return (odpRefusal is null) ? OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null) : null;
+        }
+
+        odpRefusal = null;
+        return ResolveDepartureRoute(departure, aircraft);
+    }
+
+    /// <summary>
+    /// Logs the one warning for an obstacle departure or VCOA the amendment left unresolved (<paramref name="odpRefusal"/> set),
+    /// unless <paramref name="alreadyWarned"/>; the departure keeps its earlier route. True when the departure is such an obstacle
+    /// departure or VCOA.
+    /// </summary>
+    private static bool WarnKeptObstacleDepartureRoute(AircraftState aircraft, DepartureInstruction departure, string? odpRefusal, bool alreadyWarned)
+    {
+        string? procedure = departure switch
+        {
+            OdpDeparture odp => $"runway {RunwayIdentifier.ToDisplayDesignator(odp.Runway)} obstacle departure",
+            VcoaDeparture vcoa => $"runway {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)} VCOA",
+            _ => null,
+        };
+        if ((procedure is null) || (odpRefusal is null))
+        {
+            return false;
+        }
+
+        if (!alreadyWarned)
+        {
+            Log.LogWarning(
+                "{Warning}",
+                $"{aircraft.Callsign}: the amended route leaves the {procedure} unresolved ({odpRefusal}); the departure keeps its earlier route"
+            );
+        }
+
+        return true;
     }
 
     /// <summary>

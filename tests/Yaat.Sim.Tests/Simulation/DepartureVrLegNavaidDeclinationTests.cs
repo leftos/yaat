@@ -191,7 +191,7 @@ public class DepartureVrLegNavaidDeclinationTests
             sid.RunwayTransitions.TryGetValue("RW24B", out CifpTransition? runway),
             "precondition: KLAX GMN7 must carry the RW24B runway transition"
         );
-        List<ProcedureLeg>? coded = ProcedureLegResolver.ExtractActiveDepartureLegs(ProcedureLegResolver.Resolve(runway.Legs));
+        List<ProcedureLeg>? coded = ProcedureLegResolver.ExtractActiveDepartureLegs(ProcedureLegResolver.Resolve(runway.Legs, holdAirport: null));
         Assert.NotNull(coded);
         return coded;
     }

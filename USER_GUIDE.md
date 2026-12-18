@@ -524,7 +524,15 @@ An aircraft YAAT cannot place in a situation shows no quick commands; use All Co
 
   The rows: Cleared for takeoff, Make left / right closed traffic, Straight out, Left / right crosswind departure, Left / right downwind departure, Left / right turnout (45°), Fly heading, On course (off with no destination, or a destination equal to the departure airport), Turn left / right direct, then a separator and a **Custom** box (the fixed `CTO` is drawn inside it; blank sends `CTO`, `28R` sends `CTO 28R`, and spaces are allowed, as in `RH 3000`).
 
-  An IFR departure's flyout is Cleared for takeoff, Fly heading, Fly runway heading and the Custom box; with "VFR commands for IFR aircraft" set to All, the VFR rows follow the altitude box under the IFR rows.
+  An IFR departure's flyout is Cleared for takeoff, Fly heading, Fly runway heading and the Custom box; where the sim would accept `CTO ODP` it also offers the runway's obstacle departure procedure after Fly runway heading (right after Cleared for takeoff when the aircraft filed no SID and the airport publishes none for the runway): **ODP: {SID} departure** for a procedure that refers to a published departure, **ODP: heading 110–315** for one that climbs on an assigned heading (type a heading in the box; it hints every accepted range and turns red with "A heading {ranges}" when outside them), and **Obstacle departure** for any other. Where the sim would accept `CTO VCOA` the runway's visual climb over the airport follows as **VCOA: climb over {airport} to {feet}** (`CTO VCOA{rwy}`); the row ignores the weather, which the sim reads only when the clearance is sent (a ceiling or visibility below the procedure's VCOA minimums refuses it then). A VFR or SVFR aircraft, or a runway whose obstacle departure the sim would refuse, gets no such row. With "VFR commands for IFR aircraft" set to All, the VFR rows follow the altitude box under the IFR rows.
+
+  An obstacle departure row flies the FAA's textual procedure for the runway, as the ARTCC's data codes it: the pilot reads back "obstacle departure procedure" and flies its legs, then turns on course along the filed route. A procedure that says to climb in a holding pattern is flown as a climb in the hold at its fix, leaving on the first crossing of the fix at or above the published altitude.
+
+  The VCOA row has the pilot climb in circles over the airport, within the distance the published VCOA visibility allows (the readback says "remain within 3 miles of the airport during the climb"), until at the published altitude, then cross the airport and go on course. A heading, a direct or On course sent during a climb in a hold or the VCOA climb cancels the procedure and the aircraft turns from where it is.
+
+  A row the sim would refuse is not shown. Typing the command in the Custom box instead gets the refusal, with its reason, as a message to you, as does a VCOA row sent into weather below its minimums.
+
+  ![The Cleared for takeoff flyout for a B738 lined up on KFAT 29L, offering Obstacle departure (CTO ODP29L) and VCOA: climb over Fresno Yosemite Intl to 6000 (CTO VCOA29L) under Fly runway heading](docs/user-guide/img/whats-new-odp-vcoa-flyout.png)
 
   Each row shows the command it sends, updating as you type; a row whose heading or fix box is empty or unreadable shows "···", fades and sends nothing, and Enter in a heading or fix box sends that row (fix boxes suggest fixes as the command bar does). Glyphs are pattern purple, turned to the departure runway.
 - **Cancel takeoff clearance** shows only once the aircraft is cleared for takeoff (taxiing with the clearance included) and only until it reaches V1. Sent to a taxiing aircraft already too close to stop short of the runway hold line, it answers "unable to hold short … stopping", brakes as hard as it can and rests just past the line, and you get an amber warning with how far past it stopped.
@@ -4355,11 +4363,13 @@ Installed builds check for a new release shortly after startup and show a banner
 | **IAS** | Indicated Airspeed — the speed shown on the aircraft's airspeed indicator, before wind correction |
 | **IFR** | Instrument Flight Rules — flight conducted under instrument procedures and ATC separation |
 | **METAR** | Meteorological Aerodrome Report — a standardized weather observation format |
+| **ODP** | Obstacle Departure Procedure — the FAA's takeoff obstacle clearance procedure for a runway, from the textual takeoff minimums; `CTO ODP{runway}` flies it |
 | **RPO** | Remote Pilot Operator — a YAAT user who controls simulated aircraft |
 | **SID** | Standard Instrument Departure — a published departure procedure with waypoints and altitude/speed constraints |
 | **STAR** | Standard Terminal Arrival Route — a published arrival procedure |
 | **STARS** | Standard Terminal Automation Replacement System — the FAA's terminal radar system |
 | **TCP** | Terminal Control Position — a sector identifier in STARS (e.g., "2B" = subset 2, sector B) |
 | **VATSIM** | Virtual Air Traffic Simulation Network — a community for online ATC and pilot simulation |
+| **VCOA** | Visual Climb Over the Airport — an obstacle departure option: climb in visual conditions over the airport to a published altitude, then proceed on course; `CTO VCOA{runway}` flies it |
 | **VFR** | Visual Flight Rules — flight conducted visually without instrument procedures |
 | **vNAS** | Virtual National Airspace System — VATSIM's infrastructure for facility data, nav data, and scenarios |

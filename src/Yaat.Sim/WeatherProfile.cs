@@ -129,6 +129,20 @@ public class WeatherProfile
     }
 
     /// <summary>
+    /// The airport's own METAR, never one interpolated from nearby stations: the timeline's override for its station, else its
+    /// station's report among <see cref="Metars"/> (<see cref="MetarParser.FindStation"/>); null when the airport reports none.
+    /// </summary>
+    public MetarParser.ParsedMetar? GetStationWeather(string airportId)
+    {
+        if ((ParsedMetarOverrides is not null) && ParsedMetarOverrides.TryGetValue(MetarParser.ToIcao(airportId), out MetarParser.ParsedMetar? over))
+        {
+            return over;
+        }
+
+        return MetarParser.FindStation(Metars, airportId);
+    }
+
+    /// <summary>
     /// Weather describing the air mass at a geographic position: the METAR of the
     /// nearest reporting station within <paramref name="maxRangeNm"/>. Returns the
     /// station's airport id (FAA-lookup form) alongside the parsed METAR so callers

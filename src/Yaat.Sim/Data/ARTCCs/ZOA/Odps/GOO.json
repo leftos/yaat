@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "airport": "GOO",
+  "icao": "KGOO",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "25",
+      "text": "Rwy 25, climb via MYV R-058 to 6000 then continue climb on course.",
+      "textHash": "7a90a99c8f878a1d06817cad3ec9a7644f9e7dc46293c5fcab3504e618ad3286",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 58,
+          "fix": null,
+          "navaid": "MYV",
+          "radial": 58,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via MYV R-058 to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

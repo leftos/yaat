@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "airport": "CVH",
+  "icao": "KCVH",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "13",
+      "text": "Rwy 13, climbing right turn to heading 332° and via SJC R-121 direct SJC VOR/DME to 6000 before proceeding on course or for climb in visual conditions: cross Hollister Muni airport at or above 3100 MSL before proceeding on course.",
+      "textHash": "a8db1113c9d82efa7642268b1fae714b75f95b4165a7fbc6c3f17319a81ac7ae",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": "R",
+          "heading": 332,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "to heading 332°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 301,
+          "fix": {
+            "ident": "SJC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SJC",
+          "radial": 121,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via SJC R-121 direct SJC VOR/DME to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Hollister Muni",
+        "atOrAbove": 3100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions: cross Hollister Muni airport at or above 3100 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "31",
+      "text": "Rwy 31, climb heading 307° and via SJC R-121 direct SJC VOR/DME to 6000 before proceeding on course or for climb in visual conditions: cross Hollister Muni airport at or above 3100 MSL before proceeding on course.",
+      "textHash": "531ad2331104e290a94f4be3ba6668df1ee6e3e4ed7e85093434e8cade9e0d69",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VI",
+          "turn": null,
+          "heading": 307,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 307°",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": null,
+          "heading": null,
+          "course": 301,
+          "fix": {
+            "ident": "SJC",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "SJC",
+          "radial": 121,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "via SJC R-121 direct SJC VOR/DME to 6000",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Hollister Muni",
+        "atOrAbove": 3100,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 3100,
+          "visibilitySm": 3
+        },
+        "text": "or for climb in visual conditions: cross Hollister Muni airport at or above 3100 MSL before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

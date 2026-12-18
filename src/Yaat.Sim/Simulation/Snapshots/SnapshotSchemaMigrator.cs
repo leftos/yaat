@@ -599,6 +599,21 @@ public static class SnapshotSchemaMigrator
         //   reuses. No data transformation: a pre-62 move restores both null and simulates from the live pose on first use, as
         //   it did before.
 
+        // V62 (no bump): OdpDepartureDto and VcoaDepartureDto, new derived departure instructions; additive.
+
+        // V62 (no bump): ProcedureLegDto.OnCourseTurn and JoinsRouteAhead added, the on-course turn and route join after an
+        //   obstacle departure procedure's last leg; additive.
+
+        // V62 (no bump): HoldingPatternPhaseDto.ClimbToAltitudeFt, written only when set.
+        //   With it LegTimeByAltitude and SpeedCeilingHeld (written only when true) and PriorSpeedCeilingKts (written only when
+        //   set); additive.
+
+        // V62 (no bump): ProcedureLegDto HoldInboundTrueDeg/HoldLegMinutes and DepartureProcedurePhaseDto.ClimbHold are additive.
+
+        // V62 (no bump): C6 ClimbOverAirport leg fields: ProcedureLegType.ClimbOverAirport appended last (ordinals unchanged),
+        //   ProcedureLegDto.OrbitRadiusNm/CrossingCourseMagnetic/AirportId and DepartureProcedurePhaseDto.VcoaOrbitCentre/VcoaCrossing,
+        //   each written only when set; additive.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

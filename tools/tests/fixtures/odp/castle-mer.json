@@ -1,0 +1,30 @@
+{
+  "ident": "MER",
+  "icao": "KMER",
+  "city": "ATWATER",
+  "state": "CA",
+  "name": "CASTLE",
+  "amdt": "AMDT 1A 15DEC11 (11349) (FAA)",
+  "referral": null,
+  "departure_by_runway": {
+    "13": [
+      {
+        "text": "Rwy 13, climb heading 126° to 2500 before turning left. For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course.",
+        "takeoff_minimums": null
+      }
+    ],
+    "31": [
+      {
+        "text": "Rwy 31, climb heading 306° to 1100 before turning right.",
+        "takeoff_minimums": null
+      }
+    ]
+  },
+  "sections": {
+    "takeoff_minimums": "Rwy 13, std w/min climb of 250’ per NM to 2500 or 2200-3 for climb in visual conditions.",
+    "departure_procedure": "Rwy 13, climb heading 126° to 2500 before turning left. For climb in visual conditions, cross Castle airport at or above 2200 before proceeding on course. Rwy 31, climb heading 306° to 1100 before turning right.",
+    "vcoa": null,
+    "obstacle_notes": "Rwy 13, tree 2539’ from DER, 1005’ right of centerline, 89’ AGL/261’ MSL. Rwy 31, tree 1274’ from DER, 829’ left of centerline, 20’ AGL/224’ MSL. Trees beginning 2909’ from DER, 542’ right of centerline, 65’ AGL/269’ MSL.",
+    "diverse_vector_area": null
+  }
+}

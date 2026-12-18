@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "airport": "SVE",
+  "icao": "KSVE",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "11",
+      "text": "Rwy 11: use AMEDEE DEPARTURE.",
+      "textHash": "5490c2a01066f3f8467f1717b5e5d9eb0436fa3b054b8897866342f661d48f07",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": {
+        "name": "AMEDEE",
+        "sidId": "AHC2"
+      },
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

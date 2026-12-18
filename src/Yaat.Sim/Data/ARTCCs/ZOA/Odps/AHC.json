@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "airport": "AHC",
+  "icao": "KAHC",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "9",
+      "text": "Rwy 9, climbing right turn on a heading between 086° CW to 266° from DER.",
+      "textHash": "36b4cffbe709925de2dfca6af744f61f029ccab334ac486f571dd5e07abf7bd6",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 86,
+        "to": 266,
+        "clockwise": true,
+        "turn": "R",
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Amedee AAF",
+        "atOrAbove": 8000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4100,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Amedee AAF at or above 8000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    },
+    {
+      "runway": "27",
+      "text": "Rwy 27, climbing left turn on a heading between 086° CW 266° from DER.",
+      "textHash": "408606fd6fbfaa374f809a6b8d6a4fe8f14217fd863adcef235299c7f03d73cb",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [],
+      "onCourse": false,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": {
+        "from": 86,
+        "to": 266,
+        "clockwise": true,
+        "turn": "L",
+        "altitude": null,
+        "leg": 0,
+        "speedMaxKias": null
+      },
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [],
+      "vcoa": {
+        "airport": "Amedee AAF",
+        "atOrAbove": 8000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 4100,
+          "visibilitySm": 3
+        },
+        "text": "All Rwys, obtain ATC approval for VCOA when requesting IFR clearance. Climb in visual conditions to cross Amedee AAF at or above 8000 before proceeding on course.",
+        "legs": [],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": ""
+      },
+      "notes": []
+    }
+  ]
+}

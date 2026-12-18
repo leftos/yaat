@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.MilitaryRoutes;
+using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.SectorSlices;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
@@ -334,6 +335,7 @@ public sealed class NavigationDatabase
         SectorSlices = LoadSectorSlices(artccsBaseDir);
         WakeDirectives = LoadWakeDirectives(artccsBaseDir);
         AirportSidecars = LoadAirportSidecars(artccsBaseDir, AirportKey);
+        Odps = LoadOdps(artccsBaseDir, AirportKey);
         AllFixNames = BuildSortedNames();
     }
 
@@ -348,6 +350,7 @@ public sealed class NavigationDatabase
         SectorSlices = SectorSliceCatalog.Empty;
         WakeDirectives = WakeDirectiveCatalog.Empty;
         AirportSidecars = AirportSidecarCatalog.Empty;
+        Odps = OdpCatalog.Empty;
         AllFixNames = [];
     }
 
@@ -368,6 +371,23 @@ public sealed class NavigationDatabase
     {
         var copy = (NavigationDatabase)MemberwiseClone();
         copy.AirportSidecars = sidecars;
+        return copy;
+    }
+
+    /// <summary>
+    /// The FAA textual obstacle departure procedures, indexed from <c>Data/ARTCCs/{ARTCC}/Odps/*.json</c> at construction and read
+    /// per airport on its first lookup. Empty for a <see cref="ForTesting"/> database.
+    /// </summary>
+    public OdpCatalog Odps { get; private set; }
+
+    /// <summary>
+    /// A copy of this database that reads <paramref name="odps"/> in place of its own obstacle departure procedures and shares
+    /// everything else: for a test that installs the copy with <see cref="ScopedOverride"/>.
+    /// </summary>
+    public NavigationDatabase WithOdps(OdpCatalog odps)
+    {
+        var copy = (NavigationDatabase)MemberwiseClone();
+        copy.Odps = odps;
         return copy;
     }
 
@@ -1703,41 +1723,93 @@ public sealed class NavigationDatabase
     public CifpSidProcedure? GetSid(string airportCode, string sidId, out ProcedureSource? source)
     {
         source = null;
-        IReadOnlyList<CifpSidProcedure> currentCycle = GetSids(airportCode);
-        CifpSidProcedure? match = FindSidInList(currentCycle, sidId);
-        if (match is not null)
+        foreach ((IReadOnlyList<CifpSidProcedure> sids, Func<CifpSidProcedure, ProcedureSource?> sourceOf) in SidSources(airportCode))
         {
-            return match;
-        }
-
-        if (TryGetCustomProcedures(airportCode, out CustomAirportProcedures? custom) && FindSidInList(custom.Sids, sidId) is { } customMatch)
-        {
-            source = CustomProcedureSource(custom, "SID", customMatch.ProcedureId, airportCode);
-            return customMatch;
-        }
-
-        if (SkipSupplementaryChain(currentCycle.Count, "SID", airportCode))
-        {
-            return null;
-        }
-
-        foreach (string path in _supplementaryCifpFilePaths)
-        {
-            match = FindSidInList(GetSupplementarySids(path, AirportKey(airportCode)), sidId);
-            if (match is not null)
+            if (FindSidInList(sids, sidId) is { } match)
             {
-                source = new ProcedureSource(ProcedureSourceKind.PriorCycle, SupplementarySourceLabel(path));
-                Log.LogWarning(
-                    "SID {SidId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
-                    sidId,
-                    airportCode,
-                    source.Label
-                );
+                source = sourceOf(match);
+                WarnIfSupplementarySid(sidId, airportCode, source);
                 return match;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Warns that the SID <paramref name="sidId"/> came from a supplementary (prior) CIFP cycle, when <paramref name="source"/>
+    /// says so.
+    /// </summary>
+    private static void WarnIfSupplementarySid(string sidId, string airportCode, ProcedureSource? source)
+    {
+        if (source is { Kind: ProcedureSourceKind.PriorCycle })
+        {
+            Log.LogWarning(
+                "SID {SidId} at {Airport} resolved from supplementary CIFP {Cycle} (absent from current FAA cycle)",
+                sidId,
+                airportCode,
+                source.Label
+            );
+        }
+    }
+
+    /// <summary>
+    /// The one SID at <paramref name="airportCode"/> whose id, its version digits stripped, is <paramref name="name"/> with its
+    /// spaces removed, compared case-insensitively ("YUBBA" finds YUBBA1): an obstacle departure names the SID it refers to without
+    /// its version. The sources are searched in <see cref="GetSid(string, string, out ProcedureSource?)"/>'s order and the first
+    /// holding a match decides; null when none matches or that source holds more than one. <paramref name="source"/> is as
+    /// <see cref="GetSid(string, string, out ProcedureSource?)"/> sets it.
+    /// </summary>
+    public CifpSidProcedure? FindSidByBaseName(string airportCode, string name, out ProcedureSource? source)
+    {
+        source = null;
+        string baseName = name.Replace(" ", "", StringComparison.Ordinal);
+        foreach ((IReadOnlyList<CifpSidProcedure> sids, Func<CifpSidProcedure, ProcedureSource?> sourceOf) in SidSources(airportCode))
+        {
+            List<CifpSidProcedure> matches =
+            [
+                .. sids.Where(s => StripTrailingDigits(s.ProcedureId).Equals(baseName, StringComparison.OrdinalIgnoreCase)).Take(2),
+            ];
+            if (matches.Count > 0)
+            {
+                if (matches.Count > 1)
+                {
+                    return null;
+                }
+
+                source = sourceOf(matches[0]);
+                WarnIfSupplementarySid(matches[0].ProcedureId, airportCode, source);
+                return matches[0];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The SID lists <see cref="GetSid(string, string, out ProcedureSource?)"/> searches, in its order, each with the source it
+    /// reports for a SID found there: the current cycle (null), the ARTCC's custom procedures, then the supplementary CIFP cycles
+    /// unless the current cycle rules them out.
+    /// </summary>
+    private IEnumerable<(IReadOnlyList<CifpSidProcedure> Sids, Func<CifpSidProcedure, ProcedureSource?> SourceOf)> SidSources(string airportCode)
+    {
+        IReadOnlyList<CifpSidProcedure> currentCycle = GetSids(airportCode);
+        yield return (currentCycle, _ => null);
+        if (TryGetCustomProcedures(airportCode, out CustomAirportProcedures? custom))
+        {
+            yield return (custom.Sids, s => CustomProcedureSource(custom, "SID", s.ProcedureId, airportCode));
+        }
+
+        if (SkipSupplementaryChain(currentCycle.Count, "SID", airportCode))
+        {
+            yield break;
+        }
+
+        foreach (string path in _supplementaryCifpFilePaths)
+        {
+            string label = SupplementarySourceLabel(path);
+            yield return (GetSupplementarySids(path, AirportKey(airportCode)), _ => new ProcedureSource(ProcedureSourceKind.PriorCycle, label));
+        }
     }
 
     private static CifpSidProcedure? FindSidInList(IReadOnlyList<CifpSidProcedure> sids, string sidId)
@@ -3021,6 +3093,17 @@ public sealed class NavigationDatabase
         }
 
         return new AirportSidecarCatalog(loadResult.Airports, airportKey);
+    }
+
+    private static OdpCatalog LoadOdps(string baseDir, Func<string, string> airportKey)
+    {
+        OdpCatalog catalog = OdpLoader.LoadAll(baseDir, airportKey);
+        if (Log.IsEnabled(LogLevel.Information))
+        {
+            Log.LogInformation("Obstacle departures: {Count} airport file(s) indexed from {BaseDir}", catalog.AirportIds.Count, baseDir);
+        }
+
+        return catalog;
     }
 
     private static InitialContactTransferCatalog LoadInitialContactTransfers(string baseDir)

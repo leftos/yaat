@@ -557,14 +557,14 @@ public static partial class CommandDispatcher
     /// The departure instruction a takeoff clearance carries, as a refusal names it: a heading, a direct, on course or a hover
     /// in the clearance's own phrasing (<see cref="DepartureClearanceHandler.FormatDepartureInstructionSuffix"/>: "turn right
     /// heading 090", "fly heading 250", "turn left direct SUNOL", "on course", "hover and hold at 25 feet"), a relative turn
-    /// as 7110.65 words it ("turn 30 degrees right"), and "runway heading" or the circuit ("right closed traffic").
+    /// as 7110.65 words it ("turn 30 degrees right"), "runway heading" or the circuit ("right closed traffic"), and an obstacle
+    /// departure or VCOA as the clearance says it ("obstacle departure procedure", "climb in visual conditions over the airport").
     /// </summary>
     private static string DescribeAssignedDeparture(DepartureInstruction departure) =>
         departure switch
         {
-            FlyHeadingDeparture or DirectFixDeparture or OnCourseDeparture or PresentPositionHoverDeparture => DepartureClearanceHandler
-                .FormatDepartureInstructionSuffix(departure)
-                .TrimStart(',', ' '),
+            FlyHeadingDeparture or DirectFixDeparture or OnCourseDeparture or PresentPositionHoverDeparture or OdpDeparture or VcoaDeparture =>
+                DepartureClearanceHandler.FormatDepartureInstructionSuffix(departure).TrimStart(',', ' '),
             RunwayHeadingDeparture => "runway heading",
             RelativeTurnDeparture rel => $"turn {rel.Degrees} degrees {(rel.Direction == TurnDirection.Left ? "left" : "right")}",
             ClosedTrafficDeparture or PatternExitDeparture => DescribeCircuitDeparture(departure),

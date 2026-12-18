@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "airport": "RWY",
+  "icao": null,
+  "artcc": "ZZZ",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "37",
+      "text": "Rwy 37, climb heading 100 to 1000 before turning.",
+      "status": "parsed",
+      "guards": [],
+      "legs": [
+        {
+          "type": "VA",
+          "heading": 100,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          }
+        }
+      ],
+      "onCourse": true
+    },
+    {
+      "runway": "10",
+      "text": "Rwy 10, climb heading 100 to 1000 before turning.",
+      "status": "parsed",
+      "guards": [],
+      "legs": [
+        {
+          "type": "VA",
+          "heading": 100,
+          "altitude": {
+            "atOrAbove": 1000,
+            "atOrBelow": null
+          }
+        }
+      ],
+      "onCourse": true
+    }
+  ]
+}

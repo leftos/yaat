@@ -1,0 +1,376 @@
+{
+  "schema": 1,
+  "airport": "EKO",
+  "icao": "KEKO",
+  "artcc": "ZLC",
+  "cycle": "2612",
+  "volume": "SW-4",
+  "procedures": [
+    {
+      "runway": "6",
+      "text": "Rwy 6, climb heading 057° to 6500, then climbing right turn direct BQU VOR/DME, thence... ...continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "3a8e7b72286266b1d493df6706a643f7925862763079c02bff2555095452c641",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 57,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6500,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 057° to 6500",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "R",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BQU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BQU VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BQU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 340,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BQU",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V293",
+              "toward": "ARAYI",
+              "mea": 10600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "DUCAY",
+              "mea": 14000,
+              "mca": 12000,
+              "moca": 13100
+            },
+            {
+              "airway": "V32",
+              "toward": "OLGAA",
+              "mea": 10000,
+              "mca": null,
+              "moca": 9400
+            },
+            {
+              "airway": "V32",
+              "toward": "SPATS",
+              "mea": 13000,
+              "mca": 10800,
+              "moca": null
+            },
+            {
+              "airway": "V465",
+              "toward": "MUNGO",
+              "mea": 13000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Elko Rgnl",
+        "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 24, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Elko Rgnl airport at or above 7000, then proceed to BQU VOR/DME and continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BQU",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 340,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": "proceed to BQU VOR/DME"
+      },
+      "notes": []
+    },
+    {
+      "runway": "24",
+      "text": "Rwy 24, climb heading 237° to 6100, then climbing left turn direct BQU VOR/DME, thence... ...continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA for route of flight.",
+      "textHash": "54920fc155abe9591899da8c3427b71e587524a7f8e27008ffaf09db4f8ff267",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "VA",
+          "turn": null,
+          "heading": 237,
+          "course": null,
+          "fix": null,
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 6100,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "heading 237° to 6100",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "DF",
+          "turn": "L",
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BQU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "direct BQU VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "BQU",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 340,
+            "turn": "L",
+            "side": "S"
+          },
+          "speedMaxKias": null,
+          "source": "continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "BQU",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V293",
+              "toward": "ARAYI",
+              "mea": 10600,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V293",
+              "toward": "DUCAY",
+              "mea": 14000,
+              "mca": 12000,
+              "moca": 13100
+            },
+            {
+              "airway": "V32",
+              "toward": "OLGAA",
+              "mea": 10000,
+              "mca": null,
+              "moca": 9400
+            },
+            {
+              "airway": "V32",
+              "toward": "SPATS",
+              "mea": 13000,
+              "mca": 10800,
+              "moca": null
+            },
+            {
+              "airway": "V465",
+              "toward": "MUNGO",
+              "mea": 13000,
+              "mca": null,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": {
+        "airport": "Elko Rgnl",
+        "atOrAbove": 7000,
+        "crossDirection": null,
+        "minimums": {
+          "ceilingFt": 2000,
+          "visibilitySm": 3
+        },
+        "text": "Rwys 6, 24, obtain ATC approval for climb in visual conditions when requesting IFR clearance. Climb in visual conditions to cross Elko Rgnl airport at or above 7000, then proceed to BQU VOR/DME and continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA for route of flight.",
+        "legs": [
+          {
+            "type": "HA",
+            "turn": null,
+            "heading": null,
+            "course": null,
+            "fix": {
+              "ident": "BQU",
+              "navaid": null,
+              "radial": null,
+              "dme": null
+            },
+            "navaid": null,
+            "radial": null,
+            "dme": null,
+            "altitude": {
+              "atOrAbove": "MEA/MCA",
+              "atOrBelow": null
+            },
+            "hold": {
+              "inboundCourse": 340,
+              "turn": "L",
+              "side": "S"
+            },
+            "speedMaxKias": null,
+            "source": "continue climb in BQU VOR/DME holding pattern (hold south, left turns, 340° inbound) to cross BQU VOR/DME at or above MEA/MCA",
+            "interceptAfter": false,
+            "interceptAirway": null
+          }
+        ],
+        "onCourse": true,
+        "notes": [
+          {
+            "vcoa_atc_approval": true
+          }
+        ],
+        "unparsed": "proceed to BQU VOR/DME"
+      },
+      "notes": []
+    }
+  ]
+}

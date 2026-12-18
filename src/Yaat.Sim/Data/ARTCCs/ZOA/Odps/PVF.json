@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "airport": "PVF",
+  "icao": "KPVF",
+  "artcc": "ZOA",
+  "cycle": "2612",
+  "volume": "SW-2",
+  "procedures": [
+    {
+      "runway": "23",
+      "text": "Rwy 23, climb to 5000 on HNW R-226 then climbing right turn on HNW R-276 to HNW VOR/DME. Aircraft departing HNW VOR/DME R-180 CW R-303 climb on course; all others climb in HNW VOR/DME holding pattern (hold SW, right turns, 048° inbound) to cross HNW VOR/DME at or above MEA/MCA for direction of flight before proceeding on course.",
+      "textHash": "bc85c0473618e46532fa54cff1cde176d3309075c59665ef4601c1a6ae6fc3fa",
+      "status": "parsed",
+      "guards": [],
+      "unparsed": "",
+      "legs": [
+        {
+          "type": "CA",
+          "turn": null,
+          "heading": null,
+          "course": 226,
+          "fix": null,
+          "navaid": "HNW",
+          "radial": 226,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": 5000,
+            "atOrBelow": null
+          },
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on HNW R-226",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "CF",
+          "turn": "R",
+          "heading": null,
+          "course": 96,
+          "fix": {
+            "ident": "HNW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": "HNW",
+          "radial": 276,
+          "dme": null,
+          "altitude": null,
+          "hold": null,
+          "speedMaxKias": null,
+          "source": "on HNW R-276 to HNW VOR/DME",
+          "interceptAfter": false,
+          "interceptAirway": null
+        },
+        {
+          "type": "HA",
+          "turn": null,
+          "heading": null,
+          "course": null,
+          "fix": {
+            "ident": "HNW",
+            "navaid": null,
+            "radial": null,
+            "dme": null
+          },
+          "navaid": null,
+          "radial": null,
+          "dme": null,
+          "altitude": {
+            "atOrAbove": "MEA/MCA",
+            "atOrBelow": null
+          },
+          "hold": {
+            "inboundCourse": 48,
+            "turn": "R",
+            "side": "SW"
+          },
+          "speedMaxKias": null,
+          "source": "climb in HNW VOR/DME holding pattern (hold SW, right turns, 048° inbound) to cross HNW VOR/DME at or above MEA/MCA",
+          "interceptAfter": false,
+          "interceptAirway": null
+        }
+      ],
+      "onCourse": true,
+      "onCourseTurn": null,
+      "onCourseDirection": null,
+      "headingRange": null,
+      "headingRangeAlternatives": [],
+      "assignedHeading": null,
+      "referral": null,
+      "notAuthorised": null,
+      "orNextClause": false,
+      "alternatives": [],
+      "alternativeFixes": [],
+      "groups": [
+        {
+          "kind": "onCourseWhen",
+          "when": "departing HNW VOR/DME R-180 CW R-303",
+          "leg": 2,
+          "onCourse": true,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": {
+            "from": 180,
+            "to": 303,
+            "clockwise": true
+          }
+        },
+        {
+          "kind": "branch",
+          "when": "all others",
+          "leg": 2,
+          "onCourse": false,
+          "turnOnCourse": null,
+          "cross": null,
+          "sector": null
+        }
+      ],
+      "crossings": [],
+      "routeAltitudes": [],
+      "minimumAltitudes": [
+        {
+          "fix": "HNW",
+          "symbol": "MEA/MCA",
+          "segments": [
+            {
+              "airway": "V332",
+              "toward": "COLOM",
+              "mea": 6000,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V332",
+              "toward": "FRA",
+              "mea": 8500,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V338",
+              "toward": "MUREQ",
+              "mea": 5200,
+              "mca": null,
+              "moca": null
+            },
+            {
+              "airway": "V338",
+              "toward": "SWR",
+              "mea": 11200,
+              "mca": 7200,
+              "moca": null
+            }
+          ]
+        }
+      ],
+      "vcoa": null,
+      "notes": []
+    }
+  ]
+}

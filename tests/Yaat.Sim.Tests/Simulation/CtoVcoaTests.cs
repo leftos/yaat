@@ -1,0 +1,371 @@
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
+using Yaat.Sim.Scenarios;
+using Yaat.Sim.Simulation;
+
+namespace Yaat.Sim.Tests.Simulation;
+
+/// <summary>
+/// YAAT-3884 part C7: <c>CTO VCOAnn</c> is accepted where the runway's VCOA can be flown, and flies the climb over the airport
+/// (<see cref="ProcedureLegType.ClimbOverAirport"/>) then the VCOA's own legs; elsewhere it is refused with the reason, in the
+/// refusal order of the part C design. Aircraft are spawned lined up on the runway on real navdata and the committed ZOA
+/// <c>Odps</c> files, as <see cref="CtoOdpTests"/> spawns them; the weather refusal reads a real-format METAR set in the
+/// dispatch's <see cref="WeatherProfile"/>, as <see cref="ReportInSightTests"/> does. No ZOA runway publishes two different
+/// VCOAs, so the choice refusal (R5-VCOA) has no case here.
+/// </summary>
+public class CtoVcoaTests
+{
+    private readonly ITestOutputHelper _output;
+
+    public CtoVcoaTests(ITestOutputHelper output)
+    {
+        _output = output;
+        TestVnasData.EnsureInitialized();
+    }
+
+    private static AircraftState Spawn(string airport, string spawn)
+    {
+        (SpawnRequest? request, string? parseError) = SpawnParser.Parse(spawn);
+        Assert.Null(parseError);
+        Assert.NotNull(request);
+        (AircraftState? ac, string? error) = AircraftGenerator.Generate(
+            request,
+            primaryAirportId: airport,
+            existingAircraft: [],
+            groundLayout: null,
+            rng: new Random(42),
+            new BeaconCodePool()
+        );
+        Assert.True(ac is not null, error);
+        ac.Phases!.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+        return ac;
+    }
+
+    private CommandResult Send(AircraftState ac, string text, int? altitude, WeatherProfile? weather)
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse(text).Value);
+        if (altitude is not null)
+        {
+            cto = cto with { AssignedAltitude = altitude };
+        }
+
+        CommandResult result = CommandDispatcher.Dispatch(cto, ac, TestDispatch.Context(Random.Shared, weather: weather));
+        _output.WriteLine($"{text}: Success={result.Success} Message={result.Message} filed={ac.FlightPlan.Altitude.CruiseFeet}");
+        return result;
+    }
+
+    private CommandResult Cto(AircraftState ac, string text, int? altitude) => Send(ac, text, altitude, null);
+
+    private static InitialClimbPhase Climb(AircraftState ac) => Assert.Single(ac.Phases!.Phases.OfType<InitialClimbPhase>());
+
+    private static string AirportOf(AircraftState ac) => ac.Phases!.AssignedRunway?.AirportId ?? ac.FlightPlan.Departure!;
+
+    private static List<ProcedureLeg> Legs(AircraftState ac) => Assert.IsType<List<ProcedureLeg>>(Climb(ac).DepartureProcedureLegs);
+
+    private void AssertRefused(AircraftState ac, string text, string expected, int? altitude, WeatherProfile? weather)
+    {
+        List<Phase> before = [.. ac.Phases!.Phases];
+
+        CommandResult result = Send(ac, text, altitude, weather);
+
+        Assert.False(result.Success);
+        Assert.Equal(expected, result.Message);
+        Assert.Equal(before, ac.Phases.Phases, ReferenceEqualityComparer.Instance);
+        Assert.Null(Climb(ac).Departure);
+        Assert.Null(ac.Phases.DepartureClearance);
+    }
+
+    /// <summary>A VCOA cleared and flown: the climb over the airport leads the legs.</summary>
+    private List<ProcedureLeg> AssertFlies(AircraftState ac, string text, int? altitude)
+    {
+        CommandResult result = Cto(ac, text, altitude);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Legs(ac);
+        _output.WriteLine(string.Join(", ", legs.Select(l => $"{l.Type} {l.FixName}")));
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, legs[0].Type);
+        return legs;
+    }
+
+    [Fact]
+    public void Merced13_IsClearedWithTheRemainWithinLimit_AndClimbsOverTheAirport()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+
+        CommandResult result = Cto(ac, "CTO VCOA13", null);
+
+        Assert.True(result.Success, result.Message);
+        string limit = $"remain within 3 miles of {AirportOf(ac)} during the climb";
+        Assert.Equal($"Cleared for takeoff runway 13, climb in visual conditions over the airport, {limit}", result.Message);
+        List<ProcedureLeg> legs = Legs(ac);
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, legs[0].Type);
+        Assert.Equal(2_200, legs[0].TargetAltitudeFt);
+        PilotSpeechText readback = ReadbackOf(ac, "CTO VCOA13");
+        Assert.Contains($"climb in visual conditions over the airport, {limit}", readback.Terminal);
+        string spoken = $"remain within three miles of {PhraseologyVerbalizer.SpellAirportName(AirportOf(ac))} during the climb";
+        Assert.Contains($"climb in visual conditions over the airport, {spoken}", readback.Tts);
+    }
+
+    private static PilotSpeechText ReadbackOf(AircraftState ac, string text)
+    {
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse(text).Value);
+        return PilotResponder.BuildReadback(new CompoundCommand([new ParsedBlock(null, [cto])]), ac, ActiveRunways.Empty)!;
+    }
+
+    [Fact]
+    public void Monterey10L_LimitIsTwoAndAHalfMiles_WrittenAsAFraction_SpokenInWords()
+    {
+        AircraftState ac = Spawn("KMRY", "I S P 10L SNS.V25.CASRA");
+
+        CommandResult result = Cto(ac, "CTO VCOA10L", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Contains($", remain within 2½ miles of {AirportOf(ac)} during the climb", result.Message);
+        PilotSpeechText readback = ReadbackOf(ac, "CTO VCOA10L");
+        Assert.Contains($", remain within 2½ miles of {AirportOf(ac)} during the climb", readback.Terminal);
+        string spoken = $", remain within two and one half miles of {PhraseologyVerbalizer.SpellAirportName(AirportOf(ac))} during the climb";
+        Assert.Contains(spoken, readback.Tts);
+    }
+
+    [Fact]
+    public void Merced13_FiledBelowAssignedAbove_RouteAmendedWhileTheClimbIsPending_TakesTheNewRoute()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        ac.FlightPlan.Altitude = PlannedAltitude.Ifr(2_000);
+        AssertFlies(ac, "CTO VCOA13", 3_000);
+
+        ac.FlightPlan.Route = "LIN";
+        DepartureClearanceHandler.RefreshStoredDepartureClearance(ac);
+        DepartureClearanceHandler.RefreshPendingInitialClimbPhases(ac);
+
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, Legs(ac)[0].Type);
+        Assert.Contains("LIN", Climb(ac).DepartureRoute.Select(t => t.Name));
+        Assert.DoesNotContain("FRA", Climb(ac).DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Nervino8_OnlyANearbyStationReportsLowWeather_TheVcoaFlies()
+    {
+        AircraftState ac = Spawn("O02", "I S P 8 FMG");
+        var weather = new WeatherProfile { Metars = ["KTRK 121853Z 27012KT 1SM BR OVC005 10/09 A2992"] };
+
+        CommandResult result = Send(ac, "CTO VCOA8", 10_000, weather);
+
+        Assert.True(result.Success, result.Message);
+    }
+
+    [Fact]
+    public void Nervino8_VcoaFlies_WhileItsOdpIsNotCoded()
+    {
+        AircraftState odp = Spawn("O02", "I S P 8 FMG");
+        AssertRefused(odp, "CTO ODP8", $"No obstacle departure procedure is coded for runway 8 at {AirportOf(odp)}", null, null);
+
+        AssertFlies(Spawn("O02", "I S P 8 FMG"), "CTO VCOA8", 10_000);
+    }
+
+    [Fact]
+    public void Lovelock2_VcoaFlies_WhileItsOdpStaysRefused()
+    {
+        AircraftState odp = Spawn("KLOL", "I S P 2 FMG");
+        CommandResult refused = Cto(odp, "CTO ODP2", null);
+        Assert.False(refused.Success);
+        Assert.StartsWith($"The runway 2 obstacle departure at {AirportOf(odp)} needs ", refused.Message);
+        Assert.EndsWith(", which YAAT does not fly yet", refused.Message);
+
+        AssertFlies(Spawn("KLOL", "I S P 2 FMG"), "CTO VCOA2", 9_000);
+    }
+
+    [Fact]
+    public void Novato31_ClimbsOverTheAirport_ThenDirectSgd()
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn("KDVO", "I S P 31 SAC"), "CTO VCOA31", null);
+
+        Assert.Equal([ProcedureLegType.ClimbOverAirport, ProcedureLegType.DirectToFix], legs.Select(l => l.Type));
+        Assert.Equal("SGD", legs[1].FixName);
+    }
+
+    [Theory]
+    [InlineData("KSTS", "14", "ENI", "PYE", null)]
+    [InlineData("KTVL", "18", "FMG", "SWR", 13_000)]
+    public void VcoaLegs_EndAtTheirFix(string airport, string runway, string route, string lastFix, int? altitude)
+    {
+        List<ProcedureLeg> legs = AssertFlies(Spawn(airport, $"I S P {runway} {route}"), $"CTO VCOA{runway}", altitude);
+
+        Assert.Equal(lastFix, legs[^1].FixName);
+    }
+
+    [Fact]
+    public void Merced13_AssignedAltitudeBelowTheVcoaClimb_IsRefused()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+
+        AssertRefused(ac, "CTO VCOA13", $"The runway 13 VCOA at {AirportOf(ac)} climbs to 2,200; climb and maintain 2,000 is below it", 2_000, null);
+    }
+
+    [Fact]
+    public void Merced13_FiledBelowTheVcoaClimb_IsRefused_AndTheOfferAgrees()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        ac.FlightPlan.Altitude = PlannedAltitude.Ifr(2_000);
+        string expected = $"The runway 13 VCOA at {AirportOf(ac)} climbs to 2,200; the filed altitude 2,000 is below it";
+
+        Assert.Equal(expected, OdpAvailability.Vcoa(OdpRequest.From(ac), "13").Refusal);
+        AssertRefused(ac, "CTO VCOA13", expected, null, null);
+    }
+
+    [Theory]
+    [InlineData(2_200)]
+    [InlineData(null)]
+    public void Merced13_FiledAtOrAboveTheVcoaClimb_OrNoneFiled_Flies(int? filed)
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        ac.FlightPlan.Altitude = (filed is { } feet) ? PlannedAltitude.Ifr(feet) : PlannedAltitude.None;
+
+        Assert.True(OdpAvailability.Vcoa(OdpRequest.From(ac), "13").Accepted);
+        AssertFlies(ac, "CTO VCOA13", null);
+    }
+
+    [Fact]
+    public void Merced13_FiledBelowTheVcoaClimb_AssignedAboveIt_Flies()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        ac.FlightPlan.Altitude = PlannedAltitude.Ifr(2_000);
+
+        AssertFlies(ac, "CTO VCOA13", 3_000);
+        Assert.Contains("FRA", Climb(ac).DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Merced13_CeilingBelowTheVcoaMinimums_IsRefused()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        string apt = AirportOf(ac);
+        var weather = new WeatherProfile { Metars = ["KMER 121853Z 27012KT 10SM OVC015 20/12 A2992"] };
+
+        AssertRefused(
+            ac,
+            "CTO VCOA13",
+            $"The runway 13 VCOA at {apt} needs a ceiling of 2,200 and visibility 3 miles for the climb in visual conditions; "
+                + $"{apt} reports ceiling 1,500, visibility 10 miles",
+            null,
+            weather
+        );
+    }
+
+    [Fact]
+    public void Oroville13_NoPublishedVcoaMinimums_IsRefused()
+    {
+        AircraftState ac = Spawn("KOVE", "I S P 13 RBL");
+
+        AssertRefused(
+            ac,
+            "CTO VCOA13",
+            $"The runway 13 VCOA at {AirportOf(ac)} has no published VCOA minimums, which YAAT needs to fly it",
+            null,
+            null
+        );
+    }
+
+    [Fact]
+    public void Merced13_VfrAircraft_IsRefused()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        ac.FlightPlan.FlightRules = "VFR";
+
+        AssertRefused(ac, "CTO VCOA13", OdpRouteResolver.VcoaVfrRefusal, null, null);
+    }
+
+    /// <summary>
+    /// A ticking context for the aircraft, as <see cref="CtoOdpTests"/> flies its departures; flies until <paramref name="until"/>
+    /// holds after a tick's phases, failing after <paramref name="seconds"/>.
+    /// </summary>
+    private void FlyUntil(AircraftState ac, Func<AircraftState, bool> until, int seconds, string what)
+    {
+        PhaseContext minimal = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
+        var ctx = new PhaseContext
+        {
+            ActiveRunways = minimal.ActiveRunways,
+            Aircraft = ac,
+            Targets = ac.Targets,
+            Category = minimal.Category,
+            DeltaSeconds = 1.0,
+            Runway = minimal.Runway,
+            FieldElevation = minimal.FieldElevation,
+            Logger = minimal.Logger,
+        };
+        for (int t = 0; t < seconds; t++)
+        {
+            PhaseRunner.Tick(ac, ctx);
+            if (until(ac))
+            {
+                _output.WriteLine($"{what} at t={t}: alt={ac.Altitude:F0}");
+                return;
+            }
+
+            FlightPhysics.Update(ac, 1.0);
+        }
+
+        Assert.Fail($"never {what}");
+    }
+
+    /// <summary>OC while the procedure flies its climb over the airport or its climb hold: the procedure ends, on course now.</summary>
+    private void AssertOnCourseEndsTheProcedure(AircraftState ac, string routeFix)
+    {
+        DepartureProcedurePhase procedure = Assert.IsType<DepartureProcedurePhase>(ac.Phases!.CurrentPhase);
+
+        CommandResult result = CommandDispatcher.Dispatch(CommandParser.Parse("OC").Value!, ac, TestDispatch.Context(Random.Shared));
+
+        _output.WriteLine($"OC: Success={result.Success} Message={result.Message}");
+        Assert.True(result.Success, result.Message);
+        FlyUntil(ac, a => a.Phases!.CurrentPhase is not DepartureProcedurePhase, 1, "off the departure procedure on the next tick");
+        Assert.NotEqual(PhaseStatus.Active, procedure.Status);
+        Assert.Contains(routeFix, ac.Targets.NavigationRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Merced13_OnCourseInTheOrbit_EndsTheVcoa_AndTurnsOnCourseNow()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 13 FRA");
+        Assert.True(Cto(ac, "CTO VCOA13", null).Success);
+
+        FlyUntil(ac, a => a.Phases!.CurrentPhase is DepartureProcedurePhase { VcoaOrbitCentre: not null }, 1_200, "in the VCOA orbit");
+
+        AssertOnCourseEndsTheProcedure(ac, "FRA");
+    }
+
+    [Fact]
+    public void Concord19R_OnCourseInTheClimbHold_EndsTheOdp_AndTurnsOnCourseNow()
+    {
+        AircraftState ac = Spawn("KCCR", "I S P 19R CCR.ALTAM");
+        Assert.True(Cto(ac, "CTO ODP19R", null).Success);
+
+        FlyUntil(ac, a => a.Phases!.CurrentPhase is DepartureProcedurePhase { InClimbHold: true }, 3_600, "in the climb hold");
+
+        AssertOnCourseEndsTheProcedure(ac, "ALTAM");
+    }
+
+    [Fact]
+    public void Offers_MatchDispatch_ForMerced13_Merced31_AndAVfrAircraft()
+    {
+        AircraftState merced13 = Spawn("KMER", "I S P 13 FRA");
+        VcoaCheck offered = OdpAvailability.Vcoa(OdpRequest.From(merced13), "13");
+        Assert.True(offered.Accepted, offered.Refusal);
+        Assert.Equal("VCOA: climb over Castle to 2200", $"VCOA: climb over {offered.Airport} to {offered.AtOrAbove}");
+        Assert.True(Cto(merced13, "CTO VCOA13", null).Success);
+
+        AircraftState merced31 = Spawn("KMER", "I S P 31 FRA");
+        VcoaCheck none = OdpAvailability.Vcoa(OdpRequest.From(merced31), "31");
+        Assert.False(none.Accepted);
+        Assert.Equal(none.Refusal, Cto(merced31, "CTO VCOA31", null).Message);
+
+        AircraftState vfr = Spawn("KMER", "I S P 13 FRA");
+        vfr.FlightPlan.FlightRules = "VFR";
+        VcoaCheck refused = OdpAvailability.Vcoa(OdpRequest.From(vfr), "13");
+        Assert.Equal(OdpRouteResolver.VcoaVfrRefusal, refused.Refusal);
+        Assert.Equal(refused.Refusal, Cto(vfr, "CTO VCOA13", null).Message);
+    }
+}

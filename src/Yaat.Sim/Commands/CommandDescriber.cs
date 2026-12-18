@@ -2068,13 +2068,16 @@ public static class CommandDescriber
             DirectFixDeparture { Direction: TurnDirection.Right } dfd => $" TRDCT {dfd.FixName}",
             DirectFixDeparture dfd => $" DCT {dfd.FixName}",
             ClosedTrafficDeparture ct => $" {DescribeClosedTrafficModifier(ct)}",
+            OdpDeparture { InitialHeading: { } heading } odp => $" ODP{odp.Runway} {heading.ToDisplayInt():000}",
+            OdpDeparture odp => $" ODP{odp.Runway}",
+            VcoaDeparture vcoa => $" VCOA{vcoa.Runway}",
             _ => "",
         };
 
         string alt = cto.AssignedAltitude is not null ? $" {cto.AssignedAltitude}" : "";
         string cwt = cto.CautionWakeTurbulence ? " CWT" : "";
         string imm = cto.Immediate ? " IMM" : "";
-        string runway = cto.Runway is { } named ? $" {named}" : "";
+        string runway = ((cto.Runway is { } named) && (named != cto.Departure.ObstacleDepartureRunway)) ? $" {named}" : "";
 
         return $"CTO{runway}{suffix}{alt}{cwt}{imm}";
     }
@@ -2211,6 +2214,9 @@ public static class CommandDescriber
                 $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic runway "
                     + RunwayIdentifier.ToDisplayDesignator(ct.RunwayId),
             ClosedTrafficDeparture ct => $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic",
+            OdpDeparture { InitialHeading: { } h } => $", obstacle departure procedure, heading {h.ToDisplayInt():000}",
+            OdpDeparture => ", obstacle departure procedure",
+            VcoaDeparture => DepartureClearanceHandler.VcoaSuffix,
             _ => "",
         };
         if (cto.AssignedAltitude is not null)

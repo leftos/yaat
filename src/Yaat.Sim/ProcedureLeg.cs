@@ -60,6 +60,21 @@ public enum ProcedureLegType
 
     /// <summary>VR — fly the raw heading until crossing a radial from the reference navaid.</summary>
     HeadingToRadial,
+
+    /// <summary>
+    /// HA — an obstacle departure's climb in the holding pattern at <see cref="ProcedureLeg.FixName"/>, left on a crossing of the
+    /// fix at or above <see cref="ProcedureLeg.TargetAltitudeFt"/> (the exit altitude). <see cref="ProcedureLeg.Turn"/> is the
+    /// hold's turn direction, <see cref="ProcedureLeg.CourseMagnetic"/> its published inbound course.
+    /// </summary>
+    HoldToAltitude,
+
+    /// <summary>
+    /// VCOA — an obstacle departure's climb in visual conditions over the airport: an orbit of <see cref="ProcedureLeg.OrbitRadiusNm"/>
+    /// that passes over the airport reference point (<see cref="ProcedureLeg.FixPosition"/>; no <see cref="ProcedureLeg.FixName"/>),
+    /// turning <see cref="ProcedureLeg.Turn"/>, until at <see cref="ProcedureLeg.TargetAltitudeFt"/>, then the crossing of the field,
+    /// on <see cref="ProcedureLeg.CrossingCourseMagnetic"/> within 45 degrees when one is published.
+    /// </summary>
+    ClimbOverAirport,
 }
 
 /// <summary>
@@ -85,7 +100,10 @@ public sealed class ProcedureLeg
     /// <summary>VI/CI: the leg terminates when the next leg's course is intercepted.</summary>
     public bool TerminatesOnNextLegIntercept { get; init; }
 
-    /// <summary>Coded turn direction (ARINC position 43). Null means shortest turn.</summary>
+    /// <summary>
+    /// Coded turn direction (ARINC position 43). Null means shortest turn. On a <see cref="ProcedureLegType.HoldToAltitude"/> leg,
+    /// the hold's turn direction ("L" or "R" in the snapshot).
+    /// </summary>
     public TurnDirection? Turn { get; init; }
 
     /// <summary>Crossing altitude restriction at the terminating fix (e.g. CF ≥16000).</summary>
@@ -117,6 +135,49 @@ public sealed class ProcedureLeg
 
     /// <summary>Overfly the fix before turning to the next leg.</summary>
     public bool IsFlyOver { get; init; }
+
+    /// <summary>
+    /// The turn onto course after an obstacle departure procedure's last leg ("before turning right"); null for a shortest turn,
+    /// and on every other leg.
+    /// </summary>
+    public TurnDirection? OnCourseTurn { get; init; }
+
+    /// <summary>
+    /// Set on an obstacle departure procedure's last leg when the procedure ends on course: the hand-over drops the route fixes
+    /// already behind the aircraft and joins the route ahead. False on every other leg.
+    /// </summary>
+    public bool JoinsRouteAhead { get; init; }
+
+    /// <summary>
+    /// The inbound course of a <see cref="ProcedureLegType.HoldToAltitude"/> leg's hold in true whole degrees: the published
+    /// magnetic inbound course (<see cref="CourseMagnetic"/>) turned true with the declination a published course is read with at
+    /// the hold fix. Null on every other leg.
+    /// </summary>
+    public int? HoldInboundTrueDeg { get; init; }
+
+    /// <summary>
+    /// The published leg time in minutes of a <see cref="ProcedureLegType.HoldToAltitude"/> leg's hold; null for the standard by
+    /// altitude (AIM 5-3-8.j.4.a), and on every other leg.
+    /// </summary>
+    public double? HoldLegMinutes { get; init; }
+
+    /// <summary>
+    /// The radius in nautical miles of a <see cref="ProcedureLegType.ClimbOverAirport"/> leg's orbit: the standard-rate radius at the
+    /// aircraft's planned climb speed, capped at half the distance from the airport the VCOA visibility allows. Null on every other leg.
+    /// </summary>
+    public double? OrbitRadiusNm { get; init; }
+
+    /// <summary>
+    /// The magnetic course a <see cref="ProcedureLegType.ClimbOverAirport"/> leg crosses the airport on, from the VCOA's published
+    /// crossing direction ("eastbound" 090); null when it publishes none, and on every other leg.
+    /// </summary>
+    public double? CrossingCourseMagnetic { get; init; }
+
+    /// <summary>
+    /// The airport a <see cref="ProcedureLegType.ClimbOverAirport"/> leg climbs over, as the obstacle departure request names it: its
+    /// runways are where the crossing of the field is judged. Null on every other leg.
+    /// </summary>
+    public string? AirportId { get; init; }
 
     public ProcedureLegDto ToSnapshot() =>
         new()
@@ -150,6 +211,18 @@ public sealed class ProcedureLeg
             TerminationDistanceNm = TerminationDistanceNm,
             TerminationRadialMagnetic = TerminationRadialMagnetic,
             RadialDeclinationDeg = RadialDeclinationDeg,
+            OnCourseTurn = OnCourseTurn switch
+            {
+                TurnDirection.Left => "L",
+                TurnDirection.Right => "R",
+                _ => null,
+            },
+            JoinsRouteAhead = JoinsRouteAhead ? true : null,
+            HoldInboundTrueDeg = HoldInboundTrueDeg,
+            HoldLegMinutes = HoldLegMinutes,
+            OrbitRadiusNm = OrbitRadiusNm,
+            CrossingCourseMagnetic = CrossingCourseMagnetic,
+            AirportId = AirportId,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -185,5 +258,17 @@ public sealed class ProcedureLeg
             TerminationDistanceNm = dto.TerminationDistanceNm,
             TerminationRadialMagnetic = dto.TerminationRadialMagnetic,
             RadialDeclinationDeg = dto.RadialDeclinationDeg,
+            OnCourseTurn = dto.OnCourseTurn switch
+            {
+                "L" => TurnDirection.Left,
+                "R" => TurnDirection.Right,
+                _ => null,
+            },
+            JoinsRouteAhead = dto.JoinsRouteAhead == true,
+            HoldInboundTrueDeg = dto.HoldInboundTrueDeg,
+            HoldLegMinutes = dto.HoldLegMinutes,
+            OrbitRadiusNm = dto.OrbitRadiusNm,
+            CrossingCourseMagnetic = dto.CrossingCourseMagnetic,
+            AirportId = dto.AirportId,
         };
 }

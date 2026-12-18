@@ -1,0 +1,17 @@
+{
+  "ident": "AAT",
+  "icao": "KAAT",
+  "city": "ALTURAS",
+  "state": "CA",
+  "name": "ALTURAS MUNI",
+  "amdt": "AMDT 2 10APR08 (08101) (FAA)",
+  "referral": "BACHS",
+  "departure_by_runway": {},
+  "sections": {
+    "takeoff_minimums": null,
+    "departure_procedure": "Use BACHS DEPARTURE.",
+    "vcoa": null,
+    "obstacle_notes": null,
+    "diverse_vector_area": null
+  }
+}
