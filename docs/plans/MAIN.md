@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (36/62 done)
+### 1 Defects (36/63 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -976,6 +976,7 @@
 - [ ] YAAT-3855 A direct to a STAR fix published for both parallel runways can be refused as not programmed
 - [ ] YAAT-3859 A DSR given on the SID also silences the published speeds of the arrival
 - [ ] YAAT-3910 An ODP climb hold cleared by a command block records its fix as passed even when the block holds a CFIX there; an unresolvable ODP leg fix is dropped silently
+- [ ] YAAT-3913 The ODP parser reads 'A R-nnn/B R-mmm to FIX' as one radial, and the export never checks a fix lies on its radial
 
 ### 2 Refinements and rulings (3/24 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1011,7 +1012,7 @@
 - [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext
   - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
   - [/] YAAT-3897 CTO flyout offers the obstacle departure procedure where one applies · release vNext
-  - [ ] YAAT-3911 The textual ODP parser gives an 'intercept R-nnn to FIX' CF leg the outbound radial as its course, so F34 12 and O27 10 fly away from the fix · release vNext
+  - [/] YAAT-3911 The textual ODP parser gives an 'intercept R-nnn to FIX' CF leg the outbound radial as its course, so F34 12 and O27 10 fly away from the fix · release vNext
 
 ## STT tuning
 
@@ -1411,7 +1412,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (19/39 done)
+### 1 Defects (20/39 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1431,9 +1432,8 @@
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 - [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
-- [/] YAAT-3906 The runtime detector skips a tug's outline sweep for a parked neighbour behind or abeam it, so a plain tow the planner refuses flies through (KSFO E10V beside E8) · release vNext
 
-### 2 Refinements and rulings (6/31 done)
+### 2 Refinements and rulings (6/32 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1458,8 +1458,9 @@
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 - [ ] YAAT-3912 The push planner's taxi-out check judges only the turn toward the alley's usual taxi-out, not either direction · release vNext
+- [ ] YAAT-3914 A push freezes for good beside an aircraft that finished its own push alongside (KSFO F6 with F7 pushed together)
 
-### 3 Hygiene and tests (6/14 done)
+### 3 Hygiene and tests (6/15 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
 - [ ] YAAT-2125 Give design-group envelope footprints their own ADG in the outline floor
 - [ ] YAAT-2164 Split GroundCommandHandler.TryPushbackMulti under the complexity limit
@@ -1468,6 +1469,7 @@
 - [ ] YAAT-3761 Test the PUSHP stop-line guard for a reference point at the join
 - [ ] YAAT-3880 Prove that a forced tow treats an aircraft waiting on its stand as parked
 - [ ] YAAT-3890 A waiting push can be released about 5 ft early when the aircraft it waits for is between straight-edge samples
+- [ ] YAAT-3915 Measure the per-tick cost of the outline sweep's chord split on a busy ramp
 
 ### No milestone
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
