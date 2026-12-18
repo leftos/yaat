@@ -751,7 +751,7 @@ public static class NavRouteOverlayProjector
                 break;
             }
 
-            shapes.Add(CodedLegShape(origin, end, BuildCodedLegLabels(leg)));
+            shapes.Add(CodedLegOrClimbHold(aircraft, leg, origin, end));
 
             if (leg.Type == ProcedureLegType.HeadingToManual)
             {
@@ -799,6 +799,43 @@ public static class NavRouteOverlayProjector
         return leg.CourseMagnetic is { } course
             ? GeoMath.ProjectPoint(origin, new MagneticHeading(course).ToTrue(aircraft.Declination), CodedLegNominalNm)
             : null;
+    }
+
+    /// <summary>
+    /// One coded leg's shape: a <see cref="ProcedureLegType.HoldToAltitude"/> leg's climb hold as its racetrack around the hold fix
+    /// (<see cref="ClimbHoldRacetrack"/>), any other leg as its vector (<see cref="CodedLegShape"/>).
+    /// </summary>
+    private static NavRouteShapeDto CodedLegOrClimbHold(AircraftState aircraft, ProcedureLeg leg, LatLon origin, LatLon end) =>
+        ((leg.Type == ProcedureLegType.HoldToAltitude) && (ClimbHoldRacetrack(aircraft, leg) is { } racetrack))
+            ? racetrack
+            : CodedLegShape(origin, end, BuildCodedLegLabels(leg));
+
+    /// <summary>
+    /// A climb hold's racetrack, drawn as an active hold's is (<see cref="BuildHoldRacetrack"/>): on the leg's true inbound course
+    /// and turn, its legs the published minutes or the standard for the present altitude, at the speed a hold at the exit altitude
+    /// is drawn at, with the leg's restriction labels at the fix. Null when the leg has no fix or no true inbound course.
+    /// </summary>
+    private static NavRouteShapeDto? ClimbHoldRacetrack(AircraftState aircraft, ProcedureLeg leg)
+    {
+        if ((leg.FixPosition is not { } fix) || (leg.HoldInboundTrueDeg is not { } inbound))
+        {
+            return null;
+        }
+
+        double tasKts = HoldTasKts(aircraft, leg.TargetAltitudeFt);
+        double radiusNm = TurnRadiusForTasNm(tasKts);
+        double minutes = leg.HoldLegMinutes ?? NavigationCommandHandler.StandardHoldLegMinutes(aircraft.Altitude);
+        double legNm = HoldStraightLegNm(minutes, true, tasKts, radiusNm);
+        List<LatLon> points = HoldRacetrackPoints(fix, inbound, leg.Turn != TurnDirection.Left, legNm, radiusNm);
+        List<string> labels = BuildCodedLegLabels(leg);
+        bool labelled = labels.Count > 0;
+        return new NavRouteShapeDto(
+            NavRouteShapeKind.HoldRacetrack,
+            [.. points.Select(p => new[] { p.Lat, p.Lon })],
+            labelled ? labels : null,
+            labelled ? fix.Lat : null,
+            labelled ? fix.Lon : null
+        );
     }
 
     /// <summary>One coded leg's vector from <paramref name="origin"/> to <paramref name="end"/>, its restriction labels at the far end.</summary>

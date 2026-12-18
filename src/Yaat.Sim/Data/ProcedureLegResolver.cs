@@ -17,7 +17,15 @@ internal static class ProcedureLegResolver
     /// pre-expanded into <see cref="ProcedureLegType.Arc"/> waypoints; PI legs are skipped
     /// (approach-only, handled by hold-in-lieu); unresolvable fixes are skipped.
     /// </summary>
-    public static List<ProcedureLeg> Resolve(IReadOnlyList<CifpLeg> legs)
+    /// <param name="legs">The CIFP legs, in order.</param>
+    /// <param name="holdAirport">
+    /// The airport of an obstacle departure, whose HA legs are flown as a climb in the holding pattern
+    /// (<see cref="ProcedureLegType.HoldToAltitude"/>), the hold's published inbound course read with that airport
+    /// (<see cref="NavigationDatabase.GetPublishedCourseDeclination"/>). Null for any other procedure: an HA is then a fix like any
+    /// other, dropped when it repeats the fix before it.
+    /// </param>
+    /// <returns>The resolved procedure legs.</returns>
+    public static List<ProcedureLeg> Resolve(IReadOnlyList<CifpLeg> legs, string? holdAirport)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
         var result = new List<ProcedureLeg>();
@@ -133,6 +141,14 @@ internal static class ProcedureLegResolver
 
             var fixPos = new LatLon(pos.Value.Lat, pos.Value.Lon);
 
+            // An obstacle departure's climb in the holding pattern, kept though its fix repeats the leg before it.
+            if (HoldToAltitudeLeg(leg, fixPos, turn, holdAirport) is { } hold)
+            {
+                result.Add(hold);
+                previousFixPos = fixPos;
+                continue;
+            }
+
             // Deduplicate an adjacent repeat of the same fix.
             if (result.Count > 0 && string.Equals(result[^1].FixName, leg.FixIdentifier, StringComparison.OrdinalIgnoreCase))
             {
@@ -196,6 +212,42 @@ internal static class ProcedureLegResolver
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// An HA leg as a <see cref="ProcedureLegType.HoldToAltitude"/> when an <paramref name="airport"/> is given: the hold fix, the
+    /// published inbound course (magnetic, and in true whole degrees with the declination a published course is read with at the
+    /// fix and <paramref name="airport"/>, as an approach's hold-in-lieu is), the hold's turn, and its at-or-above altitude as the
+    /// exit altitude. Null for any other leg, and for every leg when no airport is given.
+    /// </summary>
+    private static ProcedureLeg? HoldToAltitudeLeg(CifpLeg leg, LatLon fixPos, TurnDirection? turn, string? airport)
+    {
+        if ((airport is not { } airportId) || (leg.PathTerminator != CifpPathTerminator.HA))
+        {
+            return null;
+        }
+
+        int? inboundTrue = null;
+        if (leg.OutboundCourse is { } inbound)
+        {
+            string navaid = leg.RecommendedNavaidId ?? leg.FixIdentifier;
+            double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination(navaid, null, airportId, fixPos);
+            inboundTrue = (int)Math.Round(new MagneticHeading(inbound).ToTrue(declination).Degrees) % 360;
+        }
+
+        return new ProcedureLeg
+        {
+            Type = ProcedureLegType.HoldToAltitude,
+            FixName = leg.FixIdentifier,
+            FixPosition = fixPos,
+            CourseMagnetic = leg.OutboundCourse,
+            TargetAltitudeFt = leg.Altitude?.Altitude1Ft,
+            Turn = turn,
+            AltitudeRestriction = leg.Altitude,
+            SpeedRestriction = leg.Speed,
+            IsFlyOver = true,
+            HoldInboundTrueDeg = inboundTrue,
+        };
     }
 
     /// <summary>

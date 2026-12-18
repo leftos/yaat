@@ -2703,4 +2703,9 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// (<see cref="Phases.Tower.DepartureProcedurePhase"/>); written only when set, and absent reads as
     /// false, so a snapshot taken before it existed needs no migration.</summary>
     public bool? ControllerAltitude { get; init; }
+
+    /// <summary>The climb in the holding pattern an HA leg flies, while it runs (<see cref="HoldingPatternPhaseDto"/>); written
+    /// only then, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HoldingPatternPhaseDto? ClimbHold { get; init; }
 }

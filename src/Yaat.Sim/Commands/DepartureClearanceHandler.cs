@@ -2287,7 +2287,9 @@ internal static class DepartureClearanceHandler
         // Typed legs preserve the VA/VI/VM/CA heading legs and course-tracked CF that the flat
         // resolver drops. Non-null only when the SID actually has coded heading/intercept legs;
         // plain TF/CF SIDs keep the flat direct-to-fix path unchanged.
-        List<ProcedureLeg>? procedureLegs = ProcedureLegResolver.ExtractActiveDepartureLegs(ProcedureLegResolver.Resolve(orderedLegs));
+        List<ProcedureLeg>? procedureLegs = ProcedureLegResolver.ExtractActiveDepartureLegs(
+            ProcedureLegResolver.Resolve(orderedLegs, holdAirport: null)
+        );
 
         return targets.Count > 0
             ? new DepartureRouteResult(targets, assembly.Sid.ProcedureId, ProcedureLegs: procedureLegs, Source: assembly.Source)

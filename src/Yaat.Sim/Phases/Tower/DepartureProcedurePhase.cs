@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Vnas;
+using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Simulation.Snapshots;
 
 namespace Yaat.Sim.Phases.Tower;
@@ -44,6 +45,19 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     /// there is one (an unassigned IFR departure never climbs past it) and this ceiling otherwise, leaving any
     /// higher assigned/top-altitude limit intact.</summary>
     private double _climbCeiling;
+
+    /// <summary>
+    /// The climb in the holding pattern an active <see cref="ProcedureLegType.HoldToAltitude"/> leg flies (<see cref="FlyClimbHold"/>):
+    /// built and started when the leg first ticks and ticked by this phase, as the phase list ticks only this one; ended when the
+    /// hold is left, when a lateral instruction takes the aircraft off the procedure, or when this phase ends. Null otherwise.
+    /// </summary>
+    private HoldingPatternPhase? _climbHold;
+
+    /// <summary>
+    /// Whether the climb in the holding pattern of a <see cref="ProcedureLegType.HoldToAltitude"/> leg is live: the aircraft is
+    /// on its way to the hold fix or holding there, and the hold, not the route, owns its lateral path.
+    /// </summary>
+    public bool InClimbHold => _climbHold is not null;
 
     /// <summary>The coded leading legs to fly (heading/course legs and any interior fixes).</summary>
     public required List<ProcedureLeg> Legs { get; init; }
@@ -153,6 +167,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             ProcedureLegType.HeadingToDistance => FlyToDistance(ctx, leg, asTrack: false),
             ProcedureLegType.CourseToRadial => FlyToRadial(ctx, leg, asTrack: true),
             ProcedureLegType.HeadingToRadial => FlyToRadial(ctx, leg, asTrack: false),
+            ProcedureLegType.HoldToAltitude => FlyClimbHold(ctx, leg),
             _ => FlyToFix(ctx, leg),
         };
 
@@ -208,6 +223,12 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     private void ApplyActiveLegHeading(PhaseContext ctx)
     {
         ProcedureLeg leg = Legs[_legIndex];
+        if (leg.Type == ProcedureLegType.HoldToAltitude)
+        {
+            // The climb hold steers itself (FlyClimbHold): its course and turn are the hold's, not a heading to fly.
+            return;
+        }
+
         if (
             leg.CourseMagnetic is { } course
             && leg.Type is not (ProcedureLegType.TrackToFix or ProcedureLegType.DirectToFix or ProcedureLegType.InitialFix or ProcedureLegType.Arc)
@@ -586,6 +607,115 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         }
     }
 
+    /// <summary>
+    /// Flies a <see cref="ProcedureLegType.HoldToAltitude"/> leg through its climb hold: built and started when the leg first ticks,
+    /// then ticked after the leg altitude cap wrote the climb target. True when the hold is left (a crossing of the fix at or above
+    /// the exit altitude, or arrival at it already that high), its speed ceiling put back, so the leg sequences.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The leg lacks a field the hold is flown by (<see cref="BuildClimbHold"/>).</exception>
+    private bool FlyClimbHold(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if (_climbHold is null)
+        {
+            _climbHold = BuildClimbHold(ctx, leg, _legIndex);
+            _climbHold.OnStart(ctx);
+            LogClimbHoldStart(ctx, _climbHold);
+        }
+
+        if (!_climbHold.OnTick(ctx))
+        {
+            return false;
+        }
+
+        _climbHold.OnEnd(ctx, PhaseStatus.Completed);
+        _climbHold = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The climb hold of a <see cref="ProcedureLegType.HoldToAltitude"/> leg: at its fix, on the leg's true inbound course and turn,
+    /// its legs the published minutes or timed by altitude, the entry picked from the course flown to the fix, left at the leg's
+    /// exit altitude.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The leg has no fix, true inbound course, turn or exit altitude: the obstacle departure loader marks such a clause uncoded, so
+    /// no flown leg can lack one.
+    /// </exception>
+    private static HoldingPatternPhase BuildClimbHold(PhaseContext ctx, ProcedureLeg leg, int legIndex)
+    {
+        if (
+            (leg.FixName is not { } name)
+            || (leg.FixPosition is not { } fix)
+            || (leg.HoldInboundTrueDeg is not { } inbound)
+            || (leg.Turn is not { } turn)
+            || (leg.TargetAltitudeFt is not { } exitFt)
+        )
+        {
+            throw new InvalidOperationException(
+                $"{ctx.Aircraft.Callsign}: climb hold leg {legIndex} at {leg.FixName ?? "(no fix)"} has no {MissingClimbHoldFields(leg)}"
+            );
+        }
+
+        return new()
+        {
+            FixName = name,
+            FixLat = fix.Lat,
+            FixLon = fix.Lon,
+            InboundCourse = inbound,
+            LegLength = leg.HoldLegMinutes ?? 1.0,
+            IsMinuteBased = true,
+            LegTimeByAltitude = leg.HoldLegMinutes is null,
+            Direction = turn,
+            EntryFromCourseToFix = true,
+            ClimbToAltitudeFt = exitFt,
+        };
+    }
+
+    /// <summary>The fields a climb hold is flown by that <paramref name="leg"/> lacks, comma-separated.</summary>
+    private static string MissingClimbHoldFields(ProcedureLeg leg)
+    {
+        (bool Missing, string Field)[] fields =
+        [
+            ((leg.FixName is null) || (leg.FixPosition is null), "fix"),
+            (leg.HoldInboundTrueDeg is null, "true inbound course"),
+            (leg.Turn is null, "turn"),
+            (leg.TargetAltitudeFt is null, "exit altitude"),
+        ];
+        return string.Join(", ", fields.Where(f => f.Missing).Select(f => f.Field));
+    }
+
+    private static void LogClimbHoldStart(PhaseContext ctx, HoldingPatternPhase hold)
+    {
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[DepartureProcedure] {Callsign}: climbing in the {Fix} hold to {Alt:F0}ft (inbound {Crs:000}, {Dir})",
+                ctx.Aircraft.Callsign,
+                hold.FixName,
+                hold.ClimbToAltitudeFt,
+                hold.InboundCourse,
+                hold.Direction
+            );
+        }
+    }
+
+    /// <summary>
+    /// Ends a running climb hold as skipped (a lateral instruction, or this phase ending before the hold is left): the fix it has
+    /// flown every lap is left behind the aircraft (<see cref="HoldingPatternPhase.RecordFixPassed"/>, nothing while still on its
+    /// way to the fix), and the hold puts back the speed ceiling it found. Nothing when no climb hold runs.
+    /// </summary>
+    private void EndClimbHold(PhaseContext ctx)
+    {
+        if (_climbHold is null)
+        {
+            return;
+        }
+
+        _climbHold.RecordFixPassed(ctx.Aircraft);
+        _climbHold.OnEnd(ctx, PhaseStatus.Skipped);
+        _climbHold = null;
+    }
+
     private static bool FlyToFix(PhaseContext ctx, ProcedureLeg leg)
     {
         if (leg.FixPosition is not { } fix)
@@ -862,6 +992,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             // The instruction abandons the post-route: the speed reverts a crossing in the climb window left on it apply now,
             // before a later command of the same transmission sets speed, as a live route's reverts apply on a route change.
             _overridden = true;
+            EndClimbHold(ctx);
             ApplyAbandonedReverts(ctx);
         }
         if ((IsAltitudeFamilyCommand(cmd)) || (cmd == CanonicalCommandType.ForceAltitude))
@@ -877,6 +1008,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     /// </summary>
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
+        EndClimbHold(ctx);
         if (!_handedOver && !_overridden)
         {
             ApplyAbandonedReverts(ctx);
@@ -912,6 +1044,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             PreviousSignedCrossTrack = _previousSignedCrossTrack,
             LegElapsedSeconds = _legElapsedSeconds,
             ControllerAltitude = _controllerAltitude ? true : null,
+            ClimbHold = (HoldingPatternPhaseDto?)_climbHold?.ToSnapshot(),
         };
 
     public static DepartureProcedurePhase FromSnapshot(DepartureProcedurePhaseDto dto)
@@ -932,6 +1065,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         phase._previousSignedCrossTrack = dto.PreviousSignedCrossTrack;
         phase._legElapsedSeconds = dto.LegElapsedSeconds;
         phase._controllerAltitude = dto.ControllerAltitude ?? false;
+        phase._climbHold = (dto.ClimbHold is { } climbHold) ? HoldingPatternPhase.FromSnapshot(climbHold) : null;
         // Deterministic from Legs/AssignedAltitude/CruiseAltitude (all restored above) — recompute
         // rather than persist. OnStart is not called on restore.
         phase._climbCeiling = phase.ResolveClimbCeiling();

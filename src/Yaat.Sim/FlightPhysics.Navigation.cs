@@ -1032,7 +1032,8 @@ public static partial class FlightPhysics
 
     /// <summary>
     /// Why the aircraft's own state keeps it off a direct at route end, or null: a shadow or an aircraft on the ground, a
-    /// phase other than the departure climb (an approach, pattern or hold owns its route), or an assigned heading.
+    /// phase other than the departure climb (an approach, pattern or hold owns its route), a departure procedure climbing in its
+    /// holding pattern (<see cref="Phases.Tower.DepartureProcedurePhase.InClimbHold"/>: the hold owns it), or an assigned heading.
     /// </summary>
     private static string? RouteEndDirectRefusalByState(AircraftState aircraft)
     {
@@ -1046,7 +1047,14 @@ public static partial class FlightPhysics
             return "on the ground";
         }
 
-        if (aircraft.Phases?.CurrentPhase is { } phase and not (Phases.Tower.InitialClimbPhase or Phases.Tower.DepartureProcedurePhase))
+        if (
+            aircraft.Phases?.CurrentPhase
+            is { } phase
+                and (
+                    not (Phases.Tower.InitialClimbPhase or Phases.Tower.DepartureProcedurePhase)
+                    or Phases.Tower.DepartureProcedurePhase { InClimbHold: true }
+                )
+        )
         {
             return $"phase {phase.Name}";
         }

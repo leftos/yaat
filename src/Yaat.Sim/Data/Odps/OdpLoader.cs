@@ -238,7 +238,30 @@ public static class OdpLoader
         }
 
         OdpAltitudeValue? unknown = new[] { leg.Altitude?.AtOrAbove, leg.Altitude?.AtOrBelow }.FirstOrDefault(a => a is { IsKnown: false });
-        return unknown is { } alt ? $"altitude '{alt}' is neither feet nor a known symbol" : null;
+        return unknown is { } alt ? $"altitude '{alt}' is neither feet nor a known symbol" : HoldToAltitudeProblem(leg);
+    }
+
+    /// <summary>
+    /// What an HA leg (a climb in a holding pattern) lacks of what its hold is flown by, worded to follow <c>leg {j}</c>: "HA needs"
+    /// then each of its hold's inbound course and turn ("L" or "R"), an at-or-above altitude and a fix it lacks. Null for any other
+    /// leg and for a complete HA.
+    /// </summary>
+    private static string? HoldToAltitudeProblem(OdpLegEntry leg)
+    {
+        if (leg.Type != "HA")
+        {
+            return null;
+        }
+
+        (bool Missing, string Field)[] fields =
+        [
+            (leg.Hold?.InboundCourse is null, "hold.inboundCourse"),
+            (leg.Hold?.Turn?.ToUpperInvariant() is not ("L" or "R"), "hold.turn"),
+            (leg.Altitude?.AtOrAbove is null, "an at-or-above altitude"),
+            ((leg.Fix?.Ident ?? leg.Fix?.Navaid) is null, "a fix"),
+        ];
+        string[] missing = [.. fields.Where(f => f.Missing).Select(f => f.Field)];
+        return (missing.Length > 0) ? $"HA needs {string.Join(", ", missing)}" : null;
     }
 
     private static void Warn(List<string> warnings, string warning)

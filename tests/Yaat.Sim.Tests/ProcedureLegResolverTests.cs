@@ -1,5 +1,7 @@
 using Xunit;
+using Yaat.Sim.Commands;
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.Vnas;
 
 namespace Yaat.Sim.Tests;
@@ -43,7 +45,7 @@ public class ProcedureLegResolverTests
 
         // KOAK COAST9 RWY 30 leg 10: heading 296° to OAK 4.0 DME, between 1400 and 2000.
         var window = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.Between, 2000, 1400);
-        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([DistanceLeg(CifpPathTerminator.VD, "OAK", 296.0, 4.0, window)]);
+        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([DistanceLeg(CifpPathTerminator.VD, "OAK", 296.0, 4.0, window)], holdAirport: null);
 
         Assert.Single(legs);
         ProcedureLeg leg = legs[0];
@@ -69,7 +71,7 @@ public class ProcedureLegResolverTests
         {
             return;
         }
-        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([DistanceLeg(CifpPathTerminator.CD, "OAK", 135.0, 9.0, null)]);
+        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([DistanceLeg(CifpPathTerminator.CD, "OAK", 135.0, 9.0, null)], holdAirport: null);
         Assert.Single(legs);
         Assert.Equal(ProcedureLegType.CourseToDistance, legs[0].Type);
         Assert.Equal(9.0, legs[0].TerminationDistanceNm);
@@ -83,7 +85,7 @@ public class ProcedureLegResolverTests
             return;
         }
         // FC: track a course from SEGUL for 5 nm. Reference is the origin fix, not a navaid.
-        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([DistanceLeg(CifpPathTerminator.FC, "SEGUL", 90.0, 5.0, null)]);
+        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([DistanceLeg(CifpPathTerminator.FC, "SEGUL", 90.0, 5.0, null)], holdAirport: null);
         Assert.Single(legs);
         Assert.Equal(ProcedureLegType.CourseToDistance, legs[0].Type);
         Assert.Equal(segul.Lat, legs[0].TerminationReferencePosition!.Value.Lat, precision: 4);
@@ -110,7 +112,7 @@ public class ProcedureLegResolverTests
             RecommendedNavaidId: "OAK",
             Theta: 165.0
         );
-        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([leg]);
+        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve([leg], holdAirport: null);
         Assert.Single(legs);
         Assert.Equal(ProcedureLegType.HeadingToRadial, legs[0].Type);
         Assert.Equal(165.0, legs[0].TerminationRadialMagnetic);
@@ -172,4 +174,95 @@ public class ProcedureLegResolverTests
 
     [Fact]
     public void AllPlainFixes_ReturnsNull() => Assert.Null(ProcedureLegResolver.ExtractActiveDepartureLegs([Tf("ABCDE"), Tf("FGHIJ"), Tf("KLMNO")]));
+
+    /// <summary>
+    /// The committed Buchanan Field (KCCR) runway 19R obstacle departure's "All others" path, as the group selection builds it:
+    /// direct CCR, then climb in the CCR holding pattern (hold N, left turns, 191° inbound) to cross CCR at or above 3400.
+    /// </summary>
+    internal static OdpPath CcrHoldPath()
+    {
+        TestVnasData.EnsureInitialized();
+        OdpAirport ccr = Assert.IsType<OdpAirport>(NavigationDatabase.Instance.Odps.For("KCCR"));
+        OdpProcedure clause = ccr.ClausesFor("19R").Single(c => c.Legs.Any(l => l.Type == "HA"));
+        int chosen = clause.Groups.ToList().FindIndex(g => g.When == "All others");
+        Assert.True(chosen >= 0, "setup: KCCR 19R has no \"All others\" group");
+        OdpGroupEntry group = clause.Groups[chosen];
+        (int shared, int start, int end) = OdpGroupSelector.LegRanges([.. clause.Groups.Select(g => g.Leg)], clause.Legs.Count, chosen);
+        OdpLegEntry[] legs = [.. clause.Legs.Take(shared), .. clause.Legs.Skip(start).Take(end - start)];
+        Assert.Equal(["DF", "HA"], legs.Select(l => l.Type));
+        return OdpPath.Of(legs, group.OnCourse ?? clause.OnCourse, group.TurnOnCourse ?? clause.OnCourseTurn);
+    }
+
+    /// <summary>
+    /// An obstacle departure's HA leg after a DF to the same fix is kept as a climb in the holding pattern, its
+    /// inbound course turned true with the declination a published hold course is read with.
+    /// </summary>
+    [Fact]
+    public void KccrClimbHold_ProcedureLegsFor_KeepsTheHoldAfterTheDirect()
+    {
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(CcrHoldPath(), runwayMagnetic: null, airport: "KCCR");
+
+        Assert.Equal(2, legs.Count);
+        Assert.Equal(ProcedureLegType.DirectToFix, legs[0].Type);
+        Assert.Equal("CCR", legs[0].FixName);
+        Assert.Equal(TurnDirection.Left, legs[0].Turn);
+        ProcedureLeg hold = legs[1];
+        Assert.Equal(ProcedureLegType.HoldToAltitude, hold.Type);
+        Assert.Equal("CCR", hold.FixName);
+        Assert.Equal(3400, hold.TargetAltitudeFt);
+        Assert.Equal(TurnDirection.Left, hold.Turn);
+        Assert.Equal(191, hold.CourseMagnetic);
+        Assert.Equal(CifpAltitudeRestrictionType.AtOrAbove, hold.AltitudeRestriction?.Type);
+        LatLon fix = Assert.IsType<LatLon>(hold.FixPosition);
+        double declination = NavigationDatabase.Instance.GetPublishedCourseDeclination("CCR", null, "KCCR", fix);
+        Assert.Equal((int)Math.Round(191 + declination), hold.HoldInboundTrueDeg);
+        Assert.Null(hold.HoldLegMinutes);
+    }
+
+    /// <summary>With no hold airport the same CIFP legs resolve as before: the HA's fix repeats the DF's and is dropped.</summary>
+    [Fact]
+    public void KccrClimbHold_WithoutFlyHolds_KeepsTheDirectOnly()
+    {
+        List<CifpLeg> cifpLegs = OdpRouteResolver.BuildCifpLegs(CcrHoldPath(), runwayMagnetic: null);
+
+        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve(cifpLegs, holdAirport: null);
+
+        ProcedureLeg only = Assert.Single(legs);
+        Assert.Equal(ProcedureLegType.DirectToFix, only.Type);
+        Assert.Equal("CCR", only.FixName);
+    }
+
+    /// <summary>
+    /// The no-hold row: when the leg before the HA already crosses its fix at or above the HA's own altitude (the KCCR 19R path
+    /// with the direct's at-or-above set to 3400), there is nothing to climb in the hold and the path is the direct alone.
+    /// </summary>
+    [Fact]
+    public void KccrClimbHold_EarlierAtOrAboveMeetsTheHold_GivesTheDirectOnly()
+    {
+        OdpPath path = CcrHoldPath();
+        OdpPath directAtTheAltitude = path with { Altitudes = [3400, .. path.Altitudes.Skip(1)] };
+
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(directAtTheAltitude, runwayMagnetic: null, airport: "KCCR");
+
+        ProcedureLeg only = Assert.Single(legs);
+        Assert.Equal(ProcedureLegType.DirectToFix, only.Type);
+        Assert.Equal("CCR", only.FixName);
+    }
+
+    /// <summary>
+    /// A clause crossing at the hold fix above the HA's own at-or-above raises the exit altitude to the crossing. No committed
+    /// obstacle departure crosses at an HA's fix, so the crossing (CCR at or above 4000, the shape a clause's crossings take) is
+    /// added in the test to the KCCR 19R path.
+    /// </summary>
+    [Fact]
+    public void KccrClimbHold_ClauseCrossingAboveTheHold_RaisesTheExitAltitude()
+    {
+        OdpCrossingEntry[] crossings = [new() { Fix = "CCR", AtOrAbove = new OdpAltitudeValue(4000, null) }];
+        OdpPath path = OdpRouteResolver.WithHoldCrossings(crossings, CcrHoldPath());
+
+        List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(path, runwayMagnetic: null, airport: "KCCR");
+
+        Assert.Equal([ProcedureLegType.DirectToFix, ProcedureLegType.HoldToAltitude], legs.Select(l => l.Type));
+        Assert.Equal(4000, legs[1].TargetAltitudeFt);
+    }
 }

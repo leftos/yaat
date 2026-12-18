@@ -60,6 +60,13 @@ public enum ProcedureLegType
 
     /// <summary>VR — fly the raw heading until crossing a radial from the reference navaid.</summary>
     HeadingToRadial,
+
+    /// <summary>
+    /// HA — an obstacle departure's climb in the holding pattern at <see cref="ProcedureLeg.FixName"/>, left on a crossing of the
+    /// fix at or above <see cref="ProcedureLeg.TargetAltitudeFt"/> (the exit altitude). <see cref="ProcedureLeg.Turn"/> is the
+    /// hold's turn direction, <see cref="ProcedureLeg.CourseMagnetic"/> its published inbound course.
+    /// </summary>
+    HoldToAltitude,
 }
 
 /// <summary>
@@ -85,7 +92,10 @@ public sealed class ProcedureLeg
     /// <summary>VI/CI: the leg terminates when the next leg's course is intercepted.</summary>
     public bool TerminatesOnNextLegIntercept { get; init; }
 
-    /// <summary>Coded turn direction (ARINC position 43). Null means shortest turn.</summary>
+    /// <summary>
+    /// Coded turn direction (ARINC position 43). Null means shortest turn. On a <see cref="ProcedureLegType.HoldToAltitude"/> leg,
+    /// the hold's turn direction ("L" or "R" in the snapshot).
+    /// </summary>
     public TurnDirection? Turn { get; init; }
 
     /// <summary>Crossing altitude restriction at the terminating fix (e.g. CF ≥16000).</summary>
@@ -130,6 +140,19 @@ public sealed class ProcedureLeg
     /// </summary>
     public bool JoinsRouteAhead { get; init; }
 
+    /// <summary>
+    /// The inbound course of a <see cref="ProcedureLegType.HoldToAltitude"/> leg's hold in true whole degrees: the published
+    /// magnetic inbound course (<see cref="CourseMagnetic"/>) turned true with the declination a published course is read with at
+    /// the hold fix. Null on every other leg.
+    /// </summary>
+    public int? HoldInboundTrueDeg { get; init; }
+
+    /// <summary>
+    /// The published leg time in minutes of a <see cref="ProcedureLegType.HoldToAltitude"/> leg's hold; null for the standard by
+    /// altitude (AIM 5-3-8.j.4.a), and on every other leg.
+    /// </summary>
+    public double? HoldLegMinutes { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -169,6 +192,8 @@ public sealed class ProcedureLeg
                 _ => null,
             },
             JoinsRouteAhead = JoinsRouteAhead ? true : null,
+            HoldInboundTrueDeg = HoldInboundTrueDeg,
+            HoldLegMinutes = HoldLegMinutes,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -211,5 +236,7 @@ public sealed class ProcedureLeg
                 _ => null,
             },
             JoinsRouteAhead = dto.JoinsRouteAhead == true,
+            HoldInboundTrueDeg = dto.HoldInboundTrueDeg,
+            HoldLegMinutes = dto.HoldLegMinutes,
         };
 }

@@ -150,12 +150,12 @@ internal static class OdpRouteResolver
         {
             OdpLegEntry leg = RangeHeadingLeg(range, heading);
             bool joinsRouteAhead = leg.Altitude?.AtOrAbove?.Feet is not null;
-            List<CifpLeg> rangeLegs = BuildCifpLegs(OdpPath.Of([leg], joinsRouteAhead, clause.OnCourseTurn), null);
-            return new OdpResolution(BuildRoute(aircraft, rangeLegs, clause.OnCourseTurn, joinsRouteAhead), null, null);
+            var rangePath = OdpPath.Of([leg], joinsRouteAhead, clause.OnCourseTurn);
+            return new OdpResolution(BuildRoute(aircraft, rangePath, null, place.Airport), null, null);
         }
 
-        List<CifpLeg> cifpLegs = BuildCifpLegs(path, RunwayMagneticHeading(aircraft, place.Airport, odp.Runway));
-        return new OdpResolution(BuildRoute(aircraft, cifpLegs, path.OnCourseTurn, path.OnCourse), null, null);
+        double? runwayMagnetic = RunwayMagneticHeading(aircraft, place.Airport, odp.Runway);
+        return new OdpResolution(BuildRoute(aircraft, WithHoldCrossings(clause.Crossings, path), runwayMagnetic, place.Airport), null, null);
     }
 
     /// <summary>
@@ -576,24 +576,92 @@ internal static class OdpRouteResolver
         return info?.TrueHeading.ToMagnetic(aircraft.Declination).Degrees;
     }
 
-    /// <summary>The path's legs as CIFP legs, in order, at their resolved at-or-above altitudes.</summary>
-    private static List<CifpLeg> BuildCifpLegs(OdpPath path, double? runwayMagnetic) =>
-        [.. path.Legs.Select((leg, i) => ToCifpLeg(leg, i, path.Altitudes[i], runwayMagnetic))];
+    /// <summary>
+    /// The path's legs as CIFP legs, in order, at their resolved at-or-above altitudes. An HA leg climbs to its exit altitude
+    /// (<see cref="HoldExitAltitude"/>), and is left out when an earlier leg already crosses its fix at or above the HA's own
+    /// altitude (<see cref="HoldMetEarlier"/>): there is nothing to climb in the hold.
+    /// </summary>
+    /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
+    /// <param name="runwayMagnetic">The runway's magnetic heading, for a heading or course leg that gives none.</param>
+    /// <returns>The CIFP legs, each with its index on the path as its sequence.</returns>
+    internal static List<CifpLeg> BuildCifpLegs(OdpPath path, double? runwayMagnetic)
+    {
+        var legs = new List<CifpLeg>(path.Legs.Count);
+        for (int i = 0; i < path.Legs.Count; i++)
+        {
+            bool hold = IsHold(path.Legs[i]);
+            if (hold && HoldMetEarlier(path, i))
+            {
+                continue;
+            }
+
+            legs.Add(ToCifpLeg(path.Legs[i], i, hold ? HoldExitAltitude(path, i) : path.Altitudes[i], runwayMagnetic));
+        }
+
+        return legs;
+    }
+
+    /// <summary>Whether <paramref name="leg"/> is an HA leg, a climb in a holding pattern.</summary>
+    private static bool IsHold(OdpLegEntry leg) => string.Equals(leg.Type, "HA", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The at-or-above altitudes of the legs before leg <paramref name="index"/> that end at its fix.</summary>
+    private static IEnumerable<int?> EarlierAtFix(OdpPath path, int index) =>
+        Enumerable.Range(0, index).Where(i => SameFix(path.Legs[i], path.Legs[index])).Select(i => path.Altitudes[i]);
+
+    private static bool SameFix(OdpLegEntry a, OdpLegEntry b) =>
+        (a.Fix?.Ident is { } fix) && string.Equals(fix, b.Fix?.Ident, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether an earlier leg ending at the HA leg's fix already climbs to the HA's own at-or-above altitude, or higher.</summary>
+    private static bool HoldMetEarlier(OdpPath path, int index) =>
+        (path.Altitudes[index] is { } own) && EarlierAtFix(path, index).Any(altitude => altitude >= own);
+
+    /// <summary>
+    /// The altitude an HA leg's hold is left at: the highest of its own at-or-above altitude (a clause crossing at its fix folded in
+    /// by <see cref="WithHoldCrossings"/>) and those of the earlier legs ending at its fix.
+    /// </summary>
+    private static int? HoldExitAltitude(OdpPath path, int index) => EarlierAtFix(path, index).Append(path.Altitudes[index]).Max();
+
+    /// <summary>
+    /// The path with each HA leg's altitude raised to a clause crossing at its fix, so the hold is left at or above both; the other
+    /// legs' altitudes are unchanged.
+    /// </summary>
+    /// <param name="crossings">The clause's crossings (<see cref="OdpProcedure.Crossings"/>).</param>
+    /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
+    /// <returns>The path, its HA legs' altitudes raised to the crossings at their fixes.</returns>
+    internal static OdpPath WithHoldCrossings(IReadOnlyList<OdpCrossingEntry> crossings, OdpPath path) =>
+        path with
+        {
+            Altitudes =
+            [
+                .. path.Altitudes.Select(
+                    (altitude, i) => IsHold(path.Legs[i]) ? CrossingsAt(crossings, path.Legs[i]).Append(altitude).Max() : altitude
+                ),
+            ],
+        };
+
+    /// <summary>The at-or-above altitudes of the clause's crossings at <paramref name="leg"/>'s fix.</summary>
+    private static IEnumerable<int?> CrossingsAt(IReadOnlyList<OdpCrossingEntry> crossings, OdpLegEntry leg) =>
+        crossings
+            .Where(c => (c.Fix is { } fix) && string.Equals(fix, leg.Fix?.Ident, StringComparison.OrdinalIgnoreCase))
+            .Select(c => c.AtOrAbove?.Feet);
 
     /// <summary>
     /// One leg as a CIFP leg: the heading or course (runway heading on a heading or course leg that gives none), the altitudes, the
     /// fix (by ident, else the FRD of its navaid, radial and distance, with its position carried on the leg), and the navaid, radial
-    /// and distance a VD/CD or CF reads.
+    /// and distance a VD/CD or CF reads. An HA leg's course and turn are its hold's inbound course and turn.
     /// </summary>
     private static CifpLeg ToCifpLeg(OdpLegEntry leg, int sequence, int? atOrAbove, double? runwayMagnetic)
     {
         CifpPathTerminator terminator = Enum.Parse<CifpPathTerminator>(leg.Type!, ignoreCase: true);
-        double? course = leg.Heading ?? leg.Course ?? (IsHeadingOrCourseLeg(terminator) ? runwayMagnetic : null);
+        double? course =
+            (terminator == CifpPathTerminator.HA)
+                ? leg.Hold?.InboundCourse
+                : (leg.Heading ?? leg.Course ?? (IsHeadingOrCourseLeg(terminator) ? runwayMagnetic : null));
         (string fixId, (double Lat, double Lon)? fixPos) = ResolveLegFix(leg, terminator);
         return new CifpLeg(
             fixId,
             terminator,
-            TurnOf(leg),
+            TurnOf(leg, terminator),
             ToRestriction(atOrAbove, leg.Altitude?.AtOrBelow?.Feet),
             null,
             CifpFixRole.None,
@@ -612,7 +680,9 @@ internal static class OdpRouteResolver
     private static bool IsHeadingOrCourseLeg(CifpPathTerminator terminator) =>
         terminator is CifpPathTerminator.VA or CifpPathTerminator.VI or CifpPathTerminator.VM or CifpPathTerminator.CA or CifpPathTerminator.CI;
 
-    private static char? TurnOf(OdpLegEntry leg) => (leg.Turn is { Length: > 0 } turn) ? char.ToUpperInvariant(turn[0]) : null;
+    /// <summary>The leg's turn, an HA leg's its hold's: its first letter, upper case; null when it gives none.</summary>
+    private static char? TurnOf(OdpLegEntry leg, CifpPathTerminator terminator) =>
+        (((terminator == CifpPathTerminator.HA) ? leg.Hold?.Turn : leg.Turn) is { Length: > 0 } turn) ? char.ToUpperInvariant(turn[0]) : null;
 
     /// <summary>
     /// The leg's fix and its position: an FM leg's navaid, else the fix ident when it resolves, else the FRD
@@ -655,17 +725,13 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The route to fly: every resolved leg (not only the leading coded run) as procedure legs, and as targets the legs' fixes then
-    /// the filed route ahead.
+    /// the filed route ahead. The path's own end (<see cref="OdpPath.OnCourse"/>, <see cref="OdpPath.OnCourseTurn"/>) closes the
+    /// last leg.
     /// </summary>
-    private static DepartureRouteResult BuildRoute(AircraftState aircraft, List<CifpLeg> cifpLegs, string? onCourseTurn, bool joinsRouteAhead)
+    private static DepartureRouteResult BuildRoute(AircraftState aircraft, OdpPath path, double? runwayMagnetic, string airport)
     {
-        List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs), cifpLegs);
-        if (legs.Count > 0)
-        {
-            legs[^1] = WithOnCourse(legs[^1], onCourseTurn, joinsRouteAhead);
-        }
-
-        List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(cifpLegs);
+        List<ProcedureLeg> legs = ProcedureLegsFor(path, runwayMagnetic, airport);
+        List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(BuildCifpLegs(path, runwayMagnetic));
         targets.AddRange(RouteAheadTargets(aircraft, (targets.Count > 0) ? targets[^1].Name : null));
         DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
         if (Log.IsEnabled(LogLevel.Debug))
@@ -679,6 +745,27 @@ internal static class OdpRouteResolver
         }
 
         return new DepartureRouteResult(targets, null, ProcedureLegs: legs);
+    }
+
+    /// <summary>
+    /// The procedure legs a path flies: its CIFP legs (<see cref="BuildCifpLegs"/>) resolved with their holds flown
+    /// (<see cref="ProcedureLegResolver.Resolve"/>), each CA/CI leg anchored on its navaid, and the last leg given the path's end
+    /// (<see cref="WithOnCourse"/>: its <see cref="OdpPath.OnCourseTurn"/> and <see cref="OdpPath.OnCourse"/>).
+    /// </summary>
+    /// <param name="path">The path the clause flies, at its resolved altitudes.</param>
+    /// <param name="runwayMagnetic">The runway's magnetic heading, for a heading or course leg that gives none.</param>
+    /// <param name="airport">The procedure's airport, which a hold's published inbound course is read with.</param>
+    /// <returns>The procedure legs, in order.</returns>
+    internal static List<ProcedureLeg> ProcedureLegsFor(OdpPath path, double? runwayMagnetic, string airport)
+    {
+        List<CifpLeg> cifpLegs = BuildCifpLegs(path, runwayMagnetic);
+        List<ProcedureLeg> legs = AnchorCourseLegs(ProcedureLegResolver.Resolve(cifpLegs, airport), cifpLegs);
+        if (legs.Count > 0)
+        {
+            legs[^1] = WithOnCourse(legs[^1], path.OnCourseTurn, path.OnCourse);
+        }
+
+        return legs;
     }
 
     /// <summary>
@@ -719,6 +806,8 @@ internal static class OdpRouteResolver
             Turn = leg.Turn,
             AltitudeRestriction = leg.AltitudeRestriction,
             SpeedRestriction = leg.SpeedRestriction,
+            HoldInboundTrueDeg = leg.HoldInboundTrueDeg,
+            HoldLegMinutes = leg.HoldLegMinutes,
         };
     }
 
@@ -744,6 +833,8 @@ internal static class OdpRouteResolver
             RadialDeclinationDeg = leg.RadialDeclinationDeg,
             SpeedRestriction = leg.SpeedRestriction,
             IsFlyOver = leg.IsFlyOver,
+            HoldInboundTrueDeg = leg.HoldInboundTrueDeg,
+            HoldLegMinutes = leg.HoldLegMinutes,
             OnCourseTurn = onCourseTurn switch
             {
                 "L" => TurnDirection.Left,

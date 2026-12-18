@@ -598,6 +598,8 @@ public static class SnapshotSchemaMigrator
         //   With it LegTimeByAltitude and SpeedCeilingHeld (written only when true) and PriorSpeedCeilingKts (written only when
         //   set); additive.
 
+        // V61 (no bump): ProcedureLegDto HoldInboundTrueDeg/HoldLegMinutes and DepartureProcedurePhaseDto.ClimbHold are additive.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

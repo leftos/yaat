@@ -24,7 +24,7 @@ public class KaseLindz1ProcedureLegTests
             return; // LINDZ1 not present in the bundled CIFP cycle — skip offline.
         }
 
-        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve(rw33.Legs);
+        List<ProcedureLeg> legs = ProcedureLegResolver.Resolve(rw33.Legs, holdAirport: null);
 
         Assert.Equal(3, legs.Count);
 

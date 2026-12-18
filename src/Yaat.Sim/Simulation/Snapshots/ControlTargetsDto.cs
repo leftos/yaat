@@ -186,4 +186,12 @@ public sealed class ProcedureLegDto
     /// <summary>The obstacle departure's last leg joins the route ahead; written only when true, and absent reads as false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? JoinsRouteAhead { get; init; }
+
+    /// <summary>A climb-in-hold leg's inbound course in true whole degrees; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? HoldInboundTrueDeg { get; init; }
+
+    /// <summary>A climb-in-hold leg's published leg time in minutes; written only when set, and absent reads as the standard.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HoldLegMinutes { get; init; }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Xunit;
 using Yaat.Sim.Data;
 using Yaat.Sim.Data.Odps;
@@ -239,6 +240,48 @@ public sealed class OdpLoaderTests
         Assert.False(clause.IsCoded);
         Assert.Empty(WarningsFor(catalog, path));
     }
+
+    /// <summary>
+    /// The committed KCCR file with one field taken off its runway 19R HA leg (the climb in the CCR holding pattern), read from a
+    /// copy in a temporary directory: the clause is marked uncoded and the one warning names the field the HA needs.
+    /// </summary>
+    [Theory]
+    [InlineData("hold", "inboundCourse", "hold.inboundCourse")]
+    [InlineData("hold", "turn", "hold.turn")]
+    [InlineData("altitude", "atOrAbove", "an at-or-above altitude")]
+    [InlineData(null, "fix", "a fix")]
+    public void HoldToAltitudeLegWithoutAField_WarnsAndMarksUncoded(string? parent, string field, string missing)
+    {
+        JsonObject file = Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(Path.Combine(ShippedArtccs, "ZOA", "Odps", "CCR.json"))));
+        JsonArray procedures = Assert.IsType<JsonArray>(file["procedures"]);
+        int i = procedures.ToList().FindIndex(p => ((string?)p?["runway"] == "19R") && HaLegIndex(p) >= 0);
+        Assert.True(i >= 0, "setup: KCCR has no runway 19R clause with an HA leg");
+        JsonNode procedure = procedures[i]!;
+        int k = HaLegIndex(procedure);
+        JsonObject leg = Assert.IsType<JsonObject>(procedure["legs"]![k]);
+        JsonObject owner = (parent is null) ? leg : Assert.IsType<JsonObject>(leg[parent]);
+        Assert.True(owner.Remove(field), $"setup: the HA leg has no {field}");
+        string dir = Path.Combine(Path.GetTempPath(), $"yaat-odp-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "CCR.json");
+            File.WriteAllText(path, file.ToJsonString());
+            var warnings = new List<string>();
+
+            OdpAirport airport = Assert.IsType<OdpAirport>(OdpLoader.LoadFile(path, warnings));
+
+            Assert.Equal([$"{path}: procedure {i} leg {k} HA needs {missing}, procedure marked uncoded"], warnings);
+            Assert.False(airport.Procedures[i].IsCoded);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static int HaLegIndex(JsonNode? procedure) =>
+        (procedure?["legs"] as JsonArray)?.ToList().FindIndex(l => (string?)l?["type"] == "HA") ?? -1;
 
     private static OdpCatalog LoadFixtures() => OdpLoader.LoadAll(FixtureArtccs, NavigationDatabase.NormalizeAirport);
 
