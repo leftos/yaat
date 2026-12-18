@@ -1357,7 +1357,8 @@
 
 ## Ground traffic: follow, give-way and conflicts
 
-### 1 Defects (3/4 done)
+### 1 Defects (3/5 done)
+- [ ] YAAT-3916 The taxier's predicted swept path fouls parked neighbours on taxi-outs the flown path clears (E3K beside E2, FDX440)
 
 ### 2 Refinements and rulings (1/1 done)
 
@@ -1412,7 +1413,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (20/39 done)
+### 1 Defects (21/39 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1431,7 +1432,6 @@
 - [ ] YAAT-3888 A moving push can close to contact with an aircraft that parks beside its path mid-push (KSFO G13S/G14T, D2/D1)
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
-- [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
 
 ### 2 Refinements and rulings (6/32 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
