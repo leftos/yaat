@@ -21,6 +21,13 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
 
     private const double FixArrivalNm = 0.5;
     private const double HeadingEstablishedDeg = 10.0;
+
+    /// <summary>
+    /// How close, in degrees, the heading must come to the bearing to a climb hold's fix before the hold starts when the leg
+    /// before does not end at that fix (<see cref="ClimbHoldStartsNow"/>): the turn toward the fix is then done, and the hold entry
+    /// is judged on the direct course to it. A judgement call, not a published value.
+    /// </summary>
+    private const double ClimbHoldEntryCourseDeg = 5.0;
     private const double MaxInterceptSeconds = 180.0;
 
     private int _legIndex;
@@ -225,7 +232,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         ProcedureLeg leg = Legs[_legIndex];
         if (leg.Type == ProcedureLegType.HoldToAltitude)
         {
-            // The climb hold steers itself (FlyClimbHold): its course and turn are the hold's, not a heading to fly.
+            // FlyClimbHold steers this leg: direct to the fix until the climb hold starts, then the hold's own course and turn.
             return;
         }
 
@@ -617,6 +624,12 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     {
         if (_climbHold is null)
         {
+            if (!ClimbHoldStartsNow(ctx, leg))
+            {
+                // Arrival ends the leg only at or above the exit altitude; below it the hold starts there (ClimbHoldStartsNow).
+                return FlyToFix(ctx, leg) && (ctx.Aircraft.Altitude >= leg.TargetAltitudeFt);
+            }
+
             _climbHold = BuildClimbHold(ctx, leg, _legIndex);
             _climbHold.OnStart(ctx);
             LogClimbHoldStart(ctx, _climbHold);
@@ -630,6 +643,32 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         _climbHold.OnEnd(ctx, PhaseStatus.Completed);
         _climbHold = null;
         return true;
+    }
+
+    /// <summary>
+    /// Whether a <see cref="ProcedureLegType.HoldToAltitude"/> leg's climb hold starts this tick. Not while the aircraft is at or
+    /// above the exit altitude: it flies direct to the fix and the leg ends there with no hold. Below it, at once when the leg
+    /// before ends at the hold fix or on arrival at it (within <see cref="FixArrivalNm"/>, the entry then picked from the
+    /// current heading); else once the turn toward the fix is done (the heading within <see cref="ClimbHoldEntryCourseDeg"/> of
+    /// the bearing to it), so the entry is judged on the direct course to the fix. A leg
+    /// with no fix or exit altitude starts at once, for <see cref="BuildClimbHold"/> to refuse.
+    /// </summary>
+    private bool ClimbHoldStartsNow(PhaseContext ctx, ProcedureLeg leg)
+    {
+        if ((leg.FixPosition is not { } fix) || (leg.TargetAltitudeFt is not { } exitFt))
+        {
+            return true;
+        }
+
+        if (ctx.Aircraft.Altitude >= exitFt)
+        {
+            return false;
+        }
+
+        bool previousEndsAtFix = (_legIndex > 0) && string.Equals(Legs[_legIndex - 1].FixName, leg.FixName, StringComparison.OrdinalIgnoreCase);
+        bool arrived = GeoMath.DistanceNm(ctx.Aircraft.Position, fix) < FixArrivalNm;
+        var toFix = new TrueHeading(GeoMath.BearingTo(ctx.Aircraft.Position, fix));
+        return previousEndsAtFix || arrived || (ctx.Aircraft.TrueHeading.AbsAngleTo(toFix) < ClimbHoldEntryCourseDeg);
     }
 
     /// <summary>

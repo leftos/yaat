@@ -421,11 +421,6 @@ internal static class OdpRouteResolver
     /// <summary>The first feature on the clause's flown path that YAAT does not fly yet, as its refusal names it; null when there is none.</summary>
     private static string? UnsupportedFeature(OdpProcedure clause, IReadOnlyList<OdpLegEntry> legs)
     {
-        if (legs.Any(l => l.Type == "HA"))
-        {
-            return "a climb in a holding pattern";
-        }
-
         if ((legs.Any(l => l.Type is "HF" or "HM")) || (HasNote(clause, "expect_further_clearance")))
         {
             return "a hold for further clearance";

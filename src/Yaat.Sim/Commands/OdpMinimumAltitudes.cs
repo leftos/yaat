@@ -54,7 +54,10 @@ internal static class OdpMinimumAltitudes
         return null;
     }
 
-    /// <summary>The leg's own at-or-above altitude: its feet, or its symbol by the MEA rule; null when neither is known.</summary>
+    /// <summary>
+    /// The leg's own at-or-above altitude: its feet, or its symbol by the MEA rule; null when neither is known. An HA leg's feet are
+    /// raised to the MCA at its fix for the route's direction out of it (<see cref="HoldFeet"/>).
+    /// </summary>
     private static int? LegAltitude(OdpProcedure clause, OdpLegEntry leg, string? fix, string? airway, string? toward)
     {
         if (leg.Altitude?.AtOrAbove is not { } above)
@@ -62,8 +65,23 @@ internal static class OdpMinimumAltitudes
             return null;
         }
 
-        return above.Feet ?? ((above.Symbol is { } symbol) ? Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) : null);
+        if (above.Feet is { } feet)
+        {
+            return IsHold(leg) ? HoldFeet(clause, feet, fix, airway, toward) : feet;
+        }
+
+        return (above.Symbol is { } symbol) ? Minimum(clause.MinimumAltitudes, fix, symbol, airway, toward) : null;
     }
+
+    /// <summary>
+    /// A climb hold's numeric altitude, raised to the MCA the clause's airway minimums give at <paramref name="fix"/> for the
+    /// segment the filed route leaves it by; the altitude itself when they give none. No committed ZOA HA leg with a numeric
+    /// altitude has an MCA at its fix, so this term is exercised only when such data appears.
+    /// </summary>
+    private static int HoldFeet(OdpProcedure clause, int feet, string? fix, string? airway, string? toward) =>
+        (Minimum(clause.MinimumAltitudes, fix, "MCA", airway, toward) is { } mca) ? Math.Max(feet, mca) : feet;
+
+    private static bool IsHold(OdpLegEntry leg) => string.Equals(leg.Type, "HA", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The airway the filed route leaves <paramref name="fix"/> by (the token after it, when it is an airway) and the fix after

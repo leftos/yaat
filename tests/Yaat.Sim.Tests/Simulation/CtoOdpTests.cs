@@ -78,7 +78,14 @@ public class CtoOdpTests
     /// As <see cref="FlyUntilTheProcedureHandsOver(AircraftState)"/>, running <paramref name="onProcedureStart"/> once, on the
     /// first tick the DepartureProcedurePhase is current.
     /// </summary>
-    private void FlyUntilTheProcedureHandsOver(AircraftState ac, Action<AircraftState> onProcedureStart)
+    private void FlyUntilTheProcedureHandsOver(AircraftState ac, Action<AircraftState> onProcedureStart) =>
+        FlyUntilTheProcedureHandsOver(ac, onProcedureStart, _ => { }, 1200);
+
+    /// <summary>
+    /// As <see cref="FlyUntilTheProcedureHandsOver(AircraftState, Action{AircraftState})"/>, running <paramref name="eachTick"/>
+    /// after every tick's phases (the hand-over tick included), for at most <paramref name="seconds"/>.
+    /// </summary>
+    private void FlyUntilTheProcedureHandsOver(AircraftState ac, Action<AircraftState> onProcedureStart, Action<AircraftState> eachTick, int seconds)
     {
         PhaseContext minimal = CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty);
         var ctx = new PhaseContext
@@ -93,9 +100,10 @@ public class CtoOdpTests
             Logger = minimal.Logger,
         };
         bool sawProcedure = false;
-        for (int t = 0; t < 1200; t++)
+        for (int t = 0; t < seconds; t++)
         {
             PhaseRunner.Tick(ac, ctx);
+            eachTick(ac);
             bool inProcedure = ac.Phases!.CurrentPhase is DepartureProcedurePhase;
             if (sawProcedure && !inProcedure)
             {
@@ -294,16 +302,63 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Monterey10L_HoldingPatternClimb_IsRefused()
+    public void Monterey10L_RouteSnsAlone_NoMeaKnownForTheHold_IsRefused()
     {
         AircraftState ac = Spawn("KMRY", "I S P 10L SNS");
 
         AssertRefused(
             ac,
             "CTO ODP10L",
-            $"The runway 10L obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet",
+            $"The runway 10L obstacle departure at {AirportOf(ac)} climbs to the MEA/MCA at SNS for the route of flight, "
+                + "and no MEA/MCA is known for the filed route from SNS",
             null
         );
+    }
+
+    [Fact]
+    public void Monterey10L_SnsV25Casra_ReachesTheMeaBeforeSns_CrossesSnsAtTheMea() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KMRY", "I S P 10L SNS.V25.CASRA", "10L", "SNS", 5500, "CASRA"), holds: false);
+
+    [Fact]
+    public void Fresno29L_FraV230Nivee_CrossingAt6000MeetsTheMea_FliesNoHold()
+    {
+        AircraftState ac = Spawn("KFAT", "I S P 29L FRA.V230.NIVEE");
+
+        CommandResult result = Cto(ac, "CTO ODP29L", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 29L, obstacle departure procedure", result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.DoesNotContain(legs, l => l.Type == ProcedureLegType.HoldToAltitude);
+        AssertAtOrAbove(legs[^1], ProcedureLegType.CourseToFix, "FRA", 6000);
+        FlyCrossingTheFix(ac, legs[^1].FixPosition!.Value, 6000, "NIVEE", expectHold: false);
+    }
+
+    [Fact]
+    public void Placerville23_HnwV338Swr_ClimbsInTheHnwHoldToTheMea() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KPVF", "I S P 23 HNW.V338.SWR", "23", "HNW", 11200, "SWR"), holds: true);
+
+    [Fact]
+    public void Oakdale10_WrapsV23Honez_EndsInTheWrapsHoldToTheMea() =>
+        AssertClearedWithTheClimbHold("O27", "I S P 10 WRAPS.V23.HONEZ", "10", "WRAPS", 4000);
+
+    [Fact]
+    public void HalfMoonBay12_Osi_Reaches5100BeforeOsi_CrossesOsiAt5100() =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KHAF", "I S P 12 OSI", "12", "OSI", 5100, null), holds: false);
+
+    [Fact]
+    public void SilverSprings6_JetOnHznV32Hotic_ReachesHznAboveTheMea_FliesNoHold()
+    {
+        AircraftState ac = Spawn("KSPZ", "I L J 6 HZN.V32.HOTIC");
+
+        CommandResult result = Cto(ac, "CTO ODP6", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 6, obstacle departure procedure", result.Message);
+        ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
+        AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, "HZN", 8000);
+        Assert.Equal(8000, hold.TargetAltitudeFt);
+        FlyCrossingTheFix(ac, hold.FixPosition!.Value, 8000, "HOTIC", expectHold: false);
     }
 
     [Fact]
@@ -795,17 +850,73 @@ public class CtoOdpTests
         Assert.Equal(new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, feet), leg.AltitudeRestriction);
     }
 
-    private void AssertHoldRefused(string airport, string spawn, string odp)
+    /// <summary>
+    /// <c>CTO ODP{runway}</c> is cleared with the plain readback and its legs end in a climb hold at <paramref name="fix"/> left at
+    /// <paramref name="exit"/>; flown, the aircraft crosses the fix at or above the exit before the procedure hands over to the
+    /// route (<see cref="FlyCrossingTheFix"/>), flying a lap of the climb hold exactly when <paramref name="holds"/>.
+    /// </summary>
+    private void AssertFliesTheClimbHold(ClimbHoldCase c, bool holds)
+    {
+        (AircraftState ac, ProcedureLeg hold) = AssertClearedWithTheClimbHold(c.Airport, c.Spawn, c.Runway, c.Fix, c.Exit);
+        FlyCrossingTheFix(ac, hold.FixPosition!.Value, c.Exit, c.RouteFix, holds);
+    }
+
+    /// <summary>One flown climb-hold case: the airport, the spawn, the runway, the hold fix, its exit altitude, a fix of the route after it.</summary>
+    private sealed record ClimbHoldCase(string Airport, string Spawn, string Runway, string Fix, int Exit, string? RouteFix);
+
+    /// <summary>
+    /// <c>CTO ODP{runway}</c> is cleared with the plain readback, and its one climb hold is at <paramref name="fix"/>, left at
+    /// <paramref name="exit"/>.
+    /// </summary>
+    private (AircraftState Aircraft, ProcedureLeg Hold) AssertClearedWithTheClimbHold(
+        string airport,
+        string spawn,
+        string runway,
+        string fix,
+        int exit
+    )
     {
         AircraftState ac = Spawn(airport, spawn);
-        string runway = odp["CTO ODP".Length..];
 
-        AssertRefused(
+        CommandResult result = Cto(ac, $"CTO ODP{runway}", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal($"Cleared for takeoff runway {runway}, obstacle departure procedure", result.Message);
+        ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
+        AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, fix, exit);
+        Assert.Equal(exit, hold.TargetAltitudeFt);
+        return (ac, hold);
+    }
+
+    /// <summary>
+    /// Flies the aircraft until its procedure hands over (an hour at most, else "never handed over"): its last altitude within
+    /// 1 NM of <paramref name="fix"/> up to the hand-over is at or above <paramref name="exit"/>; it flew the climb hold
+    /// (<see cref="DepartureProcedurePhase.InClimbHold"/>) exactly when <paramref name="expectHold"/> (an aircraft that reaches
+    /// the exit before the fix flies none); and the route it flies on names <paramref name="routeFix"/> when one is given.
+    /// </summary>
+    private void FlyCrossingTheFix(AircraftState ac, LatLon fix, int exit, string? routeFix, bool expectHold)
+    {
+        double? atFix = null;
+        bool sawHold = false;
+        FlyUntilTheProcedureHandsOver(
             ac,
-            odp,
-            $"The runway {runway} obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet",
-            null
+            _ => { },
+            a =>
+            {
+                atFix = (GeoMath.DistanceNm(a.Position, fix) < 1.0) ? a.Altitude : atFix;
+                sawHold |= a.Phases!.CurrentPhase is DepartureProcedurePhase { InClimbHold: true };
+            },
+            3600
         );
+
+        _output.WriteLine($"last altitude within 1 NM of the fix: {atFix:F0}; climb hold flown: {sawHold}");
+        Assert.True(atFix is not null, "the aircraft never came within 1 NM of the fix");
+        Assert.True(atFix >= exit, $"crossed the fix at {atFix:F0}, below {exit}");
+        Assert.Equal(expectHold, sawHold);
+        if (routeFix is not null)
+        {
+            Assert.Contains(routeFix, ac.Targets.NavigationRoute.Select(t => t.Name));
+        }
     }
 
     [Theory]
@@ -876,8 +987,8 @@ public class CtoOdpTests
     [Theory]
     [InlineData("19R")]
     [InlineData("1L")]
-    public void Concord_RouteOutsideTheOnCourseSector_IsRefusedTheHold(string runway) =>
-        AssertHoldRefused("KCCR", $"I S P {runway} CCR.ALTAM", $"CTO ODP{runway}");
+    public void Concord_RouteOutsideTheOnCourseSector_ClimbsInTheCcrHoldTo3400(string runway) =>
+        AssertFliesTheClimbHold(new ClimbHoldCase("KCCR", $"I S P {runway} CCR.ALTAM", runway, "CCR", 3400, "ALTAM"), holds: true);
 
     [Fact]
     public void Placerville23_RouteInsideTheOnCourseSector_FliesToHnwThenOnCourse()
@@ -896,7 +1007,18 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Placerville23_RouteOutsideTheOnCourseSector_IsRefusedTheHold() => AssertHoldRefused("KPVF", "I S P 23 SWR", "CTO ODP23");
+    public void Placerville23_RouteOutsideTheOnCourseSector_NoMeaKnownForTheHold_IsRefused()
+    {
+        AircraftState ac = Spawn("KPVF", "I S P 23 SWR");
+
+        AssertRefused(
+            ac,
+            "CTO ODP23",
+            $"The runway 23 obstacle departure at {AirportOf(ac)} climbs to the MEA/MCA at HNW for the route of flight, "
+                + "and no MEA/MCA is known for the filed route from HNW",
+            null
+        );
+    }
 
     [Fact]
     public void Firebaugh12_RouteInsideTheOnCourseSector_FliesToMendoThenOnCourse()
@@ -914,7 +1036,8 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Firebaugh12_RouteOutsideTheOnCourseSector_IsRefusedTheHold() => AssertHoldRefused("F34", "I S P 12 PRB", "CTO ODP12");
+    public void Firebaugh12_RouteOutsideTheOnCourseSector_EndsInTheMendoHoldTo3000() =>
+        AssertClearedWithTheClimbHold("F34", "I S P 12 PRB", "12", "MENDO", 3000);
 
     [Fact]
     public void Concord19R_RouteFixOnTheSectorsFirstRadial_FliesTheOnCourseBranch()
@@ -930,17 +1053,18 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Concord19R_NoRouteFixAhead_FliesTheAllOthersBranch_IsRefusedTheHold()
+    public void Concord19R_NoRouteFixAhead_FliesTheAllOthersBranch_ClimbsInTheCcrHold()
     {
         AircraftState ac = Spawn("KCCR", "I S P 19R CCR.SAC");
         ac.FlightPlan.Route = "";
 
-        AssertRefused(
-            ac,
-            "CTO ODP19R",
-            $"The runway 19R obstacle departure at {AirportOf(ac)} needs a climb in a holding pattern, which YAAT does not fly yet",
-            null
-        );
+        CommandResult result = Cto(ac, "CTO ODP19R", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 19R, obstacle departure procedure", result.Message);
+        ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
+        AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, "CCR", 3400);
+        FlyCrossingTheFix(ac, hold.FixPosition!.Value, 3400, null, expectHold: true);
     }
 
     [Theory]

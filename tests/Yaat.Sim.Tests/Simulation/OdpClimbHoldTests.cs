@@ -249,6 +249,23 @@ public sealed class OdpClimbHoldTests
         Assert.True(Math.Abs(ac.Altitude - twin.Altitude) <= 1, $"the restored run ended at {ac.Altitude:F1} ft, its twin at {twin.Altitude:F1} ft");
     }
 
+    [Fact]
+    public void ArrivingAtTheFixBelowTheAltitudeOffItsBearing_StartsTheHold_AndDoesNotLeaveBelowIt()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, "OCH10", holdLegOnly: true);
+        ac.Position = GeoMath.ProjectPoint(HoldingInboundCourseTests.FixPosition(Fix), new TrueHeading(180), 0.4);
+        ac.TrueHeading = new TrueHeading(90);
+        ac.TrueTrack = ac.TrueHeading;
+
+        engine.TickOneSecond();
+
+        Assert.True(phase.Status == PhaseStatus.Active, $"the hold leg ended on arrival at {ac.Altitude:F0} ft");
+        Assert.True(phase.InClimbHold, "the climb hold did not start on arrival at the fix below its altitude");
+        FlyToCompletion(engine, ac, phase);
+        AssertLeftAtTheFixAtOrAbove(ac);
+    }
+
     private static DepartureProcedurePhaseDto Dto(DepartureProcedurePhase phase) => Assert.IsType<DepartureProcedurePhaseDto>(phase.ToSnapshot());
 
     private static HoldingPatternPhaseDto? ClimbHold(DepartureProcedurePhase phase) => Dto(phase).ClimbHold;
@@ -313,9 +330,13 @@ public sealed class OdpClimbHoldTests
     /// A piston climbing through 1,200 ft three miles south of CCR, flying north toward it, with the KCCR 19R hold path's legs
     /// (direct CCR, climb in the CCR hold to 3400) and the route after them (CCR, ALTAM) installed as the departure procedure.
     /// </summary>
-    private static (AircraftState Aircraft, DepartureProcedurePhase Phase) Install(SimulationEngine engine, string callsign)
+    /// <param name="engine">The engine the aircraft is added to.</param>
+    /// <param name="callsign">The aircraft's callsign.</param>
+    /// <param name="holdLegOnly">Install only the climb-hold leg, so no leg before it ends at CCR.</param>
+    private static (AircraftState Aircraft, DepartureProcedurePhase Phase) Install(SimulationEngine engine, string callsign, bool holdLegOnly = false)
     {
         List<ProcedureLeg> legs = OdpRouteResolver.ProcedureLegsFor(ProcedureLegResolverTests.CcrHoldPath(), runwayMagnetic: null, airport: "KCCR");
+        legs = holdLegOnly ? [.. legs.Where(l => l.Type == ProcedureLegType.HoldToAltitude)] : legs;
         var phase = new DepartureProcedurePhase
         {
             Legs = legs,
