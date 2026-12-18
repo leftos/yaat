@@ -306,6 +306,7 @@ public static partial class GroundConflictDetector
         _crossingStopCurveBoundTravel = new Dictionary<AircraftState, double>(ReferenceEqualityComparer.Instance);
         _brakedLastPass = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         OpenTaxierPastTowPass();
+        _tugFinishShortNotes = null;
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
         HoldAircraftWaitingOnStands(aircraft);
@@ -338,6 +339,8 @@ public static partial class GroundConflictDetector
         RecordDetectorBraking(aircraft);
         ZeroLapsedBoundClosureTravel(aircraft);
         CloseTaxierPastTowPass(aircraft);
+        CloseTugFinishShortPass(aircraft, layout);
+        _tugFinishShortNotes = null;
         _tugRunContinuations = null;
         _runwayRanks = null;
         _crossingStopCurveCarried = null;
@@ -1596,6 +1599,7 @@ public static partial class GroundConflictDetector
                 if (heldKts is { } limitKts)
                 {
                     ShowTugMoveYield(goes.Aircraft, waiting.Aircraft, limitKts);
+                    NoteTugOutlineStop(goes.Aircraft, waiting.Aircraft, limitKts);
                     WarnHeldForLateParked(goes.Aircraft, waiting.Aircraft, limitKts);
                 }
 
@@ -1911,7 +1915,11 @@ public static partial class GroundConflictDetector
             );
         }
 
-        ApplyClosingLimit(pusher.Aircraft, pushDir, mover.Aircraft, MovementState.Stationary, distFt, diagnosticLog);
+        if (ApplyClosingLimit(pusher.Aircraft, pushDir, mover.Aircraft, MovementState.Stationary, distFt, diagnosticLog) is { } limitKts)
+        {
+            NoteTugOutlineStop(pusher.Aircraft, mover.Aircraft, limitKts);
+        }
+
         return pusher.Aircraft;
     }
 
@@ -2024,6 +2032,7 @@ public static partial class GroundConflictDetector
             {
                 ApplyMinLimit(pusher, closing.Limit, new LimitCause(closing.Reason, other.Aircraft, distFt, closing.RoomFt, closing.Closure));
                 ShowTugMoveYield(pusher, other.Aircraft, closing.Limit);
+                NoteTugOutlineStop(pusher, other.Aircraft, closing.Limit);
             }
 
             return;
@@ -2032,6 +2041,7 @@ public static partial class GroundConflictDetector
         if (!HasWingspanLateralClearance(pusher, pushDir, other.Aircraft))
         {
             ApplyMinLimit(pusher, 0, new LimitCause("pushback yield", other.Aircraft, distFt, RoomFt: null, StopClosure.None));
+            NoteTugTrafficStop(pusher, 0);
             pusher.Ground.AutoYieldTarget = other.Aircraft.Callsign;
             pusher.Ground.AutoYieldIsFollowing = false;
         }

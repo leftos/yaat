@@ -17,6 +17,7 @@
 - A push with an aircraft in its path now waits at the gate, reads "waiting to push", and starts once the path clears.
 - A plain PUSH beside a parked aircraft pushes further back when that clears the taxi-out turn it will fly, else notes "(taxi out blocked by …)".
 - TAXI after a push beside a parked aircraft no longer reports the taxiway unreachable when it can start from another nearby point.
+- A push stuck beside an aircraft that finished its own push now finishes short near its end, or holds with a notice until that aircraft leaves.
 
 ## v0.21.6-beta [2026/12/16]
 

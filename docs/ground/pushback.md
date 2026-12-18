@@ -678,10 +678,23 @@ The same sweep also releases a taxier the closing check holds beside an aircraft
 
 A tow's outline check also holds the tow short of a taxier at rest held inside its floor (`TaxierHeldInsideTowFloor`). That pair stops both sides, and `NeedsSingleHolder` keeps `ResolveCrossing` from releasing one: both stay held until the controller acts.
 
+A taxier already inside a tow's floor that never held for it (it is not in `TaxierHeldFor`) gets no verdict from this rule: it falls to the give-way rule and the proximity stop, which is the wedge above. Two pushes that end in one lane facing the same way (KSFO F6 and F7) leave the rear aircraft unable to taxi out first; sending it `TAXI` leaves both held until the held aircraft is itself given `TAXI`.
+
 **Warnings.** One amber/RPO note each, once per tow:
 
 - The tow is at rest at a named end spot and the turn cannot clear it: "UAL300 holding short of A, unable to pass traffic at spot 5A" ("holding on A" when the taxier is already on A).
 - The taxier has been held 60 s by a tow that stalls partway (`AircraftGroundOps.TowHoldElapsedSeconds`, counted by `FlightPhysics.UpdateTaxierTowHoldTimer`), by a plain push at rest with no end spot, or is in the standoff above: "UAL300 holding short of A, unable to pass traffic under tow off D4", or "... under tow" when the tow did not start at a stand (`AircraftGroundOps.TowedFromStand`, recorded when the tug move is installed and kept by a redirect of a tow under way).
+
+## A push held beside an aircraft that finished its own push — `GroundConflictDetector.TugFinishShort.cs`
+
+Two pushes into one lane can leave the later one stopped by the outline rule beside an aircraft that has already finished its own push and rests as `HoldingAfterPushbackPhase` (a stop the tow was not planned to wait for, `TowWaitsFor`). Each pass notes every tug-move stop (`NoteTugOutlineStop`, `NoteTugTrafficStop`); `CloseTugFinishShortPass` then judges a push at rest whose stops were all against such aircraft (`JudgeHold`, the hold kept on `AircraftGroundOps.TowPushHold`, a `TugPushHold`). Pulls, pushes whose stop is for a mixed set or a vetoed one, planned waits (`TowWaitsFor`) and pushes waiting on their stand are not judged.
+
+- **Finish short.** The push ends where it rests, as a completed push (`PushbackPhase.FinishShort`, offered through `AircraftGroundOps.TowFinishesShortFor`), only when `PushbackPhase.CanFinishShort` allows it (a push, not a pull, not `PUSHP`, not waiting on its stand, ending off a stand), it is within `GroundConflictDetector.FinishShortWithinFt` (20 ft) of its planned end measured along its remaining path (`PushbackPhase.TowRemainingFt`), and the planner's taxi-out check from that pose is clear (`TugTaxiOutCheck.FirstBlocker`, as in the planner). The later tug moves are dropped, the end spot cleared, and the RPO gets once "UAL100 finished its push short, clear of UAL200".
+- **Otherwise it holds.** The push keeps its hold and the RPO gets "UAL100 holding its push for UAL200" once per hold, `PUSHP` and tows to a stand included. The push completes by itself once the blocker leaves. A new tow, even at the same pose, starts a hold of its own, so the line can come again.
+- **Veto.** A stop against moving traffic free to keep moving (the lateral pushback yield, `PushbackYieldForTraffic`) vetoes the finish short for that pass without ending the hold.
+- **Snapshots.** `TowFinishesShortFor` and `TowPushHold` are not snapshotted: a restore into a hold recomputes them on its first pass and may repeat the holding line once.
+
+At KSFO F6 and F7, sending the other aircraft `TAXI` leaves both in the give-way wedge described in A taxier yields to a tow, until the held aircraft is itself given `TAXI`.
 
 ## Writing a push brief
 

@@ -81,6 +81,12 @@ public sealed class PushbackPhase : Phase
     private LatLon? _pendingPushedFrom;
     private double _timeSinceLastLog;
 
+    /// <summary>The move finished short (<see cref="FinishShort"/>): it ends at a stop and hands nothing on at speed.</summary>
+    private bool _endsShort;
+
+    /// <summary>Whether a completed move hands its speed on to the next move: it continues into one and did not finish short.</summary>
+    private bool HandsOnAtSpeed => ContinuesIntoNextMove && !_endsShort;
+
     // One cache per continuation shape: a call for this move alone and one for the continuing run can alternate
     // sub-tick by sub-tick, so a single cache would invalidate each one on the other's call and simulate both chains
     // every sub-tick. Each one's anchor (where it last simulated, at what progress, for which continuation) is snapshotted.
@@ -181,6 +187,86 @@ public sealed class PushbackPhase : Phase
     /// <returns>True when the push can be amended.</returns>
     public bool CanAmend(AircraftState aircraft) =>
         (Amendment is not null) && (Status != PhaseStatus.Completed) && !TugKinematics.IsComplete(PoseOf(aircraft), Move, _progress);
+
+    /// <summary>
+    /// Whether this move may finish short beside an aircraft that finished its own push alongside: a push (not a pull) of a
+    /// plan that is not a push past a point, not waiting on its stand, whose tow ends off a stand, on a phase list with no
+    /// boundary hold standing. <see cref="GroundConflictDetector"/> offers the finish only to such a move.
+    /// </summary>
+    /// <param name="aircraft">The aircraft this phase is driving.</param>
+    /// <returns>True when the move may finish short.</returns>
+    internal bool CanFinishShort(AircraftState aircraft) =>
+        (Kind == PushbackLegKind.Push) && (KeptPlan != PushPlanKind.PushPast) && !StandPresence.PushWaitsOnStand(aircraft) && EndsOffStand(aircraft);
+
+    /// <summary>
+    /// Whether the tow ends off a stand: the first phase after the current one that is not a tug move is not
+    /// <see cref="AtParkingPhase"/>. The guard against a standing boundary hold is defensive: a boundary hold makes its own
+    /// phase current, so this move never ticks while one stands.
+    /// </summary>
+    private static bool EndsOffStand(AircraftState aircraft) =>
+        (aircraft.Phases is { HeldPhase: null } phases)
+        && (phases.Phases.Skip(phases.CurrentIndex + 1).FirstOrDefault(p => p is not PushbackPhase) is not AtParkingPhase);
+
+    /// <summary>
+    /// How far the tow has left to go, feet, along its path: the rest of this move flown from where the aircraft stands, then each
+    /// later tug move as flown on from there.
+    /// </summary>
+    /// <param name="aircraft">The aircraft this phase is driving.</param>
+    /// <returns>The tow's remaining path length, feet.</returns>
+    internal double TowRemainingFt(AircraftState aircraft)
+    {
+        PhaseList phases = aircraft.Phases!;
+        TugMove[] moves =
+        [
+            RemainingMoveAt(_progress.DistanceFt),
+            .. phases.Phases.Skip(phases.CurrentIndex + 1).OfType<PushbackPhase>().Select(p => p.Move),
+        ];
+        return TugKinematics
+            .Simulate(PoseOf(aircraft), moves, AircraftFootprint.FromType(aircraft.AircraftType), TugMovePlanner.StepFt)
+            .Moves.Sum(m => m.PathLengthFt);
+    }
+
+    /// <summary>The last tug move on <paramref name="phases"/>, from the current phase on.</summary>
+    private static PushbackPhase LastTugMove(PhaseList phases) => phases.Phases.Skip(phases.CurrentIndex).OfType<PushbackPhase>().Last();
+
+    /// <summary>
+    /// The aircraft the detector offered this aircraft's push to finish short beside this pass
+    /// (<see cref="AircraftGroundOps.TowFinishesShortFor"/>), once the tow is at rest; null otherwise.
+    /// </summary>
+    private static string? FinishShortBlocker(AircraftState aircraft) =>
+        (aircraft.GroundSpeed <= TugReleasePhase.AtRestKts) ? aircraft.Ground.TowFinishesShortFor : null;
+
+    /// <summary>
+    /// Ends the push where it stands, as a completed push a little short of its planned end: this move becomes the last, keeping
+    /// the tow's end taxiway; the later tug moves are dropped, so the tow's terminus follows; the end spot is cleared, since the
+    /// aircraft is not on it; and the RPO is told once.
+    /// </summary>
+    /// <param name="ctx">The phase context.</param>
+    /// <param name="blocker">The aircraft the push finishes short beside.</param>
+    private void FinishShort(PhaseContext ctx, string blocker)
+    {
+        AircraftState aircraft = ctx.Aircraft;
+        PhaseList phases = aircraft.Phases!;
+        _endsShort = true;
+        EndTaxiway = LastTugMove(phases).EndTaxiway;
+        IsLastMove = true;
+        phases.ReplaceUpcoming([.. phases.Phases.Skip(phases.CurrentIndex + 1).Where(p => p is not PushbackPhase)]);
+        aircraft.Ground.PushEndSpot = null;
+        aircraft.PendingWarnings.Add($"{aircraft.Callsign} finished its push short, clear of {blocker}");
+        HandOver(ctx, PoseOf(aircraft));
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "[Push] {Callsign}: {Kind} {Shape} finished short beside {Blocker} after {DistanceFt:F1} ft, {OffEndFt:F2} ft off the planned end",
+                aircraft.Callsign,
+                Move.Kind,
+                Move.Shape,
+                blocker,
+                _progress.DistanceFt,
+                FeetBetween(aircraft.Position, PlannedEnd)
+            );
+        }
+    }
 
     /// <summary>
     /// Whether this move is the committed push off a stand, which outranks taxiing traffic in the alley. That is leg
@@ -572,6 +658,14 @@ public sealed class PushbackPhase : Phase
             return true;
         }
 
+        // A push the detector lets finish short beside an aircraft that finished its own push ends here, at rest: judged
+        // before the hold, like the completion above.
+        if (FinishShortBlocker(aircraft) is { } blocker)
+        {
+            FinishShort(ctx, blocker);
+            return true;
+        }
+
         // A controller hold brakes the tug rather than freezing it: physics sheds the speed at the towbar rate along
         // the headings the last driven tick left set, and the feet that takes are recorded above as the move's own.
         // Nothing else runs while the hold is in force.
@@ -671,7 +765,7 @@ public sealed class PushbackPhase : Phase
         }
 
         ctx.Aircraft.Ground.PushbackTrueHeading = null;
-        if (!(completed && ContinuesIntoNextMove))
+        if (!(completed && HandsOnAtSpeed))
         {
             ctx.Aircraft.Ground.TowbarTrueHeading = null;
         }
@@ -704,7 +798,7 @@ public sealed class PushbackPhase : Phase
     /// <param name="pose">The pose the move ended at.</param>
     private void HandOver(PhaseContext ctx, PushbackPose pose)
     {
-        if (!ContinuesIntoNextMove)
+        if (!HandsOnAtSpeed)
         {
             ctx.Aircraft.IndicatedAirspeed = 0;
             ctx.Targets.TargetSpeed = 0;

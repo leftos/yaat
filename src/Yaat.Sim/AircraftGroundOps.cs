@@ -307,6 +307,26 @@ public class AircraftGroundOps
     public bool AutoYieldIsFollowing { get; set; }
 
     /// <summary>
+    /// The aircraft this one's push finishes short beside: an aircraft that finished its own push alongside, which the push's
+    /// remaining path would come inside the floor of. Set only for a push at rest within
+    /// <see cref="GroundConflictDetector.FinishShortWithinFt"/> of its planned end, along its remaining path, whose taxi out from
+    /// there is clear, so it ends where it rests; any other push so held keeps holding (<see cref="TowPushHold"/>). Computed with
+    /// the world by <see cref="GroundConflictDetector"/> at the end of every pass and read as own state by
+    /// <see cref="Phases.Ground.PushbackPhase"/> in the same tick, the same computed-with-world / read-as-own pattern as
+    /// <see cref="AutoYieldTarget"/>; null for every aircraft the pass did not offer it to. Rewritten every pass, so it is not in a
+    /// snapshot: a restored world recomputes it on its first pass.
+    /// </summary>
+    internal string? TowFinishesShortFor { get; set; }
+
+    /// <summary>
+    /// The hold this aircraft's push is in, at rest at a stop held only by aircraft that finished their own push alongside:
+    /// written by <see cref="GroundConflictDetector"/> each pass. It is kept through a pass where moving traffic also stops the
+    /// push, while the push is still stopped beside the same aircraft on the same tug move, and is null once no stop against
+    /// that aircraft is left. Not in a snapshot: a restored world starts the hold again on its first pass at rest.
+    /// </summary>
+    internal TugPushHold? TowPushHold { get; set; }
+
+    /// <summary>
     /// The crossing stop curve limited this aircraft in the last <see cref="GroundConflictDetector"/> pass. The next pass reads
     /// and clears it at its start, and gives the aircraft the curve again even once its crossing has ended, so a crossing that
     /// completes behind traffic keeps braking along the curve instead of handing off to a one-pass stop. Set again by every
