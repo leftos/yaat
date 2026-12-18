@@ -6,6 +6,10 @@
 
 - [?] YAAT-3889 Server rooms/hub: a rewind leaves the held-departures rundown and active timers stale on clients — BroadcastRundown/TimersIfChanged latch during the suppressed reconstruction and ResyncEngineStateAsync never re-pushes them
 
+## Do first
+
+- [ ] YAAT-3905 AirspaceDatabase.Default caches a one-off GeoJSON read failure and fails 13 Yaat.Client.Tests together — Urgent · Test fixtures and harness
+
 ## YAATEdit in YAAT
 
 ### M1 Scenario editor (9/9 done)
@@ -1412,7 +1416,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (16/38 done)
+### 1 Defects (17/38 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1433,7 +1437,6 @@
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 - [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
-- [/] YAAT-3899 TAXI A is refused as unreachable after a push from KSFO E3T beside E2 · release vNext
 - [/] YAAT-3900 A bare PUSH at KSFO D2 beside D3 stalls for good at 74.5 ft though the planner accepted it as passing close · release vNext
 
 ### 2 Refinements and rulings (6/28 done)
@@ -1828,7 +1831,7 @@
 
 ## Test fixtures and harness
 
-### 1 Defects (41/55 done)
+### 1 Defects (41/56 done)
 - [ ] YAAT-1477 Point SelfHandoffTests at the bundled A1 montage scenario instead of a deleted file it always skips on
 - [ ] YAAT-2180 Stop HeldLayoutFetch.Dispose masking a test failure with Directory not empty
 - [ ] YAAT-2677 Point Yaat.Sim.Tests at a temp app-data folder so no test writes the real %LOCALAPPDATA%/yaat
