@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (37/65 done)
+### 1 Defects (37/66 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -978,6 +978,7 @@
 - [ ] YAAT-3910 An ODP climb hold cleared by a command block records its fix as passed even when the block holds a CFIX there; an unresolvable ODP leg fix is dropped silently
 - [ ] YAAT-3925 The departure procedure starts at field elevation + 400 ft, not 400 ft above the departure end of the runway
 - [ ] YAAT-3929 Textual ODP extractor: split a runway head merged into the previous sentence (0S9 'Rwy 9, 300-1 Rwy 27, ...')
+- [ ] YAAT-3933 Textual ODP export: LND 22 'climbing right turn ... direct RIW VOR' exported as an outbound course leg (CA RIW c220) · release vNext
 
 ### 2 Refinements and rulings (3/26 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1000,13 +1001,14 @@
 - [ ] YAAT-3926 Export HWO 10L/R and LVS 2/14 textual ODPs, whose turn notes have no legs, as on-course clauses
 - [ ] YAAT-3927 Cleared for takeoff flyout: offer the TL/TR turn on CTO ODP and CTO VCOA
 
-### 3 Hygiene and tests (0/7 done)
+### 3 Hygiene and tests (0/8 done)
 - [ ] YAAT-1030 Split NavigationCommandHandler.DispatchCrossFix under the complexity limit
 - [ ] YAAT-1395 Tidy YAAT-1356 follow-ups: overlay stale stamps, the airspace hold's saved stamps, the speed target after an approach clearance
 - [ ] YAAT-1862 Pin PTAC PA's climb-via arm with an assigned altitude present
 - [ ] YAAT-1875 Bring NavigationCommandHandler.BoundMetByCleared to cyclomatic complexity 8 or less
 - [ ] YAAT-2364 DEPART off a STAR: pin the altitude, speed and fly-over held after the turn at the fix
 - [ ] YAAT-2656 COAST9 departure never finishes its coded legs in the Sim test harness
+- [ ] YAAT-3934 Textual ODP export: RIV 32 files the VCOA's 'until passing SKYES' speed note under the clause's notes
 
 ### No milestone
 - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
@@ -1437,7 +1439,7 @@
 - [ ] YAAT-3928 A held push given TAXI while the aircraft beside it holds after its own push does not move (KSFO F6 beside F7)
 - [ ] YAAT-3930 A taxier held in the give-way wedge with a push gets no 'unable to pass traffic under tow' line (KSFO F7 beside F6)
 
-### 2 Refinements and rulings (7/32 done)
+### 2 Refinements and rulings (8/33 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1461,7 +1463,7 @@
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
-- [/] YAAT-3914 A push freezes for good beside an aircraft that finished its own push alongside (KSFO F6 with F7 pushed together) · release vNext
+- [ ] YAAT-3932 Consolidate the ground conflict detector's pair rules into one swept-path conflict model with deadlock detection · release vNext+1
 
 ### 3 Hygiene and tests (6/15 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
