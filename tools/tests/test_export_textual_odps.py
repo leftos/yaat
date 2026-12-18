@@ -390,7 +390,7 @@ def test_a_leg_without_a_position_keeps_its_course_and_reports_it(lookup: nasr.N
     assert leg["course"] == leg["radial"]
     assert odp_export.course_lines(checks) == [
         "odp-export: no position for TVY (TVY Rwy 17); course left at 197",
-        "odp-export: 0 intercept legs checked, 0 course reversed",
+        "odp-export: 0 intercept legs checked, 0 course reversed, 0 off-radial",
     ]
 
 
@@ -407,7 +407,7 @@ def test_sanderson_5_vcoa_leg_sea_r230_to_carro_is_checked_and_flown_inbound(loo
     assert [leg["course"] for leg in procedure["legs"] if leg["type"] == "CF"] == [inbound]
     assert [leg["course"] for leg in procedure["vcoa"]["legs"] if leg["type"] == "CF"] == [inbound]
     assert odp_export.course_lines(checks) == [
-        "odp-export: 2 intercept legs checked, 2 course reversed",
+        "odp-export: 2 intercept legs checked, 2 course reversed, 0 off-radial",
         "  SHN Rwy 5 CF CARRO SEA R-230: 230 -> 050",
         "  SHN Rwy 5 VCOA CF CARRO SEA R-230: 230 -> 050",
     ]
@@ -422,7 +422,7 @@ def test_course_lines_list_the_unpositioned_legs_then_the_count_then_the_reversa
     ]
     assert odp_export.course_lines(checks) == [
         "odp-export: no position for OGD (TVY Rwy 17); course left at 197",
-        "odp-export: 3 intercept legs checked, 2 course reversed",
+        "odp-export: 3 intercept legs checked, 2 course reversed, 0 off-radial",
         "  F34 Rwy 12 CF MENDO PXN R-061: 061 -> 241",
         "  SHN Rwy 23 VCOA CF CARRO SEA R-230: 230 -> 050",
     ]
@@ -447,3 +447,50 @@ def test_a_fix_at_the_navaid_flies_inbound_without_looking_up_the_previous_fix(l
     # synthetic: the fixture's PXNSY stands at the PXN VORTAC; no fix NOSUCH exists
     leg = _cf("PXN", 61, "PXNSY", "to intercept PXN R-061 to PXNSY")
     assert odp_export.intercept_course(leg, "NOSUCH", "F34", lookup) == (61 + 180) % 360
+
+
+# --- a fix off the radial it is flown to, and airports outside the exported ARTCCs ---------------
+
+
+def test_ramona_9_two_radial_fix_flies_jli_r263_to_robnn(lookup: nasr.Nasr) -> None:
+    checks: list[odp_export.CourseCheck] = []
+    clause = next(clause for clause in odps.parse_airport(_record("ramona-rnm")) if clause["runway"] == "9")
+    procedure = odp_export.procedure_record(clause, airport="RNM", lookup=lookup, checks=checks)
+    robnn = next(leg for leg in procedure["legs"] if (leg["fix"] or {}).get("ident") == "ROBNN")
+    assert (robnn["type"], robnn["navaid"], robnn["radial"], robnn["course"]) == ("CF", "JLI", 263, 263)
+    assert [(check.fix, check.old, check.new, check.off_radial) for check in checks] == [("ROBNN", 263, 263, None)]
+    assert odp_export.course_lines(checks) == ["odp-export: 1 intercept legs checked, 0 course reversed, 0 off-radial"]
+
+
+def test_a_radial_whose_fix_lies_off_it_is_reported_off_radial_and_kept(lookup: nasr.Nasr) -> None:
+    # ROBNN lies on JLI R-263: 180 deg away from the JLI R-083 the old parse flew to it
+    legs = [_cf("JLI", 83, "ROBNN", "R-083 to ROBNN INT")]
+    checks = odp_export.check_courses(legs, "RNM", "9", lookup)
+    assert legs[0]["course"] == legs[0]["radial"]
+    assert [(check.fix, check.old, check.new, check.off_radial) for check in checks] == [("ROBNN", 83, 83, 180)]
+    assert odp_export.course_lines(checks) == [
+        "odp-export: 0 intercept legs checked, 0 course reversed, 1 off-radial",
+        "odp-export: RNM Rwy 9 CF ROBNN lies 180 deg off JLI R-083",
+    ]
+
+
+def test_a_direction_cued_leg_whose_fix_lies_off_its_radial_is_reported_off_radial(lookup: nasr.Nasr) -> None:
+    # Ramona 9's "JLI VORTAC R-083 westbound to ROBNN": the direction word says how to fly R-083, not that ROBNN is on it
+    checks: list[odp_export.CourseCheck] = []
+    clause = next(clause for clause in odps.parse_airport(_record("ramona-rnm-r083-westbound")) if clause["runway"] == "9")
+    procedure = odp_export.procedure_record(clause, airport="RNM", lookup=lookup, checks=checks)
+    robnn = next(leg for leg in procedure["legs"] if (leg["fix"] or {}).get("ident") == "ROBNN")
+    assert (robnn["navaid"], robnn["radial"], robnn["course"]) == ("JLI", 83, 263)
+    assert [(check.fix, check.old, check.new, check.off_radial) for check in checks] == [("ROBNN", 263, 263, 180)]
+    assert odp_export.course_lines(checks) == [
+        "odp-export: 0 intercept legs checked, 0 course reversed, 1 off-radial",
+        "odp-export: RNM Rwy 9 CF ROBNN lies 180 deg off JLI R-083",
+    ]
+
+
+def test_export_reports_airports_of_an_artcc_it_was_not_asked_to_write(lookup: nasr.Nasr, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    odp_export.export([_legs_document("castle-mer", "alturas-aat")], ["ZOA"], lookup, tmp_path)
+    err = capsys.readouterr().err.splitlines()
+    assert "odp-export: 1 airports of ZSE not exported (AAT)" in err
+    assert not any("of ZOA not exported" in line for line in err)
+    assert (tmp_path / "ZOA" / "Odps" / "MER.json").exists()

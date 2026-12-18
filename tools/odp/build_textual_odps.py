@@ -628,9 +628,10 @@ VCOA_ATC_APPROVAL = (
 VCOA_ATC_APPROVAL_RE = re.compile(VCOA_ATC_APPROVAL, re.I)
 VISIBILITY_FRACTIONS = {"\u00bc": 0.25, "\u00bd": 0.5, "\u00be": 0.75, "\u215b": 0.125, "\u215c": 0.375, "\u215d": 0.625, "\u215e": 0.875}
 _FRACTION = f"[{''.join(VISIBILITY_FRACTIONS)}]"
-VCOA_MINIMUMS_RE = re.compile(  # "2200-3 for climb in visual conditions", "1000-2\u00bd for VCOA", "1700-2 1/2 for VCOA"
-    rf"(?<![\w-])(?P<ceiling>\d{{3,5}})-(?:(?P<whole>\d{{1,2}})(?:\s+(?P<num>\d)/(?P<den>\d{{1,2}})|(?P<glyph>{_FRACTION}))?|(?P<lone>{_FRACTION}))"
-    r"\*?\s*for\s+(?:VCOA|climb\s+in\s+visual\s+conditions)",
+VCOA_MINIMUMS_RE = re.compile(  # "2200-3 for climb in visual conditions", "2600- 2\u00bd for VCOA", "1100-2\u00bd, for climb", "7300 and 3 for VCOA"
+    rf"(?<![\w-])(?P<ceiling>\d{{3,5}})(?:\s+and\s+|\s*-\s*|\s+)"
+    rf"(?:(?P<whole>\d{{1,2}})(?:(?:\s+|-)(?P<num>\d)/(?P<den>\d{{1,2}})|(?:\s*(?P<glyph>{_FRACTION})))?|(?P<lone>{_FRACTION}))"
+    r"\*?\s*,?\s*(?:(?:for\s+(?:a\s+)?)?climb\s+in\s+visual\s+conditions?|(?:for\s+|or\s+)?VCOA)",
     re.I,
 )
 
@@ -1107,6 +1108,25 @@ def _h_course(state: ClauseState, match: re.Match[str]) -> bool:
     return True
 
 
+def _h_two_radials(state: ClauseState, match: re.Match[str]) -> bool:
+    """ "JLI VORTAC R-263/OCN VORTAC R-083 to ROBNN": the fix is the crossing of two radials; fly the first radial."""
+    navaid = match["nav"]
+    state.navaid = navaid
+    if match["icpt"] and state.legs and state.legs[-1].get("_heading"):
+        state.legs[-1]["_intercept"] = True
+    radial = int(match["r"])
+    word = match["cdir"] if re.search("north|south|east|west", match["cdir"] or "", re.I) else None
+    inbound = (match["io"] or "").lower() == "inbound"
+    course = (radial + HALF_CIRCLE) % FULL_CIRCLE if inbound else direction_course(radial, word)
+    leg = _add_leg(
+        state,
+        new_leg("CF", match.group(), course=course, navaid=navaid, radial=radial, _course=True, fix=_fix_record(match, "rf")),
+    )
+    if not (inbound or word):  # the branch's direction, resolved in finish_legs when the leg ends at no fix
+        leg["_branch_direction"] = state.branch_direction
+    return True
+
+
 def _h_bearing(state: ClauseState, match: re.Match[str]) -> bool:
     course = int(match["b1"] or match["b2"])
     state.navaid = match["bn"]
@@ -1451,6 +1471,16 @@ RULES: tuple[tuple[re.Pattern[str], Handler], ...] = tuple(
             _h_course_sector,
         ),
         (rf"(?:to\s+)?(?:intercept|join)\s+(?:the\s+)?(?:airway\s+)?(?P<awy>{AIRWAY})", _h_airway_intercept),
+        (
+            (
+                rf"(?:(?P<icpt>(?:to\s+)?(?:intercept|join))\s+(?:and\s+(?:climb|proceed|track(?:\s+outbound)?)\s+(?:on|via)\s+)?(?:the\s+)?"
+                rf"|(?:{DIRECTION}\s+)?(?:(?:proceed\s+)?(?:on|via)|and|to)\s+(?:the\s+)?)?"
+                rf"(?P<nav>{IDENT})\s+(?:{NAVTYPE}\s+)?{_radial('r')}\s*/\s*"
+                rf"(?P<nav2>{IDENT})\s+(?:{NAVTYPE}\s+)?{_radial('r2')}"
+                rf"(?:\s+(?P<io>outbound|inbound))?(?:\s+(?P<cdir>{COMPASS}))?\s+to\s+{_fix('rf')}"
+            ),
+            _h_two_radials,
+        ),
         (
             (
                 rf"(?:(?P<icpt>(?:to\s+)?(?:intercept|join))\s+(?:and\s+(?:climb|proceed|track(?:\s+outbound)?)\s+(?:on|via)\s+)?(?:the\s+)?"

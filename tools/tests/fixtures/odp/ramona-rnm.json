@@ -1,0 +1,30 @@
+{
+  "ident": "RNM",
+  "icao": "KRNM",
+  "city": "RAMONA",
+  "state": "CA",
+  "name": "RAMONA",
+  "amdt": "AMDT 3A 25JUL13 (13206) (FAA)",
+  "referral": null,
+  "departure_by_runway": {
+    "9": [
+      {
+        "text": "Rwy 9, climb via heading 088° to 4000, then climbing left turn via heading 330° and JLI VORTAC R-263/OCN VORTAC R-083 to ROBNN INT before proceeding on course, or for climb in visual conditions, cross Ramona airport at or above 5000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "takeoff_minimums": null
+      }
+    ],
+    "27": [
+      {
+        "text": "Rwy 27, climb via heading 268° to 2600, then climbing right turn via PGY VORTAC R-336 to ROBNN INT before proceeding on course, or for climb in visual conditions, cross Ramona airport at or above 5000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+        "takeoff_minimums": null
+      }
+    ]
+  },
+  "sections": {
+    "takeoff_minimums": "Rwy 9, std w/min climb of 500’ per NM to 4000, or 3800-3 for climb in visual conditions. Rwy 27, std w/min climb of 332’ per NM to 2600, or 3800-3 for climb in visual conditions.",
+    "departure_procedure": "Rwy 9, climb via heading 088° to 4000, then climbing left turn via heading 330° and JLI VORTAC R-263/OCN VORTAC R-083 to ROBNN INT before proceeding on course, or for climb in visual conditions, cross Ramona airport at or above 5000 before proceeding on course. When executing VCOA, notify ATC prior to departure. Rwy 27, climb via heading 268° to 2600, then climbing right turn via PGY VORTAC R-336 to ROBNN INT before proceeding on course, or for climb in visual conditions, cross Ramona airport at or above 5000 before proceeding on course. When executing VCOA, notify ATC prior to departure.",
+    "vcoa": null,
+    "obstacle_notes": "Rwy 9, sign 23’ from DER, 178’ left of centerline, 9’ AGL/1399’ MSL. Tree 94’ from DER, 343’ right of centerline, 20’ AGL/1403’ MSL. Trees beginning 2468’ from DER, 180’ right of centerline, up to 100’ AGL/1539’ MSL. Trees beginning 2637’ from DER, 305’ left of centerline, up to 100’ AGL/1487’ MSL. Rwy 27, tree 657’ from DER, 12’ left of centerline, 100’ AGL/1499’ MSL. Trees 1.85 NM from DER, 92’ left of centerline, up to 100’ AGL/1719’ MSL.",
+    "diverse_vector_area": null
+  }
+}

@@ -792,6 +792,148 @@ def test_vcoa_minimums_come_from_the_runway_takeoff_minimums(text: str, runway: 
     assert (by_runway.get(runway) or by_runway.get("ALL")) == minimums
 
 
+# The NAS VCOA minimums wording besides the hyphenated form: cycle 2612 extracts of NE-1 (ORE, M57, BML), NE-3 (JFZ),
+# NE-4 (08N, IPT, 12V, W99), SC-2 (INJ), EC-3 (CMY), SW-1 (LMO), SC-4 (VKS) and NW-1 (SHN).
+
+TAKEOFF_MINIMUMS_ORE = (
+    "Rwy 1, std w/min climb of 325\u2019 per NM to 1800 or 1300-2\u00bd for climb in visual conditions. Rwy 14, "
+    "400-1\u00bd w/min climb of 270\u2019 per NM to 1800 or std w/min climb of 500\u2019 per NM to 1200 or 1300-2 \u00bd "
+    "for climb in visual conditions. Rwy 19, 300-1\u00be or std w/min climb of 240\u2019 per NM to 900. Rwy 32, 400-2 "
+    "\u00bc w/min climb of 265\u2019 per NM to 1700 or std w/min climb of 340\u2019 per NM to 1700 or 1300-2 \u00bd for "
+    "climb in visual conditions."
+)
+TAKEOFF_MINIMUMS_JFZ = (
+    "Rwy 7, std w/min climb of 630\u2019 per NM to 3200 or 300-1\u00bd w/min climb of 235\u2019 per NM to 5000 or "
+    "2000-2\u00bd for climb in visual conditions. Rwy 25, std w/min climb of 713\u2019 per NM to 2900 or 300-1 w/min climb "
+    "of 220\u2019 per NM to 5000 or 2000-2 \u00bd for climb in visual conditions."
+)
+TAKEOFF_MINIMUMS_08N = (
+    "Rwy 7, 500-3 w/min climb of 231\u2019 per NM to 1200 or 1500-2 \u00bd for climb in visual conditions. Rwy 25, "
+    "800-3 w/min climb of 370\u2019 per NM to 1600 or 1500-2 \u00bd for climb in visual conditions."
+)
+TAKEOFF_MINIMUMS_INJ = "Rwy 16, 600-3 or std w/min climb of 250\u2019 per NM to 1500, or 1100-2 \u00bd for climb in visual conditions."
+TAKEOFF_MINIMUMS_M57 = (
+    "Rwy 6, std w/min climb of 442\u2019 per NM to 4700 or 2600- 2\u00bd for climb in visual conditions. Rwy 24, std "
+    "w/min climb of 300\u2019 per NM to 3900 or 2600-2\u00bd for climb in visual conditions."
+)
+TAKEOFF_MINIMUMS_CMY = (
+    "Rwy 1, 400-1\u00bd. Rwy 19, 500-2\u00be w/min climb of 217\u2019 per NM to 1800 or std w/min climb of 425\u2019 per "
+    "NM to 1500, or 1100-2\u00bd, for climb in visual conditions."
+)
+TAKEOFF_MINIMUMS_LMO = "Rwy 29, std w/min climb of 370\u2019 per NM to 7000 or 7300 and 3 for VCOA."
+TAKEOFF_MINIMUMS_VKS = (
+    "Rwy 1, std w/min climb of 290\u2019 per NM to 800 or 900 2-1/2 for VCOA. Rwy 19, 300-2 or std w/min climb of 425\u2019 per NM to 400."
+)
+TAKEOFF_MINIMUMS_IPT = (
+    "Rwy 9, std w/min climb of 300\u2019 per NM to 1500 or 2800-3 VCOA. Rwy 12, std w/min climb of 475\u2019 per NM to "
+    "1000 or 2800-3 VCOA. Rwy 27, std w/min climb of 470\u2019 per NM to 1000 or 2800-3 VCOA. Rwy 30, std w/min climb "
+    "of 375\u2019 per NM to 1500 or 2800-3 VCOA."
+)
+TAKEOFF_MINIMUMS_12V = "Rwys 7, 25, 1900-3 climb in visual conditions."
+TAKEOFF_MINIMUMS_BML = (
+    "Rwy 18, 300-1\u00bc w/min climb of 380\u2019 per NM to 7700 or std w/min climb of 447\u2019 per NM to 6700 or 3400-3 "
+    "or VCOA. Rwy 36, std w/min climb of 311\u2019 per NM to 4200 or 3400-3 for VCOA."
+)
+TAKEOFF_MINIMUMS_W99 = "Rwys 13, 31, 2400-3 for climb in visual condition."
+TAKEOFF_MINIMUMS_SHN = (
+    "Rwy 5, std w/min climb of 312\u2019 per NM to 4000, or 1500-2\u00bd for a climb in visual conditions. Rwy 23, std "
+    "w/min climb of 414\u2019 per NM to 4000, or 1500-2\u00bd for a climb in visual conditions."
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "runway", "minimums"),
+    [
+        pytest.param(TAKEOFF_MINIMUMS_ORE, "14", {"ceiling_ft": 1300, "visibility_sm": 2.5}, id="ORE-14"),
+        pytest.param(TAKEOFF_MINIMUMS_ORE, "32", {"ceiling_ft": 1300, "visibility_sm": 2.5}, id="ORE-32"),
+        pytest.param(TAKEOFF_MINIMUMS_JFZ, "25", {"ceiling_ft": 2000, "visibility_sm": 2.5}, id="JFZ-25"),
+        pytest.param(TAKEOFF_MINIMUMS_08N, "7", {"ceiling_ft": 1500, "visibility_sm": 2.5}, id="08N-7"),
+        pytest.param(TAKEOFF_MINIMUMS_08N, "25", {"ceiling_ft": 1500, "visibility_sm": 2.5}, id="08N-25"),
+        pytest.param(TAKEOFF_MINIMUMS_INJ, "16", {"ceiling_ft": 1100, "visibility_sm": 2.5}, id="INJ-16"),
+    ],
+)
+def test_vcoa_minimums_with_a_space_before_the_glyph_fraction(text: str, runway: str, minimums: dict[str, Any]) -> None:
+    assert odps.vcoa_minimums_by_runway(text).get(runway) == minimums
+
+
+@pytest.mark.parametrize(
+    ("runway", "minimums"),
+    [
+        pytest.param("6", {"ceiling_ft": 2600, "visibility_sm": 2.5}, id="M57-6"),
+        pytest.param("24", {"ceiling_ft": 2600, "visibility_sm": 2.5}, id="M57-24"),
+    ],
+)
+def test_vcoa_minimums_with_a_space_after_the_hyphen(runway: str, minimums: dict[str, Any]) -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_M57).get(runway) == minimums
+
+
+def test_vcoa_minimums_with_a_comma_before_for() -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_CMY).get("19") == {"ceiling_ft": 1100, "visibility_sm": 2.5}
+
+
+def test_vcoa_minimums_with_and_for_the_hyphen() -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_LMO).get("29") == {"ceiling_ft": 7300, "visibility_sm": 3}
+
+
+def test_vcoa_minimums_with_a_hyphenated_slash_fraction() -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_VKS).get("1") == {"ceiling_ft": 900, "visibility_sm": 2.5}
+
+
+@pytest.mark.parametrize(
+    ("text", "runway", "minimums"),
+    [
+        pytest.param(TAKEOFF_MINIMUMS_IPT, "9", {"ceiling_ft": 2800, "visibility_sm": 3}, id="IPT-9"),
+        pytest.param(TAKEOFF_MINIMUMS_IPT, "12", {"ceiling_ft": 2800, "visibility_sm": 3}, id="IPT-12"),
+        pytest.param(TAKEOFF_MINIMUMS_IPT, "27", {"ceiling_ft": 2800, "visibility_sm": 3}, id="IPT-27"),
+        pytest.param(TAKEOFF_MINIMUMS_IPT, "30", {"ceiling_ft": 2800, "visibility_sm": 3}, id="IPT-30"),
+        pytest.param(TAKEOFF_MINIMUMS_12V, "7", {"ceiling_ft": 1900, "visibility_sm": 3}, id="12V-7"),
+        pytest.param(TAKEOFF_MINIMUMS_12V, "25", {"ceiling_ft": 1900, "visibility_sm": 3}, id="12V-25"),
+    ],
+)
+def test_vcoa_minimums_without_for(text: str, runway: str, minimums: dict[str, Any]) -> None:
+    assert odps.vcoa_minimums_by_runway(text).get(runway) == minimums
+
+
+@pytest.mark.parametrize(
+    ("runway", "minimums"),
+    [
+        pytest.param("18", {"ceiling_ft": 3400, "visibility_sm": 3}, id="BML-18"),
+        pytest.param("36", {"ceiling_ft": 3400, "visibility_sm": 3}, id="BML-36"),
+    ],
+)
+def test_vcoa_minimums_with_or_vcoa(runway: str, minimums: dict[str, Any]) -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_BML).get(runway) == minimums
+
+
+@pytest.mark.parametrize("runway", ["13", "31"])
+def test_vcoa_minimums_with_singular_condition(runway: str) -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_W99).get(runway) == {"ceiling_ft": 2400, "visibility_sm": 3}
+
+
+@pytest.mark.parametrize("runway", ["5", "23"])
+def test_vcoa_minimums_with_for_a_climb(runway: str) -> None:
+    assert odps.vcoa_minimums_by_runway(TAKEOFF_MINIMUMS_SHN).get(runway) == {"ceiling_ft": 1500, "visibility_sm": 2.5}
+
+
+# --- a fix at the crossing of two radials --------------------------------------------------------
+
+RNM_9 = (
+    "Rwy 9, climb via heading 088\u00b0 to 4000, then climbing left turn via heading 330\u00b0 and JLI VORTAC "
+    "R-263/OCN VORTAC R-083 to ROBNN INT before proceeding on course, or for climb in visual conditions, cross Ramona "
+    "airport at or above 5000 before proceeding on course. When executing VCOA, notify ATC prior to departure."
+)
+
+
+def test_two_radials_crossing_at_a_fix_flies_the_first_radial_to_the_fix() -> None:
+    clause = odps.parse_clause("9", RNM_9, None, None)
+    assert clause["status"] == "parsed", clause["unparsed"]
+    assert _compact(clause["legs"]) == [
+        {"type": "VA", "heading": 88, "altitude": _alt(4000)},
+        {"type": "VI", "turn": "L", "heading": 330},
+        {"type": "CF", "course": 263, "fix": {"ident": "ROBNN"}, "navaid": "JLI", "radial": 263},
+    ]
+
+
 # --- alternatives and takeoff-minimum notes ---------------------------------------------------------------------
 # Texts copied from the cycle 2612 extractor output of AK-1 (BIG, CDB, YAK, 7KA), NE-1 (DDH) and NE-3 (NHK).
 

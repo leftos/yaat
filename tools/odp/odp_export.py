@@ -55,6 +55,7 @@ FULL_CIRCLE = 360
 HALF_CIRCLE = 180
 EARTH_RADIUS_NM = 3440.065
 NAVAID_AT_FIX_NM = 0.01  # a fix this close to the navaid is the navaid: flown inbound
+OFF_RADIAL_DEGREES = 5  # a fix further than this off its radial is reported off-radial
 DIRECTION_CUE = re.compile(  # what the parser reads after a radial: "R-061 inbound", "R- 350 (V-23) southbound", "radial 231 northeast bound"
     rf"(?<![\w]){grammar._radial('r')}(?:\s*\({grammar.AIRWAY}\))?\s+(?:inbound|outbound|{grammar.DIRECTION_WORD}(?:\s?bound)?)(?![\w])",
     re.IGNORECASE,
@@ -93,6 +94,7 @@ class CourseCheck:
     new: int
     missing: str | None = None
     vcoa: bool = False
+    off_radial: int | None = None
 
 
 def _bearing(start: nasr.Position, end: nasr.Position) -> float:
@@ -153,6 +155,36 @@ def intercept_course(leg: dict[str, Any], previous: str | None, airport: str, lo
     return inbound if along(previous_at) > along(fix_at) else radial
 
 
+def radial_offset(leg: dict[str, Any], airport: str, lookup: nasr.Nasr) -> float | None:
+    """How many degrees the navaid-to-fix bearing differs from the radial's true bearing; None when not measurable.
+
+    The radial's true bearing is the magnetic radial plus the navaid's NASR MAG_VARN (east positive). A leg to the
+    navaid itself, a fix within 0.01 NM of it, or a navaid with no published variation has no measurable offset.
+
+    Args:
+        leg: The leg record, with `navaid`, `radial` and `fix.ident`.
+        airport: The departure airport's FAA ident; its position also picks among same-ident navaids and fixes.
+        lookup: The NASR tables.
+
+    Returns:
+        The unsigned difference in degrees, or None when there is nothing to compare.
+
+    Raises:
+        NoPositionError: NASR has no position for the airport, the navaid or the fix.
+    """
+    if leg["fix"]["ident"] == leg["navaid"]:
+        return None
+    airport_at = _position(lookup.airport_position(airport), airport)
+    navaid_at = _position(lookup.navaid_position(leg["navaid"], airport_at), leg["navaid"])
+    fix_at = _position(lookup.fix_position(leg["fix"]["ident"], airport_at), leg["fix"]["ident"])
+    variation = lookup.navaid_variation(leg["navaid"], airport_at)
+    if (variation is None) or (_distance(navaid_at, fix_at) < NAVAID_AT_FIX_NM):
+        return None
+    expected = (leg["radial"] + variation) % FULL_CIRCLE
+    difference = abs(_bearing(navaid_at, fix_at) - expected) % FULL_CIRCLE
+    return min(difference, FULL_CIRCLE - difference)
+
+
 def _is_intercept(leg: dict[str, Any]) -> bool:
     return (leg["type"] == "CF") and bool(leg["navaid"]) and (leg["radial"] is not None) and bool((leg["fix"] or {}).get("ident"))
 
@@ -162,11 +194,36 @@ def has_direction_cue(leg: dict[str, Any]) -> bool:
     return DIRECTION_CUE.search(leg.get("source") or "") is not None
 
 
+def _off_radial_check(leg: dict[str, Any], check: CourseCheck, lookup: nasr.Nasr) -> CourseCheck | None:
+    """The off-radial check of a direction-cued leg, when its fix lies over OFF_RADIAL_DEGREES off its radial."""
+    try:
+        offset = radial_offset(leg, check.airport, lookup)
+    except NoPositionError:
+        return None
+    if (offset is None) or (offset <= OFF_RADIAL_DEGREES):
+        return None
+    return replace(check, off_radial=round(offset))
+
+
+def _checked_leg(leg: dict[str, Any], previous: str | None, check: CourseCheck, lookup: nasr.Nasr) -> CourseCheck:
+    """The check of a leg without a direction cue: its off-radial offset, or the intercept course it sets, or the missing ident."""
+    try:
+        offset = radial_offset(leg, check.airport, lookup)
+        if (offset is not None) and (offset > OFF_RADIAL_DEGREES):
+            return replace(check, off_radial=round(offset))
+        leg["course"] = intercept_course(leg, previous, check.airport, lookup)
+        return replace(check, new=leg["course"])
+    except NoPositionError as error:
+        return replace(check, missing=error.ident)
+
+
 def check_courses(legs: list[dict[str, Any]], airport: str, runway: str, lookup: nasr.Nasr, *, vcoa: bool = False) -> list[CourseCheck]:
     """Set the course of each CF leg along a radial to a fix from NASR positions (see intercept_course).
 
-    A leg whose text gives its direction keeps the parser's course and is not checked. A leg whose positions NASR
-    lacks keeps the parser's course and its check names the missing ident.
+    A leg whose text gives its direction keeps the parser's course and is not course-checked, but its fix is still
+    checked against its radial and reported when it lies more than OFF_RADIAL_DEGREES off. A leg whose fix lies more
+    than OFF_RADIAL_DEGREES off its radial keeps the parser's course and its check records the offset. A leg whose
+    positions NASR lacks keeps the parser's course and its check names the missing ident.
 
     Args:
         legs: The clause's (or its VCOA's) leg records, changed in place; P starts at the airport for each list.
@@ -176,31 +233,40 @@ def check_courses(legs: list[dict[str, Any]], airport: str, runway: str, lookup:
         vcoa: True for the legs of the clause's visual climb over airport, marked so in the report.
 
     Returns:
-        One check per such leg, in leg order.
+        One check per leg without a direction cue, and one per direction-cued leg whose fix lies off its radial, in leg order.
     """
     checks = []
     previous = None
     for leg in legs:
-        if _is_intercept(leg) and (not has_direction_cue(leg)):
+        if _is_intercept(leg):
             check = CourseCheck(airport, runway, leg["fix"]["ident"], leg["navaid"], leg["radial"], leg["course"], leg["course"], vcoa=vcoa)
-            try:
-                leg["course"] = intercept_course(leg, previous, airport, lookup)
-                checks.append(replace(check, new=leg["course"]))
-            except NoPositionError as error:
-                checks.append(replace(check, missing=error.ident))
+            if has_direction_cue(leg):
+                cued = _off_radial_check(leg, check, lookup)
+                if cued is not None:
+                    checks.append(cued)
+            else:
+                checks.append(_checked_leg(leg, previous, check, lookup))
         if (leg["fix"] or {}).get("ident"):
             previous = leg["fix"]["ident"]
     return checks
 
 
 def course_lines(checks: Sequence[CourseCheck]) -> list[str]:
-    """The stderr report: each leg left unchecked, the count line, then each reversed course; a VCOA leg is marked VCOA."""
+    """The stderr report: each leg left unchecked, the count line, then each reversed course and each off-radial leg."""
     missing = [check for check in checks if check.missing is not None]
-    reversed_ = [check for check in checks if (check.missing is None) and (check.new != check.old)]
+    off_radial = [check for check in checks if (check.missing is None) and (check.off_radial is not None)]
+    reversed_ = [check for check in checks if (check.missing is None) and (check.off_radial is None) and (check.new != check.old)]
     return [
         *(f"odp-export: no position for {c.missing} ({c.airport} Rwy {c.runway}{_vcoa_mark(c)}); course left at {c.old}" for c in missing),
-        f"odp-export: {len(checks) - len(missing)} intercept legs checked, {len(reversed_)} course reversed",
+        (
+            f"odp-export: {len(checks) - len(missing) - len(off_radial)} intercept legs checked, {len(reversed_)} course reversed, "
+            f"{len(off_radial)} off-radial"
+        ),
         *(f"  {c.airport} Rwy {c.runway}{_vcoa_mark(c)} CF {c.fix} {c.navaid} R-{c.radial:03d}: {c.old:03d} -> {c.new:03d}" for c in reversed_),
+        *(
+            f"odp-export: {c.airport} Rwy {c.runway}{_vcoa_mark(c)} CF {c.fix} lies {c.off_radial} deg off {c.navaid} R-{c.radial:03d}"
+            for c in off_radial
+        ),
     ]
 
 
@@ -550,8 +616,25 @@ def write_artcc(artcc: str, documents: Sequence[dict[str, Any]], out_dir: Path) 
     return removed
 
 
+def dropped_lines(legs_documents: Iterable[dict[str, Any]], artccs: Sequence[str], lookup: nasr.Nasr) -> list[str]:
+    """One stderr line per NASR ARTCC with airports in the parse output that the run was not asked to write."""
+    chosen = set(artccs)
+    dropped: dict[str, list[str]] = {}
+    seen: set[str] = set()
+    for legs_document in legs_documents:
+        for airport in legs_document["airports"]:
+            ident = airport["ident"]
+            if ident in seen:
+                continue
+            seen.add(ident)
+            artcc = lookup.artcc_of(ident)
+            if artcc not in chosen:
+                dropped.setdefault(artcc or "unknown", []).append(ident)
+    return [f"odp-export: {len(idents)} airports of {artcc} not exported ({', '.join(sorted(idents))})" for artcc, idents in sorted(dropped.items())]
+
+
 def export(legs_documents: Sequence[dict[str, Any]], artccs: Sequence[str], lookup: nasr.Nasr, out_dir: Path) -> list[str]:
-    """Write every named ARTCC's Odps files, print the course checks on stderr and return the summary lines.
+    """Write every named ARTCC's Odps files, report courses and dropped ARTCCs on stderr and return the summary lines.
 
     Args:
         legs_documents: The parse command's `.legs.json` documents of one cycle.
@@ -564,10 +647,12 @@ def export(legs_documents: Sequence[dict[str, Any]], artccs: Sequence[str], look
     """
     lines = []
     checks: list[CourseCheck] = []
-    for artcc, documents in documents_by_artcc(legs_documents, list(dict.fromkeys(artccs)), lookup, checks).items():
+    requested = list(dict.fromkeys(artccs))
+    for artcc, documents in documents_by_artcc(legs_documents, requested, lookup, checks).items():
         lines.extend(summary_lines(artcc, documents))
         lines.extend(write_artcc(artcc, documents, out_dir))
-    print("\n".join(course_lines(checks)), file=sys.stderr)
+    report = [*course_lines(checks), *dropped_lines(legs_documents, requested, lookup)]
+    print("\n".join(report), file=sys.stderr)
     return lines
 
 

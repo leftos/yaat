@@ -32,7 +32,7 @@ FULL_CIRCLE = 360
 QUARTER_CIRCLE = 90
 APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'"})
 Position = tuple[float, float]  # latitude, longitude in decimal degrees
-Located = tuple[Position, str]  # a position and its NAV_TYPE ("" for airports and fixes)
+Located = tuple[Position, str, float | None]  # a position, its NAV_TYPE ("" for airports and fixes), magnetic variation
 VOR_FAMILY = frozenset({"VOR", "VORTAC", "VOR/DME", "TACAN"})  # the navaids that have radials
 
 
@@ -94,18 +94,31 @@ def _rows(source: Path, table: str) -> Iterator[dict[str, str]]:
         yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline=""))
 
 
-def _positions(rows: Iterable[dict[str, str]], key: str) -> dict[str, list[Located]]:
+def _variation(row: dict[str, str], hemis_key: str) -> float | None:
+    """The row's magnetic variation in degrees, east positive; None when blank or with no E/W hemisphere."""
+    text, hemis = (row.get("MAG_VARN") or "").strip(), (row.get(hemis_key) or "").strip().upper()
+    if not text or hemis not in {"E", "W"}:
+        return None
+    return -float(text) if hemis == "W" else float(text)
+
+
+def _positions(rows: Iterable[dict[str, str]], key: str, hemis_key: str) -> dict[str, list[Located]]:
     positions: dict[str, list[Located]] = {}
     for row in rows:
         latitude, longitude = row["LAT_DECIMAL"].strip(), row["LONG_DECIMAL"].strip()
         if latitude and longitude:
-            positions.setdefault(row[key].strip(), []).append(((float(latitude), float(longitude)), (row.get("NAV_TYPE") or "").strip()))
+            variation = _variation(row, hemis_key)
+            positions.setdefault(row[key].strip(), []).append(((float(latitude), float(longitude)), (row.get("NAV_TYPE") or "").strip(), variation))
     return positions
 
 
-def _nearest(rows: Sequence[Located], near: Position) -> Position | None:
+def _nearest_row(rows: Sequence[Located], near: Position) -> Located | None:
     scale = math.cos(math.radians(near[0]))  # a degree of longitude is shorter than one of latitude
-    nearest = min(rows, key=lambda row: (row[0][0] - near[0]) ** 2 + ((row[0][1] - near[1]) * scale) ** 2, default=None)
+    return min(rows, key=lambda row: (row[0][0] - near[0]) ** 2 + ((row[0][1] - near[1]) * scale) ** 2, default=None)
+
+
+def _nearest(rows: Sequence[Located], near: Position) -> Position | None:
+    nearest = _nearest_row(rows, near)
     return None if nearest is None else nearest[0]
 
 
@@ -227,9 +240,9 @@ class Nasr:
         airports = list(_rows(source, "APT_BASE.csv"))
         self._artcc = {row["ARPT_ID"].strip(): row["RESP_ARTCC_ID"].strip() for row in airports}
         self._icao = {row["ICAO_ID"].strip(): row["ARPT_ID"].strip() for row in airports if row["ICAO_ID"].strip()}
-        self._airports = _positions(airports, "ARPT_ID")
-        self._navaids = _positions(_rows(source, "NAV_BASE.csv"), "NAV_ID")
-        self._fixes = _positions(_rows(source, "FIX_BASE.csv"), "FIX_ID")
+        self._airports = _positions(airports, "ARPT_ID", "MAG_HEMIS")
+        self._navaids = _positions(_rows(source, "NAV_BASE.csv"), "NAV_ID", "MAG_VARN_HEMIS")
+        self._fixes = _positions(_rows(source, "FIX_BASE.csv"), "FIX_ID", "MAG_VARN_HEMIS")
         self.artccs = frozenset(artcc for artcc in self._artcc.values() if artcc)
         self._segments = list(_rows(source, "AWY_SEG_ALT.csv"))
         self._departures = list(_rows(source, "DP_BASE.csv"))
@@ -256,6 +269,19 @@ class Nasr:
             The position, or None.
         """
         return _nearest(_radial_sources(self._navaids.get(ident, [])), near)
+
+    def navaid_variation(self, ident: str, near: Position) -> float | None:
+        """The magnetic variation (degrees, east positive) of the VOR-family navaid `near` picks among several; None when blank.
+
+        Args:
+            ident: The navaid ident, e.g. "PXN".
+            near: The position that picks among several rows, the departure airport's.
+
+        Returns:
+            The signed variation, or None when NASR gives none.
+        """
+        row = _nearest_row(_radial_sources(self._navaids.get(ident, [])), near)
+        return None if row is None else row[2]
 
     def fix_position(self, ident: str, near: Position) -> Position | None:
         """A fix's position, or a navaid's when no fix has the ident; of several rows, the one nearest `near`.
