@@ -949,7 +949,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (36/63 done)
+### 1 Defects (37/63 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -976,7 +976,6 @@
 - [ ] YAAT-3855 A direct to a STAR fix published for both parallel runways can be refused as not programmed
 - [ ] YAAT-3859 A DSR given on the SID also silences the published speeds of the arrival
 - [ ] YAAT-3910 An ODP climb hold cleared by a command block records its fix as passed even when the block holds a CFIX there; an unresolvable ODP leg fix is dropped silently
-- [ ] YAAT-3913 The ODP parser reads 'A R-nnn/B R-mmm to FIX' as one radial, and the export never checks a fix lies on its radial
 
 ### 2 Refinements and rulings (3/24 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1010,7 +1009,7 @@
 - [ ] YAAT-2723 Descent planner: spend each slowdown allowance at its own ceiling, not at top of descent
 - [ ] YAAT-2724 Compound "cross X at Y, descend and maintain Z" should be pilot's discretion until X
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
-- [ ] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
+- [/] YAAT-3918 Code the textual ODPs for every TPP region and review the non-ZOA legs (YAAT-3884 part D) · release vNext
 
 ## STT tuning
 
@@ -1432,7 +1431,7 @@
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
 
-### 2 Refinements and rulings (6/32 done)
+### 2 Refinements and rulings (7/32 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1456,7 +1455,6 @@
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
 - [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
-- [/] YAAT-3912 The push planner's taxi-out check judges only the turn toward the alley's usual taxi-out, not either direction · release vNext
 - [/] YAAT-3914 A push freezes for good beside an aircraft that finished its own push alongside (KSFO F6 with F7 pushed together) · release vNext
 
 ### 3 Hygiene and tests (6/15 done)
@@ -1473,6 +1471,8 @@
 ### No milestone
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
+- [ ] YAAT-3923 The push taxi-out check's stand-in route can start from the other lane end than a live TAXI on a bent lane
+- [ ] YAAT-3924 Planner and runtime push turns end at different positions (step-size drift ~1.5 ft), so a thin-margin plan can still stall
 
 ## Ground commands: grammar and readbacks
 
@@ -1937,6 +1937,7 @@
 - [ ] YAAT-3668 Audit UI tests that assert navdata not loaded right after new MainViewModel (startup load race)
 - [ ] YAAT-3677 Drop the redundant per-class EnsureRealAircraftData calls in Yaat.Server.Tests now that ModuleInit loads the tables
 - [ ] YAAT-3703 Format interpolated instructor-facing numbers invariantly where CA1305 cannot see them
+- [ ] YAAT-3921 TickPerformanceRegressionTests allocation baseline fails on Windows at main (495 KB vs 472 KB limit)
 
 ## Docs, agent tooling and repo hygiene
 
@@ -2066,6 +2067,7 @@
 - [ ] YAAT-3743 Occupied-runway go-around misses a turning-off tail still over the centreline
 - [ ] YAAT-3869 Solo plain-language direct to several fixes may send only the first fix
 - [ ] YAAT-3919 Active-runways prompt pre-fills D86 with a value the server refuses as not a runway (S3-FAT-7)
+- [ ] YAAT-3922 Parse every terminal command's altitude through one shared altitude parser · release vNext+1
 
 ## Design files
 
