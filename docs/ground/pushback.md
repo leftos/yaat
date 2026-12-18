@@ -657,6 +657,19 @@ The segments have no width, so a modelled 25 ft is about 19 ft of skin clearance
 
 This replaces the half-wingspan lateral test for these pairs, which compared the room along a straight line against two half-spans and so held a straight push whose neighbour sat beside the tail (issue #222 at OAK gates 25/26) while being blind to a turn that swings the tail into a neighbour further along. Movers, shadows and the give-way-to-pushback arbitration are unchanged — see [conflict-and-visual-detection.md](../conflict-and-visual-detection.md).
 
+## A taxier yields to a tow — `GroundConflictDetector.TaxierPastTow.cs`
+
+The mirror of the outline rule: a taxiing aircraft yields to a tug move (a pull or a push under way or stopped partway, judged along its remaining path to its end pose, and an aircraft resting where its tow ended) whose path its turn would foul. `JudgeTaxierPastTow` sweeps the taxier's whole outline along its route ahead (the arc or pivot of its turn included) against the tow's poses, and holds it before the turn at the last clear point so the outline keeps the 24.5 ft wingtip floor from the tow and its path (the pair's floor, as in the outline rule above).
+
+The wait runs one way: the tug's own stop or yield against a taxier holding for it lifts, so the tow finishes first. A taxier already rolling inside its turn is never braked by this rule. The tows a taxier held for in the last pass are `AircraftGroundOps.TaxierHeldFor`, snapshotted, so a taxier at rest that was holding for a tow stays held while its own pose fouls the tow's path.
+
+A tow's outline check also holds the tow short of a taxier at rest held inside its floor (`TaxierHeldInsideTowFloor`). That pair stops both sides, and `NeedsSingleHolder` keeps `ResolveCrossing` from releasing one: both stay held until the controller acts.
+
+**Warnings.** One amber/RPO note each, once per tow:
+
+- The tow is at rest at a named end spot and the turn cannot clear it: "UAL300 holding short of A, unable to pass traffic at spot 5A" ("holding on A" when the taxier is already on A).
+- The taxier has been held 60 s by a tow that stalls partway (`AircraftGroundOps.TowHoldElapsedSeconds`, counted by `FlightPhysics.UpdateTaxierTowHoldTimer`), by a plain push at rest with no end spot, or is in the standoff above: "UAL300 holding short of A, unable to pass traffic under tow off D4", or "... under tow" when the tow did not start at a stand (`AircraftGroundOps.TowedFromStand`, recorded when the tug move is installed and kept by a redirect of a tow under way).
+
 ## Writing a push brief
 
 A brief for pushback or tug-move work cites the rules above by section and quotes a probe for every gate, spot or route it names; it never states a push's outcome from reasoning alone. Most dispatches that came back underspecified or blocked did so on a premise the planner's rules falsify.

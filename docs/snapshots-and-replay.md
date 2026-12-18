@@ -210,7 +210,7 @@ The aircraft's own `AircraftGroundOps.TaxiEdgeTrail` is `[JsonIgnore]`; this DTO
 
 `AircraftGroundOpsDto.TowWaitsFor`, `TowJudgedNeighbours` and `TowHeldWarnings`
 
-(a push waiting on its stand: the callsigns it waits for, the neighbours its plan judged with their stands, the callsigns already warned about) and `PushbackPhaseDto`'s pending stand change (`ParkingSpotChangeDto`, written only when present, so no change and a change to no stand stay apart) are optional members with no schema bump; the wait's simulated path is never snapshotted and is rebuilt ([ground/pushback.md](ground/pushback.md), A push waiting on its stand).
+(a push waiting on its stand: the callsigns it waits for, the neighbours its plan judged with their stands, the callsigns already warned about) and `PushbackPhaseDto`'s pending stand change (`ParkingSpotChangeDto`, written only when present, so no change and a change to no stand stay apart) are optional members with no schema bump; `AircraftGroundOpsDto.TaxierHeldFor` (the tows a taxier held for in the last ground pass, written only when set), `TowHoldElapsedSeconds` and `TowedFromStand` are additive the same way (a snapshot without them restores an empty set, 0 and null, and the first pass judges the taxier afresh); the wait's simulated path is never snapshotted and is rebuilt ([ground/pushback.md](ground/pushback.md), A push waiting on its stand).
 
 `FollowingPhaseDto` carries the `FOLLOWG` follow's graph state the same additive way, with no schema bump ([ground/navigator.md](ground/navigator.md) § FOLLOWG: driving the follow route):
 

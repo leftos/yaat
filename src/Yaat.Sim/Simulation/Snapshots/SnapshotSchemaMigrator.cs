@@ -589,6 +589,11 @@ public static class SnapshotSchemaMigrator
         // V61 (no bump): DownwindPhaseDto.HoldAltitudeUntilAbeamFt added, the altitude a CVA-built downwind holds until abeam in
         //   place of pattern altitude; written only when set, so an older snapshot reads null and the leg targets pattern altitude.
 
+        // V61 (no bump): AircraftGroundOpsDto.TaxierHeldFor added, the tows a taxier held for in the last ground pass; written only
+        //   when set, so an older snapshot reads null and a taxier inside a tow's floor is judged afresh on the first pass.
+
+        // V61 (no bump): AircraftGroundOpsDto TowHoldElapsedSeconds and TowedFromStand are additive.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

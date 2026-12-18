@@ -124,6 +124,7 @@ public static partial class FlightPhysics
         UpdatePosition(aircraft, deltaSeconds, weather, simTimeSeconds, windPhaseSeconds);
         UpdateCommandQueue(aircraft, deltaSeconds, aircraftLookup, options.SpeedCylinders);
         UpdateGroundStationaryTimer(aircraft, deltaSeconds);
+        UpdateTaxierTowHoldTimer(aircraft, deltaSeconds);
         UpdateGiveWayResume(aircraft, aircraftLookup, deltaSeconds);
         PilotObservationUpdater.Update(aircraft, aircraftLookup, weather, simTimeSeconds, options);
     }

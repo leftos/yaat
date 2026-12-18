@@ -25,6 +25,20 @@ public static partial class FlightPhysics
     }
 
     /// <summary>
+    /// Accumulates the time a taxier has been bound at a stop for a tug move (<see cref="AircraftGroundOps.TowHoldElapsedSeconds"/>):
+    /// runs every tick while the last ground pass bound it at a stop for a tow (<see cref="AircraftGroundOps.TowHoldStopped"/>)
+    /// and it is at or under taxi roll (<see cref="GroundConflictDetector.TaxierRollingKts"/>). The pass that lifts or changes
+    /// the hold resets it.
+    /// </summary>
+    internal static void UpdateTaxierTowHoldTimer(AircraftState aircraft, double deltaSeconds)
+    {
+        if (aircraft.Ground.TowHoldStopped && (aircraft.GroundSpeed <= GroundConflictDetector.TaxierRollingKts))
+        {
+            aircraft.Ground.TowHoldElapsedSeconds += deltaSeconds;
+        }
+    }
+
+    /// <summary>
     /// Releases a direct GIVEWAY hold once the target is no longer in the way. The release is decided by where the two taxi
     /// routes meet (<see cref="GroundConflictDetector.GiveWayRouteVerdictOf(AircraftState, AircraftState)"/>, over the whole of
     /// both routes): at a node where they meet across each other, or, for a target running head-on along ours, decided at the

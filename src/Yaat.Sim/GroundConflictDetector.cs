@@ -26,7 +26,9 @@
 //     Resolved to one-holds-one-goes (ResolveCrossing): an aircraft on the
 //     runway surface has priority; a yielder keeps its route-based closing
 //     pin even when stopped (no self-pin crawl); if both would stop,
-//     ChooseMutualStopHolder picks the holder: a live-traffic shadow is never
+//     ChooseMutualStopHolder picks the holder, except a taxier held inside the
+//     floor of the other's tow (NeedsSingleHolder), where both stay held until
+//     the controller acts. The holder: a live-traffic shadow is never
 //     held; the aircraft with the other clearly more dead ahead holds;
 //     otherwise a FOLLOWG follower facing an aircraft that is not following
 //     keeps its place and the other holds; else the aircraft with the other on
@@ -303,6 +305,7 @@ public static partial class GroundConflictDetector
         _crossingStopCurveCarried = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
         _crossingStopCurveBoundTravel = new Dictionary<AircraftState, double>(ReferenceEqualityComparer.Instance);
         _brakedLastPass = new HashSet<AircraftState>(ReferenceEqualityComparer.Instance);
+        OpenTaxierPastTowPass();
         diagnosticLog = BuildDiagnosticSink(diagnosticLog);
         ResetGroundState(aircraft, deltaSeconds);
         HoldAircraftWaitingOnStands(aircraft);
@@ -334,6 +337,7 @@ public static partial class GroundConflictDetector
 
         RecordDetectorBraking(aircraft);
         ZeroLapsedBoundClosureTravel(aircraft);
+        CloseTaxierPastTowPass(aircraft);
         _tugRunContinuations = null;
         _runwayRanks = null;
         _crossingStopCurveCarried = null;
@@ -1529,7 +1533,8 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
-        if (distFt > PushbackBufferFt)
+        // A taxier holding before its turn for this push takes its hold, and the push owes it nothing.
+        if (TryHoldTaxierForPush(a, b, distFt, diagnosticLog) || (distFt > PushbackBufferFt))
         {
             return null;
         }
@@ -2007,7 +2012,13 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
-        if (IsParkedOrHeld(other.Aircraft))
+        // A taxier holding for this push is never yielded to: the push goes on and the taxier waits (one-way wait).
+        if (TaxierHoldsForTow(other.Aircraft, pusher))
+        {
+            return;
+        }
+
+        if (IsParkedOrHeld(other.Aircraft) || TaxierHeldInsideTowFloor(other.Aircraft, pusher))
         {
             if (ComputeClosingLimit(pusher, pushDir, other.Aircraft, other.State, distFt, diagnosticLog) is { } closing)
             {
@@ -2088,6 +2099,12 @@ public static partial class GroundConflictDetector
         Action<string>? diagnosticLog
     )
     {
+        // A taxier against a tug move is judged by its swept outline first: the obstacle may lie behind or abeam it.
+        if (JudgeTaxierPastTow(mover, obstacle, diagnosticLog) is { } verdict)
+        {
+            return verdict.Limit;
+        }
+
         var pair = new ClosingPair(mover, mover.Position, moveDir, obstacle, obstacleState, distFt);
         if (!IsClosing(pair, diagnosticLog))
         {
@@ -2436,11 +2453,14 @@ public static partial class GroundConflictDetector
     }
 
     /// <summary>
-    /// The tug move <paramref name="mover"/> is flying, when <paramref name="obstacle"/> is a parked or held aircraft
-    /// the outline rule (<see cref="TugMoveFoulsParkedAt"/>) judges it against; null otherwise.
+    /// The tug move <paramref name="mover"/> is flying, when <paramref name="obstacle"/> is a parked or held aircraft, or a
+    /// taxier at rest held for this tow inside the floor of its path (<see cref="TaxierHeldInsideTowFloor"/>), that the outline
+    /// rule (<see cref="TugMoveFoulsParkedAt"/>) judges it against; null otherwise.
     /// </summary>
     private static PushbackPhase? TugMoveAgainstParked(AircraftState mover, AircraftState obstacle) =>
-        (mover.Phases?.CurrentPhase is PushbackPhase tugMove) && IsParkedOrHeld(obstacle) ? tugMove : null;
+        (mover.Phases?.CurrentPhase is PushbackPhase tugMove) && (IsParkedOrHeld(obstacle) || TaxierHeldInsideTowFloor(obstacle, mover))
+            ? tugMove
+            : null;
 
     /// <summary>
     /// An aircraft a forced tow does not stop for: on its stand (<see cref="StandPresence.IsStillOnStand"/>), pushed but not yet moved
@@ -2777,6 +2797,7 @@ public static partial class GroundConflictDetector
     )
     {
         ShowParkedHolderYield(mover, obstacle, result.Limit);
+        NoteTaxierPastTowHold(mover, obstacle, result.Limit);
         ApplyMinLimit(mover, result.Limit, new LimitCause(result.Reason, obstacle, distFt, result.RoomFt, result.Closure));
     }
 
@@ -2895,7 +2916,8 @@ public static partial class GroundConflictDetector
     /// closing direction — they remain passable obstacles.</item>
     /// <item>If both would have to stop for each other (a crossing collision course),
     /// pick ONE holder (<see cref="ChooseMutualStopHolder"/>) and let the other proceed,
-    /// instead of stopping both into a slow-motion gridlock.</item>
+    /// instead of stopping both into a slow-motion gridlock, except a taxier held inside the floor of the other's tow
+    /// (<see cref="NeedsSingleHolder"/>), where both stay held until the controller acts.</item>
     /// </list>
     /// </summary>
     private static void ResolveCrossing(
@@ -2931,7 +2953,7 @@ public static partial class GroundConflictDetector
                 + $"→limit={limitForB?.Limit.ToString("F1", CultureInfo.InvariantCulture) ?? "null"} dist={distFt:F0}ft"
         );
 
-        if (limitForA is { Limit: <= 0 } && limitForB is { Limit: <= 0 })
+        if (NeedsSingleHolder(a, limitForA, b, limitForB, diagnosticLog))
         {
             // Hold one so the other proceeds instead of a mutual deadlock; ChooseMutualStopHolder picks
             // which. closeDirA/closeDirB are non-null here (a <= 0 limit was computed from each).
@@ -2959,6 +2981,44 @@ public static partial class GroundConflictDetector
         {
             ResolveHeadOn(a, a.TrueHeading.Degrees, b, b.TrueHeading.Degrees, distFt, arbitrate: routesKnown);
         }
+    }
+
+    /// <summary>
+    /// Whether a crossing pair that stops both sides (each limit at or under 0 kt) needs
+    /// <see cref="ChooseMutualStopHolder"/> to pick one holder and release the other. Not when one side is a taxier held
+    /// inside the floor of the other's tow (<see cref="TaxierHeldInsideTowFloor"/>): both stay held, each by its own limit,
+    /// until the controller acts, so the floor is never broken.
+    /// </summary>
+    /// <param name="a">One aircraft of the pair.</param>
+    /// <param name="limitForA">The closing limit for <paramref name="a"/>, if any.</param>
+    /// <param name="b">The other aircraft of the pair.</param>
+    /// <param name="limitForB">The closing limit for <paramref name="b"/>, if any.</param>
+    /// <param name="diagnosticLog">Receives the both-held line, when given.</param>
+    /// <returns>True when both limits stop their aircraft and neither is a taxier held inside the other's tow floor.</returns>
+    private static bool NeedsSingleHolder(
+        AircraftState a,
+        (double Limit, string Reason, double? RoomFt, StopClosure Closure)? limitForA,
+        AircraftState b,
+        (double Limit, string Reason, double? RoomFt, StopClosure Closure)? limitForB,
+        Action<string>? diagnosticLog
+    )
+    {
+        if ((limitForA is not { Limit: <= 0 }) || (limitForB is not { Limit: <= 0 }))
+        {
+            return false;
+        }
+
+        (AircraftState Taxier, AircraftState Tow)? held =
+            TaxierHeldInsideTowFloor(a, b) ? (a, b)
+            : TaxierHeldInsideTowFloor(b, a) ? (b, a)
+            : null;
+        if (held is not { } pair)
+        {
+            return true;
+        }
+
+        diagnosticLog?.Invoke($"  [Crossing] both held: {pair.Taxier.Callsign} inside {pair.Tow.Callsign}'s floor");
+        return false;
     }
 
     /// <summary>

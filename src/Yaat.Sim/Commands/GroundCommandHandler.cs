@@ -7920,7 +7920,8 @@ public static partial class GroundCommandHandler
     /// push-off when the aircraft was parked, and only that move carries the tow's amendment; every move carries
     /// <see cref="TugTow.KeptPlan"/>. A move ending on a stand parks the aircraft there; one ending on a ramp spot
     /// holds with no parking spot — the stand it left is behind it; one ending anywhere else holds and leaves the
-    /// parking spot as it was.
+    /// parking spot as it was. Records the stand the tow came from (<see cref="AircraftGroundOps.TowedFromStand"/>) unless a
+    /// tow is already under way, a redirect of the same physical tow keeping the stand it had.
     /// </summary>
     /// <param name="aircraft">The aircraft to move.</param>
     /// <param name="groundLayout">The airport's ground layout, or null.</param>
@@ -7937,6 +7938,7 @@ public static partial class GroundCommandHandler
     {
         TugTerminus terminus = tow.Terminus;
         bool atStand = StartsOnOwnStand(aircraft);
+        bool redirectingTow = aircraft.Phases?.CurrentPhase is PushbackPhase or TugReleasePhase;
         bool waitedToTaxi = StandPresence.WaitsOnStand(aircraft);
         bool callsAfterThisPush = InitialCallupCall.BeforeTow(aircraft, atStand, terminus.Kind == TugTerminusKind.Spot ? terminus.Name : null);
         TugRowAnchor? rowAnchor =
@@ -7965,6 +7967,11 @@ public static partial class GroundCommandHandler
         aircraft.Ground.SetTowJudgedNeighbours(plan.JudgedNeighbours);
         aircraft.Ground.SetTowWaitsFor(WaitedFor(plan));
         LogForcedOverrides(aircraft, plan);
+        if (!redirectingTow)
+        {
+            aircraft.Ground.TowedFromStand = atStand ? aircraft.Ground.ParkingSpot : null;
+        }
+
         SetParkingSpotAtEnd(aircraft, terminus, atStand);
         if (Log.IsEnabled(LogLevel.Debug))
         {

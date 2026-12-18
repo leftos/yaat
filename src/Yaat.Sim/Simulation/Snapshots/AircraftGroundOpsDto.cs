@@ -100,6 +100,27 @@ public sealed class AircraftGroundOpsDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? TowHeldWarnings { get; init; }
 
+    /// <summary>
+    /// The callsigns of the tug-moved aircraft the taxier held for in the last ground conflict pass, in order; null when there
+    /// are none. Optional — earlier snapshots restore none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? TaxierHeldFor { get; init; }
+
+    /// <summary>
+    /// Seconds the taxier has been held for a tug move while at rest; optional — earlier snapshots restore 0. Written only when
+    /// non-zero, so a snapshot with no held taxier is byte-identical to one taken before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double TowHoldElapsedSeconds { get; init; }
+
+    /// <summary>
+    /// The stand the tow came from, recorded when its tug move is installed; optional — earlier snapshots restore null. Written only
+    /// when set, so a snapshot of an aircraft no tow has moved is byte-identical to one taken before the field existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TowedFromStand { get; init; }
+
     public required double ConflictBreakRemainingSeconds { get; init; }
     public double? SpeedLimit { get; init; }
 

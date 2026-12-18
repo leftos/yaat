@@ -201,6 +201,32 @@ public class AircraftGroundOps
     public void SetTowHeldWarnings(IEnumerable<string> callsigns) => TowHeldWarnings = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The callsigns of the tug-moved aircraft this taxier held for in the last <see cref="GroundConflictDetector"/> pass, ignoring
+    /// case: a taxier at rest that was holding for a tow stays held while its own pose fouls that tow's path. Written by the pass
+    /// that applied the holds; a snapshot carries it (<see cref="AircraftGroundOpsDto.TaxierHeldFor"/>).
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string> TaxierHeldFor { get; private set; } = FrozenSet<string>.Empty;
+
+    /// <summary>Sets <see cref="TaxierHeldFor"/>, frozen once here.</summary>
+    /// <param name="callsigns">The tows the taxier held for; empty for none.</param>
+    public void SetTaxierHeldFor(IEnumerable<string> callsigns) => TaxierHeldFor = callsigns.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Seconds this taxier has been held for a tug move at a stop, accumulated each tick by
+    /// <see cref="FlightPhysics.UpdateTaxierTowHoldTimer"/> while <see cref="TowHoldStopped"/> and reset by the ground pass that
+    /// lifts the hold or changes the tow. A taxier held long enough tells the controller once that it cannot pass the tow
+    /// (<see cref="GroundConflictDetector"/>).
+    /// </summary>
+    public double TowHoldElapsedSeconds { get; set; }
+
+    /// <summary>
+    /// Whether the last ground pass bound this taxier at a stop for a tow (<see cref="GroundConflictDetector"/>): the ticks
+    /// <see cref="FlightPhysics.UpdateTaxierTowHoldTimer"/> counts. Recomputed every pass; not snapshotted.
+    /// </summary>
+    internal bool TowHoldStopped { get; set; }
+
+    /// <summary>
     /// The row clearances the tow under way has measured against its neighbours, reused tick after tick by
     /// <see cref="GroundConflictDetector"/> and forgotten when <see cref="TowRowAnchor"/> changes. Not snapshotted: each is
     /// a pure function of its inputs, measured again after a restore.
@@ -384,6 +410,13 @@ public class AircraftGroundOps
     public string? PushEndSpot { get; set; }
 
     /// <summary>
+    /// The stand the aircraft's current or last tow started on, set when the tug move is installed
+    /// (GroundCommandHandler.InstallTugMove); null for a tow that did not start on a stand; a redirect of a tow under way keeps
+    /// it. Named in the taxier's notice that traffic is under tow off it.
+    /// </summary>
+    public string? TowedFromStand { get; set; }
+
+    /// <summary>
     /// The stop the spawn's timed TAXI preset ends at, recorded at load for an <see cref="InitialCallupPlan.AfterTaxiArrival"/>
     /// aircraft (null otherwise): the after-taxi-arrival call fires only when the aircraft comes to rest there.
     /// </summary>
@@ -531,6 +564,8 @@ public class AircraftGroundOps
                         .Select(n => new TowJudgedNeighbourDto { Callsign = n.Key, StandName = n.Value }),
                 ],
             TowHeldWarnings = TowHeldWarnings.Count == 0 ? null : [.. TowHeldWarnings.Order(StringComparer.Ordinal)],
+            TaxierHeldFor = TaxierHeldFor.Count == 0 ? null : [.. TaxierHeldFor.Order(StringComparer.Ordinal)],
+            TowHoldElapsedSeconds = TowHoldElapsedSeconds,
             ConflictBreakRemainingSeconds = ConflictBreakRemainingSeconds,
             SpeedLimit = SpeedLimit,
             AutoYieldTarget = AutoYieldTarget,
@@ -550,6 +585,7 @@ public class AircraftGroundOps
             PushedBackFrom = PushedBackFrom,
             VfrDepartureDirection = VfrDepartureDirection,
             PushEndSpot = PushEndSpot,
+            TowedFromStand = TowedFromStand,
             PresetTaxiStop = PresetTaxiStop?.ToSnapshot(),
             AwaitingTaxiInCall = AwaitingTaxiInCall,
             ReleasedToGround = ReleasedToGround,
@@ -591,6 +627,8 @@ public class AircraftGroundOps
             TowWaitsFor = (dto.TowWaitsFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             TowJudgedNeighbours = dto.TowJudgedNeighbours?.ToFrozenDictionary(n => n.Callsign, n => n.StandName, StringComparer.OrdinalIgnoreCase),
             TowHeldWarnings = (dto.TowHeldWarnings ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TaxierHeldFor = (dto.TaxierHeldFor ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            TowHoldElapsedSeconds = dto.TowHoldElapsedSeconds,
             ConflictBreakRemainingSeconds = dto.ConflictBreakRemainingSeconds,
             SpeedLimit = dto.SpeedLimit,
             AutoYieldTarget = dto.AutoYieldTarget,
@@ -610,6 +648,7 @@ public class AircraftGroundOps
             PushedBackFrom = dto.PushedBackFrom,
             VfrDepartureDirection = dto.VfrDepartureDirection,
             PushEndSpot = dto.PushEndSpot,
+            TowedFromStand = dto.TowedFromStand,
             PresetTaxiStop = dto.PresetTaxiStop is { } presetTaxiStop ? PresetTaxiStop.FromSnapshot(presetTaxiStop) : null,
             AwaitingTaxiInCall = dto.AwaitingTaxiInCall,
             ReleasedToGround = dto.ReleasedToGround,

@@ -4,10 +4,12 @@
 
 ### Added
 
+- A taxiing aircraft held by traffic under tow tells the RPO once: at once when the tow sits at its spot, after a minute otherwise.
 - Unticking a favorite's "Show on bar", in its right-click edit menu or the Favorites Editor, keeps it in the Favorites Panel but off the bar.
 
 ### Fixed
 
+- A taxiing aircraft whose turn would pass too close to an aircraft under tow holds before the turn and lets the tow finish first.
 - A push with an aircraft in its path now waits at the gate, reads "waiting to push", and starts once the path clears.
 - A plain PUSH beside a parked aircraft pushes further back when that lets it taxi out, notes "(taxi out blocked by …)" otherwise, and never stalls partway.
 - TAXI after a push beside a parked aircraft no longer reports the taxiway unreachable when it can start from another nearby point.
