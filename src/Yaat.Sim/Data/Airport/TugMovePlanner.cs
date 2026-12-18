@@ -2001,23 +2001,29 @@ internal sealed class TugPlanBuilder
 
     /// <summary>
     /// Notes an aircraft at its stand as passed close in place of held short of; when the taxi out is already noted as blocked by
-    /// it (<see cref="TugTaxiOutBlockedWarning"/>), that note stands for both, and the held-short one goes.
+    /// it (<see cref="TugTaxiOutBlockedWarning"/>), the held-short note goes and the passes-close note goes just before the
+    /// taxi-out one, so the answer carries both.
     /// </summary>
     private static void NotePassedClose(List<TugPlanWarning> warnings, TugPassesCloseWarning close, string callsign)
     {
         int held = warnings.FindIndex(w => (w is TugPassesNeighbourWarning passes) && (passes.Callsign == callsign));
-        bool blocked = warnings.Exists(w => (w is TugTaxiOutBlockedWarning taxiOut) && (taxiOut.Aircraft == close.Aircraft));
-        if (blocked && (held >= 0))
+        if (held >= 0)
         {
             warnings.RemoveAt(held);
         }
-        else if (!blocked && (held < 0))
+
+        int blocked = warnings.FindIndex(w => (w is TugTaxiOutBlockedWarning taxiOut) && (taxiOut.Aircraft == close.Aircraft));
+        if (blocked >= 0)
+        {
+            warnings.Insert(blocked, close);
+        }
+        else if (held >= 0)
+        {
+            warnings.Insert(held, close);
+        }
+        else
         {
             warnings.Add(close);
-        }
-        else if (!blocked)
-        {
-            warnings[held] = close;
         }
     }
 
@@ -2260,8 +2266,9 @@ internal sealed class TugPlanBuilder
 
     /// <summary>
     /// Notes a bare push kept on a faced stop in place of its usual push (<see cref="TryPlanAround"/>) as blocking its own taxi
-    /// out when it does (<see cref="TugTaxiOutBlockedWarning"/>): in place of a held-short or passes-close note for the same
-    /// aircraft, else as a note of its own. Nothing for any other goal (<see cref="TaxiOutLayout"/>), or when the taxi out
+    /// out when it does (<see cref="TugTaxiOutBlockedWarning"/>): in place of a held-short note for the same aircraft, else as
+    /// a note of its own. <see cref="PassedTight"/> then puts the passes-close note back just before it when the push passes
+    /// close, so the answer carries both. Nothing for any other goal (<see cref="TaxiOutLayout"/>), or when the taxi out
     /// clears. <paramref name="goal"/> is the goal as given, not the faced stop planned for it.
     /// </summary>
     private void NoteTaxiOutBlocked(ResolvedTugGoal goal, TugCandidate kept)

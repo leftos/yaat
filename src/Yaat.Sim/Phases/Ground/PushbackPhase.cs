@@ -66,12 +66,6 @@ public sealed class PushbackPhase : Phase
     /// <summary>Feet per second per knot: how fast a knot is, for the braking curve's unit conversion.</summary>
     private const double FtPerSecPerKt = GeoMath.FeetPerNm / 3600.0;
 
-    /// <summary>The farthest apart two <see cref="RemainingPath"/> samples lie, feet.</summary>
-    private const double RemainingPathSpacingFt = 5.0;
-
-    /// <summary>The most the nose turns between two <see cref="RemainingPath"/> samples, degrees.</summary>
-    private const double RemainingPathTurnDeg = 5.0;
-
     /// <summary>How far the aircraft moves before <see cref="RemainingPath"/> simulates the move again, feet.</summary>
     private const double RemainingPathRebuildFt = 2.0;
 
@@ -275,7 +269,7 @@ public sealed class PushbackPhase : Phase
     /// Where the rest of this move, and the moves in <paramref name="continuation"/> the tug runs straight on into, take
     /// the aircraft: poses with how far along the remaining path each one sits — the live pose first at zero feet, then
     /// the moves simulated from it as one chain (this move a straight for the distance it still owes, any other shape as
-    /// it is), no more than <see cref="RemainingPathSpacingFt"/> and <see cref="RemainingPathTurnDeg"/> apart, with the
+    /// it is), no more than <see cref="TugPathSamples.SpacingFt"/> and <see cref="TugPathSamples.TurnDeg"/> apart, with the
     /// along-distance running on through every move. Only the live pose once this move is complete.
     ///
     /// <para><see cref="GroundConflictDetector"/> sweeps the aircraft's outline along this path to decide whether a
@@ -364,7 +358,7 @@ public sealed class PushbackPhase : Phase
     /// <summary>
     /// The rest of this move and then <paramref name="continuation"/> flown from <paramref name="pose"/> as one chain,
     /// with each sample's distance along the whole path; the simulation's 5 ft samples are subdivided wherever the nose
-    /// turns more than <see cref="RemainingPathTurnDeg"/> between two of them (over 5 ft the chord and the arc differ by
+    /// turns more than <see cref="TugPathSamples.TurnDeg"/> between two of them (over 5 ft the chord and the arc differ by
     /// well under a tenth of a foot). Every move after the first opens on the previous one's end pose, which is dropped
     /// so the chain carries each pose once.
     /// </summary>
@@ -382,29 +376,7 @@ public sealed class PushbackPhase : Phase
             }
         }
 
-        var path = new List<(PushbackPose Pose, double AlongFt)>(samples.Count * 2) { (samples[0], 0.0) };
-        double alongFt = 0.0;
-        for (int i = 1; i < samples.Count; i++)
-        {
-            PushbackPose from = samples[i - 1];
-            PushbackPose to = samples[i];
-            double stepFt = FeetBetween(from.Position, to.Position);
-            double turnDeg = new TrueHeading(from.NoseTrueDeg).SignedAngleTo(new TrueHeading(to.NoseTrueDeg));
-            int pieces = Math.Max(1, (int)Math.Ceiling(Math.Max(stepFt / RemainingPathSpacingFt, Math.Abs(turnDeg) / RemainingPathTurnDeg)));
-            for (int piece = 1; piece <= pieces; piece++)
-            {
-                double fraction = (double)piece / pieces;
-                var position = new LatLon(
-                    from.Position.Lat + (fraction * (to.Position.Lat - from.Position.Lat)),
-                    from.Position.Lon + (fraction * (to.Position.Lon - from.Position.Lon))
-                );
-                path.Add((new PushbackPose(position, from.NoseTrueDeg + (fraction * turnDeg)), alongFt + (fraction * stepFt)));
-            }
-
-            alongFt += stepFt;
-        }
-
-        return path;
+        return TugPathSamples.Subdivide(samples);
     }
 
     /// <summary>

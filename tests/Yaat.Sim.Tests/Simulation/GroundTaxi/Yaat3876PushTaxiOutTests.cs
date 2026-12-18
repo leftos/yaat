@@ -32,7 +32,6 @@ public class Yaat3876PushTaxiOutTests(ITestOutputHelper output)
     [InlineData("E6", "E3K", "A", "Push straight back (nose southeast) (passes close to UAL462 at E3K)")]
     [InlineData("E6", "E3T", "A", "Push straight back (nose southeast) (passes close to UAL462 at E3T)")]
     [InlineData("E3K", "E2", "A", "Push straight back (nose south) (passes close to UAL462 at E2)")]
-    [InlineData("E10V", "E8", "A", "Push straight back (nose east)")]
     [InlineData("F10", "F9", "A", "Push straight back (nose southeast) (passes close to UAL462 at F9)")]
     public void BarePush_ThenTaxi_TaxisOutPastTheParkedNeighbour(string stand, string parkedStand, string taxiway, string pushAnswer)
     {
@@ -71,13 +70,12 @@ public class Yaat3876PushTaxiOutTests(ITestOutputHelper output)
     /// A bare PUSH beside an aircraft at its stand, both of the types that really park there, where the usual straight back
     /// swings into the parked one and no longer straight back clears it, so the push is planned onto a faced stop where it
     /// would have ended, and from that stop the first turn onto the taxilane comes inside the parked one's floor either way:
-    /// the answer says the taxi out is blocked, and by whom, in place of any passes-close note.
+    /// the answer says the taxi out is blocked, and by whom, after the passes-close note when the push passes close.
     /// </summary>
     [Theory]
-    [InlineData("D2", "D3", "Push straight back (nose northwest) (taxi out blocked by UAL462 at D3)")]
-    [InlineData("D3", "D4", "Push straight back (nose north) (taxi out blocked by UAL462 at D4)")]
-    [InlineData("D4", "D5", "Push straight back (nose northwest) (taxi out blocked by UAL462 at D5)")]
-    [InlineData("E9", "E11V", "Push straight back (nose west) (taxi out blocked by UAL462 at E11V)")]
+    [InlineData("D2", "D3", "Push straight back (nose northwest) (passes close to UAL462 at D3) (taxi out blocked by UAL462 at D3)")]
+    [InlineData("D3", "D4", "Push straight back (nose north) (passes close to UAL462 at D4) (taxi out blocked by UAL462 at D4)")]
+    [InlineData("D4", "D5", "Push straight back (nose northwest) (passes close to UAL462 at D5) (taxi out blocked by UAL462 at D5)")]
     public void BarePush_OntoAFacedStopWhoseTaxiOutIsBlocked_AnswerSaysSo(string stand, string parkedStand, string pushAnswer)
     {
         if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
@@ -94,6 +92,32 @@ public class Yaat3876PushTaxiOutTests(ITestOutputHelper output)
         output.WriteLine($"{stand} ({pusher.AircraftType}) beside {parkedStand} ({parked.AircraftType}): PUSH {push.Success} \"{push.Message}\"");
         Assert.True(push.Success, push.Message);
         Assert.Equal(pushAnswer, push.Message);
+    }
+
+    /// <summary>
+    /// A bare PUSH beside an aircraft at its stand, both of the types that really park there, whose every plain path swings
+    /// the outline into the parked one (E10V straight back crosses E8's outline; E9's push-off reaches E11V's) is refused,
+    /// offering PUSHF.
+    /// </summary>
+    [Theory]
+    [InlineData("E10V", "E8", "Unable, the pushback would swing into UAL462 at E8. To force it: PUSHF")]
+    [InlineData("E9", "E11V", "Unable, the pushback would swing into UAL462 at E11V. To force it: PUSHF")]
+    public void BarePush_ThatSwingsIntoTheParkedNeighbour_IsRefused(string stand, string parkedStand, string refusal)
+    {
+        if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState parked = SfoGroundHarness.SpawnParked(ground, Parked, TypeAt(parkedStand), parkedStand);
+        parked.Ground.ParkingSpot = parkedStand;
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, TypeAt(stand), stand);
+        pusher.Ground.ParkingSpot = stand;
+
+        CommandResult push = ground.Engine.SendCommand(Pusher, "PUSH");
+        output.WriteLine($"{stand} ({pusher.AircraftType}) beside {parkedStand} ({parked.AircraftType}): PUSH {push.Success} \"{push.Message}\"");
+        Assert.False(push.Success, push.Message);
+        Assert.Equal(refusal, push.Message);
     }
 
     /// <summary>
