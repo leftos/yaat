@@ -128,7 +128,7 @@
       "rows": [
         { "verb": "LUAW", "aliases": ["pos", "lu", "ph"], "description": "Line up and wait [rwy] (+WD/ND/IMM = without delay)" },
         { "verb": "CTO", "aliases": [], "description": "Cleared for takeoff [rwy] [hdg] [alt] (+IMM/WD/ND = immediate)" },
-        { "verb": "CTO ODP{rwy}", "aliases": [], "description": "Cleared for takeoff on the runway's obstacle departure procedure [hdg] [alt] — e.g. `CTO ODP30`, `CTO ODP28L 330`; hdg only where the ODP climbs on a heading (required there); IFR only" },
+        { "verb": "CTO ODP{rwy}", "aliases": [], "description": "Cleared for takeoff on the runway's obstacle departure procedure [hdg] [alt] — e.g. `CTO ODP30`, `CTO ODP28L 330`; hdg only where the ODP climbs on a heading (required there), else a 3-digit argument is the altitude (`CTO ODP29L 080`); IFR only" },
         { "verb": "CTO VCOA{rwy}", "aliases": [], "description": "Cleared for takeoff with the runway's Visual Climb Over the Airport [alt]: climb in visual conditions over the airport to the published altitude, then on course — e.g. `CTO VCOA28R 050`; refused where the runway publishes none; IFR only" },
         { "verb": "CTOC", "aliases": [], "description": "Cancel takeoff clearance" },
         { "verb": "GO", "aliases": [], "description": "Begin takeoff roll" },

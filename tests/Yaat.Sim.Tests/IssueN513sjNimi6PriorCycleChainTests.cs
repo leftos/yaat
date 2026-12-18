@@ -55,7 +55,7 @@ public class IssueN513sjNimi6PriorCycleChainTests
             using (NavigationDatabase.ScopedOverride(degradeDb))
             {
                 Assert.Null(degradeDb.GetSid("KOAK", "NIMI6"));
-                DepartureRouteResult? degraded = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), MakeOakDeparture());
+                DepartureRouteResult? degraded = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), MakeOakDeparture(), null);
                 Assert.NotNull(degraded);
                 Assert.True(degraded.RvSidHoldRunwayHeading);
                 Assert.Null(degraded.DepartureHeadingMagnetic);
@@ -72,7 +72,7 @@ public class IssueN513sjNimi6PriorCycleChainTests
                 Assert.Equal(ProcedureSourceKind.PriorCycle, source.Kind);
                 Assert.Equal("2604", source.Label); // withNimiOlder is named FAACIFP18-2604
 
-                DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), MakeOakDeparture());
+                DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), MakeOakDeparture(), null);
                 Assert.NotNull(result);
                 Assert.False(result.RvSidHoldRunwayHeading);
                 Assert.NotNull(result.DepartureHeadingMagnetic);

@@ -72,7 +72,7 @@ public class DepartureClearanceHandlerTests
         ac.FlightPlan.Destination = "KSJC";
         ac.ClearedDestination = "KOAK";
 
-        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new OnCourseDeparture(), ac);
+        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new OnCourseDeparture(), ac, null);
 
         Assert.NotNull(result);
         Assert.Equal("KOAK", Assert.Single(result.Targets).Name);

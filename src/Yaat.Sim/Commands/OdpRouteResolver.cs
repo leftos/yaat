@@ -21,7 +21,13 @@ namespace Yaat.Sim.Commands;
 /// For an accepted VCOA, the 7110.65 4-3-2.b limit the clearance adds ("remain within 3 miles of MER during the climb"); null
 /// otherwise.
 /// </param>
-internal sealed record OdpResolution(DepartureRouteResult? Route, string? Refusal, string? ReferralSidId, string? VcoaLimit);
+internal sealed record OdpResolution(DepartureRouteResult? Route, string? Refusal, string? ReferralSidId, string? VcoaLimit)
+{
+    /// <summary>
+    /// The first climb flown to the rounded MVA where no airway gives the MEA/MCA (<see cref="OdpPath.MvaClimbs"/>); null for none.
+    /// </summary>
+    public OdpMvaClimb? MvaClimb { get; init; }
+}
 
 /// <summary>
 /// What <c>CTO VCOAnn</c> is judged on (<see cref="OdpRouteResolver.RefuseVcoa"/>): the flight plan's part, the runway, the
@@ -99,7 +105,7 @@ internal static class OdpRouteResolver
             return Refused(refusal);
         }
 
-        if (BuildVcoaRoute(aircraft, vcoa.Runway, null) is not { } route)
+        if (BuildVcoaRoute(aircraft, vcoa.Runway, null, assignedAltitude) is not { } route)
         {
             return Refused($"YAAT cannot build the runway {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)} VCOA at {request.Airport}");
         }
@@ -122,6 +128,7 @@ internal static class OdpRouteResolver
         ResolveWith(
             aircraft,
             odp,
+            assignedAltitude,
             (accepted, request) =>
                 RefuseBelowAssigned(accepted.Clause, accepted.Path, odp, assignedAltitude, accepted.Place)
                 ?? RefuseBelowFiled(accepted, odp, request, assignedAltitude)
@@ -129,17 +136,85 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The route of a clause the takeoff clearance already accepted (<see cref="ResolveTakeoffClearance"/>, with its assigned
-    /// altitude): <see cref="Resolve"/>'s refusals without the assigned- and filed-altitude ones, which that clearance judged.
+    /// altitude): <see cref="Resolve"/>'s refusals without the assigned- and filed-altitude ones, which that clearance judged. A
+    /// climb flown to the rounded MVA puts the RPO's notice on the route (<see cref="WithMvaNotice"/>).
     /// </summary>
-    internal static OdpResolution ResolveCleared(AircraftState aircraft, OdpDeparture odp) => ResolveWith(aircraft, odp, (_, _) => null);
+    internal static OdpResolution ResolveCleared(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude) =>
+        WithMvaNotice(aircraft, ResolveWith(aircraft, odp, assignedAltitude, (_, _) => null));
+
+    /// <summary>
+    /// The resolution with the RPO's notice of a climb flown to the rounded MVA (<see cref="OdpResolution.MvaClimb"/>) as its
+    /// route's warning; unchanged with no such climb or no route.
+    /// </summary>
+    private static OdpResolution WithMvaNotice(AircraftState aircraft, OdpResolution resolution)
+    {
+        if ((resolution.MvaClimb is not { } climb) || (resolution.Route is not { } route))
+        {
+            return resolution;
+        }
+
+        return resolution with
+        {
+            Route = route with { Warnings = [MvaNotice(aircraft, climb)] },
+        };
+    }
+
+    /// <summary>The RPO's notice of a climb to the rounded MVA where no airway gives the MEA/MCA.</summary>
+    internal static string MvaNotice(AircraftState aircraft, OdpMvaClimb climb) =>
+        $"{aircraft.Callsign}: no MEA/MCA known for the route from {climb.Fix}; climbing to {climb.AltitudeFt:N0}, "
+        + $"the MVA {climb.MvaFt:N0} rounded up; CM to change the climb";
+
+    /// <summary>
+    /// The takeoff clearance with <c>CTO ODPnn</c>'s arguments read for its clause: a three-digit argument the parser read as a
+    /// heading is the altitude (<c>CTO ODP29L 050</c> is 5,000) when the clause needs no heading, refused when an altitude
+    /// follows it. Unchanged for any other clearance, a clause that needs a heading, or no clause.
+    /// </summary>
+    internal static (ClearedForTakeoffCommand Cto, string? Refusal) Bind(ClearedForTakeoffCommand cto, AircraftState aircraft)
+    {
+        if (cto.Departure is not OdpDeparture { InitialHeading: { } heading } odp)
+        {
+            return (cto, null);
+        }
+
+        var request = OdpRequest.From(aircraft);
+        var place = new OdpPlace(request.Airport, RunwayIdentifier.ToDisplayDesignator(odp.Runway));
+        SelectClause(request.Airport, odp.Runway, place, out OdpProcedure? clause);
+        if ((clause is null) || NeedsHeading(clause))
+        {
+            return (cto, null);
+        }
+
+        string token = HeadingToken(heading);
+        if (cto.AssignedAltitude is { } extra)
+        {
+            return (
+                cto,
+                $"The runway {place.Runway} obstacle departure at {place.Airport} assigns no heading, so {token} is the altitude: "
+                    + $"{extra:N0} is one too many"
+            );
+        }
+
+        return (cto with { Departure = odp with { InitialHeading = null }, AssignedAltitude = AltitudeResolver.Resolve(token) }, null);
+    }
+
+    /// <summary>Whether the clause climbs on a heading the controller gives: a range of headings, or an assigned heading.</summary>
+    private static bool NeedsHeading(OdpProcedure clause) => (clause.HeadingRange is not null) || (clause.AssignedHeading is not null);
+
+    /// <summary>The three digits the parser read a heading from.</summary>
+    private static string HeadingToken(MagneticHeading heading) => HeadingDegrees(heading).ToString("000", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// <see cref="Judge"/>, then the clause's route (<see cref="FlyClause"/>), then <paramref name="altitudeRefusal"/>, then the VFR
-    /// refusal.
+    /// refusal. <paramref name="assignedAltitude"/> stands in for an MEA/MCA no airway gives.
     /// </summary>
-    private static OdpResolution ResolveWith(AircraftState aircraft, OdpDeparture odp, Func<OdpAccepted, OdpRequest, string?> altitudeRefusal)
+    private static OdpResolution ResolveWith(
+        AircraftState aircraft,
+        OdpDeparture odp,
+        int? assignedAltitude,
+        Func<OdpAccepted, OdpRequest, string?> altitudeRefusal
+    )
     {
-        var request = OdpRequest.From(aircraft);
+        OdpRequest request = OdpRequest.From(aircraft) with { GivenAltitudeFt = assignedAltitude };
         OdpJudgement judged = Judge(request, odp);
         if (judged.Accepted is not { } accepted)
         {
@@ -209,8 +284,16 @@ internal static class OdpRouteResolver
         }
 
         double? runwayMagnetic = RunwayMagneticHeading(aircraft, place.Airport, odp.Runway);
-        return new OdpResolution(BuildRoute(aircraft, WithHoldCrossings(clause.Crossings, path), runwayMagnetic, place.Airport), null, null, null);
+        OdpPath flown = WithHoldCrossings(clause.Crossings, path);
+        return new OdpResolution(BuildRoute(aircraft, flown, runwayMagnetic, place.Airport), null, null, null) { MvaClimb = FlownMvaClimb(flown) };
     }
+
+    /// <summary>
+    /// The path's first climb to the rounded MVA (<see cref="OdpPath.MvaClimbs"/>) that is flown: a climb hold an earlier leg
+    /// already meets is left out (<see cref="HoldMetEarlier"/>), and so is its climb. Null when none is flown.
+    /// </summary>
+    internal static OdpMvaClimb? FlownMvaClimb(OdpPath path) =>
+        path.MvaClimbs.FirstOrDefault(climb => !(IsHold(path.Legs[climb.LegIndex]) && HoldMetEarlier(path, climb.LegIndex)));
 
     /// <summary>
     /// The one leg of a heading the controller gave inside the clause's range: a VA to the range's altitude, turning as the range
@@ -456,7 +539,8 @@ internal static class OdpRouteResolver
     private static string? RefuseVcoaClimb(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place)
     {
         var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
-        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, FiledRouteTokens(query.Request), out (string Symbol, string? Fix)? unknown);
+        var altitudeQuery = new OdpAltitudeQuery(FiledRouteTokens(query.Request), query.AssignedAltitude, query.Request.Airport);
+        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, altitudeQuery, out (string Symbol, string? Fix)? unknown);
         if (resolved is null)
         {
             return UnknownSymbolRefusal(unknown, place);
@@ -751,8 +835,8 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// For a clause that climbs on a range of headings, a refusal when no heading is given and for one outside the range and its
-    /// alternatives; a refusal for one that ends on an assigned heading (until the assigned-heading form is flown), and for a
-    /// heading given to a clause that assigns none.
+    /// alternatives; a refusal for one that ends on an assigned heading (until the assigned-heading form is flown). Null for a
+    /// clause that needs no heading: <see cref="Bind"/> has already read a three-digit argument to it as the altitude.
     /// </summary>
     private static string? RefuseHeading(OdpProcedure clause, OdpDeparture odp, OdpPlace place)
     {
@@ -780,9 +864,7 @@ internal static class OdpRouteResolver
                 + $"ends on an assigned heading. Give it as CTO ODP{place.Runway} HHH";
         }
 
-        return (odp.InitialHeading is null)
-            ? null
-            : $"The runway {place.Runway} obstacle departure at {place.Airport} assigns no heading: use CTO ODP{place.Runway}";
+        return null;
     }
 
     /// <summary>
@@ -791,7 +873,8 @@ internal static class OdpRouteResolver
     /// </summary>
     private static string? ResolveAltitudes(OdpRequest request, OdpProcedure clause, OdpPlace place, ref OdpPath path)
     {
-        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, FiledRouteTokens(request), out (string Symbol, string? Fix)? unknown);
+        var query = new OdpAltitudeQuery(FiledRouteTokens(request), request.GivenAltitudeFt, request.Airport);
+        OdpPath? resolved = OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown);
         if (resolved is not null)
         {
             path = resolved;
@@ -1159,9 +1242,10 @@ internal static class OdpRouteResolver
     /// <param name="aircraft">The departing aircraft, whose flight plan gives the airport and the filed route.</param>
     /// <param name="runway">The departure runway.</param>
     /// <param name="requestedTurn">The orbit direction the controller gave; null for none.</param>
-    internal static DepartureRouteResult? BuildVcoaRoute(AircraftState aircraft, string runway, TurnDirection? requestedTurn)
+    /// <param name="assignedAltitude">The altitude the clearance assigns, standing in for an MEA/MCA no airway gives; null for none.</param>
+    internal static DepartureRouteResult? BuildVcoaRoute(AircraftState aircraft, string runway, TurnDirection? requestedTurn, int? assignedAltitude)
     {
-        var request = OdpRequest.From(aircraft);
+        OdpRequest request = OdpRequest.From(aircraft) with { GivenAltitudeFt = assignedAltitude };
         if (ResolveVcoa(request, runway, out string why) is not { } vcoa)
         {
             Log.LogWarning("{Callsign}: the runway {Runway} VCOA at {Airport} is not built: {Why}", aircraft.Callsign, runway, request.Airport, why);
@@ -1192,7 +1276,8 @@ internal static class OdpRouteResolver
             );
         }
 
-        return new DepartureRouteResult(targets, null, ProcedureLegs: legs);
+        List<string>? warnings = (FlownMvaClimb(vcoa.Path) is { } mvaClimb) ? [MvaNotice(aircraft, mvaClimb)] : null;
+        return new DepartureRouteResult(targets, null, ProcedureLegs: legs, Warnings: warnings);
     }
 
     /// <summary>
@@ -1223,7 +1308,8 @@ internal static class OdpRouteResolver
         }
 
         var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
-        if (OdpMinimumAltitudes.Resolve(clause, path, FiledRouteTokens(request), out (string Symbol, string? Fix)? unknown) is not { } resolved)
+        var query = new OdpAltitudeQuery(FiledRouteTokens(request), request.GivenAltitudeFt, request.Airport);
+        if (OdpMinimumAltitudes.Resolve(clause, path, query, out (string Symbol, string? Fix)? unknown) is not { } resolved)
         {
             why = $"no {unknown?.Symbol ?? "MEA"} is known for the filed route from {unknown?.Fix ?? request.Airport}";
             return null;

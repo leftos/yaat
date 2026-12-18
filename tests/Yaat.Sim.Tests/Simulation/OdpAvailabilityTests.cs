@@ -52,6 +52,21 @@ public class OdpAvailabilityTests
         Assert.False(OdpAvailability.HeadingAccepted(check.Offer, 90));
     }
 
+    /// <summary>
+    /// As CtoOdpTests.Fresno29L_DirectRoute: a direct route leaves FRA by no airway, and the hold's MEA/MCA falls back to the
+    /// rounded MVA, so the ODP is offered.
+    /// </summary>
+    [Fact]
+    public void Fresno29L_DirectRoute_IsAccepted()
+    {
+        AircraftState ac = Spawn("KFAT", "I S P 29L FRA.SNS");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "29L");
+
+        Assert.True(check.Accepted, check.Refusal);
+        Assert.Null(check.Refusal);
+    }
+
     /// <summary>As CtoOdpTests' KAUN 7 cases: <c>CTO ODP7</c> flies the YUBBA1 departure.</summary>
     [Fact]
     public void Auburn7_Referral_IsAccepted_NamingYubba1()

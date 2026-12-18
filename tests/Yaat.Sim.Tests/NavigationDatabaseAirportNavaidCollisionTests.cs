@@ -155,7 +155,7 @@ public class NavigationDatabaseAirportNavaidCollisionTests
             },
         };
 
-        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), aircraft);
+        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), aircraft, null);
 
         Assert.NotNull(result);
         Assert.Equal(["CCR", "SAC"], result.Targets.Select(t => t.Name));
@@ -181,7 +181,7 @@ public class NavigationDatabaseAirportNavaidCollisionTests
             },
         };
 
-        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), aircraft);
+        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), aircraft, null);
 
         Assert.NotNull(result);
         Assert.Equal(["CCR", "SAC", "SAC090020"], result.Targets.Select(t => t.Name));

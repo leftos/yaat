@@ -747,6 +747,14 @@ public class ClearedForTakeoffFlyoutTests
         Assert.Equal("CTO ODP31", SendOf(flyout, "Obstacle departure"));
     }
 
+    /// <summary>
+    /// KFAT 29L's ODP climbs in the FRA hold to the MEA/MCA; on a direct route no airway gives it, and the sim falls back to the
+    /// rounded MVA, so the row is offered.
+    /// </summary>
+    [AvaloniaFact]
+    public void Odp_Legs_DirectRoute_IsOffered() =>
+        Assert.Contains("Obstacle departure — CTO ODP29L", Outline(FlyoutAt(DepartureAt("KFAT", "29L", "IFR", "FRA SNS"))));
+
     [AvaloniaTheory]
     [InlineData("")]
     [InlineData("090")]

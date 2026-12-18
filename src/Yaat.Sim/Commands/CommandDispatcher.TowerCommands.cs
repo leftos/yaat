@@ -354,14 +354,26 @@ public static partial class CommandDispatcher
         );
         switch (command)
         {
-            case ClearedForTakeoffCommand cto:
-                return WithDepartureAltitudeStored(
+            case ClearedForTakeoffCommand given:
+            {
+                // CTO ODPnn's arguments read for its clause: a three-digit one is the altitude where no heading is needed.
+                (ClearedForTakeoffCommand cto, string? argumentRefusal) = OdpRouteResolver.Bind(given, aircraft);
+                if (argumentRefusal is not null)
+                {
+                    return new CommandResult(false, argumentRefusal);
+                }
+
+                CommandResult applied = WithDepartureAltitudeStored(
                     ApplyClearedForTakeoff(cto, aircraft, currentPhase, ctx, taxiDispatch),
                     aircraft,
                     ctx,
                     cto.AssignedAltitude,
                     isTakeoffClearance: true
                 );
+
+                // The pilot reads back the clearance as bound (CTO ODP31 080: climb and maintain 8,000), not as typed.
+                return ((!applied.Success) || ReferenceEquals(cto, given)) ? applied : applied with { EffectiveCommand = cto };
+            }
 
             case CancelTakeoffClearanceCommand:
                 // Cancelling the takeoff clearance moots any pending expedite intent.

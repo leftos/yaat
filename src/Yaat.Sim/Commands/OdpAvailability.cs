@@ -19,6 +19,11 @@ namespace Yaat.Sim.Commands;
 /// </param>
 public sealed record OdpRequest(string Airport, string Departure, string Route, string FlightRules, string Callsign, int? FiledAltitudeFt)
 {
+    /// <summary>
+    /// The altitude the clearance gives, which stands in for an MEA/MCA no airway of the filed route gives; null for none.
+    /// </summary>
+    public int? GivenAltitudeFt { get; init; }
+
     /// <summary>The request for <paramref name="aircraft"/>'s flight plan, at its assigned runway's airport, else its departure.</summary>
     internal static OdpRequest From(AircraftState aircraft) =>
         new(

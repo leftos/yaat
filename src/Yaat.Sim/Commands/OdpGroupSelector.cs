@@ -16,6 +16,9 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
     /// <summary>A path of <paramref name="legs"/> at their own at-or-above altitudes.</summary>
     internal static OdpPath Of(IReadOnlyList<OdpLegEntry> legs, bool onCourse, string? onCourseTurn) =>
         new(legs, onCourse, onCourseTurn, [.. legs.Select(l => l.Altitude?.AtOrAbove?.Feet)]);
+
+    /// <summary>The legs whose MEA/MCA resolved to the rounded MVA at their fix (<see cref="OdpMinimumAltitudes"/>), in order.</summary>
+    internal IReadOnlyList<OdpMvaClimb> MvaClimbs { get; init; } = [];
 }
 
 /// <summary>

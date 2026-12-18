@@ -93,7 +93,7 @@ public sealed class VcoaClimbTests
     {
         AircraftState ac = Airborne("VCA03", new VcoaCase("VCA03", "KMRY", "10L", "SNS V25 CASRA"));
 
-        DepartureRouteResult route = Assert.IsType<DepartureRouteResult>(OdpRouteResolver.BuildVcoaRoute(ac, "10L", null));
+        DepartureRouteResult route = Assert.IsType<DepartureRouteResult>(OdpRouteResolver.BuildVcoaRoute(ac, "10L", null, null));
 
         List<ProcedureLeg> legs = Assert.IsType<List<ProcedureLeg>>(route.ProcedureLegs);
         Assert.Equal([ProcedureLegType.ClimbOverAirport, ProcedureLegType.CourseToFix, ProcedureLegType.HoldToAltitude], legs.Select(l => l.Type));
@@ -297,7 +297,7 @@ public sealed class VcoaClimbTests
     private static (AircraftState Aircraft, DepartureProcedurePhase Phase) Install(SimulationEngine engine, VcoaCase c)
     {
         AircraftState ac = Airborne(c.Callsign, c);
-        DepartureRouteResult route = Assert.IsType<DepartureRouteResult>(OdpRouteResolver.BuildVcoaRoute(ac, c.Runway, null));
+        DepartureRouteResult route = Assert.IsType<DepartureRouteResult>(OdpRouteResolver.BuildVcoaRoute(ac, c.Runway, null, null));
         var phase = new DepartureProcedurePhase
         {
             Legs = Assert.IsType<List<ProcedureLeg>>(route.ProcedureLegs),

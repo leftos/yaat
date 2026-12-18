@@ -147,8 +147,9 @@ public static partial class PilotResponder
     /// the hearback check only works if the controller hears the substitution. A rewritten TAXIAUTO — one whose
     /// <c>@GATE</c> resolved to a stand picked inside a flight-plan parking area — reads back the area's name in
     /// place of the stand, as a typed TAXI to the area does; one whose <c>@{prefix}*</c> resolved to a free stand reads back that
-    /// stand, as a typed <c>TAXIAUTO @{stand}</c> does. Any other command, or a result with no
-    /// <see cref="CommandResult.EffectiveCommand"/>, reads back exactly as issued.
+    /// stand, as a typed <c>TAXIAUTO @{stand}</c> does. A takeoff clearance whose <c>CTO ODPnn</c> arguments the dispatcher read
+    /// for the procedure (<see cref="OdpRouteResolver.Bind"/>: three digits as the altitude) reads back as read. Any other
+    /// command, or a result with no <see cref="CommandResult.EffectiveCommand"/>, reads back exactly as issued.
     /// <para>A handler-built readback (<see cref="CommandResult.PilotReadback"/>, every dispatched <c>PUSH</c> /
     /// <c>PUSHM</c>) replaces the clause of the compound's first command of the type that produced it
     /// (<see cref="HandlerReadback.Command"/>), so the pilot says the goal the handler resolved; any later push reads back
@@ -199,6 +200,14 @@ public static partial class PilotResponder
         var sources = new ClauseSources(result.PilotReadbacks, applied.NotClearedIntoBravo, result.CrossingUnables) { Remark = result.PilotRemark };
         // A CROSS chained behind a TAXI was flown as that TAXI's own crossing, so it is said once, in the route.
         CompoundCommand compound = WithReRouteAsTaxi(CommandDispatcher.FoldCrossingsIntoTaxi(applied.Compound), result.ReRouteAppliedAs);
+        if (
+            (result.EffectiveCommand is ClearedForTakeoffCommand effectiveCto)
+            && (compound.Blocks.SelectMany(b => b.Commands).OfType<ClearedForTakeoffCommand>().FirstOrDefault() is { } issuedCto)
+        )
+        {
+            return BuildReadback(WithReplaced(compound, issuedCto, effectiveCto), aircraft, speechContext, sources, activeRunways);
+        }
+
         if (
             (result.EffectiveCommand is TaxiAutoCommand effectiveAuto)
             && (compound.Blocks.SelectMany(b => b.Commands).OfType<TaxiAutoCommand>().FirstOrDefault() is { } issuedAuto)

@@ -1143,6 +1143,7 @@ public static partial class CommandDispatcher
         {
             PilotReadback = firstBlockResult.PilotReadback,
             MorePilotReadbacks = firstBlockResult.MorePilotReadbacks,
+            EffectiveCommand = firstBlockResult.EffectiveCommand,
             ReRouteAppliedAs = firstBlockResult.ReRouteAppliedAs,
             CrossingUnables = firstBlockResult.CrossingUnables,
             PilotRemark = firstBlockResult.PilotRemark,

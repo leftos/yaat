@@ -1,4 +1,5 @@
 using Yaat.Sim.Data;
+using Yaat.Sim.Data.Mva;
 using Yaat.Sim.Data.Odps;
 
 namespace Yaat.Sim.Commands;
@@ -6,25 +7,36 @@ namespace Yaat.Sim.Commands;
 /// <summary>
 /// The altitudes an obstacle departure's legs climb to for the filed route: a route altitude whose route matches the route after
 /// the leg's fix (airway, then direction by the 90 degree rule), else the leg's own, a symbol (MEA, MCA, MOCA) resolved by the
-/// MEA rule from the airway minimums of the segment the route leaves the fix by.
+/// MEA rule from the airway minimums of the segment the route leaves the fix by. A leg's MEA/MCA no airway gives (a direct route)
+/// stands in as the altitude the clearance gives, else the MVA at the leg's fix rounded up to the next 1,000 ft.
 /// </summary>
 internal static class OdpMinimumAltitudes
 {
     /// <summary>
     /// <paramref name="path"/> with every leg's at-or-above altitude resolved; null with <paramref name="unknown"/> naming the
-    /// symbol and its fix when one is not known for the route, or a crossing or route altitude is symbolic.
-    /// <paramref name="route"/> is the filed route with its leading SID token dropped.
+    /// symbol and its fix when one is not known for the route (no airway, no altitude given, no MVA at the fix), or a crossing
+    /// or route altitude is symbolic. The legs resolved from the MVA are the path's <see cref="OdpPath.MvaClimbs"/>, in order.
     /// </summary>
-    internal static OdpPath? Resolve(OdpProcedure clause, OdpPath path, string[] route, out (string Symbol, string? Fix)? unknown)
+    internal static OdpPath? Resolve(OdpProcedure clause, OdpPath path, OdpAltitudeQuery query, out (string Symbol, string? Fix)? unknown)
     {
         unknown = null;
+        List<OdpMvaClimb> mvaClimbs = [];
         int?[] altitudes = new int?[path.Legs.Count];
         for (int i = 0; i < path.Legs.Count; i++)
         {
             OdpLegEntry leg = path.Legs[i];
             string? fix = leg.Fix?.Ident ?? leg.Navaid;
-            (string? airway, string? toward) = AfterFix(route, fix);
+            (string? airway, string? toward) = AfterFix(query.Route, fix);
             altitudes[i] = RouteAltitude(clause.RouteAltitudes, fix, airway, toward) ?? LegAltitude(clause, leg, fix, airway, toward);
+            if (altitudes[i] is null)
+            {
+                (altitudes[i], OdpMvaClimb? climb) = StandIn(leg, fix, i, query);
+                if (climb is not null)
+                {
+                    mvaClimbs.Add(climb);
+                }
+            }
+
             string? symbol = leg.Altitude?.AtOrBelow?.Symbol ?? ((altitudes[i] is null) ? leg.Altitude?.AtOrAbove?.Symbol : null);
             if (symbol is not null)
             {
@@ -34,8 +46,67 @@ internal static class OdpMinimumAltitudes
         }
 
         unknown = SymbolicElsewhere(clause);
-        return (unknown is null) ? path with { Altitudes = altitudes } : null;
+        return (unknown is null) ? path with { Altitudes = altitudes, MvaClimbs = mvaClimbs } : null;
     }
+
+    /// <summary>
+    /// The altitude standing in for a leg's at-or-above MEA/MCA that no airway gives: the altitude the clearance gives, else the
+    /// MVA at the leg's fix rounded up to the next 1,000 ft (with the climb it makes); nulls for any other leg, or no MVA there.
+    /// </summary>
+    private static (int? Feet, OdpMvaClimb? Climb) StandIn(OdpLegEntry leg, string? fix, int index, OdpAltitudeQuery query)
+    {
+        if ((leg.Altitude?.AtOrAbove?.Symbol is not { } symbol) || (fix is null) || (!NamesMeaOrMca(symbol)))
+        {
+            return (null, null);
+        }
+
+        if (query.GivenAltitudeFt is { } given)
+        {
+            return (given, null);
+        }
+
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        if ((navDb.ResolveFixOrFrd(fix) is not { } at) || (MvaAt(new LatLon(at.Lat, at.Lon), query.Airport) is not { } mva))
+        {
+            return (null, null);
+        }
+
+        int rounded = RoundUpToThousand(mva);
+        return (rounded, new OdpMvaClimb(index, fix, mva, rounded));
+    }
+
+    private static bool NamesMeaOrMca(string symbol) => symbol.Split('/').Any(part => (Same(part.Trim(), "MEA")) || (Same(part.Trim(), "MCA")));
+
+    /// <summary>
+    /// The MVA floor in feet MSL at <paramref name="position"/> on the airport's chart (<see cref="AirportChart"/>), else the
+    /// highest floor at the position where that chart has no sector; null with no MVA there.
+    /// </summary>
+    internal static int? MvaAt(LatLon position, string airport)
+    {
+        MvaDatabase mvas = MvaDatabase.Default;
+        return mvas.GetFloorFtMsl(position, AirportChart(mvas, airport));
+    }
+
+    /// <summary>
+    /// The facility whose MVA chart is the airport's own: the chart whose id is the airport's FAA id (FAT for KFAT), else the
+    /// chart with the lowest floor among those covering the airport; null when none covers it.
+    /// </summary>
+    private static string? AirportChart(MvaDatabase mvas, string airport)
+    {
+        NavigationDatabase navDb = NavigationDatabase.Instance;
+        string faaId = navDb.TryResolveFaaId(airport, out string resolved) ? resolved : airport;
+        if (mvas.Sectors.Any(s => Same(s.Facility, faaId)))
+        {
+            return faaId;
+        }
+
+        return (navDb.GetAirportPosition(airport) is { } arp)
+            ? mvas.Sectors.Where(s => s.Contains(new LatLon(arp.Lat, arp.Lon))).MinBy(s => s.FloorFtMsl)?.Facility
+            : null;
+    }
+
+    /// <summary>The altitude rounded up to the next 1,000 ft; an exact thousand stays.</summary>
+    internal static int RoundUpToThousand(int feet) => (feet + 999) / 1000 * 1000;
 
     /// <summary>The first symbolic crossing or route altitude, which nothing resolves yet; null when there is none.</summary>
     private static (string Symbol, string? Fix)? SymbolicElsewhere(OdpProcedure clause)
@@ -178,3 +249,15 @@ internal static class OdpMinimumAltitudes
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>
+/// What a path's altitudes are resolved for: the filed route with its leading SID token dropped, the altitude the clearance
+/// gives (null for none) and the airport, whose MVA chart a fallback climb reads.
+/// </summary>
+internal sealed record OdpAltitudeQuery(string[] Route, int? GivenAltitudeFt, string Airport);
+
+/// <summary>
+/// A leg's MEA/MCA no airway gives, flown as the MVA at its fix rounded up: the leg's index on the path, the fix, the MVA and
+/// the altitude climbed to.
+/// </summary>
+internal sealed record OdpMvaClimb(int LegIndex, string Fix, int MvaFt, int AltitudeFt);

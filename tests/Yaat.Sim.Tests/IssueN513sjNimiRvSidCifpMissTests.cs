@@ -79,7 +79,7 @@ public class IssueN513sjNimiRvSidCifpMissTests
         using IDisposable _ = NavigationDatabase.ScopedOverride(missDb);
         AircraftState ac = MakeOakDeparture("NIMI6 OAK V6 SAC", "28R", 292.0);
 
-        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), ac);
+        DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), ac, null);
 
         Assert.NotNull(result);
         Assert.True(result.RvSidHoldRunwayHeading, "RV SID with unresolvable heading must hold runway heading, not navigate direct.");

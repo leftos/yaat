@@ -1,9 +1,13 @@
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
+using Yaat.Sim.Data.Mva;
+using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Pilot;
 using Yaat.Sim.Scenarios;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
@@ -301,17 +305,17 @@ public class CtoOdpTests
         Assert.Equal(["OAK"], climb.DepartureRoute.Select(t => t.Name));
     }
 
+    /// <summary>
+    /// The route leaves SNS by no airway, so the hold's MEA/MCA is the SNS MVA (3,700) rounded up to 4,000, and the RPO is told.
+    /// </summary>
     [Fact]
-    public void Monterey10L_RouteSnsAlone_NoMeaKnownForTheHold_IsRefused()
+    public void Monterey10L_RouteSnsAlone_ClimbsInTheSnsHoldToTheRoundedMva()
     {
-        AircraftState ac = Spawn("KMRY", "I S P 10L SNS");
+        (AircraftState ac, _) = AssertClearedWithTheClimbHold("KMRY", "I S P 10L SNS", "10L", "SNS", 4000);
 
-        AssertRefused(
-            ac,
-            "CTO ODP10L",
-            $"The runway 10L obstacle departure at {AirportOf(ac)} climbs to the MEA/MCA at SNS for the route of flight, "
-                + "and no MEA/MCA is known for the filed route from SNS",
-            null
+        Assert.Equal(
+            [$"{ac.Callsign}: no MEA/MCA known for the route from SNS; climbing to 4,000, the MVA 3,700 rounded up; CM to change the climb"],
+            ac.PendingWarnings
         );
     }
 
@@ -332,6 +336,93 @@ public class CtoOdpTests
         Assert.DoesNotContain(legs, l => l.Type == ProcedureLegType.HoldToAltitude);
         AssertAtOrAbove(legs[^1], ProcedureLegType.CourseToFix, "FRA", 6000);
         FlyCrossingTheFix(ac, legs[^1].FixPosition!.Value, 6000, "NIVEE", expectHold: false);
+    }
+
+    /// <summary>
+    /// A direct route leaves FRA by no airway, so the hold's MEA/MCA is the FRA MVA rounded up to the next 1,000 ft; the 6000
+    /// crossing at FRA already meets it, so the hold is dropped and the RPO gets no notice.
+    /// </summary>
+    [Fact]
+    public void Fresno29L_DirectRoute_RoundedMvaMetByTheCrossing_FliesNoHoldAndWarnsNothing()
+    {
+        AircraftState ac = Spawn("KFAT", "I S P 29L FRA.SNS");
+
+        CommandResult result = Cto(ac, "CTO ODP29L", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        Assert.DoesNotContain(legs, l => l.Type == ProcedureLegType.HoldToAltitude);
+        AssertAtOrAbove(legs[^1], ProcedureLegType.CourseToFix, "FRA", 6000);
+        Assert.Empty(ac.PendingWarnings);
+    }
+
+    /// <summary>The CTO altitude stands in for the MEA/MCA no airway gives: the hold at FRA climbs to it, with no notice.</summary>
+    [Theory]
+    [InlineData("CTO ODP29L 080")]
+    [InlineData("CTO ODP29L 8000")]
+    public void Fresno29L_DirectRoute_AltitudeGiven_TheHoldClimbsToIt(string command)
+    {
+        AircraftState ac = Spawn("KFAT", "I S P 29L FRA.SNS");
+
+        CommandResult result = Cto(ac, command, null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg hold = Assert.Single(Climb(ac).DepartureProcedureLegs!, l => l.Type == ProcedureLegType.HoldToAltitude);
+        AssertAtOrAbove(hold, ProcedureLegType.HoldToAltitude, "FRA", 8000);
+        Assert.Equal(8000, Climb(ac).AssignedAltitude);
+        Assert.Empty(ac.PendingWarnings);
+    }
+
+    [Fact]
+    public void Fresno29L_DirectRoute_AltitudeBelowTheCrossing_IsRefused()
+    {
+        AircraftState ac = Spawn("KFAT", "I S P 29L FRA.SNS");
+
+        AssertRefused(
+            ac,
+            "CTO ODP29L 050",
+            $"The runway 29L obstacle departure at {AirportOf(ac)} climbs to 6,000; climb and maintain 5,000 is below it",
+            null
+        );
+    }
+
+    [Fact]
+    public void Fresno29L_AltitudeThenASecondAltitude_IsRefused()
+    {
+        AircraftState ac = Spawn("KFAT", "I S P 29L FRA.SNS");
+
+        AssertRefused(
+            ac,
+            "CTO ODP29L 080 120",
+            $"The runway 29L obstacle departure at {AirportOf(ac)} assigns no heading, so 080 is the altitude: 12,000 is one too many",
+            null
+        );
+    }
+
+    [Fact]
+    public void SantaRosa14_HeadingThenAltitude_FliesTheHeadingAndAssignsTheAltitude()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        CommandResult result = Cto(ac, "CTO ODP14 120 050", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertLeg(leg, ProcedureLegType.HeadingToAltitude, 120, 2500, null);
+        Assert.Equal(5000, Climb(ac).AssignedAltitude);
+    }
+
+    [Fact]
+    public void SantaRosa14_OneThreeDigitArgument_IsReadAsTheHeading()
+    {
+        AircraftState ac = Spawn("KSTS", "I S P 14 ENI");
+
+        AssertRefused(
+            ac,
+            "CTO ODP14 050",
+            $"Heading 050 is outside the runway 14 obstacle departure at {AirportOf(ac)}: it climbs on a heading between 110 and 315 clockwise",
+            null
+        );
     }
 
     [Fact]
@@ -456,12 +547,62 @@ public class CtoOdpTests
         );
     }
 
+    /// <summary>The runway 31 clause assigns no heading, so the three digits after it are the altitude, as CTO's trailing altitude.</summary>
     [Fact]
-    public void Merced31_HeadingGivenToAClauseThatAssignsNone_IsRefused()
+    public void Merced31_ThreeDigitArgument_IsTheAltitude()
     {
         AircraftState ac = Spawn("KMER", "I S P 31 FRA");
 
-        AssertRefused(ac, "CTO ODP31 270", $"The runway 31 obstacle departure at {AirportOf(ac)} assigns no heading: use CTO ODP31", null);
+        CommandResult result = Cto(ac, "CTO ODP31 080", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("Cleared for takeoff runway 31, obstacle departure procedure, climb and maintain 8,000", result.Message);
+        Assert.Equal(8000, Climb(ac).AssignedAltitude);
+    }
+
+    /// <summary>
+    /// No committed ZOA path has two MEA/MCA legs, so the choice is proven on KFAT 29L's legs with KMRY 10L's SNS hold after
+    /// them: the FRA hold the 6,000 crossing meets is left out, and the notice names the SNS hold, the first fallback flown.
+    /// </summary>
+    [Fact]
+    public void FlownMvaClimb_SkipsAHoldMetEarlier_AndNamesTheNextFallbackFlown()
+    {
+        OdpProcedure fresno = NavigationDatabase.Instance.Odps.For("FAT")!.ClausesFor("29L")[0];
+        OdpLegEntry snsHold = NavigationDatabase.Instance.Odps.For("MRY")!.ClausesFor("10L")[0].Legs.Single(l => l.Type == "HA");
+        var path = new OdpPath([.. fresno.Legs, snsHold], true, null, [2500, null, 6000, 5000, 4000])
+        {
+            MvaClimbs = [new OdpMvaClimb(3, "FRA", 4800, 5000), new OdpMvaClimb(4, "SNS", 3700, 4000)],
+        };
+
+        Assert.Equal(new OdpMvaClimb(4, "SNS", 3700, 4000), OdpRouteResolver.FlownMvaClimb(path));
+    }
+
+    /// <summary>The pilot reads back the clearance as bound: the three digits are the altitude, never a heading.</summary>
+    [Fact]
+    public void Merced31_ThreeDigitArgument_ReadsBackTheAltitude() => AssertReadsBackTheAltitude(CommandDispatcher.Dispatch);
+
+    /// <summary>
+    /// As <see cref="Merced31_ThreeDigitArgument_ReadsBackTheAltitude"/>, the compound dispatched whole: its first block applies
+    /// from the queue, and the transmission's result carries the bound clearance to the readback.
+    /// </summary>
+    [Fact]
+    public void Merced31_ThreeDigitArgument_DispatchedAsACompound_ReadsBackTheAltitude() =>
+        AssertReadsBackTheAltitude((command, ac, ctx) => CommandDispatcher.DispatchCompound(new([new ParsedBlock(null, [command])]), ac, ctx));
+
+    /// <summary><c>CTO ODP31 080</c> at KMER, dispatched by <paramref name="dispatch"/>, reads back climb and maintain 8000 and no heading.</summary>
+    private void AssertReadsBackTheAltitude(Func<ParsedCommand, AircraftState, DispatchContext, CommandResult> dispatch)
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+        CompoundCommand compound = CommandParser.ParseCompound("CTO ODP31 080").Value!;
+
+        CommandResult result = dispatch(compound.Blocks[0].Commands[0], ac, TestDispatch.Context(Random.Shared));
+        PilotSpeechText? readback = PilotResponder.BuildReadbackAsApplied(compound, result, ac, PilotSpeechContext.Canonical, ActiveRunways.Empty);
+
+        Assert.True(result.Success, result.Message);
+        Assert.NotNull(readback);
+        _output.WriteLine(readback.Terminal);
+        Assert.Contains("climb and maintain 8000", readback.Terminal, StringComparison.Ordinal);
+        Assert.DoesNotContain("heading", readback.Terminal, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -482,17 +623,26 @@ public class CtoOdpTests
         AssertRefused(ac, "CTO ODP31", "CTO ODP is an IFR departure procedure; the aircraft is VFR", null);
     }
 
+    /// <summary>The route ends at OSI, so the MEA at OSI is the OSI MVA (3,700) rounded up to 4,000, and the RPO is told.</summary>
     [Fact]
-    public void MoffettField14L_ClimbToTheMeaAtOsi_IsRefused()
-    {
-        AircraftState ac = Spawn("KNUQ", "I S P 14L OSI");
+    public void MoffettField14L_ClimbToTheMeaAtOsi_ClimbsToTheRoundedMva() => AssertClimbsToTheRoundedMvaAtOsi("I S P 14L OSI");
 
-        AssertRefused(
-            ac,
-            "CTO ODP14L",
-            $"The runway 14L obstacle departure at {AirportOf(ac)} climbs to the MEA at OSI for the route of flight, "
-                + "and no MEA is known for the filed route from OSI",
-            null
+    /// <summary>
+    /// <c>CTO ODP14L</c> on a route that leaves OSI by no airway is cleared, and its one leg climbs direct to OSI at the OSI MVA
+    /// (3,700) rounded up to 4,000, with the RPO's notice once.
+    /// </summary>
+    private void AssertClimbsToTheRoundedMvaAtOsi(string spawn)
+    {
+        AircraftState ac = Spawn("KNUQ", spawn);
+
+        CommandResult result = Cto(ac, "CTO ODP14L", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        AssertAtOrAbove(leg, ProcedureLegType.DirectToFix, "OSI", 4000);
+        Assert.Equal(
+            [$"{ac.Callsign}: no MEA/MCA known for the route from OSI; climbing to 4,000, the MVA 3,700 rounded up; CM to change the climb"],
+            ac.PendingWarnings
         );
     }
 
@@ -997,18 +1147,7 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void MoffettField14L_OsiThenNoAirway_IsRefused()
-    {
-        AircraftState ac = Spawn("KNUQ", "I S P 14L OSI.SNS");
-
-        AssertRefused(
-            ac,
-            "CTO ODP14L",
-            $"The runway 14L obstacle departure at {AirportOf(ac)} climbs to the MEA at OSI for the route of flight, "
-                + "and no MEA is known for the filed route from OSI",
-            null
-        );
-    }
+    public void MoffettField14L_OsiThenNoAirway_ClimbsToTheRoundedMva() => AssertClimbsToTheRoundedMvaAtOsi("I S P 14L OSI.SNS");
 
     [Theory]
     [InlineData("I S P 26 NIKOL.V244.LIN", 13100)]
@@ -1067,17 +1206,15 @@ public class CtoOdpTests
         Assert.True(legs[1].JoinsRouteAhead);
     }
 
+    /// <summary>The route does not name HNW, so the hold's MEA/MCA is the HNW MVA (5,000), and the RPO is told.</summary>
     [Fact]
-    public void Placerville23_RouteOutsideTheOnCourseSector_NoMeaKnownForTheHold_IsRefused()
+    public void Placerville23_RouteOutsideTheOnCourseSector_ClimbsInTheHnwHoldToTheRoundedMva()
     {
-        AircraftState ac = Spawn("KPVF", "I S P 23 SWR");
+        (AircraftState ac, _) = AssertClearedWithTheClimbHold("KPVF", "I S P 23 SWR", "23", "HNW", 5000);
 
-        AssertRefused(
-            ac,
-            "CTO ODP23",
-            $"The runway 23 obstacle departure at {AirportOf(ac)} climbs to the MEA/MCA at HNW for the route of flight, "
-                + "and no MEA/MCA is known for the filed route from HNW",
-            null
+        Assert.Equal(
+            [$"{ac.Callsign}: no MEA/MCA known for the route from HNW; climbing to 5,000, the MVA 5,000 rounded up; CM to change the climb"],
+            ac.PendingWarnings
         );
     }
 
@@ -1145,5 +1282,52 @@ public class CtoOdpTests
         ];
 
         Assert.Equal((shared, start, end), OdpGroupSelector.LegRanges(groupLegs, legCount, chosen));
+    }
+}
+
+/// <summary>Tests that pin <see cref="MvaDatabase"/> to a known state and put it back run alone, so no other test reads it mid-change.</summary>
+[CollectionDefinition("MvaDatabaseMutator", DisableParallelization = true)]
+public class MvaDatabaseMutatorCollection { }
+
+/// <summary>With no MVA coverage at the hold's fix, a direct route's MEA/MCA stays unknown and <c>CTO ODPnn</c> is refused as before.</summary>
+[Collection("MvaDatabaseMutator")]
+public class CtoOdpNoMvaCoverageTests
+{
+    public CtoOdpNoMvaCoverageTests() => TestVnasData.EnsureInitialized();
+
+    [Fact]
+    public void Fresno29L_DirectRoute_NoMvaAtFra_IsRefused()
+    {
+        (SpawnRequest? request, string? parseError) = SpawnParser.Parse("I S P 29L FRA.SNS");
+        Assert.Null(parseError);
+        (AircraftState? ac, string? error) = AircraftGenerator.Generate(
+            request!,
+            primaryAirportId: "KFAT",
+            existingAircraft: [],
+            groundLayout: null,
+            rng: new Random(42),
+            new BeaconCodePool()
+        );
+        Assert.True(ac is not null, error);
+        ac.Phases!.Start(CommandDispatcher.BuildMinimalContext(ac, ActiveRunways.Empty));
+        string airport = ac.Phases.AssignedRunway?.AirportId ?? ac.FlightPlan.Departure!;
+
+        MvaDatabase.SetInstance(new MvaDatabase([]));
+        try
+        {
+            ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP29L").Value);
+            CommandResult result = CommandDispatcher.Dispatch(cto, ac, TestDispatch.Context(Random.Shared));
+
+            Assert.False(result.Success);
+            Assert.Equal(
+                $"The runway 29L obstacle departure at {airport} climbs to the MEA/MCA at FRA for the route of flight, "
+                    + "and no MEA/MCA is known for the filed route from FRA",
+                result.Message
+            );
+        }
+        finally
+        {
+            MvaDatabase.SetInstance(null);
+        }
     }
 }

@@ -1,4 +1,6 @@
 using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
 using Yaat.Sim.Data.Mva;
 
 namespace Yaat.Sim.Tests;
@@ -157,6 +159,18 @@ public sealed class MvaDatabaseTests
     public void FindSector_PreferredFacilityWithoutCoverage_FallsBackToHighestFloor() =>
         // FAT's chart does not reach SFO, so the highest floor across every chart applies.
         Assert.Equal(2600, MvaDatabase.Default.FindSector(new LatLon(37.6189, -122.3750), preferredFacility: "FAT")!.FloorFtMsl);
+
+    [Fact]
+    public void FindSector_AtFra_IsTheFloorAnObstacleDepartureHoldRoundsUp()
+    {
+        TestVnasData.EnsureInitialized();
+        (double lat, double lon) = NavigationDatabase.Instance.ResolveFixOrFrd("FRA")!.Value;
+
+        var fra = new LatLon(lat, lon);
+        Assert.Equal(4800, MvaDatabase.Default.FindSector(fra, preferredFacility: "FAT")!.FloorFtMsl);
+        Assert.Equal(4800, OdpMinimumAltitudes.MvaAt(fra, "KFAT"));
+        Assert.Equal(5000, OdpMinimumAltitudes.RoundUpToThousand(4800));
+    }
 
     [Fact]
     public void FindSector_NullPreference_KeepsHighestFloorAtKfat() =>

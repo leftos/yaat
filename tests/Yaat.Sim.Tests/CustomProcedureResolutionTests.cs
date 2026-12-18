@@ -74,7 +74,7 @@ public class CustomProcedureResolutionTests
             var db = new NavigationDatabase(navData, noNimiCifp, artccsDir, supplementaryCifpFilePaths: []);
             using IDisposable _ = NavigationDatabase.ScopedOverride(db);
 
-            DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), MakeOakDeparture());
+            DepartureRouteResult? result = DepartureClearanceHandler.ResolveDepartureRoute(new DefaultDeparture(), MakeOakDeparture(), null);
 
             Assert.NotNull(result);
             Assert.False(result.RvSidHoldRunwayHeading);

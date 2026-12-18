@@ -20,7 +20,8 @@ internal sealed record DepartureRouteResult(
     bool RvSidDeferHeadingUntilMinAlt = false,
     bool RvSidHoldRunwayHeading = false,
     List<ProcedureLeg>? ProcedureLegs = null,
-    ProcedureSource? Source = null
+    ProcedureSource? Source = null,
+    List<string>? Warnings = null
 );
 
 /// <summary>
@@ -425,7 +426,7 @@ internal static class DepartureClearanceHandler
         // Propagate departure to TakeoffPhase and InitialClimbPhase
         if (aircraft.Phases is not null)
         {
-            routeResult = ResolveDepartureRoute(cto.Departure, aircraft);
+            routeResult = ResolveDepartureRoute(cto.Departure, aircraft, cto.AssignedAltitude);
 
             for (int i = 0; i < aircraft.Phases.Phases.Count; i++)
             {
@@ -1438,7 +1439,7 @@ internal static class DepartureClearanceHandler
         aircraft.Procedure.DepartureRunway = runway.Designator;
 
         // Pre-resolve navigation targets for route-based departures
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft);
+        DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft, assignedAltitude);
 
         // Pre-resolve pattern runway for cross-runway closed traffic
         RunwayInfo? patternRunway = null;
@@ -1480,7 +1481,7 @@ internal static class DepartureClearanceHandler
         ActiveRunways activeRunways
     )
     {
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft);
+        DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft, assignedAltitude);
 
         var lineup = new LineUpPhase();
         AircraftCategory cat = AircraftCategorization.Categorize(aircraft.AircraftType);
@@ -1630,7 +1631,7 @@ internal static class DepartureClearanceHandler
             return new CommandResult(false, "Aircraft is not lined up and waiting");
         }
 
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft);
+        DepartureRouteResult? routeResult = ResolveDepartureRoute(departure, aircraft, assignedAltitude);
 
         luaw.SatisfyClearance(ClearanceType.ClearedForTakeoff);
         luaw.Departure = departure;
@@ -1973,9 +1974,10 @@ internal static class DepartureClearanceHandler
 
     /// <summary>
     /// Pre-resolves navigation targets for route-based departure instructions.
-    /// Keeps NavigationDatabase out of the phase layer.
+    /// Keeps NavigationDatabase out of the phase layer. <paramref name="assignedAltitude"/> is the clearance's altitude, which an
+    /// obstacle departure or VCOA climbs to where no airway gives the MEA/MCA.
     /// </summary>
-    internal static DepartureRouteResult? ResolveDepartureRoute(DepartureInstruction departure, AircraftState aircraft)
+    internal static DepartureRouteResult? ResolveDepartureRoute(DepartureInstruction departure, AircraftState aircraft, int? assignedAltitude)
     {
         NavigationDatabase navDb = NavigationDatabase.Instance;
 
@@ -2031,11 +2033,11 @@ internal static class DepartureClearanceHandler
             case OdpDeparture odp:
                 // The takeoff clearance has already refused one that cannot be flown; the assigned altitude is checked against
                 // its climb only at clearance time.
-                return ResolveOdpRouteForClearance(aircraft, odp);
+                return WithWarningsPending(aircraft, ResolveOdpRouteForClearance(aircraft, odp, assignedAltitude));
 
             case VcoaDeparture vcoa:
                 // The takeoff clearance has already refused one that cannot be flown (OdpRouteResolver.RefuseVcoa).
-                return OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null);
+                return WithWarningsPending(aircraft, OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null, assignedAltitude));
 
             default:
                 return null;
@@ -2046,15 +2048,26 @@ internal static class DepartureClearanceHandler
     /// The route of an obstacle departure for a clearance the takeoff hook has already judged; a refusal here is logged as a
     /// warning and its null route returned.
     /// </summary>
-    private static DepartureRouteResult? ResolveOdpRouteForClearance(AircraftState aircraft, OdpDeparture odp)
+    private static DepartureRouteResult? ResolveOdpRouteForClearance(AircraftState aircraft, OdpDeparture odp, int? assignedAltitude)
     {
-        OdpResolution resolution = OdpRouteResolver.ResolveCleared(aircraft, odp);
+        OdpResolution resolution = OdpRouteResolver.ResolveCleared(aircraft, odp, assignedAltitude);
         if (resolution.Refusal is { } refusal)
         {
             Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
         }
 
         return resolution.Route;
+    }
+
+    /// <summary>The route, its warnings (the RPO's notices) added to the aircraft's pending warnings.</summary>
+    private static DepartureRouteResult? WithWarningsPending(AircraftState aircraft, DepartureRouteResult? route)
+    {
+        if (route?.Warnings is { } warnings)
+        {
+            aircraft.PendingWarnings.AddRange(warnings);
+        }
+
+        return route;
     }
 
     /// <summary>
@@ -2808,11 +2821,11 @@ internal static class DepartureClearanceHandler
         if (departure is VcoaDeparture vcoa)
         {
             odpRefusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(OdpRequest.From(aircraft), vcoa.Runway, assignedAltitude, null));
-            return (odpRefusal is null) ? OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null) : null;
+            return (odpRefusal is null) ? OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null, assignedAltitude) : null;
         }
 
         odpRefusal = null;
-        return ResolveDepartureRoute(departure, aircraft);
+        return ResolveDepartureRoute(departure, aircraft, assignedAltitude);
     }
 
     /// <summary>
@@ -3222,7 +3235,7 @@ internal static class DepartureClearanceHandler
         var climb = new InitialClimbPhase { IsVfr = aircraft.FlightPlan.IsVfr, CruiseAltitude = aircraft.FiledCruiseAltitudeFt ?? 0 };
         phases.Add(climb);
 
-        DepartureRouteResult? routeResult = ResolveDepartureRoute(ctopp.Departure, aircraft);
+        DepartureRouteResult? routeResult = ResolveDepartureRoute(ctopp.Departure, aircraft, ctopp.AssignedAltitude);
         routeResult?.Targets.AddRange(
             ctopp.OnwardFixes.Select(fix => new NavigationTarget { Name = fix.Name, Position = new LatLon(fix.Lat, fix.Lon) })
         );
