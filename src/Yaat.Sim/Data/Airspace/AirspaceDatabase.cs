@@ -9,7 +9,12 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
     private const string DefaultFixtureRelativePath = "Data/Airspace";
 
     private static readonly ILogger Log = SimLog.CreateLogger<AirspaceDatabase>();
-    private static readonly Lazy<AirspaceDatabase> DefaultInstance = new(LoadDefault);
+    private static readonly Lazy<AirspaceDatabase> DefaultInstance = CreateDefaultLoader(LoadDefault);
+
+    /// <summary>
+    /// Creates the lazy loader backing <see cref="Default"/>. A failed load is retried on the next access and is never cached.
+    /// </summary>
+    internal static Lazy<AirspaceDatabase> CreateDefaultLoader(Func<AirspaceDatabase> load) => new(load, LazyThreadSafetyMode.PublicationOnly);
 
     public static AirspaceDatabase Default => DefaultInstance.Value;
 
@@ -385,15 +390,40 @@ public sealed class AirspaceDatabase(IReadOnlyList<AirspaceVolume> volumes)
 
     private static string ReadGeoJsonText(string path)
     {
-        if (!path.EndsWith(".br", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            return File.ReadAllText(path);
-        }
+            if (!path.EndsWith(".br", StringComparison.OrdinalIgnoreCase))
+            {
+                return File.ReadAllText(path);
+            }
 
-        using FileStream file = File.OpenRead(path);
-        using var brotli = new BrotliStream(file, CompressionMode.Decompress);
-        using var reader = new StreamReader(brotli);
-        return reader.ReadToEnd();
+            using FileStream file = File.OpenRead(path);
+            using var brotli = new BrotliStream(file, CompressionMode.Decompress);
+            using var reader = new StreamReader(brotli);
+            return reader.ReadToEnd();
+        }
+        catch (InvalidDataException ex)
+        {
+            throw ReadFailure(path, ex);
+        }
+        catch (IOException ex)
+        {
+            throw ReadFailure(path, ex);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw ReadFailure(path, ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw ReadFailure(path, ex);
+        }
+    }
+
+    private static InvalidDataException ReadFailure(string path, Exception inner)
+    {
+        Log.LogError(inner, "Failed to read airspace fixture {Path}", path);
+        return new InvalidDataException($"Failed to read airspace fixture {path}", inner);
     }
 
     public static AirspaceDatabase FromGeoJson(string geoJson)
