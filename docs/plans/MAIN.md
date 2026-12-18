@@ -1012,7 +1012,7 @@
 - [ ] YAAT-3849 Pilot asks for higher when levelled below the altitude that ends a SID's heading leg · release vNext+1
 - [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext
   - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
-  - [ ] YAAT-3897 CTO flyout offers the obstacle departure procedure where one applies
+  - [/] YAAT-3897 CTO flyout offers the obstacle departure procedure where one applies · release vNext
 
 ## STT tuning
 
@@ -1412,7 +1412,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (15/35 done)
+### 1 Defects (16/38 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1427,12 +1427,14 @@
 - [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 - [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
-- [ ] YAAT-3876 A push past a parked aircraft can end where the TAXI turn does not clear it (KSFO D2 beside D3) · release vNext
-- [ ] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922) · release vNext
+- [/] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922) · release vNext
 - [ ] YAAT-3886 A push planned past a parked neighbour with a 0.1 ft margin stops for good when the detector re-sweeps from the flown pose (KSFO D3 between D2 and D4)
 - [ ] YAAT-3888 A moving push can close to contact with an aircraft that parks beside its path mid-push (KSFO G13S/G14T, D2/D1)
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
 - [ ] YAAT-3892 A tow held on a pull leg for a late-parked waiting push may get no amber warning (unreproduced)
+- [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
+- [/] YAAT-3899 TAXI A is refused as unreachable after a push from KSFO E3T beside E2 · release vNext
+- [/] YAAT-3900 A bare PUSH at KSFO D2 beside D3 stalls for good at 74.5 ft though the planner accepted it as passing close · release vNext
 
 ### 2 Refinements and rulings (6/28 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
@@ -1469,6 +1471,9 @@
 
 ### No milestone
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
+- [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
+- [ ] YAAT-3903 A taxier held for a tow that stalls partway waits silently; give the RPO a one-time notice
+- [ ] YAAT-3904 A bare PUSH tries a small deviation away from a parked neighbour when no straight push clears it (KSFO D2 beside D3) · release vNext
 
 ## Ground commands: grammar and readbacks
 
