@@ -12,6 +12,16 @@ uv run tools/odp/build_textual_odps.py extract --volumes SW-2 SW-4 [--cycle 2612
 
 The run is deterministic for a cycle and is repeated each cycle, so a refresh is one command.
 
+## Refresh
+
+```
+uv run tools/odp/refresh_odps.py [--cycle YYNN] [--cache-dir .tmp/odp] [--out src/Yaat.Sim/Data/ARTCCs]
+```
+
+One command refreshes every ARTCC's Odps files for a cycle: it reads every TAKEOFF MINIMUMS volume the cycle's d-TPP metafile lists, extracts and parses them under `<cache-dir>/extract/<cycle>` and `<cache-dir>/legs/<cycle>`, and exports every ARTCC that has a folder under `--out`, printing the export's summary. It always runs every volume, since the export removes the files it did not write in each named ARTCC's folder. Nothing is written outside `--cache-dir` and `--out`.
+
+`uv run tools/odp-cycle-status.py [--state <json>] [--decline YYNN]` compares the committed Odps cycle with the edition the FAA APRA dtpp info API reports as current: exit 0 when in sync (or the newer cycle was declined, recorded under `odpCycleDeclined` in the state file), exit 10 when the FAA's edition is newer, exit 2 on an error (`odp-cycle: error: ...`).
+
 ## Cycle
 
 Without `--cycle`, the tool asks the FAA APRA API (`https://external-api.faa.gov/apra/dtpp/info?edition=current`) for the current edition: the cycle is the last two digits of `editionDate`'s year followed by `editionNumber` zero-padded, so `11/26/2026` with edition 12 is `2612`. When the API cannot be reached, it says why on stderr and takes the AIRAC cycle in effect today and uses the `cycle` attribute of that cycle's metafile root.

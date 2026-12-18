@@ -358,6 +358,10 @@ For each Fixed bullet, ask: *was the underlying feature itself added in this rel
 
 The candidates go to step 3.1 as a focused diff (drop / fold / keep). Do not auto-edit the unreleased section without confirmation.
 
+### 2.13 Check the textual ODP cycle
+
+Run `uv run tools/odp-cycle-status.py`. Exit 10 means the committed textual ODPs are behind the FAA's current d-TPP edition: put it to the user in 3.1 as a finding (refresh with `uv run tools/odp/refresh_odps.py` before the cut, or ship the older cycle). Exit 2 is reported with its line; it does not stop the release.
+
 ## Phase 3: Settle the findings and land the pre-cut work
 
 Needs Phase 2's audits back; the background commands may still be running. Phase 4 starts when every exit condition at the end of this phase holds.
