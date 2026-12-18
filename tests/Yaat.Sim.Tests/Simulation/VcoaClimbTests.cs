@@ -1,0 +1,311 @@
+using System.Text.Json;
+using Xunit;
+using Yaat.Sim.Commands;
+using Yaat.Sim.Data;
+using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
+using Yaat.Sim.Simulation;
+using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Tests.Phases;
+
+namespace Yaat.Sim.Tests.Simulation;
+
+/// <summary>
+/// YAAT-3884: <see cref="DepartureProcedurePhase"/> flies a VCOA's <see cref="ProcedureLegType.ClimbOverAirport"/> leg, built by
+/// <see cref="OdpRouteResolver.BuildVcoaRoute"/> from the committed ZOA <c>Odps</c> files on real navdata: the aircraft orbits over
+/// the airport within 0.869 x the published VCOA visibility of the airport reference point until it is at the VCOA altitude,
+/// crosses the field (over a runway, or within 0.5 NM of the reference point), on the published crossing direction within 45
+/// degrees when there is one, then flies on. Each aircraft starts airborne at the runway's departure end, as the procedure begins
+/// past the takeoff's TERPS gate.
+/// </summary>
+public sealed class VcoaClimbTests
+{
+    private const int MaxSeconds = 1_800;
+    private const double CrossingRadiusNm = 0.5;
+    private const double NmPerSm = 0.869;
+    private const double FeetPerNm = 6_076.12;
+
+    private readonly ITestOutputHelper _output;
+
+    public VcoaClimbTests(ITestOutputHelper output)
+    {
+        _output = output;
+        TestVnasData.EnsureInitialized();
+    }
+
+    [Fact]
+    public void Merced13_Piston_StaysWithinTheVcoaVisibility_CrossesTheFieldAt2200_ThenTurnsTowardFra()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA01", "KMER", "13", "FRA"));
+        LatLon arp = Arp("KMER");
+        double limitNm = NmPerSm * 3;
+
+        Crossing crossing = FlyUntilTheLegEnds(engine, ac, phase, arp, 2_200);
+
+        _output.WriteLine(
+            $"farthest below 2200: {crossing.FarthestBelowNm:F2} nm; crossed at {crossing.AltitudeFt:F0} ft, {crossing.DistanceNm:F2} nm"
+        );
+        Assert.True(crossing.FarthestBelowNm <= limitNm, $"flew {crossing.FarthestBelowNm:F2} nm from the field below 2200, beyond {limitNm:F3} nm");
+        Assert.True(crossing.AltitudeFt >= 2_200, $"crossed the field at {crossing.AltitudeFt:F0} ft");
+        Assert.True(OverTheField("KMER", crossing.Position, arp), $"the leg ended {crossing.DistanceNm:F2} nm from the field, over no runway");
+        Assert.NotEqual(PhaseStatus.Active, phase.Status);
+        Assert.Equal("FRA", ac.Targets.NavigationRoute.FirstOrDefault()?.Name);
+
+        LatLon fra = HoldingInboundCourseTests.FixPosition("FRA");
+        for (int second = 0; second < 120; second++)
+        {
+            engine.TickOneSecond();
+        }
+
+        var toFra = new TrueHeading(GeoMath.BearingTo(ac.Position, fra));
+        Assert.True(
+            ac.TrueTrack.AbsAngleTo(toFra) < 15,
+            $"track {ac.TrueTrack.Degrees:F0} two minutes after the crossing, FRA bears {toFra.Degrees:F0}"
+        );
+    }
+
+    [Fact]
+    public void NutTree20_CrossesTheFieldEastbound()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA02", "KVCB", "20", "SAC"));
+        ProcedureLeg climb = phase.Legs[0];
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, climb.Type);
+        Assert.Equal(90, climb.CrossingCourseMagnetic);
+
+        Crossing crossing = FlyUntilTheLegEnds(engine, ac, phase, Arp("KVCB"), 1_300);
+
+        _output.WriteLine($"crossed at {crossing.AltitudeFt:F0} ft on magnetic track {crossing.MagneticTrack:F0}");
+        Assert.True(crossing.AltitudeFt >= 1_300, $"crossed the field at {crossing.AltitudeFt:F0} ft");
+        Assert.True(
+            GeoMath.AbsBearingDifference(crossing.MagneticTrack, 90) <= 45,
+            $"crossed on magnetic track {crossing.MagneticTrack:F0}, not eastbound"
+        );
+        Assert.True(
+            OverTheField("KVCB", crossing.Position, Arp("KVCB")),
+            $"the leg ended {crossing.DistanceNm:F2} nm from the field, over no runway"
+        );
+    }
+
+    [Fact]
+    public void Monterey10L_VcoaLegs_ClimbOverTheAirportTo1800_ThenCourseToSns_ThenTheSnsClimbHold()
+    {
+        AircraftState ac = Airborne("VCA03", new VcoaCase("VCA03", "KMRY", "10L", "SNS V25 CASRA"));
+
+        DepartureRouteResult route = Assert.IsType<DepartureRouteResult>(OdpRouteResolver.BuildVcoaRoute(ac, "10L", null));
+
+        List<ProcedureLeg> legs = Assert.IsType<List<ProcedureLeg>>(route.ProcedureLegs);
+        Assert.Equal([ProcedureLegType.ClimbOverAirport, ProcedureLegType.CourseToFix, ProcedureLegType.HoldToAltitude], legs.Select(l => l.Type));
+        Assert.Equal(1_800, legs[0].TargetAltitudeFt);
+        Assert.Null(legs[0].FixName);
+        Assert.Equal("KMRY", legs[0].AirportId);
+        Assert.Equal("SNS", legs[1].FixName);
+        Assert.Equal("SNS", legs[2].FixName);
+    }
+
+    [Fact]
+    public void SnapshotInTheOrbit_RestoresAndCrossesAsATwinThatWasNotRestored()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA04", "KMER", "13", "FRA"));
+        SimulationEngine twinEngine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState twin, DepartureProcedurePhase twinPhase) = Install(twinEngine, new VcoaCase("VCA04", "KMER", "13", "FRA"));
+        for (int second = 0; second < 45; second++)
+        {
+            engine.TickOneSecond();
+            twinEngine.TickOneSecond();
+        }
+
+        Assert.True(phase.Status == PhaseStatus.Active, "setup: the procedure ended before the snapshot");
+        Assert.True(ac.Altitude < 2_200, $"setup: at {ac.Altitude:F0} ft at the snapshot, not climbing in the orbit");
+        string json = JsonSerializer.Serialize(phase.ToSnapshot(), RecordingJsonOptions.Default);
+        Assert.Contains("VcoaOrbitCentre", json, StringComparison.Ordinal);
+        Assert.Contains("OrbitRadiusNm", json, StringComparison.Ordinal);
+        Assert.Contains("AirportId", json, StringComparison.Ordinal);
+        DepartureProcedurePhaseDto dto = Assert.IsType<DepartureProcedurePhaseDto>(
+            JsonSerializer.Deserialize<DepartureProcedurePhaseDto>(json, RecordingJsonOptions.Default)
+        );
+        var restored = DepartureProcedurePhase.FromSnapshot(dto);
+        PhaseList phases = Assert.IsType<PhaseList>(ac.Phases);
+        phases.Phases[phases.Phases.IndexOf(phase)] = restored;
+        Assert.Equal(phase.VcoaOrbitCentre, restored.VcoaOrbitCentre);
+
+        int restoredDone = FlyToCompletion(engine, ac, restored);
+        int twinDone = FlyToCompletion(twinEngine, twin, twinPhase);
+
+        Assert.Equal(twinDone, restoredDone);
+        double apartFt = GeoMath.DistanceNm(ac.Position, twin.Position) * FeetPerNm;
+        Assert.True(apartFt <= 1, $"the restored run ended {apartFt:F2} ft from its twin");
+        Assert.True(Math.Abs(ac.Altitude - twin.Altitude) <= 1, $"the restored run ended at {ac.Altitude:F1} ft, its twin at {twin.Altitude:F1} ft");
+    }
+
+    [Fact]
+    public void TurnRateGivenInTheOrbit_KeepsTheControllersRate_ThroughTheLegAndAfterIt()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA05", "KMER", "13", "FRA"));
+        for (int second = 0; second < 45; second++)
+        {
+            engine.TickOneSecond();
+        }
+
+        Assert.NotNull(phase.VcoaOrbitCentre);
+        CommandResult trate = engine.SendCommand(ac.Callsign, "TRATE 5");
+        Assert.True(trate.Success, trate.Message);
+        Assert.True(phase.Status == PhaseStatus.Active, "the turn rate ended the procedure");
+        for (int second = 0; (phase.Status == PhaseStatus.Active) && (phase.ActiveLegIndex == 0); second++)
+        {
+            Assert.True(second < MaxSeconds, "hung: the climb over the airport never ended");
+            engine.TickOneSecond();
+            Assert.True(ac.Targets.TurnRateOverride == 5.0, $"turn rate {ac.Targets.TurnRateOverride} {second + 1} s after TRATE 5");
+        }
+
+        for (int second = 0; second < 10; second++)
+        {
+            engine.TickOneSecond();
+            Assert.True(ac.Targets.TurnRateOverride == 5.0, $"turn rate {ac.Targets.TurnRateOverride} {second + 1} s after the leg ended");
+        }
+    }
+
+    [Fact]
+    public void NutTree20_LeftTheOrbitForTheField_StaysCrossingThoughTheBearingDriftsOffEastbound()
+    {
+        SimulationEngine engine = HoldingInboundCourseTests.BuildEngine();
+        (AircraftState ac, DepartureProcedurePhase phase) = Install(engine, new VcoaCase("VCA06", "KVCB", "20", "SAC"));
+        LatLon arp = Arp("KVCB");
+        for (int second = 0; Dto(phase).VcoaCrossing != true; second++)
+        {
+            Assert.True(second < MaxSeconds, "hung: the aircraft never left the orbit for the field");
+            engine.TickOneSecond();
+            Assert.True((phase.Status == PhaseStatus.Active) && (phase.ActiveLegIndex == 0), "setup: the leg ended before it left the orbit");
+        }
+
+        // Real flight does not reach it on this field; set it up: 1.5 NM south of the field flying north, the bearing to the field
+        // 90 degrees off the eastbound crossing course, outside the 45 degrees that let it leave the orbit.
+        ac.Position = GeoMath.ProjectPoint(arp, new TrueHeading(180), 1.5);
+        ac.TrueHeading = new TrueHeading(0);
+        ac.TrueTrack = ac.TrueHeading;
+        for (int second = 0; second < 5; second++)
+        {
+            engine.TickOneSecond();
+            Assert.True(Dto(phase).VcoaCrossing == true, $"went back to the orbit {second + 1} s after the bearing drifted");
+            Assert.Equal(0, phase.ActiveLegIndex);
+        }
+    }
+
+    private static DepartureProcedurePhaseDto Dto(DepartureProcedurePhase phase) => Assert.IsType<DepartureProcedurePhaseDto>(phase.ToSnapshot());
+
+    /// <summary>Where the climb-over-airport leg ended and the farthest the aircraft flew from the field below the VCOA altitude.</summary>
+    private sealed record Crossing(LatLon Position, double AltitudeFt, double MagneticTrack, double DistanceNm, double FarthestBelowNm);
+
+    /// <summary>One VCOA case: the callsign, the airport, the runway, the filed route.</summary>
+    private sealed record VcoaCase(string Callsign, string Airport, string Runway, string Route);
+
+    /// <summary>
+    /// Flies until the climb-over-airport leg (the first) sequences or the procedure ends; the aircraft's position, altitude and
+    /// track on the tick the leg ended (the engine moves the aircraft before its phases tick), and the farthest it flew from
+    /// <paramref name="arp"/> below <paramref name="altitudeFt"/>.
+    /// </summary>
+    private Crossing FlyUntilTheLegEnds(SimulationEngine engine, AircraftState ac, DepartureProcedurePhase phase, LatLon arp, double altitudeFt)
+    {
+        double farthest = 0;
+        for (int second = 0; second < MaxSeconds; second++)
+        {
+            engine.TickOneSecond();
+            (LatLon position, double altitude, double track) = (ac.Position, ac.Altitude, ac.MagneticTrack.Degrees);
+            farthest = (altitude < altitudeFt) ? Math.Max(farthest, GeoMath.DistanceNm(position, arp)) : farthest;
+            if ((phase.Status != PhaseStatus.Active) || (phase.ActiveLegIndex > 0))
+            {
+                _output.WriteLine($"the climb over the airport ended at t={second}");
+                return new Crossing(position, altitude, track, GeoMath.DistanceNm(position, arp), farthest);
+            }
+        }
+
+        Assert.Fail($"hung: the climb over the airport never ended (alt={ac.Altitude:F0})");
+        return new Crossing(ac.Position, ac.Altitude, 0, 0, farthest);
+    }
+
+    private int FlyToCompletion(SimulationEngine engine, AircraftState ac, DepartureProcedurePhase phase)
+    {
+        for (int second = 0; second < MaxSeconds; second++)
+        {
+            engine.TickOneSecond();
+            if (phase.Status != PhaseStatus.Active)
+            {
+                _output.WriteLine($"procedure ended at t={second}: alt={ac.Altitude:F0}");
+                return second + 1;
+            }
+        }
+
+        Assert.Fail($"hung: the procedure never ended (alt={ac.Altitude:F0})");
+        return MaxSeconds;
+    }
+
+    /// <summary>Whether <paramref name="position"/> is within 0.5 NM of the airport reference point or over one of its runways.</summary>
+    private static bool OverTheField(string airport, LatLon position, LatLon arp) =>
+        (GeoMath.DistanceNm(position, arp) < CrossingRadiusNm) || NavigationDatabase.Instance.GetRunways(airport).Any(r => OverRunway(r, position));
+
+    private static bool OverRunway(RunwayInfo runway, LatLon position)
+    {
+        var end1 = new LatLon(runway.Lat1, runway.Lon1);
+        double along = GeoMath.AlongTrackDistanceNm(position, end1, runway.TrueHeading1);
+        double across = Math.Abs(GeoMath.SignedCrossTrackDistanceNm(position, end1, runway.TrueHeading1)) * FeetPerNm;
+        return (along >= 0) && (along * FeetPerNm <= runway.PavementLengthFt) && (across <= runway.WidthFt / 2);
+    }
+
+    private static LatLon Arp(string airport)
+    {
+        (double Lat, double Lon) position = Assert.IsType<(double Lat, double Lon)>(NavigationDatabase.Instance.GetAirportPosition(airport));
+        return new LatLon(position.Lat, position.Lon);
+    }
+
+    /// <summary>
+    /// An IFR piston (C172) 400 ft above the field at the departure end of the case's runway, on runway heading at 80 KIAS, filed
+    /// the case's route from its airport.
+    /// </summary>
+    private static AircraftState Airborne(string callsign, VcoaCase c)
+    {
+        RunwayInfo runway = Assert.IsType<RunwayInfo>(NavigationDatabase.Instance.GetRunway(c.Airport, c.Runway));
+        var ac = new AircraftState
+        {
+            Callsign = callsign,
+            AircraftType = "C172",
+            Position = new LatLon(runway.EndLatitude, runway.EndLongitude),
+            TrueHeading = runway.TrueHeading,
+            TrueTrack = runway.TrueHeading,
+            Altitude = runway.AirportElevationFt + 400,
+            IndicatedAirspeed = 80,
+            IsOnGround = false,
+            FlightPlan = new AircraftFlightPlan
+            {
+                FlightRules = "IFR",
+                HasFlightPlan = true,
+                Departure = c.Airport,
+                Destination = "KFAT",
+                Route = c.Route,
+            },
+            Phases = new PhaseList(),
+        };
+        return ac;
+    }
+
+    /// <summary>
+    /// The case's airborne aircraft (<see cref="Airborne"/>) with the runway's VCOA route (<see cref="OdpRouteResolver.BuildVcoaRoute"/>)
+    /// installed as its departure procedure, added to <paramref name="engine"/>.
+    /// </summary>
+    private static (AircraftState Aircraft, DepartureProcedurePhase Phase) Install(SimulationEngine engine, VcoaCase c)
+    {
+        AircraftState ac = Airborne(c.Callsign, c);
+        DepartureRouteResult route = Assert.IsType<DepartureRouteResult>(OdpRouteResolver.BuildVcoaRoute(ac, c.Runway, null));
+        var phase = new DepartureProcedurePhase
+        {
+            Legs = Assert.IsType<List<ProcedureLeg>>(route.ProcedureLegs),
+            PostRoute = route.Targets,
+            CruiseAltitude = 5_000,
+        };
+        ac.Phases!.Add(phase);
+        engine.World.AddAircraft(ac);
+        return (ac, phase);
+    }
+}

@@ -5,6 +5,7 @@ using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Odps;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
+using Yaat.Sim.Phases.Tower;
 
 namespace Yaat.Sim.Commands;
 
@@ -830,6 +831,9 @@ internal static class OdpRouteResolver
             IsFlyOver = leg.IsFlyOver,
             HoldInboundTrueDeg = leg.HoldInboundTrueDeg,
             HoldLegMinutes = leg.HoldLegMinutes,
+            OrbitRadiusNm = leg.OrbitRadiusNm,
+            CrossingCourseMagnetic = leg.CrossingCourseMagnetic,
+            AirportId = leg.AirportId,
             OnCourseTurn = onCourseTurn switch
             {
                 "L" => TurnDirection.Left,
@@ -838,6 +842,152 @@ internal static class OdpRouteResolver
             },
             JoinsRouteAhead = joinsRouteAhead,
         };
+
+    /// <summary>
+    /// The route of the runway's VCOA, the climb in visual conditions over the airport: a <see cref="ProcedureLegType.ClimbOverAirport"/>
+    /// leg at the airport reference point (its orbit's turn by <see cref="VcoaClimbSteering.OrbitTurn"/>, its radius by
+    /// <see cref="VcoaClimbSteering.OrbitRadiusNm"/>), then the VCOA's own legs at their altitudes for the filed route (the MEA rule), the
+    /// last joining the route ahead when the VCOA ends on course; as targets those legs' fixes, then the filed route ahead. Null, with
+    /// the reason logged, when no clause for the runway publishes a VCOA, it has no published minimums or no altitude in feet, the
+    /// airport has no known position, or a symbolic altitude is not known for the filed route. The first clause for the runway that
+    /// publishes a VCOA is flown.
+    /// </summary>
+    /// <param name="aircraft">The departing aircraft, whose flight plan gives the airport and the filed route.</param>
+    /// <param name="runway">The departure runway.</param>
+    /// <param name="requestedTurn">The orbit direction the controller gave; null for none.</param>
+    internal static DepartureRouteResult? BuildVcoaRoute(AircraftState aircraft, string runway, TurnDirection? requestedTurn)
+    {
+        var request = OdpRequest.From(aircraft);
+        if (ResolveVcoa(request, runway, out string why) is not { } vcoa)
+        {
+            Log.LogWarning("{Callsign}: the runway {Runway} VCOA at {Airport} is not built: {Why}", aircraft.Callsign, runway, request.Airport, why);
+            return null;
+        }
+
+        double? runwayMagnetic = RunwayMagneticHeading(aircraft, request.Airport, runway);
+        List<ProcedureLeg> vcoaLegs = ProcedureLegsFor(vcoa.Path, runwayMagnetic, request.Airport);
+        List<NavigationTarget> targets = DepartureClearanceHandler.ResolveLegsToTargets(BuildCifpLegs(vcoa.Path, runwayMagnetic));
+        targets.AddRange(RouteAheadTargets(aircraft, (targets.Count > 0) ? targets[^1].Name : null));
+        DepartureClearanceHandler.StripNearDepartureTargets(targets, aircraft.FlightPlan.Departure);
+        LatLon? next = vcoaLegs.Select(l => l.FixPosition).FirstOrDefault(p => p is not null) ?? targets.FirstOrDefault()?.Position;
+        ProcedureLeg climb = ClimbOverAirportLeg(
+            aircraft,
+            vcoa,
+            new VcoaSides(requestedTurn, RunwayTrueHeading(aircraft, request.Airport, runway), next)
+        );
+        List<ProcedureLeg> legs = [(vcoaLegs.Count == 0) ? WithOnCourse(climb, null, vcoa.Path.OnCourse) : climb, .. vcoaLegs];
+        if (Log.IsEnabled(LogLevel.Debug))
+        {
+            Log.LogDebug(
+                "{Callsign} VCOA: {Legs} legs, {Turn} orbit of {Radius:F2}nm, targets {Targets}",
+                aircraft.Callsign,
+                legs.Count,
+                climb.Turn,
+                climb.OrbitRadiusNm,
+                string.Join(' ', targets.Select(t => t.Name))
+            );
+        }
+
+        return new DepartureRouteResult(targets, null, ProcedureLegs: legs);
+    }
+
+    /// <summary>
+    /// What a VCOA is built from: its clause's entry, its minimums, its altitude in feet, the airport as the request names it and its
+    /// position, and its path.
+    /// </summary>
+    private sealed record VcoaInputs(OdpVcoaEntry Vcoa, OdpVcoaMinimumsEntry Minimums, int AltitudeFt, string Airport, LatLon Arp, OdpPath Path);
+
+    /// <summary>The controller's orbit direction, the runway's true heading, and the first position the route flies to after the climb.</summary>
+    private sealed record VcoaSides(TurnDirection? Requested, double? RunwayTrue, LatLon? Next);
+
+    /// <summary>
+    /// The inputs of the runway's VCOA (<see cref="VcoaInputs"/>), its path's altitudes resolved for the filed route; null with
+    /// <paramref name="why"/> when one is missing (<see cref="BuildVcoaRoute"/>).
+    /// </summary>
+    private static VcoaInputs? ResolveVcoa(OdpRequest request, string runway, out string why)
+    {
+        if (PublishedVcoa(request, runway, out why) is not { } published)
+        {
+            return null;
+        }
+
+        (OdpProcedure clause, OdpVcoaEntry vcoa, OdpVcoaMinimumsEntry minimums, int altitudeFt) = published;
+        if (NavigationDatabase.Instance.GetAirportPosition(request.Airport) is not { } arp)
+        {
+            why = "the airport has no known position";
+            return null;
+        }
+
+        var path = OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null);
+        if (OdpMinimumAltitudes.Resolve(clause, path, FiledRouteTokens(request), out (string Symbol, string? Fix)? unknown) is not { } resolved)
+        {
+            why = $"no {unknown?.Symbol ?? "MEA"} is known for the filed route from {unknown?.Fix ?? request.Airport}";
+            return null;
+        }
+
+        return new VcoaInputs(vcoa, minimums, altitudeFt, request.Airport, new LatLon(arp.Lat, arp.Lon), resolved);
+    }
+
+    /// <summary>
+    /// The first clause for the runway that publishes a VCOA, with the VCOA, its minimums and its altitude in feet; null with
+    /// <paramref name="why"/> when there is none, or it has no minimums or no altitude in feet.
+    /// </summary>
+    private static (OdpProcedure Clause, OdpVcoaEntry Vcoa, OdpVcoaMinimumsEntry Minimums, int AltitudeFt)? PublishedVcoa(
+        OdpRequest request,
+        string runway,
+        out string why
+    )
+    {
+        OdpProcedure? clause = NavigationDatabase.Instance.Odps.For(request.Airport)?.ClausesFor(runway).FirstOrDefault(c => c.Vcoa is not null);
+        why = "no VCOA is published for the runway";
+        if (clause?.Vcoa is not { } vcoa)
+        {
+            return null;
+        }
+
+        why = "no VCOA minimums are published for the runway";
+        if (vcoa.Minimums is not { } minimums)
+        {
+            return null;
+        }
+
+        why = "its altitude is not in feet";
+        return (vcoa.AtOrAbove?.Feet is { } altitudeFt) ? (clause, vcoa, minimums, altitudeFt) : null;
+    }
+
+    /// <summary>
+    /// The VCOA's <see cref="ProcedureLegType.ClimbOverAirport"/> leg: at the airport reference point, at or above the VCOA altitude,
+    /// its orbit's turn and radius, and the published crossing course (magnetic) when the VCOA gives a crossing direction.
+    /// </summary>
+    private static ProcedureLeg ClimbOverAirportLeg(AircraftState aircraft, VcoaInputs vcoa, VcoaSides sides)
+    {
+        double? crossingMagnetic = OdpGroupSelector.DirectionBearing(vcoa.Vcoa.CrossDirection);
+        double? crossingTrue = (crossingMagnetic is { } c) ? new MagneticHeading(c).ToTrue(aircraft.Declination).Degrees : null;
+        double? onCourseTrue = (sides.Next is { } next) ? GeoMath.BearingTo(vcoa.Arp, next) : null;
+        AircraftCategory category = AircraftCategorization.Categorize(aircraft.AircraftType);
+        return new ProcedureLeg
+        {
+            Type = ProcedureLegType.ClimbOverAirport,
+            FixPosition = vcoa.Arp,
+            TargetAltitudeFt = vcoa.AltitudeFt,
+            AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, vcoa.AltitudeFt),
+            Turn = VcoaClimbSteering.OrbitTurn(sides.Requested, crossingTrue, sides.RunwayTrue, onCourseTrue),
+            OrbitRadiusNm = VcoaClimbSteering.OrbitRadiusNm(aircraft.AircraftType, category, vcoa.AltitudeFt, vcoa.Minimums.VisibilitySm),
+            CrossingCourseMagnetic = crossingMagnetic,
+            AirportId = vcoa.Airport,
+        };
+    }
+
+    /// <summary>The runway's true heading; null when the runway is not found.</summary>
+    private static double? RunwayTrueHeading(AircraftState aircraft, string airport, string runway)
+    {
+        string designator = RunwayIdentifier.NormalizeDesignator(runway);
+        RunwayInfo? info =
+            (aircraft.Phases?.AssignedRunway is { } assigned) && (assigned.Designator == designator)
+                ? assigned
+                : NavigationDatabase.Instance.GetRunway(airport, runway);
+        return info?.TrueHeading.Degrees;
+    }
 
     /// <summary>
     /// The filed route ahead as targets: the route with a leading SID token dropped, expanded for navigation, after

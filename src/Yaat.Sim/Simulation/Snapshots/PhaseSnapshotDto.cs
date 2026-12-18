@@ -2708,4 +2708,12 @@ public sealed class DepartureProcedurePhaseDto : PhaseDto
     /// only then, and absent reads as none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public HoldingPatternPhaseDto? ClimbHold { get; init; }
+
+    /// <summary>The centre of the orbit a VCOA's climb-over-airport leg flies, once that leg is active; written only then.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LatLon? VcoaOrbitCentre { get; init; }
+
+    /// <summary>The climb-over-airport leg has reached its altitude and flies to cross the field; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? VcoaCrossing { get; init; }
 }

@@ -66,6 +66,18 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     /// </summary>
     public bool InClimbHold => _climbHold is not null;
 
+    /// <summary>
+    /// The centre of the orbit an active <see cref="ProcedureLegType.ClimbOverAirport"/> leg flies (<see cref="FlyClimbOverAirport"/>),
+    /// fixed when the leg first ticks; null before then, and once the leg ends.
+    /// </summary>
+    private LatLon? _vcoaOrbitCentre;
+
+    /// <summary>Whether the active climb-over-airport leg has reached its altitude and flies to cross the field.</summary>
+    private bool _vcoaCrossing;
+
+    /// <summary>The centre of the active climb-over-airport leg's orbit, once that leg has started; null otherwise.</summary>
+    public LatLon? VcoaOrbitCentre => _vcoaOrbitCentre;
+
     /// <summary>The coded leading legs to fly (heading/course legs and any interior fixes).</summary>
     public required List<ProcedureLeg> Legs { get; init; }
 
@@ -175,6 +187,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             ProcedureLegType.CourseToRadial => FlyToRadial(ctx, leg, asTrack: true),
             ProcedureLegType.HeadingToRadial => FlyToRadial(ctx, leg, asTrack: false),
             ProcedureLegType.HoldToAltitude => FlyClimbHold(ctx, leg),
+            ProcedureLegType.ClimbOverAirport => FlyClimbOverAirport(ctx, leg),
             _ => FlyToFix(ctx, leg),
         };
 
@@ -230,9 +243,10 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     private void ApplyActiveLegHeading(PhaseContext ctx)
     {
         ProcedureLeg leg = Legs[_legIndex];
-        if (leg.Type == ProcedureLegType.HoldToAltitude)
+        if (leg.Type is ProcedureLegType.HoldToAltitude or ProcedureLegType.ClimbOverAirport)
         {
-            // FlyClimbHold steers this leg: direct to the fix until the climb hold starts, then the hold's own course and turn.
+            // FlyClimbHold steers a climb hold leg: direct to the fix until the climb hold starts, then the hold's own course and
+            // turn. FlyClimbOverAirport steers a VCOA's climb over the airport, whose Turn is its orbit's direction.
             return;
         }
 
@@ -755,6 +769,88 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         _climbHold = null;
     }
 
+    /// <summary>
+    /// Flies a <see cref="ProcedureLegType.ClimbOverAirport"/> leg (<see cref="VcoaClimbSteering"/>): the orbit over the field, its
+    /// centre fixed when the leg first ticks, until the aircraft leaves it at the leg's altitude for the field; true on the crossing
+    /// of the field, so the leg sequences. Once it leaves the orbit for the field it flies to cross it until the leg ends, never back
+    /// to the orbit.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The leg has no airport, airport position, orbit radius, turn or altitude.</exception>
+    private bool FlyClimbOverAirport(PhaseContext ctx, ProcedureLeg leg)
+    {
+        (LatLon arp, double radiusNm, TurnDirection turn, string airport) = VcoaOrbit(ctx, leg, _legIndex);
+        if (_vcoaOrbitCentre is not { } centre)
+        {
+            centre = VcoaClimbSteering.OrbitCentre(arp, radiusNm, turn, VcoaClimbSteering.TrackOverFieldTrue(leg, ctx.Aircraft));
+            _vcoaOrbitCentre = centre;
+            VcoaClimbSteering.LogClimbStart(ctx, airport, leg, radiusNm);
+        }
+
+        if ((!_vcoaCrossing) && (!VcoaClimbSteering.LeavesOrbit(ctx.Aircraft, leg, arp)))
+        {
+            VcoaClimbSteering.SteerOrbit(ctx, centre, radiusNm, turn);
+            return false;
+        }
+
+        if (!_vcoaCrossing)
+        {
+            _vcoaCrossing = true;
+            VcoaClimbSteering.LogCrossing(ctx, airport);
+        }
+
+        VcoaClimbSteering.SteerToField(ctx, arp, turn);
+        if (!VcoaClimbSteering.CrossesField(ctx.Aircraft, leg, arp, airport))
+        {
+            return false;
+        }
+
+        EndVcoaClimb(ctx);
+        return true;
+    }
+
+    /// <summary>
+    /// The airport reference point, orbit radius, turn and airport (as logs name it and its runways are found by) a climb-over-airport
+    /// leg is flown by.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The leg lacks one, or its altitude: the VCOA route builder sets them all.</exception>
+    private static (LatLon Arp, double RadiusNm, TurnDirection Turn, string Airport) VcoaOrbit(PhaseContext ctx, ProcedureLeg leg, int legIndex)
+    {
+        if (
+            (leg.FixPosition is { } arp)
+            && (leg.OrbitRadiusNm is { } radiusNm)
+            && (leg.Turn is { } turn)
+            && (leg.AirportId is { } airport)
+            && (leg.TargetAltitudeFt is not null)
+        )
+        {
+            return (arp, radiusNm, turn, airport);
+        }
+
+        throw new InvalidOperationException(
+            $"{ctx.Aircraft.Callsign}: climb-over-airport leg {legIndex} lacks its airport, airport position, orbit radius, turn or altitude"
+        );
+    }
+
+    /// <summary>
+    /// Ends a climb over the airport (the crossing, a lateral instruction, or this phase ending): the orbit's turn rate is put back to
+    /// the standard, unless a controller's turn rate (TRATE) is in force. Nothing when none is flown.
+    /// </summary>
+    private void EndVcoaClimb(PhaseContext ctx)
+    {
+        if (_vcoaOrbitCentre is null)
+        {
+            return;
+        }
+
+        if (!ctx.Targets.HasExplicitTurnRate)
+        {
+            ctx.Targets.TurnRateOverride = null;
+        }
+
+        _vcoaOrbitCentre = null;
+        _vcoaCrossing = false;
+    }
+
     private static bool FlyToFix(PhaseContext ctx, ProcedureLeg leg)
     {
         if (leg.FixPosition is not { } fix)
@@ -1032,6 +1128,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             // before a later command of the same transmission sets speed, as a live route's reverts apply on a route change.
             _overridden = true;
             EndClimbHold(ctx);
+            EndVcoaClimb(ctx);
             ApplyAbandonedReverts(ctx);
         }
         if ((IsAltitudeFamilyCommand(cmd)) || (cmd == CanonicalCommandType.ForceAltitude))
@@ -1048,6 +1145,7 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     public override void OnEnd(PhaseContext ctx, PhaseStatus endStatus)
     {
         EndClimbHold(ctx);
+        EndVcoaClimb(ctx);
         if (!_handedOver && !_overridden)
         {
             ApplyAbandonedReverts(ctx);
@@ -1084,6 +1182,8 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
             LegElapsedSeconds = _legElapsedSeconds,
             ControllerAltitude = _controllerAltitude ? true : null,
             ClimbHold = (HoldingPatternPhaseDto?)_climbHold?.ToSnapshot(),
+            VcoaOrbitCentre = _vcoaOrbitCentre,
+            VcoaCrossing = _vcoaCrossing ? true : null,
         };
 
     public static DepartureProcedurePhase FromSnapshot(DepartureProcedurePhaseDto dto)
@@ -1105,6 +1205,8 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
         phase._legElapsedSeconds = dto.LegElapsedSeconds;
         phase._controllerAltitude = dto.ControllerAltitude ?? false;
         phase._climbHold = (dto.ClimbHold is { } climbHold) ? HoldingPatternPhase.FromSnapshot(climbHold) : null;
+        phase._vcoaOrbitCentre = dto.VcoaOrbitCentre;
+        phase._vcoaCrossing = dto.VcoaCrossing ?? false;
         // Deterministic from Legs/AssignedAltitude/CruiseAltitude (all restored above) — recompute
         // rather than persist. OnStart is not called on restore.
         phase._climbCeiling = phase.ResolveClimbCeiling();

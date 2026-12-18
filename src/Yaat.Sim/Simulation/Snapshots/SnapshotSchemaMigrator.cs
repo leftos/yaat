@@ -600,6 +600,10 @@ public static class SnapshotSchemaMigrator
 
         // V61 (no bump): ProcedureLegDto HoldInboundTrueDeg/HoldLegMinutes and DepartureProcedurePhaseDto.ClimbHold are additive.
 
+        // V61 (no bump): C6 ClimbOverAirport leg fields: ProcedureLegType.ClimbOverAirport appended last (ordinals unchanged),
+        //   ProcedureLegDto.OrbitRadiusNm/CrossingCourseMagnetic/AirportId and DepartureProcedurePhaseDto.VcoaOrbitCentre/VcoaCrossing,
+        //   each written only when set; additive.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

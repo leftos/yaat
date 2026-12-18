@@ -67,6 +67,14 @@ public enum ProcedureLegType
     /// hold's turn direction, <see cref="ProcedureLeg.CourseMagnetic"/> its published inbound course.
     /// </summary>
     HoldToAltitude,
+
+    /// <summary>
+    /// VCOA — an obstacle departure's climb in visual conditions over the airport: an orbit of <see cref="ProcedureLeg.OrbitRadiusNm"/>
+    /// that passes over the airport reference point (<see cref="ProcedureLeg.FixPosition"/>; no <see cref="ProcedureLeg.FixName"/>),
+    /// turning <see cref="ProcedureLeg.Turn"/>, until at <see cref="ProcedureLeg.TargetAltitudeFt"/>, then the crossing of the field,
+    /// on <see cref="ProcedureLeg.CrossingCourseMagnetic"/> within 45 degrees when one is published.
+    /// </summary>
+    ClimbOverAirport,
 }
 
 /// <summary>
@@ -153,6 +161,24 @@ public sealed class ProcedureLeg
     /// </summary>
     public double? HoldLegMinutes { get; init; }
 
+    /// <summary>
+    /// The radius in nautical miles of a <see cref="ProcedureLegType.ClimbOverAirport"/> leg's orbit: the standard-rate radius at the
+    /// aircraft's planned climb speed, capped at half the distance from the airport the VCOA visibility allows. Null on every other leg.
+    /// </summary>
+    public double? OrbitRadiusNm { get; init; }
+
+    /// <summary>
+    /// The magnetic course a <see cref="ProcedureLegType.ClimbOverAirport"/> leg crosses the airport on, from the VCOA's published
+    /// crossing direction ("eastbound" 090); null when it publishes none, and on every other leg.
+    /// </summary>
+    public double? CrossingCourseMagnetic { get; init; }
+
+    /// <summary>
+    /// The airport a <see cref="ProcedureLegType.ClimbOverAirport"/> leg climbs over, as the obstacle departure request names it: its
+    /// runways are where the crossing of the field is judged. Null on every other leg.
+    /// </summary>
+    public string? AirportId { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -194,6 +220,9 @@ public sealed class ProcedureLeg
             JoinsRouteAhead = JoinsRouteAhead ? true : null,
             HoldInboundTrueDeg = HoldInboundTrueDeg,
             HoldLegMinutes = HoldLegMinutes,
+            OrbitRadiusNm = OrbitRadiusNm,
+            CrossingCourseMagnetic = CrossingCourseMagnetic,
+            AirportId = AirportId,
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -238,5 +267,8 @@ public sealed class ProcedureLeg
             JoinsRouteAhead = dto.JoinsRouteAhead == true,
             HoldInboundTrueDeg = dto.HoldInboundTrueDeg,
             HoldLegMinutes = dto.HoldLegMinutes,
+            OrbitRadiusNm = dto.OrbitRadiusNm,
+            CrossingCourseMagnetic = dto.CrossingCourseMagnetic,
+            AirportId = dto.AirportId,
         };
 }

@@ -194,4 +194,16 @@ public sealed class ProcedureLegDto
     /// <summary>A climb-in-hold leg's published leg time in minutes; written only when set, and absent reads as the standard.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? HoldLegMinutes { get; init; }
+
+    /// <summary>A climb-over-airport leg's orbit radius in nautical miles; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? OrbitRadiusNm { get; init; }
+
+    /// <summary>A climb-over-airport leg's published crossing course, magnetic degrees; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? CrossingCourseMagnetic { get; init; }
+
+    /// <summary>A climb-over-airport leg's airport ident; written only when set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AirportId { get; init; }
 }

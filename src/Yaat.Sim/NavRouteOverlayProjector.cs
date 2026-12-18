@@ -86,7 +86,7 @@ public static class NavRouteOverlayProjector
             ProcedureTurnPhase pt => [BuildProcedureTurn(aircraft, pt)],
             DepartureProcedurePhase departure => BuildCodedLegVectors(aircraft, departure),
             MilitaryRoutePhase route => BuildMilitaryRouteCorridor(route),
-            _ => CurrentOrbit(aircraft) is { } orbit ? [BuildOrbitCircle(aircraft, orbit.Centre, orbit.Direction)] : [],
+            _ => CurrentOrbit(aircraft) is { } orbit ? [BuildOrbitCircle(orbit.Centre, orbit.Direction, TurnRadiusNm(aircraft))] : [],
         };
 
     /// <summary>
@@ -368,12 +368,11 @@ public static class NavRouteOverlayProjector
         };
 
     /// <summary>
-    /// A closed circle of standard-rate radius at the aircraft's present altitude, centred on <paramref name="centre"/>,
-    /// traced in the orbit's turn direction.
+    /// A closed circle of <paramref name="radiusNm"/> centred on <paramref name="centre"/>, traced in the orbit's turn direction: a
+    /// VFR hold's or boundary orbit's at standard-rate radius for the aircraft's present altitude, a VCOA's at its planned radius.
     /// </summary>
-    private static NavRouteShapeDto BuildOrbitCircle(AircraftState aircraft, LatLon centre, TurnDirection direction)
+    private static NavRouteShapeDto BuildOrbitCircle(LatLon centre, TurnDirection direction, double radiusNm)
     {
-        double radiusNm = TurnRadiusNm(aircraft);
         var points = new List<LatLon> { GeoMath.ProjectPoint(centre, new TrueHeading(0.0), radiusNm) };
         // A full sweep from north back to north: excludes the start, includes the end, closing the loop.
         points.AddRange(GeoMath.GenerateArcPoints(centre, radiusNm, 0.0, 0.0, direction == TurnDirection.Right));
@@ -510,6 +509,12 @@ public static class NavRouteOverlayProjector
         {
             sb ??= new StringBuilder();
             sb.Append(CultureInfo.InvariantCulture, $"|O{orbit.Centre.Lat:R}:{orbit.Centre.Lon:R}:{orbit.Direction}");
+        }
+
+        if (ActiveVcoaOrbit(aircraft) is { } vcoa)
+        {
+            sb ??= new StringBuilder();
+            sb.Append(CultureInfo.InvariantCulture, $"|V{vcoa.Centre.Lat:R}:{vcoa.Centre.Lon:R}:{vcoa.Direction}:{vcoa.RadiusNm:R}");
         }
 
         if (RouteEndCourse(aircraft) is { } routeEnd)
@@ -751,7 +756,7 @@ public static class NavRouteOverlayProjector
                 break;
             }
 
-            shapes.Add(CodedLegOrClimbHold(aircraft, leg, origin, end));
+            shapes.Add(CodedLegOrClimbHold(aircraft, departure, i, origin, end));
 
             if (leg.Type == ProcedureLegType.HeadingToManual)
             {
@@ -803,12 +808,66 @@ public static class NavRouteOverlayProjector
 
     /// <summary>
     /// One coded leg's shape: a <see cref="ProcedureLegType.HoldToAltitude"/> leg's climb hold as its racetrack around the hold fix
-    /// (<see cref="ClimbHoldRacetrack"/>), any other leg as its vector (<see cref="CodedLegShape"/>).
+    /// (<see cref="ClimbHoldRacetrack"/>), a <see cref="ProcedureLegType.ClimbOverAirport"/> leg's orbit as its circle over the field
+    /// (<see cref="VcoaOrbit"/>), any other leg as its vector (<see cref="CodedLegShape"/>).
     /// </summary>
-    private static NavRouteShapeDto CodedLegOrClimbHold(AircraftState aircraft, ProcedureLeg leg, LatLon origin, LatLon end) =>
-        ((leg.Type == ProcedureLegType.HoldToAltitude) && (ClimbHoldRacetrack(aircraft, leg) is { } racetrack))
-            ? racetrack
+    private static NavRouteShapeDto CodedLegOrClimbHold(
+        AircraftState aircraft,
+        DepartureProcedurePhase departure,
+        int index,
+        LatLon origin,
+        LatLon end
+    )
+    {
+        ProcedureLeg leg = departure.Legs[index];
+        if ((leg.Type == ProcedureLegType.HoldToAltitude) && (ClimbHoldRacetrack(aircraft, leg) is { } racetrack))
+        {
+            return racetrack;
+        }
+
+        return (VcoaOrbit(aircraft, departure, index) is { } vcoa)
+            ? BuildOrbitCircle(vcoa.Centre, vcoa.Direction, vcoa.RadiusNm)
             : CodedLegShape(origin, end, BuildCodedLegLabels(leg));
+    }
+
+    /// <summary>
+    /// The orbit a <see cref="ProcedureLegType.ClimbOverAirport"/> leg flies over the field: about the centre the phase fixed when the
+    /// leg is active and started, else about the centre it would fix from the aircraft's present track
+    /// (<see cref="VcoaClimbSteering.OrbitCentre"/>); null for any other leg, or one lacking its field, radius or turn.
+    /// </summary>
+    private static (LatLon Centre, TurnDirection Direction, double RadiusNm)? VcoaOrbit(
+        AircraftState aircraft,
+        DepartureProcedurePhase departure,
+        int index
+    )
+    {
+        ProcedureLeg leg = departure.Legs[index];
+        if (
+            (leg.Type != ProcedureLegType.ClimbOverAirport)
+            || (leg.FixPosition is not { } arp)
+            || (leg.OrbitRadiusNm is not { } radiusNm)
+            || (leg.Turn is not { } turn)
+        )
+        {
+            return null;
+        }
+
+        LatLon centre =
+            ((index == departure.ActiveLegIndex) && (departure.VcoaOrbitCentre is { } started))
+                ? started
+                : VcoaClimbSteering.OrbitCentre(arp, radiusNm, turn, VcoaClimbSteering.TrackOverFieldTrue(leg, aircraft));
+        return (centre, turn, radiusNm);
+    }
+
+    /// <summary>
+    /// The orbit of the active <see cref="ProcedureLegType.ClimbOverAirport"/> leg once it has started, the one input of its circle
+    /// the aircraft's position does not cover; null otherwise.
+    /// </summary>
+    private static (LatLon Centre, TurnDirection Direction, double RadiusNm)? ActiveVcoaOrbit(AircraftState aircraft) =>
+        (aircraft.Phases?.CurrentPhase is DepartureProcedurePhase { VcoaOrbitCentre: not null } departure)
+        && (departure.ActiveLegIndex < departure.Legs.Count)
+            ? VcoaOrbit(aircraft, departure, departure.ActiveLegIndex)
+            : null;
 
     /// <summary>
     /// A climb hold's racetrack, drawn as an active hold's is (<see cref="BuildHoldRacetrack"/>): on the leg's true inbound course
