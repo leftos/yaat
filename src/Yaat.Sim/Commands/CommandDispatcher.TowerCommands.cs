@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
@@ -221,7 +222,7 @@ public static partial class CommandDispatcher
     )
     {
         // A textual obstacle departure (or VCOA) that cannot be flown is refused before anything about the aircraft changes.
-        OdpResolution? odpResolution = OdpRouteResolver.ResolveTakeoffClearance(cto, aircraft);
+        OdpResolution? odpResolution = OdpRouteResolver.ResolveTakeoffClearance(cto, aircraft, ctx.Weather);
         if (odpResolution?.Refusal is { } odpRefusal)
         {
             return new CommandResult(false, odpRefusal);
@@ -259,6 +260,7 @@ public static partial class CommandDispatcher
         }
 
         ctoResult = WithReferralSuffix(ctoResult, odpResolution?.ReferralSidId);
+        ctoResult = WithVcoaLimit(ctoResult, odpResolution?.VcoaLimit);
 
         if (ctoResult.TaxiwayHoldTakeoff is { } taxiwayHold)
         {
@@ -287,6 +289,32 @@ public static partial class CommandDispatcher
                 Message = InsertReferralSuffix(result.Message, referralSidId),
             }
             : result;
+
+    /// <summary>
+    /// The takeoff clearance's message with a VCOA's limit right after the VCOA (", climb in visual conditions over the airport,
+    /// remain within 3 miles of MER during the climb"); the result unchanged when it failed or flies no VCOA.
+    /// </summary>
+    private static CommandResult WithVcoaLimit(CommandResult result, string? vcoaLimit)
+    {
+        if (!result.Success || (vcoaLimit is null) || (result.Message is not { } message))
+        {
+            return result;
+        }
+
+        const string vcoaSuffix = DepartureClearanceHandler.VcoaSuffix;
+        string limit = $", {vcoaLimit}";
+        int at = message.IndexOf(vcoaSuffix, StringComparison.Ordinal);
+        if (at < 0)
+        {
+            Log.LogWarning("The takeoff clearance \"{Message}\" does not name the VCOA; its limit is appended at the end", message);
+            return result with { Message = message + limit };
+        }
+
+        return result with
+        {
+            Message = message.Insert(at + vcoaSuffix.Length, limit),
+        };
+    }
 
     private static string InsertReferralSuffix(string message, string referralSidId)
     {

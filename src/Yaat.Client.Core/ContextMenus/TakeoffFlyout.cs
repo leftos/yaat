@@ -393,7 +393,14 @@ internal static class TakeoffFlyout
             }
 
             string runway = RunwayIdentifier.ToDisplayDesignator(RunwayIdentifier.NormalizeDesignator(held));
-            var request = new OdpRequest(airport, aircraft.Departure, aircraft.Route, aircraft.FlightRules, aircraft.Callsign);
+            var request = new OdpRequest(
+                airport,
+                aircraft.Departure,
+                aircraft.Route,
+                aircraft.FlightRules,
+                aircraft.Callsign,
+                aircraft.FiledCruiseFeet
+            );
             OdpOffer? odp = OdpAvailability.Odp(request, runway).Offer;
             VcoaCheck vcoa = OdpAvailability.Vcoa(request, runway);
             bool lead =

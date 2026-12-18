@@ -407,11 +407,40 @@ public class CtoOdpTests
     }
 
     [Fact]
-    public void Merced_Vcoa13_Published_IsRefusedUntilFlown()
+    public void Merced_Vcoa13_Published_Flies()
     {
         AircraftState ac = Spawn("KMER", "I S P 13 FRA");
 
-        AssertRefused(ac, "CTO VCOA13", $"YAAT does not fly the runway 13 VCOA at {AirportOf(ac)} yet", null);
+        CommandResult result = Cto(ac, "CTO VCOA13", null);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(ProcedureLegType.ClimbOverAirport, Climb(ac).DepartureProcedureLegs![0].Type);
+    }
+
+    [Fact]
+    public void MoffettField32L_FiledBelowTheOdpClimb_IsRefused_AndTheOfferAgrees()
+    {
+        AircraftState ac = Spawn("KNUQ", "I S P 32L OSI");
+        ac.FlightPlan.Altitude = PlannedAltitude.Ifr(4_000);
+        string expected = $"The runway 32L obstacle departure at {AirportOf(ac)} climbs to 4,700; the filed altitude 4,000 is below it";
+
+        Assert.Equal(expected, OdpAvailability.Odp(OdpRequest.From(ac), "32L").Refusal);
+        AssertRefused(ac, "CTO ODP32L", expected, null);
+    }
+
+    [Theory]
+    [InlineData(4_700, null)]
+    [InlineData(null, null)]
+    [InlineData(4_000, 5_000)]
+    public void MoffettField32L_FiledAtOrAboveTheOdpClimb_NoneFiled_OrAnAltitudeAssigned_Flies(int? filed, int? assigned)
+    {
+        AircraftState ac = Spawn("KNUQ", "I S P 32L OSI");
+        ac.FlightPlan.Altitude = (filed is { } feet) ? PlannedAltitude.Ifr(feet) : PlannedAltitude.None;
+
+        CommandResult result = Cto(ac, "CTO ODP32L", assigned);
+
+        Assert.True(result.Success, result.Message);
+        Assert.NotEmpty(Climb(ac).DepartureProcedureLegs ?? []);
     }
 
     [Fact]
@@ -488,6 +517,22 @@ public class CtoOdpTests
 
         InitialClimbPhase climb = Climb(ac);
         Assert.IsType<OdpDeparture>(climb.Departure);
+        AssertLeg(Assert.Single(climb.DepartureProcedureLegs!), ProcedureLegType.HeadingToAltitude, 306, 1100, null);
+        Assert.Equal(["LIN"], climb.DepartureRoute.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void Merced31_FiledBelowAssignedAbove_RouteAmendedWhileTheClimbIsPending_TakesTheNewRoute()
+    {
+        AircraftState ac = Spawn("KMER", "I S P 31 FRA");
+        ac.FlightPlan.Altitude = PlannedAltitude.Ifr(1_000);
+        Assert.True(Cto(ac, "CTO ODP31", 3_000).Success);
+
+        ac.FlightPlan.Route = "LIN";
+        DepartureClearanceHandler.RefreshStoredDepartureClearance(ac);
+        DepartureClearanceHandler.RefreshPendingInitialClimbPhases(ac);
+
+        InitialClimbPhase climb = Climb(ac);
         AssertLeg(Assert.Single(climb.DepartureProcedureLegs!), ProcedureLegType.HeadingToAltitude, 306, 1100, null);
         Assert.Equal(["LIN"], climb.DepartureRoute.Select(t => t.Name));
     }

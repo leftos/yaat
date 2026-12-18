@@ -1085,11 +1085,12 @@ public sealed class DepartureProcedurePhase : Phase, IPendingDepartureRoute
     /// <summary>
     /// A proceed on course (<c>OC</c>) on the coded legs with no vector: the aircraft is already on course, so the next
     /// <see cref="OnCommandAccepted"/> of it keeps the legs and the pending post-route. False once a lateral instruction took
-    /// the aircraft off them or the post-route is loaded.
+    /// the aircraft off them or the post-route is loaded, and while a climb hold or a VCOA's climb over the airport flies: the
+    /// pilot is not on course there, so OC ends the procedure and turns on course from present position now.
     /// </summary>
     public bool TryKeepOnCourse()
     {
-        _onCourseKept = (PendingRoute is not null) && !_handedOver;
+        _onCourseKept = (PendingRoute is not null) && !_handedOver && (_climbHold is null) && (_vcoaOrbitCentre is null);
         return _onCourseKept;
     }
 

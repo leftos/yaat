@@ -1738,6 +1738,9 @@ internal static class DepartureClearanceHandler
         return CommandDispatcher.Ok(request.WithoutDelay ? $"{lineUp}, without delay" : lineUp);
     }
 
+    /// <summary>The takeoff clearance's words for a VCOA (<see cref="VcoaDeparture"/>), as its message and description append them.</summary>
+    internal const string VcoaSuffix = ", climb in visual conditions over the airport";
+
     internal static string FormatDepartureInstructionSuffix(DepartureInstruction departure)
     {
         return departure switch
@@ -1763,7 +1766,7 @@ internal static class DepartureClearanceHandler
             ClosedTrafficDeparture ct => $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic",
             OdpDeparture { InitialHeading: { } h } => $", obstacle departure procedure, heading {h.ToDisplayInt():000}",
             OdpDeparture => ", obstacle departure procedure",
-            VcoaDeparture => ", climb in visual conditions over the airport",
+            VcoaDeparture => VcoaSuffix,
             _ => "",
         };
     }
@@ -2030,6 +2033,10 @@ internal static class DepartureClearanceHandler
                 // its climb only at clearance time.
                 return ResolveOdpRouteForClearance(aircraft, odp);
 
+            case VcoaDeparture vcoa:
+                // The takeoff clearance has already refused one that cannot be flown (OdpRouteResolver.RefuseVcoa).
+                return OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null);
+
             default:
                 return null;
         }
@@ -2041,7 +2048,7 @@ internal static class DepartureClearanceHandler
     /// </summary>
     private static DepartureRouteResult? ResolveOdpRouteForClearance(AircraftState aircraft, OdpDeparture odp)
     {
-        OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude: null);
+        OdpResolution resolution = OdpRouteResolver.ResolveCleared(aircraft, odp);
         if (resolution.Refusal is { } refusal)
         {
             Log.LogWarning("{Callsign}: obstacle departure not resolved: {Refusal}", aircraft.Callsign, refusal);
@@ -2721,7 +2728,7 @@ internal static class DepartureClearanceHandler
             return;
         }
 
-        DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, stored.Departure, out string? odpRefusal);
+        DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, stored.Departure, stored.AssignedAltitude, out string? odpRefusal);
         if (WarnKeptObstacleDepartureRoute(aircraft, stored.Departure, odpRefusal, alreadyWarned: false))
         {
             return;
@@ -2762,12 +2769,12 @@ internal static class DepartureClearanceHandler
         }
 
         // RefreshStoredDepartureClearance has already warned about a stored obstacle departure on the same amendment.
-        bool warned = aircraft.Phases.DepartureClearance is { Departure: OdpDeparture };
+        bool warned = aircraft.Phases.DepartureClearance is { Departure: OdpDeparture or VcoaDeparture };
         var pending = aircraft.Phases.Phases.OfType<InitialClimbPhase>().Where(p => p.Status == PhaseStatus.Pending).ToList();
         foreach (InitialClimbPhase? climb in pending)
         {
             DepartureInstruction departure = climb.Departure ?? new DefaultDeparture();
-            DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, departure, out string? odpRefusal);
+            DepartureRouteResult? routeResult = ResolveForRefresh(aircraft, departure, climb.AssignedAltitude, out string? odpRefusal);
             if (routeResult is null)
             {
                 warned |= WarnKeptObstacleDepartureRoute(aircraft, departure, odpRefusal, warned);
@@ -2779,17 +2786,29 @@ internal static class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// The departure route a refresh gives <paramref name="departure"/> on the amended flight plan, and for an obstacle departure the
-    /// refusal that left it unresolved (null otherwise). The assigned altitude is checked against the climb only at clearance
-    /// time, so none is passed.
+    /// The departure route a refresh gives <paramref name="departure"/> on the amended flight plan, and for an obstacle departure or
+    /// a VCOA the refusal that left it unresolved (null otherwise). <paramref name="assignedAltitude"/> is the altitude the takeoff
+    /// clearance assigned (the stored clearance's, or the pending climb's), so the assigned-altitude and filed-altitude refusals
+    /// judge the refresh as they judged the clearance; a VCOA's weather is judged only at clearance time, so none is passed.
     /// </summary>
-    private static DepartureRouteResult? ResolveForRefresh(AircraftState aircraft, DepartureInstruction departure, out string? odpRefusal)
+    private static DepartureRouteResult? ResolveForRefresh(
+        AircraftState aircraft,
+        DepartureInstruction departure,
+        int? assignedAltitude,
+        out string? odpRefusal
+    )
     {
         if (departure is OdpDeparture odp)
         {
-            OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude: null);
+            OdpResolution resolution = OdpRouteResolver.Resolve(aircraft, odp, assignedAltitude);
             odpRefusal = resolution.Refusal;
             return resolution.Route;
+        }
+
+        if (departure is VcoaDeparture vcoa)
+        {
+            odpRefusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(OdpRequest.From(aircraft), vcoa.Runway, assignedAltitude, null));
+            return (odpRefusal is null) ? OdpRouteResolver.BuildVcoaRoute(aircraft, vcoa.Runway, null) : null;
         }
 
         odpRefusal = null;
@@ -2797,23 +2816,28 @@ internal static class DepartureClearanceHandler
     }
 
     /// <summary>
-    /// Logs the one warning for an obstacle departure the amendment left unresolved (<paramref name="odpRefusal"/> set), unless
-    /// <paramref name="alreadyWarned"/>; the departure keeps its earlier route. True when the departure is such an obstacle departure.
+    /// Logs the one warning for an obstacle departure or VCOA the amendment left unresolved (<paramref name="odpRefusal"/> set),
+    /// unless <paramref name="alreadyWarned"/>; the departure keeps its earlier route. True when the departure is such an obstacle
+    /// departure or VCOA.
     /// </summary>
     private static bool WarnKeptObstacleDepartureRoute(AircraftState aircraft, DepartureInstruction departure, string? odpRefusal, bool alreadyWarned)
     {
-        if ((departure is not OdpDeparture odp) || (odpRefusal is null))
+        string? procedure = departure switch
+        {
+            OdpDeparture odp => $"runway {RunwayIdentifier.ToDisplayDesignator(odp.Runway)} obstacle departure",
+            VcoaDeparture vcoa => $"runway {RunwayIdentifier.ToDisplayDesignator(vcoa.Runway)} VCOA",
+            _ => null,
+        };
+        if ((procedure is null) || (odpRefusal is null))
         {
             return false;
         }
 
         if (!alreadyWarned)
         {
-            string rwy = RunwayIdentifier.ToDisplayDesignator(odp.Runway);
             Log.LogWarning(
                 "{Warning}",
-                $"{aircraft.Callsign}: the amended route leaves the runway {rwy} obstacle departure unresolved ({odpRefusal}); "
-                    + "the departure keeps its earlier route"
+                $"{aircraft.Callsign}: the amended route leaves the {procedure} unresolved ({odpRefusal}); the departure keeps its earlier route"
             );
         }
 

@@ -682,6 +682,20 @@ public class ClearedForTakeoffFlyoutTests
         return cto;
     }
 
+    /// <summary>
+    /// YAAT-3884 C7: KMER 13's VCOA climbs to 2200. Filed at 2,000 with no altitude assigned, the sim refuses <c>CTO VCOA13</c>
+    /// (R24), so the row is not offered; with no filed altitude it is.
+    /// </summary>
+    [AvaloniaFact]
+    public void Vcoa_FiledBelowTheClimb_IsNotOffered()
+    {
+        Assert.Contains("VCOA: climb over Castle to 2200 — CTO VCOA13", Outline(FlyoutAt(DepartureAt("KMER", "13", "IFR", "FRA"))));
+        AircraftModel low = DepartureAt("KMER", "13", "IFR", "FRA");
+        low.CruiseAltitude = 2_000;
+
+        Assert.DoesNotContain(Outline(FlyoutAt(low)), line => line.StartsWith("VCOA", StringComparison.Ordinal));
+    }
+
     private static bool IsProcedureRow(string line) =>
         line.StartsWith("ODP", StringComparison.Ordinal)
         || line.StartsWith("VCOA", StringComparison.Ordinal)
@@ -689,7 +703,7 @@ public class ClearedForTakeoffFlyoutTests
 
     /// <summary>
     /// YAAT-3897: KSTS 14 climbs on a heading between 110 and 315. KSTS publishes a SID for 14, so the ODP row stays right after
-    /// Fly runway heading. The runway's VCOA is not offered: the sim refuses <c>CTO VCOA14</c> until it flies it.
+    /// Fly runway heading, and the runway's VCOA, which the sim flies, follows it (YAAT-3884 C7).
     /// </summary>
     [AvaloniaFact]
     public void Odp_HeadingRange_SidPublishedForTheRunway_StaysAfterFlyRunwayHeading()
@@ -702,12 +716,12 @@ public class ClearedForTakeoffFlyoutTests
                 "Fly heading — CTO ···",
                 "Fly runway heading — CTO RH",
                 "ODP: heading 110–315 — CTO ODP14 ···",
+                "VCOA: climb over Charles M Schulz/Sonoma County to 1400 — CTO VCOA14",
                 "---",
                 "Custom — CTO",
             ],
             Outline(flyout)
         );
-        Assert.DoesNotContain(Outline(flyout), line => line.StartsWith("VCOA", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -807,7 +821,8 @@ public class ClearedForTakeoffFlyoutTests
 
     /// <summary>
     /// KTVL publishes its SIDs (EDGGE1, RICHY7) for runway 36 only, and runway 18's ODP is coded legs. Filed with no SID, the ODP
-    /// row leads; filed with EDGGE1, the aircraft has a SID to fly, so the row stays right after Fly runway heading.
+    /// row leads; filed with EDGGE1, the aircraft has a SID to fly, so the row stays right after Fly runway heading. The runway's
+    /// VCOA, which the sim flies (YAAT-3884 C7), follows the ODP row.
     /// </summary>
     [AvaloniaTheory]
     [InlineData("", true)]
@@ -816,8 +831,9 @@ public class ClearedForTakeoffFlyoutTests
     {
         MenuItem flyout = FlyoutAt(DepartureAt("KTVL", "18", "IFR", route));
         string odp = "Obstacle departure — CTO ODP18";
+        string vcoa = "VCOA: climb over Lake Tahoe to 11200 — CTO VCOA18";
         string[] rows = ["Cleared for takeoff — CTO", "Fly heading — CTO ···", "Fly runway heading — CTO RH"];
-        string[] expected = leads ? [rows[0], odp, rows[1], rows[2]] : [.. rows, odp];
+        string[] expected = leads ? [rows[0], odp, vcoa, rows[1], rows[2]] : [.. rows, odp, vcoa];
 
         Assert.Equal([.. expected, "---", "Custom — CTO"], Outline(flyout));
     }

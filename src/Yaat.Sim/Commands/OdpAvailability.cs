@@ -13,7 +13,11 @@ namespace Yaat.Sim.Commands;
 /// <param name="Route">The filed route text, which the group selection and the filed-SID checks read.</param>
 /// <param name="FlightRules">The flight plan's rules: <c>IFR</c>, <c>VFR</c> or <c>SVFR</c>.</param>
 /// <param name="Callsign">The callsign the debug log names.</param>
-public sealed record OdpRequest(string Airport, string Departure, string Route, string FlightRules, string Callsign)
+/// <param name="FiledAltitudeFt">
+/// The flight plan's filed altitude in feet, which an obstacle departure or VCOA climbing above it refuses when no altitude is
+/// assigned (R24); null when the plan files none, which judges no filed altitude.
+/// </param>
+public sealed record OdpRequest(string Airport, string Departure, string Route, string FlightRules, string Callsign, int? FiledAltitudeFt)
 {
     /// <summary>The request for <paramref name="aircraft"/>'s flight plan, at its assigned runway's airport, else its departure.</summary>
     internal static OdpRequest From(AircraftState aircraft) =>
@@ -22,7 +26,8 @@ public sealed record OdpRequest(string Airport, string Departure, string Route, 
             aircraft.FlightPlan.Departure ?? "",
             aircraft.FlightPlan.Route ?? "",
             aircraft.FlightPlan.FlightRules,
-            aircraft.Callsign
+            aircraft.Callsign,
+            aircraft.FlightPlan.Altitude.CruiseFeet
         );
 }
 
@@ -82,7 +87,8 @@ public sealed record VcoaCheck(string? Refusal, string? Airport, int? AtOrAbove)
 /// <summary>
 /// Whether <c>CTO ODPnn</c> and <c>CTO VCOAnn</c> would be accepted, without building a route: the same judge the sim runs
 /// (<see cref="OdpRouteResolver.Judge"/>, <see cref="OdpRouteResolver.RefuseVcoa"/>), for a menu that offers only what the sim
-/// takes. The check runs as a bare <c>CTO ODPnn</c> would (no assigned altitude); a heading-range clause is judged with a
+/// takes. The check runs as a bare <c>CTO ODPnn</c> or <c>CTO VCOAnn</c> would (no assigned altitude); a VCOA is judged without
+/// the weather, which the sim reads only when the clearance is sent; a heading-range clause is judged with a
 /// heading inside its range, the one its heading box will send. A referral's SID is not built, so a SID that builds no route
 /// over the filed route is offered and refused when sent.
 /// </summary>
@@ -93,14 +99,17 @@ public static class OdpAvailability
     /// <summary>Whether <c>CTO ODP{runway}</c> would be accepted for <paramref name="request"/>, and what it would fly.</summary>
     public static OdpCheck Odp(OdpRequest request, string runway)
     {
-        var bare = new OdpDeparture(runway, null);
-        OdpJudgement judged = OdpRouteResolver.Judge(request, bare);
+        var departure = new OdpDeparture(runway, null);
+        OdpJudgement judged = OdpRouteResolver.Judge(request, departure);
         if (judged.Clause?.HeadingRange is { } range)
         {
-            judged = OdpRouteResolver.Judge(request, bare with { InitialHeading = new MagneticHeading(range.From) });
+            departure = departure with { InitialHeading = new MagneticHeading(range.From) };
+            judged = OdpRouteResolver.Judge(request, departure);
         }
 
-        string? refusal = judged.Refusal ?? OdpRouteResolver.RefuseRules(request);
+        string? refusal = judged.Refusal;
+        refusal ??= (judged.Accepted is { } judgedAccepted) ? OdpRouteResolver.RefuseBelowFiled(judgedAccepted, departure, request, null) : null;
+        refusal ??= OdpRouteResolver.RefuseRules(request);
         if (refusal is not null)
         {
             if (Log.IsEnabled(LogLevel.Debug))
@@ -144,7 +153,7 @@ public static class OdpAvailability
     /// </summary>
     public static VcoaCheck Vcoa(OdpRequest request, string runway)
     {
-        string refusal = OdpRouteResolver.RefuseVcoa(request, new VcoaDeparture(runway));
+        string? refusal = OdpRouteResolver.RefuseVcoa(new VcoaQuery(request, runway, null, null));
         OdpVcoaEntry? vcoa = NavigationDatabase
             .Instance.Odps.For(request.Airport)
             ?.ClausesFor(runway)

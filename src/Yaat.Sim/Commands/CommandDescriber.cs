@@ -2216,7 +2216,7 @@ public static class CommandDescriber
             ClosedTrafficDeparture ct => $", make {(ct.Direction == PatternDirection.Left ? "left" : "right")} traffic",
             OdpDeparture { InitialHeading: { } h } => $", obstacle departure procedure, heading {h.ToDisplayInt():000}",
             OdpDeparture => ", obstacle departure procedure",
-            VcoaDeparture => ", climb in visual conditions over the airport",
+            VcoaDeparture => DepartureClearanceHandler.VcoaSuffix,
             _ => "",
         };
         if (cto.AssignedAltitude is not null)

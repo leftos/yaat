@@ -105,18 +105,15 @@ public class OdpAvailabilityTests
         Assert.Equal($"HENCE1 is filed; the runway 31L obstacle departure at {AirportOf(ac)} is the DECOT1 departure", check.Refusal);
     }
 
-    /// <summary>As CtoOdpTests.Merced_Vcoa13_Published_IsRefusedUntilFlown: published, not flown yet.</summary>
+    /// <summary>As CtoOdpTests.Merced_Vcoa13_Published_Flies: the climb over Castle to 2200 is offered.</summary>
     [Fact]
-    public void Merced13_Vcoa_IsNotAccepted_UntilFlown()
+    public void Merced13_Vcoa_IsAccepted()
     {
         AircraftState ac = Spawn("KMER", "I S P 13 FRA");
 
         VcoaCheck check = OdpAvailability.Vcoa(OdpRequest.From(ac), "13");
 
-        Assert.False(check.Accepted);
-        Assert.Equal($"YAAT does not fly the runway 13 VCOA at {AirportOf(ac)} yet", check.Refusal);
-        Assert.False(string.IsNullOrEmpty(check.Airport));
-        Assert.NotNull(check.AtOrAbove);
+        Assert.Equal(new VcoaCheck(null, "Castle", 2_200), check);
     }
 
     /// <summary>As CtoOdpTests.Merced_Vcoa31_NonePublished_IsRefused.</summary>
