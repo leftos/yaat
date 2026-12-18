@@ -952,7 +952,7 @@
 
 ## SIDs, STARs and climb/descend via
 
-### 1 Defects (36/61 done)
+### 1 Defects (36/62 done)
 - [ ] YAAT-3536 Measure the IFR 400 ft departure turn gate from the departure end's elevation
 - [ ] YAAT-3537 Honour a DP's published initial turn altitude above 400 ft
 - [ ] YAAT-2446 Fly an FM leg as a course over the ground, not a heading
@@ -978,6 +978,7 @@
 - [ ] YAAT-2739 Keep published at-or-below STAR speeds on the spawned route (ARYEL, DYAMD)
 - [ ] YAAT-3855 A direct to a STAR fix published for both parallel runways can be refused as not programmed
 - [ ] YAAT-3859 A DSR given on the SID also silences the published speeds of the arrival
+- [ ] YAAT-3910 An ODP climb hold cleared by a command block records its fix as passed even when the block holds a CFIX there; an unresolvable ODP leg fix is dropped silently
 
 ### 2 Refinements and rulings (3/24 done)
 - [ ] YAAT-965 Restore STAR restrictions without guessing a runway transition
@@ -1013,6 +1014,7 @@
 - [/] YAAT-3884 Code the FAA textual obstacle departure procedures into the ARTCC sidecars and fly them on CTO ODP{rwy} / CTO VCOA{rwy} · release vNext
   - [ ] YAAT-3887 ODP parser: a trailing course sector gives its own on-course turn and crossing to the group before it
   - [/] YAAT-3897 CTO flyout offers the obstacle departure procedure where one applies · release vNext
+  - [ ] YAAT-3911 The textual ODP parser gives an 'intercept R-nnn to FIX' CF leg the outbound radial as its course, so F34 12 and O27 10 fly away from the fix · release vNext
 
 ## STT tuning
 
@@ -1412,7 +1414,7 @@
 
 ## Pushback, tug moves and stands
 
-### 1 Defects (18/39 done)
+### 1 Defects (19/39 done)
 - [ ] YAAT-2951 StandFit and SmallestCoveringSpan disagree at a design-group boundary span
 - [ ] YAAT-348 CWT F length fallback overstates turboprops (AN26, DH8D, C130): pick by category
 - [ ] YAAT-701 Make push-plan seeds deterministic under read errors and sidecar reloads
@@ -1427,7 +1429,6 @@
 - [ ] YAAT-3417 Check PUSH side-taxiway moves for the stop overshoot PUSHP had past a bend
 - [ ] YAAT-3753 Resolve the PUSHP stop on the same stop line the last leg flies, not a stub's bearing
 - [ ] YAAT-3871 A tug move passes a held neighbour inside the 25 ft floor while the tow is not closing on it
-- [/] YAAT-3883 A taxiing aircraft turning past a stopped tug-moved aircraft comes inside the wingtip floor (KSFO D2 pull, node 1922) · release vNext
 - [ ] YAAT-3886 A push planned past a parked neighbour with a 0.1 ft margin stops for good when the detector re-sweeps from the flown pose (KSFO D3 between D2 and D4)
 - [ ] YAAT-3888 A moving push can close to contact with an aircraft that parks beside its path mid-push (KSFO G13S/G14T, D2/D1)
 - [ ] YAAT-3891 A PUSHM redirect of a tow under way can leave the aircraft recorded at a stand it never reaches
@@ -1435,7 +1436,7 @@
 - [ ] YAAT-3898 A TAXI after a push beside a parked aircraft is held by the nose rule 32-51 ft from it (KSFO D3/D4, D4/D5, F6/F7) · release vNext
 - [ ] YAAT-3906 The runtime detector skips a tug's outline sweep for a parked neighbour behind or abeam it, so a plain tow the planner refuses flies through (KSFO E10V beside E8) · release vNext
 
-### 2 Refinements and rulings (6/29 done)
+### 2 Refinements and rulings (6/30 done)
 - [ ] YAAT-686 Store no stop on a push line move the envelope captures past its stop
 - [ ] YAAT-2014 Size the tug planner's protected taxiway area by design group (SFO A carries ADG V/VI)
 - [ ] YAAT-2066 Rule on the B738 tail fouling taxiway A after PUSH BC from SFO C10
@@ -1458,6 +1459,7 @@
 - [ ] YAAT-3894 Two pushes waiting on their stands for the same traffic start in the same pass
 - [ ] YAAT-3895 A push off its stand starts just before traffic taxiing in enters the alley
 - [ ] YAAT-3907 The outline of a pushed aircraft leaves out the tug ahead of its nose, so a taxier's floor is measured to the nose
+- [ ] YAAT-3909 A new TAXI keeps the taxier's tow-warning latch, so a re-routed taxier meeting the same resting tow is not warned again
 
 ### 3 Hygiene and tests (6/14 done)
 - [ ] YAAT-2111 Check push overshoot at a bend made of two fused fillet arcs
@@ -1472,8 +1474,7 @@
 ### No milestone
 - [ ] YAAT-3368 PUSHP: note a stop beside an occupied lead-in
 - [ ] YAAT-3902 Ground view presets and the Taxi-to-runway search start from a pocket node the server skips (KSFO E3T beside E2)
-- [/] YAAT-3903 A taxier held for a tow that stalls partway waits silently; give the RPO a one-time notice · release vNext
-- [ ] YAAT-3904 A bare PUSH tries a small deviation away from a parked neighbour when no straight push clears it (KSFO D2 beside D3) · release vNext
+- [/] YAAT-3904 A bare PUSH tries a small deviation away from a parked neighbour when no straight push clears it (KSFO D2 beside D3) · release vNext
 
 ## Ground commands: grammar and readbacks
 
@@ -1847,7 +1848,7 @@
 - [ ] YAAT-566 Register the app's fonts in the headless UI test app so menu geometry matches the client
 - [ ] YAAT-1230 Remove wall-clock time assertions from the yaat and yaat-server tests
 
-### 3 Hygiene and tests (26/62 done)
+### 3 Hygiene and tests (26/63 done)
 - [ ] YAAT-3540 Give LinedUpAircraft's OAK 28R the real runway ends
 - [ ] YAAT-893 Prove the navigation database loader's concurrency rulings with tests
 - [ ] YAAT-2448 Make the KDCA LDA offset-course extractor test load a procedure the pinned CIFP has
@@ -1881,6 +1882,7 @@
 - [ ] YAAT-3564 Make ScopeTestFixture's nav-data wait a hang guard and render before stale-frame hit tests
 - [ ] YAAT-608 Record the timing-test ruling (wait on state; critical slot as last resort) in docs/test-harness.md
 - [ ] YAAT-2251 Document gate-routed probe builds and real-scenario rigs in test-harness.md
+- [ ] YAAT-3908 SfoGroundHarness.SpawnParked leaves Ground.ParkingSpot unset, unlike production spawns
 
 ### No milestone
 - [ ] YAAT-1332 Document the probe-test recipe and replay-through rule for reproduce-and-measure runs
