@@ -141,4 +141,30 @@ public class OdpAvailabilityTests
 
         Assert.Equal(new VcoaCheck($"No VCOA is published for runway 31 at {AirportOf(ac)}", null, null), check);
     }
+
+    /// <summary>As CtoOdpTests.Iza8_B738_IsRefusedBelowItsMinimumDepartureSpeed: the menu gives the clearance's refusal.</summary>
+    [Fact]
+    public void Iza8_OfferRefusalMatchesTheClearance_ForB738()
+    {
+        AircraftState ac = Spawn("KIZA", "I L J 8 GVO B738");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "8");
+        ClearedForTakeoffCommand cto = Assert.IsType<ClearedForTakeoffCommand>(CommandParser.Parse("CTO ODP8").Value);
+        CommandResult result = CommandDispatcher.Dispatch(cto, ac, TestDispatch.Context(Random.Shared));
+
+        Assert.False(check.Accepted);
+        Assert.False(result.Success);
+        Assert.Equal(result.Message, check.Refusal);
+    }
+
+    [Fact]
+    public void Iza8_E75L_IsOffered()
+    {
+        AircraftState ac = Spawn("KIZA", "I L J 8 GVO E75L");
+
+        OdpCheck check = OdpAvailability.Odp(OdpRequest.From(ac), "8");
+
+        Assert.True(check.Accepted, check.Refusal);
+        Assert.Equal(OdpOfferKind.Legs, check.Offer!.Kind);
+    }
 }

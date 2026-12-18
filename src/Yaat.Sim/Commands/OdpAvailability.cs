@@ -17,7 +17,19 @@ namespace Yaat.Sim.Commands;
 /// The flight plan's filed altitude in feet, which an obstacle departure or VCOA climbing above it refuses when no altitude is
 /// assigned (R24); null when the plan files none, which judges no filed altitude.
 /// </param>
-public sealed record OdpRequest(string Airport, string Departure, string Route, string FlightRules, string Callsign, int? FiledAltitudeFt)
+/// <param name="AircraftType">
+/// The aircraft's type, whose minimum departure speed a speed limit is judged against
+/// (<see cref="AircraftPerformance.MinimumDepartureSpeedKts"/>).
+/// </param>
+public sealed record OdpRequest(
+    string Airport,
+    string Departure,
+    string Route,
+    string FlightRules,
+    string Callsign,
+    int? FiledAltitudeFt,
+    string AircraftType
+)
 {
     /// <summary>
     /// The altitude the clearance gives, which stands in for an MEA/MCA no airway of the filed route gives; null for none.
@@ -32,7 +44,8 @@ public sealed record OdpRequest(string Airport, string Departure, string Route, 
             aircraft.FlightPlan.Route ?? "",
             aircraft.FlightPlan.FlightRules,
             aircraft.Callsign,
-            aircraft.FlightPlan.Altitude.CruiseFeet
+            aircraft.FlightPlan.Altitude.CruiseFeet,
+            aircraft.AircraftType
         );
 }
 

@@ -382,4 +382,14 @@ public class CtoVcoaTests
         Assert.Equal(OdpRouteResolver.VcoaVfrRefusal, refused.Refusal);
         Assert.Equal(refused.Refusal, Cto(vfr, "CTO VCOA13", null).Message);
     }
+
+    [Fact]
+    public void TwelveN21_Vcoa_ClimbLegCarries180To1800()
+    {
+        AircraftState ac = Spawn("12N", "I L T 21 SAX DH8D");
+
+        List<ProcedureLeg> legs = AssertFlies(ac, "CTO VCOA21", null);
+
+        Assert.Equal(new ProcedureSpeedLimit(180, ProcedureSpeedLimitEnd.Altitude, 1800), legs[0].SpeedLimit);
+    }
 }

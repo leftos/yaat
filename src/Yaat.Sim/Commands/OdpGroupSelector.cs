@@ -19,6 +19,9 @@ internal sealed record OdpPath(IReadOnlyList<OdpLegEntry> Legs, bool OnCourse, s
 
     /// <summary>The legs whose MEA/MCA resolved to the rounded MVA at their fix (<see cref="OdpMinimumAltitudes"/>), in order.</summary>
     internal IReadOnlyList<OdpMvaClimb> MvaClimbs { get; init; } = [];
+
+    /// <summary>Each leg's speed limit, in leg order (<see cref="OdpSpeedLimits.Assign"/>); empty, or null at a leg, for none.</summary>
+    internal IReadOnlyList<ProcedureSpeedLimit?> SpeedLimits { get; init; } = [];
 }
 
 /// <summary>

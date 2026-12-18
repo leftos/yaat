@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Xunit;
 using Yaat.Sim.Commands;
+using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Approach;
 using Yaat.Sim.Phases.Tower;
@@ -209,6 +210,66 @@ public sealed class OdpClimbHoldTests
         Assert.DoesNotContain("HoldLegMinutes", plainJson, StringComparison.Ordinal);
         Assert.Null(plainRestored.HoldInboundTrueDeg);
         Assert.Null(plainRestored.HoldLegMinutes);
+    }
+
+    [Fact]
+    public void ProcedureLegDto_RoundTripsTheSpeedLimit()
+    {
+        var limited = new ProcedureLeg
+        {
+            Type = ProcedureLegType.HeadingToAltitude,
+            CourseMagnetic = 210,
+            TargetAltitudeFt = 1700,
+            SpeedLimit = new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Altitude, 1700),
+        };
+        var plain = new ProcedureLeg { Type = ProcedureLegType.HeadingToAltitude, CourseMagnetic = 210 };
+
+        string limitedJson = JsonSerializer.Serialize(limited.ToSnapshot(), RecordingJsonOptions.Default);
+        var restored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(limitedJson, RecordingJsonOptions.Default)!);
+        string plainJson = JsonSerializer.Serialize(plain.ToSnapshot(), RecordingJsonOptions.Default);
+        var plainRestored = ProcedureLeg.FromSnapshot(JsonSerializer.Deserialize<ProcedureLegDto>(plainJson, RecordingJsonOptions.Default)!);
+
+        Assert.Contains("SpeedLimit", limitedJson, StringComparison.Ordinal);
+        Assert.Equal(new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Altitude, 1700), restored.SpeedLimit);
+        Assert.DoesNotContain("SpeedLimit", plainJson, StringComparison.Ordinal);
+        Assert.Null(plainRestored.SpeedLimit);
+    }
+
+    [Fact]
+    public void ProcedureLeg_CopyConstructor_KeepsEveryField()
+    {
+        var leg = new ProcedureLeg
+        {
+            Type = ProcedureLegType.CourseToRadial,
+            FixName = Fix,
+            FixPosition = new LatLon(37.5, -122.25),
+            CourseMagnetic = 191,
+            TargetAltitudeFt = ExitFt,
+            TerminatesOnNextLegIntercept = true,
+            Turn = TurnDirection.Left,
+            AltitudeRestriction = new CifpAltitudeRestriction(CifpAltitudeRestrictionType.AtOrAbove, 6000),
+            TerminationReferencePosition = new LatLon(37.75, -122.5),
+            TerminationDistanceNm = 12.5,
+            TerminationRadialMagnetic = 307,
+            RadialDeclinationDeg = 14.5,
+            SpeedRestriction = new CifpSpeedRestriction(230, CifpSpeedRestrictionType.AtOrBelow),
+            IsFlyOver = true,
+            OnCourseTurn = TurnDirection.Right,
+            JoinsRouteAhead = true,
+            HoldInboundTrueDeg = 205,
+            HoldLegMinutes = 1.5,
+            OrbitRadiusNm = 1.25,
+            CrossingCourseMagnetic = 90,
+            AirportId = "KIZA",
+            SpeedLimit = new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Established, null),
+        };
+
+        var copy = new ProcedureLeg(leg);
+
+        Assert.Equal(
+            JsonSerializer.Serialize(leg.ToSnapshot(), RecordingJsonOptions.Default),
+            JsonSerializer.Serialize(copy.ToSnapshot(), RecordingJsonOptions.Default)
+        );
     }
 
     [Fact]

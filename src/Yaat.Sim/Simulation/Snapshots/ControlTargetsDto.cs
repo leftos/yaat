@@ -206,4 +206,21 @@ public sealed class ProcedureLegDto
     /// <summary>A climb-over-airport leg's airport ident; written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AirportId { get; init; }
+
+    /// <summary>An obstacle departure leg's speed limit and its end; written only when set, and absent reads as none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProcedureSpeedLimitDto? SpeedLimit { get; init; }
+}
+
+/// <summary>
+/// A procedure leg's speed limit (<see cref="ProcedureSpeedLimit"/>): the highest indicated airspeed in knots, what ends it by its
+/// <see cref="ProcedureSpeedLimitEnd"/> name, and the altitude an <c>Altitude</c> end reads.
+/// </summary>
+public sealed class ProcedureSpeedLimitDto
+{
+    public required int MaxKias { get; init; }
+    public required string End { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AltitudeFt { get; init; }
 }

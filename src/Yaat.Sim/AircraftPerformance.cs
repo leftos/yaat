@@ -332,6 +332,17 @@ public static class AircraftPerformance
         return _correctionAdapter.ClimbSpeedInitial(p, acd);
     }
 
+    /// <summary>
+    /// The minimum departure speed an obstacle departure's speed limit is judged against: a V2+10 departure floor, the lower of
+    /// the initial climb speed and Vref + 15, with Vref the FAA ACD approach speed (else <see cref="ApproachSpeed"/>). Not
+    /// <see cref="MinimumSafeSpeedKts"/>, the profile's initial approach speed.
+    /// </summary>
+    public static double MinimumDepartureSpeedKts(string aircraftType, AircraftCategory cat)
+    {
+        double vref = FaaAircraftDatabase.Get(aircraftType)?.ApproachSpeedKnot ?? ApproachSpeed(aircraftType, cat);
+        return Math.Min(InitialClimbSpeed(aircraftType, cat), vref + 15);
+    }
+
     public static double InitialClimbRate(string aircraftType, AircraftCategory cat)
     {
         AircraftProfile? p = AircraftProfileDatabase.Get(aircraftType);

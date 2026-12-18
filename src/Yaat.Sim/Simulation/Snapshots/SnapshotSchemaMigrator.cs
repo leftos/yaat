@@ -614,6 +614,9 @@ public static class SnapshotSchemaMigrator
         //   ProcedureLegDto.OrbitRadiusNm/CrossingCourseMagnetic/AirportId and DepartureProcedurePhaseDto.VcoaOrbitCentre/VcoaCrossing,
         //   each written only when set; additive.
 
+        // V62 (no bump): ProcedureLegDto.SpeedLimit, an obstacle departure leg's speed limit and its end; absent reads as none,
+        //   as pre-change legs flew.
+
         snapshot.SchemaVersion = CurrentSchemaVersion;
     }
 

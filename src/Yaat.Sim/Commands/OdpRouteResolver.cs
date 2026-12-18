@@ -18,7 +18,7 @@ namespace Yaat.Sim.Commands;
 /// <param name="Refusal">The controller-facing refusal; null when the procedure resolved.</param>
 /// <param name="ReferralSidId">The SID a referral clause flies "as if assigned"; null when the clause is not a referral.</param>
 /// <param name="VcoaLimit">
-/// For an accepted VCOA, the 7110.65 4-3-2.b limit the clearance adds ("remain within 3 miles of MER during the climb"); null
+/// For an accepted VCOA, the 7110.65 4-3-2.c.2 limit the clearance adds ("remain within 3 miles of MER during the climb"); null
 /// otherwise.
 /// </param>
 internal sealed record OdpResolution(DepartureRouteResult? Route, string? Refusal, string? ReferralSidId, string? VcoaLimit)
@@ -275,18 +275,25 @@ internal static class OdpRouteResolver
             return FlyReferral(aircraft, request, sid, place);
         }
 
-        if ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
+        OdpPath flown = OdpSpeedLimits.WithLimits(clause.Notes, FlownPath(clause, path, odp));
+        if ((clause.HeadingRange is not null) && (odp.InitialHeading is not null))
         {
-            OdpLegEntry leg = RangeHeadingLeg(range, heading);
-            bool joinsRouteAhead = leg.Altitude?.AtOrAbove?.Feet is not null;
-            var rangePath = OdpPath.Of([leg], joinsRouteAhead, clause.OnCourseTurn);
-            return new OdpResolution(BuildRoute(aircraft, rangePath, null, place.Airport), null, null, null);
+            return new OdpResolution(BuildRoute(aircraft, flown, null, place.Airport), null, null, null);
         }
 
         double? runwayMagnetic = RunwayMagneticHeading(aircraft, place.Airport, odp.Runway);
-        OdpPath flown = WithHoldCrossings(clause.Crossings, path);
         return new OdpResolution(BuildRoute(aircraft, flown, runwayMagnetic, place.Airport), null, null, null) { MvaClimb = FlownMvaClimb(flown) };
     }
+
+    /// <summary>
+    /// The path a clause that passed its refusals flies: the one leg of the heading the controller gave inside its range
+    /// (<see cref="RangeHeadingLeg"/>), ending on course when the range gives an altitude, else its path with each hold's altitude
+    /// raised to the crossings at its fix (<see cref="WithHoldCrossings"/>).
+    /// </summary>
+    private static OdpPath FlownPath(OdpProcedure clause, OdpPath path, OdpDeparture odp) =>
+        ((clause.HeadingRange is { } range) && (odp.InitialHeading is { } heading))
+            ? OdpPath.Of([RangeHeadingLeg(range, heading)], range.Altitude?.AtOrAbove?.Feet is not null, clause.OnCourseTurn)
+            : WithHoldCrossings(clause.Crossings, path);
 
     /// <summary>
     /// The path's first climb to the rounded MVA (<see cref="OdpPath.MvaClimbs"/>) that is flown: a climb hold an earlier leg
@@ -297,7 +304,7 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The one leg of a heading the controller gave inside the clause's range: a VA to the range's altitude, turning as the range
-    /// says, or, when the range gives no altitude, a VM held until the controller's next instruction.
+    /// says, or, when the range gives no altitude, a VM held until the controller's next instruction; with the range's speed.
     /// </summary>
     private static OdpLegEntry RangeHeadingLeg(OdpHeadingRangeEntry range, MagneticHeading heading) =>
         new()
@@ -306,6 +313,7 @@ internal static class OdpRouteResolver
             Turn = range.Turn,
             Heading = HeadingDegrees(heading),
             Altitude = range.Altitude,
+            SpeedMaxKias = range.SpeedMaxKias,
         };
 
     /// <summary>The heading in whole degrees, 1-360.</summary>
@@ -404,8 +412,9 @@ internal static class OdpRouteResolver
     /// The refusal of <c>CTO VCOAnn</c>, null when it can be flown, in this order: no VCOA published for the runway (V1), a
     /// choice between different VCOAs (V2), a filed charted obstacle departure that is not the runway's (V3), a VCOA not fully
     /// coded (V4), no published VCOA minimums (V4b), a feature on the VCOA YAAT does not fly yet (V5), an altitude not known for
-    /// the route (V6), an assigned altitude below the climb (V7), with none assigned a filed altitude below it (V8), the VFR
-    /// refusal (V9), then weather below the VCOA minimums (V10). Only the VCOA's own notes and legs are judged.
+    /// the route (V6), an assigned altitude below the climb (V7), with none assigned a filed altitude below it (V8), a speed limit
+    /// YAAT cannot read or below the type's minimum departure speed, the VFR refusal (V9), then weather below the VCOA minimums
+    /// (V10). Only the VCOA's own notes and legs are judged.
     /// </summary>
     internal static string? RefuseVcoa(VcoaQuery query)
     {
@@ -418,7 +427,7 @@ internal static class OdpRouteResolver
         }
 
         refusal = RefuseVcoaClause(request, published.Clause, published.Vcoa, place);
-        refusal ??= RefuseVcoaClimb(query, published.Clause, published.Vcoa, place);
+        refusal ??= RefuseVcoaFlight(query, published.Clause, published.Vcoa, place);
         refusal ??= IsVfr(request) ? VcoaVfrRefusal : null;
         return refusal ?? RefuseVcoaWeather(query.Metar, published.Vcoa, place);
     }
@@ -563,6 +572,27 @@ internal static class OdpRouteResolver
             : null;
     }
 
+    /// <summary>The refusals of the VCOA's flight: its climb (<see cref="RefuseVcoaClimb"/>), then its speed limit.</summary>
+    private static string? RefuseVcoaFlight(VcoaQuery query, OdpProcedure clause, OdpVcoaEntry vcoa, OdpPlace place) =>
+        RefuseVcoaClimb(query, clause, vcoa, place) ?? RefuseVcoaSpeedLimit(query.Request, vcoa, place);
+
+    /// <summary>
+    /// The refusal of the VCOA's speed notes: a limit whose end YAAT cannot read, else a limit below the type's minimum departure
+    /// speed (<see cref="OdpSpeedLimits.RefuseBelowFloor"/>).
+    /// </summary>
+    private static string? RefuseVcoaSpeedLimit(OdpRequest request, OdpVcoaEntry vcoa, OdpPlace place)
+    {
+        IReadOnlyList<OdpSpeedLimitNote> notes = OdpSpeedLimits.ReadVcoa(vcoa, out string? unreadable);
+        (ProcedureSpeedLimit? climb, IReadOnlyList<ProcedureSpeedLimit?> legs) = OdpSpeedLimits.AssignVcoa(
+            notes,
+            OdpPath.Of(vcoa.Legs ?? [], vcoa.OnCourse, null)
+        );
+        string lead = $"The runway {place.Runway} VCOA at {place.Airport}";
+        return (unreadable is not null)
+            ? $"{lead} needs a speed limit YAAT cannot read (\"{unreadable}\"), which YAAT does not fly yet"
+            : OdpSpeedLimits.RefuseBelowFloor([climb, .. legs], request, lead);
+    }
+
     /// <summary>
     /// The V6 refusal: the symbolic altitude (MEA by default) at the fix (the airport by default) that no airway minimum gives for
     /// the filed route.
@@ -611,7 +641,7 @@ internal static class OdpRouteResolver
     }
 
     /// <summary>
-    /// The 7110.65 4-3-2.b limit a VCOA clearance adds: "remain within {visibility} miles of {airport} during the climb", the
+    /// The 7110.65 4-3-2.c.2 limit a VCOA clearance adds: "remain within {visibility} miles of {airport} during the climb", the
     /// published VCOA visibility (<see cref="FormatMiles"/>) and the airport as the refusals name it; null when the runway
     /// publishes no VCOA with minimums.
     /// </summary>
@@ -724,8 +754,8 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// The refusals of the path flown: a feature on its legs YAAT does not fly yet, then for a clause that is not a referral the
-    /// heading rules (<see cref="RefuseHeading"/>) and an altitude not known for the route, which otherwise resolves the path's
-    /// altitudes.
+    /// heading rules (<see cref="RefuseHeading"/>), an altitude not known for the route, which otherwise resolves the path's
+    /// altitudes, and the clause's speed limit (<see cref="RefuseSpeedLimit"/>).
     /// </summary>
     private static string? RefusePath(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, ref OdpPath path)
     {
@@ -735,7 +765,26 @@ internal static class OdpRouteResolver
             return refusal;
         }
 
-        return RefuseHeading(clause, odp, place) ?? ResolveAltitudes(request, clause, place, ref path);
+        return RefuseHeading(clause, odp, place)
+            ?? ResolveAltitudes(request, clause, place, ref path)
+            ?? RefuseSpeedLimit(request, clause, odp, place, path);
+    }
+
+    /// <summary>
+    /// The refusal of the clause's speed notes: a limit whose end YAAT cannot read (a field crossing is a VCOA's end, unread on the
+    /// procedure), else a limit below the type's minimum departure speed (<see cref="OdpSpeedLimits.RefuseBelowFloor"/>).
+    /// </summary>
+    internal static string? RefuseSpeedLimit(OdpRequest request, OdpProcedure clause, OdpDeparture odp, OdpPlace place, OdpPath path)
+    {
+        IReadOnlyList<OdpSpeedLimitNote> notes = OdpSpeedLimits.Read(clause.Notes, out string? unreadable);
+        unreadable ??= notes.FirstOrDefault(n => n.Until == OdpSpeedLimitUntil.FieldCrossing)?.Text;
+        return (unreadable is not null)
+            ? Unsupported(place, $"a speed limit YAAT cannot read (\"{unreadable}\")")
+            : OdpSpeedLimits.RefuseBelowFloor(
+                OdpSpeedLimits.Assign(notes, FlownPath(clause, path, odp)),
+                request,
+                $"The runway {place.Runway} obstacle departure at {place.Airport}"
+            );
     }
 
     private static string? RefuseNotAuthorised(OdpProcedure clause, OdpPlace place)
@@ -978,7 +1027,8 @@ internal static class OdpRouteResolver
                 continue;
             }
 
-            legs.Add(ToCifpLeg(path.Legs[i], i, hold ? HoldExitAltitude(path, i) : path.Altitudes[i], runwayMagnetic));
+            int? atOrAbove = hold ? HoldExitAltitude(path, i) : path.Altitudes[i];
+            legs.Add(ToCifpLeg(path.Legs[i], i, atOrAbove, runwayMagnetic, path.SpeedLimits.ElementAtOrDefault(i)));
         }
 
         return legs;
@@ -1031,9 +1081,9 @@ internal static class OdpRouteResolver
     /// <summary>
     /// One leg as a CIFP leg: the heading or course (runway heading on a heading or course leg that gives none), the altitudes, the
     /// fix (by ident, else the FRD of its navaid, radial and distance, with its position carried on the leg), and the navaid, radial
-    /// and distance a VD/CD or CF reads. An HA leg's course and turn are its hold's inbound course and turn.
+    /// and distance a VD/CD or CF reads, and the leg's speed limit. An HA leg's course and turn are its hold's inbound course and turn.
     /// </summary>
-    private static CifpLeg ToCifpLeg(OdpLegEntry leg, int sequence, int? atOrAbove, double? runwayMagnetic)
+    private static CifpLeg ToCifpLeg(OdpLegEntry leg, int sequence, int? atOrAbove, double? runwayMagnetic, ProcedureSpeedLimit? speedLimit)
     {
         CifpPathTerminator terminator = Enum.Parse<CifpPathTerminator>(leg.Type!, ignoreCase: true);
         double? course =
@@ -1057,7 +1107,10 @@ internal static class OdpRouteResolver
             Rho: leg.Dme,
             FixLat: fixPos?.Lat,
             FixLon: fixPos?.Lon
-        );
+        )
+        {
+            OdpSpeedLimit = speedLimit,
+        };
     }
 
     private static bool IsHeadingOrCourseLeg(CifpPathTerminator terminator) =>
@@ -1179,19 +1232,7 @@ internal static class OdpRouteResolver
             return leg;
         }
 
-        return new ProcedureLeg
-        {
-            Type = leg.Type,
-            FixPosition = new LatLon(pos.Lat, pos.Lon),
-            CourseMagnetic = leg.CourseMagnetic,
-            TargetAltitudeFt = leg.TargetAltitudeFt,
-            TerminatesOnNextLegIntercept = leg.TerminatesOnNextLegIntercept,
-            Turn = leg.Turn,
-            AltitudeRestriction = leg.AltitudeRestriction,
-            SpeedRestriction = leg.SpeedRestriction,
-            HoldInboundTrueDeg = leg.HoldInboundTrueDeg,
-            HoldLegMinutes = leg.HoldLegMinutes,
-        };
+        return new ProcedureLeg(leg) { FixPosition = new LatLon(pos.Lat, pos.Lon) };
     }
 
     /// <summary>
@@ -1200,27 +1241,8 @@ internal static class OdpRouteResolver
     /// (<paramref name="joinsRouteAhead"/>).
     /// </summary>
     private static ProcedureLeg WithOnCourse(ProcedureLeg leg, string? onCourseTurn, bool joinsRouteAhead) =>
-        new()
+        new(leg)
         {
-            Type = leg.Type,
-            FixName = leg.FixName,
-            FixPosition = leg.FixPosition,
-            CourseMagnetic = leg.CourseMagnetic,
-            TargetAltitudeFt = leg.TargetAltitudeFt,
-            TerminatesOnNextLegIntercept = leg.TerminatesOnNextLegIntercept,
-            Turn = leg.Turn,
-            AltitudeRestriction = leg.AltitudeRestriction,
-            TerminationReferencePosition = leg.TerminationReferencePosition,
-            TerminationDistanceNm = leg.TerminationDistanceNm,
-            TerminationRadialMagnetic = leg.TerminationRadialMagnetic,
-            RadialDeclinationDeg = leg.RadialDeclinationDeg,
-            SpeedRestriction = leg.SpeedRestriction,
-            IsFlyOver = leg.IsFlyOver,
-            HoldInboundTrueDeg = leg.HoldInboundTrueDeg,
-            HoldLegMinutes = leg.HoldLegMinutes,
-            OrbitRadiusNm = leg.OrbitRadiusNm,
-            CrossingCourseMagnetic = leg.CrossingCourseMagnetic,
-            AirportId = leg.AirportId,
             OnCourseTurn = onCourseTurn switch
             {
                 "L" => TurnDirection.Left,
@@ -1282,9 +1304,17 @@ internal static class OdpRouteResolver
 
     /// <summary>
     /// What a VCOA is built from: its clause's entry, its minimums, its altitude in feet, the airport as the request names it and its
-    /// position, and its path.
+    /// position, its path (its legs' speed limits on it), and the speed limit on the climb over the airport.
     /// </summary>
-    private sealed record VcoaInputs(OdpVcoaEntry Vcoa, OdpVcoaMinimumsEntry Minimums, int AltitudeFt, string Airport, LatLon Arp, OdpPath Path);
+    private sealed record VcoaInputs(
+        OdpVcoaEntry Vcoa,
+        OdpVcoaMinimumsEntry Minimums,
+        int AltitudeFt,
+        string Airport,
+        LatLon Arp,
+        OdpPath Path,
+        ProcedureSpeedLimit? ClimbSpeedLimit
+    );
 
     /// <summary>The controller's orbit direction, the runway's true heading, and the first position the route flies to after the climb.</summary>
     private sealed record VcoaSides(TurnDirection? Requested, double? RunwayTrue, LatLon? Next);
@@ -1315,7 +1345,12 @@ internal static class OdpRouteResolver
             return null;
         }
 
-        return new VcoaInputs(vcoa, minimums, altitudeFt, request.Airport, new LatLon(arp.Lat, arp.Lon), resolved);
+        (ProcedureSpeedLimit? climbLimit, IReadOnlyList<ProcedureSpeedLimit?> legLimits) = OdpSpeedLimits.AssignVcoa(
+            OdpSpeedLimits.ReadVcoa(vcoa, out _),
+            resolved
+        );
+        var position = new LatLon(arp.Lat, arp.Lon);
+        return new VcoaInputs(vcoa, minimums, altitudeFt, request.Airport, position, resolved with { SpeedLimits = legLimits }, climbLimit);
     }
 
     /// <summary>
@@ -1365,6 +1400,7 @@ internal static class OdpRouteResolver
             OrbitRadiusNm = VcoaClimbSteering.OrbitRadiusNm(aircraft.AircraftType, category, vcoa.AltitudeFt, vcoa.Minimums.VisibilitySm),
             CrossingCourseMagnetic = crossingMagnetic,
             AirportId = vcoa.Airport,
+            SpeedLimit = vcoa.ClimbSpeedLimit,
         };
     }
 

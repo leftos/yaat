@@ -196,7 +196,14 @@ public sealed record CifpLeg(
     string? RecommendedNavaidRegion = null,
     string? RecommendedNavaidSection = null,
     char? FixRoleCode = null
-);
+)
+{
+    /// <summary>
+    /// The speed limit an obstacle departure's leg carries onto the procedure leg it resolves to
+    /// (<see cref="ProcedureLeg.SpeedLimit"/>); null on every other leg. Transient: never written to a snapshot or a cache.
+    /// </summary>
+    public ProcedureSpeedLimit? OdpSpeedLimit { get; init; }
+}
 
 public static class CifpLegExtensions
 {

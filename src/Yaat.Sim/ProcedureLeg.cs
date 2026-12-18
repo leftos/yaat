@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Yaat.Sim.Data.Vnas;
 using Yaat.Sim.Simulation.Snapshots;
 
@@ -83,6 +84,37 @@ public enum ProcedureLegType
 /// </summary>
 public sealed class ProcedureLeg
 {
+    /// <summary>A leg its initializer sets field by field.</summary>
+    public ProcedureLeg() { }
+
+    /// <summary>A copy of <paramref name="source"/>, every field of it; an initializer then changes the fields it names.</summary>
+    [SetsRequiredMembers]
+    internal ProcedureLeg(ProcedureLeg source)
+    {
+        Type = source.Type;
+        FixName = source.FixName;
+        FixPosition = source.FixPosition;
+        CourseMagnetic = source.CourseMagnetic;
+        TargetAltitudeFt = source.TargetAltitudeFt;
+        TerminatesOnNextLegIntercept = source.TerminatesOnNextLegIntercept;
+        Turn = source.Turn;
+        AltitudeRestriction = source.AltitudeRestriction;
+        TerminationReferencePosition = source.TerminationReferencePosition;
+        TerminationDistanceNm = source.TerminationDistanceNm;
+        TerminationRadialMagnetic = source.TerminationRadialMagnetic;
+        RadialDeclinationDeg = source.RadialDeclinationDeg;
+        SpeedRestriction = source.SpeedRestriction;
+        IsFlyOver = source.IsFlyOver;
+        OnCourseTurn = source.OnCourseTurn;
+        JoinsRouteAhead = source.JoinsRouteAhead;
+        HoldInboundTrueDeg = source.HoldInboundTrueDeg;
+        HoldLegMinutes = source.HoldLegMinutes;
+        OrbitRadiusNm = source.OrbitRadiusNm;
+        CrossingCourseMagnetic = source.CrossingCourseMagnetic;
+        AirportId = source.AirportId;
+        SpeedLimit = source.SpeedLimit;
+    }
+
     public required ProcedureLegType Type { get; init; }
 
     /// <summary>Terminating fix name (IF/TF/DF/CF/Arc). Null for VA/VI/VM/CA.</summary>
@@ -179,6 +211,12 @@ public sealed class ProcedureLeg
     /// </summary>
     public string? AirportId { get; init; }
 
+    /// <summary>
+    /// An obstacle departure leg's speed limit and what ends it, which the procedure holds the aircraft to (AIM 5-2-9.h.11); null
+    /// on every other leg.
+    /// </summary>
+    public ProcedureSpeedLimit? SpeedLimit { get; init; }
+
     public ProcedureLegDto ToSnapshot() =>
         new()
         {
@@ -223,6 +261,7 @@ public sealed class ProcedureLeg
             OrbitRadiusNm = OrbitRadiusNm,
             CrossingCourseMagnetic = CrossingCourseMagnetic,
             AirportId = AirportId,
+            SpeedLimit = SpeedLimitDto(SpeedLimit),
         };
 
     public static ProcedureLeg FromSnapshot(ProcedureLegDto dto) =>
@@ -270,5 +309,19 @@ public sealed class ProcedureLeg
             OrbitRadiusNm = dto.OrbitRadiusNm,
             CrossingCourseMagnetic = dto.CrossingCourseMagnetic,
             AirportId = dto.AirportId,
+            SpeedLimit = SpeedLimitOf(dto.SpeedLimit),
         };
+
+    private static ProcedureSpeedLimitDto? SpeedLimitDto(ProcedureSpeedLimit? limit) =>
+        (limit is null)
+            ? null
+            : new ProcedureSpeedLimitDto
+            {
+                MaxKias = limit.MaxKias,
+                End = limit.End.ToString(),
+                AltitudeFt = limit.AltitudeFt,
+            };
+
+    private static ProcedureSpeedLimit? SpeedLimitOf(ProcedureSpeedLimitDto? dto) =>
+        (dto is null) ? null : new ProcedureSpeedLimit(dto.MaxKias, Enum.Parse<ProcedureSpeedLimitEnd>(dto.End), dto.AltitudeFt);
 }

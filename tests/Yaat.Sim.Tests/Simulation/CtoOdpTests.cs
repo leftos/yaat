@@ -1283,6 +1283,102 @@ public class CtoOdpTests
 
         Assert.Equal((shared, start, end), OdpGroupSelector.LegRanges(groupLegs, legCount, chosen));
     }
+
+    [Fact]
+    public void Iza8_B738_IsRefusedBelowItsMinimumDepartureSpeed()
+    {
+        AircraftState ac = Spawn("KIZA", "I L J 8 GVO B738");
+
+        AssertRefused(
+            ac,
+            "CTO ODP8",
+            $"The runway 8 obstacle departure at {AirportOf(ac)} limits the speed to 150 KIAS, "
+                + $"below the B738's minimum departure speed of 159 KIAS",
+            null
+        );
+    }
+
+    [Fact]
+    public void Iza8_A320_IsRefused()
+    {
+        AircraftState ac = Spawn("KIZA", "I L J 8 GVO A320");
+
+        AssertRefused(
+            ac,
+            "CTO ODP8",
+            $"The runway 8 obstacle departure at {AirportOf(ac)} limits the speed to 150 KIAS, "
+                + $"below the A320's minimum departure speed of 151 KIAS",
+            null
+        );
+    }
+
+    [Fact]
+    public void Iza8_E75L_IsCleared_TheLegsCarryTheLimit()
+    {
+        AircraftState ac = Spawn("KIZA", "I L J 8 GVO E75L");
+
+        CommandResult result = Cto(ac, "CTO ODP8", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        AssertLeg(legs[0], ProcedureLegType.HeadingToAltitude, 260, 6000, TurnDirection.Left);
+        Assert.Equal(new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.LegEnd, null), legs[0].SpeedLimit);
+        ProcedureLeg orcut = Assert.Single(legs, l => l.FixName == "ORCUT");
+        Assert.Equal(ProcedureLegType.CourseToFix, orcut.Type);
+        Assert.Equal(new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Established, null), orcut.SpeedLimit);
+    }
+
+    [Fact]
+    public void Djt10R_B738_WithAHeading_IsRefused()
+    {
+        AircraftState ac = Spawn("KDJT", "I L J 10R ORL B738");
+
+        AssertRefused(
+            ac,
+            "CTO ODP10R 200",
+            $"The runway 10R obstacle departure at {AirportOf(ac)} limits the speed to 150 KIAS, "
+                + $"below the B738's minimum departure speed of 159 KIAS",
+            null
+        );
+    }
+
+    [Fact]
+    public void Djt10R_E75L_RangeLegCarriesTheLimitUntilEstablished()
+    {
+        AircraftState ac = Spawn("KDJT", "I L J 10R ORL E75L");
+
+        CommandResult result = Cto(ac, "CTO ODP10R 200", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        Assert.Equal(new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Established, null), leg.SpeedLimit);
+    }
+
+    [Fact]
+    public void TwelveN21_E75L_RangeLegCarriesTheLimitTo1700()
+    {
+        AircraftState ac = Spawn("12N", "I L J 21 SAX E75L");
+
+        CommandResult result = Cto(ac, "CTO ODP21 300", null);
+
+        Assert.True(result.Success, result.Message);
+        ProcedureLeg leg = Assert.Single(Climb(ac).DepartureProcedureLegs!);
+        Assert.Equal(new ProcedureSpeedLimit(150, ProcedureSpeedLimitEnd.Altitude, 1700), leg.SpeedLimit);
+    }
+
+    [Fact]
+    public void Plu17_OnlyTheHoldLegCarriesTheInHoldLimit()
+    {
+        AircraftState ac = Spawn("KPLU", "I L J 17 SEA E75L");
+
+        CommandResult result = Cto(ac, "CTO ODP17", null);
+
+        Assert.True(result.Success, result.Message);
+        List<ProcedureLeg> legs = Climb(ac).DepartureProcedureLegs!;
+        ProcedureLeg hold = Assert.Single(legs, l => l.Type == ProcedureLegType.HoldToAltitude);
+        Assert.Equal(new ProcedureSpeedLimit(175, ProcedureSpeedLimitEnd.InHold, null), hold.SpeedLimit);
+        Assert.All(legs.Where(l => l != hold), l => Assert.Null(l.SpeedLimit));
+    }
 }
 
 /// <summary>Tests that pin <see cref="MvaDatabase"/> to a known state and put it back run alone, so no other test reads it mid-change.</summary>

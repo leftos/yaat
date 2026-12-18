@@ -39,18 +39,15 @@ internal static class ProcedureLegResolver
                 continue;
             }
 
-            TurnDirection? turn = leg.TurnDirection switch
-            {
-                'L' => TurnDirection.Left,
-                'R' => TurnDirection.Right,
-                _ => null,
-            };
+            void Add(ProcedureLeg built) => result.Add(WithOdpRules(built, leg));
+
+            TurnDirection? turn = TurnOf(leg.TurnDirection);
 
             // Pure heading/course legs — no terminating fix (VA/CA/FA/VI/CI/VM).
             switch (leg.PathTerminator)
             {
                 case CifpPathTerminator.VA:
-                    result.Add(
+                    Add(
                         new ProcedureLeg
                         {
                             Type = ProcedureLegType.HeadingToAltitude,
@@ -62,7 +59,7 @@ internal static class ProcedureLegResolver
                     continue;
                 case CifpPathTerminator.CA:
                 case CifpPathTerminator.FA:
-                    result.Add(
+                    Add(
                         new ProcedureLeg
                         {
                             Type = ProcedureLegType.CourseToAltitude,
@@ -73,7 +70,7 @@ internal static class ProcedureLegResolver
                     );
                     continue;
                 case CifpPathTerminator.VI:
-                    result.Add(
+                    Add(
                         new ProcedureLeg
                         {
                             Type = ProcedureLegType.HeadingToIntercept,
@@ -84,7 +81,7 @@ internal static class ProcedureLegResolver
                     );
                     continue;
                 case CifpPathTerminator.CI:
-                    result.Add(
+                    Add(
                         new ProcedureLeg
                         {
                             Type = ProcedureLegType.CourseToIntercept,
@@ -95,7 +92,7 @@ internal static class ProcedureLegResolver
                     );
                     continue;
                 case CifpPathTerminator.VM:
-                    result.Add(
+                    Add(
                         new ProcedureLeg
                         {
                             Type = ProcedureLegType.HeadingToManual,
@@ -122,7 +119,7 @@ internal static class ProcedureLegResolver
                 ProcedureLeg? distanceOrRadial = ResolveDistanceOrRadialLeg(leg, navDb, turn);
                 if (distanceOrRadial is not null)
                 {
-                    result.Add(distanceOrRadial);
+                    Add(distanceOrRadial);
                 }
                 continue;
             }
@@ -144,7 +141,7 @@ internal static class ProcedureLegResolver
             // An obstacle departure's climb in the holding pattern, kept though its fix repeats the leg before it.
             if (HoldToAltitudeLeg(leg, fixPos, turn, holdAirport) is { } hold)
             {
-                result.Add(hold);
+                Add(hold);
                 previousFixPos = fixPos;
                 continue;
             }
@@ -194,7 +191,7 @@ internal static class ProcedureLegResolver
                 || leg.FixRole is CifpFixRole.FAF or CifpFixRole.MAP
                 || leg.PathTerminator is CifpPathTerminator.HA or CifpPathTerminator.HF or CifpPathTerminator.HM;
 
-            result.Add(
+            Add(
                 new ProcedureLeg
                 {
                     Type = type,
@@ -213,6 +210,21 @@ internal static class ProcedureLegResolver
 
         return result;
     }
+
+    private static TurnDirection? TurnOf(char? code) =>
+        code switch
+        {
+            'L' => TurnDirection.Left,
+            'R' => TurnDirection.Right,
+            _ => null,
+        };
+
+    /// <summary>
+    /// <paramref name="built"/> with the obstacle departure rules its CIFP leg carries (its speed limit,
+    /// <see cref="CifpLeg.OdpSpeedLimit"/>); <paramref name="built"/> itself when it carries none.
+    /// </summary>
+    private static ProcedureLeg WithOdpRules(ProcedureLeg built, CifpLeg leg) =>
+        (leg.OdpSpeedLimit is null) ? built : new ProcedureLeg(built) { SpeedLimit = leg.OdpSpeedLimit };
 
     /// <summary>
     /// An HA leg as a <see cref="ProcedureLegType.HoldToAltitude"/> when an <paramref name="airport"/> is given: the hold fix, the
