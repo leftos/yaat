@@ -34,6 +34,29 @@ public class TugKinematicsTests
     }
 
     /// <summary>
+    /// A turn ends on its facing whatever step it is flown at: the planner flies a push at 1 ft steps, the runtime at the
+    /// fraction of a foot one tick covers, and a turn that stopped anywhere near its facing would leave the straight that
+    /// follows on a heading the planner never checked.
+    /// </summary>
+    [Theory]
+    [InlineData(TugMovePlanner.StepFt)]
+    [InlineData(0.05)]
+    [InlineData(0.01)]
+    public void TurnTo_EndsOnItsFacing_AtEveryStep(double stepFt)
+    {
+        const double FacingDeg = 327.0;
+        var start = new PushbackPose(new LatLon(37.616789, -122.382192), 325.0);
+        TugMoveTrace trace = Assert.Single(
+            TugKinematics.Simulate(start, [TugMove.TurnTo(PushbackLegKind.Push, FacingDeg)], AircraftFootprint.FromType("B737"), stepFt).Moves
+        );
+        Assert.True(trace.Completed);
+        Assert.True(
+            AbsDiffDeg(trace.End.NoseTrueDeg, FacingDeg) <= 1e-6,
+            $"ended with the nose on {trace.End.NoseTrueDeg:F4}° at a {stepFt} ft step"
+        );
+    }
+
+    /// <summary>
     /// A straight of negative distance (a move rebuilt from a DTO is not range-checked) is complete before it starts:
     /// one sample, the start, and no travel; presizing its samples must not throw on its negative budget.
     /// </summary>

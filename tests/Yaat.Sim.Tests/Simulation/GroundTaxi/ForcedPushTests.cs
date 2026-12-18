@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using Yaat.Sim.Commands;
 using Yaat.Sim.Data.Airport;
@@ -10,6 +12,7 @@ using Yaat.Sim.Phases;
 using Yaat.Sim.Phases.Ground;
 using Yaat.Sim.Simulation;
 using Yaat.Sim.Simulation.Snapshots;
+using Yaat.Sim.Soak;
 
 namespace Yaat.Sim.Tests.Simulation.GroundTaxi;
 
@@ -107,6 +110,10 @@ public partial class ForcedPushTests(ITestOutputHelper output)
         Assert.Contains($"would swing into {Parked}", plain.Message);
         Assert.EndsWith(". To force it: PUSHF $7A", plain.Message);
 
+        (double roomiestFt, double pickFt) = MeasureForcedPlan(ground.Layout, pusher, parked);
+        output.WriteLine($"forced plan: roomiest candidate {roomiestFt:F2} ft, ranked pick {pickFt:F2} ft from {Parked}");
+        Assert.InRange(pickFt, ForcedPickFt - ForcedPickToleranceFt, ForcedPickFt + ForcedPickToleranceFt);
+
         string path = Path.Combine(TickRecorder.FindRepoRoot(), ".tmp", "pushf", "f5-7a-forced.json");
         double closestFt = double.MaxValue;
         int second;
@@ -118,9 +125,10 @@ public partial class ForcedPushTests(ITestOutputHelper output)
             Match passes = PassesNote().Match(forced.Message ?? "");
             Assert.True(passes.Success, forced.Message);
 
-            // Measured 2026-09-25: the neighbour ranking step keeps the plan 2.4 ft from PRK1 (the most any candidate
-            // keeps is 7.2 ft, within the 5 ft margin); unranked it came 0.85 ft from it, noted "passes 0 ft".
-            Assert.InRange(int.Parse(passes.Groups["ft"].Value, CultureInfo.InvariantCulture), 2, 7);
+            // Measured 2026-12-18: the neighbour ranking step keeps the plan 1.82 ft from PRK1 (the most any candidate
+            // keeps is 6.30 ft, within the 5 ft margin); unranked it came 0.85 ft from it (measured 2026-09-25), noted
+            // "passes 0 ft". Since a turn ends exactly on its facing the plan is noted "passes 1 ft".
+            Assert.InRange(int.Parse(passes.Groups["ft"].Value, CultureInfo.InvariantCulture), 1, 7);
             Assert.Contains("(forced: will not stop for parked aircraft)", forced.Message);
             Assert.Equal(PlainReadback("F5", "PUSH $7A"), forced.PilotReadback);
             Assert.DoesNotContain("forced", forced.PilotReadback?.Speech.Tts ?? "", StringComparison.OrdinalIgnoreCase);
@@ -173,6 +181,54 @@ public partial class ForcedPushTests(ITestOutputHelper output)
         // Measured from the best, not candidate to candidate: 12 → 7.5 → 6.9 never chains 6.9 in.
         Assert.DoesNotContain(narrow, Shortlist(narrow, nearWide, wide));
     }
+
+    /// <summary>How close the ranked pick of the forced F5 → 7A plan passes PRK1, feet (measured).</summary>
+    private const double ForcedPickFt = 1.82;
+
+    /// <summary>How far the ranked pick's clearance may lie off <see cref="ForcedPickFt"/>, feet.</summary>
+    private const double ForcedPickToleranceFt = 0.5;
+
+    /// <summary>
+    /// Plans the forced F5 → 7A push past <paramref name="parked"/> through the planner itself: the most room any candidate
+    /// keeps to it (from the planner's per-candidate debug lines) and the room the ranked pick keeps (its forced override).
+    /// </summary>
+    private static (double RoomiestFt, double PickFt) MeasureForcedPlan(AirportGroundLayout layout, AircraftState pusher, AircraftState parked)
+    {
+        using var capture = new CapturingSimLogProvider(LogLevel.Debug, 100_000);
+        using ILoggerFactory factory = LoggerFactory.Create(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(capture));
+        SimLog.InitializeForTest(factory);
+        var subject = NeighbourCandidate.From(pusher);
+        List<NeighbourCandidate> about = [NeighbourCandidate.From(parked)];
+        var request = new TugRequest
+        {
+            Start = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees),
+            StartsAtStand = true,
+            StandName = "F5",
+            Footprint = AircraftFootprint.FromType(pusher.AircraftType),
+            MovementArea = MovementAreaClassification.For(layout),
+            Goals = [TugGoal.Spot(layout.FindSpotNodeByName("7A") ?? throw new InvalidOperationException("the SFO layout has no spot 7A"))],
+            ParkedNeighbours = TugParkedNeighbours.Build(subject, about),
+            DistantNeighbours = TugParkedNeighbours.BuildDistant(subject, about),
+            FinalFacingTrueDeg = null,
+            PreviousKind = null,
+            Forced = true,
+        };
+        TugPlan plan = Assert.IsType<TugPlan>(TugMovePlanner.Plan(layout, request, out string refusal), exactMatch: true);
+        double pickFt = plan.ForcedOverrides.OfType<TugForcedPassesNeighbour>().Where(o => o.Callsign == Parked).Min(o => o.ClosestFt);
+        double roomiestFt = capture
+            .Drain()
+            .Where(r => r.Category == "TugMovePlanner")
+            .Select(r => CandidateClosest().Match(r.Message))
+            .Where(m => m.Success)
+            .Max(m => double.Parse(m.Groups["ft"].Value, CultureInfo.InvariantCulture));
+
+        // The capture's factory is disposed on return; the rest of the test logs nowhere rather than through it.
+        SimLog.InitializeForTest(NullLoggerFactory.Instance);
+        return (roomiestFt, pickFt);
+    }
+
+    [GeneratedRegex(@"^Tug candidate .*, closest (?<ft>-?\d+(\.\d+)?) ft$")]
+    private static partial Regex CandidateClosest();
 
     private static List<TugNeighbourClearance> Shortlist(params TugNeighbourClearance[] candidates) =>
         TugNeighbourClearance.Shortlist(candidates, c => c);

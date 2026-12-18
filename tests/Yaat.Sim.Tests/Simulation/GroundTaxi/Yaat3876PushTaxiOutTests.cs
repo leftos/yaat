@@ -67,6 +67,63 @@ public class Yaat3876PushTaxiOutTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A bare push off E3K beside an aircraft at E2, planned as the handler plans it: the turn the navigator flies toward the
+    /// usual taxi out from the usual straight back's end comes inside E2's floor, so the push is planned at least 40 ft
+    /// further straight back than the usual one (the push planned with no neighbour about).
+    /// </summary>
+    [Fact]
+    public void BarePush_E3KBesideE2_EndsAtLeast40FtFurtherBack()
+    {
+        if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
+        {
+            return;
+        }
+
+        AircraftState parked = SfoGroundHarness.SpawnParked(ground, Parked, TypeAt("E2"), "E2");
+        parked.Ground.ParkingSpot = "E2";
+        AircraftState pusher = SfoGroundHarness.SpawnParked(ground, Pusher, TypeAt("E3K"), "E3K");
+        pusher.Ground.ParkingSpot = "E3K";
+
+        TugPlan usual = Assert.IsType<TugPlan>(TugMovePlanner.Plan(ground.Layout, BarePushRequest(ground, pusher), out _), exactMatch: true);
+        TugPlan beside = Assert.IsType<TugPlan>(
+            TugMovePlanner.Plan(ground.Layout, BarePushRequest(ground, pusher, parked), out string refusal),
+            exactMatch: true
+        );
+        double usualFt = usual.Moves.Sum(m => m.PathLengthFt);
+        double besideFt = beside.Moves.Sum(m => m.PathLengthFt);
+        output.WriteLine($"usual straight back {usualFt:F1} ft, beside E2 {besideFt:F1} ft ({refusal})");
+        Assert.True(besideFt >= usualFt + FurtherBackFt, $"beside E2 {besideFt:F1} ft, usual {usualFt:F1} ft");
+        Assert.InRange(besideFt, BesideE2Ft - 1.0, BesideE2Ft + 1.0);
+    }
+
+    /// <summary>How much further back the E3K push beside E2 ends than its usual straight back, at least, feet (owner ruling).</summary>
+    private const double FurtherBackFt = 40.0;
+
+    /// <summary>The E3K push's path beside E2, feet (measured).</summary>
+    private const double BesideE2Ft = 146.0;
+
+    /// <summary>The handler's request for a bare PUSH off the pusher's stand, judged against the aircraft parked about it.</summary>
+    private static TugRequest BarePushRequest(SfoGround ground, AircraftState pusher, params AircraftState[] others)
+    {
+        var subject = NeighbourCandidate.From(pusher);
+        List<NeighbourCandidate> about = [.. others.Select(NeighbourCandidate.From)];
+        return new TugRequest
+        {
+            Start = new PushbackPose(pusher.Position, pusher.TrueHeading.Degrees),
+            StartsAtStand = true,
+            StandName = pusher.Ground.ParkingSpot,
+            Footprint = AircraftFootprint.FromType(pusher.AircraftType),
+            MovementArea = MovementAreaClassification.For(ground.Layout),
+            Goals = [TugGoal.Clear()],
+            ParkedNeighbours = TugParkedNeighbours.Build(subject, about),
+            DistantNeighbours = TugParkedNeighbours.BuildDistant(subject, about),
+            FinalFacingTrueDeg = null,
+            PreviousKind = null,
+            Forced = false,
+        };
+    }
+
+    /// <summary>
     /// A bare PUSH beside an aircraft at its stand, both of the types that really park there, where the usual straight back
     /// swings into the parked one and no longer straight back clears it, so the push is planned onto a faced stop where it
     /// would have ended, and from that stop the first turn onto the taxilane comes inside the parked one's floor either way:

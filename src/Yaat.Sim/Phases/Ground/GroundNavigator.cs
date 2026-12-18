@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Yaat.Sim.Data.Airport;
 using Yaat.Sim.Data.Airport.Fillet;
 using Yaat.Sim.Simulation.Snapshots;
@@ -89,7 +90,10 @@ public record NavTickDiag(
 /// </summary>
 public sealed partial class GroundNavigator
 {
-    private static readonly ILogger Log = SimLog.CreateLogger("GroundNavigator");
+    private static readonly ILogger SharedLog = SimLog.CreateLogger("GroundNavigator");
+
+    /// <summary>The navigator's log: silent on a thread inside a dry run (<see cref="InDryRun"/>).</summary>
+    private static ILogger Log => InDryRun ? NullLogger.Instance : SharedLog;
 
     /// <summary>Standard arrival threshold in nautical miles (~91 ft).</summary>
     public const double NodeArrivalThresholdNm = 0.015;

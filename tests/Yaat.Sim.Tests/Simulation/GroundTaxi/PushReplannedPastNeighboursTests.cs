@@ -245,12 +245,12 @@ public class PushReplannedPastNeighboursTests(ITestOutputHelper output)
     /// The widest way past the aircraft tows some 11,200 ft; one within the limit keeps the usual floor too, and is flown.
     /// </summary>
     [Theory]
-    [InlineData("B4", "A13R", 3409.0, 4197.0)]
-    [InlineData("B4", "A13V", 3409.0, 4197.0)]
-    [InlineData("B4", "A14T", 3409.0, 4197.0)]
-    [InlineData("B5S", "A13R", 3440.0, 4184.0)]
-    [InlineData("B5S", "A13V", 3440.0, 4184.0)]
-    [InlineData("B5S", "A14T", 3440.0, 4184.0)]
+    [InlineData("B4", "A13R", 3409.0, 4212.0)]
+    [InlineData("B4", "A13V", 3409.0, 4212.0)]
+    [InlineData("B4", "A14T", 3409.0, 4212.0)]
+    [InlineData("B5S", "A13R", 3440.0, 4203.0)]
+    [InlineData("B5S", "A13V", 3440.0, 4203.0)]
+    [InlineData("B5S", "A14T", 3440.0, 4203.0)]
     public void PastAParkedAircraft_AMuchLongerWayRoundIsPassedOver_ForOneWithinTheLimit(
         string stand,
         string parkedStand,

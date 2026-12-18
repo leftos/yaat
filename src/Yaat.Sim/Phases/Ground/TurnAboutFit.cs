@@ -252,7 +252,7 @@ public static class TurnAboutFit
 
     private static void WarnUnrecognisedTdg(FaaAircraftRecord record)
     {
-        if (!WarnedTdgTypes.TryAdd(record.IcaoCode, 0))
+        if (GroundNavigator.InDryRun || !WarnedTdgTypes.TryAdd(record.IcaoCode, 0))
         {
             return;
         }
@@ -276,7 +276,7 @@ public static class TurnAboutFit
 
     private static void WarnBrokenRow(FaaAircraftRecord record)
     {
-        if (!WarnedBrokenRowTypes.TryAdd(record.IcaoCode, 0))
+        if (GroundNavigator.InDryRun || !WarnedBrokenRowTypes.TryAdd(record.IcaoCode, 0))
         {
             return;
         }

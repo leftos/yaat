@@ -239,7 +239,12 @@ public static class TugKinematics
 
     /// <summary>How far off its line's direction a line move's travel may be and count as lined up, degrees.</summary>
     internal const double CaptureTravelErrorDeg = 1.0;
-    private const double FacingToleranceDeg = 0.5;
+
+    /// <summary>
+    /// How far off its facing a turn's nose may be and count as complete, degrees: floating-point slack only, so a turn ends
+    /// on its facing at every step size (the last step lands on the facing itself).
+    /// </summary>
+    private const double FacingToleranceDeg = 1e-6;
     private const double SampleSpacingFt = 5.0;
     private const double SampleSpacingSlackFt = 1e-9;
     private const double StraightBudgetSlackFt = 1.0;
@@ -330,7 +335,7 @@ public static class TugKinematics
     /// within 3 ft with the point abeam or behind the direction of travel; a floating line move has captured; a line
     /// move with a stop has captured <em>and</em> reached the stop's along-line position less 1 ft — one that reaches
     /// the stop first carries on until it captures, one that captures first carries on along the line to the stop; a
-    /// turn has the nose within 0.5° of its facing.
+    /// turn has the nose on its facing (within floating-point slack, <see cref="FacingToleranceDeg"/>).
     /// </summary>
     /// <param name="pose">The current pose.</param>
     /// <param name="move">The move being flown.</param>

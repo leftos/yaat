@@ -430,6 +430,9 @@ _Avoid_: power-out stand (a power-back is a different thing)
 A stand whose aircraft park facing in, tail to the way out, so a jet leaves it by a push; the opposite of a taxi-out stand (`StandDeparture.PushBack`). A TAXI off one is still made: its turn off the stand can be blocked by an aircraft parked at the next stand, which the answer names and which the taxiing aircraft waits for (see **Wait on the stand**; `GroundCommandHandler.TaxiOffStand.cs`, docs/ground/pushback.md).
 _Avoid_: push-back stand (the departure class is `StandDeparture.PushBack`; this is the way the aircraft faces)
 
+**Usual taxi out**:
+The way a stand usually taxis out: its lead-out lane to the one end that meets a movement-area taxiway (`UsualTaxiOut`). A bare push is judged by the first turn the navigator flies toward it from the push's end (docs/ground/pushback.md).
+
 **Straight-then-line**:
 The preferred shape of a push off a stand onto a spot: straight back along the stand's lead-in line, a pivot onto the spot's lane timed to land tangent on it, then the pull forward onto the mark (the planner's T0 candidate, docs/ground/pushback.md).
 _Avoid_: three-point turn (that turns the nose first, then reverses onto the line)

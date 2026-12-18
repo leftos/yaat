@@ -22,7 +22,8 @@ internal sealed partial class TugPlanBuilder
     /// For a bare push whose every other way was refused (<see cref="TryPlanAround"/>), and only once the aircraft at their
     /// stands are judged at the floor the other ways were judged at last (<see cref="TightPass"/>): the push angled from the
     /// stand away from the aircraft at its stand the straight back passes closest, the smallest of
-    /// <see cref="AngledPushStepsDeg"/> whose end lets the taxi out clear, else the smallest that keeps every rule with the taxi
+    /// <see cref="AngledPushStepsDeg"/> whose end lets the taxi out clear (the first turn the navigator flies toward the usual
+    /// taxi out keeps clear of every aircraft at its stand), else the smallest that keeps every rule with the taxi
     /// out noted as blocked (<see cref="TaxiOutChoice"/>). False, planning nothing, when none keeps every rule.
     /// </summary>
     private bool TryAngledPush(ResolvedTugGoal goal, (TugCandidate Candidate, TugParkedNeighbour Blocker) usual, bool offStand)

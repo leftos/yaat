@@ -819,11 +819,21 @@ public class SfoF8PushHintE2ETests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>The ranked candidate of the B738's push to 7A that keeps less room than the buffer, by index.</summary>
+    private const int ShortOfTheBufferIndex = 3;
+
+    /// <summary>
+    /// The room the B738's fourth ranked candidate keeps from E1, feet (measured): a turn ending exactly on its facing leaves
+    /// it 0.14 ft short of the buffer.
+    /// </summary>
+    private const double ShortOfTheBufferFt = 24.86;
+
     /// <summary>
     /// Plans the push to 7A again and asserts that room beyond the wingtip buffer bought nothing: every candidate the
     /// clearance band ranked keeps the E1 B738 further off than <see cref="GroundOutlineSweep.WingtipBufferFt"/>, so each
-    /// counts the buffer alone and they all tie, leaving the lane's own keys to decide — uncapped, the roomiest wrong-way
-    /// swing off a turning push-off outranked the three-point turn the lane asks for.
+    /// counts the buffer alone, except the B738's fourth, which sits 0.14 ft inside the buffer and still ties within
+    /// <see cref="TugPlanBuilder.ClearanceTieBandFt"/>; so they all tie, leaving the lane's own keys to decide — uncapped,
+    /// the roomiest wrong-way swing off a turning push-off outranked the three-point turn the lane asks for.
     /// </summary>
     private static void AssertRoomBeyondTheBufferTies(
         AirportGroundLayout layout,
@@ -834,7 +844,12 @@ public class SfoF8PushHintE2ETests(ITestOutputHelper output)
     {
         foreach (TugBandChoice choice in PlanAgain(layout, standPose, pusherType, "7A", neighbours).BandChoices)
         {
-            Assert.All(choice.RankedAmong, r => Assert.Equal(GroundOutlineSweep.WingtipBufferFt, r.RoomFt));
+            for (int i = 0; i < choice.RankedAmong.Count; i++)
+            {
+                double expectedFt =
+                    ((pusherType == "B738") && (i == ShortOfTheBufferIndex)) ? ShortOfTheBufferFt : GroundOutlineSweep.WingtipBufferFt;
+                Assert.Equal(expectedFt, choice.RankedAmong[i].RoomFt, 2);
+            }
         }
     }
 

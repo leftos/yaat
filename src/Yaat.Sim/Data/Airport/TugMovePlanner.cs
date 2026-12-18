@@ -1849,6 +1849,9 @@ internal sealed partial class TugPlanBuilder
     /// </summary>
     private readonly Dictionary<TugCandidate, double> _leadInDepartureByCandidate = [];
 
+    /// <summary>What this plan's ends are judged against for their taxi out (<see cref="TaxiOutQueryFor"/>); null until first used.</summary>
+    private TaxiOutQuery? _taxiOutQuery;
+
     /// <exception cref="ArgumentException">
     /// <paramref name="layout"/> is given but the request has no <see cref="TugRequest.MovementArea"/>, or one built for
     /// another airport.
@@ -2251,7 +2254,7 @@ internal sealed partial class TugPlanBuilder
 
     /// <summary>
     /// A bare push's choice by its taxi out (<see cref="TugTaxiOutCheck"/>): <paramref name="kept"/> when its end lets the
-    /// aircraft turn onto the taxilane clear of every aircraft at its stand, one way or the other; else the first of
+    /// aircraft fly the first turn of its taxi out clear of every aircraft at its stand; else the first of
     /// <paramref name="others"/> whose end does; else <paramref name="kept"/>, with the taxi out noted as blocked by the aircraft in
     /// the way (<see cref="TugTaxiOutBlockedWarning"/>). Never a reason to refuse. Every other goal, and a forced or layout-free
     /// plan, keeps <paramref name="kept"/>, and <paramref name="others"/> is never read.
@@ -2309,9 +2312,36 @@ internal sealed partial class TugPlanBuilder
     /// </summary>
     private AirportGroundLayout? TaxiOutLayout(ResolvedTugGoal goal) => (!_request.Forced && (goal.Shape == TugGoalShape.Clear)) ? _layout : null;
 
-    /// <summary>The aircraft at its stand that blocks the taxi out from a candidate's end both ways, or null.</summary>
+    /// <summary>
+    /// The aircraft at its stand that blocks the taxi out from a candidate's end, or null: the first met on the turn the
+    /// navigator flies toward the stand's usual taxi out (<see cref="TugTaxiOutCheck.FirstBlocker"/>).
+    /// </summary>
     private TugParkedNeighbour? TaxiOutBlocker(AirportGroundLayout layout, TugCandidate candidate) =>
-        TugTaxiOutCheck.FirstBlocker(layout, candidate.End, _request.Footprint, _request.ParkedNeighbours);
+        TugTaxiOutCheck.FirstBlocker(TaxiOutQueryFor(layout), candidate.End);
+
+    /// <summary>
+    /// What this plan's ends are judged against for their taxi out, built on first use: the stand the push starts from
+    /// (<see cref="StandAtStart"/>) and its usual taxi out (<see cref="UsualTaxiOut.Of"/>).
+    /// </summary>
+    private TaxiOutQuery TaxiOutQueryFor(AirportGroundLayout layout)
+    {
+        if (_taxiOutQuery is { } built)
+        {
+            return built;
+        }
+
+        GroundNode? stand = StandAtStart();
+        var usual = UsualTaxiOut.Of(layout, stand, _request.MovementArea, out string whyNot);
+        _taxiOutQuery = new TaxiOutQuery(
+            layout,
+            _request.Footprint,
+            _request.ParkedNeighbours,
+            usual,
+            _request.StandName ?? stand?.Name,
+            (usual is null) ? whyNot : null
+        );
+        return _taxiOutQuery;
+    }
 
     /// <summary>
     /// The longer straight backs of <paramref name="usual"/> (<see cref="LongerStraightCandidates"/>) that keep every rule,
@@ -2473,7 +2503,8 @@ internal sealed partial class TugPlanBuilder
     /// Plans a single-shape goal another way when its usual push swings into an aircraft at its stand, which will not move.
     /// In order, the first that passes every rule a plain plan passes and keeps the floor from every aircraft at its stand:
     /// the same push with a longer straight back (<see cref="LongerStraightCandidates"/>), and for a bare push, of those, the
-    /// first whose taxi out clears (<see cref="TaxiOutChoice"/>); a faced stop exactly where the usual push ends; for a push
+    /// first whose taxi out clears, the first turn the navigator flies toward the usual taxi out keeping clear of every aircraft
+    /// at its stand (<see cref="TaxiOutChoice"/>); a faced stop exactly where the usual push ends; for a push
     /// onto a taxiway, the faced stop elsewhere on it with the shortest tow (<see cref="ShortestOtherStop"/>); else, for a bare
     /// push on the tight pass, the push angled from the stand (<see cref="TryAngledPush"/>). A bare push kept on a faced stop
     /// whose taxi out is blocked notes it (<see cref="NoteTaxiOutBlocked"/>). Refused, naming the aircraft, when none does.

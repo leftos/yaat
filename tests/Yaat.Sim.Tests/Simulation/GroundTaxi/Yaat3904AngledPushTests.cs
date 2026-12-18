@@ -30,12 +30,13 @@ public class Yaat3904AngledPushTests(ITestOutputHelper output)
     private const double EndNoseToleranceDeg = 0.5;
 
     /// <summary>
-    /// A bare PUSH off D2 with D1 and D3 both occupied is accepted as a push angled 6° away from D3, the smallest angle whose
-    /// end lets the taxi out clear, passing both close; it is flown to its end never under the tight floor from either, ending
-    /// on the planned angled heading. The TAXI that follows is YAAT-3898's.
+    /// A bare PUSH off D2 with D1 and D3 both occupied: every angle keeps the floor, but from every angled end the turn the
+    /// navigator flies toward the usual taxi out comes inside D3's floor, so the push is angled at the smallest, 2° away from
+    /// D3, and the answer says the taxi out is blocked by D3. It is flown to its end never under the tight floor from either,
+    /// ending on the planned angled heading.
     /// </summary>
     [Fact]
-    public void BarePush_D2BetweenD1AndD3_IsAcceptedAndFlownToItsEnd()
+    public void BarePush_D2BetweenD1AndD3_EveryAngleBlocksTheTaxiOut_IsAngledAtTheSmallestAndSaysSo()
     {
         if (SfoGroundHarness.Build(output, autoCrossMode: AutoCrossRunwayMode.Off) is not { } ground)
         {
@@ -54,6 +55,8 @@ public class Yaat3904AngledPushTests(ITestOutputHelper output)
         );
         double plannedTurnDeg = Assert.IsType<double>(plan.AngledPushDeg, exactMatch: true);
         output.WriteLine($"planned nose turn {plannedTurnDeg:F1}° ({refusal})");
+        Assert.InRange(plannedTurnDeg, SmallestAngleDeg - EndNoseToleranceDeg, SmallestAngleDeg + EndNoseToleranceDeg);
+        Assert.Contains(plan.Warnings, w => (w is TugTaxiOutBlockedWarning blocked) && (blocked.Aircraft == "UAL462 at D3"));
         CommandResult push = ground.Engine.SendCommand(Pusher, "PUSH");
         output.WriteLine($"PUSH {push.Success} \"{push.Message}\"");
         Assert.True(push.Success, push.Message);
@@ -116,10 +119,14 @@ public class Yaat3904AngledPushTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The answer the rule yields for the D2 row: angled 6° with the taxi out clear, the nose turned right so the tail swings
-    /// left, away from D3, passing both neighbours close.
+    /// The answer the rule yields for the D2 row: angled at the smallest angle, 2°, the nose turned right so the tail swings
+    /// left, away from D3, passing both neighbours close, with the taxi out blocked by D3, the note on D1 last.
     /// </summary>
-    private const string ExpectedAnswer = "Push back angled 6° left (nose northwest) (passes close to UAL461 at D1) (passes close to UAL462 at D3)";
+    private const string ExpectedAnswer =
+        "Push back angled 2° left (nose northwest) (passes close to UAL462 at D3) (taxi out blocked by UAL462 at D3) (passes close to UAL461 at D1)";
+
+    /// <summary>The smallest angle an angled push is tried at, degrees, positive clockwise: the D2 row's nose turn.</summary>
+    private const double SmallestAngleDeg = 2.0;
 
     /// <summary>The handler's request for a bare PUSH off the pusher's stand, judged against the aircraft parked about it.</summary>
     private static TugRequest BarePushRequest(SfoGround ground, AircraftState pusher, params AircraftState[] others)

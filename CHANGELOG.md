@@ -15,7 +15,7 @@
 - A taxiing aircraft whose turn would pass too close to an aircraft under tow holds before the turn and lets the tow finish first.
 - A bare PUSH that no straight push clears now tries a push angled up to 8° from the stand, read back as "Push back angled 6° left".
 - A push with an aircraft in its path now waits at the gate, reads "waiting to push", and starts once the path clears.
-- A plain PUSH beside a parked aircraft pushes further back when that lets it taxi out, notes "(taxi out blocked by …)" otherwise, and never stalls partway.
+- A plain PUSH beside a parked aircraft pushes further back when that clears the taxi-out turn it will fly, else notes "(taxi out blocked by …)".
 - TAXI after a push beside a parked aircraft no longer reports the taxiway unreachable when it can start from another nearby point.
 
 ## v0.21.6-beta [2026/12/16]

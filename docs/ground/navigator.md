@@ -956,6 +956,7 @@ Adding new navigator runtime state means deciding whether it must round-trip; mo
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.EntryAlignment.cs` | The entry-alignment arc and roll-in line, and the handover onto the aimed line |
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.TurnAbout.cs` | Taxiway turn-abouts: solving them from rest or rolling, runway-crossing checks, braking, holding and the unable |
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.TurnAboutGeometry.cs` | Turn-about geometry: square stop lines, junction pavement bounds, roll-out holds, re-aims past a bend, jogs, ramp-lane reversals |
+| `src/Yaat.Sim/Phases/Ground/GroundNavigator.FirstTurn.cs` | `FirstTurnFrom`: a dry run of `SetupSegment` over a stand-in route from a pose at rest (throwaway aircraft and navigator, `InDryRun` silences logging), returning the first turn laid (`FlownFirstTurn`: brake leg, slow turn, pending reversal, held-unable); the tug planner's taxi-out check reads it ([pushback.md](./pushback.md)) |
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.Steering.cs` | Nose steering: pure pursuit, pre-turn blend, chord chains, lone bends, the route walk, nudges, the orbit guard |
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.Tick.cs` | `Tick` and the primitive ticks (`TickStraight`, `TickBezier`, `TickSlowTurn`): arrival at the node |
 | `src/Yaat.Sim/Phases/Ground/GroundNavigator.Speed.cs` | Target speed from corner, arc and braking limits, `BuildSpeedConstraints`, `ClampBySpeedLimit`, `UpdateDiag` |
